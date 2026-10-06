@@ -1,0 +1,55 @@
+# Registry and operations API
+
+Paths below start `/api/v1`. Responses use `{data:...}`; lists are arrays unless described otherwise. All commands require `Idempotency-Key`; updates require `version`. Dates are ISO civil dates, event times RFC3339; scheduling uses Africa/Cairo civil time. Money is EGP minor units. Rows use camelCase keys.
+
+Interactive patients/guardian accounts/bindings/child-request lists, appointments/visits and registry history accept `limit` (default200,1..500) and `offset` (default0,0..10,000,000), returning `X-Has-More`, `X-Page-Limit` and `X-Page-Offset`. Invalid bounds return400; array envelope stays unchanged. Histories order by createdAt/id descending (bindings by verifiedAt/id descending); queue pages retain explicit queue rank. Guardian children and dashboard accept the same controls for their arrays and return individual continuation flags; header X-Has-More is true if either array continues. Complete counts, current occupied room, reservation checks and report/export aggregates are independent of pages.
+
+- `GET /staff/patients?search=` → Patient[] `{id,name,dob,gender,phone,address,guardians:[],contacts:[],temporary,identityReason,canonicalId,version,createdAt}`.
+- `POST /staff/patients` → Patient. Body `{name,dob,gender,phone,address,guardians:[],contacts:[],temporary,identityReason,duplicateReason?}`. Missing temporary identity requires identityReason; suspected duplicates require reason.
+- `GET /staff/patients/{id}` → Patient with `history:[]` and `duplicates:[]`.
+- `GET /staff/patients/{id}/history?limit=&offset=` → registry amendment/history array. Embedded Patient history follows the same page and includes historyHasMore, so older demographic/audit provenance remains retrievable.
+- `PUT /staff/patients/{id}` → Patient. Body `{version,name,dob,gender,phone,address,guardians,contacts,temporary,identityReason,reason}`; original demographic snapshot retained.
+- `GET /staff/patients/{id}/duplicates` → suspected Patient[].
+- `POST /staff/patients/{id}/merge`: `{targetId,version,reason,bindingResolutions:[{bindingId,action:retain-source|revoke,reason}]}` → `{id,targetId}`. Every active source binding needs explicit resolution. Original patient IDs on all history remain intact; retained binding grants access only to original source identity.
+- `GET /staff/guardians?search=` → authorized staff guardian demographics including identity/address for in-person verification.
+- `GET /staff/child-requests` → guardian child requests.
+- `GET /staff/bindings?patientId=&guardianId=` → bindings.
+- `POST /staff/bindings`: `{guardianId,patientId,visitId,inPerson:true,relationship,evidenceNote,requestId?}` → binding including `verificationVisitId`. Staff must confirm identity and relationship in person during a real attended visit for this exact patient identity. Cancelled, future, absent, or mismatched visits are rejected; guardian identity must be captured. Historical attended visits are allowed when verification occurred there. Original identity/relationship/evidence/visit and actor/time are snapshotted in registry history. Staff may verify an active guardian account awaiting its first password reset; guardian session access remains blocked until reset by authentication.
+- `POST /staff/bindings/{id}/revoke`: `{reason}` → `{id}`.
+- `GET /guardian/children` → `{patients:Patient[],requests:ChildRequest[],patientsHasMore,requestsHasMore}` active verified bindings only, arrays independently trimmed to the requested page.
+- `POST /guardian/children`: `{name,dob,gender,relationship}` → child request; clinic registry is created separately by staff.
+- `PUT /guardian/children/{id}/demographics`: `{version,phone,address}` → Patient. Requires active verified binding; provenance retained.
+
+Registry phone uses 8–15 digits with optional leading `+` and spaces. It is required for ordinary registration; a temporary registration may omit it with explicit identityReason. Nested guardian/contact entries require string name (≤200 bytes) and relationship (≤100); optional phone must validate when present, address ≤2000 and identity ≤500. Arrays are capped at20. Child requests do not create registry contacts. Guardian demographic updates require a valid phone and retain original staff verification separately.
+
+- `GET /staff/appointments?day=&patientId=` and `/guardian/appointments?day=&patientId=` → Appointment[] with patientName. Guardian responses include only bound identities.
+- `GET /staff/appointments/slots?day=YYYY-MM-DD&visitType=&priority=normal|urgent` and guardian equivalent → `[{startAt,endAt,priceMinor,visitType,priority}]`; configured schedule, interval reservation, five-minute grid.
+- `POST /staff/appointments` and guardian equivalent: `{patientId,startAt,visitType,priority,source?,notes?}` → Appointment. Latest configured duration/price used; source for guardian is forced. Overlap and patient's active reservation checked transactionally.
+- `POST /staff/appointments/{id}/cancel` and guardian equivalent: `{version,reason}` → Appointment.
+- `POST /staff/appointments/{id}/no-show`: `{version,reason?}` → Appointment; permitted only 15 minutes after scheduled end, with no attendance. Original reservation stays historical.
+
+- `GET /staff/visits?patientId=&id=` → Visit[] with patientName and structured observations.
+- `POST /staff/visits`: `{patientId,appointmentId?,visitType,priority,slotAt,chiefComplaint?,observations?,lateArrivalReason?}` → Visit. Arrival creates consultation charge once. Walk-ins reserve a configured appointment interval on the same clinic day. Late arrival to historical no-show requires reason.
+- Measurements are objects, for example `{"weight":{"value":15,"unit":"kg","measuredAt":"2026-10-06T08:55:00Z"},"height":{"value":97,"unit":"cm","measuredAt":"2026-10-06T08:55:00Z","posture":"standing"},"temperature":{"value":38,"unit":"°C","measuredAt":"2026-10-06T08:55:00Z"}}`.
+- `POST /staff/visits/{id}/observations`: `{version,chiefComplaint,observations,reason?,additionalRequired?:[]}` → Visit. Requires visits.intake or clinical.write. Required fields are snapshotted from configured vitals and visit type; physician may add required fields. After room entry, clinical.write and a correction reason are required. Full earlier observation snapshots remain in history.
+- `POST /staff/visits/{id}/room-entry`: `{version}` → Visit. Complete required intake and single-room occupancy are enforced atomically.
+- `POST /staff/visits/{id}/room-exit`: `{version}` → Visit. Closes room session and creates pending assistant tasks from explicit `record.body.postTask` and configured task rules. Clinical finalization is independent.
+- `POST /staff/visits/{id}/queue`: `{version,queueOrder,reason}` → Visit. Default waiting order uses scheduled time then actual arrival. Manual override preserves its waiting cohort's ranks for the current Cairo clinic day and later arrivals append. Original/new rank, cohort, actor/time and reason are retained in registry history. Once the cohort ends or the day changes, scheduled/arrival default resumes; urgent priority does not silently change queue order.
+- `POST /staff/visits/{id}/cancel`: `{version,reason}` → Visit. Room must be empty; reservation released and tasks reasonedly cancelled. Financial charges remain until explicit compensating finance action.
+- `GET /staff/dashboard` → `{patients,appointmentsToday,waiting,inRoom,completedToday,outstandingMinor,queue:Visit[],queueHasMore,room:{visitId,patientId,patientName,enteredAt}|null,tasks?:Task[],tasksHasMore?}`. Queue/task arrays share requested limit/offset; counters remain complete and occupied room remains visible even when its visit lies outside the page. Tasks and tasksHasMore are returned only with tasks.manage. Dashboard/list clinical intake fields (observations/history/chiefComplaint/requirements) require visits.intake or clinical.read; other patients.read actors receive operational visit projection.
+- `GET /staff/workflow-settings` → configured clinic/schedule/vitals/paymentChannels/refundPolicy/taskRules/stock objects for ordinary staff workflow use.
+- `GET /guardian/payment-channels` → actual configured enabled receiving channels.
+
+Staff permissions are patients.read/register/merge, guardians.manage, appointments.manage, visits.manage/intake. Guardian commands require active verified binding. All successful mutations are audited and emit an outbox event through core.Command.
+
+Staff patient-filtered appointments and visits include canonical merge-source history with original patientId values preserved. Guardian filters require exact original identity bindings. Dashboard outstanding money consolidates each canonical family's real charge/payment/refund ledger before counting positive balances.
+
+Dashboard returns its three financial fields (`outstandingMinor`, `chargeOutstandingMinor`, `unallocatedCreditMinor`) only when the staff actor has at least one of payments.record, payments.verify, refunds.request, refunds.approve, refunds.execute or reports.read. A registry-only account receives operational counts and no financial aggregate queries or fields. `chargeOutstandingMinor` is adjusted original charge totals minus signed net allocations; `unallocatedCreditMinor` is settled receipts minus executed refunds and net allocations. These keep actual charge settlement and advance credits distinct from canonical net account `outstandingMinor`; an unallocated payment does not silently settle a particular charge.
+
+## Measured search/save benchmark
+
+Run on Windows with `GOTOOLCHAIN=local`, `CGO_ENABLED=0`: `go test ./internal/operations -run '^$' -bench BenchmarkClinicSearchSave100000Visits10Clients -benchtime=200x -count=1 -v`.
+
+Observed on 2026-10-07 Cairo: Windows/amd64, AMD Ryzen 5 7520U, eight logical CPUs, Go1.27.1, SQLite3.53.4, WAL journal and synchronous FULL. Isolated synthetic database contains20,000 patients,100,000 completed visits and100,000 exited room sessions. Ten distinct staff accounts log in through actual authentication and use ten HTTP clients/cookie jars with CSRF and fresh idempotency keys. Each measured pair searches its patient and saves a reasoned observation correction to its visit; database seeding and login are outside measured time.
+
+After transaction-time authorization, pagination and the patient/room/ledger indexes were complete, 200 request pairs measured search p95 of 58.41 ms and observation-save p95 of 23.10 ms. Aggregate pair time was 5.232259 ms, with 176,678 allocated bytes per pair. Sampled Go heap peaked at 2.843 MiB; process working set was 74.04 MiB and lifetime peak was 127.8 MiB. The earlier unindexed save measurement was 990.0 ms. Working-set peak includes setup; heap samples occur every 10 ms. These host measurements include concurrent development activity. All requests returned successful domain responses; errors fail the benchmark. This is a ten-client local HTTP benchmark, not a measurement across ten physical wired HTTPS workstations. Repeat it on the clinic's actual reference host and LAN before launch.

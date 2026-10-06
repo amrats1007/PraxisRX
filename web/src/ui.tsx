@@ -1,0 +1,723 @@
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useRef,
+  type ReactNode,
+  type FormEvent,
+  type MutableRefObject,
+} from "react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  LoaderCircle,
+  RefreshCw,
+} from "lucide-react";
+import { api, type Actor, type Row, field } from "./api";
+import { type Lang, type T } from "./i18n";
+import { resourceScope } from "./event-scopes";
+export type ClinicalDraft = {
+  fields: Record<string, string>;
+  medicines: Row[];
+  task: boolean;
+};
+type Context = {
+  lang: Lang;
+  t: T;
+  actor: Actor | null;
+  online: boolean;
+  refresh: number;
+  epochs: Record<string, number>;
+  accessRevision: number;
+  clinicalContext: Row | null;
+  drafts: MutableRefObject<Record<string, ClinicalDraft>>;
+  notify: (message: string, error?: boolean) => void;
+  changed: () => void;
+};
+export const AppContext = createContext<Context>(null!);
+export const useApp = () => useContext(AppContext);
+function mergePages<T>(pages: T[]): T {
+  const first = pages[0] as any;
+  const dedupe = (items: any[]) => {
+    const ids = new Set();
+    return items.filter((item) => {
+      const id = item?.id;
+      if (!id) return true;
+      if (ids.has(id)) return false;
+      ids.add(id);
+      return true;
+    });
+  };
+  if (Array.isArray(first))
+    return dedupe(pages.flatMap((page) => page as any)) as T;
+  if (first && (Array.isArray(first.queue) || Array.isArray(first.patients))) {
+    const last = pages[pages.length - 1] as any;
+    return {
+      ...first,
+      ...(Array.isArray(first.queue)
+        ? { queue: dedupe(pages.flatMap((page) => (page as any).queue || [])) }
+        : {}),
+      ...(Array.isArray(first.patients)
+        ? {
+            patients: dedupe(
+              pages.flatMap((page) => (page as any).patients || []),
+            ),
+            requests: dedupe(
+              pages.flatMap((page) => (page as any).requests || []),
+            ),
+            patientsHasMore: last.patientsHasMore,
+            requestsHasMore: last.requestsHasMore,
+          }
+        : {}),
+      ...(Array.isArray(first.tasks)
+        ? { tasks: dedupe(pages.flatMap((page) => (page as any).tasks || [])) }
+        : {}),
+      queueHasMore: last.queueHasMore,
+      tasksHasMore: last.tasksHasMore,
+    } as T;
+  }
+  return first;
+}
+export function useResource<T = any>(
+  path: string | null,
+  mode: "append" | "page" = "append",
+) {
+  const { refresh, epochs, accessRevision } = useApp();
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [loadedPath, setLoadedPath] = useState<string | null>(null);
+  const [loadedAccess, setLoadedAccess] = useState(accessRevision);
+  const [hasMore, setMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [pageRequest, setPageRequest] = useState({
+    path,
+    access: accessRevision,
+    count: 1,
+  });
+  const previous = useRef<string | null>(null);
+  const pages =
+    pageRequest.path === path && pageRequest.access === accessRevision
+      ? pageRequest.count
+      : 1;
+  const epoch = epochs[resourceScope(path)] || 0;
+  const [loadedPage, setLoadedPage] = useState(1);
+  const pageLimit = useRef(200);
+  useEffect(() => {
+    let active = true;
+    if (previous.current !== path || loadedAccess !== accessRevision) {
+      setData(null);
+      setLoadedPath(null);
+      setLoading(!!path);
+    }
+    previous.current = path;
+    setError("");
+    if (!path) return;
+    setLoadingMore(pages > 1);
+    const read = async (url: string) => {
+      let more = false;
+      let limit = 200;
+      const data = await api<T>(
+        url,
+        "GET",
+        undefined,
+        undefined,
+        (response) => {
+          more = response.headers.get("X-Has-More") === "true";
+          limit = Number(
+            response.headers.get("X-Page-Limit") ||
+              new URL(url, "http://clinic").searchParams.get("limit") ||
+              200,
+          );
+        },
+      );
+      return { data, more, limit };
+    };
+    const fetchPages = async () => {
+      let firstPath = path;
+      if (mode === "page" && pages > 1) {
+        const url = new URL(path, "http://clinic");
+        url.searchParams.set("limit", String(pageLimit.current));
+        url.searchParams.set(
+          "offset",
+          String(
+            Number(url.searchParams.get("offset") || 0) +
+              (pages - 1) * pageLimit.current,
+          ),
+        );
+        firstPath = url.pathname + url.search;
+      }
+      const first = await read(firstPath);
+      pageLimit.current = first.limit;
+      const subsequent = await Promise.all(
+        Array.from({ length: mode === "page" ? 0 : pages - 1 }, (_, index) => {
+          const url = new URL(path, "http://clinic");
+          const offset =
+            Number(url.searchParams.get("offset") || 0) +
+            (index + 1) * first.limit;
+          url.searchParams.set("limit", String(first.limit));
+          url.searchParams.set("offset", String(offset));
+          return read(url.pathname + url.search);
+        }),
+      );
+      const result = [first, ...subsequent];
+      if (active) {
+        setData(mergePages(result.map((page) => page.data)));
+        setMore(result[result.length - 1].more);
+        setLoadedPath(path);
+        setLoadedAccess(accessRevision);
+        setLoadedPage(pages);
+      }
+    };
+    void fetchPages()
+      .catch((error) => active && setError(error.message))
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [path, refresh, reload, epoch, accessRevision, pages, mode]);
+  const current =
+    loadedPath === path &&
+    loadedAccess === accessRevision &&
+    (mode === "append" || loadedPage === pages);
+  return {
+    data: current ? data : null,
+    error,
+    loading: loading || !!(path && !current && !error),
+    reload: () => setReload((value) => value + 1),
+    hasMore: current && hasMore,
+    loadingMore,
+    paginationMode: mode,
+    hasPrevious: mode === "page" && pages > 1,
+    page: pages,
+    previousPage: () =>
+      setPageRequest({
+        path,
+        access: accessRevision,
+        count: Math.max(1, pages - 1),
+      }),
+    loadMore: () => {
+      if (current && hasMore && !loadingMore)
+        setPageRequest({ path, access: accessRevision, count: pages + 1 });
+    },
+  };
+}
+export function More({
+  resource,
+  label,
+}: {
+  resource: { hasMore: boolean; loadingMore: boolean; loadMore: () => void };
+  label?: string;
+}) {
+  const { lang, online } = useApp();
+  return resource.hasMore ? (
+    <div className="pagination">
+      <button
+        disabled={resource.loadingMore || !online}
+        onClick={resource.loadMore}
+      >
+        {resource.loadingMore
+          ? lang === "ar"
+            ? "جارٍ التحميل…"
+            : "Loading…"
+          : label || (lang === "ar" ? "تحميل المزيد" : "Load more")}
+      </button>
+    </div>
+  ) : null;
+}
+export function State({
+  resource,
+  children,
+  moreLabel,
+}: {
+  resource: {
+    error: string;
+    loading: boolean;
+    reload: () => void;
+    hasMore?: boolean;
+    loadingMore?: boolean;
+    loadMore?: () => void;
+    paginationMode?: string;
+    hasPrevious?: boolean;
+    page?: number;
+    previousPage?: () => void;
+  };
+  children: ReactNode;
+  moreLabel?: string;
+}) {
+  const { t } = useApp();
+  if (resource.loading)
+    return (
+      <div className="state" role="status">
+        <LoaderCircle className="spin" />
+        {t("loading")}
+      </div>
+    );
+  if (resource.error)
+    return (
+      <div className="state error" role="alert">
+        <AlertCircle />
+        <span>{resource.error}</span>
+        <button onClick={resource.reload}>
+          <RefreshCw size={16} />
+          {t("retry")}
+        </button>
+      </div>
+    );
+  return (
+    <>
+      {children}
+      {resource.paginationMode === "page" && resource.loadMore ? (
+        <div className="pagination">
+          <button
+            disabled={!resource.hasPrevious || !!resource.loadingMore}
+            onClick={resource.previousPage}
+          >
+            {t("previousPage")}
+          </button>
+          <span>{resource.page}</span>
+          <button
+            disabled={!resource.hasMore || !!resource.loadingMore}
+            onClick={resource.loadMore}
+          >
+            {t("nextPage")}
+          </button>
+        </div>
+      ) : (
+        resource.hasMore &&
+        resource.loadMore && (
+          <More
+            resource={{
+              hasMore: resource.hasMore,
+              loadingMore: !!resource.loadingMore,
+              loadMore: resource.loadMore,
+            }}
+            label={moreLabel}
+          />
+        )
+      )}
+    </>
+  );
+}
+export function Empty() {
+  const { t } = useApp();
+  return <div className="empty">{t("empty")}</div>;
+}
+export function Badge({ children }: { children: ReactNode }) {
+  const { t } = useApp();
+  return (
+    <span className={`badge badge-${children}`}>
+      {typeof children === "string" ? t(children) : children}
+    </span>
+  );
+}
+export function Card({
+  title,
+  aside,
+  children,
+  className = "",
+}: {
+  title?: string;
+  aside?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={`card ${className}`}>
+      {(title || aside) && (
+        <div className="card-title">
+          <h2>{title}</h2>
+          {aside}
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}
+export function Field({
+  name,
+  label,
+  type = "text",
+  required = false,
+  options,
+  defaultValue,
+  help,
+  min,
+  max,
+  step,
+  onValue,
+  ...rest
+}: {
+  name: string;
+  label: string;
+  type?: string;
+  required?: boolean;
+  options?: { value: string; label: string }[];
+  defaultValue?: any;
+  help?: string;
+  min?: number;
+  max?: number;
+  step?: string;
+  placeholder?: string;
+  disabled?: boolean;
+  onValue?: (value: string) => void;
+  list?: string;
+  readOnly?: boolean;
+}) {
+  return (
+    <label className={type === "textarea" ? "field wide" : "field"}>
+      <span>
+        {label}
+        {required && (
+          <b className="required" aria-hidden="true">
+            {" "}
+            *
+          </b>
+        )}
+      </span>
+      {options ? (
+        <select
+          aria-label={label}
+          name={name}
+          defaultValue={defaultValue}
+          required={required}
+          onChange={(e) => onValue?.(e.target.value)}
+          {...rest}
+        >
+          {!defaultValue && <option value="">—</option>}
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      ) : type === "textarea" ? (
+        <textarea
+          aria-label={label}
+          name={name}
+          defaultValue={defaultValue}
+          required={required}
+          rows={3}
+          onChange={(e) => onValue?.(e.target.value)}
+          {...rest}
+        />
+      ) : (
+        <input
+          aria-label={label}
+          name={name}
+          type={type}
+          required={required}
+          defaultValue={defaultValue}
+          min={min}
+          max={max}
+          step={step}
+          onChange={(e) => onValue?.(e.target.value)}
+          {...rest}
+        />
+      )}{" "}
+      {help && <small>{help}</small>}
+    </label>
+  );
+}
+export const values = (form: HTMLFormElement) =>
+  Object.fromEntries(new FormData(form).entries()) as Record<string, string>;
+export function CommandForm({
+  children,
+  onSubmit,
+  submitLabel,
+  reset = true,
+  className = "",
+  draft,
+  onDraft,
+}: {
+  children: ReactNode;
+  onSubmit: (v: Record<string, string>, form: HTMLFormElement) => Promise<any>;
+  submitLabel?: string;
+  reset?: boolean;
+  className?: string;
+  draft?: Record<string, string>;
+  onDraft?: (fields: Record<string, string>) => void;
+}) {
+  const { online, notify, t, changed } = useApp();
+  const [busy, setBusy] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!draft || !formRef.current) return;
+    for (const [name, value] of Object.entries(draft)) {
+      const control = formRef.current.elements.namedItem(name);
+      if (
+        control instanceof HTMLInputElement ||
+        control instanceof HTMLTextAreaElement ||
+        control instanceof HTMLSelectElement
+      ) {
+        if (control instanceof HTMLInputElement && control.type === "file")
+          continue;
+        control.value = value;
+      }
+    }
+  }, []);
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    setBusy(true);
+    try {
+      await onSubmit(values(form), form);
+      notify(t("success"));
+      if (reset) form.reset();
+      changed();
+    } catch (e) {
+      notify((e as Error).message, true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form
+      ref={formRef}
+      onChange={(event) => onDraft?.(values(event.currentTarget))}
+      onSubmit={submit}
+      className={`form-grid ${className}`}
+    >
+      <fieldset disabled={busy || !online}>
+        {children}
+        <div className="form-actions">
+          <button className="primary" type="submit">
+            {busy ? (
+              <LoaderCircle size={18} className="spin" />
+            ) : (
+              <CheckCircle2 size={17} />
+            )}{" "}
+            {submitLabel || t("save")}
+          </button>
+        </div>
+      </fieldset>
+    </form>
+  );
+}
+export function Action({
+  path,
+  body = {},
+  children,
+  className = "",
+  method = "POST",
+  onDone,
+}: {
+  path: string;
+  body?: any;
+  children: ReactNode;
+  className?: string;
+  method?: string;
+  onDone?: (data: any) => void;
+}) {
+  const { online, notify, changed, t } = useApp();
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      className={className}
+      disabled={busy || !online}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          const data = await api(path, method, body);
+          notify(t("success"));
+          changed();
+          onDone?.(data);
+        } catch (e) {
+          notify((e as Error).message, true);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      {busy ? <LoaderCircle className="spin" size={16} /> : null}
+      {children}
+    </button>
+  );
+}
+export function SelectPatient({
+  patients,
+  value,
+  onChange,
+  name,
+  required = false,
+}: {
+  patients: Row[];
+  value: string;
+  onChange: (id: string) => void;
+  name?: string;
+  required?: boolean;
+}) {
+  const { t, lang, actor } = useApp();
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(search), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+  const results = useResource<Row[]>(
+    actor?.portal === "staff" && query
+      ? "/staff/patients?search=" + encodeURIComponent(query)
+      : null,
+  );
+  const options =
+    query && actor?.portal === "staff" ? results.data || [] : patients;
+  const selected = patients.find((patient) => patient.id === value);
+  const choices =
+    selected && !options.some((patient) => patient.id === value)
+      ? [selected, ...options]
+      : options;
+  return (
+    <div className="patient-picker">
+      {actor?.portal === "staff" && (
+        <label className="field">
+          <span>{lang === "ar" ? "بحث عن طفل" : "Find a child"}</span>
+          <input
+            aria-label={lang === "ar" ? "بحث عن طفل" : "Find a child"}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            autoComplete="off"
+            placeholder={
+              lang === "ar"
+                ? "الاسم أو الهاتف أو رقم الملف"
+                : "Name, phone or record ID"
+            }
+          />
+          {results.error && <small role="alert">{results.error}</small>}
+        </label>
+      )}
+      <label className="field">
+        <span>{t("patient")}</span>
+        <select
+          aria-label={t("patient")}
+          name={name}
+          required={required}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        >
+          <option value="">{t("patient")}</option>
+          {choices.map((p) => (
+            <option key={p.id} value={p.id}>
+              {field(p, "name")}
+            </option>
+          ))}
+        </select>
+      </label>
+      {query && (
+        <More
+          resource={results}
+          label={
+            lang === "ar"
+              ? "تحميل نتائج بحث إضافية"
+              : "Load more search results"
+          }
+        />
+      )}
+    </div>
+  );
+}
+export function Rows({
+  rows,
+  columns,
+  onSelect,
+}: {
+  rows: Row[];
+  columns: { key: string; title: string; render?: (r: Row) => ReactNode }[];
+  onSelect?: (r: Row) => void;
+}) {
+  if (!rows.length) return <Empty />;
+  return (
+    <div className="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            {columns.map((c) => (
+              <th key={c.key}>{c.title}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr
+              key={r.id || i}
+              onClick={() => onSelect?.(r)}
+              className={onSelect ? "selectable" : ""}
+            >
+              {columns.map((c, index) => (
+                <td key={c.key}>
+                  {onSelect && index === 0 ? (
+                    <button
+                      className="row-select"
+                      aria-label={String(
+                        field(
+                          r,
+                          "patientName",
+                          field(
+                            r,
+                            "name",
+                            field(r, "reference", field(r, c.key, "—")),
+                          ),
+                        ),
+                      )}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onSelect(r);
+                      }}
+                    >
+                      {c.render ? c.render(r) : String(field(r, c.key, "—"))}
+                    </button>
+                  ) : c.render ? (
+                    c.render(r)
+                  ) : (
+                    String(field(r, c.key, "—"))
+                  )}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+export function money(minor: any, lang: Lang) {
+  return new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en-GB", {
+    style: "currency",
+    currency: "EGP",
+  }).format(Number(minor || 0) / 100);
+}
+export function date(value: any, lang: Lang) {
+  if (!value) return "—";
+  const d = new Date(value);
+  return isNaN(d.getTime())
+    ? String(value)
+    : new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "Africa/Cairo",
+      }).format(d);
+}
+export const day = () =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+export const timestamp = (dateTime: string) => {
+  const intended = new Date(dateTime + ":00Z");
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Africa/Cairo",
+    timeZoneName: "longOffset",
+  }).formatToParts(intended);
+  const offset =
+    parts.find((p) => p.type === "timeZoneName")?.value.replace("GMT", "") ||
+    "+02:00";
+  return new Date(dateTime + ":00" + offset).toISOString();
+};

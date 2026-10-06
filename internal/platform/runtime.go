@@ -1,0 +1,151 @@
+package platform
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+type Runtime struct {
+	Development          bool   `json:"development"`
+	DataDir              string `json:"dataDir"`
+	BackupDir            string `json:"backupDir"`
+	Listen               string `json:"listen"`
+	LANOrigin            string `json:"lanOrigin"`
+	CertificateFile      string `json:"certificateFile"`
+	PrivateKeyFile       string `json:"privateKeyFile"`
+	RemoteStaffListen    string `json:"remoteStaffListen"`
+	RemoteGuardianListen string `json:"remoteGuardianListen"`
+	StaffOrigin          string `json:"staffOrigin"`
+	GuardianOrigin       string `json:"guardianOrigin"`
+	CloudflaredService   string `json:"cloudflaredService,omitempty"`
+	AttestationDir       string `json:"attestationDir,omitempty"`
+}
+
+func LoadRuntime(path string) (Runtime, error) {
+	var c Runtime
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return c, err
+	}
+	if err = json.Unmarshal(b, &c); err != nil {
+		return c, err
+	}
+	if !c.Development && c.AttestationDir == "" {
+		c.AttestationDir = filepath.Join(filepath.Dir(path), "protection")
+	}
+	return c, c.Validate()
+}
+func (c *Runtime) Validate() error {
+	if c.DataDir == "" || c.BackupDir == "" {
+		return errors.New("dataDir and backupDir are required")
+	}
+	var err error
+	c.DataDir, err = filepath.Abs(c.DataDir)
+	if err != nil {
+		return err
+	}
+	c.BackupDir, err = filepath.Abs(c.BackupDir)
+	if err != nil {
+		return err
+	}
+	if filepath.Clean(c.DataDir) == filepath.Clean(c.BackupDir) {
+		return errors.New("backup repository must be separate from primary data")
+	}
+	if within(c.DataDir, c.BackupDir) || within(c.BackupDir, c.DataDir) {
+		return errors.New("storage repositories cannot contain each other")
+	}
+	if err = rejectSymlink(c.DataDir); err != nil {
+		return err
+	}
+	if err = rejectSymlink(c.BackupDir); err != nil {
+		return err
+	}
+	if c.Listen == "" {
+		if c.Development {
+			c.Listen = "127.0.0.1:8080"
+		} else {
+			c.Listen = ":8443"
+		}
+	}
+	if c.Development {
+		host, _, err := net.SplitHostPort(c.Listen)
+		if err != nil || host != "127.0.0.1" {
+			return errors.New("development listener must be 127.0.0.1")
+		}
+		if c.RemoteStaffListen != "" || c.RemoteGuardianListen != "" {
+			return errors.New("development mode cannot expose remote listeners")
+		}
+		return nil
+	}
+	if c.CloudflaredService == "" {
+		c.CloudflaredService = "cloudflared"
+	}
+	if c.AttestationDir != "" && (within(c.DataDir, c.AttestationDir) || within(c.BackupDir, c.AttestationDir)) {
+		return errors.New("storage attestation authority must be outside service-writable storage")
+	}
+	ports := map[string]bool{}
+	for _, listen := range []string{c.Listen, c.RemoteStaffListen, c.RemoteGuardianListen} {
+		if listen == "" {
+			continue
+		}
+		_, port, e := net.SplitHostPort(listen)
+		n, e2 := strconv.Atoi(port)
+		if e != nil || e2 != nil || n < 1 || n > 65535 || ports[port] {
+			return errors.New("listeners require distinct valid ports")
+		}
+		ports[port] = true
+	}
+	if c.CertificateFile == "" || c.PrivateKeyFile == "" || c.LANOrigin == "" {
+		return errors.New("trusted LAN HTTPS configuration is required")
+	}
+	for _, origin := range []string{c.LANOrigin, c.StaffOrigin, c.GuardianOrigin} {
+		if origin == "" {
+			continue
+		}
+		u, err := url.Parse(origin)
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+			return fmt.Errorf("origin must be an HTTPS origin")
+		}
+	}
+	if c.RemoteStaffListen != "" && c.StaffOrigin == "" || c.RemoteGuardianListen != "" && c.GuardianOrigin == "" {
+		return errors.New("configured tunnel listeners require corresponding public HTTPS origins")
+	}
+	if c.StaffOrigin != "" && c.GuardianOrigin != "" && strings.EqualFold(c.StaffOrigin, c.GuardianOrigin) {
+		return errors.New("staff and guardian public origins must be distinct")
+	}
+	for _, path := range []string{c.CertificateFile, c.PrivateKeyFile} {
+		abs, e := filepath.Abs(path)
+		if e != nil || !within(filepath.Join(c.DataDir, "tls"), abs) {
+			return errors.New("TLS material must remain inside protected dataDir/tls")
+		}
+		if e = rejectSymlink(abs); e != nil {
+			return e
+		}
+	}
+	for _, listen := range []string{c.RemoteStaffListen, c.RemoteGuardianListen} {
+		if listen == "" {
+			continue
+		}
+		host, _, err := net.SplitHostPort(listen)
+		if err != nil || host != "127.0.0.1" {
+			return errors.New("tunnel listeners must bind only to 127.0.0.1")
+		}
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	binaryDir := filepath.Dir(exe)
+	rel, err := filepath.Rel(binaryDir, c.DataDir)
+	if err != nil || rel == "." || (!strings.HasPrefix(rel, ".."+string(filepath.Separator)) && rel != "..") {
+		return errors.New("dataDir must be outside executable directory")
+	}
+	return nil
+}

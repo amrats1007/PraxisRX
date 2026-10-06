@@ -1,0 +1,34 @@
+$ErrorActionPreference = 'Stop'
+$env:GOTOOLCHAIN = 'local'
+$notice = [Text.StringBuilder]::new()
+[void]$notice.AppendLine('PraxisRX third-party component notices')
+[void]$notice.AppendLine('Software attribution applies to PraxisRX code. Clinic branding and records belong to their respective rights holders. Third-party components retain their own licences. This inventory includes build/test dependencies as well as shipped components; Node and Office are not required on the clinic host.')
+$missing = [Collections.Generic.List[string]]::new()
+function Add-Notices([string]$label, [string]$directory) {
+    $files = @(Get-ChildItem -LiteralPath $directory -File -ErrorAction SilentlyContinue | Where-Object Name -Match '^(LICENSE|LICENCE|COPYING|COPYRIGHT|NOTICE|OFL)([.-].*)?$')
+    if ($files.Count -eq 0) {
+        if ($label -like 'node_modules/@esbuild/*') { Add-Notices "$label (licence supplied by esbuild parent distribution)" (Join-Path (Get-Location) 'web/node_modules/esbuild'); return }
+        if ($label -like 'node_modules/@rollup/*') { Add-Notices "$label (licence supplied by Rollup parent distribution)" (Join-Path (Get-Location) 'web/node_modules/rollup'); return }
+        $missing.Add($label); return
+    }
+    [void]$notice.AppendLine("`n============================================================`n$label")
+    foreach ($file in $files) { [void]$notice.AppendLine("`n$($file.Name)`n$([IO.File]::ReadAllText($file.FullName))") }
+}
+$modules = & go list -m -f '{{.Path}}|{{.Version}}|{{.Dir}}' all
+if ($LASTEXITCODE -ne 0) { throw 'Could not read pinned Go modules' }
+foreach ($module in $modules) {
+    $parts = $module.Split('|')
+    if ($parts[0] -eq 'github.com/misktech/praxisrx') { continue }
+    if ($parts.Count -eq 3 -and $parts[2]) { Add-Notices "$($parts[0]) $($parts[1]) (Go)" $parts[2] }
+}
+$lock = Get-Content -LiteralPath 'web/package-lock.json' -Raw | ConvertFrom-Json -AsHashtable
+foreach ($property in $lock.packages.GetEnumerator()) {
+    if (-not $property.Key) { continue }
+    $directory = Join-Path (Get-Location) ('web/' + $property.Key)
+    if (Test-Path -LiteralPath $directory) { Add-Notices "$($property.Key) $($property.Value.version) (frontend/build)" $directory }
+}
+Get-ChildItem -LiteralPath 'internal/documents/fonts' -File -ErrorAction SilentlyContinue | Where-Object Name -Match '(LICENSE|OFL|NOTICE)' | ForEach-Object {
+    [void]$notice.AppendLine("`n============================================================`nEmbedded document font: $($_.Name)`n$([IO.File]::ReadAllText($_.FullName))")
+}
+[IO.File]::WriteAllText((Join-Path (Get-Location) 'web/public/THIRD-PARTY-NOTICES.txt'), $notice.ToString(), [Text.UTF8Encoding]::new($false))
+if($missing.Count -gt 0){throw ('Missing component licence text: ' + (($missing | Sort-Object -Unique) -join ', '))}

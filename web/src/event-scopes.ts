@@ -1,0 +1,93 @@
+export function resourceScope(path: string | null) {
+  if (!path) return "";
+  if (path.includes("/notifications")) return "notifications";
+  if (path.includes("/dashboard")) return "dashboard";
+  if (path.includes("/growth")) return "growth";
+  if (path.includes("/print-")) return "printing";
+  if (path.includes("/backups") || path.endsWith("/health")) return "backup";
+  if (
+    path.includes("/settings") ||
+    path.includes("/workflow-settings") ||
+    path.includes("/policies") ||
+    path.includes("/users") ||
+    path.includes("/permissions")
+  )
+    return "settings";
+  if (path.includes("/test-orders")) return "tests";
+  if (path.includes("/records") || path.includes("/clinical-profiles"))
+    return "records";
+  if (path.includes("/tasks")) return "tasks";
+  if (path.includes("/stock")) return "stock";
+  if (path.includes("/attachments")) return "attachments";
+  if (path.includes("/chat")) return "chat";
+  if (
+    /\/(charges|payments|refunds|register|transfer-reports|financial-summary)/.test(
+      path,
+    )
+  )
+    return "finance";
+  if (path.includes("/reports")) return "reports";
+  if (path.includes("/appointments")) return "appointments";
+  if (path.includes("/visits")) return "visits";
+  if (/\/(patients|children|guardians|bindings|child-requests)/.test(path))
+    return "patients";
+  return "identity";
+}
+export function eventScopes(action: string) {
+  if (action === "binding.revoke")
+    return [
+      "patients",
+      "records",
+      "tests",
+      "finance",
+      "appointments",
+      "chat",
+      "attachments",
+      "growth",
+    ];
+  if (action === "session.changed")
+    return [
+      "identity",
+      "settings",
+      "patients",
+      "records",
+      "tests",
+      "finance",
+      "appointments",
+      "chat",
+      "attachments",
+      "dashboard",
+      "visits",
+      "tasks",
+      "stock",
+    ];
+  if (/^(visit|room|queue|appointment)\./.test(action))
+    return [
+      "dashboard",
+      "visits",
+      "appointments",
+      "patients",
+      "tasks",
+      "finance",
+      "growth",
+    ];
+  if (/^(record|clinical|test)\./.test(action))
+    return ["records", "tests", "tasks", "growth", "printing", "dashboard"];
+  if (/^task\./.test(action)) return ["tasks", "dashboard", "stock", "records"];
+  if (/^(charge|payment|refund|register|transfer)\./.test(action))
+    return ["finance", "dashboard", "reports"];
+  if (/^(chat|message)\./.test(action)) return ["chat"];
+  if (/^attachment\./.test(action)) return ["attachments", "chat", "tests"];
+  if (/^(stock|vaccination)\./.test(action))
+    return ["stock", "records", "tasks", "reports"];
+  if (
+    /^(setting|settings|policy|clinic|user|binding|patient|child)\./.test(
+      action,
+    )
+  )
+    return ["settings", "identity", "patients", "appointments", "dashboard"];
+  if (/^(print|template)/.test(action)) return ["printing", "records"];
+  if (/^growth\./.test(action)) return ["growth", "settings"];
+  if (/^backup\./.test(action)) return ["backup"];
+  return [];
+}

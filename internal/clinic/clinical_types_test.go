@@ -1,0 +1,103 @@
+package clinic
+
+import (
+	"encoding/json"
+	"testing"
+)
+
+func TestLongitudinalProfileUnknownNoneAndAllergyRevisionsAreExplicit(t *testing.T) {
+	h := setup(t)
+	h.expect("staff", "clinical-profiles", `{"patientId":"p","profile":{"allergies":[],"chronicConditions":[]}}`, "missing-assessments", 400)
+	body := `{"patientId":"p","profile":{"allergyAssessment":"unknown","allergies":[],"conditionAssessment":"none","chronicConditions":[],"birthHistory":"Physician-entered history"}}`
+	record := h.create("clinical-profiles", body, "profile")
+	code, out := h.call("guardian", "GET", "clinical-profiles?patientId=p", "", "")
+	if code != 200 || out["data"] != nil {
+		t.Fatal("draft profile visible", code, out)
+	}
+	h.expect("staff", "records/"+record+"/sign", `{"version":1}`, "sign", 200)
+	_, out = h.call("guardian", "GET", "clinical-profiles?patientId=p", "", "")
+	profile := out["data"].(map[string]any)["body"].(map[string]any)["profile"].(map[string]any)
+	if profile["allergyAssessment"] != "unknown" || profile["conditionAssessment"] != "none" {
+		t.Fatal(profile)
+	}
+	child := h.create("clinical-profiles", `{"patientId":"p","sourceId":"`+record+`","version":2,"reason":"Reaction history confirmed","profile":{"allergyAssessment":"recorded","allergies":[{"name":"Reported drug","reaction":"Rash","severity":"unknown"}],"conditionAssessment":"none","chronicConditions":[]}}`, "revision")
+	h.expect("staff", "records/"+child+"/sign", `{"version":1}`, "sign2", 200)
+	var original string
+	h.db.QueryRow("SELECT body FROM records WHERE id=?", record).Scan(&original)
+	var old map[string]any
+	json.Unmarshal([]byte(original), &old)
+	if old["profile"].(map[string]any)["allergyAssessment"] != "unknown" {
+		t.Fatal("profile original overwritten", old)
+	}
+	_, out = h.call("guardian", "GET", "clinical-profiles?patientId=p", "", "")
+	if out["data"].(map[string]any)["id"] != child {
+		t.Fatal(out)
+	}
+}
+func TestPrescriptionAndFollowupCannotBeSignedOrFinalizedWithMissingManualFields(t *testing.T) {
+	h := setup(t)
+	bad := h.create("records", `{"patientId":"p","visitId":"v","kind":"prescription","body":{"medicines":[{"name":"Doctor-entered medicine","dose":"guess"}]}}`, "bad")
+	h.expect("staff", "records/"+bad+"/sign", `{"version":1}`, "signbad", 409)
+	h.expect("staff", "visits/v/finalize", `{"version":1}`, "finalbad", 409)
+	var finalized int
+	h.db.QueryRow("SELECT COUNT(*) FROM visits WHERE clinical_finalized_at IS NOT NULL").Scan(&finalized)
+	if finalized != 0 {
+		t.Fatal("invalid prescription finalized")
+	}
+	updated := h.create("records/"+bad+"/revise-draft", `{"version":1,"reason":"Enter explicit doctor dose and schedule","body":{"medicines":[{"name":"Doctor-entered medicine","amount":0.5,"unit":"ml","schedule":"Physician-entered schedule","duration":"Physician-entered duration"}]}}`, "revise")
+	h.expect("staff", "records/"+updated+"/sign", `{"version":1}`, "signgood", 200)
+	followup := h.create("records", `{"patientId":"p","kind":"followup","body":{"instructions":"Return for review"}}`, "followup")
+	h.expect("staff", "records/"+followup+"/sign", `{"version":1}`, "signfollowup", 409)
+}
+func TestHistoricalVaccinationAndRecommendationAreSeparateFromCurrentStockAdministration(t *testing.T) {
+	h := setup(t)
+	history := h.create("vaccination-history", `{"patientId":"p","vaccineName":"Reported vaccine","administeredDate":"2024-10-06","doseStatus":"unknown","source":"document","evidenceNote":"Physician reviewed vaccination card"}`, "history")
+	h.expect("staff", "records/"+history+"/sign", `{"version":1}`, "signhistory", 200)
+	recommendation := h.create("vaccination-recommendations", `{"patientId":"p","visitId":"v","vaccineName":"Doctor-entered recommendation","doseAmount":0.5,"doseUnit":"ml","targetDate":"2026-10-07","instructions":"Physician-entered plan"}`, "recommend")
+	h.expect("staff", "records/"+recommendation+"/sign", `{"version":1}`, "signrecommend", 200)
+	var movements, discrepancies int
+	h.db.QueryRow("SELECT COUNT(*) FROM stock_movements").Scan(&movements)
+	h.db.QueryRow("SELECT COUNT(*) FROM stock_discrepancies").Scan(&discrepancies)
+	if movements != 0 || discrepancies != 0 {
+		t.Fatal("historical/recommended vaccination fabricated current stock", movements, discrepancies)
+	}
+}
+func TestSignedPostTaskAddedAfterExitIsCreatedOnceAndPendingSourceTaskCancelled(t *testing.T) {
+	h := setup(t)
+	h.db.Exec(`INSERT INTO room_sessions(id,visit_id,entered_at,entered_by,exited_at,exited_by) VALUES('room','v','2026-10-06T08:55:00Z','s','2026-10-06T09:00:00Z','s')`)
+	original := h.create("records", `{"patientId":"p","visitId":"v","kind":"note","body":{"text":"Clinical plan","postTask":{"kind":"check","title":"Original check","instructions":"Original instruction"}}}`, "original")
+	h.expect("staff", "records/"+original+"/sign", `{"version":1}`, "sign", 200)
+	var tasks int
+	h.db.QueryRow("SELECT COUNT(*) FROM tasks WHERE status='pending'").Scan(&tasks)
+	if tasks != 1 {
+		t.Fatal("post-exit signed task not created", tasks)
+	}
+	child := h.create("records/"+original+"/amend", `{"version":2,"reason":"Updated followup instruction","body":{"text":"Revised plan","postTask":{"kind":"check","title":"Updated check","instructions":"Updated instruction"}}}`, "amend")
+	h.expect("staff", "records/"+child+"/sign", `{"version":1}`, "signchild", 200)
+	h.expect("staff", "records/"+child+"/sign", `{"version":1}`, "signchild", 200)
+	var pending, cancelled int
+	h.db.QueryRow("SELECT COUNT(*) FROM tasks WHERE status='pending'").Scan(&pending)
+	h.db.QueryRow("SELECT COUNT(*) FROM tasks WHERE status='cancelled' AND reason<>''").Scan(&cancelled)
+	if pending != 1 || cancelled != 1 {
+		t.Fatal(pending, cancelled)
+	}
+}
+func TestActualVaccinationRequiresManualDoseAndCorrectionsPreserveStockFacts(t *testing.T) {
+	h := setup(t)
+	product := h.create("stock/products", `{"name":"Vaccine","unit":"dose","unitsPerContainer":5,"lowStock":1,"openHours":24}`, "product")
+	received := h.expect("staff", "stock/receive", `{"productId":"`+product+`","lotNumber":"L","expiresAt":"2027-01-01T00:00:00Z","containers":1}`, "receive", 200)
+	container := received["data"].(map[string]any)["containerIds"].([]any)[0].(string)
+	h.expect("staff", "vaccinations", `{"patientId":"p","productId":"`+product+`","containerId":"`+container+`","quantity":1,"body":{"site":"arm"}}`, "missing-dose", 400)
+	result := h.expect("staff", "vaccinations", `{"patientId":"p","productId":"`+product+`","containerId":"`+container+`","quantity":1,"body":{"site":"arm","doseAmount":0.5,"doseUnit":"ml"}}`, "actual", 200)
+	record := result["data"].(map[string]any)["recordId"].(string)
+	h.expect("staff", "records/"+record+"/sign", `{"version":1}`, "sign", 200)
+	h.expect("staff", "records/"+record+"/amend", `{"version":2,"reason":"Correct note","body":{"productId":"wrong","doseAmount":0.5,"doseUnit":"ml","notes":"Changed"}}`, "wrong-product", 409)
+	child := h.create("records/"+record+"/amend", `{"version":2,"reason":"Correct site","body":{"doseAmount":0.5,"doseUnit":"ml","site":"other arm"}}`, "amend")
+	h.expect("staff", "records/"+child+"/sign", `{"version":1}`, "sign-child", 200)
+	var balance, administrations int64
+	h.db.QueryRow("SELECT SUM(quantity) FROM stock_movements WHERE container_id=?", container).Scan(&balance)
+	h.db.QueryRow("SELECT COUNT(*) FROM stock_movements WHERE kind='administration'").Scan(&administrations)
+	if balance != 4 || administrations != 1 {
+		t.Fatal(balance, administrations)
+	}
+}

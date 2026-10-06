@@ -1,0 +1,15 @@
+{
+  "development": false,
+  "dataDir": "C:\\ProgramData\\PraxisRX\\data",
+  "backupDir": "E:\\PraxisRX\\backups",
+  "listen": ":8443",
+  "lanOrigin": "https://clinic.example.lan:8443",
+  "certificateFile": "C:\\ProgramData\\PraxisRX\\data\\tls\\server.crt",
+  "privateKeyFile": "C:\\ProgramData\\PraxisRX\\data\\tls\\server.key",
+  "remoteStaffListen": "127.0.0.1:9081",
+  "remoteGuardianListen": "127.0.0.1:9082",
+  "staffOrigin": "https://staff.example.com",
+  "guardianOrigin": "https://guardian.example.com",
+  "cloudflaredService": "cloudflared",
+  "attestationDir": "C:\\ProgramData\\PraxisRX\\config\\protection"
+}

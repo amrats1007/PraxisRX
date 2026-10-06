@@ -1,0 +1,296 @@
+package platform
+
+import (
+	"archive/zip"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"github.com/google/uuid"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// Restore decrypts a portable export into an empty destination, then rewraps both keys for this host.
+// Development must be explicitly requested; production always uses Windows machine DPAPI.
+func Restore(ctx context.Context, archivePath, destination string, pkg []byte, passphrase string, development ...bool) (err error) {
+	dev := len(development) > 0 && development[0]
+	if !dev && !IsAdministrator() {
+		return fmt.Errorf("production restore requires an OS-elevated administrator before plaintext staging")
+	}
+	dest, err := filepath.Abs(destination)
+	if err != nil {
+		return err
+	}
+	if dest == filepath.VolumeName(dest)+string(filepath.Separator) || rejectSymlink(dest) != nil {
+		return fmt.Errorf("unsafe restore destination")
+	}
+	if err = emptyDestination(dest); err != nil {
+		return err
+	}
+	key, err := unlockRecovery(pkg, passphrase)
+	if err != nil {
+		return err
+	}
+	if err = rejectSymlink(archivePath); err != nil {
+		return err
+	}
+	archive, err := zip.OpenReader(archivePath)
+	if err != nil {
+		return err
+	}
+	defer archive.Close()
+	parts := map[string]*zip.File{}
+	var id string
+	for _, f := range archive.File {
+		if f.FileInfo().IsDir() || parts[f.Name] != nil {
+			return fmt.Errorf("invalid archive entries")
+		}
+		switch {
+		case f.Name == "recovery.pkg":
+			if f.UncompressedSize64 > 4096 {
+				return ErrIntegrity
+			}
+		case strings.HasPrefix(f.Name, "snapshot-") && strings.HasSuffix(f.Name, ".enc"):
+			candidate := strings.TrimSuffix(strings.TrimPrefix(f.Name, "snapshot-"), ".enc")
+			if !validBlobKey(candidate) || id != "" {
+				return ErrIntegrity
+			}
+			id = candidate
+		case strings.HasPrefix(f.Name, "objects/") && strings.HasSuffix(f.Name, ".blob"):
+			hash := strings.TrimSuffix(strings.TrimPrefix(f.Name, "objects/"), ".blob")
+			if !validHash(hash) || f.UncompressedSize64 > MaxBlobSize+64 {
+				return ErrIntegrity
+			}
+		default:
+			return fmt.Errorf("unexpected archive entry")
+		}
+		parts[f.Name] = f
+	}
+	if id == "" || parts["recovery.pkg"] == nil {
+		return fmt.Errorf("incomplete recovery archive")
+	}
+	if err = os.MkdirAll(filepath.Dir(dest), 0700); err != nil {
+		return err
+	}
+	u, e := uuid.NewV7()
+	if e != nil {
+		return e
+	}
+	stage := filepath.Join(filepath.Dir(dest), ".praxisrx-restore-"+u.String())
+	if !within(filepath.Dir(dest), stage) || stage == dest || rejectSymlink(stage) != nil {
+		return fmt.Errorf("unsafe restore staging")
+	}
+	if dev {
+		err = os.Mkdir(stage, 0700)
+	} else {
+		err = secureProductionDirectory(stage)
+	}
+	if err != nil {
+		return err
+	}
+	done := false
+	defer func() {
+		if !done { // Delete only the verified, newly created staging directory.
+			if within(filepath.Dir(dest), stage) && strings.HasPrefix(filepath.Base(stage), ".praxisrx-restore-") && rejectSymlink(stage) == nil {
+				os.RemoveAll(stage)
+			}
+		}
+	}()
+	snapshotZip := filepath.Join(stage, "snapshot.zip")
+	encrypted, err := parts["snapshot-"+id+".enc"].Open()
+	if err != nil {
+		return err
+	}
+	out, err := os.OpenFile(snapshotZip, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		encrypted.Close()
+		return err
+	}
+	err = decryptStream(out, contextReader{ctx, io.LimitReader(encrypted, 16<<30)}, key, "PraxisRX snapshot v1/"+id)
+	encrypted.Close()
+	if closeErr := out.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	snapshot, err := zip.OpenReader(snapshotZip)
+	if err != nil {
+		return err
+	}
+	var manifest backupManifest
+	var dbPart *zip.File
+	manifestFound := false
+	for _, f := range snapshot.File {
+		switch f.Name {
+		case "manifest.json":
+			if manifestFound || f.UncompressedSize64 > 16<<20 {
+				snapshot.Close()
+				return ErrIntegrity
+			}
+			manifestFound = true
+			r, e := f.Open()
+			if e != nil {
+				snapshot.Close()
+				return e
+			}
+			e = json.NewDecoder(io.LimitReader(r, 16<<20)).Decode(&manifest)
+			r.Close()
+			if e != nil {
+				snapshot.Close()
+				return e
+			}
+		case "clinic.db":
+			if dbPart != nil || f.UncompressedSize64 > 8<<30 {
+				snapshot.Close()
+				return ErrIntegrity
+			}
+			dbPart = f
+		default:
+			snapshot.Close()
+			return ErrIntegrity
+		}
+	}
+	if !manifestFound || manifest.Version != 1 || manifest.ID != id || len(manifest.RuntimeKey) != 32 || !validHash(manifest.DatabaseHash) || dbPart == nil {
+		snapshot.Close()
+		return ErrIntegrity
+	}
+	dbPath := filepath.Join(stage, "clinic.db")
+	r, err := dbPart.Open()
+	if err != nil {
+		snapshot.Close()
+		return err
+	}
+	dbOut, err := os.OpenFile(dbPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		r.Close()
+		snapshot.Close()
+		return err
+	}
+	_, err = io.Copy(dbOut, contextReader{ctx, r})
+	r.Close()
+	if closeErr := dbOut.Close(); err == nil {
+		err = closeErr
+	}
+	snapshot.Close()
+	if err != nil {
+		return err
+	}
+	if hash, e := fileHash(dbPath); e != nil || hash != manifest.DatabaseHash {
+		return ErrIntegrity
+	}
+	if err = os.Remove(snapshotZip); err != nil {
+		return err
+	}
+	for _, sub := range []string{"keys", "blobs"} {
+		if err = os.Mkdir(filepath.Join(stage, sub), 0700); err != nil {
+			return err
+		}
+	}
+	for blob, hash := range manifest.Objects {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if !validBlobKey(blob) || !validHash(hash) {
+			return ErrIntegrity
+		}
+		part := parts["objects/"+hash+".blob"]
+		if part == nil {
+			return fmt.Errorf("referenced encrypted object missing")
+		}
+		in, e := part.Open()
+		if e != nil {
+			return e
+		}
+		target := filepath.Join(stage, "blobs", blob+".blob")
+		out, e := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if e != nil {
+			in.Close()
+			return e
+		}
+		_, e = io.Copy(out, contextReader{ctx, in})
+		in.Close()
+		if closeErr := out.Close(); e == nil {
+			e = closeErr
+		}
+		if e != nil {
+			return e
+		}
+		if actual, e := fileHash(target); e != nil || actual != hash {
+			return ErrIntegrity
+		}
+		v := &Vault{dir: stage, key: manifest.RuntimeKey, development: dev}
+		if _, e = v.Get(blob); e != nil {
+			return e
+		}
+	}
+	checkDB, err := sql.Open("sqlite", dbPath+"?mode=ro")
+	if err != nil {
+		return err
+	}
+	var integrity string
+	err = checkDB.QueryRowContext(ctx, "PRAGMA integrity_check").Scan(&integrity)
+	checkDB.Close()
+	if err != nil || integrity != "ok" {
+		return fmt.Errorf("restored database integrity failed")
+	}
+	for _, entry := range []struct {
+		name string
+		key  []byte
+	}{{"runtime.key", manifest.RuntimeKey}, {"backup.key", key}} {
+		wrapped, e := wrapKey(entry.key, dev)
+		if e != nil {
+			return e
+		}
+		if e = exclusiveFile(filepath.Join(stage, "keys", entry.name), wrapped); e != nil {
+			return e
+		}
+	}
+	if err = exclusiveFile(filepath.Join(stage, "keys", "recovery.pkg"), pkg); err != nil {
+		return err
+	}
+	if err = exclusiveFile(filepath.Join(stage, "keys", "recovery.tag"), recoveryTag(key, pkg)); err != nil {
+		return err
+	}
+	if err = emptyDestination(dest); err != nil {
+		return err
+	}
+	if _, e = os.Stat(dest); e == nil {
+		if err = os.Remove(dest); err != nil {
+			return err
+		}
+	} else if !os.IsNotExist(e) {
+		return e
+	}
+	if err = os.Rename(stage, dest); err != nil {
+		return err
+	}
+	done = true
+	return nil
+}
+func emptyDestination(dest string) error {
+	if err := rejectSymlink(dest); err != nil {
+		return err
+	}
+	info, err := os.Stat(dest)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("restore destination must be an empty directory")
+	}
+	entries, err := os.ReadDir(dest)
+	if err != nil {
+		return err
+	}
+	if len(entries) > 0 {
+		return fmt.Errorf("restore destination is not empty; existing data will not be overwritten")
+	}
+	return nil
+}

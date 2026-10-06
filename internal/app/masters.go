@@ -1,0 +1,39 @@
+package app
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"github.com/misktech/praxisrx/internal/config"
+	"github.com/misktech/praxisrx/internal/core"
+	"net/http"
+)
+
+func (a *App) masters(w http.ResponseWriter, r *http.Request) {
+	var raw string
+	var version int
+	err := a.Engine.DB.QueryRowContext(r.Context(), "SELECT value,version FROM settings WHERE key='clinicalMasterData'").Scan(&raw, &version)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		core.Fail(w, r, err)
+		return
+	}
+	m := config.ClinicalMasters{Medications: []config.MasterItem{}, Diagnoses: []config.MasterItem{}, Allergens: []config.MasterItem{}, Investigations: []config.MasterItem{}}
+	if raw != "" && (json.Unmarshal([]byte(raw), &m) != nil || !m.Valid()) {
+		core.Fail(w, r, core.E("invalid_configuration", 409))
+		return
+	}
+	filter := func(items []config.MasterItem) []config.MasterItem {
+		out := []config.MasterItem{}
+		for _, i := range items {
+			if i.Enabled {
+				out = append(out, i)
+			}
+		}
+		return out
+	}
+	m.Medications = filter(m.Medications)
+	m.Diagnoses = filter(m.Diagnoses)
+	m.Allergens = filter(m.Allergens)
+	m.Investigations = filter(m.Investigations)
+	core.Reply(w, 200, map[string]any{"value": m, "version": version})
+}

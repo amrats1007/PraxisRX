@@ -1,0 +1,34 @@
+package config
+
+import "strings"
+
+type MasterItem struct {
+	ID       string `json:"id"`
+	NameAr   string `json:"nameAr"`
+	NameEn   string `json:"nameEn"`
+	Code     string `json:"code,omitempty"`
+	Category string `json:"category,omitempty"`
+	Enabled  bool   `json:"enabled"`
+}
+type ClinicalMasters struct {
+	Medications    []MasterItem `json:"medications"`
+	Diagnoses      []MasterItem `json:"diagnoses"`
+	Allergens      []MasterItem `json:"allergens"`
+	Investigations []MasterItem `json:"investigations"`
+}
+
+func (m ClinicalMasters) Valid() bool {
+	for _, list := range [][]MasterItem{m.Medications, m.Diagnoses, m.Allergens, m.Investigations} {
+		if len(list) > 2000 {
+			return false
+		}
+		seen := map[string]bool{}
+		for _, v := range list {
+			if strings.TrimSpace(v.ID) == "" || len(v.ID) > 80 || seen[v.ID] || strings.TrimSpace(v.NameAr) == "" || strings.TrimSpace(v.NameEn) == "" || len(v.NameAr) > 300 || len(v.NameEn) > 300 || len(v.Code) > 100 || len(v.Category) > 200 {
+				return false
+			}
+			seen[v.ID] = true
+		}
+	}
+	return true
+}

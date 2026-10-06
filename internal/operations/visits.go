@@ -1,0 +1,610 @@
+package operations
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"github.com/misktech/praxisrx/internal/clinic"
+	"github.com/misktech/praxisrx/internal/core"
+	"math"
+	"net/http"
+	"time"
+)
+
+type Measurement struct {
+	Value      float64 `json:"value"`
+	Unit       string  `json:"unit"`
+	MeasuredAt string  `json:"measuredAt"`
+	Posture    string  `json:"posture,omitempty"`
+}
+type visitInput struct {
+	PatientID         string                 `json:"patientId"`
+	AppointmentID     string                 `json:"appointmentId"`
+	VisitType         string                 `json:"visitType"`
+	Priority          string                 `json:"priority"`
+	SlotAt            string                 `json:"slotAt"`
+	ChiefComplaint    string                 `json:"chiefComplaint"`
+	Observations      map[string]Measurement `json:"observations"`
+	LateArrivalReason string                 `json:"lateArrivalReason"`
+}
+
+func (s *Service) visits(m *http.ServeMux, mw core.Middleware) {
+	s.route(m, mw, "GET", "staff/visits", "patients.read", s.visitList)
+	s.route(m, mw, "POST", "staff/visits", "visits.manage", s.arrive)
+	s.route(m, mw, "POST", "staff/visits/{id}/observations", "visits.intake|clinical.write", s.observations)
+	s.route(m, mw, "POST", "staff/visits/{id}/room-entry", "visits.manage", func(w http.ResponseWriter, r *http.Request) {
+		var in versionInput
+		if err := core.Decode(r, &in); err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+		v, err := s.RoomEntry(r.Context(), core.ActorFrom(r.Context()), core.Key(r), r.PathValue("id"), in.Version)
+		core.Handle(w, r, v, err)
+	})
+	s.route(m, mw, "POST", "staff/visits/{id}/room-exit", "visits.manage", func(w http.ResponseWriter, r *http.Request) {
+		var in versionInput
+		if err := core.Decode(r, &in); err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+		v, err := s.RoomExit(r.Context(), core.ActorFrom(r.Context()), core.Key(r), r.PathValue("id"), in.Version)
+		core.Handle(w, r, v, err)
+	})
+	s.route(m, mw, "POST", "staff/visits/{id}/queue", "visits.manage", s.queue)
+	s.route(m, mw, "POST", "staff/visits/{id}/cancel", "visits.manage", s.cancelVisit)
+	s.route(m, mw, "GET", "staff/dashboard", "patients.read", s.dashboard)
+}
+func (s *Service) requiredFields(ctx context.Context, q queryer, kind string) ([]string, error) {
+	c, err := schedule(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	v, ok := c.Type(kind)
+	if !ok {
+		return nil, core.E("invalid_visit_type", 400)
+	}
+	var raw string
+	err = q.QueryRowContext(ctx, "SELECT value FROM settings WHERE key='vitals'").Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, core.E("vitals_not_configured", 409)
+	}
+	if err != nil {
+		return nil, err
+	}
+	var settings struct {
+		Fields []struct {
+			Key      string `json:"key"`
+			Required bool   `json:"required"`
+		}
+	}
+	if json.Unmarshal([]byte(raw), &settings) != nil || len(settings.Fields) == 0 {
+		return nil, core.E("invalid_vitals", 409)
+	}
+	out := []string{}
+	seen := map[string]bool{}
+	for _, f := range settings.Fields {
+		if !req(f.Key) {
+			return nil, core.E("invalid_vitals", 409)
+		}
+		if f.Required && !seen[f.Key] {
+			seen[f.Key] = true
+			out = append(out, f.Key)
+		}
+	}
+	for _, key := range v.RequiredFields {
+		if !req(key) {
+			return nil, core.E("invalid_vitals", 409)
+		}
+		if !seen[key] {
+			seen[key] = true
+			out = append(out, key)
+		}
+	}
+	return out, nil
+}
+func (s *Service) validateMeasurements(values map[string]Measurement) error {
+	if len(values) > 100 {
+		return core.E("invalid_observations", 400)
+	}
+	for key, m := range values {
+		if !req(key) || key == "chiefComplaint" || !req(m.Unit) || !req(m.MeasuredAt) || math.IsNaN(m.Value) || math.IsInf(m.Value, 0) {
+			return core.E("invalid_observations", 400)
+		}
+		at, err := timeValue(m.MeasuredAt)
+		if err != nil || at.After(s.e.Now()) {
+			return core.E("invalid_measurement_time", 400)
+		}
+		switch key {
+		case "weight":
+			if m.Unit != "kg" || m.Value <= 0 || m.Value > 300 {
+				return core.E("invalid_weight", 400)
+			}
+		case "height":
+			if m.Unit != "cm" || m.Value <= 0 || m.Value > 250 || (m.Posture != "standing" && m.Posture != "recumbent") {
+				return core.E("invalid_height", 400)
+			}
+		case "temperature":
+			if m.Unit != "°C" || m.Value < 25 || m.Value > 45 {
+				return core.E("invalid_temperature", 400)
+			}
+		}
+	}
+	return nil
+}
+func visitRow(ctx context.Context, q queryer, id string) (map[string]any, error) {
+	return one(ctx, q, "SELECT v.*,p.name AS patient_name FROM visits v JOIN patients p ON p.id=v.patient_id WHERE v.id=?", id)
+}
+func (s *Service) visitList(w http.ResponseWriter, r *http.Request) {
+	where, args := "1=1", []any{}
+	for field, col := range map[string]string{"patientId": "v.patient_id", "id": "v.id"} {
+		if v := r.URL.Query().Get(field); v != "" {
+			if field == "patientId" {
+				where += " AND " + col + " IN " + staffPatientFamily
+			} else {
+				where += " AND " + col + "=?"
+			}
+			args = append(args, v)
+		}
+	}
+	out, err := pageRows(w, r, s.e.DB, "SELECT v.*,p.name AS patient_name FROM visits v JOIN patients p ON p.id=v.patient_id WHERE "+where+" ORDER BY v.created_at DESC,v.id DESC", args...)
+	projectVisits(out, core.ActorFrom(r.Context()))
+	core.Handle(w, r, out, err)
+}
+func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
+	var in visitInput
+	if err := core.Decode(r, &in); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	s.command(w, r, "visit.arrive", in.PatientID, in, func(tx *sql.Tx) (any, error) {
+		ctx := r.Context()
+		a := core.ActorFrom(ctx)
+		if err := existsPatient(ctx, tx, in.PatientID); err != nil {
+			return nil, err
+		}
+		if len(in.ChiefComplaint) > 10000 {
+			return nil, core.E("invalid_input", 400)
+		}
+		if in.Observations == nil {
+			in.Observations = map[string]Measurement{}
+		}
+		if err := s.validateMeasurements(in.Observations); err != nil {
+			return nil, err
+		}
+		var n int
+		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM visits WHERE patient_id=? AND status IN ('waiting','in_room')", in.PatientID).Scan(&n); err != nil {
+			return nil, err
+		}
+		if n > 0 {
+			return nil, core.E("patient_already_arrived", 409)
+		}
+		appointment := in.AppointmentID
+		var price int64
+		var slot, kind, priority, end, status string
+		if appointment == "" {
+			ap, err := s.reserve(ctx, tx, a, appointmentInput{in.PatientID, in.SlotAt, in.VisitType, in.Priority, "walk-in", ""}, true)
+			if err != nil {
+				return nil, err
+			}
+			appointment = ap["id"].(string)
+			price = ap["priceMinor"].(int64)
+			slot = ap["startAt"].(string)
+			kind = ap["visitType"].(string)
+			priority = ap["priority"].(string)
+			status = "scheduled"
+			end = ap["endAt"].(string)
+		} else {
+			var patient string
+			var arrived sql.NullString
+			err := tx.QueryRowContext(ctx, "SELECT patient_id,price_minor,start_at,end_at,visit_type,priority,status,arrived_at FROM appointments WHERE id=?", appointment).Scan(&patient, &price, &slot, &end, &kind, &priority, &status, &arrived)
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil, core.E("not_found", 404)
+			}
+			if err != nil {
+				return nil, err
+			}
+			if patient != in.PatientID || arrived.Valid || (status != "scheduled" && status != "no_show") {
+				return nil, core.E("appointment_unavailable", 409)
+			}
+			if in.VisitType != "" && in.VisitType != kind || in.Priority != "" && in.Priority != priority {
+				return nil, core.E("appointment_mismatch", 400)
+			}
+			if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM visits WHERE appointment_id=?", appointment).Scan(&n); err != nil {
+				return nil, err
+			}
+			if n > 0 {
+				return nil, core.E("attendance_exists", 409)
+			}
+		}
+		ends, err := timeValue(end)
+		if err != nil {
+			return nil, err
+		}
+		late := !s.e.Now().Before(ends)
+		if (late || status == "no_show") && !req(in.LateArrivalReason) {
+			return nil, core.E("late_arrival_reason_required", 400)
+		}
+		required, err := s.requiredFields(ctx, tx, kind)
+		if err != nil {
+			return nil, err
+		}
+		var order int64
+		if err = tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(queue_order),0)+1 FROM visits WHERE status IN ('waiting','in_room')").Scan(&order); err != nil {
+			return nil, err
+		}
+		id := core.ID()
+		stamp := s.now()
+		if _, err = tx.ExecContext(ctx, "INSERT INTO visits(id,patient_id,appointment_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,observations,chief_complaint,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", id, in.PatientID, appointment, kind, priority, slot, stamp, order, core.JSON(required), core.JSON(in.Observations), in.ChiefComplaint, stamp); err != nil {
+			return nil, err
+		}
+		if err = s.autoOrderWaiting(ctx, tx); err != nil {
+			return nil, err
+		}
+		newStatus := "arrived"
+		note := ""
+		if status == "no_show" {
+			newStatus = status
+		}
+		if late || status == "no_show" {
+			note = "\nLate attendance: " + in.LateArrivalReason + "; original status=" + status
+		}
+		if _, err = tx.ExecContext(ctx, "UPDATE appointments SET arrived_at=?,status=?,notes=notes||?,version=version+1 WHERE id=?", stamp, newStatus, note, appointment); err != nil {
+			return nil, err
+		}
+		if _, err = tx.ExecContext(ctx, "INSERT INTO charges(id,patient_id,visit_id,appointment_id,description,amount_minor,actor_id,created_at) VALUES(?,?,?,?,'consultation',?,?,?)", core.ID(), in.PatientID, id, appointment, price, a.ID, stamp); err != nil {
+			return nil, err
+		}
+		return visitRow(ctx, tx, id)
+	})
+}
+func (s *Service) observations(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Version            int64                  `json:"version"`
+		ChiefComplaint     string                 `json:"chiefComplaint"`
+		Observations       map[string]Measurement `json:"observations"`
+		Reason             string                 `json:"reason"`
+		AdditionalRequired []string               `json:"additionalRequired"`
+	}
+	if err := core.Decode(r, &in); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	id := r.PathValue("id")
+	s.command(w, r, "visit.observations", id, in, func(tx *sql.Tx) (any, error) {
+		ctx := r.Context()
+		a := core.ActorFrom(ctx)
+		if err := core.Version(tx, ctx, "visits", id, in.Version); err != nil {
+			return nil, err
+		}
+		if len(in.ChiefComplaint) > 10000 {
+			return nil, core.E("invalid_input", 400)
+		}
+		if in.Observations == nil {
+			in.Observations = map[string]Measurement{}
+		}
+		if err := s.validateMeasurements(in.Observations); err != nil {
+			return nil, err
+		}
+		var old, history, complaint, status, required string
+		if err := tx.QueryRowContext(ctx, "SELECT observations,observation_history,chief_complaint,status,requirements FROM visits WHERE id=?", id).Scan(&old, &history, &complaint, &status, &required); err != nil {
+			return nil, err
+		}
+		if status == "cancelled" {
+			return nil, core.E("conflict", 409)
+		}
+		var entered int
+		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM room_sessions WHERE visit_id=?", id).Scan(&entered); err != nil {
+			return nil, err
+		}
+		if entered > 0 && (!a.Can("clinical.write") || !req(in.Reason)) {
+			return nil, core.E("clinical_correction_required", 403)
+		}
+		var oldValues map[string]Measurement
+		if json.Unmarshal([]byte(old), &oldValues) != nil {
+			return nil, core.E("invalid_observations", 409)
+		}
+		if (len(oldValues) > 0 || req(complaint)) && !req(in.Reason) {
+			return nil, core.E("reason_required", 400)
+		}
+		var snapshots []any
+		if json.Unmarshal([]byte(history), &snapshots) != nil {
+			return nil, core.E("invalid_observation_history", 409)
+		}
+		snapshots = append(snapshots, map[string]any{"observations": oldValues, "chiefComplaint": complaint, "actorId": a.ID, "createdAt": s.now(), "reason": in.Reason})
+		var keys []string
+		if json.Unmarshal([]byte(required), &keys) != nil {
+			return nil, core.E("invalid_requirements", 409)
+		}
+		if len(in.AdditionalRequired) > 0 {
+			if !a.Can("clinical.write") {
+				return nil, core.E("forbidden", 403)
+			}
+			seen := map[string]bool{}
+			for _, k := range keys {
+				seen[k] = true
+			}
+			for _, k := range in.AdditionalRequired {
+				if !req(k) {
+					return nil, core.E("invalid_input", 400)
+				}
+				if !seen[k] {
+					keys = append(keys, k)
+					seen[k] = true
+				}
+			}
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE visits SET observations=?,chief_complaint=?,observation_history=?,requirements=?,version=version+1 WHERE id=?", core.JSON(in.Observations), in.ChiefComplaint, core.JSON(snapshots), core.JSON(keys), id); err != nil {
+			return nil, err
+		}
+		return visitRow(ctx, tx, id)
+	})
+}
+func (s *Service) RoomEntry(ctx context.Context, a core.Actor, key, id string, version int64) (any, error) {
+	if a.Portal != "staff" {
+		return nil, core.E("forbidden", 403)
+	}
+	if err := core.Require(a, "visits.manage"); err != nil {
+		return nil, err
+	}
+	return s.e.Command(ctx, a, key, "visit.room_entry", id, versionInput{version}, func(tx *sql.Tx) (any, error) {
+		if err := core.Version(tx, ctx, "visits", id, version); err != nil {
+			return nil, err
+		}
+		var status, required, body, complaint string
+		if err := tx.QueryRowContext(ctx, "SELECT status,requirements,observations,chief_complaint FROM visits WHERE id=?", id).Scan(&status, &required, &body, &complaint); err != nil {
+			return nil, err
+		}
+		if status != "waiting" {
+			return nil, core.E("visit_not_waiting", 409)
+		}
+		var keys []string
+		var values map[string]Measurement
+		if json.Unmarshal([]byte(required), &keys) != nil || json.Unmarshal([]byte(body), &values) != nil {
+			return nil, core.E("invalid_intake", 409)
+		}
+		if err := s.validateMeasurements(values); err != nil {
+			return nil, err
+		}
+		for _, key := range keys {
+			if key == "chiefComplaint" {
+				if !req(complaint) {
+					return nil, core.E("intake_incomplete", 409)
+				}
+			} else if _, ok := values[key]; !ok {
+				return nil, core.E("intake_incomplete", 409)
+			}
+		}
+		var active int
+		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM room_sessions WHERE exited_at IS NULL").Scan(&active); err != nil {
+			return nil, err
+		}
+		if active > 0 {
+			return nil, core.E("room_occupied", 409)
+		}
+		if _, err := tx.ExecContext(ctx, "INSERT INTO room_sessions(id,visit_id,entered_at,entered_by) VALUES(?,?,?,?)", core.ID(), id, s.now(), a.ID); err != nil {
+			return nil, err
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE visits SET status='in_room',version=version+1 WHERE id=?", id); err != nil {
+			return nil, err
+		}
+		return visitRow(ctx, tx, id)
+	})
+}
+func (s *Service) RoomExit(ctx context.Context, a core.Actor, key, id string, version int64) (any, error) {
+	if a.Portal != "staff" {
+		return nil, core.E("forbidden", 403)
+	}
+	if err := core.Require(a, "visits.manage"); err != nil {
+		return nil, err
+	}
+	return s.e.Command(ctx, a, key, "visit.room_exit", id, versionInput{version}, func(tx *sql.Tx) (any, error) {
+		if err := core.Version(tx, ctx, "visits", id, version); err != nil {
+			return nil, err
+		}
+		var patient, status string
+		if err := tx.QueryRowContext(ctx, "SELECT patient_id,status FROM visits WHERE id=?", id).Scan(&patient, &status); err != nil {
+			return nil, err
+		}
+		if status != "in_room" {
+			return nil, core.E("visit_not_in_room", 409)
+		}
+		var session string
+		if err := tx.QueryRowContext(ctx, "SELECT id FROM room_sessions WHERE visit_id=? AND exited_at IS NULL", id).Scan(&session); errors.Is(err, sql.ErrNoRows) {
+			return nil, core.E("not_in_room", 409)
+		} else if err != nil {
+			return nil, err
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE room_sessions SET exited_at=?,exited_by=? WHERE id=?", s.now(), a.ID, session); err != nil {
+			return nil, err
+		}
+		if err := clinic.EmitPostTasks(ctx, tx, s.e, a, id, true); err != nil {
+			return nil, err
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE visits SET status='post_consultation',version=version+1 WHERE id=?", id); err != nil {
+			return nil, err
+		}
+		return visitRow(ctx, tx, id)
+	})
+}
+func (s *Service) queue(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Version    int64  `json:"version"`
+		QueueOrder int64  `json:"queueOrder"`
+		Reason     string `json:"reason"`
+	}
+	if err := core.Decode(r, &in); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	id := r.PathValue("id")
+	s.command(w, r, "visit.queue", id, in, func(tx *sql.Tx) (any, error) {
+		ctx := r.Context()
+		if in.QueueOrder < 1 || in.QueueOrder > 100000 || !req(in.Reason) {
+			return nil, core.E("invalid_input", 400)
+		}
+		if err := core.Version(tx, ctx, "visits", id, in.Version); err != nil {
+			return nil, err
+		}
+		var status string
+		var old int64
+		if err := tx.QueryRowContext(ctx, "SELECT status,queue_order FROM visits WHERE id=?", id).Scan(&status, &old); err != nil {
+			return nil, err
+		}
+		if status != "waiting" {
+			return nil, core.E("visit_not_waiting", 409)
+		}
+		if in.QueueOrder < old {
+			if _, err := tx.ExecContext(ctx, "UPDATE visits SET queue_order=queue_order+1,version=version+1 WHERE status='waiting' AND id<>? AND queue_order>=? AND queue_order<?", id, in.QueueOrder, old); err != nil {
+				return nil, err
+			}
+		} else if in.QueueOrder > old {
+			if _, err := tx.ExecContext(ctx, "UPDATE visits SET queue_order=queue_order-1,version=version+1 WHERE status='waiting' AND id<>? AND queue_order>? AND queue_order<=?", id, old, in.QueueOrder); err != nil {
+				return nil, err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE visits SET queue_order=?,version=version+1 WHERE id=?", in.QueueOrder, id); err != nil {
+			return nil, err
+		}
+		if err := s.recordQueueOverride(ctx, tx, id, old, in.QueueOrder, in.Reason); err != nil {
+			return nil, err
+		}
+		return visitRow(ctx, tx, id)
+	})
+}
+func (s *Service) cancelVisit(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Version int64  `json:"version"`
+		Reason  string `json:"reason"`
+	}
+	if err := core.Decode(r, &in); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	id := r.PathValue("id")
+	s.command(w, r, "visit.cancel", id, in, func(tx *sql.Tx) (any, error) {
+		ctx := r.Context()
+		if !req(in.Reason) {
+			return nil, core.E("reason_required", 400)
+		}
+		if err := core.Version(tx, ctx, "visits", id, in.Version); err != nil {
+			return nil, err
+		}
+		var status string
+		var appointment sql.NullString
+		if err := tx.QueryRowContext(ctx, "SELECT status,appointment_id FROM visits WHERE id=?", id).Scan(&status, &appointment); err != nil {
+			return nil, err
+		}
+		var occupied int
+		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM room_sessions WHERE visit_id=? AND exited_at IS NULL", id).Scan(&occupied); err != nil {
+			return nil, err
+		}
+		if status == "cancelled" || occupied > 0 {
+			return nil, core.E("occupied_visit_cannot_cancel", 409)
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE visits SET status='cancelled',cancelled_at=?,cancellation_reason=?,version=version+1 WHERE id=?", s.now(), in.Reason, id); err != nil {
+			return nil, err
+		}
+		if appointment.Valid {
+			if _, err := tx.ExecContext(ctx, "UPDATE appointments SET status='cancelled',cancelled_reason=?,version=version+1 WHERE id=?", in.Reason, appointment.String); err != nil {
+				return nil, err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE tasks SET status='cancelled',reason=?,completed_by=?,completed_at=?,version=version+1 WHERE visit_id=? AND status='pending'", in.Reason, core.ActorFrom(ctx).ID, s.now(), id); err != nil {
+			return nil, err
+		}
+		return visitRow(ctx, tx, id)
+	})
+}
+func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	limit, offset, err := core.ParsePage(r)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	loc, err := time.LoadLocation("Africa/Cairo")
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	day := s.e.Now().In(loc)
+	start := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, loc)
+	a, b := core.Time(start), core.Time(start.AddDate(0, 0, 1))
+	out := map[string]any{}
+	showFinancials := canAny(core.ActorFrom(ctx), "payments.record|payments.verify|refunds.request|refunds.approve|refunds.execute|reports.read")
+	for _, query := range []struct {
+		Key, SQL string
+		Args     []any
+	}{{"patients", "SELECT COUNT(*) FROM patients WHERE canonical_id IS NULL", nil}, {"appointmentsToday", "SELECT COUNT(*) FROM appointments WHERE status<>'cancelled' AND substr(start_at,1,19)>=substr(?,1,19) AND substr(start_at,1,19)<substr(?,1,19)", []any{a, b}}, {"waiting", "SELECT COUNT(*) FROM visits WHERE status='waiting'", nil}, {"inRoom", "SELECT COUNT(*) FROM room_sessions WHERE exited_at IS NULL", nil}, {"completedToday", "SELECT COUNT(*) FROM room_sessions WHERE substr(exited_at,1,19)>=substr(?,1,19) AND substr(exited_at,1,19)<substr(?,1,19)", []any{a, b}}, {"outstandingMinor", "WITH RECURSIVE family(root_id,id) AS (SELECT id,id FROM patients WHERE canonical_id IS NULL UNION SELECT f.root_id,p.id FROM patients p JOIN family f ON p.canonical_id=f.id) SELECT COALESCE(SUM(MAX(balance,0)),0) FROM (SELECT f.root_id,SUM(COALESCE((SELECT SUM(amount_minor) FROM charges c WHERE c.patient_id=f.id),0)-COALESCE((SELECT SUM(amount_minor) FROM payments pay WHERE pay.patient_id=f.id),0)+COALESCE((SELECT SUM(r.amount_minor) FROM refunds r JOIN payments pay ON pay.id=r.payment_id WHERE pay.patient_id=f.id AND r.status='executed'),0)) AS balance FROM family f GROUP BY f.root_id)", nil}} {
+		var n int64
+		if query.Key == "outstandingMinor" && !showFinancials {
+			continue
+		}
+		if err = s.e.DB.QueryRowContext(ctx, query.SQL, query.Args...).Scan(&n); err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+		out[query.Key] = n
+	}
+	if showFinancials {
+		for key, statement := range map[string]string{
+			"chargeOutstandingMinor": "SELECT COALESCE(SUM(c.amount_minor+COALESCE((SELECT SUM(x.amount_minor) FROM charges x WHERE x.original_id=c.id),0)-COALESCE((SELECT SUM(x.amount_minor) FROM payment_allocations x WHERE x.charge_id=c.id),0)),0) FROM charges c WHERE c.original_id IS NULL",
+			"unallocatedCreditMinor": "SELECT COALESCE(SUM(p.amount_minor-COALESCE((SELECT SUM(r.amount_minor) FROM refunds r WHERE r.payment_id=p.id AND r.status='executed'),0)-COALESCE((SELECT SUM(a.amount_minor) FROM payment_allocations a WHERE a.payment_id=p.id),0)),0) FROM payments p",
+		} {
+			var amount int64
+			if err := s.e.DB.QueryRowContext(ctx, statement).Scan(&amount); err != nil {
+				core.Fail(w, r, err)
+				return
+			}
+			out[key] = amount
+		}
+	}
+	queue, err := rows(ctx, s.e.DB, "SELECT v.*,p.name AS patient_name FROM visits v JOIN patients p ON p.id=v.patient_id WHERE v.status IN ('waiting','in_room') OR (v.status='post_consultation' AND substr(v.arrived_at,1,19)>=substr(?,1,19) AND substr(v.arrived_at,1,19)<substr(?,1,19)) ORDER BY v.queue_order,v.slot_at,v.id LIMIT ? OFFSET ?", a, b, limit+1, offset)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	queueMore := len(queue) > limit
+	if queueMore {
+		queue = queue[:limit]
+	}
+	out["queueHasMore"] = queueMore
+	out["queue"] = queue
+	projectVisits(queue, core.ActorFrom(ctx))
+	room, err := rows(ctx, s.e.DB, "SELECT rs.visit_id,v.patient_id,p.name AS patient_name,rs.entered_at FROM room_sessions rs JOIN visits v ON v.id=rs.visit_id JOIN patients p ON p.id=v.patient_id WHERE rs.exited_at IS NULL")
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	out["room"] = nil
+	if len(room) > 0 {
+		out["room"] = room[0]
+	}
+	tasksMore := false
+	if core.ActorFrom(ctx).Can("tasks.manage") {
+		tasks, err := rows(ctx, s.e.DB, "SELECT t.*,p.name AS patient_name FROM tasks t JOIN patients p ON p.id=t.patient_id WHERE t.status='pending' ORDER BY t.created_at DESC,t.id DESC LIMIT ? OFFSET ?", limit+1, offset)
+		if err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+		tasksMore = len(tasks) > limit
+		if tasksMore {
+			tasks = tasks[:limit]
+		}
+		out["tasksHasMore"] = tasksMore
+		out["tasks"] = tasks
+	}
+	core.SetPageHeaders(w, limit, offset, queueMore || tasksMore)
+	core.Reply(w, 200, out)
+}
+func projectVisits(visits []map[string]any, a core.Actor) {
+	if a.Can("visits.intake") || a.Can("clinical.read") {
+		return
+	}
+	for _, visit := range visits {
+		for _, field := range []string{"observations", "observationHistory", "chiefComplaint", "requirements"} {
+			delete(visit, field)
+		}
+	}
+}

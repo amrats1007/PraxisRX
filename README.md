@@ -1,1 +1,15 @@
-# PraxisRx-Pediatrics
+# PraxisRX | براكسيس أر إكس — Pediatrics v1.0
+
+Native Windows pediatric clinic host with separate staff/guardian portals, SQLite audit-backed workflows, encrypted immutable files and portable backups. Web assets, bilingual fonts and notices are embedded in the Go executable; Node and Office are not runtime dependencies.
+
+Build and verify on Windows with `./deployment/build.ps1` using pinned Go 1.27.1 and Node for the frontend build. For isolated synthetic development: `clinic-server.exe serve --dev --data-dir .local/clinic --backup-dir .local/backups --listen 127.0.0.1:8080`. Development key storage is explicitly unsuitable for real clinic records.
+
+Follow [deployment instructions](docs/deployment.md) for production prerequisites, private LAN TLS, restricted native services, physical-device BitLocker checks, optional Cloudflare Tunnel and upgrades. Follow [backup and recovery](docs/backup.md) for encrypted recovery custody and restore. [Operations API](docs/operations-api.md), [clinic API](docs/clinic-api.md) and [documents API](docs/documents-api.md) describe implemented workflows. The executable publishes the versioned OpenAPI contract at `/api/v1/public/openapi`. Actual clinic settings and approved growth reference data must be provided by authorized staff.
+
+See the [implementation ledger](docs/IMPLEMENTATION.md) and [verification evidence](docs/VERIFICATION.md) for release coverage and measured performance. Production hardware/cold-boot, external tunnel/cloud, second-machine restore and physical A5 print acceptance remain operator release gates; see the deployment document for the complete list. No host installation, disk encryption, certificate trust or external provisioning is performed by building the repository.
+
+تم تطوير نظام براكسيس أر إكس بواسطة مسك التقنية، وهي المالكة لحقوقه. جميع حقوق النظام محفوظة.
+
+PraxisRX is developed and owned by MiskTech. All rights to the system are reserved.
+
+See [attribution and ownership](NOTICE.md). Clinic branding and clinical data are distinct from software ownership; third-party components retain their own licenses.

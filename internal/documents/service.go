@@ -1,0 +1,464 @@
+package documents
+
+import (
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"github.com/misktech/praxisrx/internal/core"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type Vault interface {
+	Put([]byte) (string, error)
+	Get(string) ([]byte, error)
+}
+type Service struct {
+	e *core.Engine
+	v Vault
+}
+
+func New(e *core.Engine, v Vault) *Service { return &Service{e: e, v: v} }
+func (s *Service) Register(m *http.ServeMux, mw core.Middleware) {
+	routes := []struct {
+		method, path, perm string
+		fn                 http.HandlerFunc
+	}{{"GET", "staff/print-templates", "printing.manage|records.print", s.templates}, {"POST", "staff/print-templates", "printing.manage", s.createTemplate}, {"POST", "staff/print-templates/{id}/draft", "printing.manage", s.cloneTemplate}, {"POST", "staff/print-templates/{id}/preview", "printing.manage", s.preview}, {"POST", "staff/print-templates/{id}/test", "printing.manage", s.testTemplate}, {"POST", "staff/print-templates/{id}/publish", "printing.manage", s.publishTemplate}, {"POST", "staff/records/{id}/print", "records.print", s.printRecord}, {"GET", "staff/print-artifacts/{id}", "records.read|clinical.read", s.artifact}, {"GET", "guardian/print-artifacts/{id}", "guardian.records.read", s.artifact}, {"GET", "staff/print-artifacts", "records.read|clinical.read", s.artifacts}, {"GET", "guardian/print-artifacts", "guardian.records.read", s.artifacts}, {"GET", "staff/records/export", "clinical.read", s.recordsExport}, {"GET", "guardian/records/export", "guardian.records.read", s.recordsExport}, {"GET", "staff/reports/export", "reports.read", s.report}, {"GET", "staff/growth-packs", "growth.manage", s.packs}, {"POST", "staff/growth-packs", "growth.manage", s.createPack}, {"POST", "staff/growth-packs/{id}/validate", "growth.manage", s.validatePack}, {"POST", "staff/growth-packs/{id}/activate", "growth.manage", s.activatePack}, {"GET", "staff/patients/{id}/growth", "clinical.read", s.growth}}
+	for _, route := range routes {
+		m.Handle(route.method+" /api/v1/"+route.path, mw(route.perm, route.fn))
+	}
+}
+func docError(err error) error {
+	if errors.Is(err, sql.ErrNoRows) {
+		return core.E("not_found", 404)
+	}
+	return err
+}
+func binary(w http.ResponseWriter, media, name string, b []byte) {
+	w.Header().Set("Content-Type", media)
+	w.Header().Set("Content-Disposition", `inline; filename="`+name+`"`)
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Write(b)
+}
+func (s *Service) command(w http.ResponseWriter, r *http.Request, action string, payload any, fn func(*sql.Tx) (any, error)) {
+	a := core.ActorFrom(r.Context())
+	result, err := s.e.Command(r.Context(), a, core.Key(r), action, r.PathValue("id"), payload, fn)
+	core.Handle(w, r, result, docError(err))
+}
+
+type Template struct {
+	ID         string  `json:"id"`
+	Name       string  `json:"name"`
+	Body       Layout  `json:"body"`
+	Status     string  `json:"status"`
+	TestedAt   *string `json:"testedAt"`
+	TestedBy   *string `json:"testedBy"`
+	TestReason string  `json:"testReason"`
+	Version    int64   `json:"version"`
+	CreatedAt  string  `json:"createdAt"`
+}
+
+func scanTemplate(row interface{ Scan(...any) error }) (Template, error) {
+	var t Template
+	var body string
+	err := row.Scan(&t.ID, &t.Name, &body, &t.Status, &t.TestedAt, &t.TestedBy, &t.TestReason, &t.Version, &t.CreatedAt)
+	if err == nil {
+		err = json.Unmarshal([]byte(body), &t.Body)
+	}
+	return t, err
+}
+
+const templateCols = "id,name,body,status,tested_at,tested_by,test_reason,version,created_at"
+
+func (s *Service) templates(w http.ResponseWriter, r *http.Request) {
+	actor := core.ActorFrom(r.Context())
+	if actor.Portal != "staff" || !(actor.Can("printing.manage") || actor.Can("records.print")) {
+		core.Fail(w, r, core.E("forbidden", 403))
+		return
+	}
+	filter := ""
+	if !actor.Can("printing.manage") {
+		filter = " WHERE status='published'"
+	}
+	rows, err := s.e.DB.QueryContext(r.Context(), "SELECT "+templateCols+" FROM print_templates"+filter+" ORDER BY created_at DESC LIMIT 500")
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	defer rows.Close()
+	out := []Template{}
+	for rows.Next() {
+		t, err := scanTemplate(rows)
+		if err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+		out = append(out, t)
+	}
+	core.Handle(w, r, out, rows.Err())
+}
+
+type templateInput struct {
+	Name    string `json:"name"`
+	Body    Layout `json:"body"`
+	Version int64  `json:"version"`
+}
+
+func (s *Service) createTemplate(w http.ResponseWriter, r *http.Request) { s.saveTemplate(w, r, false) }
+func (s *Service) cloneTemplate(w http.ResponseWriter, r *http.Request)  { s.saveTemplate(w, r, true) }
+func (s *Service) saveTemplate(w http.ResponseWriter, r *http.Request, clone bool) {
+	var p templateInput
+	if err := core.Decode(r, &p); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	if strings.TrimSpace(p.Name) == "" || len(p.Name) > 200 || p.Body.Validate() != nil {
+		core.Fail(w, r, core.E("invalid_layout", 400))
+		return
+	}
+	s.command(w, r, "print_template.create", p, func(tx *sql.Tx) (any, error) {
+		id := core.ID()
+		p.Body.FamilyID = id
+		p.Body.SourceTemplateID = ""
+		if clone {
+			if err := core.Version(tx, r.Context(), "print_templates", r.PathValue("id"), p.Version); err != nil {
+				return nil, err
+			}
+			old, err := scanTemplate(tx.QueryRowContext(r.Context(), "SELECT "+templateCols+" FROM print_templates WHERE id=?", r.PathValue("id")))
+			if err != nil {
+				return nil, err
+			}
+			p.Body.FamilyID = old.Body.FamilyID
+			if p.Body.FamilyID == "" {
+				p.Body.FamilyID = old.ID
+			}
+			p.Body.SourceTemplateID = old.ID
+		}
+		t := Template{ID: id, Name: p.Name, Body: p.Body, Status: "draft", Version: 1, CreatedAt: core.Time(s.e.Now())}
+		_, err := tx.ExecContext(r.Context(), "INSERT INTO print_templates(id,name,body,status,version,created_at) VALUES(?,?,?,?,?,?)", t.ID, t.Name, core.JSON(t.Body), t.Status, t.Version, t.CreatedAt)
+		return t, err
+	})
+}
+func (s *Service) preview(w http.ResponseWriter, r *http.Request) {
+	var p struct {
+		Body   Layout            `json:"body"`
+		Values map[string]string `json:"values"`
+		Format string            `json:"format"`
+	}
+	if err := core.Decode(r, &p); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	var exists string
+	if err := s.e.DB.QueryRowContext(r.Context(), "SELECT id FROM print_templates WHERE id=?", r.PathValue("id")).Scan(&exists); err != nil {
+		core.Fail(w, r, docError(err))
+		return
+	}
+	b, svg, err := Render(p.Body, p.Values)
+	if err != nil {
+		core.Fail(w, r, core.E("layout_overflow_or_invalid", 422))
+		return
+	}
+	if p.Format == "pdf" {
+		binary(w, "application/pdf", "preview.pdf", b)
+	} else if p.Format == "" || p.Format == "svg" {
+		binary(w, "image/svg+xml", "preview.svg", []byte(svg))
+	} else {
+		core.Fail(w, r, core.E("invalid_input", 400))
+	}
+}
+func (s *Service) testTemplate(w http.ResponseWriter, r *http.Request) {
+	var p struct {
+		Version int64  `json:"version"`
+		Printed bool   `json:"printed"`
+		Reason  string `json:"reason"`
+	}
+	if err := core.Decode(r, &p); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	if !p.Printed || strings.TrimSpace(p.Reason) == "" || len(p.Reason) > 2000 {
+		core.Fail(w, r, core.E("physical_test_confirmation_required", 400))
+		return
+	}
+	s.command(w, r, "print_template.physical_test", p, func(tx *sql.Tx) (any, error) {
+		t, err := scanTemplate(tx.QueryRowContext(r.Context(), "SELECT "+templateCols+" FROM print_templates WHERE id=?", r.PathValue("id")))
+		if err != nil {
+			return nil, err
+		}
+		if t.Status != "draft" || t.Version != p.Version {
+			return nil, core.E("conflict", 409)
+		}
+		stamp := core.Time(s.e.Now())
+		actor := core.ActorFrom(r.Context()).ID
+		t.TestedAt = &stamp
+		t.TestedBy = &actor
+		t.TestReason = p.Reason
+		t.Version++
+		_, err = tx.ExecContext(r.Context(), "UPDATE print_templates SET tested_at=?,tested_by=?,test_reason=?,version=? WHERE id=?", stamp, actor, p.Reason, t.Version, t.ID)
+		return t, err
+	})
+}
+func (s *Service) publishTemplate(w http.ResponseWriter, r *http.Request) {
+	var p struct {
+		Version int64 `json:"version"`
+	}
+	if err := core.Decode(r, &p); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	s.command(w, r, "print_template.publish", p, func(tx *sql.Tx) (any, error) {
+		t, err := scanTemplate(tx.QueryRowContext(r.Context(), "SELECT "+templateCols+" FROM print_templates WHERE id=?", r.PathValue("id")))
+		if err != nil {
+			return nil, err
+		}
+		if t.Status != "draft" || t.Version != p.Version {
+			return nil, core.E("conflict", 409)
+		}
+		if t.TestedAt == nil || t.TestedBy == nil {
+			return nil, core.E("physical_test_required", 409)
+		}
+		t.Status = "published"
+		t.Version++
+		_, err = tx.ExecContext(r.Context(), "UPDATE print_templates SET status='published',version=? WHERE id=?", t.Version, t.ID)
+		return t, err
+	})
+}
+
+type Artifact struct {
+	ID              string `json:"id"`
+	PatientID       string `json:"patientId"`
+	RecordID        string `json:"recordId"`
+	TemplateID      string `json:"templateId"`
+	TemplateVersion int64  `json:"templateVersion"`
+	RecordVersion   int64  `json:"recordVersion"`
+	Hash            string `json:"hash"`
+	CreatedAt       string `json:"createdAt"`
+}
+
+func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
+	var p struct {
+		TemplateID string `json:"templateId"`
+	}
+	if err := core.Decode(r, &p); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	s.command(w, r, "record.print", p, func(tx *sql.Tx) (any, error) {
+		actor := core.ActorFrom(r.Context())
+		if actor.Portal != "staff" || !(actor.Can("records.read") || actor.Can("clinical.read")) {
+			return nil, core.E("forbidden", 403)
+		}
+		var patient, body, status, name, dob, signedAt, physician string
+		var version int64
+		err := tx.QueryRowContext(r.Context(), "SELECT r.patient_id,r.body,r.status,r.version,p.name,p.dob,coalesce(r.signed_at,''),coalesce(u.name,'') FROM records r JOIN patients p ON p.id=r.patient_id LEFT JOIN users u ON u.id=r.signed_by WHERE r.id=?", r.PathValue("id")).Scan(&patient, &body, &status, &version, &name, &dob, &signedAt, &physician)
+		if err != nil {
+			return nil, err
+		}
+		if status != "signed" || signedAt == "" || name == "" || dob == "" {
+			return nil, core.E("signed_patient_context_required", 409)
+		}
+		t, err := scanTemplate(tx.QueryRowContext(r.Context(), "SELECT "+templateCols+" FROM print_templates WHERE id=?", p.TemplateID))
+		if err != nil {
+			return nil, err
+		}
+		if t.Status != "published" {
+			return nil, core.E("published_template_required", 409)
+		}
+		var clinical map[string]any
+		if err = json.Unmarshal([]byte(body), &clinical); err != nil {
+			return nil, err
+		}
+		signedTime, err := time.Parse(time.RFC3339Nano, signedAt)
+		if err != nil {
+			return nil, core.E("invalid_signature_timestamp", 422)
+		}
+		zone, err := time.LoadLocation("Africa/Cairo")
+		if err != nil {
+			return nil, err
+		}
+		values := map[string]string{"patientName": name, "dob": dob, "recordDate": signedTime.In(zone).Format("2006-01-02 15:04"), "physician": physician}
+		for _, key := range []string{"instructions", "diagnosis"} {
+			values[key] = clinicalText(clinical[key])
+		}
+		values["medicines"] = medicineText(clinical["medicines"])
+		values["tests"] = testText(clinical["tests"])
+		present := map[string]bool{}
+		for _, field := range t.Body.Fields {
+			if field.Visible && field.Key != "" {
+				present[field.Key] = true
+			}
+		}
+		for key, value := range values {
+			if value != "" && !present[key] {
+				return nil, core.E("clinical_field_missing_in_template", 422)
+			}
+		}
+		pdf, _, err := Render(t.Body, values)
+		if err != nil {
+			return nil, core.E("layout_overflow_or_invalid", 422)
+		}
+		if s.v == nil {
+			return nil, core.E("vault_unavailable", 503)
+		}
+		blob, err := s.v.Put(pdf)
+		if err != nil {
+			return nil, err
+		}
+		h := sha256.Sum256(pdf)
+		a := Artifact{core.ID(), patient, r.PathValue("id"), t.ID, t.Version, version, hex.EncodeToString(h[:]), core.Time(s.e.Now())}
+		_, err = tx.ExecContext(r.Context(), "INSERT INTO print_artifacts(id,patient_id,record_id,template_id,template_version,record_version,hash,blob_key,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)", a.ID, a.PatientID, a.RecordID, a.TemplateID, a.TemplateVersion, a.RecordVersion, a.Hash, blob, actor.ID, a.CreatedAt)
+		return a, err
+	})
+}
+func clinicalText(v any) string {
+	if v == nil {
+		return ""
+	}
+	if s, ok := v.(string); ok {
+		return s
+	}
+	if a, ok := v.([]any); ok {
+		var out []string
+		for _, v := range a {
+			out = append(out, clinicalText(v))
+		}
+		return strings.Join(out, "\n")
+	}
+	if _, ok := v.(map[string]any); ok {
+		return core.JSON(v)
+	}
+	return fmt.Sprint(v)
+}
+func medicineText(v any) string {
+	a, ok := v.([]any)
+	if !ok {
+		return clinicalText(v)
+	}
+	var lines []string
+	for _, item := range a {
+		m, ok := item.(map[string]any)
+		if !ok {
+			lines = append(lines, clinicalText(item))
+			continue
+		}
+		var parts []string
+		for _, k := range []string{"name", "amount", "unit", "schedule", "duration"} {
+			if val := clinicalText(m[k]); val != "" {
+				parts = append(parts, val)
+			}
+		}
+		lines = append(lines, strings.Join(parts, " — "))
+	}
+	return strings.Join(lines, "\n")
+}
+func testText(v any) string {
+	a, ok := v.([]any)
+	if !ok {
+		return clinicalText(v)
+	}
+	var out []string
+	for _, item := range a {
+		m, ok := item.(map[string]any)
+		if !ok {
+			out = append(out, clinicalText(item))
+			continue
+		}
+		out = append(out, clinicalText(m["name"])+" "+clinicalText(m["instructions"]))
+	}
+	return strings.Join(out, "\n")
+}
+func (s *Service) artifact(w http.ResponseWriter, r *http.Request) {
+	a := core.ActorFrom(r.Context())
+	var blob, hash, patient, status string
+	var restricted int
+	err := s.e.DB.QueryRowContext(r.Context(), "SELECT a.blob_key,a.hash,a.patient_id,r.status,r.restricted FROM print_artifacts a JOIN records r ON r.id=a.record_id WHERE a.id=?", r.PathValue("id")).Scan(&blob, &hash, &patient, &status, &restricted)
+	if err != nil {
+		core.Fail(w, r, docError(err))
+		return
+	}
+	guardianRoute := strings.Contains(r.URL.Path, "/guardian/")
+	if guardianRoute {
+		if a.Portal != "guardian" {
+			core.Fail(w, r, core.E("not_found", 404))
+			return
+		}
+		var visible int
+		err = s.e.DB.QueryRowContext(r.Context(), "SELECT count(*) FROM print_artifacts a JOIN records r ON r.id=a.record_id WHERE a.id=? AND "+guardianRecordVisibility+" AND EXISTS(SELECT 1 FROM bindings b WHERE b.guardian_id=? AND b.patient_id=r.patient_id AND b.revoked_at IS NULL)", r.PathValue("id"), a.ID).Scan(&visible)
+		if err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+		if visible == 0 {
+			core.Fail(w, r, core.E("not_found", 404))
+			return
+		}
+	} else if a.Portal != "staff" || !(a.Can("records.read") || a.Can("clinical.read")) {
+		core.Fail(w, r, core.E("forbidden", 403))
+		return
+	}
+	if s.v == nil {
+		core.Fail(w, r, core.E("vault_unavailable", 503))
+		return
+	}
+	b, err := s.v.Get(blob)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	h := sha256.Sum256(b)
+	if hex.EncodeToString(h[:]) != hash {
+		core.Fail(w, r, core.E("artifact_integrity_failure", 500))
+		return
+	}
+	binary(w, "application/pdf", "prescription.pdf", b)
+}
+func (s *Service) report(w http.ResponseWriter, r *http.Request) {
+	from, err := time.Parse("2006-01-02", r.URL.Query().Get("from"))
+	if err != nil {
+		core.Fail(w, r, core.E("date_range_required", 400))
+		return
+	}
+	to, err := time.Parse("2006-01-02", r.URL.Query().Get("to"))
+	if err != nil || to.Before(from) || to.Sub(from) > 365*24*time.Hour {
+		core.Fail(w, r, core.E("bounded_date_range_required", 400))
+		return
+	}
+	zone, err := time.LoadLocation("Africa/Cairo")
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	start := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, zone)
+	end := time.Date(to.Year(), to.Month(), to.Day()+1, 0, 0, 0, 0, zone)
+	title, heads, data, err := s.exportReport(r.Context(), r.URL.Query().Get("report"), start, end, from.Format("2006-01-02"), to.Format("2006-01-02"))
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	for _, row := range data {
+		for i, value := range row {
+			if stamp, e := time.Parse(time.RFC3339Nano, value); e == nil {
+				row[i] = stamp.In(zone).Format("2006-01-02 15:04:05")
+			}
+		}
+	}
+	if len(data) > 10000 {
+		core.Fail(w, r, core.E("report_too_large_narrow_dates", 422))
+		return
+	}
+	format := r.URL.Query().Get("format")
+	b, media, err := Export(format, title, heads, data)
+	if err != nil {
+		core.Fail(w, r, core.E("export_failed", 422))
+		return
+	}
+	w.Header().Set("X-Report-Rows", strconv.Itoa(len(data)))
+	binary(w, media, "report."+format, b)
+}

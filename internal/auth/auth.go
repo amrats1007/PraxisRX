@@ -1,0 +1,759 @@
+package auth
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"database/sql"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"github.com/misktech/praxisrx/internal/config"
+	"github.com/misktech/praxisrx/internal/core"
+	"golang.org/x/crypto/argon2"
+	"net/http"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+)
+
+var Permissions = []string{"patients.read", "patients.register", "patients.merge", "guardians.manage", "appointments.manage", "visits.manage", "visits.intake", "clinical.read", "clinical.write", "clinical.sign", "clinical.restrict", "results.capture", "vaccinations.administer", "records.read", "records.print", "tasks.manage", "stock.manage", "payments.record", "payments.verify", "refunds.request", "refunds.approve", "refunds.execute", "chat.use", "reports.read", "settings.manage", "users.manage", "attachments.upload", "printing.manage", "backup.manage", "growth.manage"}
+var SecretaryPermissions = []string{"patients.read", "patients.register", "guardians.manage", "appointments.manage", "visits.manage", "visits.intake", "results.capture", "tasks.manage", "payments.record", "payments.verify", "refunds.request", "chat.use", "attachments.upload"}
+
+type Options struct {
+	Development       bool
+	BootstrapToken    string
+	Origins           []string
+	BackupDirectory   string
+	SecretFingerprint func(string) string
+}
+type Service struct {
+	e        *core.Engine
+	opt      Options
+	mu       sync.Mutex
+	attempts map[string]attempt
+}
+type attempt struct {
+	count int
+	since time.Time
+}
+
+func New(e *core.Engine, opt Options) *Service {
+	if opt.SecretFingerprint == nil {
+		key := []byte(randomToken())
+		opt.SecretFingerprint = func(secret string) string {
+			mac := hmac.New(sha256.New, key)
+			mac.Write([]byte(secret))
+			return hex.EncodeToString(mac.Sum(nil))
+		}
+	}
+	return &Service{e: e, opt: opt, attempts: map[string]attempt{}}
+}
+func randomToken() string {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+func digest(token string) string { h := sha256.Sum256([]byte(token)); return hex.EncodeToString(h[:]) }
+func HashPassword(password string) (string, error) {
+	if utf8.RuneCountInString(password) < 12 || len(password) > 256 {
+		return "", core.E("password_strength", 400)
+	}
+	salt := make([]byte, 16)
+	if _, err := rand.Read(salt); err != nil {
+		return "", err
+	}
+	key := argon2.IDKey([]byte(password), salt, 2, 19456, 1, 32)
+	return "$argon2id$v=19$m=19456,t=2,p=1$" + base64.RawStdEncoding.EncodeToString(salt) + "$" + base64.RawStdEncoding.EncodeToString(key), nil
+}
+func VerifyPassword(encoded, password string) bool {
+	if len(password) > 256 {
+		return false
+	}
+	p := strings.Split(encoded, "$")
+	if len(p) != 6 || p[1] != "argon2id" || p[2] != "v=19" || p[3] != "m=19456,t=2,p=1" {
+		return false
+	}
+	salt, e := base64.RawStdEncoding.DecodeString(p[4])
+	if e != nil || len(salt) != 16 {
+		return false
+	}
+	want, e := base64.RawStdEncoding.DecodeString(p[5])
+	if e != nil || len(want) != 32 {
+		return false
+	}
+	got := argon2.IDKey([]byte(password), salt, 2, 19456, 1, 32)
+	return subtle.ConstantTimeCompare(got, want) == 1
+}
+func (s *Service) limited(r *http.Request) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := r.RemoteAddr
+	if i := strings.LastIndex(key, ":"); i >= 0 {
+		key = key[:i]
+	}
+	now := s.e.Now()
+	a := s.attempts[key]
+	if now.Sub(a.since) > time.Minute {
+		a = attempt{since: now}
+	}
+	a.count++
+	s.attempts[key] = a
+	if len(s.attempts) > 10000 {
+		for k, v := range s.attempts {
+			if now.Sub(v.since) > time.Minute {
+				delete(s.attempts, k)
+			}
+		}
+	}
+	return a.count > 20
+}
+func cookieName(portal string) string { return "praxis_" + portal }
+func (s *Service) session(w http.ResponseWriter, a core.Actor) (string, error) {
+	return s.sessionForCredential(w, a, "")
+}
+func (s *Service) sessionForCredential(w http.ResponseWriter, a core.Actor, expectedHash string) (string, error) {
+	token, csrf := randomToken(), randomToken()
+	minutes := 480
+	var raw string
+	var security map[string]any
+	if s.e.DB.QueryRow("SELECT value FROM settings WHERE key='security'").Scan(&raw) == nil && json.Unmarshal([]byte(raw), &security) == nil {
+		key := "sessionMinutes"
+		if a.Portal == "guardian" {
+			key = "guardianSessionMinutes"
+		}
+		if v, ok := security[key].(float64); ok && v >= 5 && v <= 1440 {
+			minutes = int(v)
+		}
+	}
+	if a.Restricted {
+		minutes = 15
+	}
+	res, err := s.e.Exec(context.Background(), "INSERT INTO sessions(token_hash,user_id,csrf,expires_at,created_at) SELECT ?,id,?,?,? FROM users WHERE id=? AND active=1 AND (?='' OR password_hash=?)", digest(token), csrf, core.Time(s.e.Now().Add(time.Duration(minutes)*time.Minute)), core.Time(s.e.Now()), a.ID, expectedHash, expectedHash)
+	if err != nil {
+		return "", err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return "", err
+	}
+	if n != 1 {
+		return "", core.E("invalid_credentials", 401)
+	}
+	http.SetCookie(w, &http.Cookie{Name: cookieName(a.Portal), Value: token, Path: "/", HttpOnly: true, Secure: !s.opt.Development, SameSite: http.SameSiteStrictMode, MaxAge: minutes * 60})
+	return csrf, nil
+}
+func (s *Service) SessionActor(r *http.Request, portal string) (core.Actor, string, error) {
+	return s.authenticate(r, portal)
+}
+func (s *Service) authenticate(r *http.Request, portal string) (core.Actor, string, error) {
+	c, err := r.Cookie(cookieName(portal))
+	if err != nil {
+		return core.Actor{}, "", core.E("unauthorized", 401)
+	}
+	var a core.Actor
+	var perms, csrf, expires string
+	var active, restricted int
+	err = s.e.DB.QueryRowContext(r.Context(), "SELECT u.id,u.name,u.portal,u.permissions,u.active,u.must_change,s.csrf,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?", digest(c.Value)).Scan(&a.ID, &a.Name, &a.Portal, &perms, &active, &restricted, &csrf, &expires)
+	if err != nil || active != 1 || a.Portal != portal {
+		return a, "", core.E("unauthorized", 401)
+	}
+	expiry, e := time.Parse(time.RFC3339Nano, expires)
+	if e != nil || !expiry.After(s.e.Now()) {
+		return a, "", core.E("unauthorized", 401)
+	}
+	if json.Unmarshal([]byte(perms), &a.Permissions) != nil {
+		return a, "", core.E("unauthorized", 401)
+	}
+	a.Restricted = restricted == 1
+	return a, csrf, nil
+}
+func (s *Service) csrf(r *http.Request, want string) bool {
+	if r.Method == "GET" || r.Method == "HEAD" {
+		return true
+	}
+	if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-CSRF-Token")), []byte(want)) != 1 {
+		return false
+	}
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return true
+	}
+	for _, allowed := range s.opt.Origins {
+		if origin == allowed {
+			return true
+		}
+	}
+	return s.opt.Development && (origin == "http://localhost:8080" || origin == "http://127.0.0.1:8080" || origin == "http://localhost:5173")
+}
+func (s *Service) Middleware(permission string, h http.HandlerFunc) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		portal := "staff"
+		if strings.HasPrefix(r.URL.Path, "/api/v1/guardian/") {
+			portal = "guardian"
+		}
+		a, csrf, err := s.authenticate(r, portal)
+		if err == nil && !s.csrf(r, csrf) {
+			err = core.E("csrf_failed", 403)
+		}
+		if err == nil && a.Restricted {
+			err = core.E("password_change_required", 403)
+		}
+		if err == nil && portal == "guardian" && !guardianPolicyExempt(r) {
+			var acknowledged bool
+			acknowledged, err = s.GuardianPoliciesAcknowledged(r.Context(), a.ID)
+			if err == nil && !acknowledged {
+				err = core.E("policy_acknowledgement_required", 403)
+			}
+		}
+		if err == nil && portal == "staff" {
+			err = core.E("forbidden", 403)
+			for _, p := range strings.Split(permission, "|") {
+				if p != "" && a.Can(p) {
+					err = nil
+					break
+				}
+			}
+		}
+		if err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+		ctx := core.WithActor(r.Context(), a)
+		cookie, _ := r.Cookie(cookieName(portal))
+		ctx = core.WithCommandAuthorization(ctx, s.commandAuthority(ctx, a, digest(cookie.Value), portal == "guardian" && !guardianPolicyExempt(r)))
+		h(w, r.WithContext(ctx))
+	})
+}
+func (s *Service) Register(m *http.ServeMux) {
+	m.HandleFunc("GET /api/v1/setup", s.setupStatus)
+	m.HandleFunc("POST /api/v1/setup", s.setup)
+	m.HandleFunc("GET /api/v1/public/clinic", s.publicClinic)
+	m.HandleFunc("GET /api/v1/public/policies", s.publicPolicies)
+	for _, portal := range []string{"staff", "guardian"} {
+		p := portal
+		m.HandleFunc("POST /api/v1/"+p+"/auth/login", func(w http.ResponseWriter, r *http.Request) { s.login(w, r, p) })
+		m.HandleFunc("GET /api/v1/"+p+"/auth/me", func(w http.ResponseWriter, r *http.Request) {
+			a, csrf, err := s.authenticate(r, p)
+			if err != nil {
+				core.Fail(w, r, err)
+				return
+			}
+			s.replySession(w, r, a, csrf, nil)
+		})
+		m.HandleFunc("POST /api/v1/"+p+"/auth/logout", func(w http.ResponseWriter, r *http.Request) { s.logout(w, r, p) })
+		m.HandleFunc("POST /api/v1/"+p+"/auth/change-password", func(w http.ResponseWriter, r *http.Request) { s.changePassword(w, r, p) })
+	}
+	m.HandleFunc("POST /api/v1/guardian/auth/register", s.registerGuardian)
+	m.Handle("GET /api/v1/staff/users", s.Middleware("users.manage", s.users))
+	m.Handle("POST /api/v1/staff/users", s.Middleware("users.manage", s.createUser))
+	m.Handle("POST /api/v1/staff/guardian-accounts", s.Middleware("guardians.manage", s.createGuardianAccount))
+	m.Handle("POST /api/v1/staff/users/{id}/temporary-password", s.Middleware("users.manage", s.reissueTemporaryPassword))
+	m.Handle("POST /api/v1/staff/guardians/{id}/temporary-password", s.Middleware("guardians.manage", s.reissueGuardianPassword))
+	m.Handle("POST /api/v1/staff/users/{id}/access", s.Middleware("users.manage", s.access))
+	m.Handle("GET /api/v1/staff/permissions", s.Middleware("users.manage", func(w http.ResponseWriter, r *http.Request) { core.Reply(w, 200, Permissions) }))
+	m.Handle("GET /api/v1/staff/settings", s.Middleware("settings.manage", s.settings))
+	m.Handle("PUT /api/v1/staff/settings/{key}", s.Middleware("settings.manage", s.saveSetting))
+	m.Handle("GET /api/v1/staff/policies", s.Middleware("settings.manage", s.policies))
+	m.Handle("POST /api/v1/staff/policies", s.Middleware("settings.manage", s.savePolicy))
+	m.Handle("GET /api/v1/guardian/profile", s.Middleware("", s.profile))
+	m.Handle("PUT /api/v1/guardian/profile", s.Middleware("", s.updateProfile))
+	m.Handle("GET /api/v1/guardian/policies", s.Middleware("", s.guardianPolicies))
+	m.Handle("POST /api/v1/guardian/policies/acknowledge", s.Middleware("", s.acknowledgePolicies))
+}
+func (s *Service) setupStatus(w http.ResponseWriter, r *http.Request) {
+	var n int
+	s.e.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM users WHERE portal='staff'").Scan(&n)
+	core.Reply(w, 200, map[string]any{"required": n == 0, "development": s.opt.Development})
+}
+func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Token      string          `json:"token"`
+		Username   string          `json:"username"`
+		Password   string          `json:"password"`
+		DoctorName string          `json:"doctorName"`
+		Clinic     config.Clinic   `json:"clinic"`
+		Schedule   config.Schedule `json:"schedule"`
+		Vitals     json.RawMessage `json:"vitals,omitempty"`
+	}
+	if err := core.Decode(r, &b); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	if !s.opt.Development && (s.opt.BootstrapToken == "" || subtle.ConstantTimeCompare([]byte(b.Token), []byte(s.opt.BootstrapToken)) != 1) {
+		core.Fail(w, r, core.E("forbidden", 403))
+		return
+	}
+	if b.Clinic.Validate() != nil || (!s.opt.Development && b.Clinic.Logo == "") || b.Schedule.Validate() != nil || strings.TrimSpace(b.DoctorName) == "" || !validUsername(b.Username) || (len(b.Vitals) > 0 && !validateSetting("vitals", b.Vitals)) {
+		core.Fail(w, r, core.E("configuration_required", 400))
+		return
+	}
+	hash, err := HashPassword(b.Password)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	a := core.Actor{ID: core.ID(), Name: b.DoctorName, Portal: "staff", Permissions: append([]string{}, Permissions...)}
+	_, err = s.e.Command(r.Context(), a, core.Key(r), "clinic.setup", "", map[string]any{"username": b.Username, "clinic": b.Clinic, "schedule": b.Schedule}, func(tx *sql.Tx) (any, error) {
+		var n int
+		if err := tx.QueryRow("SELECT COUNT(*) FROM users WHERE portal='staff'").Scan(&n); err != nil {
+			return nil, err
+		}
+		if n > 0 {
+			return nil, core.E("setup_completed", 409)
+		}
+		if b.Clinic.Logo != "" {
+			if err := tx.QueryRow("SELECT COUNT(*) FROM public_assets WHERE id=? AND kind='logo'", strings.TrimPrefix(b.Clinic.Logo, "/api/v1/public/branding/")).Scan(&n); err != nil {
+				return nil, err
+			}
+			if n != 1 {
+				return nil, core.E("configuration_required", 400)
+			}
+		}
+		if _, err := tx.Exec("INSERT INTO users(id,portal,username,name,password_hash,permissions,created_at) VALUES(?,?,?,?,?,?,?)", a.ID, a.Portal, strings.ToLower(b.Username), a.Name, hash, core.JSON(a.Permissions), core.Time(s.e.Now())); err != nil {
+			return nil, err
+		}
+		defaults := map[string]any{"clinic": b.Clinic, "schedule": b.Schedule, "vitals": map[string]any{"fields": []map[string]any{{"key": "chiefComplaint", "nameAr": "الشكوى الرئيسية", "nameEn": "Chief complaint", "required": true}, {"key": "weight", "nameAr": "الوزن", "nameEn": "Weight", "unit": "kg", "required": true}, {"key": "temperature", "nameAr": "درجة الحرارة", "nameEn": "Temperature", "unit": "°C", "required": true}, {"key": "height", "nameAr": "الطول", "nameEn": "Height", "unit": "cm", "required": false}}}, "paymentChannels": []any{}, "refundPolicy": map[string]any{"requiresApproval": true}, "taskRules": []any{}, "security": map[string]any{"remoteStaffEnabled": false, "remoteGuardianEnabled": false}, "backup": map[string]any{"intervalMinutes": 15, "cloudR2Enabled": false}}
+		if len(b.Vitals) > 0 {
+			defaults["vitals"] = b.Vitals
+		}
+		defaults["refundPolicy"] = map[string]any{"requireSeparateApprover": false, "instructions": ""}
+		defaults["security"] = map[string]any{"sessionMinutes": 480, "guardianSessionMinutes": 480, "remoteStaffEnabled": false, "remoteGuardianEnabled": false}
+		defaults["backup"] = map[string]any{"intervalMinutes": 15, "directory": s.opt.BackupDirectory, "r2Enabled": false}
+		for key, value := range defaults {
+			if _, err := tx.Exec("INSERT INTO settings(key,value,updated_at) VALUES(?,?,?)", key, core.JSON(value), core.Time(s.e.Now())); err != nil {
+				return nil, err
+			}
+		}
+		return a, nil
+	})
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	csrf, err := s.session(w, a)
+	s.replySession(w, r, a, csrf, err)
+}
+func validUsername(v string) bool {
+	return regexp.MustCompile(`^[A-Za-z0-9_.@+-]{3,100}$`).MatchString(v)
+}
+func validPhone(v string) bool {
+	return regexp.MustCompile(`^\+?[0-9]{8,15}$`).MatchString(strings.ReplaceAll(v, " ", ""))
+}
+func (s *Service) login(w http.ResponseWriter, r *http.Request, portal string) {
+	if s.limited(r) {
+		core.Fail(w, r, core.E("rate_limited", 429))
+		return
+	}
+	var b struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if err := core.Decode(r, &b); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	var a core.Actor
+	var hash, perms string
+	var active, temp int
+	var expires sql.NullString
+	err := s.e.DB.QueryRowContext(r.Context(), "SELECT id,name,portal,password_hash,permissions,active,must_change,temp_expires FROM users WHERE portal=? AND username=?", portal, strings.ToLower(strings.TrimSpace(b.Username))).Scan(&a.ID, &a.Name, &a.Portal, &hash, &perms, &active, &temp, &expires)
+	if err != nil || active != 1 || !VerifyPassword(hash, b.Password) {
+		core.Fail(w, r, core.E("invalid_credentials", 401))
+		return
+	}
+	json.Unmarshal([]byte(perms), &a.Permissions)
+	a.Restricted = temp == 1
+	if temp == 1 {
+		end, err := time.Parse(time.RFC3339Nano, expires.String)
+		if err != nil || !end.After(s.e.Now()) {
+			core.Fail(w, r, core.E("credentials_expired", 401))
+			return
+		}
+		replacement, _ := HashPassword(randomToken())
+		res, err := s.e.Exec(r.Context(), "UPDATE users SET password_hash=?,temp_expires=NULL WHERE id=? AND password_hash=? AND temp_expires IS NOT NULL", replacement, a.ID, hash)
+		if err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+		n, _ := res.RowsAffected()
+		if n != 1 {
+			core.Fail(w, r, core.E("invalid_credentials", 401))
+			return
+		}
+		hash = replacement
+	}
+	csrf, err := s.sessionForCredential(w, a, hash)
+	s.replySession(w, r, a, csrf, err)
+}
+func (s *Service) logout(w http.ResponseWriter, r *http.Request, p string) {
+	_, csrf, err := s.authenticate(r, p)
+	if err != nil || !s.csrf(r, csrf) {
+		core.Fail(w, r, core.E("unauthorized", 401))
+		return
+	}
+	c, _ := r.Cookie(cookieName(p))
+	if _, err = s.e.Exec(r.Context(), "DELETE FROM sessions WHERE token_hash=?", digest(c.Value)); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: cookieName(p), Value: "", Path: "/", HttpOnly: true, Secure: !s.opt.Development, SameSite: http.SameSiteStrictMode, MaxAge: -1})
+	core.Reply(w, 200, map[string]bool{"loggedOut": true})
+}
+func (s *Service) changePassword(w http.ResponseWriter, r *http.Request, p string) {
+	a, csrf, err := s.authenticate(r, p)
+	if err != nil || !s.csrf(r, csrf) {
+		core.Fail(w, r, core.E("unauthorized", 401))
+		return
+	}
+	var b struct {
+		CurrentPassword string `json:"currentPassword"`
+		Password        string `json:"password"`
+	}
+	if err = core.Decode(r, &b); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	var oldHash string
+	if err := s.e.DB.QueryRowContext(r.Context(), "SELECT password_hash FROM users WHERE id=?", a.ID).Scan(&oldHash); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	if !a.Restricted {
+		if !VerifyPassword(oldHash, b.CurrentPassword) {
+			core.Fail(w, r, core.E("invalid_credentials", 401))
+			return
+		}
+	}
+	hash, err := HashPassword(b.Password)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	sessionHash := oldHash
+	currentSession, _ := r.Cookie(cookieName(p))
+	_, err = s.e.Command(r.Context(), a, core.Key(r), "password.change", a.ID, map[string]any{"passwordFingerprint": s.opt.SecretFingerprint(b.Password)}, func(tx *sql.Tx) (any, error) {
+		var sessionExpiry string
+		if err := tx.QueryRow("SELECT expires_at FROM sessions WHERE token_hash=? AND user_id=?", digest(currentSession.Value), a.ID).Scan(&sessionExpiry); errors.Is(err, sql.ErrNoRows) {
+			return nil, core.E("credentials_changed", 409)
+		} else if err != nil {
+			return nil, err
+		}
+		expires, err := time.Parse(time.RFC3339Nano, sessionExpiry)
+		if err != nil || !expires.After(s.e.Now()) {
+			return nil, core.E("credentials_changed", 409)
+		}
+		res, err := tx.Exec("UPDATE users SET password_hash=?,must_change=0,temp_expires=NULL WHERE id=? AND password_hash=?", hash, a.ID, oldHash)
+		if err != nil {
+			return nil, err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return nil, err
+		}
+		if n != 1 {
+			return nil, core.E("credentials_changed", 409)
+		}
+		_, err = tx.Exec("DELETE FROM sessions WHERE user_id=?", a.ID)
+		sessionHash = hash
+		return map[string]bool{"changed": true}, err
+	})
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	a.Restricted = false
+	csrf, err = s.sessionForCredential(w, a, sessionHash)
+	s.replySession(w, r, a, csrf, err)
+}
+func (s *Service) registerGuardian(w http.ResponseWriter, r *http.Request) {
+	if s.limited(r) {
+		core.Fail(w, r, core.E("rate_limited", 429))
+		return
+	}
+	var b struct {
+		Name      string   `json:"name"`
+		Username  string   `json:"username"`
+		Password  string   `json:"password"`
+		Phone     string   `json:"phone"`
+		Identity  string   `json:"identity"`
+		Address   string   `json:"address"`
+		PolicyIDs []string `json:"policyIds"`
+	}
+	if err := core.Decode(r, &b); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	if !validUsername(b.Username) || strings.TrimSpace(b.Name) == "" || !validPhone(b.Phone) || strings.TrimSpace(b.Identity) == "" || strings.TrimSpace(b.Address) == "" {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
+	hash, err := HashPassword(b.Password)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	a := core.Actor{ID: core.ID(), Name: b.Name, Portal: "guardian", Permissions: []string{}}
+	_, err = s.e.Command(r.Context(), a, core.Key(r), "guardian.register", a.ID, map[string]any{"username": b.Username, "phone": b.Phone, "policyIds": b.PolicyIDs}, func(tx *sql.Tx) (any, error) {
+		if err := validateCurrentPolicySelection(r.Context(), tx, b.PolicyIDs); err != nil {
+			return nil, err
+		}
+		var n int
+		tx.QueryRow("SELECT COUNT(*) FROM users WHERE portal='guardian' AND username=?", strings.ToLower(b.Username)).Scan(&n)
+		if n > 0 {
+			return nil, core.E("username_unavailable", 409)
+		}
+		if _, err := tx.Exec("INSERT INTO users(id,portal,username,name,phone,address,identity,password_hash,permissions,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)", a.ID, a.Portal, strings.ToLower(b.Username), b.Name, b.Phone, b.Address, b.Identity, hash, "[]", core.Time(s.e.Now())); err != nil {
+			return nil, err
+		}
+		for _, id := range b.PolicyIDs {
+			if _, err := tx.Exec("INSERT INTO acknowledgements(user_id,policy_id,acknowledged_at) VALUES(?,?,?)", a.ID, id, core.Time(s.e.Now())); err != nil {
+				return nil, err
+			}
+		}
+		return a, nil
+	})
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	csrf, err := s.session(w, a)
+	s.replySession(w, r, a, csrf, err)
+}
+func (s *Service) publicClinic(w http.ResponseWriter, r *http.Request) {
+	var raw string
+	err := s.e.DB.QueryRowContext(r.Context(), "SELECT value FROM settings WHERE key='clinic'").Scan(&raw)
+	var clinic any
+	json.Unmarshal([]byte(raw), &clinic)
+	var schedule config.Schedule
+	s.e.DB.QueryRow("SELECT value FROM settings WHERE key='schedule'").Scan(&raw)
+	json.Unmarshal([]byte(raw), &schedule)
+	types := []config.VisitType{}
+	for _, v := range schedule.VisitTypes {
+		if v.Enabled {
+			types = append(types, v)
+		}
+	}
+	channels := []map[string]any{}
+	var refund any = map[string]any{}
+	if s.e.DB.QueryRow("SELECT value FROM settings WHERE key='paymentChannels'").Scan(&raw) == nil {
+		var configured []map[string]any
+		if json.Unmarshal([]byte(raw), &configured) == nil {
+			for _, channel := range configured {
+				if channel["enabled"] == true {
+					channels = append(channels, channel)
+				}
+			}
+		}
+	}
+	if s.e.DB.QueryRow("SELECT value FROM settings WHERE key='refundPolicy'").Scan(&raw) == nil {
+		json.Unmarshal([]byte(raw), &refund)
+	}
+	result := map[string]any{"configured": err == nil, "clinic": clinic, "visitTypes": types, "policies": s.policyList(r.Context(), true), "paymentChannels": channels, "refundPolicy": refund}
+	if len(s.opt.Origins) >= 3 {
+		result["staffOrigin"] = s.opt.Origins[1]
+		result["guardianOrigin"] = s.opt.Origins[2]
+	}
+	core.Reply(w, 200, result)
+}
+func (s *Service) policyList(ctx context.Context, published bool) []any {
+	q := "SELECT id,kind,language,title,content,version,published,created_at FROM policies"
+	if published {
+		q += " WHERE published=1"
+	}
+	q += " ORDER BY kind,language,version DESC"
+	rows, err := s.e.DB.QueryContext(ctx, q)
+	if err != nil {
+		return []any{}
+	}
+	defer rows.Close()
+	out := []any{}
+	seen := map[string]bool{}
+	for rows.Next() {
+		var id, kind, lang, title, content, created string
+		var version, pub int
+		if rows.Scan(&id, &kind, &lang, &title, &content, &version, &pub, &created) != nil {
+			continue
+		}
+		key := kind + lang
+		if published && seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, map[string]any{"id": id, "kind": kind, "language": lang, "title": title, "content": content, "version": version, "published": pub == 1, "createdAt": created})
+	}
+	return out
+}
+func (s *Service) publicPolicies(w http.ResponseWriter, r *http.Request) {
+	core.Reply(w, 200, s.policyList(r.Context(), true))
+}
+func (s *Service) policies(w http.ResponseWriter, r *http.Request) {
+	core.Reply(w, 200, s.policyList(r.Context(), false))
+}
+func (s *Service) savePolicy(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Kind      string `json:"kind"`
+		Language  string `json:"language"`
+		Title     string `json:"title"`
+		Content   string `json:"content"`
+		Published bool   `json:"published"`
+	}
+	if err := core.Decode(r, &b); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	if (b.Kind != "terms" && b.Kind != "privacy" && b.Kind != "refund") || (b.Language != "ar" && b.Language != "en") || strings.TrimSpace(b.Title) == "" || strings.TrimSpace(b.Content) == "" || len(b.Content) > 200000 {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
+	a := core.ActorFrom(r.Context())
+	res, err := s.e.Command(r.Context(), a, core.Key(r), "policy.version", "", b, func(tx *sql.Tx) (any, error) {
+		var version int
+		tx.QueryRow("SELECT COALESCE(MAX(version),0)+1 FROM policies WHERE kind=? AND language=?", b.Kind, b.Language).Scan(&version)
+		id := core.ID()
+		_, err := tx.Exec("INSERT INTO policies(id,kind,language,title,content,version,published,created_at) VALUES(?,?,?,?,?,?,?,?)", id, b.Kind, b.Language, b.Title, b.Content, version, b.Published, core.Time(s.e.Now()))
+		return map[string]any{"id": id, "version": version}, err
+	})
+	core.Handle(w, r, res, err)
+}
+func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
+	rows, err := s.e.DB.QueryContext(r.Context(), "SELECT key,value,version FROM settings WHERE key NOT IN ('r2','tls.caBlobKey')")
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	defer rows.Close()
+	result := map[string]any{}
+	versions := map[string]int64{}
+	for rows.Next() {
+		var key, raw string
+		var version int64
+		rows.Scan(&key, &raw, &version)
+		var v any
+		json.Unmarshal([]byte(raw), &v)
+		result[key] = v
+		versions[key] = version
+	}
+	result["_versions"] = versions
+	core.Reply(w, 200, result)
+}
+func (s *Service) saveSetting(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Version int64           `json:"version"`
+		Value   json.RawMessage `json:"value"`
+	}
+	if err := core.Decode(r, &b); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	key := r.PathValue("key")
+	if !validateSetting(key, b.Value) {
+		core.Fail(w, r, core.E("invalid_configuration", 400))
+		return
+	}
+	if key == "backup" {
+		var value struct {
+			Directory string `json:"directory"`
+		}
+		if json.Unmarshal(b.Value, &value) != nil || value.Directory != s.opt.BackupDirectory {
+			core.Fail(w, r, core.E("backup_directory_read_only", 400))
+			return
+		}
+	}
+	a := core.ActorFrom(r.Context())
+	result, err := s.e.Command(r.Context(), a, core.Key(r), "settings.update", key, b, func(tx *sql.Tx) (any, error) {
+		if key == "clinic" {
+			var c config.Clinic
+			json.Unmarshal(b.Value, &c)
+			if !s.opt.Development && strings.TrimSpace(c.Logo) == "" {
+				return nil, core.E("configuration_required", 400)
+			}
+			if c.Logo != "" {
+				var n int
+				if err := tx.QueryRow("SELECT COUNT(*) FROM public_assets WHERE id=? AND kind='logo'", strings.TrimPrefix(c.Logo, "/api/v1/public/branding/")).Scan(&n); err != nil {
+					return nil, err
+				}
+				if n != 1 {
+					return nil, core.E("configuration_required", 400)
+				}
+			}
+		}
+		var version int64
+		err := tx.QueryRow("SELECT version FROM settings WHERE key=?", key).Scan(&version)
+		if errors.Is(err, sql.ErrNoRows) {
+			version = 0
+		} else if err != nil {
+			return nil, err
+		}
+		if version != b.Version {
+			return nil, core.E("conflict", 409)
+		}
+		_, err = tx.Exec("INSERT INTO settings(key,value,version,updated_at) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,version=excluded.version,updated_at=excluded.updated_at", key, string(b.Value), version+1, core.Time(s.e.Now()))
+		return map[string]any{"version": version + 1, "value": b.Value}, err
+	})
+	core.Handle(w, r, result, err)
+}
+func (s *Service) users(w http.ResponseWriter, r *http.Request) {
+	rows, err := s.e.DB.Query("SELECT id,portal,username,name,phone,permissions,active,must_change FROM users ORDER BY name")
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	defer rows.Close()
+	result := []any{}
+	for rows.Next() {
+		var id, portal, username, name, phone, raw string
+		var active, must int
+		rows.Scan(&id, &portal, &username, &name, &phone, &raw, &active, &must)
+		var p []string
+		json.Unmarshal([]byte(raw), &p)
+		result = append(result, map[string]any{"id": id, "portal": portal, "username": username, "name": name, "phone": phone, "permissions": p, "active": active == 1, "mustChangePassword": must == 1})
+	}
+	core.Reply(w, 200, result)
+}
+func grants(a core.Actor, p []string) bool {
+	known := map[string]bool{}
+	for _, v := range Permissions {
+		known[v] = true
+	}
+	for _, v := range p {
+		if !known[v] || !a.Can(v) {
+			return false
+		}
+	}
+	return true
+}
+func (s *Service) profile(w http.ResponseWriter, r *http.Request) {
+	a := core.ActorFrom(r.Context())
+	var username, name, phone, address string
+	err := s.e.DB.QueryRow("SELECT username,name,phone,address FROM users WHERE id=?", a.ID).Scan(&username, &name, &phone, &address)
+	core.Handle(w, r, map[string]any{"id": a.ID, "username": username, "name": name, "phone": phone, "address": address}, err)
+}
+func (s *Service) updateProfile(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Name    string `json:"name"`
+		Phone   string `json:"phone"`
+		Address string `json:"address"`
+	}
+	if err := core.Decode(r, &b); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	if b.Name == "" || !validPhone(b.Phone) {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
+	a := core.ActorFrom(r.Context())
+	result, err := s.e.Command(r.Context(), a, core.Key(r), "profile.update", a.ID, b, func(tx *sql.Tx) (any, error) {
+		_, err := tx.Exec("UPDATE users SET name=?,phone=?,address=? WHERE id=?", b.Name, b.Phone, b.Address, a.ID)
+		return b, err
+	})
+	core.Handle(w, r, result, err)
+}

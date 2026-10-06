@@ -1,0 +1,155 @@
+import { useState } from "react";
+import { api, type Row, list } from "./api";
+import { Card, CommandForm, useApp, useResource } from "./ui";
+export function ClinicalDatalists() {
+  const { lang } = useApp();
+  const r = useResource<Row>("/staff/clinical-master-data");
+  return (
+    <>
+      {["medications", "diagnoses", "allergens", "investigations"].map(
+        (category) => (
+          <datalist id={"praxisrx-" + category} key={category}>
+            {list(r.data?.value?.[category])
+              .filter((item) => item.enabled)
+              .map((item) => (
+                <option
+                  key={item.id}
+                  value={lang === "ar" ? item.nameAr : item.nameEn}
+                >
+                  {item.code || ""} ·{" "}
+                  {lang === "ar" ? item.nameEn : item.nameAr}
+                </option>
+              ))}
+          </datalist>
+        ),
+      )}
+    </>
+  );
+}
+export function MasterDataSettings({ values }: { values: Row }) {
+  const { lang, t } = useApp();
+  const [catalog, setCatalog] = useState<Row>(values.clinicalMasterData || {});
+  const [category, setCategory] = useState("medications");
+  const names: Row = {
+    medications: ["الأدوية", "Medications"],
+    diagnoses: ["التشخيصات", "Diagnoses"],
+    allergens: ["مسببات الحساسية", "Allergens"],
+    investigations: ["الفحوص والتحاليل", "Investigations"],
+  };
+  const items = list(catalog[category]);
+  const update = (index: number, key: string, value: any) =>
+    setCatalog({
+      ...catalog,
+      [category]: items.map((item, i) =>
+        i === index ? { ...item, [key]: value } : item,
+      ),
+    });
+  return (
+    <Card
+      title={
+        lang === "ar" ? "القوائم السريرية المحلية" : "Clinic clinical catalogs"
+      }
+    >
+      <p className="callout">
+        {lang === "ar"
+          ? "اقتراحات أسماء يهيئها الطبيب. تبقى الجرعة والخطة والتشخيص مسؤولية الطبيب وتُدخل يدوياً."
+          : "Physician-configured name suggestions. Dose, treatment and diagnosis remain manually entered clinical decisions."}
+      </p>
+      <div className="tabs">
+        {Object.keys(names).map((key) => (
+          <button
+            key={key}
+            className={category === key ? "active" : ""}
+            onClick={() => setCategory(key)}
+          >
+            {names[key][lang === "ar" ? 0 : 1]}
+          </button>
+        ))}
+      </div>
+      <CommandForm
+        reset={false}
+        onSubmit={() =>
+          api("/staff/settings/clinicalMasterData", "PUT", {
+            version: values._versions?.clinicalMasterData ?? 0,
+            value: Object.fromEntries(
+              Object.keys(names).map((key) => [key, list(catalog[key])]),
+            ),
+          })
+        }
+      >
+        <div className="wide">
+          {items.map((item, index) => (
+            <div className="clinical-history-row" key={item.id}>
+              {["nameAr", "nameEn", "code", "category"].map((key) => (
+                <label className="field" key={key}>
+                  <span>
+                    {key === "nameAr"
+                      ? lang === "ar"
+                        ? "الاسم بالعربية"
+                        : "Arabic name"
+                      : key === "nameEn"
+                        ? lang === "ar"
+                          ? "الاسم بالإنجليزية"
+                          : "English name"
+                        : key === "code"
+                          ? lang === "ar"
+                            ? "الرمز الاختياري"
+                            : "Optional code"
+                          : lang === "ar"
+                            ? "التصنيف الاختياري"
+                            : "Optional category"}
+                  </span>
+                  <input
+                    value={item[key] || ""}
+                    required={key === "nameAr" || key === "nameEn"}
+                    onChange={(event) => update(index, key, event.target.value)}
+                  />
+                </label>
+              ))}
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={!!item.enabled}
+                  onChange={(event) =>
+                    update(index, "enabled", event.target.checked)
+                  }
+                />
+                {lang === "ar" ? "مفعل" : "Enabled"}
+              </label>
+              <button
+                type="button"
+                onClick={() =>
+                  setCatalog({
+                    ...catalog,
+                    [category]: items.filter((_, i) => i !== index),
+                  })
+                }
+              >
+                {lang === "ar" ? "حذف" : "Remove"}
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() =>
+              setCatalog({
+                ...catalog,
+                [category]: [
+                  ...items,
+                  {
+                    id: crypto.randomUUID(),
+                    nameAr: "",
+                    nameEn: "",
+                    enabled: true,
+                  },
+                ],
+              })
+            }
+          >
+            {t("new")}
+          </button>
+        </div>
+      </CommandForm>
+    </Card>
+  );
+}

@@ -1,0 +1,80 @@
+package core
+
+// Domain errors are deliberately phrased without patient content or internal details.
+func init() {
+	groups := []struct {
+		codes  []string
+		ar, en string
+	}{
+		{[]string{"permissions_changed"}, "تغيّرت صلاحيات الحساب أثناء الطلب؛ حدّث مساحة العمل ثم راجع الإجراء المتاح", "Your permissions changed during the request; refresh the workspace and review the available action"},
+		{[]string{"invalid_page"}, "اختر عدد نتائج من ١ إلى ٥٠٠ وموضع صفحة صالحاً ثم أعد المحاولة", "Use a page size from 1 to 500 and a valid nonnegative offset"},
+		{[]string{"storage_capacity"}, "لا توجد مساحة تخزين كافية؛ لم يُحفظ التغيير. اطلب من مسؤول الجهاز توفير المساحة دون حذف السجلات الطبية", "Storage is full; the change was not saved. Ask the host administrator to free space while preserving clinic records"},
+		{[]string{"storage_busy"}, "التخزين مشغول مؤقتاً؛ انتظر لحظات وأعد الطلب بنفس معرّف العملية", "Storage is temporarily busy; retry shortly with the same command key"},
+		{[]string{"storage_unavailable"}, "تعذر استخدام تخزين العيادة؛ احتفظ برقم المرجع واطلب من مسؤول الجهاز مراجعة التخزين والاسترداد", "Retain the request reference and ask the host administrator to check clinic storage and recovery"},
+		{[]string{"pdf_validation_busy"}, "يجري التحقق من ملف آخر؛ انتظر لحظات ثم أعد المحاولة", "Another PDF is being validated; wait briefly and retry"},
+		{[]string{"invalid_pdf", "invalid_or_unsupported_pdf", "pdf_resource_limit", "pdf_stream_limit", "pdf_image_limit", "pdf_active_content"}, "اختر ملف PDF صالحاً وغير مشفّر وخالياً من المحتوى التفاعلي والمرفقات المضمّنة؛ استخدم نسخة ثابتة أقل تعقيداً", "Use a valid, unencrypted PDF without active content or embedded attachments; export a simpler static copy"},
+		{[]string{"offline_recovery_unauthorized", "administrator_required"}, "يتطلب الاسترداد المحلي مسؤول جهاز مخوّلاً وحزمة استرداد هذه العيادة وحساباً بصلاحيات الإدارة", "Offline recovery requires an elevated host administrator, this clinic's recovery package and an existing administrator account"},
+		{[]string{"account_disabled", "activation_reason_required"}, "الحساب معطّل؛ يتطلب تفعيله قراراً صريحاً وسبباً منفصلاً مسجّلاً", "Reactivation of a disabled account requires an explicit decision and a separate recorded reason"},
+		{[]string{"logo_size"}, "اختر شعاراً صالحاً لا يزيد عن ٢ ميجابايت و٤ ملايين بكسل", "Select a valid clinic logo up to 2 MB and 4 million pixels"},
+		{[]string{"storage_protection_unavailable"}, "تعذر التحقق من حماية التخزين؛ اطلب من مسؤول الجهاز مراجعة خدمة الحماية وBitLocker", "Ask the host administrator to check the storage protection service and BitLocker"},
+		{[]string{"recovery_passphrase_strength"}, "استخدم عبارة استرداد من ١٦ حرفاً على الأقل واحتفظ بها خارج الجهاز", "Use a recovery passphrase of at least 16 characters and retain it offline"},
+		{[]string{"recovery_already_initialized"}, "تم إعداد الاسترداد بالفعل؛ استخدم الحزمة المحفوظة لدى مسؤول العيادة", "Use the recovery package already retained by the clinic custodian"},
+		{[]string{"invalid_credentials"}, "اسم المستخدم أو كلمة المرور غير صحيحة", "The username or password is incorrect"},
+		{[]string{"csrf_failed"}, "انتهت صلاحية الطلب؛ حدّث الصفحة ثم حاول مرة أخرى", "Refresh the page and try again"},
+		{[]string{"rate_limited"}, "محاولات كثيرة؛ انتظر دقيقة ثم حاول مرة أخرى", "Too many attempts; wait a minute before trying again"},
+		{[]string{"password_strength"}, "استخدم كلمة مرور من ١٢ حرفاً على الأقل وبحد أقصى ٢٥٦ بايت", "Use a password of at least 12 characters and at most 256 bytes"},
+		{[]string{"password_change_required"}, "يجب استبدال كلمة المرور المؤقتة قبل استخدام البوابة", "Replace your temporary password before accessing the portal"},
+		{[]string{"credentials_expired", "credentials_changed"}, "انتهت صلاحية بيانات الدخول؛ سجّل الدخول مجدداً أو اطلب بيانات مؤقتة جديدة من العيادة", "Sign in again or request new temporary credentials from the clinic"},
+		{[]string{"temporary_credential_reissue_required"}, "تم تسليم البيانات المؤقتة مرة واحدة؛ أعد إصدارها بمعرّف طلب جديد وسبب مسجّل", "Temporary credentials were already delivered; reissue them with a new request and a recorded reason"},
+		{[]string{"last_administrator_required"}, "يجب الاحتفاظ بمستخدم نشط قادر على إدارة المستخدمين والإعدادات", "Keep an active user with user and settings administration permissions"},
+		{[]string{"username_unavailable"}, "اسم المستخدم غير متاح؛ اختر اسماً آخر", "Choose another username"},
+		{[]string{"policy_acknowledgement_required"}, "راجع أحدث نسخ الشروط والخصوصية والاسترداد ثم وافق عليها", "Review and acknowledge the current terms, privacy and refund policies"},
+		{[]string{"reason_required", "credential_reason_required", "identity_reason_required", "late_arrival_reason_required", "discrepancy_reason_required", "result_revision_reason_required"}, "أدخل سبباً واضحاً لتسجيل هذا الإجراء", "Record a clear reason for this action"},
+		{[]string{"verification_visit_required", "verification_visit_invalid", "identity_evidence_required", "guardian_identity_required"}, "تحقّق من هوية ولي الأمر وصلته بالطفل أثناء زيارة فعلية للعيادة، وحدد الزيارة والدليل", "Verify guardian identity and relationship in person, then select the attended visit and record the evidence"},
+		{[]string{"binding_exists"}, "العلاقة موثقة بالفعل؛ راجع العلاقات المسجّلة", "This relationship is already verified; review the existing bindings"},
+		{[]string{"binding_resolution_required", "invalid_binding_resolution"}, "راجع تعارضات علاقات أولياء الأمور وحدد تفويض كل سجل قبل الدمج", "Resolve guardian relationship permissions for each source record before merging"},
+		{[]string{"possible_duplicate"}, "يوجد سجل محتمل التكرار؛ راجعه أو سجّل سبب إنشاء سجل مستقل", "Review the possible duplicate or record why a separate patient record is needed"},
+		{[]string{"merged_patient"}, "تم دمج هذا السجل؛ افتح السجل الموحد لعمل الموظفين", "Open the canonical patient record for further staff work"},
+		{[]string{"date_of_birth_required", "invalid_date_of_birth"}, "أدخل تاريخ ميلاد صحيحاً؛ الهوية المؤقتة تتطلب سبباً موثقاً", "Enter a valid date of birth; a temporary identity requires a documented reason"},
+		{[]string{"schedule_not_configured", "vitals_not_configured", "configuration_required", "invalid_configuration", "invalid_schedule", "invalid_task_rules", "invalid_settings", "settings_invalid", "invalid_vitals", "payment_channels_not_configured", "payment_channels_invalid", "refund_policy_invalid"}, "راجع إعدادات العيادة المطلوبة قبل متابعة هذا الإجراء", "Review the required clinic configuration before continuing"},
+		{[]string{"backup_setup_required"}, "أكمل إعداد الاسترداد والنسخة الاحتياطية المحلية الأولى قبل تسجيل بيانات العيادة", "Complete recovery setup and the first local backup before recording clinic data"},
+		{[]string{"backup_directory_read_only"}, "مسار النسخ الاحتياطي يحدده إعداد الخدمة؛ حدّثه من إعداد التشغيل المحمي", "Change the backup directory through the protected service runtime configuration"},
+		{[]string{"backup_export_failed"}, "تعذر تجهيز التصدير المشفّر؛ راجع حالة النسخ الاحتياطي والمساحة المتاحة", "Check backup health and available storage, then retry the encrypted export"},
+		{[]string{"cloud_backup_disabled"}, "النسخ السحابي معطل؛ فعّله بإعدادات وحساب فعليين إذا رغبت", "Configure and enable cloud backup before uploading"},
+		{[]string{"cloud_upload_failed"}, "تعذر رفع النسخة السحابية؛ النسخة المحلية محفوظة. راجع الاتصال وإعدادات الحساب", "The local backup is retained; check connectivity and cloud settings before retrying"},
+		{[]string{"remote_access_disabled"}, "الدخول الخارجي غير مفعّل؛ تواصل مع مسؤول العيادة", "Contact the clinic administrator to enable external access"},
+		{[]string{"patient_reservation_active"}, "للمريض موعد لم ينتهِ بعد؛ انتظر انتهاءه أو ألغِ الحجز الحالي", "Wait until the current appointment ends or cancel it before booking another"},
+		{[]string{"slot_unavailable", "appointment_unavailable"}, "الموعد لم يعد متاحاً؛ حدّث القائمة واختر فترة أخرى", "Refresh availability and choose another time slot"},
+		{[]string{"slot_grid", "invalid_time", "past_appointment", "clinic_closed", "walkin_same_day_required"}, "اختر وقتاً متاحاً ضمن مواعيد عمل العيادة؛ تسجيل الحضور المباشر يكون لليوم الحالي", "Choose an available clinic session; walk-in attendance must be recorded for today"},
+		{[]string{"booking_source_required"}, "حدد مصدر الحجز", "Select the booking source"},
+		{[]string{"no_show_grace"}, "يمكن تسجيل عدم الحضور بعد ١٥ دقيقة من نهاية الموعد إذا لم يصل المريض", "Record a no-show only 15 minutes after scheduled end and before arrival"},
+		{[]string{"intake_incomplete", "invalid_intake", "invalid_requirements", "invalid_observations", "invalid_temperature", "invalid_weight", "invalid_height", "invalid_measurement_time"}, "استكمل الشكوى والقياسات المطلوبة مع الوحدات ووقت القياس قبل دخول الغرفة", "Complete the complaint and required observations with units and measurement times before room entry"},
+		{[]string{"room_occupied"}, "غرفة الفحص مشغولة؛ سجّل خروج المريض الحالي أولاً", "Record the current patient's room exit before admitting another"},
+		{[]string{"not_in_room", "visit_not_in_room", "visit_not_waiting", "occupied_visit_cannot_cancel"}, "راجع حالة الزيارة والغرفة؛ الدخول والخروج والإلغاء أحداث مستقلة", "Review the visit and room state before recording this action"},
+		{[]string{"attendance_exists", "patient_already_arrived", "attendance_cancel_required", "appointment_mismatch"}, "راجع الحضور المسجّل والزيارة المرتبطة قبل تعديل الموعد", "Review the recorded attendance and linked visit before changing this appointment"},
+		{[]string{"amendment_required", "clinical_correction_required", "signed_source_required"}, "السجل الموقّع محفوظ؛ أنشئ تعديلاً موثقاً مع ذكر السبب", "Create a reasoned amendment to the retained signed record"},
+		{[]string{"result_not_reviewed"}, "يجب أن يراجع الطبيب النتيجة قبل إتاحتها لولي الأمر", "The doctor must review this result before guardian access"},
+		{[]string{"stock_insufficient", "stock_unselected"}, "اختر مخزوناً صالحاً وكافياً؛ إذا تم التطعيم فعلاً فسجّل سبب اختلاف المخزون", "Select sufficient usable stock, or record a stock discrepancy for an actual administration"},
+		{[]string{"stock_quarantined", "stock_expired"}, "المخزون محجوز أو منتهي الصلاحية؛ اختر عبوة صالحة للاستخدام", "Select a usable container; quarantined or expired stock cannot be consumed"},
+		{[]string{"product_mismatch", "lot_expiry_conflict"}, "راجع المنتج ورقم التشغيلة وتاريخ الصلاحية", "Check the product, lot and expiry information"},
+		{[]string{"doctor_order_required", "doctor_order_context_required", "signed_doctor_order_required", "doctor_order_dose_required", "administration_order_mismatch", "administration_dose_mismatch", "administration_dose_required", "task_order_mismatch", "invalid_vaccine_order"}, "راجع أمر الطبيب الموقّع والطفل والزيارة والجرعة والوحدة قبل تنفيذ التطعيم", "Check the signed doctor's order, child, visit and manual dose before vaccination"},
+		{[]string{"register_closed", "register_already_open"}, "راجع حالة الوردية النقدية قبل تسجيل الحركة", "Review the cash register shift before recording this transaction"},
+		{[]string{"refund_exceeds_payment", "charge_adjustment_exceeds_balance"}, "المبلغ يتجاوز الرصيد المتاح بعد التسويات السابقة؛ راجع سجل الحركات", "Review the transaction history; this amount exceeds the available balance"},
+		{[]string{"approved_refund_reference_required", "separate_approver_required"}, "راجع موافقة الاسترداد وسياسة الفصل بين المسؤولين، ثم سجّل مرجع الصرف", "Check refund approval requirements and record the disbursement reference"},
+		{[]string{"duplicate_transfer_reference"}, "مرجع التحويل مسجّل بالفعل؛ راجع التحويل السابق", "Review the transfer already recorded with this reference"},
+		{[]string{"payment_channel_unavailable", "future_transfer", "invalid_proof"}, "راجع قناة الاستلام ومرجع التحويل وتاريخه ودليل السداد", "Check the receiving channel, transfer reference, date and payment evidence"},
+		{[]string{"attachment_size"}, "اختر ملفاً غير فارغ لا يزيد عن ٢٥ ميجابايت", "Select a nonempty file up to 25 MB"},
+		{[]string{"attachment_type", "invalid_document", "invalid_image"}, "ارفع ملف PDF أو صورة JPEG أو PNG أو WebP صالحة", "Upload a valid PDF, JPEG, PNG or WebP file"},
+		{[]string{"physical_test_required", "physical_test_confirmation_required", "published_template_required"}, "راجع المعاينة واطبع اختباراً بالحجم الفعلي ثم أكّد المحاذاة قبل نشر القالب", "Preview and test-print at actual size, then confirm alignment before publishing the template"},
+		{[]string{"invalid_layout", "layout_overflow_or_invalid", "clinical_field_missing_in_template"}, "راجع أبعاد الورق ومواضع الحقول؛ تأكد من احتواء النصوص السريرية دون قص", "Check paper geometry and field positions so clinical text fits without clipping"},
+		{[]string{"validated_growth_pack_required", "invalid_growth_pack", "growth_golden_validation_failed"}, "استورد بيانات النمو الرسمية ووثّق مصدرها وتحقق من القياسات المرجعية قبل التفعيل", "Import official growth data with provenance and validate reference fixtures before activation"},
+		{[]string{"date_range_required", "bounded_date_range_required", "invalid_dates", "report_too_large_narrow_dates", "growth_history_too_large"}, "حدد نطاق تواريخ أصغر وصحيحاً للتقرير", "Choose a valid, narrower date range"},
+		{[]string{"invalid_member", "staff_recipient_required"}, "اختر موظفاً مصرحاً له بالمراسلة وعلاقة طفل موثّقة عند الحاجة", "Select an authorized staff recipient and an active child relationship where required"},
+		{[]string{"artifact_integrity_failure", "vault_unavailable"}, "تعذر التحقق من المستند المحفوظ؛ احتفظ برقم المرجع وتواصل مع المسؤول", "Contact the administrator with the reference to verify the retained document"},
+	}
+	for _, g := range groups {
+		for _, code := range g.codes {
+			messages[code] = [2]string{g.ar, g.en}
+		}
+	}
+}

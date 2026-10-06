@@ -1,0 +1,250 @@
+package core
+
+import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"github.com/google/uuid"
+	"io"
+	"log/slog"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+)
+
+type Actor struct {
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Portal      string   `json:"portal"`
+	Permissions []string `json:"permissions"`
+	Restricted  bool     `json:"mustChangePassword"`
+}
+
+func (a Actor) Can(p string) bool {
+	if a.Restricted {
+		return false
+	}
+	for _, v := range a.Permissions {
+		if v == p || v == "*" {
+			return true
+		}
+	}
+	return false
+}
+
+type actorKey struct{}
+
+func WithActor(ctx context.Context, a Actor) context.Context {
+	return context.WithValue(ctx, actorKey{}, a)
+}
+func ActorFrom(ctx context.Context) Actor { a, _ := ctx.Value(actorKey{}).(Actor); return a }
+
+type commandAuthorizationKey struct{}
+
+// WithCommandAuthorization composes transaction-scoped checks in registration
+// order. Every check runs before idempotent replay as well as fresh mutation.
+// Checks must use the supplied transaction, not Engine.Exec or Engine.Command.
+func WithCommandAuthorization(ctx context.Context, check func(*sql.Tx) error) context.Context {
+	if check == nil {
+		return ctx
+	}
+	previous, _ := ctx.Value(commandAuthorizationKey{}).(func(*sql.Tx) error)
+	return context.WithValue(ctx, commandAuthorizationKey{}, func(tx *sql.Tx) error {
+		if previous != nil {
+			if err := previous(tx); err != nil {
+				return err
+			}
+		}
+		return check(tx)
+	})
+}
+
+type Middleware func(string, http.HandlerFunc) http.Handler
+type Error struct {
+	Code   string
+	Status int
+}
+
+func (e *Error) Error() string        { return e.Code }
+func E(code string, status int) error { return &Error{code, status} }
+func Require(a Actor, p string) error {
+	if !a.Can(p) {
+		return E("forbidden", 403)
+	}
+	return nil
+}
+func ID() string {
+	u, err := uuid.NewV7()
+	if err != nil {
+		panic(err)
+	}
+	return u.String()
+}
+func JSON(v any) string {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	return string(b)
+}
+func Time(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
+func Now() string             { return Time(time.Now()) }
+
+type Engine struct {
+	DB  *sql.DB
+	Now func() time.Time
+	mu  sync.Mutex
+}
+
+func New(db *sql.DB) *Engine { return &Engine{DB: db, Now: time.Now} }
+
+// Exec serializes infrastructure writes with domain commands. Do not call it from a Command callback.
+func (e *Engine) Exec(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.DB.ExecContext(ctx, query, args...)
+}
+func (e *Engine) Command(ctx context.Context, a Actor, key, action, resource string, payload any, fn func(*sql.Tx) (any, error)) (any, error) {
+	if strings.TrimSpace(key) == "" || len(key) > 128 {
+		return nil, E("idempotency_required", 400)
+	}
+	if a.ID == "" {
+		return nil, E("unauthorized", 401)
+	}
+	digest := sha256.Sum256([]byte(JSON(payload)))
+	hash := hex.EncodeToString(digest[:])
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	tx, err := e.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	if authorize, ok := ctx.Value(commandAuthorizationKey{}).(func(*sql.Tx) error); ok {
+		if err := authorize(tx); err != nil {
+			return nil, err
+		}
+	}
+	var oldAction, oldResource, oldHash, response string
+	err = tx.QueryRowContext(ctx, "SELECT action,resource,payload_hash,response FROM commands WHERE actor_id=? AND command_key=?", a.ID, key).Scan(&oldAction, &oldResource, &oldHash, &response)
+	if err == nil {
+		if oldAction != action || oldResource != resource || oldHash != hash {
+			return nil, E("idempotency_conflict", 409)
+		}
+		var result any
+		if err = json.Unmarshal([]byte(response), &result); err != nil {
+			return nil, err
+		}
+		return result, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	result, err := fn(tx)
+	if err != nil {
+		return nil, err
+	}
+	stamp := Time(e.Now())
+	encoded := JSON(result)
+	if _, err = tx.ExecContext(ctx, "INSERT INTO commands(actor_id,command_key,action,resource,payload_hash,response,created_at) VALUES(?,?,?,?,?,?,?)", a.ID, key, action, resource, hash, encoded, stamp); err != nil {
+		return nil, err
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO audit(id,actor_id,action,resource,created_at,request_id) VALUES(?,?,?,?,?,?)", ID(), a.ID, action, resource, stamp, RequestID(ctx)); err != nil {
+		return nil, err
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES(?,?,?,?,?)", ID(), a.ID, action, resource, stamp); err != nil {
+		return nil, err
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+type requestKey struct{}
+
+func WithRequest(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, requestKey{}, id)
+}
+func RequestID(ctx context.Context) string { id, _ := ctx.Value(requestKey{}).(string); return id }
+func Decode(r *http.Request, v any) error {
+	dec := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 2<<20))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return E("invalid_input", 400)
+	}
+	var extra any
+	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
+		return E("invalid_input", 400)
+	}
+	return nil
+}
+func Reply(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(map[string]any{"data": v})
+}
+
+var messages = map[string][2]string{
+	"forbidden": {"ليس لديك تصريح لتنفيذ هذا الإجراء", "You do not have permission for this action"}, "unauthorized": {"يرجى تسجيل الدخول", "Please sign in"}, "invalid_input": {"راجع البيانات المطلوبة والمحاولة مرة أخرى", "Check the required information and try again"}, "conflict": {"تم تغيير البيانات؛ حدّث الصفحة وحاول مجدداً", "The data changed; refresh and try again"}, "internal": {"تعذر إتمام الطلب؛ احتفظ برقم المرجع واتصل بالمسؤول", "The request could not be completed; contact the administrator with the reference"},
+	"idempotency_required": {"معرّف الطلب مطلوب", "A command identifier is required"}, "idempotency_conflict": {"معرّف الطلب مستخدم لطلب مختلف", "This command identifier was used for a different request"}, "not_found": {"العنصر غير متاح", "The item is unavailable"},
+}
+
+func Fail(w http.ResponseWriter, r *http.Request, err error) {
+	err = ClassifyStorageError(err)
+	code, status := "internal", 500
+	var typed *Error
+	if errors.As(err, &typed) {
+		code, status = typed.Code, typed.Status
+	}
+	if status >= 500 {
+		slog.Error("request could not be completed", "requestId", RequestID(r.Context()), "code", code)
+	}
+	m, ok := messages[code]
+	if !ok {
+		if status == 409 {
+			m = messages["conflict"]
+		} else {
+			m = messages["invalid_input"]
+		}
+	}
+	lang := 0
+	if strings.HasPrefix(r.Header.Get("Accept-Language"), "en") {
+		lang = 1
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{"code": code, "message": m[lang], "requestId": RequestID(r.Context())}})
+}
+func Key(r *http.Request) string { return r.Header.Get("Idempotency-Key") }
+func Handle(w http.ResponseWriter, r *http.Request, result any, err error) {
+	if err != nil {
+		Fail(w, r, err)
+	} else {
+		Reply(w, 200, result)
+	}
+}
+func Version(tx *sql.Tx, ctx context.Context, table, id string, want int64) error {
+	allowed := map[string]bool{"patients": true, "appointments": true, "visits": true, "records": true, "test_orders": true, "tasks": true, "refunds": true, "stock_lots": true, "stock_containers": true, "print_templates": true}
+	if !allowed[table] {
+		return E("invalid_input", 400)
+	}
+	var actual int64
+	err := tx.QueryRowContext(ctx, "SELECT version FROM "+table+" WHERE id=?", id).Scan(&actual)
+	if errors.Is(err, sql.ErrNoRows) {
+		return E("not_found", 404)
+	}
+	if err != nil {
+		return err
+	}
+	if want != actual {
+		return E("conflict", 409)
+	}
+	return nil
+}

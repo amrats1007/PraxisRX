@@ -1,0 +1,6 @@
+* text=auto
+*.ttf binary
+
+# Preserve upstream license text, including its original whitespace.
+web/public/THIRD-PARTY-NOTICES.txt -whitespace
+internal/documents/fonts/*-OFL.txt -whitespace

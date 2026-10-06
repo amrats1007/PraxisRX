@@ -1,0 +1,398 @@
+package app
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"github.com/misktech/praxisrx/internal/core"
+	"github.com/misktech/praxisrx/internal/documents"
+	_ "golang.org/x/image/webp"
+	"image"
+	"image/jpeg"
+	"image/png"
+	"io"
+	"mime"
+	"net/http"
+	"path/filepath"
+	"strings"
+	"unicode"
+)
+
+type Attachment struct {
+	ID          string  `json:"id"`
+	PatientID   string  `json:"patientId"`
+	RecordID    *string `json:"recordId"`
+	TestOrderID *string `json:"testOrderId"`
+	ThreadID    *string `json:"threadId"`
+	UploadedBy  string  `json:"uploadedBy,omitempty"`
+	Name        string  `json:"name"`
+	MediaType   string  `json:"mediaType"`
+	Size        int64   `json:"size"`
+	BlobKey     string  `json:"-"`
+	CreatedAt   string  `json:"createdAt"`
+}
+
+func (a *App) registerFiles() {
+	for _, p := range []string{"staff", "guardian"} {
+		a.mux.Handle("GET /api/v1/"+p+"/attachments", a.Auth.Middleware("attachments.upload|clinical.read|results.capture|chat.use|payments.verify", a.attachments))
+		a.mux.Handle("POST /api/v1/"+p+"/attachments", a.Auth.Middleware("attachments.upload", a.upload))
+		a.mux.Handle("GET /api/v1/"+p+"/attachments/{id}", a.Auth.Middleware("attachments.upload|clinical.read|results.capture|chat.use|payments.verify", a.download))
+	}
+}
+
+type sqlQuery interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+func (a *App) fileScope(ctx context.Context, q sqlQuery, user core.Actor, patient, record, order, thread, owner string, write bool, attachmentIDs ...string) error {
+	var n int
+	if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM patients WHERE id=?", patient).Scan(&n); err != nil {
+		return err
+	}
+	if n != 1 {
+		return core.E("not_found", 404)
+	}
+	if user.Portal == "guardian" {
+		if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM bindings WHERE guardian_id=? AND patient_id=? AND revoked_at IS NULL", user.ID, patient).Scan(&n); err != nil {
+			return err
+		}
+		if n != 1 {
+			return core.E("not_found", 404)
+		}
+	} else if !write && owner != user.ID && !user.Can("clinical.read") && !(order != "" && user.Can("results.capture")) && !(thread != "" && user.Can("chat.use")) {
+		if len(attachmentIDs) != 1 || !user.Can("payments.verify") || record != "" || order != "" || thread != "" {
+			return core.E("forbidden", 403)
+		}
+		if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM payment_reports p JOIN attachments f ON f.id=p.proof_id AND f.patient_id=p.patient_id WHERE f.id=? AND f.patient_id=? AND f.record_id IS NULL AND f.test_order_id IS NULL AND f.thread_id IS NULL", attachmentIDs[0], patient).Scan(&n); err != nil {
+			return err
+		}
+		if n == 0 {
+			return core.E("forbidden", 403)
+		}
+	}
+	if record != "" {
+		var actual, status string
+		var restricted bool
+		if err := q.QueryRowContext(ctx, "SELECT patient_id,status,restricted FROM records WHERE id=?", record).Scan(&actual, &status, &restricted); err != nil || actual != patient {
+			return core.E("not_found", 404)
+		}
+		if write && status == "signed" {
+			return core.E("amendment_required", 409)
+		}
+		if user.Portal == "guardian" && (status != "signed" || restricted) {
+			return core.E("not_found", 404)
+		}
+		if user.Portal == "guardian" {
+			if err := q.QueryRowContext(ctx, "WITH RECURSIVE ancestry(id,source_id,restricted) AS (SELECT id,source_id,restricted FROM records WHERE id=? UNION SELECT r.id,r.source_id,r.restricted FROM records r JOIN ancestry s ON s.source_id=r.id) SELECT COUNT(*) FROM ancestry WHERE restricted=1", record).Scan(&n); err != nil {
+				return err
+			}
+			if n > 0 {
+				return core.E("not_found", 404)
+			}
+			if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM records r WHERE r.id=? AND (r.kind<>'test_result' OR EXISTS(SELECT 1 FROM test_orders t WHERE t.id=json_extract(r.body,'$.testOrderId') AND t.patient_id=r.patient_id AND t.status='reviewed' AND t.restricted=0))", record).Scan(&n); err != nil {
+				return err
+			}
+			if n != 1 {
+				return core.E("not_found", 404)
+			}
+		}
+	}
+	if order != "" {
+		var actual string
+		var status string
+		var reviewed sql.NullString
+		var restricted bool
+		if err := q.QueryRowContext(ctx, "SELECT patient_id,reviewed_at,restricted,status FROM test_orders WHERE id=?", order).Scan(&actual, &reviewed, &restricted, &status); err != nil || actual != patient {
+			return core.E("not_found", 404)
+		}
+		if write && status != "ordered" && status != "resulted" && status != "reviewed" && status != "result_received" {
+			return core.E("conflict", 409)
+		}
+		if user.Portal == "guardian" && !write && (!reviewed.Valid || restricted || status != "reviewed") {
+			return core.E("not_found", 404)
+		}
+		if user.Portal == "guardian" && !write {
+			if err := q.QueryRowContext(ctx, "WITH RECURSIVE linked(id,source_id,restricted) AS (SELECT id,source_id,restricted FROM records WHERE kind='test_result' AND json_extract(body,'$.testOrderId')=? UNION SELECT r.id,r.source_id,r.restricted FROM records r JOIN linked s ON s.source_id=r.id) SELECT COUNT(*) FROM linked WHERE restricted=1", order).Scan(&n); err != nil {
+				return err
+			}
+			if n > 0 {
+				return core.E("not_found", 404)
+			}
+		}
+	}
+	if thread != "" {
+		var actual sql.NullString
+		if err := q.QueryRowContext(ctx, "SELECT patient_id FROM chat_threads WHERE id=?", thread).Scan(&actual); err != nil || !actual.Valid || actual.String != patient {
+			return core.E("not_found", 404)
+		}
+		if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM chat_members WHERE thread_id=? AND user_id=?", thread, user.ID).Scan(&n); err != nil {
+			return err
+		}
+		if n != 1 {
+			return core.E("not_found", 404)
+		}
+	}
+	if user.Portal == "guardian" && !write && record == "" && order == "" && thread == "" && owner != user.ID {
+		return core.E("not_found", 404)
+	}
+	return nil
+}
+func (a *App) attachments(w http.ResponseWriter, r *http.Request) {
+	patient := r.URL.Query().Get("patientId")
+	user := core.ActorFrom(r.Context())
+	if patient == "" {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
+	if err := a.fileScope(r.Context(), a.Engine.DB, user, patient, "", "", "", user.ID, false); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	where := "patient_id=?"
+	if user.Portal == "staff" {
+		where = "patient_id IN (WITH RECURSIVE family(id) AS (SELECT id FROM patients WHERE id=? UNION SELECT p.id FROM patients p JOIN family f ON p.canonical_id=f.id) SELECT id FROM family)"
+	}
+	rows, err := a.Engine.DB.Query("SELECT id,patient_id,record_id,test_order_id,thread_id,uploaded_by,name,media_type,size,blob_key,created_at FROM attachments WHERE "+where+" ORDER BY created_at DESC LIMIT 200", patient)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	all := []Attachment{}
+	for rows.Next() {
+		var v Attachment
+		rows.Scan(&v.ID, &v.PatientID, &v.RecordID, &v.TestOrderID, &v.ThreadID, &v.UploadedBy, &v.Name, &v.MediaType, &v.Size, &v.BlobKey, &v.CreatedAt)
+		all = append(all, v)
+	}
+	rows.Close()
+	out := []Attachment{}
+	for _, v := range all {
+		if err := a.fileScope(r.Context(), a.Engine.DB, user, v.PatientID, str(v.RecordID), str(v.TestOrderID), str(v.ThreadID), v.UploadedBy, false, v.ID); err == nil {
+			if user.Portal == "guardian" {
+				v.UploadedBy = ""
+			}
+			out = append(out, v)
+		}
+	}
+	core.Reply(w, 200, out)
+}
+func str(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+func nullable(v string) any {
+	if v == "" {
+		return nil
+	}
+	return v
+}
+func (a *App) upload(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 26<<20)
+	if err := r.ParseMultipartForm(26 << 20); err != nil {
+		core.Fail(w, r, core.E("attachment_size", 400))
+		return
+	}
+	defer r.MultipartForm.RemoveAll()
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
+	defer file.Close()
+	content, err := io.ReadAll(io.LimitReader(file, 25<<20+1))
+	if err != nil || len(content) == 0 || len(content) > 25<<20 {
+		core.Fail(w, r, core.E("attachment_size", 400))
+		return
+	}
+	media := http.DetectContentType(content)
+	switch media {
+	case "image/jpeg", "image/png", "image/webp":
+		cfg, _, err := image.DecodeConfig(bytes.NewReader(content))
+		if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > 20000000 {
+			core.Fail(w, r, core.E("invalid_image", 400))
+			return
+		}
+		im, _, err := image.Decode(bytes.NewReader(content))
+		if err != nil {
+			core.Fail(w, r, core.E("invalid_image", 400))
+			return
+		}
+		var normalized bytes.Buffer
+		if media == "image/jpeg" {
+			err = jpeg.Encode(&normalized, im, &jpeg.Options{Quality: 95})
+		} else {
+			media = "image/png"
+			err = png.Encode(&normalized, im)
+		}
+		if err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+		content = normalized.Bytes()
+	case "application/pdf":
+		if err := documents.ValidateUploadedPDF(content); err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+	default:
+		core.Fail(w, r, core.E("attachment_type", 400))
+		return
+	}
+	if len(content) > 25<<20 {
+		core.Fail(w, r, core.E("attachment_size", 400))
+		return
+	}
+	patient, record, order, thread := r.FormValue("patientId"), r.FormValue("recordId"), r.FormValue("testOrderId"), r.FormValue("threadId")
+	reason := strings.TrimSpace(r.FormValue("reason"))
+	if len(reason) > 2000 {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
+	user := core.ActorFrom(r.Context())
+	if err := a.fileScope(r.Context(), a.Engine.DB, user, patient, record, order, thread, user.ID, true); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	name := strings.Map(func(ch rune) rune {
+		if unicode.IsControl(ch) {
+			return -1
+		}
+		return ch
+	}, filepath.Base(header.Filename))
+	if len(name) > 200 {
+		name = "document"
+	}
+	if name == "" {
+		name = "document"
+	}
+	hash := ContentHash(content)
+	action, resource := "attachment.upload", patient
+	if order != "" {
+		action, resource = "test.attachment", order
+	}
+	ctx := core.WithCommandAuthorization(r.Context(), func(tx *sql.Tx) error {
+		return a.fileScope(r.Context(), tx, user, patient, record, order, thread, user.ID, true)
+	})
+	result, err := a.Engine.Command(ctx, user, core.Key(r), action, resource, map[string]any{"patientId": patient, "recordId": record, "testOrderId": order, "threadId": thread, "hash": hash, "name": name, "reason": reason}, func(tx *sql.Tx) (any, error) {
+		if err := a.fileScope(r.Context(), tx, user, patient, record, order, thread, user.ID, true); err != nil {
+			return nil, err
+		}
+		if order != "" {
+			var status string
+			if err := tx.QueryRowContext(r.Context(), "SELECT status FROM test_orders WHERE id=?", order).Scan(&status); err != nil {
+				return nil, err
+			}
+			if status != "ordered" && reason == "" {
+				return nil, core.E("result_revision_reason_required", 400)
+			}
+		}
+		key, err := a.Vault.Put(content)
+		if err != nil {
+			return nil, err
+		}
+		id := core.ID()
+		_, err = tx.Exec("INSERT INTO attachments(id,patient_id,record_id,test_order_id,thread_id,uploaded_by,name,media_type,size,blob_key,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", id, patient, nullable(record), nullable(order), nullable(thread), user.ID, name, media, len(content), key, core.Time(a.Engine.Now()))
+		if err != nil {
+			return nil, err
+		}
+		if order != "" {
+			if err = a.attachOrderResult(r.Context(), tx, user, patient, order, reason); err != nil {
+				return nil, err
+			}
+		}
+		return map[string]any{"id": id, "name": name, "mediaType": media, "size": len(content)}, nil
+	})
+	core.Handle(w, r, result, err)
+}
+func (a *App) download(w http.ResponseWriter, r *http.Request) {
+	var v Attachment
+	err := a.Engine.DB.QueryRow("SELECT id,patient_id,record_id,test_order_id,thread_id,uploaded_by,name,media_type,size,blob_key,created_at FROM attachments WHERE id=?", r.PathValue("id")).Scan(&v.ID, &v.PatientID, &v.RecordID, &v.TestOrderID, &v.ThreadID, &v.UploadedBy, &v.Name, &v.MediaType, &v.Size, &v.BlobKey, &v.CreatedAt)
+	if err != nil {
+		core.Fail(w, r, core.E("not_found", 404))
+		return
+	}
+	if err = a.fileScope(r.Context(), a.Engine.DB, core.ActorFrom(r.Context()), v.PatientID, str(v.RecordID), str(v.TestOrderID), str(v.ThreadID), v.UploadedBy, false, v.ID); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	content, err := a.Vault.Get(v.BlobKey)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", v.MediaType)
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": v.Name}))
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
+	w.Write(content)
+}
+
+// Every document submission is a new result revision. It remains a draft until
+// clinical review signs it, and ancestry retains earlier visibility restrictions.
+func (a *App) attachOrderResult(ctx context.Context, tx *sql.Tx, user core.Actor, patient, order, reason string) error {
+	var visit, raw, status string
+	var version int64
+	var restricted bool
+	if err := tx.QueryRowContext(ctx, "SELECT COALESCE(visit_id,''),result,status,version,restricted FROM test_orders WHERE id=? AND patient_id=?", order, patient).Scan(&visit, &raw, &status, &version, &restricted); err != nil {
+		return err
+	}
+	if status != "ordered" && status != "resulted" && status != "reviewed" && status != "result_received" {
+		return core.E("conflict", 409)
+	}
+	if status != "ordered" && reason == "" {
+		return core.E("result_revision_reason_required", 400)
+	}
+	source := ""
+	err := tx.QueryRowContext(ctx, "SELECT id FROM records WHERE kind='test_result' AND json_extract(body,'$.testOrderId')=? ORDER BY COALESCE(json_extract(body,'$.orderVersion'),0) DESC,created_at DESC,id DESC LIMIT 1", order).Scan(&source)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	rows, err := tx.QueryContext(ctx, "SELECT id FROM attachments WHERE test_order_id=? AND patient_id=? ORDER BY created_at,id", order, patient)
+	if err != nil {
+		return err
+	}
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		if err = rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		ids = append(ids, id)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return err
+	}
+	if len(ids) == 0 {
+		return core.E("invalid_input", 400)
+	}
+	body := map[string]any{"testOrderId": order, "attachmentIds": ids, "orderVersion": version + 1, "revisionReason": reason}
+	if raw != "" {
+		var result any
+		if err = json.Unmarshal([]byte(raw), &result); err != nil {
+			return err
+		}
+		body["result"] = result
+	}
+	if _, err = tx.ExecContext(ctx, "UPDATE records SET status='superseded',version=version+1 WHERE kind='test_result' AND json_extract(body,'$.testOrderId')=? AND status='draft'", order); err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, "UPDATE test_orders SET reviewed_at=NULL,reviewed_by=NULL,status='resulted',version=version+1 WHERE id=? AND version=? AND status IN ('ordered','resulted','reviewed','result_received')", order, version)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return core.E("conflict", 409)
+	}
+	_, err = tx.ExecContext(ctx, "INSERT INTO records(id,patient_id,visit_id,kind,body,status,restricted,source_id,created_by,created_at) VALUES(?,?,?,'test_result',?,'draft',?,?,?,?)", core.ID(), patient, nullable(visit), core.JSON(body), restricted, nullable(source), user.ID, core.Time(a.Engine.Now()))
+	return err
+}

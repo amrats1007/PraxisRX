@@ -1,0 +1,15 @@
+web/node_modules/
+web/dist/
+bin/
+dist/
+.local/
+*.exe
+*.test
+*.tsbuildinfo
+coverage*
+*.db
+*.db-wal
+*.db-shm
+.superpowers/
+test-results/
+playwright-report/

@@ -1,0 +1,65 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	_ "embed"
+	"fmt"
+	_ "modernc.org/sqlite"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+//go:embed schema.sql
+var Schema string
+
+func Open(ctx context.Context, path string) (*sql.DB, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return nil, err
+	}
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=synchronous(FULL)")
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(8)
+	fail := func(err error) (*sql.DB, error) { db.Close(); return nil, err }
+	var version string
+	if err = db.QueryRowContext(ctx, "SELECT sqlite_version()").Scan(&version); err != nil {
+		return fail(err)
+	}
+	p := strings.Split(version, ".")
+	if len(p) < 3 {
+		return fail(fmt.Errorf("unsupported SQLite runtime"))
+	}
+	major, _ := strconv.Atoi(p[0])
+	minor, _ := strconv.Atoi(p[1])
+	patch, _ := strconv.Atoi(p[2])
+	if major < 3 || (major == 3 && (minor < 51 || (minor == 51 && patch < 3))) {
+		return fail(fmt.Errorf("SQLite runtime %s lacks required WAL fix", version))
+	}
+	if _, err = db.ExecContext(ctx, "PRAGMA journal_mode=WAL"); err != nil {
+		return fail(err)
+	}
+	var migrated int
+	err = db.QueryRowContext(ctx, "SELECT MAX(version) FROM schema_version").Scan(&migrated)
+	if err == nil && migrated > 1 {
+		return fail(fmt.Errorf("database schema is newer than executable"))
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fail(err)
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, Schema); err != nil {
+		return fail(err)
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT OR IGNORE INTO schema_version(version,applied_at) VALUES(1,strftime('%Y-%m-%dT%H:%M:%fZ','now'))"); err != nil {
+		return fail(err)
+	}
+	if err = tx.Commit(); err != nil {
+		return fail(err)
+	}
+	return db, nil
+}

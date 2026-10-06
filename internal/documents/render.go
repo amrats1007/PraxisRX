@@ -1,0 +1,370 @@
+package documents
+
+import (
+	"bytes"
+	"codeberg.org/go-pdf/fpdf"
+	"embed"
+	"encoding/hex"
+	"fmt"
+	"github.com/go-text/typesetting/di"
+	"github.com/go-text/typesetting/font"
+	"github.com/go-text/typesetting/font/opentype"
+	"github.com/go-text/typesetting/shaping"
+	"golang.org/x/image/math/fixed"
+	"html"
+	"math"
+	"sort"
+	"strings"
+	"unicode"
+	"unicode/utf16"
+)
+
+//go:embed fonts/*.ttf fonts/*OFL.txt
+var fonts embed.FS
+
+type Margins struct {
+	Top    float64 `json:"top"`
+	Right  float64 `json:"right"`
+	Bottom float64 `json:"bottom"`
+	Left   float64 `json:"left"`
+}
+type Field struct {
+	ID        string  `json:"id"`
+	Key       string  `json:"key,omitempty"`
+	Text      string  `json:"text,omitempty"`
+	X         float64 `json:"x"`
+	Y         float64 `json:"y"`
+	Width     float64 `json:"width"`
+	Height    float64 `json:"height"`
+	Font      string  `json:"font"`
+	FontSize  float64 `json:"fontSize"`
+	Alignment string  `json:"alignment"`
+	RTL       bool    `json:"rtl"`
+	Visible   bool    `json:"visible"`
+}
+type Layout struct {
+	FamilyID         string  `json:"familyId,omitempty"`
+	SourceTemplateID string  `json:"sourceTemplateId,omitempty"`
+	WidthMm          float64 `json:"widthMm"`
+	HeightMm         float64 `json:"heightMm"`
+	Orientation      string  `json:"orientation"`
+	Margins          Margins `json:"margins"`
+	Fields           []Field `json:"fields"`
+}
+
+func DefaultLayout() Layout {
+	l := Layout{WidthMm: 148, HeightMm: 210, Orientation: "portrait", Margins: Margins{8, 8, 8, 8}}
+	for _, box := range []struct {
+		key  string
+		y, h float64
+	}{{"physician", 8, 12}, {"patientName", 22, 12}, {"dob", 36, 10}, {"recordDate", 48, 10}, {"diagnosis", 60, 14}, {"medicines", 76, 54}, {"tests", 132, 26}, {"instructions", 160, 40}} {
+		l.Fields = append(l.Fields, Field{ID: box.key, Key: box.key, X: 8, Y: box.y, Width: 132, Height: box.h, Font: "Amiri", FontSize: 12, Alignment: "right", RTL: true, Visible: true})
+	}
+	return l
+}
+func (l Layout) Validate() error {
+	if !finite(l.WidthMm) || !finite(l.HeightMm) || l.WidthMm < 50 || l.WidthMm > 500 || l.HeightMm < 50 || l.HeightMm > 500 || len(l.Fields) > 100 || (l.Orientation != "portrait" && l.Orientation != "landscape") || (l.Orientation == "portrait" && l.WidthMm > l.HeightMm) || (l.Orientation == "landscape" && l.WidthMm < l.HeightMm) {
+		return fmt.Errorf("invalid paper dimensions or orientation")
+	}
+	m := l.Margins
+	for _, v := range []float64{m.Top, m.Right, m.Bottom, m.Left} {
+		if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || v > 40 {
+			return fmt.Errorf("invalid margins")
+		}
+	}
+	if m.Top+m.Bottom >= l.HeightMm || m.Left+m.Right >= l.WidthMm {
+		return fmt.Errorf("margins exceed paper")
+	}
+	seen := map[string]bool{}
+	for _, f := range l.Fields {
+		for _, v := range []float64{f.X, f.Y, f.Width, f.Height, f.FontSize} {
+			if math.IsNaN(v) || math.IsInf(v, 0) {
+				return fmt.Errorf("invalid geometry")
+			}
+		}
+		if f.ID == "" || seen[f.ID] || f.Width <= 0 || f.Height <= 0 || f.FontSize < 6 || f.FontSize > 40 || f.X < m.Left || f.Y < m.Top || f.X+f.Width > l.WidthMm-m.Right || f.Y+f.Height > l.HeightMm-m.Bottom || len(f.Text) > 20000 {
+			return fmt.Errorf("invalid field geometry")
+		}
+		seen[f.ID] = true
+		if f.Font != "Amiri" && f.Font != "NotoSans" {
+			return fmt.Errorf("unsupported font")
+		}
+		if f.Alignment != "left" && f.Alignment != "right" && f.Alignment != "center" {
+			return fmt.Errorf("invalid alignment")
+		}
+	}
+	return nil
+}
+
+type faceMap []*font.Face
+
+func (m faceMap) ResolveFace(r rune) *font.Face {
+	for _, f := range m {
+		if _, ok := f.NominalGlyph(r); ok {
+			return f
+		}
+	}
+	return m[0]
+}
+func loadFaces(name string) (faceMap, error) {
+	files := []string{"Amiri-Regular.ttf", "NotoSans.ttf"}
+	if name == "NotoSans" {
+		files[0], files[1] = files[1], files[0]
+	}
+	var out faceMap
+	for _, n := range files {
+		b, err := fonts.ReadFile("fonts/" + n)
+		if err != nil {
+			return nil, err
+		}
+		f, err := font.ParseTTF(bytes.NewReader(b))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, f)
+	}
+	return out, nil
+}
+
+type drawnLine struct {
+	Text              string
+	X, Y, Size, Width float64
+	SVGPath, PDFPath  string
+}
+
+const ptPerMM = 72 / 25.4
+
+func utf16hex(s string) string {
+	u := utf16.Encode([]rune(s))
+	b := make([]byte, len(u)*2)
+	for i, v := range u {
+		b[2*i] = byte(v >> 8)
+		b[2*i+1] = byte(v)
+	}
+	return strings.ToUpper(hex.EncodeToString(b))
+}
+func shapeField(f Field, text string, height ...float64) ([]drawnLine, error) {
+	paperHeight := 210.0
+	if len(height) > 0 {
+		paperHeight = height[0]
+	}
+	faces, err := loadFaces(f.Font)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range text {
+		if r == '\n' || r == '\r' || r == '\t' {
+			continue
+		}
+		covered := false
+		for _, face := range faces {
+			if _, ok := face.NominalGlyph(r); ok {
+				covered = true
+				break
+			}
+		}
+		if !covered {
+			return nil, fmt.Errorf("font does not cover U+%04X", r)
+		}
+	}
+	dir := di.DirectionLTR
+	if f.RTL {
+		dir = di.DirectionRTL
+	}
+	var lines []drawnLine
+	y := f.Y
+	for _, paragraph := range strings.Split(strings.ReplaceAll(text, "\r", ""), "\n") {
+		if paragraph == "" {
+			y += f.FontSize * ptPerMM / 8
+			continue
+		}
+		rs := []rune(paragraph)
+		var seg shaping.Segmenter
+		var shaper shaping.HarfbuzzShaper
+		var runs []shaping.Output
+		for _, in := range seg.Split(shaping.Input{Text: rs, RunEnd: len(rs), Direction: dir, Size: fixed.Int26_6(f.FontSize * 64)}, faces) {
+			runs = append(runs, shaper.Shape(in))
+		}
+		var wrap shaping.LineWrapper
+		wrapped, _ := wrap.WrapParagraphF(shaping.WrapConfig{Direction: dir, BreakPolicy: shaping.WhenNecessary}, fixed.Int26_6((f.Width-1)*ptPerMM*64), rs, shaping.NewSliceIterator(runs))
+		for _, line := range wrapped {
+			start, end := len(rs), 0
+			ascent, descent, width := 0.0, 0.0, 0.0
+			for _, r := range line {
+				start = min(start, r.Runes.Offset)
+				end = max(end, r.Runes.Offset+r.Runes.Count)
+				ascent = max(ascent, float64(r.LineBounds.Ascent)/64)
+				descent = min(descent, float64(r.LineBounds.Descent)/64)
+				width += float64(r.Advance) / 64
+			}
+			h := (ascent - descent + f.FontSize*.12) / ptPerMM
+			if y+h > f.Y+f.Height+.0001 {
+				return nil, fmt.Errorf("field %s overflows; increase its height", f.ID)
+			}
+			x := f.X + .5
+			if f.Alignment == "right" {
+				x = f.X + f.Width - .5 - width/ptPerMM
+			} else if f.Alignment == "center" {
+				x = f.X + (f.Width-width/ptPerMM)/2
+			}
+			baseline := y + ascent/ptPerMM
+			d := drawnLine{Text: string(rs[start:end]), X: x, Y: baseline, Size: f.FontSize, Width: width}
+			sort.SliceStable(line, func(i, j int) bool { return line[i].VisualIndex < line[j].VisualIndex })
+			var svg, pdf strings.Builder
+			dot := x
+			for _, r := range line {
+				for _, g := range r.Glyphs {
+					outline, ok := r.Face.GlyphData(g.GlyphID).(font.GlyphOutline)
+					if !ok && g.Width != 0 {
+						return nil, fmt.Errorf("unsupported font outline")
+					}
+					gx := dot + float64(g.XOffset)/64/ptPerMM
+					gy := baseline - float64(g.YOffset)/64/ptPerMM
+					var cx, cy float64
+					started := false
+					for _, s := range outline.Segments {
+						a := s.ArgsSlice()
+						coords := make([][2]float64, len(a))
+						for i, p := range a {
+							coords[i] = [2]float64{gx + float64(r.FromFontUnit(p.X))/64/ptPerMM, gy - float64(r.FromFontUnit(p.Y))/64/ptPerMM}
+							if coords[i][0] < f.X-.001 || coords[i][0] > f.X+f.Width+.001 || coords[i][1] < f.Y-.001 || coords[i][1] > f.Y+f.Height+.001 {
+								return nil, fmt.Errorf("glyph outside field %s", f.ID)
+							}
+						}
+						last := coords[len(coords)-1]
+						switch s.Op {
+						case opentype.SegmentOpMoveTo:
+							if started {
+								svg.WriteString("Z ")
+								pdf.WriteString("h\n")
+							}
+							started = true
+							fmt.Fprintf(&svg, "M%.4f %.4f ", last[0], last[1])
+							fmt.Fprintf(&pdf, "%.4f %.4f m\n", last[0]*ptPerMM, (paperHeight-last[1])*ptPerMM)
+						case opentype.SegmentOpLineTo:
+							fmt.Fprintf(&svg, "L%.4f %.4f ", last[0], last[1])
+							fmt.Fprintf(&pdf, "%.4f %.4f l\n", last[0]*ptPerMM, (paperHeight-last[1])*ptPerMM)
+						case opentype.SegmentOpQuadTo:
+							q := coords[0]
+							c1 := [2]float64{cx + 2*(q[0]-cx)/3, cy + 2*(q[1]-cy)/3}
+							c2 := [2]float64{last[0] + 2*(q[0]-last[0])/3, last[1] + 2*(q[1]-last[1])/3}
+							fmt.Fprintf(&svg, "Q%.4f %.4f %.4f %.4f ", q[0], q[1], last[0], last[1])
+							fmt.Fprintf(&pdf, "%.4f %.4f %.4f %.4f %.4f %.4f c\n", c1[0]*ptPerMM, (paperHeight-c1[1])*ptPerMM, c2[0]*ptPerMM, (paperHeight-c2[1])*ptPerMM, last[0]*ptPerMM, (paperHeight-last[1])*ptPerMM)
+						case opentype.SegmentOpCubeTo:
+							fmt.Fprintf(&svg, "C%.4f %.4f %.4f %.4f %.4f %.4f ", coords[0][0], coords[0][1], coords[1][0], coords[1][1], last[0], last[1])
+							fmt.Fprintf(&pdf, "%.4f %.4f %.4f %.4f %.4f %.4f c\n", coords[0][0]*ptPerMM, (paperHeight-coords[0][1])*ptPerMM, coords[1][0]*ptPerMM, (paperHeight-coords[1][1])*ptPerMM, last[0]*ptPerMM, (paperHeight-last[1])*ptPerMM)
+						}
+						cx, cy = last[0], last[1]
+					}
+					if started {
+						svg.WriteString("Z ")
+						pdf.WriteString("h f\n")
+					}
+					dot += float64(g.Advance) / 64 / ptPerMM
+				}
+			}
+			d.SVGPath = svg.String()
+			d.PDFPath = pdf.String()
+			lines = append(lines, d)
+			y += h
+		}
+	}
+	return lines, nil
+}
+func Render(l Layout, values map[string]string) ([]byte, string, error) {
+	if err := l.Validate(); err != nil {
+		return nil, "", err
+	}
+	var lines []drawnLine
+	for _, f := range l.Fields {
+		if !f.Visible {
+			continue
+		}
+		text := f.Text
+		if f.Key != "" {
+			text = values[f.Key]
+		}
+		ls, err := shapeField(f, text, l.HeightMm)
+		if err != nil {
+			return nil, "", err
+		}
+		lines = append(lines, ls...)
+	}
+	var svg strings.Builder
+	fmt.Fprintf(&svg, `<svg xmlns="http://www.w3.org/2000/svg" width="%gmm" height="%gmm" viewBox="0 0 %g %g"><rect width="%g" height="%g" fill="white"/><g fill="#111">`, l.WidthMm, l.HeightMm, l.WidthMm, l.HeightMm, l.WidthMm, l.HeightMm)
+	for _, l := range lines {
+		fmt.Fprintf(&svg, `<path aria-label="%s" d="%s"/>`, html.EscapeString(l.Text), l.SVGPath)
+	}
+	svg.WriteString("</g></svg>")
+	pdf, err := makePDF([][]drawnLine{lines}, l.WidthMm, l.HeightMm)
+	return pdf, svg.String(), err
+}
+func makePDF(pages [][]drawnLine, dimensions ...float64) ([]byte, error) {
+	paperWidth, paperHeight := 148.0, 210.0
+	if len(dimensions) == 2 {
+		paperWidth, paperHeight = dimensions[0], dimensions[1]
+	}
+	p := fpdf.NewCustom(&fpdf.InitType{OrientationStr: "P", UnitStr: "mm", Size: fpdf.SizeType{Wd: paperWidth, Ht: paperHeight}})
+	p.SetCompression(false)
+	p.SetProducer("FPDF 0.12.0", false)
+	p.SetAutoPageBreak(false, 0)
+	fontBytes, err := fonts.ReadFile("fonts/Amiri-Regular.ttf")
+	if err != nil {
+		return nil, err
+	}
+	p.AddUTF8FontFromBytes("Logical", "", fontBytes)
+	for _, page := range pages {
+		p.AddPage()
+		// Fully opaque Normal graphics state preserves the shared scene and
+		// makes fpdf declare PDF 1.4, required by the ActualText property below.
+		p.SetAlpha(1, "Normal")
+		p.RawWriteStr("0 g")
+		for _, line := range page {
+			p.RawWriteStr(line.PDFPath)
+			p.SetFont("Logical", "", line.Size)
+			p.RawWriteStr("/Span << /ActualText <FEFF" + utf16hex(line.Text) + "> >> BDC")
+			p.SetTextRenderingMode(3)
+			// Fpdf stays in logical LTR mode. go-text alone determines visible bidi
+			// glyph placement; reversing the mixed-language logical text breaks search.
+			width := p.GetStringWidth(line.Text)
+			scale := 1.0
+			if width > 0 {
+				scale = line.Width / (ptPerMM * width)
+				p.RawWriteStr(fmt.Sprintf("%.5f Tz", 100*scale))
+			}
+			x := line.X
+			for _, run := range searchRuns(line.Text) {
+				p.Text(x, line.Y, run)
+				x += p.GetStringWidth(run) * scale
+			}
+			p.RawWriteStr("100 Tz\nEMC")
+			p.SetTextRenderingMode(0)
+		}
+	}
+	var out bytes.Buffer
+	if err = p.Output(&out); err != nil {
+		return nil, err
+	}
+	return out.Bytes(), nil
+}
+
+func searchRuns(text string) []string {
+	var runs []string
+	var current strings.Builder
+	rtl := false
+	for _, r := range text {
+		isRTL := unicode.Is(unicode.Arabic, r) || unicode.Is(unicode.Hebrew, r)
+		if unicode.IsLetter(r) && current.Len() > 0 && isRTL != rtl {
+			runs = append(runs, current.String())
+			current.Reset()
+		}
+		if unicode.IsLetter(r) {
+			rtl = isRTL
+		}
+		current.WriteRune(r)
+	}
+	if current.Len() > 0 {
+		runs = append(runs, current.String())
+	}
+	return runs
+}

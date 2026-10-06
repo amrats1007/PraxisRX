@@ -1,0 +1,361 @@
+package operations
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"github.com/misktech/praxisrx/internal/config"
+	"github.com/misktech/praxisrx/internal/core"
+	"net/http"
+	"time"
+)
+
+func (s *Service) scheduling(m *http.ServeMux, mw core.Middleware) {
+	for _, portal := range []string{"staff", "guardian"} {
+		s.route(m, mw, "GET", portal+"/appointments", "appointments.manage", s.appointments)
+		s.route(m, mw, "GET", portal+"/appointments/slots", "appointments.manage", s.slots)
+		s.route(m, mw, "POST", portal+"/appointments", "appointments.manage", s.book)
+		s.route(m, mw, "POST", portal+"/appointments/{id}/cancel", "appointments.manage", s.cancelAppointment)
+	}
+	s.route(m, mw, "POST", "staff/appointments/{id}/no-show", "appointments.manage", s.noShow)
+}
+func schedule(ctx context.Context, q queryer) (config.Schedule, error) {
+	var raw string
+	var out config.Schedule
+	err := q.QueryRowContext(ctx, "SELECT value FROM settings WHERE key='schedule'").Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return out, core.E("schedule_not_configured", 409)
+	}
+	if err != nil {
+		return out, err
+	}
+	if json.Unmarshal([]byte(raw), &out) != nil || out.Validate() != nil {
+		return out, core.E("invalid_schedule", 409)
+	}
+	return out, nil
+}
+func visitPrice(c config.Schedule, id, priority string) (config.VisitType, int, int64, error) {
+	v, ok := c.Type(id)
+	if !ok || (priority != "normal" && priority != "urgent") {
+		return v, 0, 0, core.E("invalid_visit_type", 400)
+	}
+	minutes, price := v.DurationMinutes, v.PriceMinor
+	if priority == "urgent" {
+		if v.UrgentDurationMinutes > 0 {
+			minutes = v.UrgentDurationMinutes
+		}
+		if v.UrgentPriceMinor != nil {
+			price = *v.UrgentPriceMinor
+		}
+	}
+	return v, minutes, price, nil
+}
+func clinicDay(day string) (time.Time, error) {
+	loc, err := time.LoadLocation("Africa/Cairo")
+	if err != nil {
+		return time.Time{}, err
+	}
+	t, err := time.ParseInLocation("2006-01-02", day, loc)
+	if err != nil {
+		return time.Time{}, core.E("invalid_date", 400)
+	}
+	return t, nil
+}
+func window(c config.Schedule, day time.Time) (time.Time, time.Time, bool) {
+	allowed := false
+	for _, d := range c.Days {
+		if d == int(day.Weekday()) {
+			allowed = true
+		}
+	}
+	op, _ := time.Parse("15:04", c.Opens)
+	cl, _ := time.Parse("15:04", c.Closes)
+	open := time.Date(day.Year(), day.Month(), day.Day(), op.Hour(), op.Minute(), 0, 0, day.Location())
+	close := time.Date(day.Year(), day.Month(), day.Day(), cl.Hour(), cl.Minute(), 0, 0, day.Location())
+	return open, close, allowed
+}
+
+type appointmentInput struct {
+	PatientID string `json:"patientId"`
+	StartAt   string `json:"startAt"`
+	VisitType string `json:"visitType"`
+	Priority  string `json:"priority"`
+	Source    string `json:"source"`
+	Notes     string `json:"notes"`
+}
+
+func (s *Service) reserve(ctx context.Context, tx *sql.Tx, a core.Actor, in appointmentInput, walkin bool) (map[string]any, error) {
+	if err := existsPatient(ctx, tx, in.PatientID); err != nil {
+		return nil, err
+	}
+	if a.Portal == "guardian" {
+		if err := bound(ctx, tx, a, in.PatientID); err != nil {
+			return nil, err
+		}
+		in.Source = "guardian"
+	}
+	if !req(in.Source) {
+		return nil, core.E("booking_source_required", 400)
+	}
+	if len(in.Notes) > 10000 {
+		return nil, core.E("invalid_input", 400)
+	}
+	c, err := schedule(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	_, duration, price, err := visitPrice(c, in.VisitType, in.Priority)
+	if err != nil {
+		return nil, err
+	}
+	start, err := timeValue(in.StartAt)
+	if err != nil {
+		return nil, err
+	}
+	loc, err := time.LoadLocation("Africa/Cairo")
+	if err != nil {
+		return nil, err
+	}
+	local := start.In(loc)
+	if local.Minute()%5 != 0 || local.Second() != 0 || local.Nanosecond() != 0 {
+		return nil, core.E("slot_grid", 400)
+	}
+	open, close, enabled := window(c, local)
+	end := start.Add(time.Duration(duration) * time.Minute)
+	if !enabled || start.Before(open) || end.After(close) {
+		return nil, core.E("clinic_closed", 409)
+	}
+	now := s.e.Now()
+	if !walkin && start.Before(now) {
+		return nil, core.E("past_appointment", 400)
+	}
+	if walkin && local.Format("2006-01-02") != now.In(loc).Format("2006-01-02") {
+		return nil, core.E("walkin_same_day_required", 400)
+	}
+	reservations, err := rows(ctx, tx, "SELECT id,patient_id,start_at,end_at FROM appointments WHERE status<>'cancelled' AND substr(end_at,1,19)>=substr(?,1,19)", core.Time(minTime(start, now)))
+	if err != nil {
+		return nil, err
+	}
+	for _, res := range reservations {
+		aStart, err := timeValue(res["startAt"].(string))
+		if err != nil {
+			return nil, err
+		}
+		aEnd, err := timeValue(res["endAt"].(string))
+		if err != nil {
+			return nil, err
+		}
+		if res["patientId"] == in.PatientID && aEnd.After(now) {
+			return nil, core.E("patient_reservation_active", 409)
+		}
+		if start.Before(aEnd) && end.After(aStart) {
+			return nil, core.E("slot_unavailable", 409)
+		}
+	}
+	id := core.ID()
+	_, err = tx.ExecContext(ctx, "INSERT INTO appointments(id,patient_id,start_at,end_at,visit_type,priority,source,notes,price_minor,actor_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", id, in.PatientID, core.Time(start), core.Time(end), in.VisitType, in.Priority, in.Source, in.Notes, price, a.ID, s.now())
+	if err != nil {
+		return nil, err
+	}
+	return one(ctx, tx, "SELECT a.*,p.name AS patient_name FROM appointments a JOIN patients p ON p.id=a.patient_id WHERE a.id=?", id)
+}
+func minTime(a, b time.Time) time.Time {
+	if a.Before(b) {
+		return a
+	}
+	return b
+}
+func (s *Service) book(w http.ResponseWriter, r *http.Request) {
+	var in appointmentInput
+	if err := core.Decode(r, &in); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	s.command(w, r, "appointment.book", in.PatientID, in, func(tx *sql.Tx) (any, error) {
+		return s.reserve(r.Context(), tx, core.ActorFrom(r.Context()), in, false)
+	})
+}
+func (s *Service) appointments(w http.ResponseWriter, r *http.Request) {
+	where, args := "1=1", []any{}
+	a := core.ActorFrom(r.Context())
+	if a.Portal == "guardian" {
+		where = "a.patient_id IN (SELECT patient_id FROM bindings WHERE guardian_id=? AND revoked_at IS NULL AND verified_by<>'' AND verified_at<>'')"
+		args = append(args, a.ID)
+	}
+	if patient := r.URL.Query().Get("patientId"); patient != "" {
+		if a.Portal == "guardian" {
+			if err := bound(r.Context(), s.e.DB, a, patient); err != nil {
+				core.Fail(w, r, err)
+				return
+			}
+		}
+		if a.Portal == "staff" {
+			where += " AND a.patient_id IN " + staffPatientFamily
+		} else {
+			where += " AND a.patient_id=?"
+		}
+		args = append(args, patient)
+	}
+	if day := r.URL.Query().Get("day"); day != "" {
+		start, err := clinicDay(day)
+		if err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+		where += " AND substr(a.start_at,1,19)>=substr(?,1,19) AND substr(a.start_at,1,19)<substr(?,1,19)"
+		args = append(args, core.Time(start), core.Time(start.AddDate(0, 0, 1)))
+	}
+	out, err := pageRows(w, r, s.e.DB, "SELECT a.*,p.name AS patient_name FROM appointments a JOIN patients p ON p.id=a.patient_id WHERE "+where+" ORDER BY a.created_at DESC,a.id DESC", args...)
+	if a.Portal == "guardian" {
+		for _, x := range out {
+			delete(x, "actorId")
+			delete(x, "cancelledReason")
+		}
+	}
+	core.Handle(w, r, out, err)
+}
+func (s *Service) slots(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	day, err := clinicDay(r.URL.Query().Get("day"))
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	c, err := schedule(ctx, s.e.DB)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	priority := r.URL.Query().Get("priority")
+	if priority == "" {
+		priority = "normal"
+	}
+	kind := r.URL.Query().Get("visitType")
+	_, duration, price, err := visitPrice(c, kind, priority)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	open, close, enabled := window(c, day)
+	out := []map[string]any{}
+	if !enabled {
+		core.Reply(w, 200, out)
+		return
+	}
+	reserved, err := rows(ctx, s.e.DB, "SELECT start_at,end_at FROM appointments WHERE status<>'cancelled' AND substr(end_at,1,19)>=substr(?,1,19) AND substr(start_at,1,19)<substr(?,1,19)", core.Time(open), core.Time(close))
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	first := open.Add(time.Duration((5-open.Minute()%5)%5) * time.Minute)
+	for t := first; !t.Add(time.Duration(duration) * time.Minute).After(close); t = t.Add(5 * time.Minute) {
+		if t.Before(s.e.Now()) {
+			continue
+		}
+		end := t.Add(time.Duration(duration) * time.Minute)
+		available := true
+		for _, v := range reserved {
+			a, err := timeValue(v["startAt"].(string))
+			if err != nil {
+				core.Fail(w, r, err)
+				return
+			}
+			b, err := timeValue(v["endAt"].(string))
+			if err != nil {
+				core.Fail(w, r, err)
+				return
+			}
+			if t.Before(b) && end.After(a) {
+				available = false
+				break
+			}
+		}
+		if available {
+			out = append(out, map[string]any{"startAt": core.Time(t), "endAt": core.Time(end), "priceMinor": price, "visitType": kind, "priority": priority})
+		}
+	}
+	core.Reply(w, 200, out)
+}
+func (s *Service) cancelAppointment(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Version int64  `json:"version"`
+		Reason  string `json:"reason"`
+	}
+	if err := core.Decode(r, &in); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	id := r.PathValue("id")
+	s.command(w, r, "appointment.cancel", id, in, func(tx *sql.Tx) (any, error) {
+		ctx := r.Context()
+		if !req(in.Reason) {
+			return nil, core.E("reason_required", 400)
+		}
+		if err := core.Version(tx, ctx, "appointments", id, in.Version); err != nil {
+			return nil, err
+		}
+		var patient, status string
+		err := tx.QueryRowContext(ctx, "SELECT patient_id,status FROM appointments WHERE id=?", id).Scan(&patient, &status)
+		if err != nil {
+			return nil, err
+		}
+		a := core.ActorFrom(ctx)
+		if a.Portal == "guardian" {
+			if err = bound(ctx, tx, a, patient); err != nil {
+				return nil, err
+			}
+		}
+		var n int
+		if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM visits WHERE appointment_id=?", id).Scan(&n); err != nil {
+			return nil, err
+		}
+		if status != "scheduled" || n > 0 {
+			return nil, core.E("attendance_cancel_required", 409)
+		}
+		if _, err = tx.ExecContext(ctx, "UPDATE appointments SET status='cancelled',cancelled_reason=?,version=version+1 WHERE id=?", in.Reason, id); err != nil {
+			return nil, err
+		}
+		return one(ctx, tx, "SELECT * FROM appointments WHERE id=?", id)
+	})
+}
+func (s *Service) noShow(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Version int64  `json:"version"`
+		Reason  string `json:"reason"`
+	}
+	if err := core.Decode(r, &in); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	id := r.PathValue("id")
+	s.command(w, r, "appointment.no_show", id, in, func(tx *sql.Tx) (any, error) {
+		ctx := r.Context()
+		if err := core.Version(tx, ctx, "appointments", id, in.Version); err != nil {
+			return nil, err
+		}
+		var status, end string
+		var arrived sql.NullString
+		if err := tx.QueryRowContext(ctx, "SELECT status,end_at,arrived_at FROM appointments WHERE id=?", id).Scan(&status, &end, &arrived); err != nil {
+			return nil, err
+		}
+		ends, err := timeValue(end)
+		if err != nil {
+			return nil, err
+		}
+		if status != "scheduled" || arrived.Valid || s.e.Now().Before(ends.Add(15*time.Minute)) {
+			return nil, core.E("no_show_grace", 409)
+		}
+		var n int
+		if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM visits WHERE appointment_id=?", id).Scan(&n); err != nil {
+			return nil, err
+		}
+		if n > 0 {
+			return nil, core.E("attendance_exists", 409)
+		}
+		if _, err = tx.ExecContext(ctx, "UPDATE appointments SET status='no_show',notes=notes||?,version=version+1 WHERE id=?", "\nNo-show: "+in.Reason, id); err != nil {
+			return nil, err
+		}
+		return one(ctx, tx, "SELECT * FROM appointments WHERE id=?", id)
+	})
+}

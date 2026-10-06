@@ -1,0 +1,175 @@
+package operations
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"github.com/misktech/praxisrx/internal/core"
+	"net/http"
+	"strings"
+	"time"
+	_ "time/tzdata"
+)
+
+type Service struct{ e *core.Engine }
+
+const staffPatientFamily = "(WITH RECURSIVE family(id) AS (SELECT id FROM patients WHERE id=? UNION SELECT p.id FROM patients p JOIN family f ON p.canonical_id=f.id) SELECT id FROM family)"
+
+func New(e *core.Engine) *Service { return &Service{e} }
+func (s *Service) now() string    { return core.Time(s.e.Now()) }
+
+type queryer interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+func camel(v string) string {
+	p := strings.Split(v, "_")
+	for i := 1; i < len(p); i++ {
+		if p[i] != "" {
+			p[i] = strings.ToUpper(p[i][:1]) + p[i][1:]
+		}
+	}
+	return strings.Join(p, "")
+}
+func rows(ctx context.Context, q queryer, statement string, args ...any) ([]map[string]any, error) {
+	r, err := q.QueryContext(ctx, statement, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close()
+	columns, err := r.Columns()
+	if err != nil {
+		return nil, err
+	}
+	out := []map[string]any{}
+	for r.Next() {
+		v := make([]any, len(columns))
+		refs := make([]any, len(columns))
+		for i := range v {
+			refs[i] = &v[i]
+		}
+		if err = r.Scan(refs...); err != nil {
+			return nil, err
+		}
+		row := map[string]any{}
+		for i, col := range columns {
+			value := v[i]
+			if b, ok := value.([]byte); ok {
+				value = string(b)
+			}
+			switch col {
+			case "guardians", "contacts", "requirements", "observations", "observation_history", "body":
+				if str, ok := value.(string); ok {
+					var parsed any
+					if json.Unmarshal([]byte(str), &parsed) == nil {
+						value = parsed
+					}
+				}
+			case "temporary":
+				if n, ok := value.(int64); ok {
+					value = n != 0
+				}
+			}
+			row[camel(col)] = value
+		}
+		out = append(out, row)
+	}
+	return out, r.Err()
+}
+func one(ctx context.Context, q queryer, statement string, args ...any) (map[string]any, error) {
+	v, err := rows(ctx, q, statement, args...)
+	if err != nil {
+		return nil, err
+	}
+	if len(v) == 0 {
+		return nil, core.E("not_found", 404)
+	}
+	return v[0], nil
+}
+func (s *Service) route(m *http.ServeMux, mw core.Middleware, method, path, permission string, h http.HandlerFunc) {
+	guardian := strings.HasPrefix(path, "guardian/")
+	m.Handle(method+" /api/v1/"+path, mw(permission, func(w http.ResponseWriter, r *http.Request) {
+		a := core.ActorFrom(r.Context())
+		portal := "staff"
+		if guardian {
+			portal = "guardian"
+		}
+		if a.ID == "" {
+			core.Fail(w, r, core.E("unauthorized", 401))
+			return
+		}
+		if a.Portal != portal || (!guardian && !canAny(a, permission)) {
+			core.Fail(w, r, core.E("forbidden", 403))
+			return
+		}
+		h(w, r)
+	}))
+}
+func canAny(a core.Actor, permissions string) bool {
+	for _, permission := range strings.Split(permissions, "|") {
+		if a.Can(permission) {
+			return true
+		}
+	}
+	return false
+}
+func req(v string) bool { return strings.TrimSpace(v) != "" }
+func nullable(v string) any {
+	if v == "" {
+		return nil
+	}
+	return v
+}
+func timeValue(v string) (time.Time, error) {
+	t, err := time.Parse(time.RFC3339, v)
+	if err != nil {
+		return time.Time{}, core.E("invalid_time", 400)
+	}
+	return t, nil
+}
+func bound(ctx context.Context, q queryer, a core.Actor, p string) error {
+	var n int
+	err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.guardian_id=? AND b.patient_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1", a.ID, p).Scan(&n)
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return core.E("not_found", 404)
+	}
+	return nil
+}
+func existsPatient(ctx context.Context, q queryer, id string) error {
+	var value string
+	err := q.QueryRowContext(ctx, "SELECT id FROM patients WHERE id=? AND canonical_id IS NULL", id).Scan(&value)
+	if errors.Is(err, sql.ErrNoRows) {
+		return core.E("not_found", 404)
+	}
+	return err
+}
+func (s *Service) Register(m *http.ServeMux, mw core.Middleware) {
+	s.registry(m, mw)
+	s.scheduling(m, mw)
+	s.visits(m, mw)
+}
+
+type versionInput struct {
+	Version int64 `json:"version"`
+}
+
+func (s *Service) settings(ctx context.Context, q queryer) (map[string]any, error) {
+	out := map[string]any{}
+	items, err := rows(ctx, q, "SELECT key,value FROM settings WHERE key IN ('clinic','schedule','vitals','paymentChannels','refundPolicy','taskRules','stock')")
+	if err != nil {
+		return nil, err
+	}
+	for _, x := range items {
+		var v any
+		if json.Unmarshal([]byte(x["value"].(string)), &v) != nil {
+			return nil, core.E("invalid_settings", 409)
+		}
+		out[x["key"].(string)] = v
+	}
+	return out, nil
+}
