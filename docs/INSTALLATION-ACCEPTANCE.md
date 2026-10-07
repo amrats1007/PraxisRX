@@ -24,10 +24,10 @@ Do not include passphrases, private keys, setup tokens or cloud credentials in e
 
 1. Run the matching setup executable and accept Windows Administrator elevation.
 2. Choose this-computer-only or clinic LAN; choose data/backup folders or keep the same-disk defaults.
-3. Enter and confirm the recovery passphrase. Optional required BitLocker remains off unless deliberately selected.
+3. Optional required BitLocker remains off unless deliberately selected. Setup generates the recovery passphrase automatically; retain it through the separate private copy action.
 4. Let setup copy/verify the embedded release, configure HTTPS/recovery/services/trust/firewall/shortcuts, check readiness and open the application.
 5. Use the privately supplied first-setup token to enter actual clinic/account/workflow values.
-6. Retain a separate recovery package copy and separate passphrase custody. Other LAN clients need public-root trust and verification.
+6. Retain a separate recovery package copy and separate passphrase custody. New LAN clients use https://PraxisRx:8443 after LAN name resolution and public-root trust/verification; setup defines that alias only on its own host.
 
 The installer does not format drives, activate disk encryption, fabricate clinic settings or configure other computers. An interrupted owned installation can be resumed; unrelated existing folders/services are retained and refused.
 
@@ -37,13 +37,13 @@ Record status, operator, Cairo date/time and private evidence for applicable row
 
 | Check | Expected outcome | Status |
 | --- | --- | --- |
-| Setup and modes | Correct x86/x64 installer, real clinic setup, service available on chosen ordinary/dedicated computer; local-only stays loopback | Unverified |
+| Setup and modes | Correct x86/x64 installer, real clinic setup, service available on chosen ordinary/dedicated computer; local-only stays loopback; LAN host/client PraxisRx link works | Unverified |
 | Chosen storage | Both selected folders available/writable and non-overlapping; no NTFS/distinct-disk requirement; ACL/size limits understood | Unverified |
 | Optional encryption | Off does not block operation; on verifies existing full/active BitLocker protection | Unverified or Not applicable |
 | Protected state | Keys, private TLS material and bootstrap token stay in protected ProgramData state; selected FAT/exFAT data does not store new-install keys | Unverified |
 | Startup | Automatic service, failure restart and availability after reboot before host sign-in; preserve committed disposable records | Unverified |
 | LAN, if selected | Trusted certificate/name on actual clients, assets available without WAN, isolated portal permissions and live updates | Unverified or Not applicable |
-| Backup and recovery | Initial and 15-minute encrypted snapshots; controlled failure preserves prior data; portable restore on replacement computer with held package/passphrase | Unverified |
+| Backup and recovery | Generated phrase privately retained; interrupted setup reloads the same phrase; initial and 15-minute encrypted snapshots; controlled failure preserves prior data; portable restore on replacement computer with held package/passphrase | Unverified |
 | Upgrade/rollback | Trusted staged binary, fresh archive, service readiness and prior-binary rollback; optional guard absent is supported | Unverified |
 | References and documents | Authentic validated reference packs; actual PDF/Word/Excel behavior; physical A5 test and selected template publication | Unverified |
 | Optional tunnel/R2 | Actual origins/credentials/storage and end-to-end recovery when enabled | Unverified or Not applicable |
@@ -61,4 +61,4 @@ Live SQLite/WAL are plaintext unless the chosen storage provides disk encryption
 
 ## Earlier evidence
 
-The rc.1 package and 24-browser-journey/benchmark results in VERIFICATION.md are historical evidence for the preceding source/artifact. Their old mandatory storage/OS acceptance rules are superseded. Current rc.2 checks and artifact hashes must be read from the new release manifests and current verification entry.
+The rc.1 package and earlier browser-journey/benchmark results in VERIFICATION.md are historical evidence for preceding sources/artifacts. Their old mandatory storage/OS acceptance rules are superseded. Current release checks and artifact hashes must be read from the new release manifests and latest verification entry.

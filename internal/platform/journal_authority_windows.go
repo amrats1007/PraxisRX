@@ -160,7 +160,7 @@ func setupPublicationParents(path, programFiles, programData string) (strict, in
 			return []string{app}, nil, nil
 		}
 	}
-	for _, name := range []string{"runtime.json", "setup-state.json"} {
+	for _, name := range []string{"runtime.json", "setup-state.json", "generated-recovery.dpapi"} {
 		if strings.EqualFold(filepath.Clean(path), filepath.Join(config, name)) {
 			return []string{namespace, config}, nil, nil
 		}

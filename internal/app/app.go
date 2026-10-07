@@ -28,7 +28,7 @@ import (
 	"time"
 )
 
-const Version = "1.0.0-rc.2"
+const Version = "1.0.0-rc.5"
 
 type App struct {
 	Config   platform.Runtime

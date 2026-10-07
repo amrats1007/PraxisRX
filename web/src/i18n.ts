@@ -1,6 +1,7 @@
 export type Lang = "ar" | "en";
 export const dictionary = {
   ar: {
+    systemName: "براكسيس أر إكس",
     dashboard: "نظرة عامة",
     patients: "المرضى",
     appointments: "المواعيد",
@@ -136,6 +137,7 @@ export const dictionary = {
     content: "المحتوى",
   },
   en: {
+    systemName: "PraxisRX",
     dashboard: "Overview",
     patients: "Patients",
     appointments: "Appointments",

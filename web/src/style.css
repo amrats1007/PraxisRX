@@ -288,32 +288,22 @@ fieldset {
 }
 .brand {
   display: flex;
+  min-height: 42px;
   align-items: center;
   gap: 10px;
   text-decoration: none;
   color: var(--navy);
   font:
-    700 25px/1 Inter,
+    700 25px/1.5 Inter,
     sans-serif;
-  direction: ltr;
   justify-content: flex-start;
+}
+html[lang="ar"] .brand {
+  font-family: "Noto Sans Arabic", Inter, sans-serif;
+  font-size: 22px;
 }
 .brand > b > span {
   color: var(--teal);
-}
-.brand-mark {
-  width: 42px;
-  height: 42px;
-  border-radius: 11px;
-  background: var(--teal);
-  color: white;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-.brand-mark svg {
-  width: 25px;
-  height: 25px;
 }
 .clinic-label {
   padding: 29px 11px 22px;
@@ -1409,9 +1399,8 @@ dd {
   .brand {
     font-size: 22px;
   }
-  .brand-mark {
-    width: 36px;
-    height: 36px;
+  html[lang="ar"] .brand {
+    font-size: 20px;
   }
   .toast {
     inset-inline: 12px;

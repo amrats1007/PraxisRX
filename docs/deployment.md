@@ -4,11 +4,11 @@ PraxisRX runs on Windows 10 and Windows 11, including Home, Pro and other editio
 
 ## Automatic installation
 
-Open the matching PraxisRX-Setup-x86.exe or PraxisRX-Setup-x64.exe. Windows requests Administrator permission to install the native service. The Arabic wizard asks for local-only versus LAN access, data and backup folders, a private recovery passphrase plus confirmation, and optional required BitLocker protection (off by default).
+Open the matching PraxisRX-Setup-x86.exe or PraxisRX-Setup-x64.exe. Windows requests Administrator permission to install the native service. The Arabic wizard asks for local-only versus LAN access, data and backup folders, and optional required BitLocker protection (off by default). It generates a strong random recovery passphrase automatically and provides a separate masked, read-only display and copy action; no passphrase typing or confirmation is required.
 
 The installer verifies its embedded release, protects application/configuration/state folders, writes runtime configuration, provisions HTTPS, initializes encrypted recovery and the first backup, installs/starts the clinic service, trusts only the public root on this host, creates a scoped LAN firewall rule when selected, checks SCM and certificate-validated HTTPS readiness, creates shortcuts and opens the application. It privately supplies the first-setup token for entering actual clinic identity, accounts, fees, schedules and policies in the existing application.
 
-An installer-owned journal permits retry of interrupted fresh setup while retaining data and recovery material. Unrelated existing installations are refused. A different installed release requires the protected backup/upgrade workflow; setup does not overwrite it.
+An installer-owned journal permits retry of interrupted fresh setup while retaining data and recovery material. The generated passphrase is machine-DPAPI wrapped in private config before recovery initialization, bound to the owned plan/release, and checked against any retained recovery package before redisplay. It is excluded from runtime/journal JSON, progress and errors. Existing manual recovery packages without a generated-phrase envelope retain their operator-held phrase. Unrelated existing installations are refused. A different installed release requires the protected backup/upgrade workflow; setup does not overwrite it.
 
 ## Storage choices
 
@@ -26,7 +26,7 @@ New installs keep machine-wrapped runtime/backup keys, TLS private material and 
 - Recovery handoff: ProgramData/PraxisRX/recovery/clinic-recovery.pkg; retain a separate offline copy and separate passphrase custody.
 - Data and backups: chosen local folders; defaults ProgramData/PraxisRX/data and ProgramData/PraxisRX/backups.
 
-Local-only mode binds 127.0.0.1:8443 and uses https://localhost:8443. LAN mode binds :8443, uses the detected hostname and adds detected local IPv4 certificate SANs. Preserve stable addressing/name resolution and use the configured origin for browser writes.
+Local-only mode binds 127.0.0.1:8443 and uses https://localhost:8443. New LAN installs bind :8443 and use https://PraxisRx:8443 with matching certificate SANs, plus the detected Windows hostname/local IPv4 SANs. Setup adds its managed PraxisRx-to-loopback alias on the host without renaming Windows or changing IP/router/DNS settings. It preserves unrelated hosts entries and refuses an existing conflicting binding. Other clinic devices need LAN DNS or their own hosts entry mapping PraxisRx to the actual stable host IP; the host's hosts file is not distributed to them. Browser lowercase hostname normalization is accepted for the same configured origin, without authorizing other hosts or ports. Use the configured origin for browser writes. Legacy owned plans retain their original hostname.
 
 Other LAN clients need explicit trust of the public state/tls/root-ca.crt after verification of its certificate SHA256 fingerprint. Setup configures trust on its own host, not other computers. The fingerprint hashes certificate DER, not the PEM file bytes. Do not distribute server.key/private state. LAN firewall access is restricted to LocalSubnet and Private/Domain profiles.
 

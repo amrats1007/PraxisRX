@@ -177,9 +177,24 @@ func TestLANPlanIncludesHostAndDetectedIPs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Runtime.Listen != ":8443" || got.Runtime.LANOrigin != "https://CLINIC-PC:8443" || !reflect.DeepEqual(got.SANs, []string{"CLINIC-PC", "192.168.1.4"}) {
+	if got.Runtime.Listen != ":8443" || got.Runtime.LANOrigin != "https://PraxisRx:8443" || !reflect.DeepEqual(got.SANs, []string{"PraxisRx", "CLINIC-PC", "192.168.1.4"}) {
 		t.Fatalf("incorrect LAN plan: %+v", got)
 	}
+}
+
+func TestLANPlanUsesFixedNameWhenOriginalHostnameIsUnavailableAndKeepsLegacyPlans(t *testing.T) {
+	p := testPlan(t)
+	loc := Locations{ProgramFiles: filepath.Dir(p.AppDir), ProgramData: filepath.Dir(filepath.Dir(p.ConfigDir))}
+	for _, original := range []string{"", "invalid host name", "praxisrx"} {
+		got, err := NewPlan(loc, Options{LAN: true, Hostname: original})
+		if err != nil || got.Runtime.LANOrigin != "https://PraxisRx:8443" || !reflect.DeepEqual(got.SANs, []string{"PraxisRx"}) {
+			t.Fatalf("fixed alias requires a detected hostname: %+v %v", got, err)
+		}
+	}
+	legacy, err := NewPlan(loc, Options{LAN: true, Hostname: "CLINIC-PC"})
+	if err != nil { t.Fatal(err) }
+	legacy.Runtime.LANOrigin, legacy.SANs = "https://CLINIC-PC:8443", []string{"CLINIC-PC"}
+	if err := legacy.Validate(); err != nil { t.Fatalf("existing hostname plan no longer validates: %v", err) }
 }
 
 func TestPassphraseAcceptsArabicByRunesAndRejectsMalformedOrOversizeInput(t *testing.T) {

@@ -21,6 +21,10 @@ import (
 )
 
 const (
+	wizardWidth         = 900
+	wizardHeight        = 720
+	wizardWindowStyle   = 0x00c00000 | 0x00080000 | 0x00020000 | 0x02000000
+	wizardWindowExStyle = 0x00002000 | 0x00010000
 	windowsChild        = 0x40000000
 	windowsVisible      = 0x10000000
 	windowsTabstop      = 0x00010000
@@ -32,7 +36,7 @@ const (
 	controlData         = 103
 	controlBackup       = 104
 	controlPassphrase   = 105
-	controlConfirm      = 106
+	controlCopyPhrase   = 106
 	controlBitLocker    = 107
 	controlBrowseData   = 108
 	controlBrowseBackup = 109
@@ -41,10 +45,16 @@ const (
 	controlToken        = 112
 	controlCopy         = 113
 	controlOpen         = 114
+	controlShowPhrase   = 115
+	controlLanguage     = 116
+	controlTheme        = 117
+	controlStatusScroll = 118
 	wmCommand           = 0x0111
 	wmClose             = 0x0010
 	wmDestroy           = 0x0002
 	wmUpdate            = 0x8001
+	wmPaint             = 0x000f
+	wmEraseBackground   = 0x0014
 )
 
 var (
@@ -72,6 +82,17 @@ var (
 	procShowWindow       = user32.NewProc("ShowWindow")
 	procSetFocus         = user32.NewProc("SetFocus")
 	procGetMetrics       = user32.NewProc("GetSystemMetrics")
+	procSystemParameters = user32.NewProc("SystemParametersInfoW")
+	procAdjustWindow     = user32.NewProc("AdjustWindowRectEx")
+	procBeginPaint       = user32.NewProc("BeginPaint")
+	procEndPaint         = user32.NewProc("EndPaint")
+	procInvalidate       = user32.NewProc("InvalidateRect")
+	procRedrawWindow     = user32.NewProc("RedrawWindow")
+	procMoveWindow       = user32.NewProc("MoveWindow")
+	procGetWindowLong    = user32.NewProc("GetWindowLongW")
+	procSetWindowLong    = user32.NewProc("SetWindowLongW")
+	procGetFocus         = user32.NewProc("GetFocus")
+	procIsWindowEnabled  = user32.NewProc("IsWindowEnabled")
 	procGetDpi           = user32.NewProc("GetDpiForSystem")
 	procLoadCursor       = user32.NewProc("LoadCursorW")
 	procCreateFont       = gdi32.NewProc("CreateFontW")
@@ -101,22 +122,57 @@ type field struct {
 }
 
 func wizardFields() []field {
-	return []field{
-		{controlLocal, "BUTTON", "هذا الجهاز فقط", 0x0009 | 0x00020000, 445, 78, 265, 28},
-		{controlLAN, "BUTTON", "أجهزة الشبكة المحلية أيضاً", 0x0009, 100, 78, 325, 28},
-		{controlData, "EDIT", "", windowsBorder | editAutoHScroll, 155, 146, 555, 31},
-		{controlBrowseData, "BUTTON", "اختيار...", 0, 45, 146, 95, 31},
-		{controlBackup, "EDIT", "", windowsBorder | editAutoHScroll, 155, 213, 555, 31},
-		{controlBrowseBackup, "BUTTON", "اختيار...", 0, 45, 213, 95, 31},
-		{controlPassphrase, "EDIT", "", windowsBorder | editAutoHScroll | editPassword, 405, 295, 305, 31},
-		{controlConfirm, "EDIT", "", windowsBorder | editAutoHScroll | editPassword, 45, 295, 305, 31},
-		{controlBitLocker, "BUTTON", "اشتراط حماية BitLocker على التخزين (اختياري)", 0x0003, 245, 342, 465, 28},
-		{controlStatus, "EDIT", "اختر مجلدين منفصلين وفارغين؛ يمكن أن يكونا على القرص نفسه. احتفظ بعبارة الاسترداد الخاصة بعيداً عن حزمة الاسترداد.", windowsBorder | 0x0004 | 0x0040 | 0x0800 | 0x00200000, 45, 393, 665, 103},
-		{controlInstall, "BUTTON", "بدء التثبيت", 0x0001, 525, 527, 185, 37},
-		{controlOpen, "BUTTON", "فتح العيادة", 0, 330, 527, 180, 37},
-		{controlCopy, "BUTTON", "نسخ رمز الإعداد", 0, 45, 527, 265, 37},
-		{controlToken, "EDIT", "", windowsBorder | editPassword | editAutoHScroll | 0x0800, 45, 578, 665, 30},
+	return wizardFieldsFor("ar")
+}
+
+func wizardFieldsFor(lang string) []field {
+	text := func(key string) string { return uiText(lang, key) }
+	fields := []field{
+		{controlLanguage, "BUTTON", text("languageToggle"), themeButtonOwnerDraw, 24, 25, 110, 38},
+		{controlTheme, "BUTTON", text("themeToggleDark"), themeButtonOwnerDraw, 146, 25, 142, 38},
+		{controlLocal, "BUTTON", text("localMode"), 0x0009 | 0x00020000 | 0x0220, 458, 225, 394, 40},
+		{controlLAN, "BUTTON", text("lanMode"), 0x0009 | 0x0220, 48, 225, 394, 40},
+		{controlData, "EDIT", "", editAutoHScroll | 0x00020000, 590, 386, 250, 20},
+		{controlBrowseData, "BUTTON", text("browse"), themeButtonOwnerDraw, 488, 374, 78, 42},
+		{controlBackup, "EDIT", "", editAutoHScroll, 590, 465, 250, 20},
+		{controlBrowseBackup, "BUTTON", text("browse"), themeButtonOwnerDraw, 488, 453, 78, 42},
+		{controlPassphrase, "EDIT", "", editAutoHScroll | editPassword | 0x0800, 60, 386, 348, 20},
+		{controlCopyPhrase, "BUTTON", text("copyPhrase"), themeButtonOwnerDraw, 234, 428, 186, 38},
+		{controlShowPhrase, "BUTTON", text("showPhrase"), themeButtonOwnerDraw, 48, 428, 172, 38},
+		{controlBitLocker, "BUTTON", text("bitlocker"), 0x0003 | 0x0220, 488, 507, 364, 25},
+		{controlStatus, "EDIT", text("readyStatus"), 0x0004 | 0x0040 | 0x0800 | 0x0002, 64, 568, 788, 64},
+		{controlInstall, "BUTTON", text("install"), themeButtonOwnerDraw, 698, 659, 178, 42},
+		{controlOpen, "BUTTON", text("openClinic"), themeButtonOwnerDraw, 508, 659, 178, 42},
+		{controlCopy, "BUTTON", text("copyToken"), themeButtonOwnerDraw, 244, 659, 252, 42},
+		{controlToken, "EDIT", "", editPassword | editAutoHScroll | 0x0800, 60, 509, 348, 20},
+		{controlStatusScroll, "SCROLLBAR", "", 1, 40, 568, 12, 64},
 	}
+	if normalizedUILanguage(lang) == "en" {
+		for i := range fields {
+			fields[i].X = wizardWidth - fields[i].X - fields[i].W
+			if fields[i].ID == controlLocal || fields[i].ID == controlLAN || fields[i].ID == controlBitLocker {
+				fields[i].Style &^= 0x0220
+			}
+			if fields[i].ID == controlStatus {
+				fields[i].Style &^= 0x0002
+			}
+		}
+	}
+	return fields
+}
+
+func wizardLabelsFor(lang string) []field {
+	labels := []field{
+		{1001, "STATIC", uiText(lang, "dataLabel"), 2 | 0x0080 | 0x0200, 488, 346, 364, 25},
+		{1002, "STATIC", uiText(lang, "backupLabel"), 2 | 0x0080 | 0x0200, 488, 425, 364, 25},
+	}
+	if normalizedUILanguage(lang) == "en" {
+		for i := range labels {
+			labels[i].X = wizardWidth - labels[i].X - labels[i].W
+			labels[i].Style &^= 2
+		}
+	}
+	return labels
 }
 
 type windowClass struct {
@@ -150,18 +206,28 @@ type update struct {
 	Finished bool
 }
 type wizard struct {
-	window    uintptr
-	font      uintptr
-	controls  map[int]uintptr
-	updates   chan update
-	plan      setup.Plan
-	locations setup.Locations
-	hostname  string
-	ips       []string
-	existing  bool
-	busy      bool
-	complete  bool
-	result    setup.Result
+	window        uintptr
+	theme         *wizardTheme
+	dpi           int
+	preview       bool
+	controls      map[int]uintptr
+	labels        map[int]uintptr
+	lang          string
+	dark          bool
+	failed        bool
+	statusKind    string
+	statusRaw     string
+	fingerprint   string
+	updates       chan update
+	plan          setup.Plan
+	locations     setup.Locations
+	hostname      string
+	ips           []string
+	existing      bool
+	busy          bool
+	complete      bool
+	result        setup.Result
+	phraseVisible bool
 }
 
 var activeWizard *wizard
@@ -222,6 +288,11 @@ func detectedIPs() []string {
 }
 
 func run(args []string) error {
+	// The developer preview renders this window with synthetic values only. It
+	// bypasses locations, existing installations, elevation and all host effects.
+	if len(args) > 0 && args[0] == "--preview" {
+		return previewWizard(args)
+	}
 	loc, err := setup.NativeLocations()
 	if err != nil {
 		return err
@@ -271,14 +342,26 @@ func run(args []string) error {
 }
 
 func showError(hwnd uintptr, text string) {
-	windows.MessageBox(windows.HWND(hwnd), utf16ptr(text), utf16ptr("إعداد براكسيس أر إكس"), windows.MB_OK|windows.MB_ICONERROR|0x00100000|0x00080000)
+	lang := "ar"
+	if activeWizard != nil {
+		lang = activeWizard.lang
+	}
+	flags := uint32(windows.MB_OK | windows.MB_ICONERROR)
+	if normalizedUILanguage(lang) == "ar" {
+		flags |= 0x00100000 | 0x00080000
+	}
+	windows.MessageBox(windows.HWND(hwnd), utf16ptr(localizedStatus(lang, text)), utf16ptr(uiText(lang, "errorTitle")), flags)
 }
 
 func windowScale(requested, screenWidth, screenHeight int) int {
+	return windowScaleForFrame(requested, screenWidth, screenHeight, 16, 40)
+}
+
+func windowScaleForFrame(requested, availableWidth, availableHeight, frameWidth, frameHeight int) int {
 	if requested <= 0 {
 		requested = 96
 	}
-	for _, limit := range []struct{ available, design int }{{screenWidth - 32, 780}, {screenHeight - 48, 680}} {
+	for _, limit := range []struct{ available, design int }{{availableWidth - 32 - frameWidth, wizardWidth}, {availableHeight - 48 - frameHeight, wizardHeight}} {
 		if requested*limit.design/96 > limit.available {
 			requested = limit.available * 96 / limit.design
 		}
@@ -289,83 +372,91 @@ func windowScale(requested, screenWidth, screenHeight int) int {
 	return requested
 }
 
-func showWizard(w *wizard) error {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-	co, _, _ := procCoInitialize.Call(0, 2)
-	if int32(co) >= 0 {
-		defer procCoUninitialize.Call()
+func createWizardWindow(w *wizard, dpi, x, y int) error {
+	w.dpi = dpi
+	w.lang = normalizedUILanguage(w.lang)
+	if w.controls == nil {
+		w.controls = map[int]uintptr{}
 	}
+	w.labels = map[int]uintptr{}
+	var err error
+	w.theme, err = newWizardTheme(dpi)
+	if err != nil {
+		return err
+	}
+	if err = w.theme.SetPresentation(w.lang, w.dark); err != nil {
+		w.theme.Close()
+		return err
+	}
+	created := false
+	defer func() {
+		if !created {
+			if w.window != 0 {
+				procDestroyWindow.Call(w.window)
+			}
+			w.theme.Close()
+		}
+	}()
 	instance, _, _ := procGetModule.Call(0)
 	className := utf16ptr("PraxisRXNativeSetup")
 	cursor, _, _ := procLoadCursor.Call(0, 32512)
-	class := windowClass{Style: 3, Procedure: windows.NewCallback(wizardProc), Instance: instance, Cursor: cursor, Background: 6, ClassName: className}
+	class := windowClass{Style: 3, Procedure: windows.NewCallback(wizardProc), Instance: instance, Cursor: cursor, ClassName: className}
 	class.Size = uint32(unsafe.Sizeof(class))
-	if atom, _, e := procRegisterClass.Call(uintptr(unsafe.Pointer(&class))); atom == 0 {
+	if atom, _, e := procRegisterClass.Call(uintptr(unsafe.Pointer(&class))); atom == 0 && e != windows.ERROR_CLASS_ALREADY_EXISTS {
 		return fmt.Errorf("register setup window: %w", e)
 	}
-	activeWizard = w
-	defer func() { activeWizard = nil }()
-	dpi := 96
-	if procGetDpi.Find() == nil {
-		value, _, _ := procGetDpi.Call()
-		if value > 0 {
-			dpi = int(value)
-		}
-	}
 	scale := func(v int) uintptr { return uintptr(v * dpi / 96) }
-	screenWidth, _, _ := procGetMetrics.Call(0)
-	screenHeight, _, _ := procGetMetrics.Call(1)
-	dpi = windowScale(dpi, int(screenWidth), int(screenHeight))
-	width, height := 780*dpi/96, 680*dpi/96
-	x, y := (int(screenWidth)-width)/2, (int(screenHeight)-height)/2
-	if x < 0 {
-		x = 0
+	style, ex := uintptr(wizardWindowStyle), uintptr(wizardWindowExStyle)
+	if w.preview {
+		// Native single-line EDIT printing requires a visible ancestor. The
+		// isolated preview uses an offscreen owned window without activation or
+		// a taskbar entry; it never captures the user's desktop.
+		ex |= 0x08000000 | 0x00000080 // WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW
 	}
-	if y < 0 {
-		y = 0
+	rect := themeRect{Right: int32(scale(wizardWidth)), Bottom: int32(scale(wizardHeight))}
+	if ok, _, e := procAdjustWindow.Call(uintptr(unsafe.Pointer(&rect)), style, 0, ex); ok == 0 {
+		return fmt.Errorf("size setup window: %w", e)
 	}
-	window, _, e := procCreateWindow.Call(0x00002000|0x00010000, uintptr(unsafe.Pointer(className)), uintptr(unsafe.Pointer(utf16ptr("براكسيس أر إكس — الإعداد التلقائي"))), 0x00c00000|0x00080000|0x00020000, uintptr(x), uintptr(y), uintptr(width), uintptr(height), 0, 0, instance, 0)
+	window, _, e := procCreateWindow.Call(ex, uintptr(unsafe.Pointer(className)), uintptr(unsafe.Pointer(utf16ptr(uiText(w.lang, "windowTitle")))), style, uintptr(x), uintptr(y), uintptr(rect.Right-rect.Left), uintptr(rect.Bottom-rect.Top), 0, 0, instance, 0)
 	if window == 0 {
 		return fmt.Errorf("create setup window: %w", e)
 	}
 	w.window = window
-	fontHeight := int32(-19 * dpi / 96)
-	w.font, _, _ = procCreateFont.Call(uintptr(fontHeight), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, uintptr(unsafe.Pointer(utf16ptr("Segoe UI"))))
-	defer procDeleteObject.Call(w.font)
 	create := func(f field) uintptr {
-		ex := uintptr(0x00002000)
+		ex := uintptr(0)
+		if w.lang == "ar" {
+			ex = 0x00002000
+		}
 		if f.Class == "EDIT" {
-			ex = 0x00000200
+			ex = 0
+			if f.ID == controlStatus && w.lang == "ar" {
+				ex = 0x00002000
+			}
 		}
 		style := uintptr(windowsChild | windowsVisible | f.Style)
-		if f.Class != "STATIC" {
+		if f.Class != "STATIC" && f.Class != "SCROLLBAR" && f.ID != controlLAN {
 			style |= windowsTabstop
 		}
 		h, _, _ := procCreateWindow.Call(ex, uintptr(unsafe.Pointer(utf16ptr(f.Class))), uintptr(unsafe.Pointer(utf16ptr(f.Text))), style, scale(f.X), scale(f.Y), scale(f.W), scale(f.H), window, uintptr(f.ID), instance, 0)
-		procSendMessage.Call(h, 0x0030, w.font, 1)
+		w.theme.StyleControl(f.ID, h)
 		return h
 	}
-	for _, label := range []field{
-		{0, "STATIC", "تثبيت الخدمة والاتصال الآمن والنسخ الاحتياطي تلقائياً", 2, 45, 25, 665, 35},
-		{0, "STATIC", "مجلد بيانات العيادة", 2, 45, 113, 665, 27},
-		{0, "STATIC", "مجلد النسخ الاحتياطية المشفرة", 2, 45, 180, 665, 27},
-		{0, "STATIC", "عبارة الاسترداد الخاصة (16 حرفاً على الأقل)", 2, 360, 257, 350, 32},
-		{0, "STATIC", "تأكيد عبارة الاسترداد", 2, 45, 257, 305, 32},
-		{0, "STATIC", "الإعدادات والرموز السرية محفوظة في مجلد نظام محمي منفصل", 2, 45, 369, 665, 22},
-	} {
-		create(label)
+	for _, label := range wizardLabelsFor(w.lang) {
+		h := create(label)
+		if h == 0 {
+			return errors.New("could not create setup label")
+		}
+		w.labels[label.ID] = h
 	}
-	for _, f := range wizardFields() {
+	for _, f := range wizardFieldsFor(w.lang) {
 		h := create(f)
 		if h == 0 {
-			procDestroyWindow.Call(window)
 			return errors.New("could not create native setup control")
 		}
 		w.controls[f.ID] = h
 		if f.Class == "EDIT" {
 			limit := uintptr(32767)
-			if f.ID == controlPassphrase || f.ID == controlConfirm {
+			if f.ID == controlPassphrase {
 				limit = 512
 			}
 			procSendMessage.Call(h, 0x00c5, limit, 0)
@@ -377,15 +468,64 @@ func showWizard(w *wizard) error {
 	setChecked(w.controls[controlLAN], w.plan.LAN)
 	setChecked(w.controls[controlBitLocker], w.plan.Runtime.RequireBitLocker)
 	enable(w.controls[controlCopy], false)
+	enable(w.controls[controlCopyPhrase], false)
+	enable(w.controls[controlShowPhrase], false)
 	enable(w.controls[controlOpen], false)
+	procSendMessage.Call(w.controls[controlPassphrase], 0x00cc, 0x25cf, 0)
+	procSendMessage.Call(w.controls[controlToken], 0x00cc, 0x25cf, 0)
+	procShowWindow.Call(w.controls[controlPassphrase], 0)
 	procShowWindow.Call(w.controls[controlToken], 0)
 	if w.existing {
-		for _, id := range []int{controlData, controlBackup, controlBrowseData, controlBrowseBackup, controlLocal, controlLAN, controlBitLocker} {
+		w.setPathEditing(false)
+		for _, id := range []int{controlBrowseData, controlBrowseBackup, controlLocal, controlLAN, controlBitLocker} {
 			enable(w.controls[id], false)
 		}
-		setText(w.controls[controlStatus], "عُثر على إعداد سابق. سيُستأنف الإعداد مع الاحتفاظ بالبيانات والمفاتيح والنسخ الاحتياطية. اترك العبارة فارغة إذا أُنشئت حزمة الاسترداد بالفعل.")
-		setText(w.controls[controlInstall], "استئناف / فتح")
+		w.statusKind = "existing"
 	}
+	if err := w.setPresentation(w.lang, w.dark); err != nil {
+		return err
+	}
+	created = true
+	return nil
+}
+
+func showWizard(w *wizard) error {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	co, _, _ := procCoInitialize.Call(0, 2)
+	if int32(co) >= 0 {
+		defer procCoUninitialize.Call()
+	}
+	activeWizard = w
+	defer func() { activeWizard = nil }()
+	dpi := 96
+	if procGetDpi.Find() == nil {
+		if value, _, _ := procGetDpi.Call(); value > 0 {
+			dpi = int(value)
+		}
+	}
+	screenWidth, _, _ := procGetMetrics.Call(0)
+	screenHeight, _, _ := procGetMetrics.Call(1)
+	workArea := themeRect{Right: int32(screenWidth), Bottom: int32(screenHeight)}
+	var available themeRect
+	if ok, _, _ := procSystemParameters.Call(0x0030, 0, uintptr(unsafe.Pointer(&available)), 0); ok != 0 && available.Right > available.Left && available.Bottom > available.Top {
+		workArea = available
+	}
+	// Window chrome follows the real Windows DPI even when the form must be
+	// compacted. Reserve its measured size and the actual taskbar work area.
+	frame := themeRect{}
+	frameWidth, frameHeight := 16, 40
+	if ok, _, _ := procAdjustWindow.Call(uintptr(unsafe.Pointer(&frame)), wizardWindowStyle, 0, wizardWindowExStyle); ok != 0 {
+		frameWidth, frameHeight = int(frame.Right-frame.Left), int(frame.Bottom-frame.Top)
+	}
+	width, height := int(workArea.Right-workArea.Left), int(workArea.Bottom-workArea.Top)
+	dpi = windowScaleForFrame(dpi, width, height, frameWidth, frameHeight)
+	x, y := int(workArea.Left)+(width-wizardWidth*dpi/96-frameWidth)/2, int(workArea.Top)+(height-wizardHeight*dpi/96-frameHeight)/2
+	if err := createWizardWindow(w, dpi, x, y); err != nil {
+		return err
+	}
+	defer w.theme.Close()
+	window := w.window
 	procShowWindow.Call(window, windows.SW_SHOWNORMAL)
 	procSetFocus.Call(w.controls[controlData])
 	var msg message
@@ -396,6 +536,23 @@ func showWizard(w *wizard) error {
 		}
 		if r == 0 {
 			break
+		}
+		// Owner-drawn buttons retain native Tab/Space input. Supply the usual
+		// default Enter action explicitly because their style is BS_OWNERDRAW.
+		if msg.Message == 0x0100 && msg.WParam == 13 {
+			focus, _, _ := procGetFocus.Call()
+			id, _, _ := themeGetDlgCtrlID.Call(focus)
+			command := controlInstall
+			for _, f := range wizardFields() {
+				if f.ID == int(id) && f.Style&15 == themeButtonOwnerDraw {
+					command = f.ID
+					break
+				}
+			}
+			if enabled, _, _ := procIsWindowEnabled.Call(w.controls[command]); enabled != 0 {
+				procSendMessage.Call(window, wmCommand, uintptr(command), 0)
+			}
+			continue
 		}
 		if consumed, _, _ := procIsDialogMessage.Call(window, uintptr(unsafe.Pointer(&msg))); consumed == 0 {
 			procTranslateMessage.Call(uintptr(unsafe.Pointer(&msg)))
@@ -408,26 +565,71 @@ func showWizard(w *wizard) error {
 func wizardProc(hwnd uintptr, msg uint32, wparam, lparam uintptr) uintptr {
 	w := activeWizard
 	if w != nil {
+		if w.theme != nil {
+			if result, handled := w.theme.HandleMessage(msg, wparam, lparam); handled {
+				return result
+			}
+		}
 		switch msg {
+		case wmPaint:
+			var paint themePaintStruct
+			dc, _, _ := procBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&paint)))
+			if dc != 0 {
+				w.paint(dc)
+			}
+			procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&paint)))
+			return 0
+		case 0x0318: // WM_PRINTCLIENT: own hidden-window visual verification
+			w.paint(wparam)
+			return 0
+		case wmEraseBackground:
+			return 1
 		case wmCommand:
+			id := int(wparam & 0xffff)
+			if uint32(wparam>>16) == 0 && (id == controlLanguage || id == controlTheme) {
+				lang, dark := w.lang, w.dark
+				if id == controlLanguage {
+					if lang == "ar" {
+						lang = "en"
+					} else {
+						lang = "ar"
+					}
+				} else {
+					dark = !dark
+				}
+				if err := w.setPresentation(lang, dark); err != nil && !w.preview {
+					showError(hwnd, err.Error())
+				}
+				return 0
+			}
+			if w.preview {
+				return 0
+			}
+			if notification := uint32(wparam >> 16); notification == 0x100 || notification == 0x200 {
+				w.refresh()
+			}
 			if uint32(wparam>>16) == 0 {
 				switch int(wparam & 0xffff) {
 				case controlInstall:
 					w.start()
+				case controlLocal, controlLAN, controlBitLocker:
+					w.refresh()
 				case controlBrowseData:
 					w.browse(controlData)
 				case controlBrowseBackup:
 					w.browse(controlBackup)
-				case controlCopy:
-					if w.result.BootstrapToken != "" {
-						if err := copyPrivateText(hwnd, w.result.BootstrapToken); err != nil {
-							showError(hwnd, "تعذر نسخ رمز الإعداد")
+				case controlCopy, controlCopyPhrase:
+					if value := w.privateCopyValue(int(wparam & 0xffff)); value != "" {
+						if err := copyPrivateText(hwnd, value); err != nil {
+							showError(hwnd, uiText(w.lang, "copyError"))
 						}
 					}
+				case controlShowPhrase:
+					w.togglePhraseVisibility()
 				case controlOpen:
 					if w.complete {
 						if err := setup.OpenFrontend(w.result.Origin); err != nil {
-							showError(hwnd, "تعذر فتح المتصفح. افتح العنوان الظاهر يدوياً.")
+							showError(hwnd, uiText(w.lang, "openError"))
 						}
 					}
 				}
@@ -436,20 +638,204 @@ func wizardProc(hwnd uintptr, msg uint32, wparam, lparam uintptr) uintptr {
 		case wmUpdate:
 			w.applyUpdates()
 			return 0
+		case 0x0115: // WM_VSCROLL from the actual native scrollbar
+			if lparam == w.controls[controlStatusScroll] && HandleStatusScroll(w.controls[controlStatus], lparam, wparam) {
+				w.refresh()
+				return 0
+			}
 		case wmClose:
+			if w.preview {
+				procDestroyWindow.Call(hwnd)
+				return 0
+			}
 			if w.busy {
-				showError(hwnd, "انتظر انتهاء خطوة الإعداد الحالية لحماية التثبيت الجزئي.")
+				showError(hwnd, uiText(w.lang, "installWait"))
 				return 0
 			}
 			procDestroyWindow.Call(hwnd)
 			return 0
 		case wmDestroy:
-			procPostQuit.Call(0)
+			if !w.preview {
+				procPostQuit.Call(0)
+			}
 			return 0
 		}
 	}
 	r, _, _ := procDefWindow.Call(hwnd, uintptr(msg), wparam, lparam)
 	return r
+}
+
+func (w *wizard) refresh() {
+	if w.window == 0 {
+		return
+	}
+	SyncStatusScroll(w.controls[controlStatus], w.controls[controlStatusScroll])
+	procRedrawWindow.Call(w.window, 0, 0, 0x0085) // invalidate, erase, all children
+}
+
+func (w *wizard) setStatus(text string) {
+	w.statusRaw = publicStatus(text, w.result)
+	setText(w.controls[controlStatus], localizedPublicStatus(w.lang, w.statusRaw, w.result))
+	w.refresh()
+}
+
+func (w *wizard) statusText() string {
+	if w.complete {
+		return localizedCompletionText(w.lang, w.result, w.plan.LAN, w.fingerprint)
+	}
+	if w.failed {
+		text := uiText(w.lang, "failedPrefix") + "\r\n" + localizedPublicStatus(w.lang, w.statusRaw, w.result)
+		if w.result.RecoveryPassphrase != "" {
+			text += "\r\n" + uiText(w.lang, "savePhraseNotice")
+		}
+		return text
+	}
+	if w.statusKind == "existing" {
+		return uiText(w.lang, "existingStatus")
+	}
+	if w.statusKind == "previewRunning" {
+		return uiText(w.lang, "previewRunning")
+	}
+	if w.statusRaw != "" {
+		return localizedPublicStatus(w.lang, w.statusRaw, w.result)
+	}
+	return uiText(w.lang, "readyStatus")
+}
+
+func (w *wizard) setPresentation(lang string, dark bool) error {
+	lang = normalizedUILanguage(lang)
+	if err := w.theme.SetPresentation(lang, dark); err != nil {
+		return err
+	}
+	w.lang, w.dark = lang, dark
+	move := func(f field, hwnd uintptr) {
+		if hwnd == 0 {
+			return
+		}
+		styleIndex, exIndex := int32(-16), int32(-20)
+		style, _, _ := procGetWindowLong.Call(hwnd, uintptr(styleIndex))
+		if f.Class == "STATIC" || f.ID == controlStatus {
+			style = (style &^ 3) | uintptr(f.Style&3)
+		}
+		if f.ID == controlLocal || f.ID == controlLAN || f.ID == controlBitLocker {
+			style = (style &^ 0x0220) | uintptr(f.Style&0x0220)
+		}
+		procSetWindowLong.Call(hwnd, uintptr(styleIndex), style)
+		ex, _, _ := procGetWindowLong.Call(hwnd, uintptr(exIndex))
+		ex &^= 0x00002000
+		if lang == "ar" && (f.Class != "EDIT" || f.ID == controlStatus) {
+			ex |= 0x00002000
+		}
+		procSetWindowLong.Call(hwnd, uintptr(exIndex), ex)
+		procMoveWindow.Call(hwnd, uintptr(f.X*w.dpi/96), uintptr(f.Y*w.dpi/96), uintptr(f.W*w.dpi/96), uintptr(f.H*w.dpi/96), 1)
+		w.theme.StyleControl(f.ID, hwnd)
+	}
+	for _, f := range wizardLabelsFor(lang) {
+		move(f, w.labels[f.ID])
+		setText(w.labels[f.ID], f.Text)
+	}
+	for _, f := range wizardFieldsFor(lang) {
+		hwnd := w.controls[f.ID]
+		move(f, hwnd)
+		if f.Class == "BUTTON" {
+			setText(hwnd, f.Text)
+		}
+	}
+	key := "install"
+	if w.complete {
+		key = "close"
+	} else if w.busy {
+		key = "installing"
+	} else if w.failed {
+		key = "retry"
+	} else if w.existing {
+		key = "resume"
+	}
+	setText(w.controls[controlInstall], uiText(lang, key))
+	key = "showPhrase"
+	if w.phraseVisible {
+		key = "hidePhrase"
+	}
+	setText(w.controls[controlShowPhrase], uiText(lang, key))
+	key = "themeToggleDark"
+	if dark {
+		key = "themeToggleLight"
+	}
+	setText(w.controls[controlTheme], uiText(lang, key))
+	setText(w.window, uiText(lang, "windowTitle"))
+	if status := w.statusText(); windowText(w.controls[controlStatus]) != status {
+		setText(w.controls[controlStatus], status)
+	}
+	w.refresh()
+	return w.theme.ControlError()
+}
+
+// Native controls own input; language mirrors the flow and the palette follows
+// the application's light and dark modes. Product branding is text only.
+func (w *wizard) paint(dc uintptr) {
+	t := w.theme
+	if t == nil || dc == 0 {
+		return
+	}
+	rect := func(x, y, width, height int) themeRect {
+		if w.lang == "en" {
+			x = wizardWidth - x - width
+		}
+		return themeRect{t.px(x), t.px(y), t.px(x + width), t.px(y + height)}
+	}
+	flags := uint32(themeDrawTextSingle | themeDrawTextVCenter)
+	if w.lang == "ar" {
+		flags |= themeDrawTextRight | themeDrawTextRTL
+	}
+	text := func(s string, x, y, width, height int, font uintptr, color uint32) {
+		t.DrawText(dc, s, rect(x, y, width, height), font, color, flags)
+	}
+	label := func(key string, x, y, width, height int, font uintptr, color uint32) {
+		text(uiText(w.lang, key), x, y, width, height, font, color)
+	}
+	c := t.Colors
+	t.PaintBackground(dc, int(t.px(wizardWidth)), int(t.px(wizardHeight)))
+	header := rect(0, 0, wizardWidth, 88)
+	themeFillRect.Call(dc, uintptr(unsafe.Pointer(&header)), t.surfaceBrush)
+	label("brand", 24, 22, 852, 44, t.BrandTextFont(), c.Navy)
+	badge := uiText(w.lang, "autoBadge")
+	if w.busy {
+		badge = uiText(w.lang, "busyBadge")
+	} else if w.complete {
+		badge = uiText(w.lang, "completeBadge")
+	}
+	t.rounded(dc, rect(24, 104, 177, 36), 8, c.Soft, c.Soft, 1)
+	t.DrawText(dc, badge, rect(32, 106, 161, 32), t.TextFont(), c.Teal, flags&^themeDrawTextRight|themeDrawTextCenter)
+	label("setupTitle", 24, 104, 852, 34, t.TitleTextFont(), c.Navy)
+	label("setupIntro", 24, 140, 852, 27, t.TextFont(), c.Muted)
+	for _, card := range []themeRect{rect(24, 184, 852, 90), rect(464, 292, 412, 250), rect(24, 292, 420, 250)} {
+		t.DrawCard(dc, card)
+	}
+	label("modeTitle", 48, 196, 804, 28, t.HeadingTextFont(), c.Navy)
+	label("dataTitle", 488, 309, 364, 29, t.HeadingTextFont(), c.Navy)
+	label("recoveryTitle", 48, 309, 372, 29, t.HeadingTextFont(), c.Navy)
+	label("recoveryHint", 48, 346, 372, 27, t.TextFont(), c.Muted)
+	focus, _, _ := procGetFocus.Call()
+	for _, input := range []struct {
+		id, x, y, width, height int
+	}{{controlData, 580, 374, 272, 42}, {controlBackup, 580, 453, 272, 42}, {controlPassphrase, 48, 374, 372, 42}} {
+		h := w.controls[input.id]
+		enabled, _, _ := procIsWindowEnabled.Call(h)
+		styleIndex := int32(-16)
+		style, _, _ := procGetWindowLong.Call(h, uintptr(styleIndex))
+		locked := enabled == 0 || ((input.id == controlData || input.id == controlBackup) && style&0x0800 != 0)
+		t.DrawInputBorder(dc, rect(input.x, input.y, input.width, input.height), focus == h, locked)
+	}
+	if w.result.RecoveryPassphrase == "" {
+		label("phrasePending", 60, 383, 348, 27, t.TextFont(), c.Muted)
+	}
+	if w.result.BootstrapToken != "" {
+		label("tokenLabel", 48, 471, 372, 25, t.TextFont(), c.Muted)
+		t.DrawInputBorder(dc, rect(48, 497, 372, 39), focus == w.controls[controlToken], false)
+	} else {
+		label("tokenPending", 48, 497, 372, 27, t.TextFont(), c.Muted)
+	}
+	t.rounded(dc, rect(24, 556, 852, 88), 12, c.Soft, c.Border, 1)
 }
 
 func (w *wizard) start() {
@@ -459,14 +845,6 @@ func (w *wizard) start() {
 	if w.complete {
 		procDestroyWindow.Call(w.window)
 		return
-	}
-	secret := windowText(w.controls[controlPassphrase])
-	confirmation := windowText(w.controls[controlConfirm])
-	if secret != "" || confirmation != "" || !w.existing {
-		if err := setup.ValidatePassphrase(secret, confirmation); err != nil {
-			showError(w.window, err.Error())
-			return
-		}
 	}
 	p := w.plan
 	if !w.existing {
@@ -478,19 +856,26 @@ func (w *wizard) start() {
 		}
 	}
 	w.plan = p
+	// Previous credentials are unavailable while the controller validates the
+	// current package, stash and authority. Only its next verified result may
+	// refill the private controls.
+	w.displayPrivateResult(setup.Result{})
+	w.failed = false
+	w.statusKind = "progress"
+	w.statusRaw = ""
 	w.busy = true
+	w.setPathEditing(false)
+	setText(w.controls[controlInstall], uiText(w.lang, "installing"))
 	for id, h := range w.controls {
-		if id != controlStatus {
+		if id != controlData && id != controlBackup && id != controlStatus && id != controlStatusScroll && id != controlLanguage && id != controlTheme {
 			enable(h, false)
 		}
 	}
-	setText(w.controls[controlPassphrase], "")
-	setText(w.controls[controlConfirm], "")
+	w.refresh()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 		defer cancel()
-		result, err := setup.InstallNative(ctx, p, releasePayload, secret, func(text string) { w.updates <- update{Text: text}; procPostMessage.Call(w.window, wmUpdate, 0, 0) })
-		secret = ""
+		result, err := setup.InstallNative(ctx, p, releasePayload, "", func(text string) { w.updates <- update{Text: text}; procPostMessage.Call(w.window, wmUpdate, 0, 0) })
 		w.updates <- update{Result: result, Err: err, Finished: true}
 		procPostMessage.Call(w.window, wmUpdate, 0, 0)
 	}()
@@ -501,28 +886,32 @@ func (w *wizard) applyUpdates() {
 		select {
 		case change := <-w.updates:
 			if !change.Finished {
-				setText(w.controls[controlStatus], change.Text)
+				w.setStatus(change.Text)
 				continue
 			}
 			w.busy = false
+			w.displayPrivateResult(change.Result)
 			if change.Err != nil {
-				setText(w.controls[controlStatus], "لم يكتمل الإعداد. احتُفظ بالبيانات والمفاتيح وحزمة الاسترداد. يمكنك إعادة المحاولة.\r\n"+change.Err.Error())
-				for _, id := range []int{controlInstall, controlPassphrase, controlConfirm} {
-					enable(w.controls[id], true)
-				}
+				w.failed = true
+				w.statusRaw = publicStatus(change.Err.Error(), w.result)
+				message := localizedPublicStatus(w.lang, w.statusRaw, w.result)
+				setText(w.controls[controlStatus], w.statusText())
+				setText(w.controls[controlInstall], uiText(w.lang, "retry"))
+				enable(w.controls[controlInstall], true)
 				if _, ok, e := setup.ExistingPlan(w.locations); e == nil && ok {
 					w.existing = true
 				}
 				if !w.existing {
-					for _, id := range []int{controlData, controlBackup, controlBrowseData, controlBrowseBackup, controlLocal, controlLAN, controlBitLocker} {
+					w.setPathEditing(true)
+					for _, id := range []int{controlBrowseData, controlBrowseBackup, controlLocal, controlLAN, controlBitLocker} {
 						enable(w.controls[id], true)
 					}
 				}
-				showError(w.window, change.Err.Error())
+				w.refresh()
+				showError(w.window, message)
 				continue
 			}
 			w.complete = true
-			w.result = change.Result
 			fingerprint := ""
 			if b, e := os.ReadFile(change.Result.RootCertificateFile); e == nil {
 				if block, _ := pem.Decode(b); block != nil {
@@ -532,19 +921,14 @@ func (w *wizard) applyUpdates() {
 					}
 				}
 			}
-			text := fmt.Sprintf("اكتمل التثبيت. افتح العيادة وأدخل بياناتها الفعلية.\r\nالعنوان: %s\r\nحزمة الاسترداد: %s\r\nشهادة أجهزة الشبكة: %s\r\nSHA256: %s", change.Result.Origin, change.Result.RecoveryFile, change.Result.RootCertificateFile, fingerprint)
-			if change.Result.BootstrapToken != "" {
-				text += "\r\nانسخ رمز الإعداد الخاص والصقه في شاشة إعداد العيادة. احفظ حزمة الاسترداد وعبارتها في مكانين منفصلين."
-				setText(w.controls[controlToken], change.Result.BootstrapToken)
-				procShowWindow.Call(w.controls[controlToken], windows.SW_SHOWNORMAL)
-				enable(w.controls[controlCopy], true)
-			}
-			setText(w.controls[controlStatus], text)
-			setText(w.controls[controlInstall], "إغلاق")
+			w.fingerprint = fingerprint
+			setText(w.controls[controlStatus], w.statusText())
+			setText(w.controls[controlInstall], uiText(w.lang, "close"))
 			enable(w.controls[controlInstall], true)
 			enable(w.controls[controlOpen], true)
+			w.refresh()
 			if err := setup.OpenFrontend(change.Result.Origin); err != nil {
-				showError(w.window, "اكتمل التثبيت؛ تعذر فتح المتصفح تلقائياً. افتح العنوان الظاهر يدوياً.")
+				showError(w.window, uiText(w.lang, "browserError"))
 			}
 		default:
 			return
@@ -552,9 +936,93 @@ func (w *wizard) applyUpdates() {
 	}
 }
 
+// Keep fixed paths selectable/readable in either palette while preventing
+// edits. Windows forces its own gray foreground on disabled EDIT controls.
+func (w *wizard) setPathEditing(editable bool) {
+	readonly := uintptr(1)
+	if editable {
+		readonly = 0
+	}
+	for _, id := range []int{controlData, controlBackup} {
+		enable(w.controls[id], true)
+		procSendMessage.Call(w.controls[id], 0x00cf, readonly, 0) // EM_SETREADONLY
+	}
+}
+
+type privateDisplay struct {
+	Phrase, Token                                         string
+	CanCopyPhrase, CanShowPhrase, CanCopyToken, ShowToken bool
+}
+
+func (w *wizard) acceptPrivateResult(incoming setup.Result) privateDisplay {
+	w.result = incoming
+	phraseAvailable := incoming.RecoveryPassphrase != ""
+	tokenAvailable := incoming.BootstrapToken != ""
+	return privateDisplay{Phrase: incoming.RecoveryPassphrase, Token: incoming.BootstrapToken, CanCopyPhrase: phraseAvailable, CanShowPhrase: phraseAvailable, CanCopyToken: tokenAvailable, ShowToken: tokenAvailable}
+}
+
+func (w *wizard) privateCopyValue(control int) string {
+	switch control {
+	case controlCopyPhrase:
+		return w.result.RecoveryPassphrase
+	case controlCopy:
+		return w.result.BootstrapToken
+	default:
+		return ""
+	}
+}
+
+func publicStatus(text string, result setup.Result) string {
+	return localizedPublicStatus("ar", text, result)
+}
+
+func completionText(result setup.Result, lan bool, fingerprint string) string {
+	return localizedCompletionText("ar", result, lan, fingerprint)
+}
+
+func (w *wizard) displayPrivateResult(incoming setup.Result) {
+	state := w.acceptPrivateResult(incoming)
+	w.phraseVisible = false
+	procSendMessage.Call(w.controls[controlPassphrase], 0x00cc, 0x25cf, 0)
+	setText(w.controls[controlShowPhrase], uiText(w.lang, "showPhrase"))
+	setText(w.controls[controlPassphrase], state.Phrase)
+	enable(w.controls[controlPassphrase], true)
+	if state.CanShowPhrase {
+		procShowWindow.Call(w.controls[controlPassphrase], windows.SW_SHOWNORMAL)
+	} else {
+		procShowWindow.Call(w.controls[controlPassphrase], 0)
+	}
+	enable(w.controls[controlCopyPhrase], state.CanCopyPhrase)
+	enable(w.controls[controlShowPhrase], state.CanShowPhrase)
+	setText(w.controls[controlToken], state.Token)
+	if state.ShowToken {
+		procShowWindow.Call(w.controls[controlToken], windows.SW_SHOWNORMAL)
+		enable(w.controls[controlToken], true)
+	} else {
+		procShowWindow.Call(w.controls[controlToken], 0)
+	}
+	enable(w.controls[controlCopy], state.CanCopyToken)
+	w.refresh()
+}
+
+func (w *wizard) togglePhraseVisibility() {
+	if w.result.RecoveryPassphrase == "" {
+		return
+	}
+	w.phraseVisible = !w.phraseVisible
+	mask := uintptr(0x25cf)
+	label := uiText(w.lang, "showPhrase")
+	if w.phraseVisible {
+		mask = 0
+		label = uiText(w.lang, "hidePhrase")
+	}
+	procSendMessage.Call(w.controls[controlPassphrase], 0x00cc, mask, 0)
+	setText(w.controls[controlShowPhrase], label)
+}
+
 func (w *wizard) browse(id int) {
 	display := make([]uint16, 32768)
-	info := browseInfo{Owner: w.window, DisplayName: &display[0], Title: utf16ptr("اختر مجلداً فارغاً خاصاً بالعيادة"), Flags: 0x0001 | 0x0040}
+	info := browseInfo{Owner: w.window, DisplayName: &display[0], Title: utf16ptr(uiText(w.lang, "folderTitle")), Flags: 0x0001 | 0x0040}
 	item, _, _ := procBrowseFolder.Call(uintptr(unsafe.Pointer(&info)))
 	if item == 0 {
 		return

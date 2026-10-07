@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { LogoUpload } from "./branding";
-import { ArrowLeft, ArrowRight, HeartPulse, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
 import { api, field, portalURL, type Row } from "./api";
 import { Card, CommandForm, Field, useApp, useResource, State } from "./ui";
 export function Login({
@@ -27,11 +27,9 @@ export function Login({
   return (
     <div className="auth-page">
       <section className="auth-story">
-        <div className="brand-mark">
-          <HeartPulse />
-        </div>
         <h1>
-          {field(clinic, lang === "ar" ? "nameAr" : "nameEn") || "PraxisRX"}
+          {field(clinic, lang === "ar" ? "nameAr" : "nameEn") ||
+            t("systemName")}
         </h1>
         <p>
           {field(clinic, lang === "ar" ? "specialtyAr" : "specialtyEn") ||

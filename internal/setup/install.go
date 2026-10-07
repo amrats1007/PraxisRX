@@ -26,11 +26,18 @@ type ServiceInfo struct {
 type Effects interface {
 	CheckJournalOwnership(context.Context, Plan) error
 	CheckPublicationPath(context.Context, Plan, string) error
+	ProtectRecoveryPhrase(context.Context, Plan, []byte) ([]byte, error)
+	UnprotectRecoveryPhrase(context.Context, Plan, []byte) ([]byte, error)
+	ProtectRecoveryPhraseStage(context.Context, Plan, string) error
+	CheckRecoveryPackagePath(context.Context, Plan, string) error
+	ValidateRecoveryPhrase(context.Context, Plan, []byte, string) error
 	Prepare(context.Context, Plan) error
 	InspectService(context.Context) (ServiceInfo, error)
 	RunServer(context.Context, Plan, []string, string) error
 	TrustRoot(context.Context, Plan) (bool, error)
 	RemoveRoot(context.Context, Plan) error
+	EnsureLANAlias(context.Context, Plan) (bool, error)
+	RemoveLANAlias(context.Context, Plan) error
 	AddFirewall(context.Context, Plan) (bool, error)
 	RemoveFirewall(context.Context, Plan) error
 	Shortcuts(context.Context, Plan) ([]string, error)
@@ -42,6 +49,7 @@ type Result struct {
 	RecoveryFile        string `json:"recoveryFile"`
 	RootCertificateFile string `json:"rootCertificateFile"`
 	BootstrapToken      string `json:"-"`
+	RecoveryPassphrase  string `json:"-"`
 	Existing            bool   `json:"existing"`
 }
 type journal struct {
@@ -84,6 +92,27 @@ func ExistingPlan(loc Locations) (Plan, bool, error) {
 // Install retains data, keys and recovery on every failure. It only rolls back
 // privileged side effects newly created by this attempt, permitting safe retry.
 func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effects, progress func(string)) (result Result, err error) {
+	providedSecret := secret
+	generated := ""
+	defer func() {
+		if generated != "" && err != nil {
+			if e := verifyGeneratedRecoveryPackage(context.WithoutCancel(ctx), p, fx, generated, false); e != nil {
+				result.RecoveryPassphrase = ""
+				err = errors.Join(err, errors.New("retained recovery package does not validate the generated phrase"))
+			}
+		}
+		if err != nil {
+			message := err.Error()
+			for _, value := range []string{providedSecret, generated} {
+				if value != "" {
+					message = strings.ReplaceAll(message, value, "[private recovery phrase]")
+				}
+			}
+			if message != err.Error() {
+				err = errors.New(message)
+			}
+		}
+	}()
 	if err = p.Validate(); err != nil {
 		return result, err
 	}
@@ -118,8 +147,10 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 				return result, err
 			}
 		}
-		if err = ValidatePassphrase(secret, secret); err != nil {
-			return result, err
+		if secret != "" {
+			if err = ValidatePassphrase(secret, secret); err != nil {
+				return result, err
+			}
 		}
 		j = journal{Version: 1, Plan: p, ReleaseSHA256: releaseHash}
 	} else {
@@ -131,13 +162,6 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 		}
 		if service.Exists && (!strings.EqualFold(service.Executable, p.Executable) || !strings.EqualFold(service.Config, p.ConfigFile)) {
 			return result, errors.New("existing clinic service belongs to a different installation")
-		}
-		if !j.Initialized {
-			if _, e := os.Stat(filepath.Join(p.Runtime.StateDir, "keys", "recovery.pkg")); os.IsNotExist(e) {
-				if err = ValidatePassphrase(secret, secret); err != nil {
-					return result, err
-				}
-			}
 		}
 	}
 	notify := func(message string) {
@@ -169,6 +193,10 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 			return result, err
 		}
 	}
+	if secret, generated, err = selectSetupRecoveryPhrase(ctx, p, j, secret, fx); err != nil {
+		return result, err
+	}
+	result.RecoveryPassphrase = generated
 	if !j.Copied {
 		notify("التحقق من ملفات الإصدار ونسخها")
 		for _, name := range []string{"clinic-server.exe", "release.json", "third-party-notices.txt"} {
@@ -207,7 +235,7 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 			return result, errors.New("runtime configuration differs from the owned installer journal")
 		}
 	}
-	createdService, createdRoot, createdFirewall := false, false, false
+	createdService, createdRoot, createdFirewall, createdAlias := false, false, false, false
 	var createdShortcuts []string
 	defer func() {
 		if err == nil {
@@ -232,6 +260,11 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 		}
 		if createdFirewall {
 			if e := fx.RemoveFirewall(cleanup, p); e != nil {
+				rollback = append(rollback, e)
+			}
+		}
+		if createdAlias {
+			if e := fx.RemoveLANAlias(cleanup, p); e != nil {
 				rollback = append(rollback, e)
 			}
 		}
@@ -270,8 +303,7 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 	}
 	if !j.Initialized {
 		notify("إنشاء حزمة الاسترداد وأول نسخة احتياطية مشفرة")
-		internal := filepath.Join(p.Runtime.StateDir, "keys", "recovery.pkg")
-		if b, e := os.ReadFile(internal); e == nil {
+		if b, e := readSetupRecoveryPackage(ctx, p, fx); e == nil {
 			if len(b) == 0 {
 				return result, errors.New("retained recovery package is empty")
 			}
@@ -313,6 +345,12 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 	if createdRoot, err = fx.TrustRoot(ctx, p); err != nil {
 		return result, err
 	}
+	if lanAliasApplies(p) {
+		notify("تعريف اسم PraxisRx على هذا الكمبيوتر")
+		if createdAlias, err = fx.EnsureLANAlias(ctx, p); err != nil {
+			return result, err
+		}
+	}
 	if p.LAN {
 		notify("السماح لأجهزة الشبكة المحلية الخاصة بالاتصال")
 		if createdFirewall, err = fx.AddFirewall(ctx, p); err != nil {
@@ -335,12 +373,21 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 	if createdShortcuts, err = fx.Shortcuts(ctx, p); err != nil {
 		return result, err
 	}
+	// Final custody checks must fail inside the transaction, before completion,
+	// so rollback observes the error and removes only this attempt's effects.
+	if generated != "" {
+		if err = verifyGeneratedRecoveryPackage(ctx, p, fx, generated, true); err != nil {
+			result.RecoveryPassphrase = ""
+			j.Complete = false
+			return result, errors.New("retained recovery package does not validate the generated phrase")
+		}
+	}
 	j.Installed = true
 	j.Complete = true
 	if err = saveState(); err != nil {
 		return result, err
 	}
-	result = Result{Origin: p.Runtime.LANOrigin, RecoveryFile: p.RecoveryFile, RootCertificateFile: filepath.Join(p.Runtime.StateDir, "tls", "root-ca.crt"), BootstrapToken: strings.TrimSpace(string(token)), Existing: !fresh}
+	result = Result{Origin: p.Runtime.LANOrigin, RecoveryFile: p.RecoveryFile, RootCertificateFile: filepath.Join(p.Runtime.StateDir, "tls", "root-ca.crt"), BootstrapToken: strings.TrimSpace(string(token)), RecoveryPassphrase: generated, Existing: !fresh}
 	notify("اكتمل التثبيت. احتفظ بحزمة الاسترداد والعبارة السرية في مكانين منفصلين")
 	return result, nil
 }

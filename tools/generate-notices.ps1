@@ -30,5 +30,9 @@ foreach ($property in $lock.packages.GetEnumerator()) {
 Get-ChildItem -LiteralPath 'internal/documents/fonts' -File -ErrorAction SilentlyContinue | Where-Object Name -Match '(LICENSE|OFL|NOTICE)' | ForEach-Object {
     [void]$notice.AppendLine("`n============================================================`nEmbedded document font: $($_.Name)`n$([IO.File]::ReadAllText($_.FullName))")
 }
+foreach ($assetLicense in @('cmd/clinic-setup/assets/fonts/NotoSansArabic-OFL.txt','cmd/clinic-setup/assets/fonts/Inter-OFL.txt')) {
+    if (-not (Test-Path -LiteralPath $assetLicense)) { $missing.Add($assetLicense); continue }
+    [void]$notice.AppendLine("`n============================================================`nEmbedded installer asset: $assetLicense`n$([IO.File]::ReadAllText((Join-Path (Get-Location) $assetLicense)))")
+}
 [IO.File]::WriteAllText((Join-Path (Get-Location) 'web/public/THIRD-PARTY-NOTICES.txt'), $notice.ToString(), [Text.UTF8Encoding]::new($false))
 if($missing.Count -gt 0){throw ('Missing component licence text: ' + (($missing | Sort-Object -Unique) -join ', '))}

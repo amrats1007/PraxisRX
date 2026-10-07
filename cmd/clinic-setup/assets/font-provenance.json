@@ -1,0 +1,84 @@
+{
+  "google_fonts_commit": "2c605eeda2de57af2b34822b79986f5140299862",
+  "fonttools_version": "4.66.1",
+  "sources": {
+    "NotoSansArabic-variable.ttf": {
+      "url": "https://raw.githubusercontent.com/google/fonts/2c605eeda2de57af2b34822b79986f5140299862/ofl/notosansarabic/NotoSansArabic%5Bwdth%2Cwght%5D.ttf",
+      "sha256": "63111b5b2e074dd48cc67692e0a2726d86ee94c1c37fe8598257b7b4e87e869e"
+    },
+    "NotoSansArabic-OFL.txt": {
+      "url": "https://raw.githubusercontent.com/google/fonts/2c605eeda2de57af2b34822b79986f5140299862/ofl/notosansarabic/OFL.txt",
+      "sha256": "07fc70bfeb985cc1a87a8587d0a0c80bab11c86c9dc3fd95b6f0cb332f983e96"
+    },
+    "Inter-variable.ttf": {
+      "url": "https://raw.githubusercontent.com/google/fonts/2c605eeda2de57af2b34822b79986f5140299862/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf",
+      "sha256": "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031"
+    },
+    "Inter-OFL.txt": {
+      "url": "https://raw.githubusercontent.com/google/fonts/2c605eeda2de57af2b34822b79986f5140299862/ofl/inter/OFL.txt",
+      "sha256": "5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57"
+    }
+  },
+  "fonts": {
+    "NotoSansArabic-Regular.ttf": {
+      "sha256": "52c071889e890b287a32a4873104ca1e5ff0e93c38789cd04bbd7e322efc8f34",
+      "bytes": 202808,
+      "gdi_family": "Noto Sans Arabic",
+      "subfamily": "Regular",
+      "typographic_family": "Noto Sans Arabic",
+      "typographic_style": "Regular",
+      "weight": 400,
+      "axes": {
+        "wght": 400,
+        "wdth": 100.0
+      },
+      "glyphs": 1711,
+      "unicode_characters": 1561
+    },
+    "NotoSansArabic-SemiBold.ttf": {
+      "sha256": "becb8d51cd1e29e455af65e55f526b856a75ba95b4afb945c63364f588542a62",
+      "bytes": 203132,
+      "gdi_family": "Noto Sans Arabic SemiBold",
+      "subfamily": "Regular",
+      "typographic_family": "Noto Sans Arabic",
+      "typographic_style": "SemiBold",
+      "weight": 600,
+      "axes": {
+        "wght": 600,
+        "wdth": 100.0
+      },
+      "glyphs": 1711,
+      "unicode_characters": 1561
+    },
+    "Inter-Regular.ttf": {
+      "sha256": "a8a7d2bad578aee0cbec40e50aed590f5a4a302e2597476b43165f0796c0b1a7",
+      "bytes": 349860,
+      "gdi_family": "Inter",
+      "subfamily": "Regular",
+      "typographic_family": "Inter",
+      "typographic_style": "Regular",
+      "weight": 400,
+      "axes": {
+        "opsz": 14.0,
+        "wght": 400
+      },
+      "glyphs": 2933,
+      "unicode_characters": 2849
+    },
+    "Inter-SemiBold.ttf": {
+      "sha256": "cd591a930a738211e1582574c7b14c9130dd43f43a72ac7ad44502fedfd7c129",
+      "bytes": 351152,
+      "gdi_family": "Inter SemiBold",
+      "subfamily": "Regular",
+      "typographic_family": "Inter",
+      "typographic_style": "SemiBold",
+      "weight": 600,
+      "axes": {
+        "opsz": 14.0,
+        "wght": 600
+      },
+      "glyphs": 2933,
+      "unicode_characters": 2849
+    }
+  }
+}

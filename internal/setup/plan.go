@@ -75,12 +75,12 @@ func NewPlan(loc Locations, o Options) (Plan, error) {
 	p.Runtime.PrivateKeyFile = filepath.Join(p.Runtime.StateDir, "tls", "server.key")
 	p.LAN = o.LAN
 	if o.LAN {
-		if !regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$`).MatchString(o.Hostname) || len(o.Hostname) > 253 {
-			return p, errors.New("a valid detected LAN hostname is required")
-		}
 		p.Runtime.Listen = ":8443"
-		p.Runtime.LANOrigin = "https://" + o.Hostname + ":8443"
-		p.SANs = []string{o.Hostname}
+		p.Runtime.LANOrigin = "https://PraxisRx:8443"
+		p.SANs = []string{"PraxisRx"}
+		if len(o.Hostname) <= 253 && regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$`).MatchString(o.Hostname) && !strings.EqualFold(o.Hostname, "PraxisRx") {
+			p.SANs = append(p.SANs, o.Hostname)
+		}
 		seen := map[string]bool{}
 		ips := []string{}
 		for _, raw := range o.LANIPs {
@@ -99,7 +99,7 @@ func NewPlan(loc Locations, o Options) (Plan, error) {
 	}
 	p.Steps = []string{"protect installation directories", "verify and copy embedded release", "write runtime configuration", "provision HTTPS", "initialize encrypted recovery and first backup", "install native service", "trust clinic public root on this computer"}
 	if p.LAN {
-		p.Steps = append(p.Steps, "allow private LAN traffic through Windows Firewall")
+		p.Steps = append(p.Steps, "configure local PraxisRx LAN name", "allow private LAN traffic through Windows Firewall")
 	}
 	p.Steps = append(p.Steps, "start and verify HTTPS health", "create desktop and Start Menu shortcuts")
 	return p, p.Validate()

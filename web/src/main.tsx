@@ -357,11 +357,16 @@ function App() {
         <>
           <header className="public-header">
             <a className="brand" href="/">
-              <span className="brand-mark">
-                <HeartPulse />
-              </span>
               <b>
-                Praxis<span>RX</span>
+                {lang === "ar" ? (
+                  <>
+                    براكسيس <span>أر إكس</span>
+                  </>
+                ) : (
+                  <>
+                    Praxis<span>RX</span>
+                  </>
+                )}
               </b>
             </a>
             {controls}
@@ -400,11 +405,16 @@ function App() {
           />
           <aside className={"sidebar " + (mobile ? "show" : "")}>
             <a className="brand" href="/">
-              <span className="brand-mark">
-                <HeartPulse />
-              </span>
               <b>
-                Praxis<span>RX</span>
+                {lang === "ar" ? (
+                  <>
+                    براكسيس <span>أر إكس</span>
+                  </>
+                ) : (
+                  <>
+                    Praxis<span>RX</span>
+                  </>
+                )}
               </b>
               <button
                 className="mobile-close"
@@ -419,7 +429,7 @@ function App() {
             <div className="clinic-label">
               <strong>
                 {field(clinic, lang === "ar" ? "nameAr" : "nameEn") ||
-                  "PraxisRX"}
+                  t("systemName")}
               </strong>
               <small>{t(actor.portal)}</small>
             </div>
@@ -540,7 +550,9 @@ function App() {
               )}
             </main>
             <footer className="workspace-footer">
-              <span>PraxisRX · {t("clinic")}</span>
+              <span>
+                {t("systemName")} · {t("clinic")}
+              </span>
               <span>
                 {lang === "ar"
                   ? "توقيت القاهرة • الجنيه المصري"
@@ -647,7 +659,8 @@ function Landing({ clinic }: { clinic: Row }) {
               t("clinic")}
           </span>
           <h1>
-            {field(clinic, lang === "ar" ? "nameAr" : "nameEn") || "PraxisRX"}
+            {field(clinic, lang === "ar" ? "nameAr" : "nameEn") ||
+              t("systemName")}
           </h1>
           {field(
             clinic,

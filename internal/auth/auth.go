@@ -15,6 +15,7 @@ import (
 	"github.com/misktech/praxisrx/internal/core"
 	"golang.org/x/crypto/argon2"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"sync"
@@ -187,11 +188,31 @@ func (s *Service) csrf(r *http.Request, want string) bool {
 		return true
 	}
 	for _, allowed := range s.opt.Origins {
-		if origin == allowed {
+		if sameHTTPOrigin(origin, allowed) {
 			return true
 		}
 	}
 	return s.opt.Development && (origin == "http://localhost:8080" || origin == "http://127.0.0.1:8080" || origin == "http://localhost:5173")
+}
+
+// Browsers canonicalize DNS host case in Origin headers. Only scheme/host case
+// may differ; no extra hosts, ports, credentials or URL paths are authorized.
+func sameHTTPOrigin(actual, allowed string) bool {
+	parse := func(raw string) (*url.URL, bool) {
+		if raw == "" || strings.TrimSpace(raw) != raw || strings.ContainsAny(raw, "?#") {
+			return nil, false
+		}
+		u, err := url.Parse(raw)
+		return u, err == nil && u.Host != "" && strings.IndexFunc(u.Host, func(r rune) bool { return r > 127 }) == -1 &&
+			u.User == nil && u.Opaque == "" && u.Path == "" &&
+			(u.Scheme == "http" || u.Scheme == "https")
+	}
+	a, ok := parse(actual)
+	if !ok {
+		return false
+	}
+	b, ok := parse(allowed)
+	return ok && a.Scheme == b.Scheme && strings.EqualFold(a.Host, b.Host)
 }
 func (s *Service) Middleware(permission string, h http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

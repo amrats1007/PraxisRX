@@ -24,25 +24,30 @@ func TestPlanCommandDoesNotNeedPayloadOrRunHostEffects(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &p); err != nil {
 		t.Fatal(err)
 	}
-	if !p.LAN || p.Runtime.RequireBitLocker || p.Runtime.LANOrigin != "https://CLINIC-PC:8443" {
+	if !p.LAN || p.Runtime.RequireBitLocker || p.Runtime.LANOrigin != "https://PraxisRx:8443" {
 		t.Fatalf("unexpected dry-run: %+v", p)
 	}
 }
 
-func TestPasswordFieldsAreHiddenAndUnicodeInputRetained(t *testing.T) {
+func TestGeneratedRecoveryAndBootstrapDisplaysAreReadonlyMaskedAndUnicodeRetained(t *testing.T) {
 	fields := wizardFields()
-	for _, id := range []int{controlPassphrase, controlConfirm} {
+	for _, id := range []int{controlPassphrase, controlToken} {
 		found := false
 		for _, field := range fields {
 			if field.ID == id {
 				found = true
-				if field.Style&editPassword == 0 {
-					t.Fatal("recovery passphrase is visible")
+				if field.Style&editPassword == 0 || field.Style&0x0800 == 0 {
+					t.Fatal("generated secret display permits typing or is visible")
 				}
 			}
 		}
 		if !found {
 			t.Fatal("recovery field is missing")
+		}
+	}
+	for _, field := range fields {
+		if field.ID == 106 && field.Class == "EDIT" {
+			t.Fatal("installer still asks the user to confirm a phrase")
 		}
 	}
 	text := "عبارة استرداد طويلة 🔐"
@@ -65,7 +70,7 @@ func TestNativeWindowStructuresMatchPointerWidth(t *testing.T) {
 
 func TestWizardFitsSmallScreensAtHighDPI(t *testing.T) {
 	dpi := windowScale(144, 1366, 768)
-	if 680*dpi/96 > 720 || 780*dpi/96 > 1334 {
+	if wizardHeight*dpi/96+40 > 720 || wizardWidth*dpi/96+16 > 1334 {
 		t.Fatal("wizard completion buttons fall outside the screen")
 	}
 }
