@@ -1,6 +1,6 @@
 # PraxisRX v1 implementation ledger
 
-Approved requirements: full v1 pediatric clinic modular monolith; Go standalone Windows service with embedded bilingual React PWA; one clinic/physician/room; SQLite WAL on BitLocker volume; encrypted files/backups; UUIDv7; Cairo civil time; EGP minor units. External staff use password authentication without MFA. Verified guardians see signed records and reviewed results unless doctor-restricted. Queue order is staff-controlled. Booking eligibility releases at scheduled end or cancellation. Consultation charge is posted at attendance registration. Clinical finalization, room exit, and assistant completion remain separate. Transfers require staff verification. Backups every 15 minutes; R2 disabled by default. No bulk import.
+Approved requirements, updated 2026-10-07: full v1 pediatric clinic modular monolith; Go standalone Windows 10/11 service (x86/x64, any edition/build) with embedded bilingual React PWA; one clinic/physician/room; SQLite WAL, operator-selected data/backup folders and optional BitLocker; encrypted files/backups; UUIDv7; Cairo civil time; EGP minor units. External staff use password authentication without MFA. Verified guardians see signed records and reviewed results unless doctor-restricted. Queue order is staff-controlled. Booking eligibility releases at scheduled end or cancellation. Consultation charge is posted at attendance registration. Clinical finalization, room exit, and assistant completion remain separate. Transfers require staff verification. Backups every 15 minutes; R2 disabled by default. No bulk import.
 
 ## Execution
 
@@ -47,3 +47,11 @@ The modular monolith keeps booking, clinical, stock and ledger invariants inside
 ## Installation acceptance preparation
 
 On 2026-10-07 the user chose preparation in this checkout, with production installation on another host. Fresh native tests, static analysis, frontend build, release version/checksum, deployment regressions and script parsing passed. The [acceptance worksheet](INSTALLATION-ACCEPTANCE.md) records the required target evidence and pending sign-off; the LAN-only runtime example supplies no remote listeners. Physical host/service/storage, client trust, replacement-host, actual reference data and print gates remain unverified. Actual clinic configuration and recovery custody stay with the clinic.
+
+## Flexible Windows installation requirement update
+
+The user explicitly replaced the previous deployment restrictions on 2026-10-07 and requested both 32-bit and 64-bit packages. Windows 10/11 edition/build expiry, mandatory NTFS, distinct physical backup devices and mandatory BitLocker are removed from the current policy. Dedicated and everyday host computers are supported; data/backup folders remain distinct and non-containing. The new Arabic native setup automates payload verification, protected state, runtime/TLS/recovery, services, host trust, scoped LAN firewall, readiness and shortcuts. Actual clinic inputs remain user-provided.
+
+Protected metadata is separated from chosen data/backup storage for new installs; legacy explicit layout and portable recovery remain supported. Live database/WAL storage is plaintext without optional disk encryption; ACL-less selected data cannot claim Windows account isolation. Attachment/backup AEAD remains. See the design/plan under docs/superpowers and the Arabic installation guide.
+
+The rc.2 x86/x64 automatic installers were built and inspected after complete native tests/static analysis on both architectures. Current browser journeys passed eight per engine with isolated synthetic backends. Independent setup review fixes cover journal authority, interrupted TLS and exact firewall scope. [Current verification](VERIFICATION.md#current-rc2-automatic-installation-verification) records the delivered checksums and the physical installation checks still pending.

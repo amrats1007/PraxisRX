@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"time"
 )
 
 type DiskIdentity struct {
@@ -17,41 +16,32 @@ type DiskIdentity struct {
 	BusType uint32
 }
 type StorageAssessment struct {
-	Edition                          string
-	Build                            uint32
-	DataProtected, BackupProtected   bool
-	DataDisk, BackupDisk             DiskIdentity
-	DataFileSystem, BackupFileSystem string
+	Edition                                    string
+	WindowsMajor, WindowsMinor                 uint32
+	Build                                      uint32
+	DataProtected, BackupProtected             bool
+	DataProtectionKnown, BackupProtectionKnown bool
+	DataDisk, BackupDisk                       DiskIdentity
+	DataDiskKnown, BackupDiskKnown             bool
+	DataFileSystem, BackupFileSystem           string
+	DataACLs, BackupACLs                       bool
+	DataReadOnly, BackupReadOnly               bool
 }
 
-func (a StorageAssessment) Validate() error {
-	return a.validateAt(time.Now())
-}
-
-func (a StorageAssessment) validateAt(now time.Time) error {
-	// Offline servicing policy, verified against Microsoft's release table on
-	// 2026-10-06. Unknown releases fail closed until this allowlist is updated.
-	endDates := map[uint32]string{26100: "2026-10-14", 26200: "2027-10-13", 26300: "2028-10-11", 28000: "2028-03-15"}
-	end, known := endDates[a.Build]
-	expires, _ := time.Parse("2006-01-02", end)
-	if a.Edition != "Professional" && a.Edition != "ProfessionalN" || !known || !now.UTC().Before(expires) {
-		return errors.New("production requires supported Windows 11 Pro")
+// Validate checks runtime compatibility. Encryption is an explicit optional
+// deployment policy; edition, release lifecycle and device layout are metadata.
+func (a StorageAssessment) Validate(requireBitLocker ...bool) error {
+	if a.WindowsMajor < 10 {
+		return errors.New("production requires Windows 10 or later")
 	}
-	if !a.DataProtected || !a.BackupProtected {
-		return errors.New("both storage devices must be fully encrypted with active BitLocker protection")
+	if strings.TrimSpace(a.DataFileSystem) == "" || strings.TrimSpace(a.BackupFileSystem) == "" {
+		return errors.New("data and backup repositories require verifiable local filesystem information")
 	}
-	if !strings.EqualFold(a.DataFileSystem, "NTFS") || !strings.EqualFold(a.BackupFileSystem, "NTFS") {
-		return errors.New("data and backup repositories require local NTFS for SQLite WAL and protected ACLs")
+	if a.DataReadOnly || a.BackupReadOnly {
+		return errors.New("data and backup repositories require writable local filesystems")
 	}
-	if a.DataDisk.Number == a.BackupDisk.Number || a.DataDisk.Serial == "" || a.BackupDisk.Serial == "" || strings.EqualFold(strings.TrimSpace(a.DataDisk.Serial), strings.TrimSpace(a.BackupDisk.Serial)) {
-		return errors.New("data and backup repositories require verifiably distinct physical devices")
-	}
-	for _, d := range []DiskIdentity{a.DataDisk, a.BackupDisk} {
-		switch d.BusType {
-		case 1, 2, 3, 6, 7, 10, 11, 12, 13, 17, 18:
-		default:
-			return errors.New("virtual, RAID, Storage Spaces, or unidentified disks cannot prove physical independence")
-		}
+	if len(requireBitLocker) > 0 && requireBitLocker[0] && (!a.DataProtectionKnown || !a.BackupProtectionKnown || !a.DataProtected || !a.BackupProtected) {
+		return errors.New("both storage volumes must be fully encrypted with active BitLocker protection when requireBitLocker is enabled")
 	}
 	return nil
 }

@@ -9,10 +9,13 @@ $configuration=(Resolve-Path -LiteralPath $Config).Path
 $appDirectory=Assert-PrivateInstallationDirectory ([IO.Path]::GetDirectoryName($current))
 if($current -eq $replacement -or $ExpectedSHA256 -notmatch '^[A-Fa-f0-9]{64}$'){throw 'Separate replacement binary and trusted release SHA256 required'}
 if(Test-Path -LiteralPath $BackupArchive){throw 'Portable backup output must be new'}
-foreach($name in @('PraxisRX','PraxisRXStorageGuard')){
+$hasGuard=$null -ne (Get-Service -Name PraxisRXStorageGuard -ErrorAction SilentlyContinue)
+$serviceNames=@('PraxisRX')
+if($hasGuard){$serviceNames+='PraxisRXStorageGuard'}
+foreach($name in $serviceNames){
     $service=Get-CimInstance -ClassName Win32_Service -Filter "Name='$name'"
     $expected='"'+$current+'"'
-    if($null -eq $service -or -not $service.PathName.StartsWith($expected,[StringComparison]::OrdinalIgnoreCase)){throw 'Selected executable must match both installed clinic services'}
+    if($null -eq $service -or -not $service.PathName.StartsWith($expected,[StringComparison]::OrdinalIgnoreCase)){throw 'Selected executable must match every installed clinic service'}
 }
 Protect-DeploymentPath $appDirectory $true $true
 Protect-DeploymentPath $current $false $true
@@ -28,8 +31,10 @@ try {
     & $current stop; if($LASTEXITCODE -ne 0){throw 'Cannot stop clinic service'}
     (Get-Service -Name PraxisRX).WaitForStatus('Stopped',[TimeSpan]::FromSeconds(30))
     $stopped=$true
-    Stop-Service -Name PraxisRXStorageGuard
-    (Get-Service -Name PraxisRXStorageGuard).WaitForStatus('Stopped',[TimeSpan]::FromSeconds(30))
+    if($hasGuard){
+        Stop-Service -Name PraxisRXStorageGuard
+        (Get-Service -Name PraxisRXStorageGuard).WaitForStatus('Stopped',[TimeSpan]::FromSeconds(30))
+    }
     & $current export --config $configuration --out $BackupArchive
     if($LASTEXITCODE -ne 0 -or -not(Test-Path -LiteralPath $BackupArchive)){throw 'Fresh encrypted backup failed; original executable remains'}
     Assert-DeploymentHash $staged $ExpectedSHA256
@@ -40,14 +45,14 @@ try {
         Protect-DeploymentPath $current $false $true
         # Verify the actual published bytes immediately before privileged startup.
         Assert-DeploymentHash $current $ExpectedSHA256
-        Start-Service -Name PraxisRXStorageGuard
+        if($hasGuard){Start-Service -Name PraxisRXStorageGuard}
         & $current start; if($LASTEXITCODE -ne 0){throw 'Replacement startup failed'}
         (Get-Service -Name PraxisRX).WaitForStatus('Running',[TimeSpan]::FromSeconds(45))
     } catch {
         Stop-Service -Name PraxisRX -ErrorAction SilentlyContinue
-        Stop-Service -Name PraxisRXStorageGuard -ErrorAction SilentlyContinue
+        if($hasGuard){Stop-Service -Name PraxisRXStorageGuard -ErrorAction SilentlyContinue}
         (Get-Service -Name PraxisRX).WaitForStatus('Stopped',[TimeSpan]::FromSeconds(30))
-        (Get-Service -Name PraxisRXStorageGuard).WaitForStatus('Stopped',[TimeSpan]::FromSeconds(30))
+        if($hasGuard){(Get-Service -Name PraxisRXStorageGuard).WaitForStatus('Stopped',[TimeSpan]::FromSeconds(30))}
         if($published -and (Test-Path -LiteralPath $current)){Remove-Item -LiteralPath $current}
         Move-Item -LiteralPath $old -Destination $current
         throw
@@ -55,7 +60,7 @@ try {
 } finally {
     try {Remove-DeploymentStage $stage $appDirectory} finally {
         if($stopped){
-            if((Get-Service -Name PraxisRXStorageGuard).Status -eq 'Stopped'){Start-Service -Name PraxisRXStorageGuard}
+            if($hasGuard -and (Get-Service -Name PraxisRXStorageGuard).Status -eq 'Stopped'){Start-Service -Name PraxisRXStorageGuard}
             if((Get-Service -Name PraxisRX).Status -eq 'Stopped'){Start-Service -Name PraxisRX}
         }
     }

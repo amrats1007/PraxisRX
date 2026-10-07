@@ -2,8 +2,12 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"encoding/json"
 	"errors"
+	"github.com/misktech/praxisrx/internal/core"
 	"github.com/misktech/praxisrx/internal/platform"
+	"github.com/misktech/praxisrx/internal/store"
 	"io"
 	"os"
 	"path/filepath"
@@ -90,4 +94,201 @@ func TestAtomicOutputNeverOverwritesOrPublishesFailedExport(t *testing.T) {
 	if !bytes.Equal(got, []byte("original encrypted package")) {
 		t.Fatal("historical package changed")
 	}
+}
+
+func TestTLSCheckValidatesStateAndRequiresExistingDatabaseReference(t *testing.T) {
+	base := t.TempDir()
+	c := platform.Runtime{Development: true, DataDir: filepath.Join(base, "data"), BackupDir: filepath.Join(base, "backup"), StateDir: filepath.Join(base, "state"), LANOrigin: "https://clinic.lan:8443"}
+	v, err := platform.OpenVaultWithState(c.DataDir, c.StateDir, true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := platform.ProvisionTLS(v, c.LANOrigin, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	configFile := filepath.Join(base, "runtime.json")
+	if err = os.WriteFile(configFile, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"tls-check", "--config", configFile}
+	if err = executeArgs(args); err == nil {
+		t.Fatal("missing clinic database accepted")
+	}
+	if _, err = os.Stat(filepath.Join(c.DataDir, "clinic.db")); !os.IsNotExist(err) {
+		t.Fatalf("TLS check created missing database: %v", err)
+	}
+	db, err := store.Open(context.Background(), filepath.Join(c.DataDir, "clinic.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err = executeArgs(args); err == nil {
+		t.Fatal("missing database CA reference accepted")
+	}
+	db, err = store.Open(context.Background(), filepath.Join(c.DataDir, "clinic.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec("INSERT INTO settings(key,value,updated_at) VALUES('tls.caBlobKey',?,?)", m.CAPrivateBlobKey, core.Now()); err != nil {
+		db.Close()
+		t.Fatal(err)
+	}
+	if err = db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(m.PrivateKeyFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = executeArgs(args); err != nil {
+		t.Fatalf("valid published TLS not reconciled: %v", err)
+	}
+	after, err := os.ReadFile(m.PrivateKeyFile)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatalf("TLS check replaced private key: %v", err)
+	}
+}
+
+func TestTLSResumeAdoptsPublishedMaterialWithoutDatabaseReference(t *testing.T) {
+	c, v, material, configFile := freshTLSResumeFixture(t)
+	before, err := os.ReadFile(material.PrivateKeyFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = executeArgs([]string{"tls-resume", "--config", configFile}); err != nil {
+		t.Fatal(err)
+	}
+	db, err := store.Open(context.Background(), filepath.Join(c.DataDir, "clinic.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var ref string
+	if err = db.QueryRow("SELECT value FROM settings WHERE key='tls.caBlobKey'").Scan(&ref); err != nil || ref != material.CAPrivateBlobKey {
+		t.Fatalf("published CA reference not adopted: %s %v", ref, err)
+	}
+	if err = platform.ValidateTLS(v, c.LANOrigin, ref); err != nil {
+		t.Fatal(err)
+	}
+	if err = executeArgs([]string{"tls-resume", "--config", configFile}); err != nil {
+		t.Fatalf("existing database authority could not be validated unchanged: %v", err)
+	}
+	after, err := os.ReadFile(material.PrivateKeyFile)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatalf("valid published material replaced: %v", err)
+	}
+}
+
+func TestTLSResumeRepairsOnlyFreshKnownPartialPublication(t *testing.T) {
+	for _, mode := range []string{"fresh partial", "established marker", "staff account", "backup authority", "unmanaged file", "existing database authority"} {
+		t.Run(mode, func(t *testing.T) {
+			c, v, material, configFile := freshTLSResumeFixture(t)
+			if err := os.Remove(filepath.Join(c.StateDir, "tls", "state.json")); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Remove(material.CertificateFile); err != nil {
+				t.Fatal(err)
+			}
+			retained, err := os.ReadFile(material.PrivateKeyFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch mode {
+			case "established marker":
+				if err = os.WriteFile(filepath.Join(c.DataDir, "installation.marker"), []byte("established"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			case "unmanaged file":
+				if err = os.WriteFile(filepath.Join(c.StateDir, "tls", "unmanaged"), []byte("retain"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			case "backup authority":
+				if err = os.WriteFile(filepath.Join(c.StateDir, "keys", "backup.key"), []byte("retained authority"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			case "staff account":
+				db, err := store.Open(context.Background(), filepath.Join(c.DataDir, "clinic.db"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, err = db.Exec("INSERT INTO users(id,portal,username,name,password_hash,permissions,created_at) VALUES('staff','staff','existing','Existing','fixture','[]',?)", core.Now())
+				db.Close()
+				if err != nil {
+					t.Fatal(err)
+				}
+			case "existing database authority":
+				db, err := store.Open(context.Background(), filepath.Join(c.DataDir, "clinic.db"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, err = db.Exec("INSERT INTO settings(key,value,updated_at) VALUES('tls.caBlobKey',?,?)", material.CAPrivateBlobKey, core.Now())
+				db.Close()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			err = executeArgs([]string{"tls-resume", "--config", configFile, "--san", "192.168.1.60"})
+			if mode != "fresh partial" {
+				if err == nil {
+					t.Fatalf("unsafe TLS reset accepted: %s", mode)
+				}
+				if raw, err := os.ReadFile(material.PrivateKeyFile); err != nil || !bytes.Equal(raw, retained) {
+					t.Fatalf("refused resume changed prior material: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			db, err := store.Open(context.Background(), filepath.Join(c.DataDir, "clinic.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			var ref string
+			if err = db.QueryRow("SELECT value FROM settings WHERE key='tls.caBlobKey'").Scan(&ref); err != nil || ref == material.CAPrivateBlobKey {
+				t.Fatalf("partial TLS not provisioned with fresh CA: %s %v", ref, err)
+			}
+			if err = platform.ValidateTLS(v, c.LANOrigin, ref); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func freshTLSResumeFixture(t *testing.T) (platform.Runtime, *platform.Vault, platform.TLSMaterial, string) {
+	t.Helper()
+	base := t.TempDir()
+	c := platform.Runtime{Development: true, DataDir: filepath.Join(base, "data"), BackupDir: filepath.Join(base, "backup"), StateDir: filepath.Join(base, "state"), LANOrigin: "https://clinic.lan:8443"}
+	v, err := platform.OpenVaultWithState(c.DataDir, c.StateDir, true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	material, err := platform.ProvisionTLS(v, c.LANOrigin, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := store.Open(context.Background(), filepath.Join(c.DataDir, "clinic.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	configFile := filepath.Join(base, "runtime.json")
+	if err = os.WriteFile(configFile, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	return c, v, material, configFile
 }

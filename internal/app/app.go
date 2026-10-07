@@ -28,7 +28,7 @@ import (
 	"time"
 )
 
-const Version = "1.0.0-rc.1"
+const Version = "1.0.0-rc.2"
 
 type App struct {
 	Config   platform.Runtime
@@ -70,7 +70,7 @@ func New(ctx context.Context, c platform.Runtime, assets fs.FS) (*App, error) {
 			return nil, errors.New("clinic database is missing from an established installation; restore the clinic before starting")
 		}
 	}
-	v, err := platform.OpenVault(c.DataDir, c.Development, create)
+	v, err := platform.OpenVaultWithState(c.DataDir, c.StateDir, c.Development, create)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +88,7 @@ func New(ctx context.Context, c platform.Runtime, assets fs.FS) (*App, error) {
 		db.Close()
 		return nil, err
 	}
-	tokenPath := filepath.Join(c.DataDir, "bootstrap.token")
+	tokenPath := filepath.Join(c.EffectiveStateDir(), "bootstrap.token")
 	var users int
 	if err = db.QueryRow("SELECT COUNT(*) FROM users WHERE portal='staff'").Scan(&users); err != nil {
 		db.Close()
@@ -373,7 +373,7 @@ func (a *App) recovery(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	bytes, err := os.ReadFile(filepath.Join(a.Config.DataDir, "keys", "recovery.pkg"))
+	bytes, err := os.ReadFile(filepath.Join(a.Config.EffectiveStateDir(), "keys", "recovery.pkg"))
 	if err != nil {
 		core.Fail(w, r, err)
 		return

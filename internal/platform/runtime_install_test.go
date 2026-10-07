@@ -58,3 +58,17 @@ func TestGrantingEvidenceReadNeverExposesPrivateSigningKey(t *testing.T) {
 		t.Fatal("parent inheritance exposed signing key before private protection")
 	}
 }
+
+func TestSetupDirectoriesMustUsePrivateWindowsApplicationNamespaces(t *testing.T) {
+	root := t.TempDir()
+	programFiles, programData := filepath.Join(root, "Program Files"), filepath.Join(root, "ProgramData")
+	exe, config, state := filepath.Join(programFiles, "PraxisRX"), filepath.Join(programData, "PraxisRX", "config"), filepath.Join(programData, "PraxisRX", "state")
+	if err := validateSetupDirectories(exe, config, state, programFiles, programData); err != nil {
+		t.Fatal(err)
+	}
+	for _, paths := range [][3]string{{programFiles, config, state}, {exe, programData, state}, {exe, config, filepath.Join(config, "state")}, {exe, config, filepath.Join(root, "user-state")}} {
+		if validateSetupDirectories(paths[0], paths[1], paths[2], programFiles, programData) == nil {
+			t.Fatalf("unsafe setup namespaces accepted: %v", paths)
+		}
+	}
+}

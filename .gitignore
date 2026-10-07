@@ -13,3 +13,4 @@ coverage*
 .superpowers/
 test-results/
 playwright-report/
+cmd/clinic-setup/payload/payload.zip

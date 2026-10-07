@@ -16,6 +16,8 @@ type Runtime struct {
 	Development          bool   `json:"development"`
 	DataDir              string `json:"dataDir"`
 	BackupDir            string `json:"backupDir"`
+	StateDir             string `json:"stateDir,omitempty"`
+	RequireBitLocker     bool   `json:"requireBitLocker,omitempty"`
 	Listen               string `json:"listen"`
 	LANOrigin            string `json:"lanOrigin"`
 	CertificateFile      string `json:"certificateFile"`
@@ -26,6 +28,15 @@ type Runtime struct {
 	GuardianOrigin       string `json:"guardianOrigin"`
 	CloudflaredService   string `json:"cloudflaredService,omitempty"`
 	AttestationDir       string `json:"attestationDir,omitempty"`
+}
+
+// EffectiveStateDir preserves the layout of configurations created before
+// separate protected state directories were introduced.
+func (c Runtime) EffectiveStateDir() string {
+	if c.StateDir != "" {
+		return c.StateDir
+	}
+	return c.DataDir
 }
 
 func LoadRuntime(path string) (Runtime, error) {
@@ -55,11 +66,25 @@ func (c *Runtime) Validate() error {
 	if err != nil {
 		return err
 	}
+	for _, path := range []string{c.DataDir, c.BackupDir} {
+		if path == filepath.VolumeName(path)+string(filepath.Separator) {
+			return errors.New("storage repository must not be a filesystem root")
+		}
+	}
 	if filepath.Clean(c.DataDir) == filepath.Clean(c.BackupDir) {
 		return errors.New("backup repository must be separate from primary data")
 	}
 	if within(c.DataDir, c.BackupDir) || within(c.BackupDir, c.DataDir) {
 		return errors.New("storage repositories cannot contain each other")
+	}
+	if c.StateDir != "" {
+		c.StateDir, err = filepath.Abs(c.StateDir)
+		if err != nil {
+			return err
+		}
+		if err = validateSeparateStateDirectory(c.DataDir, c.BackupDir, c.StateDir); err != nil {
+			return err
+		}
 	}
 	if err = rejectSymlink(c.DataDir); err != nil {
 		return err
@@ -87,7 +112,7 @@ func (c *Runtime) Validate() error {
 	if c.CloudflaredService == "" {
 		c.CloudflaredService = "cloudflared"
 	}
-	if c.AttestationDir != "" && (within(c.DataDir, c.AttestationDir) || within(c.BackupDir, c.AttestationDir)) {
+	if c.AttestationDir != "" && (within(c.DataDir, c.AttestationDir) || within(c.BackupDir, c.AttestationDir) || within(c.EffectiveStateDir(), c.AttestationDir)) {
 		return errors.New("storage attestation authority must be outside service-writable storage")
 	}
 	ports := map[string]bool{}
@@ -120,14 +145,15 @@ func (c *Runtime) Validate() error {
 	if c.StaffOrigin != "" && c.GuardianOrigin != "" && strings.EqualFold(c.StaffOrigin, c.GuardianOrigin) {
 		return errors.New("staff and guardian public origins must be distinct")
 	}
-	for _, path := range []string{c.CertificateFile, c.PrivateKeyFile} {
-		abs, e := filepath.Abs(path)
-		if e != nil || !within(filepath.Join(c.DataDir, "tls"), abs) {
-			return errors.New("TLS material must remain inside protected dataDir/tls")
+	for _, path := range []*string{&c.CertificateFile, &c.PrivateKeyFile} {
+		abs, e := filepath.Abs(*path)
+		if e != nil || !within(filepath.Join(c.EffectiveStateDir(), "tls"), abs) {
+			return errors.New("TLS material must remain inside protected state directory/tls")
 		}
 		if e = rejectSymlink(abs); e != nil {
 			return e
 		}
+		*path = abs
 	}
 	for _, listen := range []string{c.RemoteStaffListen, c.RemoteGuardianListen} {
 		if listen == "" {
@@ -146,6 +172,28 @@ func (c *Runtime) Validate() error {
 	rel, err := filepath.Rel(binaryDir, c.DataDir)
 	if err != nil || rel == "." || (!strings.HasPrefix(rel, ".."+string(filepath.Separator)) && rel != "..") {
 		return errors.New("dataDir must be outside executable directory")
+	}
+	return nil
+}
+
+func validateSeparateStateDirectory(dataDir, backupDir, stateDir string) error {
+	if stateDir == filepath.VolumeName(stateDir)+string(filepath.Separator) {
+		return errors.New("stateDir must not be a filesystem root")
+	}
+	for _, dir := range []string{dataDir, backupDir} {
+		if dir != "" && (within(dir, stateDir) || within(stateDir, dir)) {
+			return errors.New("stateDir must be separate from data and backup repositories without containing overlap")
+		}
+	}
+	if err := rejectSymlink(stateDir); err != nil {
+		return err
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if within(filepath.Dir(exe), stateDir) {
+		return errors.New("stateDir must be outside executable directory")
 	}
 	return nil
 }

@@ -22,12 +22,12 @@ func CheckProtectedStorage(c Runtime) error {
 	return err
 }
 func protectedStorageAssessment(c Runtime) (StorageAssessment, error) {
-	if elevatedProcess() {
+	if !c.RequireBitLocker || elevatedProcess() {
 		a, err := probeStorageDirect(c)
 		if err != nil {
 			return a, err
 		}
-		return a, a.Validate()
+		return a, a.Validate(c.RequireBitLocker)
 	}
 	return verifyStorageEvidence(c, time.Now())
 }
@@ -96,6 +96,14 @@ func clinicServiceSID() (string, error) {
 }
 
 func setACL(path string, serviceRights string, inherit bool) error {
+	return applyVolumeACL(path, false, directoryACLsSupported, func() error { return setNativeACL(path, serviceRights, inherit) })
+}
+
+func setRequiredACL(path string, serviceRights string, inherit bool) error {
+	return applyVolumeACL(path, true, directoryACLsSupported, func() error { return setNativeACL(path, serviceRights, inherit) })
+}
+
+func setNativeACL(path string, serviceRights string, inherit bool) error {
 	if err := rejectSymlink(path); err != nil {
 		return err
 	}
@@ -128,6 +136,9 @@ func setACL(path string, serviceRights string, inherit bool) error {
 	return windows.SetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, owner, nil, acl, nil)
 }
 func restrictTree(root string) error {
+	return restrictTreeACL(root, false)
+}
+func restrictTreeACL(root string, required bool) error {
 	return filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -135,8 +146,36 @@ func restrictTree(root string) error {
 		if entry.Type()&os.ModeSymlink != 0 {
 			return fmt.Errorf("reparse path in clinic storage is forbidden")
 		}
+		if required {
+			return setRequiredACL(path, "FA", entry.IsDir())
+		}
 		return setACL(path, "FA", entry.IsDir())
 	})
+}
+
+// PrepareSetupDirectories provisions only the application's Windows-known
+// namespaces. Call before extracting executable payloads or generating secrets.
+func PrepareSetupDirectories(executableDir, configDir, stateDir string) error {
+	if !IsAdministrator() {
+		return fmt.Errorf("production setup requires elevated administrator")
+	}
+	programFiles, err := windows.KnownFolderPath(windows.FOLDERID_ProgramFiles, windows.KF_FLAG_DEFAULT)
+	if err != nil {
+		return err
+	}
+	programData, err := windows.KnownFolderPath(windows.FOLDERID_ProgramData, windows.KF_FLAG_DEFAULT)
+	if err != nil {
+		return err
+	}
+	if err = validateSetupDirectories(executableDir, configDir, stateDir, programFiles, programData); err != nil {
+		return err
+	}
+	for _, path := range []string{filepath.Join(programData, "PraxisRX"), configDir, stateDir, executableDir} {
+		if err = secureRequiredProductionDirectory(path); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 func InstallService(executable, configPath, dataDir, backupDir string) (err error) {
 	if !elevatedProcess() {
@@ -170,6 +209,11 @@ func InstallService(executable, configPath, dataDir, backupDir string) (err erro
 	if err = CheckProtectedStorage(c); err != nil {
 		return err
 	}
+	if c.StateDir != "" {
+		if err = PrepareSetupDirectories(filepath.Dir(executable), configDir, c.StateDir); err != nil {
+			return err
+		}
+	}
 	m, err := mgr.Connect()
 	if err != nil {
 		return err
@@ -181,29 +225,31 @@ func InstallService(executable, configPath, dataDir, backupDir string) (err erro
 			return errors.New("service already exists; use the upgrade workflow")
 		}
 	}
-	if err = setACL(filepath.Dir(executable), "", true); err != nil {
+	if err = setRequiredACL(filepath.Dir(executable), "", true); err != nil {
 		return err
 	}
-	if err = setACL(filepath.Join(programData, "PraxisRX"), "", true); err != nil {
+	if err = setRequiredACL(filepath.Join(programData, "PraxisRX"), "", true); err != nil {
 		return err
 	}
-	if err = setACL(configDir, "", true); err != nil {
+	if err = setRequiredACL(configDir, "", true); err != nil {
 		return err
 	}
-	if err = os.MkdirAll(c.AttestationDir, 0700); err != nil {
-		return err
+	var guard *mgr.Service
+	dependencies := []string{}
+	if c.RequireBitLocker {
+		if err = secureRequiredProductionDirectory(c.AttestationDir); err != nil {
+			return err
+		}
+		if err = InitializeStorageGuard(c); err != nil {
+			return err
+		}
+		guard, err = m.CreateService("PraxisRXStorageGuard", executable, mgr.Config{DisplayName: "PraxisRX Storage Protection Guard", Description: "Read-only optional BitLocker policy verifier; no patient HTTP or data processing", StartType: mgr.StartAutomatic, ServiceStartName: "LocalSystem"}, "storage-guard", "--config", configPath)
+		if err != nil {
+			return err
+		}
+		defer guard.Close()
+		dependencies = append(dependencies, "PraxisRXStorageGuard")
 	}
-	if err = setACL(c.AttestationDir, "", true); err != nil {
-		return err
-	}
-	if err = InitializeStorageGuard(c); err != nil {
-		return err
-	}
-	guard, err := m.CreateService("PraxisRXStorageGuard", executable, mgr.Config{DisplayName: "PraxisRX Storage Protection Guard", Description: "Read-only physical storage and BitLocker verifier; no patient HTTP or data processing", StartType: mgr.StartAutomatic, ServiceStartName: "LocalSystem"}, "storage-guard", "--config", configPath)
-	if err != nil {
-		return err
-	}
-	defer guard.Close()
 	var clinic *mgr.Service
 	complete := false
 	defer func() {
@@ -211,10 +257,12 @@ func InstallService(executable, configPath, dataDir, backupDir string) (err erro
 			if clinic != nil {
 				clinic.Delete()
 			}
-			guard.Delete()
+			if guard != nil {
+				guard.Delete()
+			}
 		}
 	}()
-	clinic, err = m.CreateService("PraxisRX", executable, mgr.Config{DisplayName: "PraxisRX Clinic Service", Description: "PraxisRX pediatric clinic host", StartType: mgr.StartAutomatic, Dependencies: []string{"PraxisRXStorageGuard"}, ServiceStartName: `NT AUTHORITY\LocalService`, SidType: windows.SERVICE_SID_TYPE_UNRESTRICTED}, "--config", configPath)
+	clinic, err = m.CreateService("PraxisRX", executable, mgr.Config{DisplayName: "PraxisRX Clinic Service", Description: "PraxisRX pediatric clinic host", StartType: mgr.StartAutomatic, Dependencies: dependencies, ServiceStartName: `NT AUTHORITY\LocalService`, SidType: windows.SERVICE_SID_TYPE_UNRESTRICTED}, "--config", configPath)
 	if err != nil {
 		return err
 	}
@@ -222,11 +270,14 @@ func InstallService(executable, configPath, dataDir, backupDir string) (err erro
 	// The service has been created and SID token participation configured before
 	// LookupAccountName-backed service ACEs are assigned; it is not started here.
 	for _, dir := range []string{filepath.Dir(executable), filepath.Join(programData, "PraxisRX"), configDir} {
-		if err = setACL(dir, "FRFX", true); err != nil {
+		if err = setRequiredACL(dir, "FRFX", true); err != nil {
 			return err
 		}
 	}
 	for _, service := range []*mgr.Service{clinic, guard} {
+		if service == nil {
+			continue
+		}
 		if err = service.SetRecoveryActions([]mgr.RecoveryAction{{Type: mgr.ServiceRestart, Delay: 5 * time.Second}, {Type: mgr.ServiceRestart, Delay: 15 * time.Second}, {Type: mgr.ServiceRestart, Delay: 30 * time.Second}}, 86400); err != nil {
 			return err
 		}
@@ -242,21 +293,30 @@ func InstallService(executable, configPath, dataDir, backupDir string) (err erro
 			return fmt.Errorf("clinic storage ACL provisioning failed")
 		}
 	}
-	if err = grantEvidenceRead(c.AttestationDir, setACL); err != nil {
+	if c.StateDir != "" {
+		if err = restrictTreeACL(c.StateDir, true); err != nil {
+			return fmt.Errorf("private clinic state ACL provisioning failed")
+		}
+	}
+	if guard != nil {
+		if err = grantEvidenceRead(c.AttestationDir, setRequiredACL); err != nil {
+			return err
+		}
+	}
+	if err = setRequiredACL(configPath, "FR", false); err != nil {
 		return err
 	}
-	if err = setACL(configPath, "FR", false); err != nil {
+	if err = setRequiredACL(executable, "FRFX", false); err != nil {
 		return err
 	}
-	if err = setACL(executable, "FRFX", false); err != nil {
-		return err
-	}
-	assessment, err := probeStorageDirect(c)
-	if err != nil {
-		return err
-	}
-	if err = writeStorageEvidence(c, assessment, time.Now()); err != nil {
-		return err
+	if guard != nil {
+		assessment, err := probeStorageDirect(c)
+		if err != nil {
+			return err
+		}
+		if err = writeStorageEvidence(c, assessment, time.Now()); err != nil {
+			return err
+		}
 	}
 	complete = true
 	return nil
@@ -276,8 +336,19 @@ func ControlService(command string) error {
 	case "start":
 		return s.Start()
 	case "stop":
-		_, err = s.Control(svc.Stop)
-		return err
+		state, err := s.Query()
+		if err != nil {
+			return err
+		}
+		if state.State == svc.Stopped {
+			return nil
+		}
+		if state.State != svc.StopPending {
+			if _, err = s.Control(svc.Stop); err != nil {
+				return err
+			}
+		}
+		return awaitServiceStopped(s)
 	case "uninstall":
 		state, err := s.Query()
 		if err != nil {
@@ -290,6 +361,9 @@ func ControlService(command string) error {
 			return err
 		}
 		guard, err := m.OpenService("PraxisRXStorageGuard")
+		if errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
@@ -299,25 +373,41 @@ func ControlService(command string) error {
 			return err
 		}
 		if state.State != svc.Stopped {
-			if _, err = guard.Control(svc.Stop); err != nil {
-				return err
-			}
-			deadline := time.Now().Add(20 * time.Second)
-			for time.Now().Before(deadline) {
-				state, err = guard.Query()
-				if err != nil {
+			if state.State != svc.StopPending {
+				if _, err = guard.Control(svc.Stop); err != nil {
 					return err
 				}
-				if state.State == svc.Stopped {
-					break
-				}
-				time.Sleep(200 * time.Millisecond)
 			}
-			if state.State != svc.Stopped {
-				return errors.New("storage guard did not stop")
+			if err = awaitServiceStopped(guard); err != nil {
+				return err
 			}
 		}
 		return guard.Delete()
 	}
 	return errors.New("unknown service command")
+}
+
+func awaitServiceStopped(service *mgr.Service) error {
+	tick := time.NewTicker(200 * time.Millisecond)
+	defer tick.Stop()
+	deadline := time.NewTimer(30 * time.Second)
+	defer deadline.Stop()
+	return waitForServiceStopped(func() (svc.State, error) { status, err := service.Query(); return status.State, err }, tick.C, deadline.C)
+}
+
+func waitForServiceStopped(query func() (svc.State, error), ticks, deadline <-chan time.Time) error {
+	for {
+		state, err := query()
+		if err != nil {
+			return err
+		}
+		if state == svc.Stopped {
+			return nil
+		}
+		select {
+		case <-ticks:
+		case <-deadline:
+			return errors.New("Windows service did not stop within 30 seconds")
+		}
+	}
 }

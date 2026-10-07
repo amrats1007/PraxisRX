@@ -209,5 +209,5 @@ func (b *Backup) UploadR2(ctx context.Context, r *R2) (err error) {
 	if err := r.uploadObject(ctx, filepath.Join(b.repository, "snapshots", meta.ID+".enc"), "snapshots/"+meta.ID+".enc"); err != nil {
 		return err
 	}
-	return r.uploadObject(ctx, filepath.Join(b.dataDir, "keys", "recovery.pkg"), "recovery/"+b.v.Fingerprint("recovery envelope v1")+".pkg")
+	return r.uploadObject(ctx, filepath.Join(b.v.StateDir(), "keys", "recovery.pkg"), "recovery/"+b.v.Fingerprint("recovery envelope v1")+".pkg")
 }

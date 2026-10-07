@@ -1,10 +1,12 @@
 {
   "development": false,
+  "requireBitLocker": false,
   "dataDir": "C:\\ProgramData\\PraxisRX\\data",
-  "backupDir": "E:\\PraxisRX\\backups",
+  "stateDir": "C:\\ProgramData\\PraxisRX\\state",
+  "backupDir": "C:\\ProgramData\\PraxisRX\\backups",
   "listen": ":8443",
   "lanOrigin": "https://clinic.example.lan:8443",
-  "certificateFile": "C:\\ProgramData\\PraxisRX\\data\\tls\\server.crt",
-  "privateKeyFile": "C:\\ProgramData\\PraxisRX\\data\\tls\\server.key",
+  "certificateFile": "C:\\ProgramData\\PraxisRX\\state\\tls\\server.crt",
+  "privateKeyFile": "C:\\ProgramData\\PraxisRX\\state\\tls\\server.key",
   "attestationDir": "C:\\ProgramData\\PraxisRX\\config\\protection"
 }

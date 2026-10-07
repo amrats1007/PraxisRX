@@ -63,12 +63,68 @@ func validatePrivateDescriptor(sd *windows.SECURITY_DESCRIPTOR) error {
 	return nil
 }
 
+// applyVolumeACL never treats failed capability queries or failed ACL writes
+// as evidence that a filesystem cannot enforce ACLs.
+func applyVolumeACL(path string, required bool, query func(string) (bool, error), apply func() error) error {
+	supported, err := query(path)
+	if err != nil {
+		return err
+	}
+	if !supported {
+		if required {
+			return fmt.Errorf("private application authority requires filesystem access control")
+		}
+		return nil
+	}
+	return apply()
+}
+
 func secureProductionDirectory(path string) error {
+	return secureDirectory(path, false)
+}
+
+func secureRequiredProductionDirectory(path string) error {
+	// Protect the application namespace before creating a sensitive leaf. A
+	// private leaf underneath a user-writable parent could still be replaced.
+	programData, err := windows.KnownFolderPath(windows.FOLDERID_ProgramData, windows.KF_FLAG_DEFAULT)
+	if err != nil {
+		return err
+	}
+	root := filepath.Join(programData, "PraxisRX")
+	if within(root, path) && filepath.Clean(path) != filepath.Clean(root) {
+		if err = secureDirectory(root, true); err != nil {
+			return err
+		}
+		ancestors := []string{}
+		for p := filepath.Dir(path); within(root, p) && filepath.Clean(p) != filepath.Clean(root); p = filepath.Dir(p) {
+			ancestors = append(ancestors, p)
+		}
+		for i := len(ancestors) - 1; i >= 0; i-- {
+			if err = secureDirectory(ancestors[i], true); err != nil {
+				return err
+			}
+		}
+	}
+	return secureDirectory(path, true)
+}
+
+func secureDirectory(path string, required bool) error {
+	path = filepath.Clean(path)
 	if !filepath.IsAbs(path) || path == filepath.VolumeName(path)+string(filepath.Separator) {
 		return fmt.Errorf("private clinic directory required")
 	}
 	if err := rejectSymlink(path); err != nil {
 		return err
+	}
+	supported, err := directoryACLsSupported(path)
+	if err != nil {
+		return err
+	}
+	if !supported {
+		if required {
+			return fmt.Errorf("private application authority requires filesystem access control")
+		}
+		return os.MkdirAll(path, 0700)
 	}
 	info, err := os.Stat(path)
 	if err == nil {
@@ -81,7 +137,7 @@ func secureProductionDirectory(path string) error {
 		if !IsAdministrator() {
 			return fmt.Errorf("production requires administrator provisioning of private directory ACLs")
 		}
-		if err = setACL(path, "", true); err != nil {
+		if err = setRequiredACL(path, "", true); err != nil {
 			return err
 		}
 		return privateDirectoryACL(path)

@@ -26,7 +26,7 @@ func (a *App) setupLogo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !a.Config.Development {
-		token, err := os.ReadFile(filepath.Join(a.Config.DataDir, "bootstrap.token"))
+		token, err := os.ReadFile(filepath.Join(a.Config.EffectiveStateDir(), "bootstrap.token"))
 		if err != nil || subtle.ConstantTimeCompare([]byte(strings.TrimSpace(string(token))), []byte(r.Header.Get("X-Setup-Token"))) != 1 {
 			core.Fail(w, r, core.E("forbidden", 403))
 			return

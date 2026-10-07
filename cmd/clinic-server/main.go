@@ -56,9 +56,9 @@ func executeArgs(args []string) error {
 		command = args[0]
 		args = args[1:]
 	}
-	allowed := map[string]bool{"serve": true, "version": true, "start": true, "stop": true, "uninstall": true, "install": true, "init": true, "backup": true, "export": true, "restore": true, "tls": true, "tls-renew": true, "tls-restore": true, "storage-guard": true, "recover-staff": true}
+	allowed := map[string]bool{"serve": true, "version": true, "start": true, "stop": true, "uninstall": true, "install": true, "init": true, "backup": true, "export": true, "restore": true, "tls": true, "tls-renew": true, "tls-restore": true, "tls-check": true, "tls-resume": true, "storage-guard": true, "recover-staff": true}
 	if !allowed[command] {
-		return fmt.Errorf("unsupported command; use serve, install, init, backup, export, restore, tls, start, stop, uninstall or version")
+		return fmt.Errorf("unsupported command; use serve, install, init, backup, export, restore, tls, tls-check, tls-resume, start, stop, uninstall or version")
 	}
 	flags := flag.NewFlagSet("clinic-server", flag.ContinueOnError)
 	configFile := flags.String("config", "", "Runtime configuration file (required in production)")
@@ -154,7 +154,7 @@ func executeArgs(args []string) error {
 		if e != nil {
 			return e
 		}
-		return platform.Restore(ctx, *archive, *destination, pkg, secret, cfg.Development)
+		return platform.RestoreWithState(ctx, *archive, *destination, cfg.StateDir, pkg, secret, cfg.Development)
 	}
 	if command == "install" {
 		if err = platform.CheckProtectedStorage(cfg); err != nil {
@@ -170,7 +170,12 @@ func executeArgs(args []string) error {
 		}
 		return platform.InstallService(exe, path, cfg.DataDir, cfg.BackupDir)
 	}
-	if command == "tls" || command == "tls-renew" || command == "tls-restore" {
+	if command == "tls" || command == "tls-renew" || command == "tls-restore" || command == "tls-check" || command == "tls-resume" {
+		if command == "tls-check" || command == "tls-resume" {
+			if _, err = os.Stat(filepath.Join(cfg.DataDir, "clinic.db")); err != nil {
+				return fmt.Errorf("clinic database is missing; TLS validation requires existing clinic state")
+			}
+		}
 		if _, markerErr := os.Stat(filepath.Join(cfg.DataDir, "installation.marker")); markerErr == nil {
 			if _, dbErr := os.Stat(filepath.Join(cfg.DataDir, "clinic.db")); os.IsNotExist(dbErr) {
 				return fmt.Errorf("clinic database is missing from an established installation; restore before TLS maintenance")
@@ -179,8 +184,8 @@ func executeArgs(args []string) error {
 		if err = platform.CheckProtectedStorage(cfg); err != nil {
 			return err
 		}
-		if !cfg.Development && (filepath.Clean(cfg.CertificateFile) != filepath.Join(cfg.DataDir, "tls", "server.crt") || filepath.Clean(cfg.PrivateKeyFile) != filepath.Join(cfg.DataDir, "tls", "server.key")) {
-			return fmt.Errorf("TLS provisioning requires dataDir/tls/server.crt and server.key configured paths")
+		if !cfg.Development && (filepath.Clean(cfg.CertificateFile) != filepath.Join(cfg.EffectiveStateDir(), "tls", "server.crt") || filepath.Clean(cfg.PrivateKeyFile) != filepath.Join(cfg.EffectiveStateDir(), "tls", "server.key")) {
+			return fmt.Errorf("TLS provisioning requires effective state directory/tls/server.crt and server.key configured paths")
 		}
 		extra := []string{}
 		if *sans != "" {
@@ -193,13 +198,28 @@ func executeArgs(args []string) error {
 			return e
 		}
 		defer lock.Close()
-		v, e := platform.OpenVault(cfg.DataDir, cfg.Development, true)
+		v, e := platform.OpenVaultWithState(cfg.DataDir, cfg.StateDir, cfg.Development, command != "tls-check" && command != "tls-resume")
 		if e != nil {
 			return e
 		}
 		origin := cfg.LANOrigin
-		if cfg.Development {
+		if cfg.Development && origin == "" {
 			origin = "https://localhost"
+		}
+		if command == "tls-resume" {
+			return resumeTLS(ctx, cfg, v, origin, extra)
+		}
+		if command == "tls-check" {
+			db, e := sql.Open("sqlite", filepath.Join(cfg.DataDir, "clinic.db")+"?mode=ro")
+			if e != nil {
+				return e
+			}
+			defer db.Close()
+			var caBlob string
+			if e = db.QueryRowContext(ctx, "SELECT value FROM settings WHERE key='tls.caBlobKey'").Scan(&caBlob); e != nil {
+				return fmt.Errorf("restored encrypted clinic CA reference unavailable")
+			}
+			return platform.ValidateTLS(v, origin, caBlob)
 		}
 		db, e := store.Open(ctx, filepath.Join(cfg.DataDir, "clinic.db"))
 		if e != nil {
@@ -337,6 +357,58 @@ func validateServeMode(development, nativeService bool) error {
 	}
 	return nil
 }
+
+func resumeTLS(ctx context.Context, cfg platform.Runtime, v *platform.Vault, origin string, extraSANs []string) error {
+	dbPath := filepath.Join(cfg.DataDir, "clinic.db")
+	readDB, err := sql.Open("sqlite", dbPath+"?mode=ro")
+	if err != nil {
+		return err
+	}
+	defer readDB.Close()
+	var caBlob string
+	err = readDB.QueryRowContext(ctx, "SELECT value FROM settings WHERE key='tls.caBlobKey'").Scan(&caBlob)
+	if err == nil {
+		return platform.ValidateTLS(v, origin, caBlob)
+	}
+	if err != sql.ErrNoRows {
+		return err
+	}
+	if !cfg.Development && !platform.IsAdministrator() {
+		return fmt.Errorf("TLS resume repair requires an OS-elevated administrator")
+	}
+	for _, path := range []string{filepath.Join(cfg.DataDir, "installation.marker"), filepath.Join(v.StateDir(), "keys", "backup.key"), filepath.Join(v.StateDir(), "keys", "recovery.pkg"), filepath.Join(v.StateDir(), "keys", "recovery.tag")} {
+		if _, err = os.Lstat(path); err == nil {
+			return fmt.Errorf("TLS resume repair requires a fresh installation without clinic or recovery authority")
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+	}
+	var staff int
+	if err = readDB.QueryRowContext(ctx, "SELECT COUNT(*) FROM users WHERE portal='staff'").Scan(&staff); err != nil {
+		return err
+	}
+	if staff != 0 {
+		return fmt.Errorf("TLS resume repair requires a fresh installation without staff accounts")
+	}
+	if err = readDB.Close(); err != nil {
+		return err
+	}
+	material, err := platform.ResumeFreshTLS(v, origin, extraSANs)
+	if err != nil {
+		return err
+	}
+	db, err := store.Open(ctx, dbPath)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	_, err = core.New(db).Command(ctx, core.Actor{ID: "system:tls", Portal: "system"}, core.ID(), "tls-resume", "clinic", map[string]any{"caBlobKey": material.CAPrivateBlobKey, "fingerprint": material.Fingerprint}, func(tx *sql.Tx) (any, error) {
+		_, err := tx.ExecContext(ctx, "INSERT INTO settings(key,value,updated_at) VALUES('tls.caBlobKey',?,?)", material.CAPrivateBlobKey, core.Now())
+		return map[string]any{"fingerprint": material.Fingerprint}, err
+	})
+	return err
+}
+
 func readSecret() (string, error) {
 	fmt.Fprintln(os.Stderr, "Supply the clinic-held recovery passphrase through standard input; it is not logged.")
 	b, err := io.ReadAll(io.LimitReader(os.Stdin, 513))

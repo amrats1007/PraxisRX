@@ -1,6 +1,31 @@
-# PraxisRX v1.0 release verification
+# Historical rc.1 verification and current rc.2 checks
 
-Verification date: 2026-10-07, Africa/Cairo. This checkout implements the approved v1 workflows as a release candidate. Clinical production acceptance additionally requires the installation checks below. Development fixtures are explicitly synthetic, loopback-only, and stored under ignored `.local` paths; they are never production seed data.
+Historical rc.1 verification date: 2026-10-07, Africa/Cairo. The evidence and artifact hash below belong to rc.1; current rc.2 replaces the restrictive deployment policy and adds an automatic installer. Read the current rc.2 entry for new checks. Clinical production acceptance additionally requires the installation checks below. Development fixtures are explicitly synthetic, loopback-only, and stored under ignored `.local` paths; they are never production seed data.
+
+## Current rc.2 automatic installation verification
+
+Fresh checks on 2026-10-07, Windows/amd64 development host, Go 1.27.1, `CGO_ENABLED=0`:
+
+- `deployment/build-installers.ps1` completed successfully. It built the embedded frontend (`index-Bm7hWoqo.js`), ran `go test ./... -count=1 -timeout=180s` and `go vet ./...` for both Windows/amd64 and Windows/386, then emitted both bundled installers. The 386 binaries and tests actually executed under Windows compatibility support on this host; this is not evidence of installation on a physical 32-bit Windows 10 computer.
+- Both setup executables ran read-only `--version` and `--plan` successfully. Local/LAN plans verified selected same-drive folders, separated protected state, BitLocker disabled by default and explicit protection opt-in. These commands do not install services or change the host.
+- Independent binary inspection verified x64/x86 PE machine types, GUI subsystem, exact embedded UAC/Windows compatibility manifest, the three-file ZIP whitelist, payload version/architecture, matching server SHA256 and third-party notices. Each installer contains its matching standalone server and requires no target-machine Go, Node or SQL Server installation.
+- Native regression tests cover Home/Pro and Windows 10/11 policy without edition/build expiry, same-device backup, filesystem capability checks without an NTFS-name requirement, optional encryption and guard lifecycle, protected-state separation, old/new recovery and TLS interruption reconciliation. Real Windows file/directory handle tests verify bounded publication retries, no competing-file overwrite and retained prior data. Five consecutive 386 installer-package runs and five consecutive recovery/TLS publication runs passed after the transient-handle fixes.
+- Independent review findings about untrusted setup-journal adoption, interrupted TLS publication and overly broad same-name firewall rules were fixed and covered by regression tests. Native authority checks reject untrusted existing files before privileged adoption/publication.
+- Deployment security regressions passed; seven PowerShell deployment scripts parsed successfully. `git diff --check` found no whitespace errors.
+- Current rc.2 browser verification: eight journeys passed in each of Chromium, Firefox and Windows WebKit, **24 successful journeys total** against the standalone embedded server and separate data/state directories. Firefox reported 1.3 minutes and WebKit 1.2 minutes. A first aggregate attempt exceeded the unchanged per-IP authentication limit while sharing one loopback backend; Firefox and WebKit were rerun with fresh isolated synthetic backends. No limiter or security setting was weakened. This evidence is separate engine runs, not a successful consolidated 24-test run.
+
+Final local release artifacts:
+
+| Artifact | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 24,568,320 | `5542F441D2822967AED158034C14128E3A6617F8B7BA15E375252B51353E1676` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 23,672,320 | `94215552D83F0277053EC2E07A824EDF21491030A4905E1C14F55DFEC480A9E5` |
+
+Embedded `PraxisRX 1.0.0-rc.2` server SHA256: amd64 `823784C3019875E6285AC3B51BE352AF272588DBF58CA928518A72B708800819`; 386 `0766708E38192B6C5FB9F32F004E1CF0D89A7F849D776816EEDB66F413D2870E`. Matching `.sha256`, architecture `release.json` files and `installers.json` are delivered alongside the artifacts. Generated binaries/logs/synthetic stores stay ignored in Git.
+
+Administrator-only installation tests skip when elevation is unavailable. No real service installation, certificate-store trust, firewall mutation, interactive UAC approval, physical Windows 10 installation, real FAT/exFAT volume, cold boot, replacement physical host or printer acceptance was performed. Those checks remain on the [installation acceptance worksheet](INSTALLATION-ACCEPTANCE.md). Ordinary and dedicated computer deployment, same-disk backups, non-NTFS selected data/backup storage and optional BitLocker are the current supported application policy; physical acceptance is still required before patient use.
+
+The remaining implementation, browser, performance and document measurements describe the historical rc.1 artifact; the acceptance checklist at the end follows the current flexible requirements. The previous benchmark and document render checks were not rerun as part of this installation change.
 
 ## Native implementation and contracts
 
@@ -50,7 +75,7 @@ The final `PraxisRX 1.0.0-rc.1` binary is 31,372,288 bytes and embeds `index-Bm7
 The software fails closed when required production configuration/protection is missing. Building this repository does not supply clinic branding, treatment references or infrastructure credentials. Before real patient use, the authorized installer must verify:
 
 1. Actual bilingual clinic/physician identity and logo, fees, schedules/types/priorities/durations, policy versions, receiving channels, urgent-contact guidance and recovery custody.
-2. Supported clean Windows 11 Pro host; two physically distinct NTFS/BitLocker devices; SYSTEM storage guard and restricted dedicated service SID behavior; startup before sign-in and restart after failure/power loss.
+2. The chosen Windows 10/11 computer and matching x86/x64 setup, selected writable data/backup directories (same disk allowed; NTFS and BitLocker optional), restricted dedicated service SID behavior, startup before sign-in and restart after failure/power loss. Check the SYSTEM storage guard only when required BitLocker protection is explicitly enabled.
 3. Trusted LAN hostname/HTTPS on supported devices, native PWA installation, real wired-client responsiveness, WAN/tunnel loss and reconnection.
 4. Initial encrypted snapshot, retention, disk-full/interruption drills, portable recovery on a replacement physical host, and upgrade/rollback with preserved data paths and keys.
 5. Separate actual Cloudflare staff/guardian public origins and native tunnel service when enabled; real R2 credentials/restore when optionally enabled. R2 remains Disabled by default. Running SCM status alone does not prove tunnel connectivity.

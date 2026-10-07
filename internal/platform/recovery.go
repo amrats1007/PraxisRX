@@ -97,8 +97,8 @@ func (b *Backup) InitializeRecovery(passphrase string) ([]byte, error) {
 	if b.ready.Load() {
 		return nil, fmt.Errorf("recovery already initialized; use the retained offline package")
 	}
-	keyPath := filepath.Join(b.dataDir, "keys", "backup.key")
-	pkgPath := filepath.Join(b.dataDir, "keys", "recovery.pkg")
+	keyPath := filepath.Join(b.v.StateDir(), "keys", "backup.key")
+	pkgPath := filepath.Join(b.v.StateDir(), "keys", "recovery.pkg")
 	if _, err := os.Stat(keyPath); !os.IsNotExist(err) {
 		return nil, fmt.Errorf("backup key exists without validated recovery state")
 	}
@@ -124,7 +124,7 @@ func (b *Backup) InitializeRecovery(passphrase string) ([]byte, error) {
 		os.Remove(keyPath)
 		return nil, err
 	}
-	if err = exclusiveFile(filepath.Join(b.dataDir, "keys", "recovery.tag"), recoveryTag(key, pkg)); err != nil {
+	if err = exclusiveFile(filepath.Join(b.v.StateDir(), "keys", "recovery.tag"), recoveryTag(key, pkg)); err != nil {
 		os.Remove(pkgPath)
 		os.Remove(keyPath)
 		return nil, err

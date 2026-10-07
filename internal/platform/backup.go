@@ -69,6 +69,9 @@ func NewBackup(e *core.Engine, v *Vault, dataDir, repository string) (*Backup, e
 	if data != v.dir || within(data, repo) || within(repo, data) {
 		return nil, fmt.Errorf("backup repository must be separate from data directory")
 	}
+	if v.StateDir() != data && (within(v.StateDir(), repo) || within(repo, v.StateDir())) {
+		return nil, fmt.Errorf("backup repository must be separate from state directory")
+	}
 	if err = rejectSymlink(repo); err != nil {
 		return nil, err
 	}
@@ -102,23 +105,23 @@ func NewBackup(e *core.Engine, v *Vault, dataDir, repository string) (*Backup, e
 		}
 	}
 	b := &Backup{e: e, v: v, dataDir: data, repository: repo}
-	if err = rejectSymlink(filepath.Join(data, "keys", "backup.key")); err != nil {
+	if err = rejectSymlink(filepath.Join(v.StateDir(), "keys", "backup.key")); err != nil {
 		return nil, err
 	}
-	if err = rejectSymlink(filepath.Join(data, "keys", "recovery.pkg")); err != nil {
+	if err = rejectSymlink(filepath.Join(v.StateDir(), "keys", "recovery.pkg")); err != nil {
 		return nil, err
 	}
-	wrapped, err := os.ReadFile(filepath.Join(data, "keys", "backup.key"))
+	wrapped, err := os.ReadFile(filepath.Join(v.StateDir(), "keys", "backup.key"))
 	if err == nil {
 		b.key, err = unwrapKey(wrapped, v.development)
 		if err != nil || len(b.key) != 32 {
 			return nil, fmt.Errorf("backup key unavailable")
 		}
-		pkg, e := os.ReadFile(filepath.Join(data, "keys", "recovery.pkg"))
+		pkg, e := os.ReadFile(filepath.Join(v.StateDir(), "keys", "recovery.pkg"))
 		if e != nil || len(pkg) == 0 {
 			return nil, fmt.Errorf("portable recovery package missing")
 		}
-		if e = verifyRecoveryTag(data, b.key, pkg); e != nil {
+		if e = verifyRecoveryTag(v.StateDir(), b.key, pkg); e != nil {
 			return nil, e
 		}
 		b.ready.Store(true)
@@ -606,7 +609,7 @@ func (b *Backup) Export(ctx context.Context, w io.Writer) error {
 	if err = copyPart("snapshot-"+id+".enc", filepath.Join(b.repository, "snapshots", id+".enc")); err != nil {
 		return err
 	}
-	if err = copyPart("recovery.pkg", filepath.Join(b.dataDir, "keys", "recovery.pkg")); err != nil {
+	if err = copyPart("recovery.pkg", filepath.Join(b.v.StateDir(), "keys", "recovery.pkg")); err != nil {
 		return err
 	}
 	hashes := map[string]bool{}

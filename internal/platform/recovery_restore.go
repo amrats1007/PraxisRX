@@ -17,6 +17,14 @@ import (
 // Development must be explicitly requested; production always uses Windows machine DPAPI.
 func Restore(ctx context.Context, archivePath, destination string, pkg []byte, passphrase string, development ...bool) (err error) {
 	dev := len(development) > 0 && development[0]
+	return RestoreWithState(ctx, archivePath, destination, "", pkg, passphrase, dev)
+}
+
+// RestoreWithState restores clinical data and blobs into destination and
+// machine-wrapped keys into a separate fresh protected state directory.
+// An omitted stateDir retains the portable archive's legacy restore layout.
+func RestoreWithState(ctx context.Context, archivePath, destination, stateDir string, pkg []byte, passphrase string, development bool) (err error) {
+	dev := development
 	if !dev && !IsAdministrator() {
 		return fmt.Errorf("production restore requires an OS-elevated administrator before plaintext staging")
 	}
@@ -29,6 +37,22 @@ func Restore(ctx context.Context, archivePath, destination string, pkg []byte, p
 	}
 	if err = emptyDestination(dest); err != nil {
 		return err
+	}
+	state := dest
+	if stateDir != "" {
+		state, err = filepath.Abs(stateDir)
+		if err != nil {
+			return err
+		}
+		if state == filepath.VolumeName(state)+string(filepath.Separator) {
+			return fmt.Errorf("unsafe restore state directory")
+		}
+		if err = validateSeparateStateDirectory(dest, "", state); err != nil {
+			return err
+		}
+		if err = emptyDestination(state); err != nil {
+			return err
+		}
 	}
 	key, err := unlockRecovery(pkg, passphrase)
 	if err != nil {
@@ -85,6 +109,8 @@ func Restore(ctx context.Context, archivePath, destination string, pkg []byte, p
 	}
 	if dev {
 		err = os.Mkdir(stage, 0700)
+	} else if stateDir == "" {
+		err = secureRequiredProductionDirectory(stage)
 	} else {
 		err = secureProductionDirectory(stage)
 	}
@@ -92,10 +118,14 @@ func Restore(ctx context.Context, archivePath, destination string, pkg []byte, p
 		return err
 	}
 	done := false
+	stateStage := stage
 	defer func() {
 		if !done { // Delete only the verified, newly created staging directory.
 			if within(filepath.Dir(dest), stage) && strings.HasPrefix(filepath.Base(stage), ".praxisrx-restore-") && rejectSymlink(stage) == nil {
 				os.RemoveAll(stage)
+			}
+			if stateStage != stage && within(filepath.Dir(state), stateStage) && strings.HasPrefix(filepath.Base(stateStage), ".praxisrx-restore-") && rejectSymlink(stateStage) == nil {
+				os.RemoveAll(stateStage)
 			}
 		}
 	}()
@@ -185,7 +215,26 @@ func Restore(ctx context.Context, archivePath, destination string, pkg []byte, p
 	if err = os.Remove(snapshotZip); err != nil {
 		return err
 	}
-	for _, sub := range []string{"keys", "blobs"} {
+	if stateDir != "" {
+		stateStage = filepath.Join(filepath.Dir(state), ".praxisrx-restore-state-"+u.String())
+		if !within(filepath.Dir(state), stateStage) || stateStage == state || rejectSymlink(stateStage) != nil {
+			return fmt.Errorf("unsafe restore state staging")
+		}
+		if dev {
+			if err = os.MkdirAll(filepath.Dir(stateStage), 0700); err == nil {
+				err = os.Mkdir(stateStage, 0700)
+			}
+		} else {
+			err = secureRequiredProductionDirectory(stateStage)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if err = os.Mkdir(filepath.Join(stateStage, "keys"), 0700); err != nil {
+		return err
+	}
+	for _, sub := range []string{"blobs"} {
 		if err = os.Mkdir(filepath.Join(stage, sub), 0700); err != nil {
 			return err
 		}
@@ -222,7 +271,7 @@ func Restore(ctx context.Context, archivePath, destination string, pkg []byte, p
 		if actual, e := fileHash(target); e != nil || actual != hash {
 			return ErrIntegrity
 		}
-		v := &Vault{dir: stage, key: manifest.RuntimeKey, development: dev}
+		v := &Vault{dir: stage, stateDir: stateStage, key: manifest.RuntimeKey, development: dev}
 		if _, e = v.Get(blob); e != nil {
 			return e
 		}
@@ -245,30 +294,82 @@ func Restore(ctx context.Context, archivePath, destination string, pkg []byte, p
 		if e != nil {
 			return e
 		}
-		if e = exclusiveFile(filepath.Join(stage, "keys", entry.name), wrapped); e != nil {
+		if e = exclusiveFile(filepath.Join(stateStage, "keys", entry.name), wrapped); e != nil {
 			return e
 		}
 	}
-	if err = exclusiveFile(filepath.Join(stage, "keys", "recovery.pkg"), pkg); err != nil {
+	if err = exclusiveFile(filepath.Join(stateStage, "keys", "recovery.pkg"), pkg); err != nil {
 		return err
 	}
-	if err = exclusiveFile(filepath.Join(stage, "keys", "recovery.tag"), recoveryTag(key, pkg)); err != nil {
+	if err = exclusiveFile(filepath.Join(stateStage, "keys", "recovery.tag"), recoveryTag(key, pkg)); err != nil {
 		return err
 	}
-	if err = emptyDestination(dest); err != nil {
-		return err
+	directories := []restoredDirectory{{stage: stage, destination: dest}}
+	if stateDir != "" {
+		directories = append(directories, restoredDirectory{stage: stateStage, destination: state})
 	}
-	if _, e = os.Stat(dest); e == nil {
-		if err = os.Remove(dest); err != nil {
-			return err
-		}
-	} else if !os.IsNotExist(e) {
-		return e
-	}
-	if err = os.Rename(stage, dest); err != nil {
+	if err = publishRestoredDirectories(directories); err != nil {
 		return err
 	}
 	done = true
+	return nil
+}
+
+type restoredDirectory struct {
+	stage, destination string
+}
+
+// Preserve existing empty directories, including their ACLs, until every
+// restored directory has been published. A failed publication rolls back
+// earlier renames rather than removing the caller's original destination.
+func publishRestoredDirectories(directories []restoredDirectory) (err error) {
+	previous := make([]string, len(directories))
+	published := make([]bool, len(directories))
+	defer func() {
+		if err != nil {
+			for i := len(directories) - 1; i >= 0; i-- {
+				d := directories[i]
+				if published[i] {
+					if e := publishDirectoryExclusive(d.destination, d.stage); e != nil {
+						err = fmt.Errorf("restore publication failed and rollback could not move restored directory: %w", err)
+						continue
+					}
+				}
+				if previous[i] != "" {
+					if e := publishDirectoryExclusive(previous[i], d.destination); e != nil {
+						err = fmt.Errorf("restore publication failed and original empty directory remains at %s: %w", previous[i], err)
+					}
+				}
+			}
+			return
+		}
+		for _, path := range previous {
+			if path != "" {
+				os.Remove(path) // The original directory was verified empty and only renamed.
+			}
+		}
+	}()
+	for i, d := range directories {
+		if err = emptyDestination(d.destination); err != nil {
+			return err
+		}
+		if _, e := os.Stat(d.destination); e == nil {
+			old := d.stage + ".previous"
+			if _, e = os.Lstat(old); !os.IsNotExist(e) {
+				return fmt.Errorf("restore rollback path already exists")
+			}
+			if err = publishDirectoryExclusive(d.destination, old); err != nil {
+				return err
+			}
+			previous[i] = old
+		} else if !os.IsNotExist(e) {
+			return e
+		}
+		if err = publishDirectoryExclusive(d.stage, d.destination); err != nil {
+			return err
+		}
+		published[i] = true
+	}
 	return nil
 }
 func emptyDestination(dest string) error {

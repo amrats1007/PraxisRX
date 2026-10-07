@@ -1,64 +1,66 @@
 package platform
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 )
 
-func TestStorageAssessmentRejectsSamePhysicalDiskAndUnsupportedWindows(t *testing.T) {
-	a := StorageAssessment{Edition: "Professional", Build: 26200, DataFileSystem: "NTFS", BackupFileSystem: "NTFS", DataProtected: true, BackupProtected: true, DataDisk: DiskIdentity{Number: 0, Serial: "disk-a", BusType: 17}, BackupDisk: DiskIdentity{Number: 0, Serial: "disk-a", BusType: 17}}
-	if a.Validate() == nil {
-		t.Fatal("same physical device accepted")
-	}
-	a.BackupDisk = DiskIdentity{Number: 1, Serial: "disk-b", BusType: 7}
-	if err := a.Validate(); err != nil {
-		t.Fatal(err)
-	}
-	a.Edition = "Core"
-	if a.Validate() == nil {
-		t.Fatal("Home accepted")
-	}
-	a.Edition = "Professional"
-	a.Build = 22631
-	if a.Validate() == nil {
-		t.Fatal("unsupported Windows 11 release accepted")
-	}
-	a.Build = 26200
-	a.BackupDisk.Serial = "disk-a"
-	if a.Validate() == nil {
-		t.Fatal("same hardware via namespace accepted")
+func TestStorageAssessmentAcceptsWindows10And11EditionsWithoutReleaseOrStorageAllowlist(t *testing.T) {
+	for _, edition := range []string{"Core", "CoreN", "Professional", "ProfessionalN", "Enterprise", "Education", "IoTEnterprise", "ServerStandard", "FutureEdition", ""} {
+		for _, build := range []uint32{10240, 14393, 19045, 22000, 22631, 26100, 26200, 99999} {
+			for _, fs := range []string{"NTFS", "ReFS", "exFAT", "FAT32", "FAT", "FutureLocalFS"} {
+				a := StorageAssessment{Edition: edition, Build: build, DataFileSystem: fs, BackupFileSystem: fs, DataDisk: DiskIdentity{0, "", 0}, BackupDisk: DiskIdentity{0, "", 0}}
+				if err := json.Unmarshal([]byte(`{"WindowsMajor":10}`), &a); err != nil {
+					t.Fatal(err)
+				}
+				if err := a.Validate(); err != nil {
+					t.Fatalf("edition=%q build=%d filesystem=%s: %v", edition, build, fs, err)
+				}
+			}
+		}
 	}
 }
 
-func TestOfflineWindowsSupportPolicyExpiresOnPublishedLifecycleBoundary(t *testing.T) {
-	a := StorageAssessment{Edition: "Professional", Build: 26100, DataFileSystem: "NTFS", BackupFileSystem: "NTFS", DataProtected: true, BackupProtected: true, DataDisk: DiskIdentity{0, "a", 17}, BackupDisk: DiskIdentity{1, "b", 17}}
-	if a.validateAt(time.Date(2026, 10, 13, 23, 59, 59, 0, time.UTC)) != nil {
-		t.Fatal("last support day rejected")
-	}
-	if a.validateAt(time.Date(2026, 10, 14, 0, 0, 0, 0, time.UTC)) == nil {
-		t.Fatal("expired release accepted")
-	}
-	a.Build = 99999
-	if a.validateAt(time.Date(2026, 10, 6, 0, 0, 0, 0, time.UTC)) == nil {
-		t.Fatal("unknown release silently accepted")
-	}
-}
-
-func TestStorageAssessmentRequiresNativeNTFSForWALAndBackupACLs(t *testing.T) {
-	a := StorageAssessment{Edition: "Professional", Build: 26200, DataProtected: true, BackupProtected: true, DataDisk: DiskIdentity{Number: 0, Serial: "a", BusType: 17}, BackupDisk: DiskIdentity{Number: 1, Serial: "b", BusType: 7}}
+func TestStorageAssessmentStillRequiresWindows10AndFilesystemEvidence(t *testing.T) {
+	a := StorageAssessment{Edition: "Professional", Build: 26200, DataFileSystem: "NTFS", BackupFileSystem: "NTFS", DataProtected: true, BackupProtected: true, DataDisk: DiskIdentity{0, "a", 17}, BackupDisk: DiskIdentity{1, "b", 17}}
+	json.Unmarshal([]byte(`{"WindowsMajor":6}`), &a)
 	if a.Validate() == nil {
-		t.Fatal("missing filesystem evidence accepted")
+		t.Fatal("pre-Windows 10 host accepted")
+	}
+	json.Unmarshal([]byte(`{"WindowsMajor":10}`), &a)
+	a.DataFileSystem = ""
+	if a.Validate() == nil {
+		t.Fatal("missing data filesystem evidence accepted")
 	}
 	a.DataFileSystem = "NTFS"
-	a.BackupFileSystem = "exFAT"
+	a.BackupFileSystem = ""
 	if a.Validate() == nil {
-		t.Fatal("backup without NTFS ACLs accepted")
+		t.Fatal("missing backup filesystem evidence accepted")
 	}
-	a.BackupFileSystem = "NTFS"
-	if err := a.Validate(); err != nil {
+}
+
+func TestBitLockerPolicyIsExplicitAndFailsClosedOnlyWhenRequired(t *testing.T) {
+	a := StorageAssessment{WindowsMajor: 10, Edition: "Core", Build: 19045, DataFileSystem: "exFAT", BackupFileSystem: "FAT32"}
+	if err := a.Validate(false); err != nil {
 		t.Fatal(err)
+	}
+	if a.Validate(true) == nil {
+		t.Fatal("strict encryption policy accepted unknown protection")
+	}
+	a.DataProtectionKnown, a.BackupProtectionKnown = true, true
+	a.DataProtected = true
+	if a.Validate(true) == nil {
+		t.Fatal("strict encryption policy accepted an unprotected backup volume")
+	}
+	a.BackupProtected = true
+	if err := a.Validate(true); err != nil {
+		t.Fatal(err)
+	}
+	a.BackupReadOnly = true
+	if a.Validate(false) == nil {
+		t.Fatal("read-only backup volume accepted")
 	}
 }
 func TestProductionRuntimeRejectsSharedRemoteOriginAndTLSOutsideData(t *testing.T) {

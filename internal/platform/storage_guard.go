@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -26,7 +27,7 @@ type storageEvidence struct {
 }
 
 func storageBinding(c Runtime) string {
-	h := sha256.Sum256([]byte(filepath.Clean(c.DataDir) + "\x00" + filepath.Clean(c.BackupDir)))
+	h := sha256.Sum256([]byte(fmt.Sprintf("%s\x00%s\x00%s\x00%t", filepath.Clean(c.DataDir), filepath.Clean(c.BackupDir), filepath.Clean(c.EffectiveStateDir()), c.RequireBitLocker)))
 	return hex.EncodeToString(h[:])
 }
 func InitializeStorageGuard(c Runtime) error {
@@ -158,7 +159,7 @@ func verifyStorageEvidence(c Runtime, now time.Time) (StorageAssessment, error) 
 	if !ecdsa.VerifyASN1(key, digest[:], signature) {
 		return e.Assessment, fmt.Errorf("storage guard signature invalid")
 	}
-	return e.Assessment, e.Assessment.Validate()
+	return e.Assessment, e.Assessment.Validate(c.RequireBitLocker)
 }
 func StorageHealth(c Runtime) map[string]any {
 	if c.Development {
@@ -168,7 +169,39 @@ func StorageHealth(c Runtime) map[string]any {
 	if err != nil {
 		return map[string]any{"verified": false, "code": "storage_protection_unverified"}
 	}
-	return map[string]any{"verified": true, "windows11Pro": true, "bitlockerProtected": true, "physicalDevicesDistinct": true, "windowsBuild": a.Build, "dataFileSystem": a.DataFileSystem, "backupFileSystem": a.BackupFileSystem}
+	var bitlocker, independent any
+	if a.DataProtectionKnown && a.BackupProtectionKnown {
+		bitlocker = a.DataProtected && a.BackupProtected
+	}
+	if a.DataDiskKnown && a.BackupDiskKnown {
+		if a.DataDisk.Number == a.BackupDisk.Number {
+			independent = false
+		} else if physicalBus(a.DataDisk.BusType) && physicalBus(a.BackupDisk.BusType) && a.DataDisk.Serial != "" && a.BackupDisk.Serial != "" {
+			independent = !strings.EqualFold(strings.TrimSpace(a.DataDisk.Serial), strings.TrimSpace(a.BackupDisk.Serial))
+		}
+	}
+	warnings := []string{}
+	if bitlocker != true {
+		warnings = append(warnings, "disk_encryption_not_verified")
+	}
+	if !a.DataACLs {
+		warnings = append(warnings, "local_database_access_not_isolated_by_filesystem")
+	}
+	if !a.BackupACLs {
+		warnings = append(warnings, "backup_repository_access_not_isolated_by_filesystem")
+	}
+	if independent == false || strings.EqualFold(filepath.VolumeName(c.DataDir), filepath.VolumeName(c.BackupDir)) {
+		warnings = append(warnings, "backup_may_share_primary_device")
+	}
+	return map[string]any{"verified": true, "code": "storage_compatible", "windowsEdition": a.Edition, "windowsMajor": a.WindowsMajor, "windowsMinor": a.WindowsMinor, "windowsBuild": a.Build, "requireBitLocker": c.RequireBitLocker, "bitlockerProtected": bitlocker, "physicalDevicesDistinct": independent, "dataFileSystem": a.DataFileSystem, "backupFileSystem": a.BackupFileSystem, "dataFileSystemACLs": a.DataACLs, "backupFileSystemACLs": a.BackupACLs, "databaseApplicationEncrypted": false, "privateStateSeparate": !strings.EqualFold(filepath.Clean(c.EffectiveStateDir()), filepath.Clean(c.DataDir)), "warnings": warnings}
+}
+
+func physicalBus(bus uint32) bool {
+	switch bus {
+	case 1, 2, 3, 6, 7, 10, 11, 12, 13, 17, 18:
+		return true
+	}
+	return false
 }
 func StorageGuardLoop(ctx context.Context, c Runtime) error {
 	tick := time.NewTicker(15 * time.Second)

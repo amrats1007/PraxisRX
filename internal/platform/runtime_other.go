@@ -11,7 +11,7 @@ func CheckProtectedStorage(c Runtime) error {
 	if c.Development {
 		return nil
 	}
-	return errors.New("production requires Windows with verified BitLocker")
+	return errors.New("production requires Windows 10 or later")
 }
 func IsWindowsService() (bool, error) { return false, nil }
 func IsAdministrator() bool           { return false }
@@ -27,4 +27,7 @@ func InstallService(string, string, string, string) error {
 func ControlService(string) error { return errors.New("Windows service is unavailable") }
 func RunNamedService(string, func(context.Context) error) error {
 	return errors.New("Windows service is unavailable")
+}
+func PrepareSetupDirectories(string, string, string) error {
+	return errors.New("production setup requires Windows")
 }

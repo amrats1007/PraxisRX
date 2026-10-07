@@ -60,3 +60,19 @@ func grantEvidenceRead(dir string, apply func(string, string, bool) error) error
 	}
 	return apply(dir, "FRFX", true)
 }
+
+func validateSetupDirectories(executableDir, configDir, stateDir, programFiles, programData string) error {
+	for _, entry := range []struct{ path, expected string }{
+		{executableDir, filepath.Join(programFiles, "PraxisRX")},
+		{configDir, filepath.Join(programData, "PraxisRX", "config")},
+		{stateDir, filepath.Join(programData, "PraxisRX", "state")},
+	} {
+		if !filepath.IsAbs(entry.path) || !strings.EqualFold(filepath.Clean(entry.path), filepath.Clean(entry.expected)) {
+			return fmt.Errorf("setup requires the dedicated Windows Program Files and ProgramData PraxisRX directories")
+		}
+		if err := rejectSymlink(entry.path); err != nil {
+			return err
+		}
+	}
+	return nil
+}

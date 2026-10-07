@@ -22,11 +22,18 @@ var ErrIntegrity = errors.New("encrypted content integrity check failed")
 
 type Vault struct {
 	dir         string
+	stateDir    string
 	key         []byte
 	development bool
 }
 
 func OpenVault(dataDir string, development, create bool) (*Vault, error) {
+	return OpenVaultWithState(dataDir, "", development, create)
+}
+
+// OpenVaultWithState keeps machine-wrapped keys in protected state while blobs
+// remain in the selected data directory. An omitted stateDir uses the legacy layout.
+func OpenVaultWithState(dataDir, stateDir string, development, create bool) (*Vault, error) {
 	dir, err := filepath.Abs(dataDir)
 	if err != nil {
 		return nil, err
@@ -34,17 +41,39 @@ func OpenVault(dataDir string, development, create bool) (*Vault, error) {
 	if err = rejectSymlink(dir); err != nil {
 		return nil, err
 	}
-	keyPath := filepath.Join(dir, "keys", "runtime.key")
+	state := dir
+	if stateDir != "" {
+		state, err = filepath.Abs(stateDir)
+		if err != nil {
+			return nil, err
+		}
+		if err = validateSeparateStateDirectory(dir, "", state); err != nil {
+			return nil, err
+		}
+	}
+	secure := func() error {
+		if development {
+			return nil
+		}
+		if err := secureProductionDirectory(dir); err != nil {
+			return err
+		}
+		if stateDir != "" {
+			return secureRequiredProductionDirectory(state)
+		}
+		// Legacy layouts still store machine-wrapped authority here and require
+		// private ACLs even when selected clinical data storage supports no ACLs.
+		return secureRequiredProductionDirectory(dir)
+	}
+	keyPath := filepath.Join(state, "keys", "runtime.key")
 	if err = rejectSymlink(keyPath); err != nil {
 		return nil, err
 	}
 	wrapped, err := os.ReadFile(keyPath)
 	var key []byte
 	if err == nil {
-		if !development {
-			if err = secureProductionDirectory(dir); err != nil {
-				return nil, err
-			}
+		if err = secure(); err != nil {
+			return nil, err
 		}
 		key, err = unwrapKey(wrapped, development)
 		if err != nil {
@@ -63,13 +92,27 @@ func OpenVault(dataDir string, development, create bool) (*Vault, error) {
 				return nil, fmt.Errorf("existing data without runtime key; restore recovery package")
 			}
 		}
-		if entries, e := os.ReadDir(filepath.Join(dir, "keys")); e == nil && len(entries) > 0 {
-			return nil, fmt.Errorf("existing keys without runtime key")
-		}
-		if !development {
-			if err = secureProductionDirectory(dir); err != nil {
-				return nil, err
+		if stateDir != "" {
+			entries, e = os.ReadDir(state)
+			if e != nil && !os.IsNotExist(e) {
+				return nil, e
 			}
+			for _, entry := range entries {
+				if entry.Name() != "keys" {
+					return nil, fmt.Errorf("existing state without runtime key; restore recovery package")
+				}
+			}
+			if entries, e := os.ReadDir(filepath.Join(dir, "keys")); e == nil && len(entries) > 0 {
+				return nil, fmt.Errorf("existing data keys require explicit recovery to separate state")
+			}
+		}
+		if entries, e := os.ReadDir(filepath.Join(state, "keys")); e == nil && len(entries) > 0 {
+			return nil, fmt.Errorf("existing keys without runtime key")
+		} else if e != nil && !os.IsNotExist(e) {
+			return nil, e
+		}
+		if err = secure(); err != nil {
+			return nil, err
 		}
 		key = make([]byte, 32)
 		if _, err = rand.Read(key); err != nil {
@@ -94,7 +137,14 @@ func OpenVault(dataDir string, development, create bool) (*Vault, error) {
 	if err = os.MkdirAll(filepath.Join(dir, "blobs"), 0700); err != nil {
 		return nil, err
 	}
-	return &Vault{dir: dir, key: key, development: development}, nil
+	return &Vault{dir: dir, stateDir: state, key: key, development: development}, nil
+}
+
+func (v *Vault) StateDir() string {
+	if v.stateDir != "" {
+		return v.stateDir
+	}
+	return v.dir
 }
 func (v *Vault) Fingerprint(secret string) string {
 	h := hmac.New(sha256.New, v.key)
