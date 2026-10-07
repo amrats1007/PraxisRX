@@ -8,6 +8,8 @@ Follow [deployment instructions](docs/deployment.md) for production prerequisite
 
 See the [implementation ledger](docs/IMPLEMENTATION.md) and [verification evidence](docs/VERIFICATION.md) for release coverage and measured performance. Production hardware/cold-boot, external tunnel/cloud, second-machine restore and physical A5 print acceptance remain operator release gates; see the deployment document for the complete list. No host installation, disk encryption, certificate trust or external provisioning is performed by building the repository.
 
+For installation on the clinic host, use the [acceptance worksheet](docs/INSTALLATION-ACCEPTANCE.md) to record prerequisites, actual configuration, recovery drills and physical-device evidence. A [LAN-only runtime example](deployment/runtime.lan.example.json) keeps external listeners absent until provisioned.
+
 تم تطوير نظام براكسيس أر إكس بواسطة مسك التقنية، وهي المالكة لحقوقه. جميع حقوق النظام محفوظة.
 
 PraxisRX is developed and owned by MiskTech. All rights to the system are reserved.

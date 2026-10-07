@@ -1,0 +1,10 @@
+{
+  "development": false,
+  "dataDir": "C:\\ProgramData\\PraxisRX\\data",
+  "backupDir": "E:\\PraxisRX\\backups",
+  "listen": ":8443",
+  "lanOrigin": "https://clinic.example.lan:8443",
+  "certificateFile": "C:\\ProgramData\\PraxisRX\\data\\tls\\server.crt",
+  "privateKeyFile": "C:\\ProgramData\\PraxisRX\\data\\tls\\server.key",
+  "attestationDir": "C:\\ProgramData\\PraxisRX\\config\\protection"
+}
