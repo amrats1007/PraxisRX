@@ -922,11 +922,14 @@ func readSetupPermissionRepairBytes(ctx context.Context, file *os.File, maxBytes
 }
 
 func currentSetupPermissionRepairAdministrator() (string, [56]byte, error) {
+	return setupPermissionRepairAdministratorToken(windows.GetCurrentThreadEffectiveToken())
+}
+
+func setupPermissionRepairAdministratorToken(token windows.Token) (string, [56]byte, error) {
 	var statistics [56]byte
-	token := windows.GetCurrentThreadEffectiveToken()
 	user, err := token.GetTokenUser()
 	if err != nil {
-		return "", statistics, err
+		return "", statistics, fmt.Errorf("permission repair administrator token user query: %w", err)
 	}
 	sid := user.User.Sid.String()
 	if !token.IsElevated() || sid == "S-1-5-18" || sid == "S-1-5-19" || sid == "S-1-5-32-544" {
@@ -934,11 +937,11 @@ func currentSetupPermissionRepairAdministrator() (string, [56]byte, error) {
 	}
 	admin, err := windows.CreateWellKnownSid(windows.WinBuiltinAdministratorsSid)
 	if err != nil {
-		return "", statistics, err
+		return "", statistics, fmt.Errorf("permission repair administrator group identity query: %w", err)
 	}
 	groups, err := token.GetTokenGroups()
 	if err != nil {
-		return "", statistics, err
+		return "", statistics, fmt.Errorf("permission repair administrator token groups query: %w", err)
 	}
 	enabled := false
 	for _, group := range groups.AllGroups() {
@@ -949,14 +952,34 @@ func currentSetupPermissionRepairAdministrator() (string, [56]byte, error) {
 	if !enabled {
 		return "", statistics, errors.New("permission repair administrator membership is not enabled")
 	}
+	// TokenStatistics probes native structure alignment. A [56]byte Go local
+	// has byte alignment and can produce ERROR_NOACCESS only on this elevated
+	// path. Round within padded storage to guarantee eight-byte alignment on
+	// both amd64 and 386, then copy into the immutable comparison snapshot.
+	var nativeStorage [56 + 7]byte
+	buffer := setupPermissionRepairAlignedStatisticsBuffer(nativeStorage[:])
 	var length uint32
-	if err = windows.GetTokenInformation(token, windows.TokenStatistics, &statistics[0], uint32(len(statistics)), &length); err != nil {
-		return "", statistics, err
+	if err = windows.GetTokenInformation(token, windows.TokenStatistics, buffer, uint32(len(statistics)), &length); err != nil {
+		return "", statistics, fmt.Errorf("permission repair administrator token statistics query (buffer alignment mod4=%d mod8=%d bytes=%d): %w", uintptr(unsafe.Pointer(buffer))%4, uintptr(unsafe.Pointer(buffer))%8, len(statistics), err)
 	}
-	if length != uint32(len(statistics)) || bytes.Equal(statistics[:16], make([]byte, 16)) {
+	if length != uint32(len(statistics)) {
+		return "", statistics, errors.New("permission repair token identity is unavailable")
+	}
+	copy(statistics[:], unsafe.Slice(buffer, len(statistics)))
+	runtime.KeepAlive(&nativeStorage)
+	if bytes.Equal(statistics[:16], make([]byte, 16)) {
 		return "", statistics, errors.New("permission repair token identity is unavailable")
 	}
 	return sid, statistics, nil
+}
+
+func setupPermissionRepairAlignedStatisticsBuffer(storage []byte) *byte {
+	if len(storage) < 56+7 {
+		return nil
+	}
+	base := unsafe.Pointer(&storage[0])
+	padding := (8 - uintptr(base)%8) % 8
+	return (*byte)(unsafe.Add(base, padding))
 }
 
 type permissionRepairPolicy struct{ directory, strict, state, phrase, immutable, readable bool }

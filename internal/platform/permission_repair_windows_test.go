@@ -10,12 +10,151 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
 
 const permissionRepairPersonalFixture = "S-1-5-21-111-222-333-1001"
 const permissionRepairClinicFixture = "S-1-5-80-1-2-3-4-5"
+
+func TestSetupPermissionRepairNativeTokenStatisticsAlignmentEvidence(t *testing.T) {
+	token := windows.GetCurrentProcessToken()
+	user, err := token.GetTokenUser()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("current token elevated=%v user=%s", token.IsElevated(), user.User.Sid.String())
+	if !token.IsElevated() {
+		linked, err := token.GetLinkedToken()
+		if err != nil {
+			t.Logf("linked elevated token query unavailable: %v", err)
+		} else {
+			defer linked.Close()
+			t.Logf("linked token elevated=%v", linked.IsElevated())
+			if linked.IsElevated() {
+				token = linked
+			}
+		}
+	}
+	var fixture [64]byte
+	base := unsafe.Pointer(&fixture[0])
+	padding := (8 - uintptr(base)%8) % 8
+	unaligned := (*byte)(unsafe.Add(base, padding+1))
+	var length uint32
+	err = windows.GetTokenInformation(token, windows.TokenStatistics, unaligned, 56, &length)
+	t.Logf("misaligned token-statistics address mod8=%d returned=%d error=%v", uintptr(unsafe.Pointer(unaligned))%8, length, err)
+	if err != nil && !errors.Is(err, windows.ERROR_NOACCESS) {
+		t.Fatalf("misalignment probe produced an unrelated native failure: %v", err)
+	}
+	if err == nil && length != 56 {
+		t.Fatalf("successful misalignment probe returned an incomplete statistics structure: %d", length)
+	}
+	aligned := (*byte)(unsafe.Add(base, padding))
+	length = 0
+	err = windows.GetTokenInformation(token, windows.TokenStatistics, aligned, 56, &length)
+	t.Logf("aligned token-statistics address mod8=%d returned=%d error=%v", uintptr(unsafe.Pointer(aligned))%8, length, err)
+	if err != nil || length != 56 {
+		t.Fatalf("aligned genuine token query failed: length=%d error=%v", length, err)
+	}
+}
+
+func TestSetupPermissionRepairGenuineUnelevatedTokenRemainsRefused(t *testing.T) {
+	token := windows.GetCurrentProcessToken()
+	if token.IsElevated() {
+		linked, err := token.GetLinkedToken()
+		if err != nil {
+			t.Skipf("genuine unelevated token query unavailable: %v", err)
+		}
+		defer linked.Close()
+		token = linked
+	}
+	if token.IsElevated() {
+		t.Skip("no genuine unelevated token is available")
+	}
+	if _, _, err := setupPermissionRepairAdministratorToken(token); err == nil || !strings.Contains(err.Error(), "requires the elevated personal administrator account") {
+		t.Fatalf("alignment fix bypassed elevation policy: %v", err)
+	}
+}
+
+func TestSetupPermissionRepairAlignedStatisticsBufferWorksAtEveryByteOffset(t *testing.T) {
+	token := windows.GetCurrentProcessToken()
+	if !token.IsElevated() {
+		linked, err := token.GetLinkedToken()
+		if err != nil {
+			t.Skipf("genuine elevated token query unavailable without UAC: %v", err)
+		}
+		defer linked.Close()
+		token = linked
+	}
+	if !token.IsElevated() {
+		t.Skip("no genuine elevated token is available")
+	}
+	for offset := 0; offset < 8; offset++ {
+		var storage [70]byte
+		for i := range storage {
+			storage[i] = 0x7f
+		}
+		buffer := setupPermissionRepairAlignedStatisticsBuffer(storage[offset : offset+63])
+		if buffer == nil || uintptr(unsafe.Pointer(buffer))%8 != 0 {
+			t.Fatalf("offset %d produced an invalid native buffer", offset)
+		}
+		var length uint32
+		if err := windows.GetTokenInformation(token, windows.TokenStatistics, buffer, 56, &length); err != nil || length != 56 {
+			t.Fatalf("offset %d failed genuine elevated token statistics query: length=%d err=%v", offset, length, err)
+		}
+		start := int(uintptr(unsafe.Pointer(buffer)) - uintptr(unsafe.Pointer(&storage[0])))
+		if start < offset || start+56 > offset+63 {
+			t.Fatalf("offset %d escaped its allocated native buffer", offset)
+		}
+		for i, value := range storage {
+			if (i < start || i >= start+56) && value != 0x7f {
+				t.Fatalf("offset %d native query modified out-of-buffer canary %d", offset, i)
+			}
+		}
+	}
+	if setupPermissionRepairAlignedStatisticsBuffer(make([]byte, 62)) != nil {
+		t.Fatal("undersized native statistics storage was accepted")
+	}
+}
+
+func TestSetupPermissionRepairGenuineElevatedTokenEligibility(t *testing.T) {
+	token := windows.GetCurrentProcessToken()
+	if !token.IsElevated() {
+		linked, err := token.GetLinkedToken()
+		if err != nil {
+			t.Skipf("genuine elevated token query unavailable without UAC: %v", err)
+		}
+		defer linked.Close()
+		token = linked
+	}
+	if !token.IsElevated() {
+		t.Skip("no genuine elevated token is available for the native eligibility fixture")
+	}
+	user, err := token.GetTokenUser()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sid, statistics, err := setupPermissionRepairAdministratorToken(token)
+	if err != nil {
+		t.Fatalf("genuine elevated administrator eligibility failed: %v", err)
+	}
+	if sid != user.User.Sid.String() || bytes.Equal(statistics[:16], make([]byte, 16)) {
+		t.Fatal("eligibility did not bind to the genuine elevated token identity")
+	}
+	again, second, err := setupPermissionRepairAdministratorToken(token)
+	if err != nil || again != sid || second != statistics {
+		t.Fatalf("read-only eligibility changed administrator binding: sid=%s err=%v", again, err)
+	}
+	// Keep the descriptor fixture synthetic. This verifies proposal filtering
+	// with the actual elevated administrator identity without using its token
+	// to modify the workstation's installation or service configuration.
+	base := "O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;RC;;;OW)"
+	clean, count, err := filterSetupPermissionRepairDescriptor(repairFixtureDescriptor(t, base+"(A;OICI;FA;;;"+sid+")"), sid, "", permissionRepairPolicy{directory: true, strict: true})
+	if err != nil || count != 1 || clean.String() != repairFixtureDescriptor(t, base).String() {
+		t.Fatalf("genuine administrator proposal fixture failed: count=%d err=%v", count, err)
+	}
+}
 
 func TestSetupPermissionRepairSelectsOneKnownUserWhenUACAdministratorDiffers(t *testing.T) {
 	administrator := "S-1-5-21-111-222-333-500"

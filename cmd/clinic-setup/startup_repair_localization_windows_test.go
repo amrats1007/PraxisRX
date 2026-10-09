@@ -195,6 +195,97 @@ func TestStartupRepairRecipientDiagnosticsFollowLanguageAndRetainUnknownEvidence
 	}
 }
 
+func TestStartupRepairInspectionMemoryErrorFollowsScreenshotLocale(t *testing.T) {
+	const authority = "existing installer authority is not privately administrator-owned: production directory grants access outside clinic service and administrators"
+	const evidence = "stage=inspect-authority GetSecurityInfo(handle)\r\nC:\\ProgramData\\PraxisRX\\بيانات\r\nSID=S-1-5-21-100-200-300-1001 mask=0x1f01ff flags=0x3"
+	for _, separator := range []string{"\n", "\r\n"} {
+		for _, headingLanguage := range []string{"ar", "en"} {
+			raw := uiText(headingLanguage, "existingReadError") + separator + authority + separator + "Safe permission repair could not be offered. Reason: Invalid access to memory location." + separator + evidence
+			for _, language := range []string{"ar", "en"} {
+				reason := "تعذر الوصول إلى موقع في الذاكرة (خطأ Windows 998)."
+				if language == "en" {
+					reason = "Invalid access to memory location (Windows error 998)."
+				}
+				want := uiText(language, "existingReadError") + "\r\n" + uiText(language, "startupAuthorityError") + ": " + uiText(language, "startupAuthorityAccess") + separator + uiText(language, "repairInspectionFailedReason") + reason + separator + evidence
+				actual := localizedPublicStatus(language, raw, setup.Result{})
+				if actual != want {
+					t.Fatalf("screenshot inspection failure did not follow %s or retain evidence: %q", language, actual)
+				}
+				if localizedPublicStatus(language, actual, setup.Result{}) != actual {
+					t.Fatal("memory diagnostic translation was not idempotent")
+				}
+				other := "ar"
+				if language == "ar" {
+					other = "en"
+				}
+				if localizedPublicStatus(other, actual, setup.Result{}) != localizedPublicStatus(other, raw, setup.Result{}) {
+					t.Fatal("memory failure lost language switching or evidence")
+				}
+				unknown := "Unknown native diagnostic mentions: " + raw
+				if localizedPublicStatus(language, unknown, setup.Result{}) != unknown {
+					t.Fatal("memory-error words inside unknown native context were rewritten")
+				}
+				const secret = "synthetic-private-inspection-token"
+				redacted := localizedPublicStatus(language, raw+separator+secret, setup.Result{BootstrapToken: secret})
+				if strings.Contains(redacted, secret) || !strings.Contains(redacted, evidence) {
+					t.Fatal("memory-error localization lost evidence or exposed credentials")
+				}
+			}
+		}
+	}
+}
+
+func TestStartupRepairTokenStageDiagnosticsLocalizeOnlyVerifiedShapes(t *testing.T) {
+	const rawMemory = "Invalid access to memory location."
+	for _, stage := range []struct{ raw, ar, en string }{
+		{"permission repair administrator token user query: ", "تعذر قراءة هوية المسؤول من رمز الوصول: ", "Permission repair administrator token user query failed: "},
+		{"permission repair administrator group identity query: ", "تعذر التحقق من هوية مجموعة المسؤولين: ", "Permission repair administrator group identity query failed: "},
+		{"permission repair administrator token groups query: ", "تعذر قراءة عضوية مجموعات المسؤول من رمز الوصول: ", "Permission repair administrator token groups query failed: "},
+		{"permission repair administrator token statistics query (buffer alignment mod4=3 mod8=7 bytes=56): ", "تعذر قراءة بيانات رمز وصول المسؤول (buffer alignment mod4=3 mod8=7 bytes=56): ", "Permission repair administrator token statistics query failed (buffer alignment mod4=3 mod8=7 bytes=56): "},
+		{"permission repair administrator token statistics query (buffer alignment mod4=0 mod8=0 bytes=56): ", "تعذر قراءة بيانات رمز وصول المسؤول (buffer alignment mod4=0 mod8=0 bytes=56): ", "Permission repair administrator token statistics query failed (buffer alignment mod4=0 mod8=0 bytes=56): "},
+	} {
+		for _, language := range []string{"ar", "en"} {
+			prefix, reason := stage.ar, "تعذر الوصول إلى موقع في الذاكرة (خطأ Windows 998)."
+			other, otherPrefix, otherReason := "en", stage.en, "Invalid access to memory location (Windows error 998)."
+			if language == "en" {
+				prefix, reason, other, otherPrefix, otherReason = stage.en, otherReason, "ar", stage.ar, reason
+			}
+			actual := localizedPublicStatus(language, stage.raw+rawMemory, setup.Result{})
+			if actual != prefix+reason {
+				t.Fatalf("verified token stage not localized in %s: %q", language, actual)
+			}
+			if localizedPublicStatus(language, actual, setup.Result{}) != actual || localizedPublicStatus(other, actual, setup.Result{}) != otherPrefix+otherReason {
+				t.Fatal("token-stage localization lost idempotence or language switching")
+			}
+			const evidence = "GetTokenInformation: access denied (5)\r\nC:\\Fixture\\بيانات\r\nSID=S-1-5-21-100-200-300-1001 mask=0x1f01ff flags=0x3"
+			wrapped := uiText("en", "existingReadError") + "\r\n" + uiText("en", "repairInspectionFailedReason") + stage.raw + rawMemory + "\r\n" + evidence
+			want := uiText(language, "existingReadError") + "\r\n" + uiText(language, "repairInspectionFailedReason") + prefix + reason + "\r\n" + evidence
+			if localizedPublicStatus(language, wrapped, setup.Result{}) != want {
+				t.Fatal("actual startup inspection wrapper lost token stage/alignment/native evidence")
+			}
+			unknownCause := "UnknownTokenDiagnostic SID=S-1-5-21-100-200-300-1001 mask=0x1f01ff flags=0x3"
+			if localizedPublicStatus(language, stage.raw+unknownCause, setup.Result{}) != prefix+unknownCause {
+				t.Fatal("known token-stage label changed unknown technical cause")
+			}
+		}
+	}
+	for _, unknown := range []string{
+		"permission repair administrator token statistics query (buffer alignment mod4=4 mod8=7 bytes=56): " + rawMemory,
+		"permission repair administrator token statistics query (buffer alignment mod4=3 mod8=8 bytes=56): " + rawMemory,
+		"permission repair administrator token statistics query (buffer alignment mod4=-1 mod8=7 bytes=56): " + rawMemory,
+		"permission repair administrator token statistics query (buffer alignment mod4=03 mod8=7 bytes=56): " + rawMemory,
+		"permission repair administrator token statistics query (buffer alignment mod4=3 mod8=7 bytes=57): " + rawMemory,
+		"permission repair administrator token statistics query (unknown evidence mod4=3 mod8=7 bytes=56): " + rawMemory,
+		"Unknown native evidence mentions: permission repair administrator token user query: " + rawMemory,
+	} {
+		for _, language := range []string{"ar", "en"} {
+			if localizedPublicStatus(language, unknown, setup.Result{}) != unknown {
+				t.Fatal("unverified token-stage shape was rewritten")
+			}
+		}
+	}
+}
+
 func TestStartupRepairMaintenanceFailuresTranslateJoinedLinesAndPreserveNativeEvidence(t *testing.T) {
 	const evidence = `ControlService: access denied (5); C:\Fixture\بيانات; SID=S-1-5-21-100-200-300-1001 mask=0x1f01ff flags=0x3`
 	for _, diagnostic := range []struct{ raw, ar, en string }{

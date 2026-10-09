@@ -118,6 +118,10 @@ var installerTexts = map[string]installerText{
 	"repairProgressDetails":           {"يرجى الانتظار حتى اكتمال الإصلاح", "Please wait until repair finishes"},
 	"repairProgressNotice":            {"جارٍ إصلاح الصلاحيات والتحقق منها، ثم إعادة تشغيل خدمات العيادة التي كانت تعمل قبل الإصلاح. قد يستغرق ذلك بعض الوقت. اترك هذه النافذة مفتوحة حتى تنتهي العملية.", "Repairing and verifying permissions, then restarting the clinic services that were running beforehand. This may take some time. Leave this window open until the operation finishes."},
 	"repairInspectionFailedReason":    {"تعذر إتاحة إصلاح آمن للصلاحيات. السبب: ", "Safe permission repair could not be offered. Reason: "},
+	"repairTokenUserQueryError":       {"تعذر قراءة هوية المسؤول من رمز الوصول: ", "Permission repair administrator token user query failed: "},
+	"repairTokenGroupIdentityError":   {"تعذر التحقق من هوية مجموعة المسؤولين: ", "Permission repair administrator group identity query failed: "},
+	"repairTokenGroupsQueryError":     {"تعذر قراءة عضوية مجموعات المسؤول من رمز الوصول: ", "Permission repair administrator token groups query failed: "},
+	"repairTokenStatisticsQueryError": {"تعذر قراءة بيانات رمز وصول المسؤول ", "Permission repair administrator token statistics query failed "},
 	"repairMaintenancePauseError":     {"تعذر إيقاف التشغيل التلقائي مؤقتًا لإصلاح الصلاحيات: ", "Permission repair could not temporarily pause automatic starts: "},
 	"repairMaintenanceStopError":      {"تعذر إيقاف الخدمة مؤقتًا لإصلاح الصلاحيات: ", "Permission repair could not temporarily stop the service: "},
 	"repairMaintenanceRestartError":   {"تعذر استعادة تشغيل الخدمة بعد إصلاح الصلاحيات: ", "Permission repair could not restore the service after maintenance: "},
@@ -270,8 +274,8 @@ func localizedStartupFailure(lang, text string) (string, bool) {
 	return "", false
 }
 
-// Translate an exact known authority reason on the first line only. All
-// following path/SID/mask/flag/native diagnostic evidence retains its bytes.
+// Translate the exact known authority reason and any complete known repair
+// lines after it. Unknown path/SID/mask/flag/native evidence retains its bytes.
 func localizedStartupAuthorityCause(lang, cause string) string {
 	first, _, _ := strings.Cut(cause, "\n")
 	first = strings.TrimSuffix(first, "\r")
@@ -293,7 +297,7 @@ func localizedStartupAuthorityCause(lang, cause string) string {
 		} {
 			entry := installerTexts[diagnostic.key]
 			if reason == diagnostic.raw || reason == entry.ar || reason == entry.en {
-				return uiText(lang, "startupAuthorityError") + ": " + uiText(lang, diagnostic.key) + suffix
+				return uiText(lang, "startupAuthorityError") + ": " + uiText(lang, diagnostic.key) + localizedRepairDiagnosticLines(lang, suffix)
 			}
 		}
 	}
@@ -322,6 +326,9 @@ func localizedKnownRepairDiagnostic(language, text string) (string, bool) {
 	if wrapped, known := localizedRepairDiagnosticWrapper(language, text); known {
 		return wrapped, true
 	}
+	if statistics, known := localizedRepairTokenStatistics(language, text); known {
+		return statistics, true
+	}
 	if partial, known := localizedPartialRepairDiagnostic(language, text); known {
 		return partial, true
 	}
@@ -331,6 +338,7 @@ func localizedKnownRepairDiagnostic(language, text string) (string, bool) {
 		}
 	}
 	for _, diagnostic := range []struct{ raw, ar, en string }{
+		{"Invalid access to memory location.", "تعذر الوصول إلى موقع في الذاكرة (خطأ Windows 998).", "Invalid access to memory location (Windows error 998)."},
 		{"installation permission repair is unavailable", "لا يتوفر إصلاح آمن لصلاحيات هذا التثبيت.", "Safe permission repair is not available for this installation."},
 		{"permission repair requires a complete existing installation", "يتطلب إصلاح الصلاحيات تثبيتًا موجودًا مكتملًا.", "Permission repair requires a complete existing installation."},
 		{"permission repair retained release is inconsistent", "ملفات الإصدار الموجود لا تتطابق مع سجل التثبيت.", "The retained release files do not match the installation record."},
@@ -380,6 +388,9 @@ func localizedRepairDiagnosticWrapper(language, text string) (string, bool) {
 		{"permission repair maintenance stop failed: ", "repairMaintenanceStopError", true},
 		{"permission repair maintenance restart failed: ", "repairMaintenanceRestartError", true},
 		{"permission repair could not verify restored permissions: ", "repairRestoredVerificationError", false},
+		{"permission repair administrator token user query: ", "repairTokenUserQueryError", false},
+		{"permission repair administrator group identity query: ", "repairTokenGroupIdentityError", false},
+		{"permission repair administrator token groups query: ", "repairTokenGroupsQueryError", false},
 		{"", "repairInspectionFailedReason", false},
 	} {
 		entry := installerTexts[wrapper.key]
@@ -401,6 +412,24 @@ func localizedRepairDiagnosticWrapper(language, text string) (string, bool) {
 			}
 			return uiText(language, wrapper.key) + service + localizedStartupAuthorityCause(language, cause), true
 		}
+	}
+	return "", false
+}
+
+var repairTokenStatisticsEvidence = regexp.MustCompile(`^(\(buffer alignment mod4=[0-3] mod8=[0-7] bytes=56\)): (.+)$`)
+
+func localizedRepairTokenStatistics(language, text string) (string, bool) {
+	entry := installerTexts["repairTokenStatisticsQueryError"]
+	for _, prefix := range []string{"permission repair administrator token statistics query ", entry.ar, entry.en} {
+		value, found := strings.CutPrefix(text, prefix)
+		if !found {
+			continue
+		}
+		parts := repairTokenStatisticsEvidence.FindStringSubmatch(value)
+		if parts == nil {
+			continue
+		}
+		return uiText(language, "repairTokenStatisticsQueryError") + parts[1] + ": " + localizedStartupAuthorityCause(language, parts[2]), true
 	}
 	return "", false
 }
