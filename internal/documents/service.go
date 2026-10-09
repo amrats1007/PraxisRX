@@ -1,12 +1,14 @@
 package documents
 
 import (
+	"context"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/misktech/praxisrx/internal/config"
 	"github.com/misktech/praxisrx/internal/core"
 	"net/http"
 	"strconv"
@@ -160,6 +162,13 @@ func (s *Service) preview(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, docError(err))
 		return
 	}
+	if p.Values == nil {
+		p.Values = map[string]string{}
+	}
+	if err := addClinicTemplateValues(r.Context(), s.e.DB, p.Values); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	b, svg, err := Render(p.Body, p.Values)
 	if err != nil {
 		core.Fail(w, r, core.E("layout_overflow_or_invalid", 422))
@@ -300,6 +309,9 @@ func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 				return nil, core.E("clinical_field_missing_in_template", 422)
 			}
 		}
+		if err = addClinicTemplateValues(r.Context(), tx, values); err != nil {
+			return nil, err
+		}
 		pdf, _, err := Render(t.Body, values)
 		if err != nil {
 			return nil, core.E("layout_overflow_or_invalid", 422)
@@ -317,6 +329,53 @@ func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 		return a, err
 	})
 }
+
+// Clinic identity keys are optional template fields. They are populated after
+// checking the required clinical fields so existing published layouts remain valid.
+func addClinicTemplateValues(ctx context.Context, q interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, values map[string]string) error {
+	var raw string
+	if err := q.QueryRowContext(ctx, "SELECT value FROM settings WHERE key='clinic'").Scan(&raw); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		return err
+	}
+	var clinic config.Clinic
+	if err := json.Unmarshal([]byte(raw), &clinic); err != nil {
+		return err
+	}
+	phone := clinic.Phone
+	var contacts []string
+	for _, contact := range clinic.Phones {
+		if strings.TrimSpace(contact.Number) == "" {
+			continue
+		}
+		if len(contacts) == 0 {
+			phone = contact.Number
+		}
+		line := contact.Number
+		label := strings.TrimSpace(contact.Label)
+		if label == "" {
+			label = contact.Kind
+		}
+		if label != "" {
+			line = label + ": " + line
+		}
+		contacts = append(contacts, line)
+	}
+	if len(contacts) == 0 && phone != "" {
+		contacts = append(contacts, phone)
+	}
+	for key, value := range map[string]string{"clinicNameAr": clinic.NameAr, "clinicNameEn": clinic.NameEn, "specialtyAr": clinic.SpecialtyAr, "specialtyEn": clinic.SpecialtyEn, "address": clinic.Address, "phone": phone, "phones": strings.Join(contacts, "\n")} {
+		if _, supplied := values[key]; !supplied {
+			values[key] = value
+		}
+	}
+	return nil
+}
+
 func clinicalText(v any) string {
 	if v == nil {
 		return ""

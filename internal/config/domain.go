@@ -2,23 +2,34 @@ package config
 
 import (
 	"fmt"
-	"github.com/google/uuid"
+	"net/url"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
 )
 
 type Clinic struct {
-	NameAr          string    `json:"nameAr"`
-	NameEn          string    `json:"nameEn"`
-	SpecialtyAr     string    `json:"specialtyAr"`
-	SpecialtyEn     string    `json:"specialtyEn"`
-	PhysicianNameAr string    `json:"physicianNameAr,omitempty"`
-	PhysicianNameEn string    `json:"physicianNameEn,omitempty"`
-	Address         string    `json:"address"`
-	Phone           string    `json:"phone"`
-	Email           string    `json:"email,omitempty"`
-	Logo            string    `json:"logo,omitempty"`
-	Services        []Service `json:"services"`
+	NameAr          string        `json:"nameAr"`
+	NameEn          string        `json:"nameEn"`
+	SpecialtyAr     string        `json:"specialtyAr"`
+	SpecialtyEn     string        `json:"specialtyEn"`
+	PhysicianNameAr string        `json:"physicianNameAr,omitempty"`
+	PhysicianNameEn string        `json:"physicianNameEn,omitempty"`
+	Address         string        `json:"address"`
+	Phone           string        `json:"phone"`
+	MapsURL         string        `json:"mapsUrl,omitempty"`
+	Phones          []ClinicPhone `json:"phones,omitempty"`
+	Email           string        `json:"email,omitempty"`
+	Logo            string        `json:"logo,omitempty"`
+	Services        []Service     `json:"services"`
+}
+type ClinicPhone struct {
+	Number string `json:"number"`
+	Kind   string `json:"kind"`
+	Label  string `json:"label,omitempty"`
 }
 type Service struct {
 	NameAr  string `json:"nameAr"`
@@ -37,27 +48,44 @@ type VisitType struct {
 	Enabled               bool     `json:"enabled"`
 }
 type Schedule struct {
-	Opens      string      `json:"opens"`
-	Closes     string      `json:"closes"`
-	Days       []int       `json:"days"`
-	VisitTypes []VisitType `json:"visitTypes"`
+	Opens       string      `json:"opens"`
+	Closes      string      `json:"closes"`
+	Days        []int       `json:"days"`
+	WeeklyHours []DayHours  `json:"weeklyHours,omitempty"`
+	VisitTypes  []VisitType `json:"visitTypes"`
+}
+type DayHours struct {
+	Day    int    `json:"day"`
+	Opens  string `json:"opens"`
+	Closes string `json:"closes"`
 }
 
 func (s Schedule) Validate() error {
-	a, e := time.Parse("15:04", s.Opens)
-	if e != nil {
-		return e
-	}
-	b, e := time.Parse("15:04", s.Closes)
-	if e != nil || !b.After(a) {
-		return fmt.Errorf("invalid hours")
-	}
-	if len(s.Days) == 0 || len(s.VisitTypes) == 0 {
+	if len(s.VisitTypes) == 0 {
 		return fmt.Errorf("schedule required")
 	}
-	for _, d := range s.Days {
-		if d < 0 || d > 6 {
-			return fmt.Errorf("invalid weekday")
+	if len(s.WeeklyHours) > 0 {
+		seen := map[int]bool{}
+		for _, hours := range s.WeeklyHours {
+			if hours.Day < 0 || hours.Day > 6 || seen[hours.Day] {
+				return fmt.Errorf("invalid weekday")
+			}
+			if err := validateHours(hours.Opens, hours.Closes); err != nil {
+				return err
+			}
+			seen[hours.Day] = true
+		}
+	} else {
+		if err := validateHours(s.Opens, s.Closes); err != nil {
+			return err
+		}
+		if len(s.Days) == 0 {
+			return fmt.Errorf("schedule required")
+		}
+		for _, d := range s.Days {
+			if d < 0 || d > 6 {
+				return fmt.Errorf("invalid weekday")
+			}
 		}
 	}
 	seen := map[string]bool{}
@@ -69,10 +97,66 @@ func (s Schedule) Validate() error {
 	}
 	return nil
 }
+func validateHours(opens, closes string) error {
+	a, err := time.Parse("15:04", opens)
+	if err != nil {
+		return err
+	}
+	b, err := time.Parse("15:04", closes)
+	if err != nil || !b.After(a) {
+		return fmt.Errorf("invalid hours")
+	}
+	return nil
+}
+
+// HoursForDay resolves explicit weekly hours first; an omitted weekday is closed.
+// Older settings retain their shared hours and enabled weekday list.
+func (s Schedule) HoursForDay(day time.Weekday) (opens, closes string, open bool) {
+	if len(s.WeeklyHours) > 0 {
+		for _, hours := range s.WeeklyHours {
+			if hours.Day == int(day) {
+				return hours.Opens, hours.Closes, true
+			}
+		}
+		return "", "", false
+	}
+	for _, enabled := range s.Days {
+		if enabled == int(day) {
+			return s.Opens, s.Closes, true
+		}
+	}
+	return "", "", false
+}
+
 func (c Clinic) Validate() error {
-	for _, v := range []string{c.NameAr, c.NameEn, c.SpecialtyAr, c.SpecialtyEn, c.Address, c.Phone} {
+	for _, v := range []string{c.NameAr, c.NameEn, c.SpecialtyAr, c.SpecialtyEn, c.Address} {
 		if strings.TrimSpace(v) == "" || len(v) > 1000 {
 			return fmt.Errorf("clinic identity required")
+		}
+	}
+	if len(c.Phones) == 0 {
+		if strings.TrimSpace(c.Phone) == "" || len(c.Phone) > 1000 {
+			return fmt.Errorf("clinic phone required")
+		}
+	} else {
+		if len(c.Phones) > 20 {
+			return fmt.Errorf("too many clinic phones")
+		}
+		for _, phone := range c.Phones {
+			if !validClinicPhone(phone.Number) || utf8.RuneCountInString(phone.Label) > 100 {
+				return fmt.Errorf("invalid clinic phone")
+			}
+			switch phone.Kind {
+			case "mobile", "landline", "whatsapp", "other":
+			default:
+				return fmt.Errorf("invalid clinic phone kind")
+			}
+		}
+	}
+	if c.MapsURL != "" {
+		link, err := url.Parse(c.MapsURL)
+		if err != nil || !strings.EqualFold(link.Scheme, "https") || link.Hostname() == "" || link.User != nil || strings.IndexFunc(c.MapsURL, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
+			return fmt.Errorf("invalid clinic maps URL")
 		}
 	}
 	if c.Logo != "" {
@@ -82,6 +166,22 @@ func (c Clinic) Validate() error {
 		}
 	}
 	return nil
+}
+func validClinicPhone(number string) bool {
+	if utf8.RuneCountInString(number) > 30 {
+		return false
+	}
+	digit := false
+	for _, r := range number {
+		if unicode.IsDigit(r) {
+			digit = true
+			continue
+		}
+		if !strings.ContainsRune(" +()-.", r) {
+			return false
+		}
+	}
+	return digit
 }
 func (s Schedule) Type(id string) (VisitType, bool) {
 	for _, v := range s.VisitTypes {

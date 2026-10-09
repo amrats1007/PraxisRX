@@ -52,6 +52,12 @@ import { Clinical, Tasks, Results } from "./clinical";
 import { Finance, Stock } from "./finance";
 import { Chat, GuardianChildren, Profile, Reports } from "./communication";
 import { Settings } from "./settings";
+import { SystemBrand } from "./system-brand";
+import {
+  ClinicContactDetails,
+  ClinicSpecialty,
+  ClinicWeeklyHours,
+} from "./clinic-presentation";
 import "./style.css";
 type InstallEvent = Event & {
   prompt: () => Promise<void>;
@@ -243,6 +249,7 @@ function App() {
         const data = await api("/public/clinic");
         setClinic({
           ...data.clinic,
+          schedule: data.schedule,
           visitTypes: data.visitTypes,
           paymentChannels: data.paymentChannels,
           refundPolicy: data.refundPolicy,
@@ -357,17 +364,7 @@ function App() {
         <>
           <header className="public-header">
             <a className="brand" href="/">
-              <b>
-                {lang === "ar" ? (
-                  <>
-                    براكسيس <span>أر إكس</span>
-                  </>
-                ) : (
-                  <>
-                    Praxis<span>RX</span>
-                  </>
-                )}
-              </b>
+              <SystemBrand lang={lang} dark={dark} />
             </a>
             {controls}
           </header>
@@ -405,17 +402,7 @@ function App() {
           />
           <aside className={"sidebar " + (mobile ? "show" : "")}>
             <a className="brand" href="/">
-              <b>
-                {lang === "ar" ? (
-                  <>
-                    براكسيس <span>أر إكس</span>
-                  </>
-                ) : (
-                  <>
-                    Praxis<span>RX</span>
-                  </>
-                )}
-              </b>
+              <SystemBrand lang={lang} dark={dark} />
               <button
                 className="mobile-close"
                 onClick={(e) => {
@@ -634,9 +621,6 @@ function Attribution({ publicPage = false }: { publicPage?: boolean }) {
         PraxisRX is developed and owned by MiskTech. All rights to the system
         are reserved.
       </p>
-      <a href="/THIRD-PARTY-NOTICES.txt" target="_blank" rel="noreferrer">
-        تراخيص المكونات الخارجية · Third-party licenses
-      </a>
     </footer>
   );
 }
@@ -655,8 +639,11 @@ function Landing({ clinic }: { clinic: Row }) {
           )}
           <span className="eyebrow">
             <HeartPulse size={18} />
-            {field(clinic, lang === "ar" ? "specialtyAr" : "specialtyEn") ||
-              t("clinic")}
+            {field(clinic, lang === "ar" ? "specialtyAr" : "specialtyEn") ? (
+              <ClinicSpecialty clinic={clinic} lang={lang} />
+            ) : (
+              t("clinic")
+            )}
           </span>
           <h1>
             {field(clinic, lang === "ar" ? "nameAr" : "nameEn") ||
@@ -687,11 +674,8 @@ function Landing({ clinic }: { clinic: Row }) {
               {t("staff")}
             </a>
           </div>
-          <address>
-            {clinic.address}
-            <br />
-            <bdi>{clinic.phone}</bdi>
-          </address>
+          <ClinicContactDetails clinic={clinic} lang={lang} />
+          <ClinicWeeklyHours clinic={clinic} lang={lang} />
         </div>
         <div className="hero-art">
           <div className="care-symbol">

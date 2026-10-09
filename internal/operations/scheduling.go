@@ -63,14 +63,12 @@ func clinicDay(day string) (time.Time, error) {
 	return t, nil
 }
 func window(c config.Schedule, day time.Time) (time.Time, time.Time, bool) {
-	allowed := false
-	for _, d := range c.Days {
-		if d == int(day.Weekday()) {
-			allowed = true
-		}
+	opens, closes, allowed := c.HoursForDay(day.Weekday())
+	if !allowed {
+		return time.Time{}, time.Time{}, false
 	}
-	op, _ := time.Parse("15:04", c.Opens)
-	cl, _ := time.Parse("15:04", c.Closes)
+	op, _ := time.Parse("15:04", opens)
+	cl, _ := time.Parse("15:04", closes)
 	open := time.Date(day.Year(), day.Month(), day.Day(), op.Hour(), op.Minute(), 0, 0, day.Location())
 	close := time.Date(day.Year(), day.Month(), day.Day(), cl.Hour(), cl.Minute(), 0, 0, day.Location())
 	return open, close, allowed

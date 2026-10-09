@@ -20,7 +20,7 @@ func containsArabic(s string) bool {
 }
 
 func TestInstallerCatalogResolvesEveryVisibleStateInBothLanguages(t *testing.T) {
-	keys := []string{"brand", "windowTitle", "setupTitle", "setupIntro", "modeTitle", "localMode", "lanMode", "dataTitle", "dataLabel", "backupLabel", "recoveryTitle", "recoveryHint", "phrasePending", "tokenLabel", "tokenPending", "bitlocker", "browse", "copyPhrase", "showPhrase", "hidePhrase", "install", "installing", "close", "retry", "openClinic", "copyToken", "readyStatus", "existingStatus", "resume", "autoBadge", "busyBadge", "completeBadge", "languageToggle", "themeToggleLight", "themeToggleDark", "errorTitle", "elevationError", "noPayloadError", "existingReadError", "copyError", "openError", "installWait", "folderTitle", "failedPrefix", "savePhraseNotice", "browserError", "previewRunning"}
+	keys := []string{"brand", "windowTitle", "setupTitle", "setupIntro", "modeTitle", "localMode", "lanMode", "dataTitle", "dataLabel", "backupLabel", "recoveryTitle", "recoveryHint", "phrasePending", "tokenLabel", "tokenPending", "bitlocker", "browse", "copyPhrase", "showPhrase", "hidePhrase", "install", "installing", "close", "retry", "openClinic", "copyToken", "readyStatus", "existingStatus", "resume", "autoBadge", "busyBadge", "completeBadge", "technicalDetails", "technicalHeading", "technicalDescription", "languageToggle", "themeToggleLight", "themeToggleDark", "errorTitle", "errorHeading", "errorDismiss", "errorDetails", "folderNotOwnedError", "elevationError", "noPayloadError", "existingReadError", "copyError", "openError", "installWait", "folderTitle", "failedPrefix", "savePhraseNotice", "browserError", "previewRunning"}
 	for _, key := range keys {
 		for _, lang := range []string{"ar", "en"} {
 			text := uiText(lang, key)
@@ -35,7 +35,7 @@ func TestInstallerCatalogResolvesEveryVisibleStateInBothLanguages(t *testing.T) 
 	if uiText("ar", "brand") != "براكسيس أر إكس" || uiText("en", "brand") != "PraxisRX" {
 		t.Fatal("brand does not follow the selected language")
 	}
-	if uiText("ar", "languageToggle") != "English" || uiText("en", "languageToggle") != "العربية" {
+	if !strings.Contains(uiText("ar", "languageToggle"), "English") || !strings.Contains(uiText("en", "languageToggle"), "العربية") {
 		t.Fatal("language action does not identify its target language")
 	}
 }
@@ -57,6 +57,7 @@ func TestInstallerEnglishProgressTranslatesAllCurrentSetupStages(t *testing.T) {
 		"تثبيت خدمة العيادة للتشغيل التلقائي",
 		"تثبيت شهادة العيادة العامة على هذا الجهاز",
 		"تعريف اسم PraxisRx على هذا الكمبيوتر",
+		"تحديث عنوان هذا الجهاز إلى PraxisRx مع الاحتفاظ ببيانات العيادة",
 		"السماح لأجهزة الشبكة المحلية الخاصة بالاتصال",
 		"بدء الخدمة والتحقق من الاتصال الآمن",
 		"اكتمل التثبيت. احتفظ بحزمة الاسترداد والعبارة السرية في مكانين منفصلين",
@@ -76,34 +77,146 @@ func TestInstallerEnglishProgressTranslatesAllCurrentSetupStages(t *testing.T) {
 	}
 }
 
-func TestLocalizedCompletionRetainsPublicHandoffAndMasksBothSecrets(t *testing.T) {
+func TestLocalizedCompletionKeepsHandoffAndHidesCertificateDetailsInBothModes(t *testing.T) {
 	result := setup.Result{Origin: "https://PraxisRx:8443", RecoveryFile: `C:\clinic\recovery.pkg`, RootCertificateFile: `C:\clinic\root.crt`, RecoveryPassphrase: "private recovery phrase", BootstrapToken: "private bootstrap token"}
 	for _, lang := range []string{"ar", "en"} {
-		completion := localizedCompletionText(lang, result, true, "public-sha256")
-		for _, value := range []string{result.Origin, result.RecoveryFile, result.RootCertificateFile, "public-sha256", "PraxisRx", "DNS", "hosts"} {
-			if !strings.Contains(completion, value) {
-				t.Errorf("%s completion lost public handoff value %q", lang, value)
+		for _, mode := range []struct {
+			name string
+			lan  bool
+		}{{"local", false}, {"lan", true}} {
+			t.Run(lang+"/"+mode.name, func(t *testing.T) {
+				completion := localizedCompletionText(lang, result, mode.lan, "public-sha256")
+				for _, value := range []string{result.Origin, result.RecoveryFile} {
+					if !strings.Contains(completion, value) {
+						t.Errorf("completion lost handoff value %q", value)
+					}
+				}
+				for _, hidden := range []string{result.RootCertificateFile, "public-sha256", "SHA256", "SHA-256", "\r\nPublic certificate:", "\r\nالشهادة العامة:", "Certificate fingerprint", "بصمة شهادة الأمان", result.RecoveryPassphrase, result.BootstrapToken} {
+					if strings.Contains(completion, hidden) {
+						t.Errorf("completion exposed a private value or technical detail %q", hidden)
+					}
+				}
+				for _, networkStep := range []string{"DNS", "hosts"} {
+					if strings.Contains(completion, networkStep) != mode.lan {
+						t.Errorf("LAN-only instruction %q does not follow the selected mode", networkStep)
+					}
+				}
+				custody := []string{"انسخ عبارة الاسترداد من الحقل الخاص", "واحفظها بعيدًا عن حزمة الاسترداد", "انسخ رمز الإعداد المستقل"}
+				if lang == "en" {
+					custody = []string{"Copy the recovery phrase from its private field", "store it separately from the recovery package", "Copy the separate setup token"}
+					if containsArabic(completion) {
+						t.Error("English completion contains Arabic instructions")
+					}
+				}
+				for _, instruction := range custody {
+					if !strings.Contains(completion, instruction) {
+						t.Errorf("completion lost private custody instruction %q", instruction)
+					}
+				}
+				malicious := result
+				malicious.Origin += result.BootstrapToken
+				malicious.RecoveryFile += result.RecoveryPassphrase
+				malicious.RootCertificateFile += result.BootstrapToken
+				redacted := localizedCompletionText(lang, malicious, mode.lan, result.RecoveryPassphrase)
+				for _, secret := range []string{result.RecoveryPassphrase, result.BootstrapToken} {
+					if strings.Contains(redacted, secret) {
+						t.Error("completion leaked a secret through a public field")
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestLocalizedTechnicalDetailsExplainsSecureCertificateInBothModes(t *testing.T) {
+	result := setup.Result{RootCertificateFile: `C:\clinic\root.crt`}
+	for _, lang := range []string{"ar", "en"} {
+		for _, mode := range []struct {
+			name string
+			lan  bool
+		}{{"local", false}, {"lan", true}} {
+			t.Run(lang+"/"+mode.name, func(t *testing.T) {
+				details := localizedTechnicalDetailsText(lang, result, mode.lan, "public-sha256")
+				want := []string{"HTTPS", result.RootCertificateFile, "public-sha256", "ملف شهادة الأمان:", "بصمة شهادة الأمان", "هذا الجهاز"}
+				otherDevices := "أجهزة شبكة العيادة الأخرى"
+				if lang == "en" {
+					want = []string{"HTTPS", result.RootCertificateFile, "public-sha256", "Certificate file:", "Certificate fingerprint", "this computer"}
+					otherDevices = "other clinic devices"
+					if containsArabic(details) {
+						t.Error("English technical details contain Arabic instructions")
+					}
+				}
+				for _, value := range want {
+					if !strings.Contains(details, value) {
+						t.Errorf("technical details lost certificate data or context %q", value)
+					}
+				}
+				if strings.Contains(details, otherDevices) != mode.lan {
+					t.Error("certificate explanation does not follow the selected mode")
+				}
+			})
+		}
+	}
+}
+
+func TestLocalizedTechnicalDetailsOmitsUnavailableCertificateValues(t *testing.T) {
+	for _, lang := range []string{"ar", "en"} {
+		for _, lan := range []bool{false, true} {
+			if got := localizedTechnicalDetailsText(lang, setup.Result{}, lan, ""); got != "" {
+				t.Errorf("%s LAN=%t: no certificate data should mean no details", lang, lan)
+			}
+			certificateOnly := localizedTechnicalDetailsText(lang, setup.Result{RootCertificateFile: `C:\clinic\root.crt`}, lan, "")
+			if !strings.Contains(certificateOnly, `C:\clinic\root.crt`) {
+				t.Errorf("%s LAN=%t: available certificate file was omitted", lang, lan)
+			}
+			for _, fingerprintLabel := range []string{"بصمة شهادة الأمان", "Certificate fingerprint", "SHA256", "SHA-256"} {
+				if strings.Contains(certificateOnly, fingerprintLabel) {
+					t.Errorf("%s LAN=%t: empty fingerprint has a visible row", lang, lan)
+				}
+			}
+			fingerprintOnly := localizedTechnicalDetailsText(lang, setup.Result{}, lan, "public-sha256")
+			if !strings.Contains(fingerprintOnly, "public-sha256") {
+				t.Errorf("%s LAN=%t: available fingerprint was omitted", lang, lan)
+			}
+			for _, fileLabel := range []string{"ملف شهادة الأمان:", "Certificate file:"} {
+				if strings.Contains(fingerprintOnly, fileLabel) {
+					t.Errorf("%s LAN=%t: empty certificate file has a visible row", lang, lan)
+				}
 			}
 		}
-		for _, secret := range []string{result.RecoveryPassphrase, result.BootstrapToken} {
-			if strings.Contains(completion, secret) {
-				t.Errorf("%s completion exposed a private value", lang)
+	}
+}
+
+func TestLocalizedCompletionAndTechnicalDetailsRedactSecretsInPublicFields(t *testing.T) {
+	result := setup.Result{
+		Origin:              "https://PraxisRx:8443/private-recovery-phrase",
+		RecoveryFile:        `C:\clinic\private-setup-token\recovery.pkg`,
+		RootCertificateFile: `C:\clinic\private-recovery-phrase\private-setup-token\root.crt`,
+		RecoveryPassphrase:  "private-recovery-phrase",
+		BootstrapToken:      "private-setup-token",
+	}
+	fingerprint := "public-prefix:" + result.RecoveryPassphrase + ":" + result.BootstrapToken
+	for _, lang := range []string{"ar", "en"} {
+		for _, lan := range []bool{false, true} {
+			outputs := []string{
+				localizedCompletionText(lang, result, lan, fingerprint),
+				localizedTechnicalDetailsText(lang, result, lan, fingerprint),
+				localizedPublicStatus(lang, "failed with "+result.RecoveryPassphrase+" and "+result.BootstrapToken, result),
 			}
-		}
-		if lang == "en" && containsArabic(completion) {
-			t.Fatal("English completion contains Arabic instructions")
-		}
-		malicious := result
-		malicious.RecoveryFile += result.RecoveryPassphrase
-		malicious.RootCertificateFile += result.BootstrapToken
-		for _, secret := range []string{result.RecoveryPassphrase, result.BootstrapToken} {
-			if strings.Contains(localizedCompletionText(lang, malicious, true, result.RecoveryPassphrase), secret) {
-				t.Errorf("%s completion leaked secret through a public field", lang)
+			for _, output := range outputs {
+				for _, secret := range []string{result.RecoveryPassphrase, result.BootstrapToken} {
+					if strings.Contains(output, secret) {
+						t.Errorf("%s LAN=%t: public text leaked a private value", lang, lan)
+					}
+				}
+				placeholder := "[قيمة خاصة]"
+				if lang == "en" {
+					placeholder = "[private value]"
+				}
+				if !strings.Contains(output, placeholder) {
+					t.Errorf("%s LAN=%t: public text lost its localized redaction marker", lang, lan)
+				}
 			}
-		}
-		status := localizedPublicStatus(lang, "failed with "+result.RecoveryPassphrase+" and "+result.BootstrapToken, result)
-		if strings.Contains(status, result.RecoveryPassphrase) || strings.Contains(status, result.BootstrapToken) {
-			t.Errorf("%s public status leaked private values", lang)
 		}
 	}
 }

@@ -640,16 +640,14 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
       assistant.getByRole("heading", { name: taskTitle, exact: true }),
     ).toBeVisible({ timeout: 2000 });
   } finally {
-    await test
-      .info()
-      .attach("actual-live-refresh-timing", {
-        body: Buffer.from(
-          JSON.stringify(
-            await assistant.evaluate(() => (window as any).__liveTiming),
-          ),
+    await test.info().attach("actual-live-refresh-timing", {
+      body: Buffer.from(
+        JSON.stringify(
+          await assistant.evaluate(() => (window as any).__liveTiming),
         ),
-        contentType: "application/json",
-      });
+      ),
+      contentType: "application/json",
+    });
   }
   await assistant.close();
   await secretary
@@ -1112,6 +1110,407 @@ test("actual signed record appears to verified guardian and restricted record st
   });
 });
 
+test("schedule settings generate distinct visit type IDs and preserve them when names change", async ({
+  page,
+}) => {
+  const auth = await command(page.request, "/staff/auth/login", {
+    username,
+    password,
+  });
+  const original = (
+    await (await page.request.get("/api/v1/staff/settings")).json()
+  ).data;
+  const nonce = Date.now();
+  const newNames = [
+    "نوع زيارة تلقائي أول " + nonce,
+    "نوع زيارة تلقائي ثان " + nonce,
+  ];
+  const uuid =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const schedule = page.locator(".card").filter({
+    has: page.getByRole("heading", { name: "المواعيد", exact: true }),
+  });
+  const rows = schedule.locator(".edit-row");
+  const readSettings = async () =>
+    (await (await page.request.get("/api/v1/staff/settings")).json()).data;
+  const saveSchedule = async () => {
+    const response = page.waitForResponse(
+      (r) =>
+        r.url().endsWith("/api/v1/staff/settings/schedule") &&
+        r.request().method() === "PUT",
+    );
+    await schedule.getByRole("button", { name: "حفظ", exact: true }).click();
+    const saved = await response;
+    expect(saved.ok(), await saved.text()).toBeTruthy();
+    await expect(
+      schedule.getByRole("button", { name: "حفظ", exact: true }),
+    ).toBeEnabled();
+  };
+  try {
+    await page.goto("/staff/settings");
+    await page
+      .locator(".tabs")
+      .getByRole("button", { name: "المواعيد", exact: true })
+      .click();
+    await expect(rows).toHaveCount(original.schedule.visitTypes.length);
+    expect(original.schedule.visitTypes.map((type: any) => type.id)).toEqual(
+      expect.arrayContaining(["e2e-examination", "e2e-journey"]),
+    );
+    await rows
+      .first()
+      .getByLabel("اسم نوع الزيارة بالإنجليزية", { exact: true })
+      .fill("Renamed existing type " + nonce);
+    for (const [index, name] of newNames.entries()) {
+      await schedule
+        .getByRole("button", { name: "إضافة نوع الزيارة", exact: true })
+        .click();
+      const row = rows.nth(original.schedule.visitTypes.length + index);
+      await row
+        .getByLabel("اسم نوع الزيارة بالعربية", { exact: true })
+        .fill(name);
+      await row
+        .getByLabel("اسم نوع الزيارة بالإنجليزية", { exact: true })
+        .fill("Automatic visit type " + index + " " + nonce);
+      await row
+        .getByLabel("مدة الزيارة (بالدقائق)", { exact: true })
+        .fill("15");
+      await row
+        .getByLabel("مدة الزيارة العاجلة (بالدقائق)", { exact: true })
+        .fill("10");
+      await row
+        .getByLabel("أجر الزيارة (بالجنيه)", { exact: true })
+        .fill("100");
+      await row
+        .getByLabel("أجر الزيارة العاجلة (بالجنيه)", { exact: true })
+        .fill("150");
+    }
+    // Staff can save complete visit types without entering or editing an internal code.
+    await expect(schedule.getByLabel("الرمز", { exact: true })).toHaveCount(0);
+    await saveSchedule();
+    const saved = await readSettings();
+    const savedTypes = saved.schedule.visitTypes;
+    expect(
+      savedTypes
+        .slice(0, original.schedule.visitTypes.length)
+        .map((type: any) => type.id),
+    ).toEqual(original.schedule.visitTypes.map((type: any) => type.id));
+    expect(savedTypes[0].nameEn).toBe("Renamed existing type " + nonce);
+    const added = newNames.map((name) =>
+      savedTypes.find((type: any) => type.nameAr === name),
+    );
+    for (const type of added) {
+      expect(type).toBeTruthy();
+      expect(type.id).toMatch(uuid);
+    }
+    const addedIds = added.map((type) => type.id);
+    expect(new Set(savedTypes.map((type: any) => type.id)).size).toBe(
+      savedTypes.length,
+    );
+    await page.reload();
+    await page
+      .locator(".tabs")
+      .getByRole("button", { name: "المواعيد", exact: true })
+      .click();
+    await expect(rows).toHaveCount(savedTypes.length);
+    const renamed = "نوع زيارة تلقائي معدل " + nonce;
+    await rows
+      .nth(original.schedule.visitTypes.length)
+      .getByLabel("اسم نوع الزيارة بالعربية", { exact: true })
+      .fill(renamed);
+    await rows
+      .nth(original.schedule.visitTypes.length)
+      .getByLabel("اسم نوع الزيارة بالإنجليزية", { exact: true })
+      .fill("Renamed automatic visit type " + nonce);
+    await saveSchedule();
+    const updatedTypes = (await readSettings()).schedule.visitTypes;
+    expect(updatedTypes.map((type: any) => type.id)).toEqual(
+      savedTypes.map((type: any) => type.id),
+    );
+    expect(updatedTypes.find((type: any) => type.nameAr === renamed)?.id).toBe(
+      addedIds[0],
+    );
+    expect(
+      updatedTypes.find((type: any) => type.nameAr === newNames[1])?.id,
+    ).toBe(addedIds[1]);
+  } finally {
+    const current = await readSettings();
+    await command(
+      page.request,
+      "/staff/settings/schedule",
+      { version: current._versions.schedule, value: original.schedule },
+      auth.csrf,
+      "PUT",
+    );
+  }
+});
+
+test("clinic settings preserve multiline details, typed phones and different weekday hours through reload", async ({
+  page,
+}) => {
+  const auth = await command(page.request, "/staff/auth/login", {
+    username,
+    password,
+  });
+  const readSettings = async () =>
+    (await (await page.request.get("/api/v1/staff/settings")).json()).data;
+  const original = await readSettings();
+  const legacyClinic = { ...original.clinic, phone: "0212345678" };
+  delete legacyClinic.phones;
+  delete legacyClinic.mapsUrl;
+  const legacySchedule = {
+    ...original.schedule,
+    days: [0, 2],
+    opens: "09:00",
+    closes: "15:30",
+  };
+  delete legacySchedule.weeklyHours;
+  const specialtyAr = "استشاري طب الأطفال\nماجستير طب الأطفال\nجامعة الاختبار";
+  const specialtyEn =
+    "Consultant pediatrician\nMSc Pediatrics\nSynthetic university";
+  const address = "12 شارع الاختبار\nالطابق الثاني، عيادة 3\nالقاهرة";
+  const mapsUrl = "https://maps.google.com/?q=synthetic-clinic-test";
+  const phones = [
+    { number: "+201000001234", kind: "mobile" },
+    { number: "02 3333 4444", kind: "landline" },
+    { number: "+201011223344", kind: "whatsapp" },
+    { number: "+201022334455", kind: "other", label: "حجز المواعيد" },
+  ];
+  const weeklyHours = [
+    { day: 0, label: "الأحد", opens: "09:30", closes: "13:30" },
+    { day: 2, label: "الثلاثاء", opens: "15:00", closes: "20:15" },
+    { day: 4, label: "الخميس", opens: "11:00", closes: "17:45" },
+  ];
+  const clinic = page.locator(".card").filter({
+    has: page.getByRole("heading", { name: "عيادة طب الأطفال", exact: true }),
+  });
+  const schedule = page.locator(".card").filter({
+    has: page.getByRole("heading", { name: "المواعيد", exact: true }),
+  });
+  const openSchedule = async () =>
+    page
+      .locator(".tabs")
+      .getByRole("button", { name: "المواعيد", exact: true })
+      .click();
+  const save = async (key: string, card: typeof clinic) => {
+    const response = page.waitForResponse(
+      (r) =>
+        r.url().endsWith("/api/v1/staff/settings/" + key) &&
+        r.request().method() === "PUT",
+    );
+    await card.getByRole("button", { name: "حفظ", exact: true }).click();
+    const saved = await response;
+    expect(saved.ok(), await saved.text()).toBeTruthy();
+    await expect(
+      card.getByRole("button", { name: "حفظ", exact: true }),
+    ).toBeEnabled();
+  };
+  try {
+    await command(
+      page.request,
+      "/staff/settings/clinic",
+      {
+        version: original._versions.clinic,
+        value: legacyClinic,
+      },
+      auth.csrf,
+      "PUT",
+    );
+    await command(
+      page.request,
+      "/staff/settings/schedule",
+      {
+        version: original._versions.schedule,
+        value: legacySchedule,
+      },
+      auth.csrf,
+      "PUT",
+    );
+    await page.goto("/staff/settings");
+    await expect(
+      clinic.getByRole("textbox", { name: "رقم الهاتف 1", exact: true }),
+    ).toHaveValue("0212345678");
+    await expect(
+      clinic.getByRole("combobox", { name: "نوع الرقم 1", exact: true }),
+    ).toHaveValue("mobile");
+    await expect(
+      clinic.getByLabel("التخصص والمؤهلات بالعربية", { exact: true }),
+    ).toHaveValue(legacyClinic.specialtyAr);
+    await expect(
+      clinic.getByLabel("عنوان العيادة", { exact: true }),
+    ).toHaveValue(legacyClinic.address);
+    await openSchedule();
+    for (const label of ["الأحد", "الثلاثاء"]) {
+      await expect(
+        schedule.getByRole("checkbox", { name: label, exact: true }),
+      ).toBeChecked();
+      await expect(
+        schedule.getByLabel("وقت فتح العيادة يوم " + label, { exact: true }),
+      ).toHaveValue("09:00");
+      await expect(
+        schedule.getByLabel("وقت إغلاق العيادة يوم " + label, { exact: true }),
+      ).toHaveValue("15:30");
+    }
+    await expect(
+      schedule.getByRole("checkbox", { name: "الاثنين", exact: true }),
+    ).not.toBeChecked();
+    await page
+      .locator(".tabs")
+      .getByRole("button", { name: "عيادة طب الأطفال", exact: true })
+      .click();
+    await clinic
+      .getByLabel("التخصص والمؤهلات بالعربية", { exact: true })
+      .fill(specialtyAr);
+    await clinic
+      .getByLabel("التخصص والمؤهلات بالإنجليزية", { exact: true })
+      .fill(specialtyEn);
+    await clinic.getByLabel("عنوان العيادة", { exact: true }).fill(address);
+    await clinic
+      .getByLabel("رابط موقع العيادة على الخرائط (اختياري)", { exact: true })
+      .fill(mapsUrl);
+    for (const [index, phone] of phones.entries()) {
+      if (index)
+        await clinic
+          .getByRole("button", { name: "إضافة رقم اتصال", exact: true })
+          .click();
+      await clinic
+        .getByRole("textbox", {
+          name: "رقم الهاتف " + (index + 1),
+          exact: true,
+        })
+        .fill(phone.number);
+      await clinic
+        .getByRole("combobox", {
+          name: "نوع الرقم " + (index + 1),
+          exact: true,
+        })
+        .selectOption(phone.kind);
+      if (phone.label)
+        await clinic
+          .getByLabel("وصف نوع الرقم " + (index + 1) + " (اختياري)", {
+            exact: true,
+          })
+          .fill(phone.label);
+    }
+    await save("clinic", clinic);
+    const savedClinic = (await readSettings()).clinic;
+    expect(savedClinic).toMatchObject({
+      specialtyAr,
+      specialtyEn,
+      address,
+      mapsUrl,
+      phones,
+      phone: phones[0].number,
+    });
+    await page.reload();
+    await expect(
+      clinic.getByLabel("التخصص والمؤهلات بالعربية", { exact: true }),
+    ).toHaveValue(specialtyAr);
+    await expect(
+      clinic.getByLabel("التخصص والمؤهلات بالإنجليزية", { exact: true }),
+    ).toHaveValue(specialtyEn);
+    await expect(
+      clinic.getByLabel("عنوان العيادة", { exact: true }),
+    ).toHaveValue(address);
+    await expect(
+      clinic.getByLabel("رابط موقع العيادة على الخرائط (اختياري)", {
+        exact: true,
+      }),
+    ).toHaveValue(mapsUrl);
+    for (const [index, phone] of phones.entries()) {
+      await expect(
+        clinic.getByRole("textbox", {
+          name: "رقم الهاتف " + (index + 1),
+          exact: true,
+        }),
+      ).toHaveValue(phone.number);
+      await expect(
+        clinic.getByRole("combobox", {
+          name: "نوع الرقم " + (index + 1),
+          exact: true,
+        }),
+      ).toHaveValue(phone.kind);
+      if (phone.label)
+        await expect(
+          clinic.getByLabel("وصف نوع الرقم " + (index + 1) + " (اختياري)", {
+            exact: true,
+          }),
+        ).toHaveValue(phone.label);
+    }
+    if (test.info().project.name === "chromium")
+      await page.screenshot({
+        path: "test-results/screenshots/clinic-details.png",
+        fullPage: true,
+      });
+    await openSchedule();
+    for (const hours of weeklyHours) {
+      await schedule
+        .getByRole("checkbox", { name: hours.label, exact: true })
+        .check();
+      await schedule
+        .getByLabel("وقت فتح العيادة يوم " + hours.label, { exact: true })
+        .fill(hours.opens);
+      await schedule
+        .getByLabel("وقت إغلاق العيادة يوم " + hours.label, { exact: true })
+        .fill(hours.closes);
+    }
+    await save("schedule", schedule);
+    const savedSchedule = (await readSettings()).schedule;
+    expect(savedSchedule.weeklyHours).toEqual([
+      { day: 0, opens: "09:30", closes: "13:30" },
+      { day: 2, opens: "15:00", closes: "20:15" },
+      { day: 4, opens: "11:00", closes: "17:45" },
+    ]);
+    expect(savedSchedule.days).toEqual([0, 2, 4]);
+    expect(savedSchedule.visitTypes.map((type: any) => type.id)).toEqual(
+      original.schedule.visitTypes.map((type: any) => type.id),
+    );
+    await page.reload();
+    await openSchedule();
+    for (const hours of weeklyHours) {
+      await expect(
+        schedule.getByRole("checkbox", { name: hours.label, exact: true }),
+      ).toBeChecked();
+      await expect(
+        schedule.getByLabel("وقت فتح العيادة يوم " + hours.label, {
+          exact: true,
+        }),
+      ).toHaveValue(hours.opens);
+      await expect(
+        schedule.getByLabel("وقت إغلاق العيادة يوم " + hours.label, {
+          exact: true,
+        }),
+      ).toHaveValue(hours.closes);
+    }
+    await expect(
+      schedule.getByRole("checkbox", { name: "الاثنين", exact: true }),
+    ).not.toBeChecked();
+    await expect(
+      schedule.getByLabel("وقت فتح العيادة يوم الاثنين", { exact: true }),
+    ).toBeDisabled();
+    if (test.info().project.name === "chromium")
+      await page.screenshot({
+        path: "test-results/screenshots/clinic-weekly-hours.png",
+        fullPage: true,
+      });
+  } finally {
+    const current = await readSettings();
+    await command(
+      page.request,
+      "/staff/settings/clinic",
+      { version: current._versions.clinic, value: original.clinic },
+      auth.csrf,
+      "PUT",
+    );
+    await command(
+      page.request,
+      "/staff/settings/schedule",
+      { version: current._versions.schedule, value: original.schedule },
+      auth.csrf,
+      "PUT",
+    );
+  }
+});
+
 test("actual Go print-engine SVG renders under the embedded server CSP", async ({
   page,
   request,
@@ -1217,7 +1616,7 @@ test("actual Go print-engine SVG renders under the embedded server CSP", async (
   );
 });
 
-test("temporary guardian password and current-policy acknowledgements gate the real portal", async ({
+test("temporary guardian password and current-policy acknowledgements gate the real portal after reconnect", async ({
   page,
   playwright,
 }) => {
@@ -1276,6 +1675,10 @@ test("temporary guardian password and current-policy acknowledgements gate the r
   await expect(
     page.getByRole("heading", { name: "طلب إضافة طفل", exact: true }),
   ).toBeVisible();
+  await page.context().setOffline(true);
+  await expect(
+    page.locator(".offline-banner").filter({ hasText: "الحفظ معطل" }),
+  ).toBeVisible();
   await command(
     staff,
     "/staff/policies",
@@ -1289,6 +1692,7 @@ test("temporary guardian password and current-policy acknowledgements gate the r
     },
     auth.csrf,
   );
+  await page.context().setOffline(false);
   await expect(
     page.getByRole("heading", {
       name: "مراجعة سياسات العيادة الحالية",

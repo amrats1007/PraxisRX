@@ -16,7 +16,10 @@ const ownedLANAliasAddedSeparator = ownedLANAlias + " (preceding newline added)"
 
 func lanAliasApplies(p Plan) bool {
 	u, err := url.Parse(p.Runtime.LANOrigin)
-	return err == nil && p.LAN && u.Scheme == "https" && strings.EqualFold(u.Hostname(), "PraxisRx")
+	// The managed entry points this computer to loopback in either mode.
+	// Keep its original ownership marker so existing entries remain idempotent
+	// and legacy localhost or other hostnames retain their current resolution.
+	return err == nil && u.Scheme == "https" && strings.EqualFold(u.Hostname(), "PraxisRx")
 }
 
 type hostsLine struct {

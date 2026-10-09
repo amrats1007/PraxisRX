@@ -111,7 +111,7 @@ func TestPreviewSyntheticPlanUsesOnlyFixedFictionalLocations(t *testing.T) {
 	if local.Runtime.DataDir != `C:\PraxisRX-Preview\data` || local.Runtime.BackupDir != `C:\PraxisRX-Preview\backups` || local.Runtime.StateDir != `C:\PraxisRX-Preview\state` {
 		t.Fatal("preview plan depends on current installation locations")
 	}
-	if local.LAN || local.Runtime.LANOrigin != "https://localhost:8443" || !lan.LAN || lan.Runtime.LANOrigin != "https://PraxisRx:8443" {
+	if local.LAN || local.Runtime.LANOrigin != "https://PraxisRx:8443" || local.Runtime.Listen != "127.0.0.1:8443" || !lan.LAN || lan.Runtime.LANOrigin != "https://PraxisRx:8443" || lan.Runtime.Listen != ":8443" {
 		t.Fatal("preview plan network state is inconsistent")
 	}
 }
@@ -122,7 +122,7 @@ func TestNativePreviewSnapshotsAtRequestedDPIs(t *testing.T) {
 		state string
 		dpi   string
 		w, h  int
-	}{{"initial", "96", 900, 720}, {"running", "96", 900, 720}, {"complete", "120", 1125, 900}, {"initial", "120", 1125, 900}}
+	}{{"initial", "96", 900, 720}, {"running", "96", 900, 720}, {"complete", "120", 1125, 790}, {"complete-closed", "96", 900, 632}, {"error-release", "96", 900, 720}, {"error-release-closed", "96", 900, 720}, {"initial", "120", 1125, 900}, {"initial", "180", 1687, 1350}}
 	for _, test := range tests {
 		path := filepath.Join(dir, test.state+"-"+test.dpi+"dpi.png")
 		if err := previewWizard([]string{"--preview", test.state, "--snapshot", path, "--dpi", test.dpi}); err != nil {
@@ -141,9 +141,9 @@ func TestNativePreviewSnapshotsAtRequestedDPIs(t *testing.T) {
 		if r != 0xf4f4 || g != 0xf7f7 || b != 0xfafa || a != 0xffff {
 			t.Fatalf("native %s preview did not use production background: %x %x %x %x", test.state, r, g, b, a)
 		}
-		if test.state == "initial" || test.state == "complete" {
+		if test.state == "initial" || test.state == "complete-closed" {
 			controlID := controlData
-			if test.state == "complete" {
+			if test.state == "complete-closed" {
 				controlID = controlPassphrase
 			}
 			var data field

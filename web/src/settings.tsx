@@ -3,6 +3,15 @@ import { CredentialReissue } from "./credentials";
 import { MasterDataSettings } from "./clinical-master";
 import { LogoUpload } from "./branding";
 import {
+  ClinicContactFields,
+  ClinicSpecialtyFields,
+  WeeklyHoursEditor,
+  clinicContactValue,
+  clinicPhones,
+  weeklyScheduleValue,
+  workingDays,
+} from "./clinic-setup-fields";
+import {
   api,
   downloadCommand,
   field,
@@ -181,9 +190,8 @@ function SettingEditor({
   const [channels, setChannels] = useState<Row[]>(list(values.paymentChannels));
   const [taskRules, setTaskRules] = useState<Row[]>(list(values.taskRules));
   const [services, setServices] = useState<Row[]>(list(current.services));
-  const [days, setDays] = useState<number[]>(
-    list(current.days) as unknown as number[],
-  );
+  const [days, setDays] = useState(() => workingDays(current));
+  const [phones, setPhones] = useState(() => clinicPhones(current));
   const update = (name: string, value: any) =>
     api("/staff/settings/" + name, "PUT", {
       version: values._versions?.[name] ?? 0,
@@ -353,13 +361,18 @@ function SettingEditor({
         reset={false}
         onSubmit={async (v) => {
           let value: Row | Row[] = {};
-          if (key === "clinic") value = { ...current, ...v, services, logo };
+          if (key === "clinic")
+            value = {
+              ...current,
+              ...v,
+              ...clinicContactValue(phones, v.mapsUrl, lang, current),
+              services,
+              logo,
+            };
           if (key === "schedule")
             value = {
               ...current,
-              opens: v.opens,
-              closes: v.closes,
-              days,
+              ...weeklyScheduleValue(days, lang),
               visitTypes: scheduleTypes.map((item) => ({
                 ...Object.fromEntries(
                   Object.entries(item).filter(
@@ -426,29 +439,11 @@ function SettingEditor({
               label={t("physicianNameEn")}
               defaultValue={current.physicianNameEn}
             />
-            <Field
-              name="specialtyAr"
-              label={lang === "ar" ? "التخصص بالعربية" : "Specialty in Arabic"}
-              defaultValue={current.specialtyAr}
-            />
-            <Field
-              name="specialtyEn"
-              label={
-                lang === "ar" ? "التخصص بالإنجليزية" : "Specialty in English"
-              }
-              defaultValue={current.specialtyEn}
-            />
-            <Field
-              name="address"
-              label={t("address")}
-              required
-              defaultValue={current.address}
-            />
-            <Field
-              name="phone"
-              label={t("phone")}
-              required
-              defaultValue={current.phone}
+            <ClinicSpecialtyFields current={current} />
+            <ClinicContactFields
+              current={current}
+              phones={phones}
+              onPhonesChange={setPhones}
             />
             <Field
               name="email"
@@ -515,40 +510,7 @@ function SettingEditor({
         )}
         {key === "schedule" && (
           <>
-            <Field
-              name="opens"
-              label={lang === "ar" ? "يفتح" : "Opens"}
-              type="time"
-              required
-              defaultValue={current.opens}
-            />
-            <Field
-              name="closes"
-              label={lang === "ar" ? "يغلق" : "Closes"}
-              type="time"
-              required
-              defaultValue={current.closes}
-            />
-            <div className="wide check-row">
-              {[0, 1, 2, 3, 4, 5, 6].map((d) => (
-                <label className="check" key={d}>
-                  <input
-                    type="checkbox"
-                    checked={days.includes(d)}
-                    onChange={(e) =>
-                      setDays(
-                        e.target.checked
-                          ? [...days, d]
-                          : days.filter((x) => x !== d),
-                      )
-                    }
-                  />
-                  {new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en", {
-                    weekday: "long",
-                  }).format(new Date(2026, 9, 4 + d))}
-                </label>
-              ))}
-            </div>
+            <WeeklyHoursEditor days={days} onChange={setDays} />
             <div className="wide">
               {scheduleTypes.map((type, i) => (
                 <EditRow
@@ -561,7 +523,6 @@ function SettingEditor({
                       Number(type.urgentPriceMinor ?? type.priceMinor) / 100,
                   }}
                   fields={[
-                    "id",
                     "nameAr",
                     "nameEn",
                     "durationMinutes",
@@ -570,14 +531,30 @@ function SettingEditor({
                     "urgentPrice",
                   ]}
                   labels={{
-                    id: lang === "ar" ? "الرمز" : "ID",
-                    nameAr: t("clinicNameAr"),
-                    nameEn: t("clinicNameEn"),
-                    durationMinutes: t("duration"),
+                    nameAr:
+                      lang === "ar"
+                        ? "اسم نوع الزيارة بالعربية"
+                        : "Visit type name in Arabic",
+                    nameEn:
+                      lang === "ar"
+                        ? "اسم نوع الزيارة بالإنجليزية"
+                        : "Visit type name in English",
+                    durationMinutes:
+                      lang === "ar"
+                        ? "مدة الزيارة (بالدقائق)"
+                        : "Visit duration (minutes)",
                     urgentDurationMinutes:
-                      lang === "ar" ? "مدة العاجل" : "Urgent duration",
-                    price: t("fee"),
-                    urgentPrice: lang === "ar" ? "أجر العاجل" : "Urgent fee",
+                      lang === "ar"
+                        ? "مدة الزيارة العاجلة (بالدقائق)"
+                        : "Urgent visit duration (minutes)",
+                    price:
+                      lang === "ar"
+                        ? "أجر الزيارة (بالجنيه)"
+                        : "Visit fee (EGP)",
+                    urgentPrice:
+                      lang === "ar"
+                        ? "أجر الزيارة العاجلة (بالجنيه)"
+                        : "Urgent visit fee (EGP)",
                   }}
                   onChange={(row) =>
                     setTypes(scheduleTypes.map((x, j) => (j === i ? row : x)))
@@ -589,7 +566,12 @@ function SettingEditor({
               ))}
               <button
                 type="button"
-                onClick={() => setTypes([...scheduleTypes, { enabled: true }])}
+                onClick={() =>
+                  setTypes([
+                    ...scheduleTypes,
+                    { id: crypto.randomUUID(), enabled: true },
+                  ])
+                }
               >
                 {t("new")} {t("visitType")}
               </button>
@@ -1515,6 +1497,13 @@ function PrintLayouts() {
               : "Enter preview text. Check actual text length before physical testing."}
           </p>
           {[
+            "clinicNameAr",
+            "clinicNameEn",
+            "specialtyAr",
+            "specialtyEn",
+            "address",
+            "phone",
+            "phones",
             "patientName",
             "dob",
             "recordDate",
@@ -1525,13 +1514,50 @@ function PrintLayouts() {
             "diagnosis",
           ].map((k) => (
             <label className="field" key={k}>
-              <span>{t(k)}</span>
+              <span>
+                {(
+                  {
+                    specialtyAr:
+                      lang === "ar"
+                        ? "التخصص والمؤهلات بالعربية"
+                        : "Specialty and qualifications in Arabic",
+                    specialtyEn:
+                      lang === "ar"
+                        ? "التخصص والمؤهلات بالإنجليزية"
+                        : "Specialty and qualifications in English",
+                    address: lang === "ar" ? "عنوان العيادة" : "Clinic address",
+                    phone:
+                      lang === "ar"
+                        ? "رقم الاتصال الأول للعيادة"
+                        : "First clinic contact number",
+                    phones:
+                      lang === "ar"
+                        ? "كل أرقام اتصال العيادة"
+                        : "All clinic contact numbers",
+                  } as Row
+                )[k] || t(k)}
+              </span>
               <textarea
                 value={previewValues[k] || ""}
                 onChange={(e) =>
                   setPreviewValues({ ...previewValues, [k]: e.target.value })
                 }
               />
+              {[
+                "clinicNameAr",
+                "clinicNameEn",
+                "specialtyAr",
+                "specialtyEn",
+                "address",
+                "phone",
+                "phones",
+              ].includes(k) && (
+                <small>
+                  {lang === "ar"
+                    ? "اختياري: تستخدم المعاينة بيانات العيادة المحفوظة ما لم تدخل نصاً بديلاً."
+                    : "Optional: the preview uses saved clinic details unless you enter different text."}
+                </small>
+              )}
             </label>
           ))}
           <button

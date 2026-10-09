@@ -53,14 +53,15 @@ type Result struct {
 	Existing            bool   `json:"existing"`
 }
 type journal struct {
-	Version       int    `json:"version"`
-	Plan          Plan   `json:"plan"`
-	ReleaseSHA256 string `json:"releaseSHA256"`
-	Copied        bool   `json:"copied"`
-	TLS           bool   `json:"tls"`
-	Initialized   bool   `json:"initialized"`
-	Installed     bool   `json:"installed"`
-	Complete      bool   `json:"complete"`
+	Version            int    `json:"version"`
+	Plan               Plan   `json:"plan"`
+	ReleaseSHA256      string `json:"releaseSHA256"`
+	Copied             bool   `json:"copied"`
+	TLS                bool   `json:"tls"`
+	Initialized        bool   `json:"initialized"`
+	Installed          bool   `json:"installed"`
+	Complete           bool   `json:"complete"`
+	LocalPraxisRxAlias int    `json:"localPraxisRxAlias,omitempty"`
 }
 
 func ExistingPlan(loc Locations) (Plan, bool, error) {
@@ -86,7 +87,8 @@ func ExistingPlan(loc Locations) (Plan, bool, error) {
 	if !strings.EqualFold(j.Plan.AppDir, filepath.Join(loc.ProgramFiles, "PraxisRX")) || !strings.EqualFold(j.Plan.ConfigDir, filepath.Join(loc.ProgramData, "PraxisRX", "config")) {
 		return Plan{}, false, errors.New("existing setup journal has unrelated authority paths")
 	}
-	return j.Plan, true, nil
+	p, err := effectiveJournalPlan(j)
+	return p, err == nil, err
 }
 
 // Install retains data, keys and recovery on every failure. It only rolls back
@@ -154,7 +156,11 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 		}
 		j = journal{Version: 1, Plan: p, ReleaseSHA256: releaseHash}
 	} else {
-		if !reflect.DeepEqual(j.Plan, p) {
+		expected, e := effectiveJournalPlan(j)
+		if e != nil {
+			return result, e
+		}
+		if !reflect.DeepEqual(expected, p) {
 			return result, errors.New("existing setup uses different folders or network settings; existing clinical data is retained")
 		}
 		if !strings.EqualFold(j.ReleaseSHA256, releaseHash) {
@@ -231,8 +237,13 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 			return result, e
 		}
 		var saved Runtime
-		if json.Unmarshal(cfg, &saved) != nil || saved != p.Runtime {
+		if json.Unmarshal(cfg, &saved) != nil || !ownedRuntimeMatches(j, p, saved) {
 			return result, errors.New("runtime configuration differs from the owned installer journal")
+		}
+		if isLegacyLocalPlan(j.Plan) {
+			if _, _, e := readOwnedLocalRuntime(ctx, j, p, fx); e != nil {
+				return result, e
+			}
 		}
 	}
 	createdService, createdRoot, createdFirewall, createdAlias := false, false, false, false
@@ -344,6 +355,27 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 	notify("تثبيت شهادة العيادة العامة على هذا الجهاز")
 	if createdRoot, err = fx.TrustRoot(ctx, p); err != nil {
 		return result, err
+	}
+	if isLegacyLocalPlan(j.Plan) {
+		var stopped bool
+		p, stopped, err = migrateLocalPraxisRxAlias(ctx, j, &j, fx, service, saveState, notify)
+		if stopped {
+			service.Running = false
+			defer func() {
+				if err == nil {
+					return
+				}
+				current, e := fx.InspectService(context.WithoutCancel(ctx))
+				if e == nil && current.Exists && !current.Running && strings.EqualFold(current.Executable, p.Executable) && strings.EqualFold(current.Config, p.ConfigFile) {
+					if e = fx.RunServer(context.WithoutCancel(ctx), p, []string{"start"}, ""); e != nil {
+						err = errors.Join(err, errors.New("retained clinic service could not be restarted"), e)
+					}
+				}
+			}()
+		}
+		if err != nil {
+			return result, err
+		}
 	}
 	if lanAliasApplies(p) {
 		notify("تعريف اسم PraxisRx على هذا الكمبيوتر")

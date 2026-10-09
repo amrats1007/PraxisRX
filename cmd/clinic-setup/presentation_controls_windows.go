@@ -179,17 +179,8 @@ func (t *wizardTheme) paintNativeOption(hwnd, dc uintptr) {
 		}
 	}
 	t.DrawText(dc, windowText(hwnd), textRect, t.TextFont(), text, flags)
-	focus, _, _ := themeGetFocus.Call()
-	state, _, _ := procSendMessage.Call(hwnd, 0x0129, 0, 0) // WM_QUERYUISTATE
-	if focus == hwnd && !disabled && state&1 == 0 {
-		focusRect := rect
-		focusRect.Left += t.px(4)
-		focusRect.Top += t.px(4)
-		focusRect.Right -= t.px(4)
-		focusRect.Bottom -= t.px(4)
-		themeSetTextColor.Call(dc, uintptr(t.Colors.Teal))
-		themeSetBkColor.Call(dc, uintptr(fill))
-		themeDrawFocusRect.Call(dc, uintptr(unsafe.Pointer(&focusRect)))
+	if KeyboardFocusVisible(hwnd) && !disabled {
+		t.DrawFocusRing(dc, rect, t.Colors.Teal)
 	}
 }
 

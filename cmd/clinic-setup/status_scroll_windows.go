@@ -12,6 +12,7 @@ import (
 
 const (
 	statusEMGetRect             = 0x00b2
+	statusEMSetRect             = 0x00b3
 	statusEMGetLineCount        = 0x00ba
 	statusEMGetFirstVisibleLine = 0x00ce
 	statusEMLineScroll          = 0x00b6
@@ -245,12 +246,10 @@ func statusScrollProc(hwnd uintptr, msg uint32, wparam, lparam, subclassID, refe
 	return result
 }
 
-func statusEditPage(edit uintptr) int32 {
-	var rect themeRect
-	procSendMessage.Call(edit, statusEMGetRect, 0, uintptr(unsafe.Pointer(&rect)))
+func statusEditLineHeight(edit uintptr) int32 {
 	dc, _, _ := statusGetDC.Call(edit)
 	if dc == 0 {
-		return 1
+		return 0
 	}
 	defer statusReleaseDC.Call(edit, dc)
 	font, _, _ := procSendMessage.Call(edit, 0x0031, 0, 0)
@@ -258,9 +257,44 @@ func statusEditPage(edit uintptr) int32 {
 	defer themeSelectObject.Call(dc, old)
 	var metrics statusTextMetrics
 	if ok, _, _ := statusGetTextMetrics.Call(dc, uintptr(unsafe.Pointer(&metrics))); ok == 0 || metrics.Height <= 0 {
+		return 0
+	}
+	return metrics.Height
+}
+
+// The status card and edit share a vertical center, but Inter's line cells
+// are shorter than Noto Sans Arabic's. Center the native wrapped line block
+// inside the edit; overflowing diagnostics keep its full scrollable height.
+func centerWizardStatusText(edit uintptr) {
+	var client, rect themeRect
+	if ok, _, _ := themeGetClientRect.Call(edit, uintptr(unsafe.Pointer(&client))); ok == 0 {
+		return
+	}
+	lineHeight := statusEditLineHeight(edit)
+	if lineHeight <= 0 {
+		return
+	}
+	count, _, _ := procSendMessage.Call(edit, statusEMGetLineCount, 0, 0)
+	padding := int32(0)
+	if height := int64(count) * int64(lineHeight); height < int64(client.Bottom-client.Top) {
+		padding = int32((int64(client.Bottom-client.Top) - height) / 2)
+	}
+	procSendMessage.Call(edit, statusEMGetRect, 0, uintptr(unsafe.Pointer(&rect)))
+	top, bottom := client.Top+padding, client.Bottom-padding
+	if rect.Top != top || rect.Bottom != bottom {
+		rect.Top, rect.Bottom = top, bottom
+		procSendMessage.Call(edit, statusEMSetRect, 0, uintptr(unsafe.Pointer(&rect)))
+	}
+}
+
+func statusEditPage(edit uintptr) int32 {
+	var rect themeRect
+	procSendMessage.Call(edit, statusEMGetRect, 0, uintptr(unsafe.Pointer(&rect)))
+	lineHeight := statusEditLineHeight(edit)
+	if lineHeight <= 0 {
 		return 1
 	}
-	page := (rect.Bottom - rect.Top) / metrics.Height
+	page := (rect.Bottom - rect.Top) / lineHeight
 	if page < 1 {
 		return 1
 	}
@@ -272,6 +306,15 @@ func statusEditPage(edit uintptr) int32 {
 // range without a second text-layout implementation.
 func SyncStatusScroll(edit, scroll uintptr) {
 	if edit == 0 || scroll == 0 {
+		return
+	}
+	// Honor the edit's own visibility, even while its parent is offscreen or
+	// hidden. Native text/font/selection messages must not revive a scrollbar
+	// belonging to a status card that was collapsed after successful setup.
+	styleIndex := int32(-16)
+	style, _, _ := statusGetWindowLong.Call(edit, uintptr(styleIndex))
+	if style&windowsVisible == 0 {
+		procShowWindow.Call(scroll, 0)
 		return
 	}
 	pair := statusPairFor(edit)
@@ -426,15 +469,7 @@ func (t *wizardTheme) paintStatusScrollbar(hwnd, dc uintptr) {
 			procDeleteObject.Call(pen)
 		}
 	}
-	focus, _, _ := themeGetFocus.Call()
-	if focus == hwnd {
-		focusRect := rect
-		focusRect.Left++
-		focusRect.Right--
-		focusRect.Top++
-		focusRect.Bottom--
-		themeSetTextColor.Call(dc, uintptr(t.Colors.Teal))
-		themeSetBkColor.Call(dc, uintptr(t.Colors.Soft))
-		themeDrawFocusRect.Call(dc, uintptr(unsafe.Pointer(&focusRect)))
+	if KeyboardFocusVisible(hwnd) {
+		t.DrawFocusRing(dc, rect, t.Colors.Teal)
 	}
 }

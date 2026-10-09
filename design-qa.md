@@ -1,93 +1,204 @@
-# Installer and application design QA — PraxisRX 1.0.0-rc.5
+# Installer design QA — PraxisRX 1.0.0 and historical revisions
 
-Review date: 2026-10-07. This report supersedes the rc.4 design review. The user's new target is a bilingual, light/dark installer with a localized product name and no product-logo symbol. The previous mark-present comparison and its wordmark-weight follow-up no longer define acceptance.
+Latest review date: 2026-10-08. The current section below covers detailed shortcut-folder diagnostics and inherited directory proof, with fixed product version 1.0.0 and canonical `bin/installers` output. Following sections preserve historical screenshot/artifact evidence for the earlier shortcut diagnostic, brand color matching, completion in a themed popup, the shared PraxisRx address, themed error popup, icon, slogan, version-label and status-line changes. Earlier bilingual/theme/logo-removal decisions remain in force.
+
+## Current detailed shortcut-folder diagnostic
+
+The latest screenshot reports a folder guard failure on another test computer. Native temporary Programs/Start Menu inheritance reproduces that guard; the new folder-chain proof and directory-handle identity/locking checks are documented in `docs/VERIFICATION.md`. The popup now carries the precise path, known reason, owner/trustee mask/flags where relevant, and setup SID, with translated headings/reason labels and intact technical values. Private credentials remain centrally redacted. This supplies target evidence for any remaining owner or broader-permission refusal, without silently granting trust or modifying Windows ACLs.
+
+All twelve exact executable captures in `.local/installer-folder-authority-review/` have requested dimensions and four equivalent architecture pairs match exactly. Arabic/light, English/dark and compact Arabic/light detailed errors were opened at original pixels: the path and technical values remain readable/selectable, the body scrolls when necessary, labels follow the language, and header/controls use the existing palette. Two local completion captures retain the branded address and completion popup. Full setup/GUI tests and vet, new successful/rejected directory inheritance and real pin/identity regressions, and exact executable validation passed on both architectures. Independent source review passed; no actual target-host installation or ACL changes occurred.
+
+Current setup hashes: x64 `76BA148CE5B334F82223C077034CA64BAEDF72655300E3C11065D35700862B3F` (26,290,688 bytes), x86 `AD04600FBF6B4641F9E23FC9D0E7D0E65E9E1098A1B18106979219839E549960` (25,336,832 bytes), superseding the earlier controller/GUI builds. Embedded verified server hashes and product version 1.0.0 remain unchanged.
+
+## Earlier shortcut-permission diagnostic
+
+The user's resume/error screenshots showed an English native-controller diagnostic inside the Arabic themed popup. A native temporary shortcut fixture reproduced the permission rejection, and the scoped inherited-delete fix is recorded in `docs/VERIFICATION.md`. The known shortcut and folder permission failures now show plain localized copy; unknown diagnostics remain intact. The popup retains current fonts, palette, rounded controls, selectable readonly text and keyboard dismissal. This is a functional resume correction plus localized diagnostic, with no redesign or new actual installation.
+
+All twelve actual executable captures in `.local/installer-shortcut-permissions-review/` have requested dimensions; four equivalent x64/x86 error pairs match exactly. Arabic/light and English/dark error views and Arabic/light local completion were opened at original pixels. The translated message fits without clipping, the new two-color brand and v1.0.0 remain, and completion still uses `https://PraxisRx:8443` with the status card removed. Compact 78-DPI views and both languages/themes are included. Full setup/installer tests and vet, protected inheritance/retained-file regressions and exact artifact validation passed on both architectures; no actual clinic host settings were changed.
+
+Current installer hashes: x64 `6808E7C465C32EA90FCAE4B4B1C0EFDFA6D03CE9E5E6552A8EF001EFAD853DF8` (26,271,744 bytes), x86 `211E02FF8C7A3178345FC9AD967DB5B543E92EB93A1FB1BA6070BAFCD745F47A` (25,319,424 bytes), superseding earlier controller/GUI builds. Embedded 1.0.0 server hashes are unchanged.
+
+## Earlier brand color matching
+
+The user's six installer/application reference screenshots show that the application colors the `RX` / `أر إكس` span separately. Source confirms `.brand` uses `--navy` and its nested span uses `--teal`. The native installer formerly painted the whole localized brand with Navy. It now uses the same two spans and exact existing palette: light `#17334e` + `#087778`, dark `#e1eaf1` + `#6ed3c5`. Arabic base/space/suffix positions preserve right alignment; English has no added space. The muted v1.0.0 label remains beside the combined measured name. Existing fonts, header height, slogan, icons and completion popup are retained.
+
+All eighteen actual executable captures under `.local/installer-brand-color-review/` have the requested dimensions and visible exact application Navy/Teal ink. All four equivalent x64/x86 initial pairs are identical. Four regular Arabic/English light/dark variants were opened at original pixels: the correct suffix is accented with no visible clipping/overlap or unwanted English space. Compact 78-DPI and larger 120-DPI initial views and all four completion-popup variants cover the new brand rendering. Full installer tests/vet passed on both architectures, and exact PE/manifest/payload/version/server/checksum/notices validation passed. Current setup SHA256: x64 `0556B3A696A2E48CBA3F760857FAC9098DB279F417B4E22D62EFA92DC2907C22` (26,267,136 bytes), x86 `F263E24EDFECB439CB7FFBCABEF3337206868D296E90A821AFCAD2E66ED436DA` (25,314,816 bytes), superseding prior GUI digests. The verified 1.0.0 servers and host settings are unchanged.
+
+## Earlier completion popup and collapsed completed status
+
+User reference: `C:/Users/amrat/AppData/Local/Temp/codex-clipboard-25781834-7435-4faf-9908-fbfbeee51789.png`. The marked bottom status region should be shown before/during installation and replaced with a popup on completion. The native status EDIT/SCROLLBAR and its soft-teal card are hidden after success. Footer controls move up by 88 logical pixels and the form shrinks from 900 × 720 to 900 × 632, retaining the data/recovery cards and masked private controls. Failed/retry setup keeps its status and themed error popup because setup has not completed.
+
+The completion popup shares the current language, Inter/Noto fonts, light/dark palette, rounded region and native controls with the error popup, with distinct success copy. It contains the branded URL, recovery-package/public-certificate paths, SHA256 fingerprint and existing next-step instructions, including LAN client guidance only in LAN mode. Its real multiline readonly EDIT preserves selection and all text; the conditional scrollbar exposes longer handoff instructions. OK, X, Enter and Escape dismiss it without closing the installer. Setup information can reopen it after dismissal or after changing language/theme. Automatic browser launch follows initial dismissal so it cannot hide the popup first.
+
+Actual binary evidence: all 36 requested captures in `.local/installer-completion-popup-final-review/` have the requested dimensions and all twelve x64/x86 pairs are identical. Arabic/light completion, dismissed completion, English/dark completion, Arabic/light compact completion and Arabic/light running views were opened at original pixels. Initial/running status cards remain; completed/dismissed forms show no status card or empty gap. The header version/slogan, private-field rows and mirrored footer controls remain readable. Compact 78-DPI and enlarged 120-DPI captures and Arabic/English light/dark combinations cover the new popup and action.
+
+Native tests verify status visibility through preparation/progress/retry, hidden scrollbar persistence after text/font/presentation changes, collapsed client size, repeat popup creation, full public handoff and credential redaction, masked private controls, keyboard/modal/focus restoration and selectable long scrolling. Full installer tests/vet, exact payload/PE/manifest/checksum/version/license validation passed on amd64 and 386. Current GUI hashes are x64 `32D72EC4740FFE8E2CF8B4DD28F77930A83687A30529196B51957E576221D2D7` (26,266,624 bytes) and x86 `EC839C6C4028530F7C3F40250868EC51CB8C7FE69C84D245DE234BDEC55A1EE1` (25,313,792 bytes), superseding the historical GUI hashes below. Embedded verified 1.0.0 servers are unchanged.
+
+Independent review checked source lifecycle/privacy and completion/dismissal/compact variants. It found one footer-button corner brush mismatch; the information action now uses the same form-background corner brush as the other footer actions. Fresh full tests/vet, rebuild, binary validation and final captures passed after that correction.
+
+No production installation, desktop capture, service/network/trust/clipboard change or actual clinic data was involved. These checks cover native installer UI and release artifacts; physical deployment acceptance remains separate.
+
+## Historical icon and inline-action review
 
 **Findings**
 
-No actionable P0, P1 or P2 findings remain in the reviewed source and visual scope. The exact rc.5 installers satisfy the seven requested changes. Native GDI and browser rendering are coherent adaptations of the same application design; this review does not claim pixel equality between their different forms.
+No actionable P0, P1 or P2 findings remain in the reviewed visual and source scope. The five requested changes pass. The review found and resolved a stale reveal tooltip, a native keyboard-focus regression, and cropped offscreen evidence before accepting the final captures. These corrections and their evidence are recorded below.
 
 **Acceptance against the user's request**
 
 | Requested change | Evidence and result |
 | --- | --- |
-| Arabic/English and light/dark like the application | Passed. All four combinations were opened in initial and completed states, with running states compared together. Language and theme controls identify their destination. The catalog translates captions, public setup stages, completion instructions and UI dialogs. State tests preserve paths, checks and credential masking through switches. |
-| Remove the product logo from installer and application | Passed. Final installer and fresh application headers contain the product name without the HeartPulse brand symbol. Source review also confirms its removal from public header, sidebar and login. Clinic-logo upload/rendering remains separate and intact. |
-| Improve operation-mode radio buttons | Passed. Native auto-radio buttons now appear as consistent tiles with clear selected border, tint and indicator. The real group retains exclusive click/Space/arrow behavior. A regression checks arrow wrapping in the actual wizard rather than a two-control surrogate. |
-| Correct vertical scrolling | Passed. Short status text has no redundant scrollbar; long completion text has a themed native vertical scrollbar on the left in Arabic and right in English. Range/page follow the real wrapped EDIT lines. Tests exercise line/page/thumb positions, native keyboard notifications, wheel deltas, both palettes and owner cleanup. A same-language theme change preserves the current reading position. |
-| Remove the Windows sentence | Passed. The former Windows 10/11 and 32/64-bit caption is absent from all final installer variants. |
-| Remove the installation subtitle | Passed. The former sentence about installing on the clinic computer is absent. The separate clinic-setup heading and relevant form instructions remain. |
-| Localize the name and place it according to direction | Passed. Arabic shows “براكسيس أر إكس” on the right; English shows “PraxisRX” on the left. The flow, labels and choices mirror appropriately while paths and credentials keep their natural LTR handling. |
+| Slogan below the product name | Passed. Current Arabic shows “رعاية منظّمة، وسجل آمن.” below the name on the right; English shows “Organized care, a secure record.” below the name on the left. The earlier “لكل طفل” wording and its English equivalent are absent. The copy follows the user's latest wording request; current capture evidence is recorded in the slogan revision below. |
+| Language and light/dark buttons become icons without visible text | Passed. Final headers use the actual Lucide Languages icon and Moon/Sun destination icons. They remain native buttons with localized action names and explanatory tooltips. Both languages and themes were opened in initial/completed views. |
+| Phrase copy and show buttons become inline icons | Passed. Copy and Eye icons sit beside the masked phrase field in the same row, mirrored appropriately for each language. Native bounds tests verify no overlap. Reveal changes only that field, changes the action to Hide/EyeOff, updates its tooltip, and restores masking when toggled again. |
+| Setup-token copy becomes an inline icon instead of a footer action | Passed. A separate Copy icon sits beside the token field. The visible “Setup token” label identifies the row even before the token is available. The old footer copy button is absent; phrase and token copy IDs remain distinct. |
+| Remove dotted outlines after pointer selection | Passed in native input/rendering tests. Mouse/touch selection hides keyboard cues without discarding native focus or selection. Keyboard navigation reveals a continuous solid palette-colored ring rather than the dotted Windows frame. The policy covers push buttons, radio/checkbox controls, field borders and the native status scrollbar. |
 
-**Source visual truth and comparison boundaries**
+**Source truth and normalization**
 
-- User-provided reference: `C:/Users/amrat/AppData/Local/Temp/codex-clipboard-e85be09b-ea5c-4f7f-8ebf-4c0a92934f8d.png`, 906 × 755 pixels, including Windows frame and the user's red change annotations. This is a previous-screen baseline with requested edits, not a requirement to preserve its marked elements.
-- Fresh application truth: `.local/app-brand-review/app-arabic-light.jpg` and `.local/app-brand-review/app-english-dark.jpg`, both 1265 × 712 desktop viewport images. They show the actual application setup view and updated header. The reviewer did not independently remeasure browser CSS viewport or deviceScaleFactor; the comparisons retain the supplied image pixels without resampling.
-- Application design source: `web/src/main.tsx`, `auth.tsx`, `i18n.ts` and `style.css`. These files were independently reviewed again. The actual application screenshots confirm visible header language/direction, product-symbol removal, font/palette continuity and clinic-logo upload controls.
-- Native implementation: the exact delivered `bin/installers/PraxisRX-Setup-x64.exe` and `PraxisRX-Setup-x86.exe`. Captures use the production native window, controls and GDI renderer with fixed fictional paths and masked dummy credentials. They are not HTML mockups or evidence of an installation on a clinic host.
-- The web source is a clinic-identity form; the installer is a storage/network/recovery form. Their content, viewport widths and action hierarchy serve different tasks. Shared typography, palette, surfaces, spacing and language direction are compared without copying web-only fields or its development banner into the installer.
-- Native previews capture the client area and exclude Windows title bar/taskbar. The previous-user-screen comparison retains its frame; that frame difference is not scored as a design defect. Application captures are viewport captures, not full-page form captures.
+- User reference: `C:/Users/amrat/AppData/Local/Temp/codex-clipboard-8707f612-dc29-470b-9985-11977eb1a9ea.png`, 915 × 767 pixels, including the Windows frame, desktop edges and red annotations.
+- Matching reference client crop: source rectangle (8, 40, 908, 760), producing 900 × 720 pixels. This removes the frame for the client-area comparison without resampling. A small frame-edge difference is not scored as a product defect.
+- Final implementation: `bin/installers/rc6/PraxisRX-Setup-x64.exe` and `PraxisRX-Setup-x86.exe`. Evidence uses their production native window, actual EDIT/BUTTON/SCROLLBAR controls and GDI rendering, with fictional paths and masked dummy credentials. It is not an HTML mockup or a clinic installation.
+- Native client: 900 × 720 logical pixels. CSS viewport/deviceScaleFactor do not apply. Captures use the specified native DPI with integer rounding; no scaling was applied to the accepted source/final comparison crops.
+- Reference and final initial state differ intentionally in selected BitLocker setting and displayed storage paths: the user reference has BitLocker checked and real default paths; isolated previews use unchecked optional protection and fixed fictional paths. These are state/content differences, not UI regressions.
+- The user requested changes to the marked header, private-action card and footer. Their annotations are instructions about those regions, not visual elements to reproduce. Unmarked cards, form hierarchy, radio styling, palettes and existing deployment behavior are preserved.
 
-**Combined evidence actually opened**
+**Combined comparison inputs actually opened**
+
+All paths in this section are under `.local/installer-icon-review/`.
 
 | Comparison input | Purpose |
 | --- | --- |
-| `.local/installer-bilingual-review/final-before-after.png` | User-annotated previous screen beside exact final Arabic/light installer; removal and radio/status improvements. |
-| `.local/installer-bilingual-review/final-app-native-ar-light.png` | Actual Arabic/light application and exact native installer together at their original pixels. |
-| `.local/installer-bilingual-review/final-app-native-en-dark.png` | Actual English/dark application and exact native installer together at their original pixels. |
-| `.local/installer-bilingual-review/final-app-native-header-ar-light.png` | Focused original-pixel header comparison: Arabic name, right alignment and symbol removal. |
-| `.local/installer-bilingual-review/final-app-native-header-en-dark.png` | Focused original-pixel header comparison: English name, left alignment and dark surfaces. |
-| `.local/installer-bilingual-review/final-running-four-variants.png` | All four running variants together; preserved layout, readable fixed paths and frozen actions. |
+| `final-before-after.png` | Original framed user reference and exact final Arabic/light client together. |
+| `final-reference-client-comparison.png` | Matched 900 × 720 reference/final client crops together, at their original pixels. |
+| `final-reference-header-comparison.png` | Focused original-pixel header comparison: icon buttons, Arabic name, shortened slogan and removal of visible toggle captions. |
+| `final-reference-private-actions-comparison.png` | Focused phrase and token rows: icons beside their matching fields, labels and preserved card boundaries. |
+| `final-reference-footer-comparison.png` | Focused removal of the old setup-token footer action, with Open/Install retained. |
+| `final-initial-four-variants.png` | Arabic/English and light/dark initial views together. Each constituent final image was also opened individually at its original dimensions. |
+| `final-complete-four-variants.png` | All four completed views together; each constituent image was also opened individually. |
 
-All four final initial and completion images were additionally opened individually. The final initial/completion contact sheets are available as `final-initial-four-variants.png` and `final-complete-four-variants.png`. Development-only sheets from the earlier review are retained separately and are not substituted for final rc.5 evidence.
+Focused comparisons were required because the 20-pixel action icons and row alignment are too small to assess confidently from a downscaled full-window sheet. The report does not treat separate image views as a combined comparison.
 
-**Native capture coverage and density**
+**Exact capture coverage**
 
-The logical native client is 900 × 720. Pixel dimensions follow the requested DPI with integer rounding. No CSS viewport applies to the native window.
+| Evidence group | Coverage | Dimensions and density |
+| --- | --- | --- |
+| `final-x64-{ar,en}-{light,dark}-{initial,running,complete}-96dpi.png` | Four language/theme combinations in three states; all initial/completed views opened, plus Arabic/dark and English/light running views | 900 × 720; 96 DPI / 1× |
+| `final-x64-{ar,en}-{light,dark}-initial-78dpi.png` | All four compact views opened | 731 × 585; 78 DPI / 0.8125× |
+| `final-x64-{ar,en}-{light,dark}-initial-120dpi.png` | All four captured; Arabic/light and English/dark opened | 1125 × 900; 120 DPI / 1.25× |
+| `final-x86-{ar,en}-{light,dark}-{initial,complete}-96dpi.png` | Four combinations in two states; Arabic/dark completed and English/light initial opened independently | 900 × 720; 96 DPI / 1× |
 
-| Exact-bundle evidence | Language/theme coverage | Pixel dimensions | State/scale |
-| --- | --- | --- | --- |
-| `final-x64-{ar,en}-{light,dark}-{initial,running,complete}-96dpi.png` | All four combinations | 900 × 720 | Initial, running, complete; 96 DPI / 1× |
-| `final-x64-{ar,en}-{light,dark}-initial-78dpi.png` | All four combinations captured; compact Arabic/dark and English/dark opened independently | 731 × 585 | Initial; 78 DPI / 0.8125× |
-| `final-x64-{ar,en}-{light,dark}-initial-120dpi.png` | All four combinations captured; Arabic/light and English/dark opened independently | 1125 × 900 | Initial; 120 DPI / 1.25× |
-| `final-x86-{ar,en}-{light,dark}-{initial,complete}-96dpi.png` | All four combinations | 900 × 720 | Initial and complete; 96 DPI / 1× |
-
-There are 28 exact-bundle PNGs in these groups. The reviewer independently verified SHA-256 equality for all eight equivalent x86/x64 initial/completion PNG pairs. The x86 Arabic/dark completion and English/light initial images were also opened independently. Compact and larger views were judged at their own sizes; DPI differences were not treated as mismatches against the 96-DPI images.
+The reviewer independently checked the dimensions of all 28 exact-bundle PNGs and verified byte equality for all eight equivalent x86/x64 initial/completion pairs. Each inspected compact/larger view retains the slogan, both private-action rows, labels and footer controls without overlap or relevant text clipping. The native screenshot tests additionally exercise larger 180-DPI output to exceed this monitor's tracking limit.
 
 **Required fidelity surfaces**
 
-- Fonts and typography: Arabic body/headings/name use privately bundled Noto Sans Arabic regular/semibold; English uses Inter regular/semibold. The Arabic product name now selects the Arabic face directly rather than depending on Inter fallback. The native headings and labels form a readable hierarchy, and no relevant label/action is clipped in the inspected initial, running, completed, compact or larger views. Browser/GDI antialiasing and optical weight differ. The native name is a plain localized caption; the web name retains its existing teal text accent. These are acceptable platform treatments, not a remaining requirement to reproduce the removed logo lockup.
-- Spacing and layout rhythm: 24-pixel logical outer spacing, rounded cards, thin borders, separated mode/storage/recovery sections and consistent button/input spacing follow the application. Arabic and English mirror the flow without collisions. All footer actions remain visible in the inspected compact and larger client views. Real frame/work-area fitting is separately covered by tests.
-- Colors and tokens: light tokens follow `#f4f7fa`, white surface, `#23354a`, `#5f7085`, `#e3e9ef`, `#087778`, `#e7f5f2` and `#17334e`. Dark tokens follow application `#14212e`, `#1b2c3b`, `#e1eaf1`, `#a0afbf`, `#314556`, `#6ed3c5` and `#24433f`. Active choices, primary actions, fixed paths and status surfaces use the active palette. Fixed data/backup paths are readonly and selectable with explicit muted text, avoiding Windows' forced low-contrast disabled-EDIT gray in dark mode.
-- Image quality and asset fidelity: removal of the product-logo symbol is intentional and verified; no replacement medical illustration, handcrafted logo or placeholder asset appears. The native theme embeds fonts only. Asset documentation no longer claims a logo is embedded or asks to rebuild one. The application retains the clinic-selected logo controls; its browser/PWA icon and unrelated clinical decorative icons are outside the requested beside-name symbol removal.
-- Copy and content: UI copy is available in both languages, with coherent ready/running/completed labels and separate recovery-phrase/setup-token actions. Removed Windows/subtitle copy stays absent. Public completion text retains the URL and recovery/certificate handoff while omitting both private values. Masked dummy fields are clearly distinct. Unknown technical diagnostics and dynamic paths remain intact rather than being replaced by invented translations.
+- Fonts and typography: the existing private Noto Sans Arabic regular/semibold and Inter regular/semibold faces remain. Arabic name/body copy and English name/body copy use their corresponding bundled fonts. The slogan has a quieter weight/color below the name, while card headings and primary actions retain their hierarchy. The inspected initial, completed, running, compact and larger views show no relevant caption truncation. Long masked private values are handled by actual single-line native EDIT controls with horizontal scrolling; a partial last mask glyph does not indicate loss of the underlying value.
+- Spacing and layout rhythm: existing 24-pixel logical outer margins, rounded cards, thin borders and section gaps remain. Five icon buttons use 42 × 42 logical targets with 20-pixel centered icons. Phrase copy/reveal share the phrase row; token copy shares the token row. Arabic/English mirror the action positions and header flow. The footer has only the existing primary and Open actions, with comfortable empty space where token copy previously appeared. Header content fits the unchanged 88-pixel band.
+- Colors and tokens: light mode retains background `#f4f7fa`, white surface, text `#23354a`, muted `#5f7085`, border `#e3e9ef`, teal `#087778` and soft `#e7f5f2`. Dark mode retains background `#14212e`, surface `#1b2c3b`, text `#e1eaf1`, muted `#a0afbf`, border `#314556`, teal `#6ed3c5` and soft `#24433f`. Icons tint with enabled/disabled theme text colors. Fixed paths remain readable and selectable while readonly. Initial/private actions are visibly disabled until their corresponding values exist; completed copy/reveal actions are enabled.
+- Image quality and asset fidelity: action icons are the actual pinned `lucide-react` 0.468.0 Languages, Moon, Sun, Copy, Eye and EyeOff paths, recorded with source/SVG/PNG hashes and ISC license. Transparent 128-pixel masks are area-filtered, tinted and composited through premultiplied BGRA AlphaBlend. Final inspected icons have consistent stroke weight, centering and clean backgrounds in both themes/scales. No product logo, medical illustration, text-glyph substitute or handcrafted replacement icon was added. GDI resource tests verify temporary bitmap/DC cleanup.
+- Copy and content: the final slogan matches the user's shortened scope in both languages. Recovery generation instructions remain, the token row gains a visible label, and unavailable-value placeholders are concise. Icon pixels contain no visible action text, but native action names/tooltips remain. Public completion text retains the URL and recovery/certificate instructions without either private value. Existing removal of the Windows caption and clinic-installation subtitle remains intact.
 
-**Review history and corrections**
+**Source and interaction corrections**
 
-1. The user changed the rc.4 target: add both languages/themes, remove the product symbol and two captions, improve choices/scrolling, and localize the name/direction. Exact final before/after and application/native comparisons show those intentional changes. The old mark-present QA and wordmark-weight P3 are superseded.
-2. [P2, resolved] The native radio group had no boundary after LAN, so an arrow moved focus into the data path instead of wrapping. This was reproduced independently with exact Win32 styles (`focused id=103`). A WS_GROUP boundary now starts on the following input, initial radio Tab-stop handling is corrected, and the actual-wizard arrow-wrap regression passes.
-3. [P2, resolved] Arabic product text initially selected Inter SemiBold and relied on system fallback. It now selects the bundled Noto Sans Arabic SemiBold face; the face-selection regression and final Arabic captures confirm the correction.
-4. [P2, resolved] Previously redacted public status could retain the Arabic marker after switching to English, and overlapping credentials needed longest-first replacement. Shared localization/redaction now translates the stored marker and removes longer secrets first. The stored-error regression verifies two English public markers without secret suffixes.
-5. Fixed-state palette refinement: development completion images used disabled EDIT controls, allowing Windows to force its gray text color. Readonly, selectable paths now use the theme's explicit muted foreground and matching border/fill. Final running/completion images confirm readable paths in both themes; installation inputs remain frozen.
-6. [P2, resolved] Rewriting identical status text on a theme-only switch reset the reading position. Presentation now leaves unchanged status text intact. The native long-completion regression scrolls down, changes theme and confirms the same first visible line.
+1. [P2, resolved] Reveal changed the native Show caption and eye icon but initially left the tooltip on Show. The reviewer reproduced this with a fresh native tooltip test, which failed at the real caption comparison. `togglePhraseVisibility` now refreshes after changing the mask/caption. The same test passes after the fix on amd64 and 386, including caption retrieval after GC and language/theme changes. Token masking remains unchanged during phrase reveal.
+2. [P2, resolved] Native radio keyboard activation synthesizes mouse messages inside BM_CLICK. Treating those messages as real pointer input hid the keyboard ring after an arrow selection. A nested native-click guard now preserves keyboard cues through native automatic radio selection. Actual IsDialogMessage arrow and Tab tests confirm selected-state navigation and continuous solid focus rendering; returning to pointer input hides the ring without clearing focus.
+3. [P2 evidence blocker, resolved] A development 120-DPI capture was silently cropped to 1125 × 845 instead of 1125 × 900. The reviewer reproduced the cause in its own offscreen native window: the DPI-unaware process saw a 1536 × 864 screen and a maximum tracking height of 884; CreateWindow constrained the outer window before ShowWindow. A preview-only SetWindowPos call suppresses WM_WINDOWPOSCHANGING tracking validation, keeps the window offscreen/nonactivating, and checks exact client dimensions. Production work-area fitting is unchanged. Fresh 120/180-DPI tests and all final 78/96/120-DPI PNG checks pass. The rejected development capture is not final evidence. The native mechanism is documented by [Microsoft](https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-windowposchanging).
+4. Compatibility correction: default Windows common-control activation rejected the full V3 tooltip cbSize. The native TOOLINFOW allocation retains correct 48-byte x86 / 72-byte x64 pointer layouts, while cbSize uses the compatible V2 prefix (44 / 64 bytes). Real registration, GET→SET updates, retained UTF-16 buffers, ownership, fonts, colors and reading-direction flags are tested on both architectures. Tooltip strings contain action names only.
+5. Final content steering: the user requested removal of “آمن لكل طفل” from the initially proposed slogan. Final source and exact executable captures use the shorter Arabic/English copy recorded above. Earlier longer-slogan development images are not accepted as final.
 
-**Validation and residual limits**
+**Verification and release identity**
 
-- Fresh independent installer tests passed on amd64 and 386 during this review, and the full installer package passed after the first source corrections. After the final readonly/scroll changes, a fresh selection covering presentation, theme, status, language, radio and Arabic-brand tests passed. Scoped `git diff --check` passed.
-- The root release coordinator reported successful full rc.5 build/tests/vet for amd64 and 386, final setup checks/repack, exact payload/plan verification, and 8/8 Chromium journeys in 32.6 seconds against the final standalone server. These broader checks are coordinator-reported, not repeated by this visual reviewer.
-- Reviewed release identity from `bin/installers/installers.json`: x64 setup SHA256 `ACC83483346F0B2AD6D297D8C83392BA5B0A6DD22F2C5161A4AA66803BDC5C33`; x86 setup `49343FBC4090C805060CA72584423AB15585E27EBC60CB7225702064B0F29334`. Embedded server SHA256: amd64 `7FE81CE5DA5DA14373C5CB87432D2B677E1309174367E93F1A7601CAC5AE8369`; 386 `C1C38351100676F61129DBE8CC1BCD5357CD4CC6A63B7ACC54ED804BE3E0A512`.
-- Native controls retain their input semantics; tests exercise owned hidden controls rather than global keyboard/mouse/clipboard automation. These checks do not establish complete screen-reader accessibility or a physical keyboard/drag walkthrough.
-- Fresh application visual evidence covers desktop setup headers/form portions only. It does not independently demonstrate mobile/sidebar appearance or execution of clinic-logo upload; source review confirms the scoped removals/preservation, and the coordinator owns browser workflow verification.
-- No actual clinic installation, UAC approval, Windows service/firewall/hosts/certificate modification, router action or clipboard copy was performed for this review. Physical Windows 10/11 installation, mixed-DPI monitor movement, screen-reader assessment and clinic deployment acceptance remain separate checks. No native web console exists; browser-console inspection was not performed by this reviewer.
+- Independent reviewer tests passed on amd64 for tooltip/focus/private-action behavior (1.366 seconds) and exact native preview dimensions (2.762 seconds), and on 386 for those behaviors plus requested-DPI previews (4.160 seconds). These are actual owned native controls and renderers, not mirror-only tests of layout constants.
+- The coordinator reported a successful full versioned rc.6 build, `go test ./...` and `go vet ./...` on amd64 and 386, and final installer-package tests after the slogan change. It also reported exact PE/GUI manifest/payload/license validation and six read-only installation-plan cases. The reviewer inspected the completed build log and independently recomputed setup and server digests.
+- Reviewed current metadata: `bin/installers/rc6/installers.json`, version `PraxisRX 1.0.0-rc.6`. x64 setup SHA256 `D5008142D00E2A3A175C6374B699C0D7D05BE443A5FE9CF582C1741561562F91`; x86 setup `EC32F242AA02E7CD8A81E3E266DC54B858CC665F55A822BB7A8DDF3A35EE6326`. Standalone server SHA256: amd64 `A15A21BB4F087A9A2EE048ABCFCC3885D9C03401141E808E71E0A437AFCDF34A`; 386 `BF0C690876821BB72B06D3E04BA9196F366D552C306ABABD8A915816C3CED8E6`.
+- No web application source changed for this request. Browser journeys were not rerun for rc.6; prior rc.5 results remain historical evidence and are not described as a fresh rc.6 browser pass.
+
+**Residual limits and open questions**
+
+No unresolved design question blocks these five changes. Native tooltip content/font/palette/direction and pointer-versus-keyboard focus were verified through owned controls and rendering tests; an actual tooltip popup hover walkthrough and complete screen-reader assessment were not performed. These checks do not establish full accessibility compliance.
+
+No actual clinic installation, UAC approval, service/firewall/hosts/certificate modification, router action, clipboard copy or patient-data change was performed. Physical Windows 10/11 installation, mixed-DPI monitor movement and clinic deployment acceptance remain separate checks. Current evidence covers the native installer; the application's unchanged browser UI was not recaptured. There is no native browser console to inspect.
 
 **Implementation checklist**
 
-- [x] Review the seven requested changes against final visual and source evidence.
-- [x] Open actual application and exact native implementation together, including focused headers.
-- [x] Inspect all four initial/completion variants and running comparisons.
-- [x] Inspect compact Arabic/English dark and larger-scale representative views.
-- [x] Verify x86/x64 equivalent preview bytes and open representative x86 states.
-- [x] Recheck radio grouping, Arabic face, stored redaction, readonly palettes and scroll-position corrections.
-- [x] Preserve independent masked recovery/setup values and frozen installation settings.
-- [ ] Complete physical deployment and accessibility acceptance on clinic hardware.
+- [x] Compare the latest user reference and exact final client together.
+- [x] Open focused header/private-row/footer comparisons at original pixels.
+- [x] Verify the five requested changes and final shortened slogan.
+- [x] Inspect all four initial/completed language/theme variants.
+- [x] Inspect all four compact views, larger representatives, running states and x86 representatives.
+- [x] Independently verify all 28 capture dimensions and eight equivalent architecture pairs.
+- [x] Check tooltip/reveal, native keyboard-focus and preview-sizing corrections.
+- [x] Check fonts, spacing, colors, image assets and copy.
+- [x] Match setup/server hashes to current rc.6 metadata.
+- [ ] Perform physical deployment and complete accessibility acceptance on clinic hardware.
+
+Prior icon/slogan revision result: passed. Its setup digests above are historical; the current version-label revision identity follows.
+
+## Version beside product name — current rc.6 revision
+
+The reviewer opened the four exact final 96-DPI initial views and their combined contact sheet under `.local/installer-version-review/`, plus Arabic/dark at 78 DPI and English/light at 120 DPI. `v1.0.0-rc.6` is legible beside the name: left of the Arabic name and right of the English name, with a consistent gap and muted Inter text. The slogan, icon controls and form layout remain clear and do not overlap. The prior rc.6 Arabic/light image was also opened for comparison; independent pixel comparisons across all four initial language/theme pairs found changes only in the version-label row (y=24..36).
+
+Source review confirms that the label reads the embedded server release metadata, with BOM support, a 4096-byte limit and rejection of duplicate or unsafe values; it invents no development version. Actual native font measurements place the explicit LTR version run. The reviewer independently checked all 28 capture dimensions and eight byte-identical x64/x86 initial/completed pairs, and recomputed the setup/server digests. The coordinator reported successful fresh installer-package tests and vet on both architectures. Backend version and server hashes remain unchanged; this display-only revision preserves the installation/recovery release binding. No physical installation or browser rerun was performed for this change.
+
+Current delivered identity in `bin/installers/rc6/installers.json` (supersedes the previous setup digests):
+
+- x64 setup: 26,108,928 bytes; SHA256 `BF7497C012C38C871A548AEFDFD0169C6B124D49BCCA31083E6A04A361DF6996`.
+- x86 setup: 25,170,944 bytes; SHA256 `34FF778D4AB7C1301CBF593DC8B9AED13E25A5CBCE7BC8A3EAF0D230704A4808`.
+- Unchanged amd64 server SHA256: `A15A21BB4F087A9A2EE048ABCFCC3885D9C03401141E808E71E0A437AFCDF34A`.
+- Unchanged 386 server SHA256: `BF0C690876821BB72B06D3E04BA9196F366D552C306ABABD8A915816C3CED8E6`.
+
+No unresolved finding blocks the requested version label.
+
+Version-label revision result: passed. Its setup digests are superseded by the ready-status revision below.
+
+## Ready-status sentence break — earlier rc.6 revision
+
+The reviewer checked the explicit CRLF before the requested recovery/token sentence in Arabic and its English equivalent, then opened the fresh four-variant 96-DPI initial contact sheet and all four compact 78-DPI initial views under `.local/installer-status-line-review/`. Both sentences appear as two complete lines, with the recovery/token sentence starting the second line, no clipping and no unnecessary initial scrollbar in either language or theme. Independent checks passed for all 28 capture dimensions and eight equivalent architecture pairs; all four initial pixel differences from the prior version-label revision are confined to the status card.
+
+That revision's setup hashes were independently recomputed: x64 `615A0A7EDAF4399BC0CF27844DD234771BC4881C03907B0A197ED3FB5CD21198` (26,108,928 bytes), x86 `1361DD1772B53FE02350096716F678DFD967551392F8E92FE6FF5FDF1CB4D242` (25,170,944 bytes). These are superseded by the slogan revision below. Backend hashes remained unchanged; the coordinator reported fresh installer-package tests and vet passing on both architectures. No physical installation or browser rerun was performed for this copy-only revision.
 
 final result: passed
+
+## Slogan wording — earlier rc.6 revision
+
+The user specified **رعاية منظّمة، وسجل آمن.**; the corresponding English is **Organized care, a secure record.** Both source strings and current installation documentation match. Independent review opened all four Arabic/English light/dark 96-DPI captures and compact Arabic dark at 78 DPI under `.local/installer-slogan-review/`. The slogan is fully visible and aligned below the product name, the actual version remains legible beside it, and the recovery/token status sentence still starts on line two. Ten captures have exact requested dimensions; all four equivalent architecture pairs match byte-for-byte.
+
+Fresh installer-package tests and vet passed on both architectures, followed by GUI rebuilds and exact executable/payload/manifest/checksum validation. Current GUI hashes are x64 `4FA20E4A7A8862F8219C2656554A9A13D9D8247CB9465DE53ABE31F5C2CE88BC` (26,108,928 bytes) and x86 `2227C73B923C845DD6CFA99196F640C86A9591C260E280BB548D25A44AA9C188` (25,170,944 bytes), superseding earlier GUI digests. Generic aliases match. The embedded verified backend, release identity and installation/recovery binding are unchanged.
+
+Final result: passed. No actionable finding remains within this installer wording scope.
+
+## Fixed version and canonical folder — earlier 1.0.0 revision
+
+The product version is now exactly **1.0.0** in the source, server release metadata and embedded installer header. Ordinary edits and rebuilds retain this value until the user explicitly requests a new version. `bin/installers` is the canonical output; setup executables are directly inside it, with architecture-specific server inputs under `x64`/`x86`. The duplicate `rc6` folder was removed only after validating the replacement artifacts and checking the resolved cleanup path and generated-content whitelist.
+
+Exact native captures under `.local/installer-current-review/` retain the Arabic/English directions, light/dark palettes, inline icons, requested slogan and ready-message line break. Header views show `v1.0.0` fully beside the product name. All 28 captures have the requested dimensions and eight equivalent architecture pairs match byte-for-byte. Fresh complete native tests and vet passed on both architectures; frontend and installer builds, exact payload/manifest/license validation and deployment security checks passed.
+
+Current installer SHA256: x64 `D22B6BBE4E469AEF42F6563D8CD98D4EFD047AF10F2360F317EAE652516EA452` (26,108,416 bytes); x86 `80E262741ADDD63DEC5CD895DD866862B844C5AE19AC24F3F6B396DA7B6FCE7F` (25,170,432 bytes). These supersede all earlier artifacts in this report. The fixed displayed version does not bypass existing digest-based installation, update or recovery checks.
+
+Final result: passed for the requested version/output change. Physical clinic-host installation remains outside this verification.
+
+## Themed error popup — earlier 1.0.0 revision
+
+The user's screenshot showed a default Windows message box with an untranslated folder diagnostic. The replacement owned popup uses the selected Arabic/English direction, bundled fonts, light/dark palette, rounded surfaces and teal dismiss action. Its heading/details are native accessible STATIC labels; diagnostic text is a selectable readonly EDIT with a conditional themed scrollbar. The known folder error now gives localized instructions and preserves its path on a separate line. Unknown diagnostics and backend protections are retained; private recovery/setup values are redacted before every error display.
+
+Independent review opened both four-variant normal/long-error contact sheets and compact Arabic light/dark views under `.local/installer-error-review/`. Headings, complete messages and paths are readable without clipping or overlap. The normal dialog does not show an unnecessary scrollbar; long text scrolls on the left in Arabic and right in English. Captures preserve the actual native rounded window region. All 32 requested dimensions and twelve equivalent x64/x86 pairs passed; the unchanged initial header still shows v1.0.0 and the requested slogan.
+
+Native tests verify keyboard dismissal, external destruction, owner enabled/focus restoration, retained main message loop, native accessible labels, complete/selectable/scrollable diagnostics, startup resource cleanup, nonactivating previews and redaction. Final package tests/vet and exact executable/payload/manifest/license validation passed on both architectures. Current GUI hashes are x64 `4D9F3DDB1E6856FFA922A1A4E1146CD3F872D2EF2B99D4E3F58F7E6C261DF2B7` (26,197,504 bytes) and x86 `8535CA3DBB4FF8AA01F12B72D4FB63F977B3F56DB96AD713E83A3AA70F22E59B` (25,252,352 bytes), superseding earlier GUI hashes. The verified 1.0.0 backend and its authority bindings are unchanged; `bin/installers` has no rc6 duplicate.
+
+Final result: passed. No actionable finding remains within the requested error-dialog scope.
+
+## Shared PraxisRx address — current 1.0.0 revision
+
+The user's completion screenshot selected local-only mode but displayed localhost. Their explicit reply requested PraxisRx in both modes. Actual fresh-plan defaults, local-name provisioning and legacy-local migration now support `https://PraxisRx:8443`; local-only remains loopback-bound and creates no LAN firewall rule. The GUI reloads the authenticated effective plan after an interrupted migration so its Retry action uses the retained settings.
+
+Current exact executable captures under `.local/installer-both-mode-alias-review/` include local/LAN completion in both languages and themes, compact local views and larger Arabic local views. The URL is fully visible beside the correct local/LAN radio selection; the header shows v1.0.0 and private recovery/setup fields stay masked. All 22 dimensions and eight equivalent architecture pairs passed. Existing fonts, palette, layout, controls, slogan and themed error dialog are retained.
+
+Full setup/GUI native tests and vet passed on both architectures, including unchanged-release TLS and native shortcut/ACL contracts; current GUI builds and exact payload/manifest/checksum validation passed. Current setup hashes are x64 `B2F35A171067F0A6CB2B7A6FC3515368C239528E4BFFA2723D6807BACFBC33EF` (26,259,968 bytes) and x86 `F34FF0212BD638EBD9D34FB4432A16FEF2257F5236F5963E71ABC9EEF96B5F3E` (25,308,160 bytes), superseding prior GUI digests. The embedded 1.0.0 server and recovery-authority bindings remain unchanged; clinical data are retained, while TLS maintenance can append audit metadata.
+
+Final result: passed for the requested shared-address change. Host installation and physical acceptance remain operator actions.
+
+## Selected system symbol — 2026-10-09
+
+The selected first P/R symbol is used directly as transparent theme PNGs beside the live name, including RTL without mirroring. CUA reviewed the public header, authenticated sidebar and 360px mobile view. A discovered Arabic mobile close-button overlap was fixed; final measured clearance is 9.59px, with no horizontal overflow. The symbol remains clear on dark backgrounds. Ten native captures cover both languages/themes, 72/96/240 DPI, completion and the localized failure popup. Corresponding x64/x86 views match exactly. The original image, colors, slogan and version spacing remain clear.
+
+Evidence is under `.local/system-brand-review-20261009/`, including `final-web-*` screenshots and `native-*` captures. Full Go tests/vet and exact installer validation passed on both architectures; presentation tests passed in three browser engines. Offline-theme behavior passed in Chromium and Firefox after adding both images to the static shell cache. Windows WebKit offline emulation demonstrably also breaks local PNG blob decoding; its narrowly documented test skip is recorded with diagnostic evidence in the verification report. No unresolved product finding remains in this branding scope. Physical installation was not performed.

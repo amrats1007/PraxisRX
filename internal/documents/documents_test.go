@@ -2,6 +2,7 @@ package documents
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -38,6 +39,31 @@ func TestA5BilingualPDFAndOverflow(t *testing.T) {
 	l.Fields[0].Height = 1
 	if _, _, err = Render(l, nil); err == nil {
 		t.Fatal("overflow must fail")
+	}
+}
+
+func TestEnteredLineBreaksRemainSeparateInSVGAndPDF(t *testing.T) {
+	for _, newline := range []string{"\n", "\r\n", "\r"} {
+		t.Run(fmt.Sprintf("separator_%q", newline), func(t *testing.T) {
+			l := DefaultLayout()
+			l.Fields = []Field{{ID: "clinic", Key: "address", X: 8, Y: 8, Width: 132, Height: 40, Font: "Amiri", FontSize: 12, Alignment: "right", RTL: true, Visible: true}}
+			pdf, svg, err := Render(l, map[string]string{"address": "القاهرة" + newline + "الطابق الثاني"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Count(svg, "<path ") != 2 || !strings.Contains(svg, `aria-label="القاهرة"`) || !strings.Contains(svg, `aria-label="الطابق الثاني"`) {
+				t.Fatalf("entered lines collapsed in SVG: %s", svg[:min(len(svg), 250)])
+			}
+			for _, line := range []string{"القاهرة", "الطابق الثاني"} {
+				if !bytes.Contains(pdf, []byte("/ActualText <FEFF"+utf16hex(line)+">")) {
+					t.Fatalf("printed logical line missing: %s", line)
+				}
+			}
+			lines, err := shapeField(l.Fields[0], "القاهرة"+newline+"الطابق الثاني", l.HeightMm)
+			if err != nil || len(lines) != 2 || lines[1].Y <= lines[0].Y || lines[1].SVGPath == lines[0].SVGPath {
+				t.Fatalf("lines do not occupy distinct printed baselines: %v %+v", err, lines)
+			}
+		})
 	}
 }
 func TestGrowthBirthdayAndDomain(t *testing.T) {

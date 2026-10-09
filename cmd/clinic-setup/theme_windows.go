@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"runtime"
 	"strings"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -56,7 +57,6 @@ var (
 	themeRestoreDC             = gdi32.NewProc("RestoreDC")
 	themeFillRect              = user32.NewProc("FillRect")
 	themeDrawText              = user32.NewProc("DrawTextW")
-	themeDrawFocusRect         = user32.NewProc("DrawFocusRect")
 	themeGetDlgCtrlID          = user32.NewProc("GetDlgCtrlID")
 	themeIsWindowEnabled       = user32.NewProc("IsWindowEnabled")
 	themeSetWindowTheme        = themeUxtheme.NewProc("SetWindowTheme")
@@ -109,6 +109,7 @@ type wizardTheme struct {
 	backgroundBrush, surfaceBrush, softBrush, disabledBrush uintptr
 	fontResources                                           []uintptr
 	controlError                                            error
+	copiedButtons                                           map[uintptr]time.Time
 }
 
 func (t *wizardTheme) SetPresentation(language string, dark bool) error {
@@ -185,6 +186,9 @@ func newWizardTheme(dpi int) (theme *wizardTheme, err error) {
 		dpi = 96
 	}
 	theme = &wizardTheme{DPI: dpi}
+	if err = validateSetupIcons(); err != nil {
+		return theme, err
+	}
 	defer func() {
 		if err != nil {
 			theme.Close()
@@ -265,6 +269,7 @@ func (t *wizardTheme) Close() {
 	}
 	t.detachThemeButtons()
 	t.detachStatusScrollControls()
+	t.detachFocusControls()
 	for _, object := range []*uintptr{&t.BodyFont, &t.LatinFont, &t.HeadingFont, &t.TitleFont, &t.BrandFont, &t.LatinHeadingFont, &t.LatinTitleFont, &t.backgroundBrush, &t.surfaceBrush, &t.softBrush, &t.disabledBrush} {
 		if *object != 0 {
 			procDeleteObject.Call(*object)
@@ -339,6 +344,7 @@ func (t *wizardTheme) DrawText(hdc uintptr, text string, rect themeRect, font ui
 // owner drawing changes only push-button pixels. Auto radio/checkbox styles
 // retain their BM_GETCHECK state and standard keyboard group behavior.
 func (t *wizardTheme) StyleControl(id int, hwnd uintptr) {
+	t.installFocusControl(hwnd)
 	font := t.TextFont()
 	if id == controlData || id == controlBackup || id == controlPassphrase || id == controlToken {
 		font = t.LatinFont
@@ -375,7 +381,7 @@ func (t *wizardTheme) DrawButton(item *drawItemInfo) bool {
 	rect := item.Rect
 	cornerBrush := t.surfaceBrush
 	switch int(item.ControlID) {
-	case controlInstall, controlOpen, controlCopy:
+	case controlInstall, controlOpen, controlInformation:
 		cornerBrush = t.backgroundBrush
 	}
 	themeFillRect.Call(item.HDC, uintptr(unsafe.Pointer(&rect)), cornerBrush)
@@ -417,16 +423,15 @@ func (t *wizardTheme) DrawButton(item *drawItemInfo) bool {
 			flags |= themeDrawTextRTL
 		}
 	}
-	t.DrawText(item.HDC, windowText(item.Window), textRect, font, text, flags)
-	if item.ItemState&0x0010 != 0 && item.ItemState&0x0200 == 0 && !disabled {
-		focus := rect
-		focus.Left += t.px(4)
-		focus.Top += t.px(4)
-		focus.Right -= t.px(4)
-		focus.Bottom -= t.px(4)
-		themeSetTextColor.Call(item.HDC, uintptr(text))
-		themeSetBkColor.Call(item.HDC, uintptr(fill))
-		themeDrawFocusRect.Call(item.HDC, uintptr(unsafe.Pointer(&focus)))
+	if !t.drawButtonIcon(item, text, pressed) {
+		t.DrawText(item.HDC, windowText(item.Window), textRect, font, text, flags)
+	}
+	if item.ItemState&0x0010 != 0 && item.ItemState&0x0200 == 0 && !disabled && KeyboardFocusVisible(item.Window) {
+		focusColor := t.Colors.Teal
+		if primary {
+			focusColor = t.Colors.PrimaryText
+		}
+		t.DrawFocusRing(item.HDC, rect, focusColor)
 	}
 	return true
 }

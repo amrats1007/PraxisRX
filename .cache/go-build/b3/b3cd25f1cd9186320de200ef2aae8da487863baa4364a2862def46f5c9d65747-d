@@ -1,0 +1,10 @@
+./buffer.go
+./ccitt_rle.go
+./compress.go
+./consts.go
+./lzw_writer.go
+./reader.go
+./reader_config.go
+./reader_ycbcr.go
+./reader_ycbcr_jpeg.go
+./writer.go

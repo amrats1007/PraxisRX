@@ -28,7 +28,9 @@ import (
 	"time"
 )
 
-const Version = "1.0.0-rc.5"
+// Change the product version only when the user explicitly requests a new
+// release. Ordinary edits and rebuilds retain the current version.
+const Version = "1.0.0"
 
 type App struct {
 	Config   platform.Runtime

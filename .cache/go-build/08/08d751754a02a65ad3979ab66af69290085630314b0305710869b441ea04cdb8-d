@@ -1,0 +1,12 @@
+./atomic_windows.go
+./install.go
+./lan_alias.go
+./lan_alias_file_windows.go
+./lan_alias_windows.go
+./local_alias_migration.go
+./local_alias_migration_windows.go
+./native_recovery_windows.go
+./native_windows.go
+./plan.go
+./recovery_phrase.go
+./shortcut_folder_windows.go

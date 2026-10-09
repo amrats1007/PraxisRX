@@ -30,7 +30,7 @@ foreach ($property in $lock.packages.GetEnumerator()) {
 Get-ChildItem -LiteralPath 'internal/documents/fonts' -File -ErrorAction SilentlyContinue | Where-Object Name -Match '(LICENSE|OFL|NOTICE)' | ForEach-Object {
     [void]$notice.AppendLine("`n============================================================`nEmbedded document font: $($_.Name)`n$([IO.File]::ReadAllText($_.FullName))")
 }
-foreach ($assetLicense in @('cmd/clinic-setup/assets/fonts/NotoSansArabic-OFL.txt','cmd/clinic-setup/assets/fonts/Inter-OFL.txt')) {
+foreach ($assetLicense in @('cmd/clinic-setup/assets/fonts/NotoSansArabic-OFL.txt','cmd/clinic-setup/assets/fonts/Inter-OFL.txt','cmd/clinic-setup/assets/icons/LICENSE.txt')) {
     if (-not (Test-Path -LiteralPath $assetLicense)) { $missing.Add($assetLicense); continue }
     [void]$notice.AppendLine("`n============================================================`nEmbedded installer asset: $assetLicense`n$([IO.File]::ReadAllText((Join-Path (Get-Location) $assetLicense)))")
 }

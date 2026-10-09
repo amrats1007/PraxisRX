@@ -157,7 +157,7 @@ func (f *testEffects) WaitReady(context.Context, Plan) error {
 
 func TestPlanDefaultsToPrivateLocalModeAndOptionalBitLocker(t *testing.T) {
 	p := testPlan(t)
-	if p.Runtime.Listen != "127.0.0.1:8443" || p.Runtime.LANOrigin != "https://localhost:8443" || p.Runtime.RequireBitLocker {
+	if p.Runtime.Listen != "127.0.0.1:8443" || p.Runtime.LANOrigin != "https://PraxisRx:8443" || p.Runtime.RequireBitLocker || !reflect.DeepEqual(p.SANs, []string{"PraxisRx"}) {
 		t.Fatalf("unexpected defaults: %+v", p.Runtime)
 	}
 	if p.Runtime.DataDir == p.Runtime.BackupDir || filepath.VolumeName(p.Runtime.DataDir) != filepath.VolumeName(p.Runtime.BackupDir) {
@@ -168,6 +168,29 @@ func TestPlanDefaultsToPrivateLocalModeAndOptionalBitLocker(t *testing.T) {
 	}
 	if p.Runtime.StateDir == p.Runtime.DataDir {
 		t.Fatal("secret state must be separate")
+	}
+}
+
+func TestLocalPlanValidationAllowsOnlyBrandedAndLegacyLoopbackOrigins(t *testing.T) {
+	p := testPlan(t)
+	for _, origin := range []string{"https://PraxisRx:8443", "https://localhost:8443"} {
+		p.Runtime.LANOrigin = origin
+		if err := p.Validate(); err != nil {
+			t.Fatalf("owned local origin rejected: %q: %v", origin, err)
+		}
+	}
+	for _, origin := range []string{"https://CLINIC-PC:8443", "https://192.168.1.50:8443", "http://PraxisRx:8443", "https://PraxisRx", "https://PraxisRx:443", "https://PraxisRx:8443/", "https://PraxisRx:8443/path", "https://PraxisRx:8443?next=remote", "https://user@PraxisRx:8443"} {
+		p.Runtime.LANOrigin = origin
+		if err := p.Validate(); err == nil {
+			t.Fatalf("non-local authority accepted: %q", origin)
+		}
+	}
+	p.Runtime.LANOrigin = "https://PraxisRx:8443"
+	for _, listen := range []string{":8443", "0.0.0.0:8443", "192.168.1.50:8443", "127.0.0.1:443"} {
+		p.Runtime.Listen = listen
+		if err := p.Validate(); err == nil {
+			t.Fatalf("local plan accepted non-loopback listener: %q", listen)
+		}
 	}
 }
 
@@ -192,9 +215,13 @@ func TestLANPlanUsesFixedNameWhenOriginalHostnameIsUnavailableAndKeepsLegacyPlan
 		}
 	}
 	legacy, err := NewPlan(loc, Options{LAN: true, Hostname: "CLINIC-PC"})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	legacy.Runtime.LANOrigin, legacy.SANs = "https://CLINIC-PC:8443", []string{"CLINIC-PC"}
-	if err := legacy.Validate(); err != nil { t.Fatalf("existing hostname plan no longer validates: %v", err) }
+	if err := legacy.Validate(); err != nil {
+		t.Fatalf("existing hostname plan no longer validates: %v", err)
+	}
 }
 
 func TestPassphraseAcceptsArabicByRunesAndRejectsMalformedOrOversizeInput(t *testing.T) {

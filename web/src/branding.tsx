@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { LoaderCircle, Upload } from "lucide-react";
 import { api } from "./api";
 import { useApp } from "./ui";
 export function LogoUpload({
@@ -31,7 +32,9 @@ export function LogoUpload({
       </label>
       <button
         type="button"
+        className="primary logo-upload-button"
         disabled={!online || busy}
+        aria-busy={busy}
         onClick={async () => {
           const file = input.current?.files?.[0];
           if (!file) {
@@ -66,7 +69,18 @@ export function LogoUpload({
           }
         }}
       >
-        {lang === "ar" ? "رفع الشعار" : "Upload logo"}
+        {busy ? (
+          <LoaderCircle size={18} className="spin" aria-hidden="true" />
+        ) : (
+          <Upload size={18} aria-hidden="true" />
+        )}
+        {busy
+          ? lang === "ar"
+            ? "جارٍ رفع الشعار…"
+            : "Uploading logo…"
+          : lang === "ar"
+            ? "رفع الشعار"
+            : "Upload logo"}
       </button>
     </div>
   );

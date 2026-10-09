@@ -21,40 +21,42 @@ import (
 )
 
 const (
-	wizardWidth         = 900
-	wizardHeight        = 720
-	wizardWindowStyle   = 0x00c00000 | 0x00080000 | 0x00020000 | 0x02000000
-	wizardWindowExStyle = 0x00002000 | 0x00010000
-	windowsChild        = 0x40000000
-	windowsVisible      = 0x10000000
-	windowsTabstop      = 0x00010000
-	windowsBorder       = 0x00800000
-	editPassword        = 0x0020
-	editAutoHScroll     = 0x0080
-	controlLocal        = 101
-	controlLAN          = 102
-	controlData         = 103
-	controlBackup       = 104
-	controlPassphrase   = 105
-	controlCopyPhrase   = 106
-	controlBitLocker    = 107
-	controlBrowseData   = 108
-	controlBrowseBackup = 109
-	controlInstall      = 110
-	controlStatus       = 111
-	controlToken        = 112
-	controlCopy         = 113
-	controlOpen         = 114
-	controlShowPhrase   = 115
-	controlLanguage     = 116
-	controlTheme        = 117
-	controlStatusScroll = 118
-	wmCommand           = 0x0111
-	wmClose             = 0x0010
-	wmDestroy           = 0x0002
-	wmUpdate            = 0x8001
-	wmPaint             = 0x000f
-	wmEraseBackground   = 0x0014
+	wizardWidth          = 900
+	wizardHeight         = 720
+	wizardCompleteHeight = wizardHeight - 88
+	wizardWindowStyle    = 0x00c00000 | 0x00080000 | 0x00020000 | 0x02000000
+	wizardWindowExStyle  = 0x00002000 | 0x00010000
+	windowsChild         = 0x40000000
+	windowsVisible       = 0x10000000
+	windowsTabstop       = 0x00010000
+	windowsBorder        = 0x00800000
+	editPassword         = 0x0020
+	editAutoHScroll      = 0x0080
+	controlLocal         = 101
+	controlLAN           = 102
+	controlData          = 103
+	controlBackup        = 104
+	controlPassphrase    = 105
+	controlCopyPhrase    = 106
+	controlBitLocker     = 107
+	controlBrowseData    = 108
+	controlBrowseBackup  = 109
+	controlInstall       = 110
+	controlStatus        = 111
+	controlToken         = 112
+	controlCopy          = 113
+	controlOpen          = 114
+	controlShowPhrase    = 115
+	controlLanguage      = 116
+	controlTheme         = 117
+	controlStatusScroll  = 118
+	controlInformation   = 119
+	wmCommand            = 0x0111
+	wmClose              = 0x0010
+	wmDestroy            = 0x0002
+	wmUpdate             = 0x8001
+	wmPaint              = 0x000f
+	wmEraseBackground    = 0x0014
 )
 
 var (
@@ -128,23 +130,24 @@ func wizardFields() []field {
 func wizardFieldsFor(lang string) []field {
 	text := func(key string) string { return uiText(lang, key) }
 	fields := []field{
-		{controlLanguage, "BUTTON", text("languageToggle"), themeButtonOwnerDraw, 24, 25, 110, 38},
-		{controlTheme, "BUTTON", text("themeToggleDark"), themeButtonOwnerDraw, 146, 25, 142, 38},
+		{controlLanguage, "BUTTON", text("languageToggle"), themeButtonOwnerDraw, 24, 23, 42, 42},
+		{controlTheme, "BUTTON", text("themeToggleDark"), themeButtonOwnerDraw, 78, 23, 42, 42},
 		{controlLocal, "BUTTON", text("localMode"), 0x0009 | 0x00020000 | 0x0220, 458, 225, 394, 40},
 		{controlLAN, "BUTTON", text("lanMode"), 0x0009 | 0x0220, 48, 225, 394, 40},
 		{controlData, "EDIT", "", editAutoHScroll | 0x00020000, 590, 386, 250, 20},
 		{controlBrowseData, "BUTTON", text("browse"), themeButtonOwnerDraw, 488, 374, 78, 42},
 		{controlBackup, "EDIT", "", editAutoHScroll, 590, 465, 250, 20},
 		{controlBrowseBackup, "BUTTON", text("browse"), themeButtonOwnerDraw, 488, 453, 78, 42},
-		{controlPassphrase, "EDIT", "", editAutoHScroll | editPassword | 0x0800, 60, 386, 348, 20},
-		{controlCopyPhrase, "BUTTON", text("copyPhrase"), themeButtonOwnerDraw, 234, 428, 186, 38},
-		{controlShowPhrase, "BUTTON", text("showPhrase"), themeButtonOwnerDraw, 48, 428, 172, 38},
+		{controlPassphrase, "EDIT", "", editAutoHScroll | editPassword | 0x0800, 166, 386, 242, 20},
+		{controlCopyPhrase, "BUTTON", text("copyPhrase"), themeButtonOwnerDraw, 48, 374, 42, 42},
+		{controlShowPhrase, "BUTTON", text("showPhrase"), themeButtonOwnerDraw, 100, 374, 42, 42},
+		{controlToken, "EDIT", "", editPassword | editAutoHScroll | 0x0800, 114, 481, 294, 20},
+		{controlCopy, "BUTTON", text("copyToken"), themeButtonOwnerDraw, 48, 469, 42, 42},
 		{controlBitLocker, "BUTTON", text("bitlocker"), 0x0003 | 0x0220, 488, 507, 364, 25},
 		{controlStatus, "EDIT", text("readyStatus"), 0x0004 | 0x0040 | 0x0800 | 0x0002, 64, 568, 788, 64},
 		{controlInstall, "BUTTON", text("install"), themeButtonOwnerDraw, 698, 659, 178, 42},
 		{controlOpen, "BUTTON", text("openClinic"), themeButtonOwnerDraw, 508, 659, 178, 42},
-		{controlCopy, "BUTTON", text("copyToken"), themeButtonOwnerDraw, 244, 659, 252, 42},
-		{controlToken, "EDIT", "", editPassword | editAutoHScroll | 0x0800, 60, 509, 348, 20},
+		{controlInformation, "BUTTON", text("completionInformation"), themeButtonOwnerDraw, 280, 659, 216, 42},
 		{controlStatusScroll, "SCROLLBAR", "", 1, 40, 568, 12, 64},
 	}
 	if normalizedUILanguage(lang) == "en" {
@@ -206,28 +209,30 @@ type update struct {
 	Finished bool
 }
 type wizard struct {
-	window        uintptr
-	theme         *wizardTheme
-	dpi           int
-	preview       bool
-	controls      map[int]uintptr
-	labels        map[int]uintptr
-	lang          string
-	dark          bool
-	failed        bool
-	statusKind    string
-	statusRaw     string
-	fingerprint   string
-	updates       chan update
-	plan          setup.Plan
-	locations     setup.Locations
-	hostname      string
-	ips           []string
-	existing      bool
-	busy          bool
-	complete      bool
-	result        setup.Result
-	phraseVisible bool
+	window         uintptr
+	theme          *wizardTheme
+	dpi            int
+	preview        bool
+	controls       map[int]uintptr
+	labels         map[int]uintptr
+	lang           string
+	dark           bool
+	failed         bool
+	statusKind     string
+	statusRaw      string
+	fingerprint    string
+	updates        chan update
+	plan           setup.Plan
+	locations      setup.Locations
+	hostname       string
+	ips            []string
+	existing       bool
+	busy           bool
+	complete       bool
+	result         setup.Result
+	phraseVisible  bool
+	tips           *wizardTooltips
+	releaseVersion string
 }
 
 var activeWizard *wizard
@@ -318,19 +323,24 @@ func run(args []string) error {
 		verb := utf16ptr("runas")
 		target := utf16ptr(executable)
 		if e = windows.ShellExecute(0, verb, target, nil, nil, windows.SW_SHOWNORMAL); e != nil {
-			showError(0, "يلزم السماح بصلاحية مسؤول لإتمام التثبيت")
+			showError(0, uiText("ar", "elevationError"))
 			return e
 		}
 		return nil
 	}
 	if len(releasePayload) == 0 {
-		showError(0, "هذا ملف إعداد للتطوير دون إصدار مضمن. استخدم ملف Setup الكامل للتثبيت، أو --plan لمعاينة الخطة.")
+		showError(0, uiText("ar", "noPayloadError"))
 		return errors.New("missing embedded release payload")
 	}
-	p, existing, err := setup.ExistingPlan(loc)
+	language, dark := "ar", false
+	p, existing, err := readStartupExistingPlan(loc, setup.ExistingPlan, setup.VerifyExistingSetupPermissions)
 	if err != nil {
-		showError(0, "تعذر قراءة التثبيت السابق. احتُفظ بالبيانات دون تعديل.\n"+err.Error())
-		return err
+		recovered, repairErr := recoverStartupPermissions(loc, err)
+		if repairErr != nil {
+			return repairErr
+		}
+		p, existing = recovered.plan, recovered.existing
+		language, dark = recovered.presentation.language, recovered.presentation.dark
 	}
 	if !existing {
 		p, err = setup.NewPlan(loc, setup.Options{Hostname: hostname, LANIPs: ips})
@@ -338,19 +348,39 @@ func run(args []string) error {
 			return err
 		}
 	}
-	return showWizard(&wizard{controls: map[int]uintptr{}, updates: make(chan update, 32), plan: p, locations: loc, hostname: hostname, ips: ips, existing: existing})
+	return showWizard(&wizard{controls: map[int]uintptr{}, updates: make(chan update, 32), plan: p, locations: loc, hostname: hostname, ips: ips, existing: existing, lang: language, dark: dark})
 }
 
 func showError(hwnd uintptr, text string) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	lang := "ar"
+	var ownerWizard *wizard
+	var result setup.Result
 	if activeWizard != nil {
 		lang = activeWizard.lang
+		result = activeWizard.result
+		if activeWizard.window == hwnd {
+			ownerWizard = activeWizard
+		}
 	}
+	detail := localizedPublicStatus(lang, text, result)
+	if ownerWizard != nil {
+		detail = ownerWizard.errorDetail(text)
+	}
+	title := uiText(lang, "errorTitle")
+	if dialog, err := newSetupErrorDialog(ownerWizard, hwnd, title, detail, false); err == nil {
+		if err = dialog.runModal(); err == nil {
+			return
+		}
+	}
+	// If native resources cannot be created, retain an accessible localized
+	// system fallback with the same redacted diagnostic instead of losing it.
 	flags := uint32(windows.MB_OK | windows.MB_ICONERROR)
 	if normalizedUILanguage(lang) == "ar" {
 		flags |= 0x00100000 | 0x00080000
 	}
-	windows.MessageBox(windows.HWND(hwnd), utf16ptr(localizedStatus(lang, text)), utf16ptr(uiText(lang, "errorTitle")), flags)
+	windows.MessageBox(windows.HWND(hwnd), utf16ptr(detail), utf16ptr(title), flags)
 }
 
 func windowScale(requested, screenWidth, screenHeight int) int {
@@ -375,6 +405,7 @@ func windowScaleForFrame(requested, availableWidth, availableHeight, frameWidth,
 func createWizardWindow(w *wizard, dpi, x, y int) error {
 	w.dpi = dpi
 	w.lang = normalizedUILanguage(w.lang)
+	w.releaseVersion = payloadDisplayVersion(releasePayload)
 	if w.controls == nil {
 		w.controls = map[int]uintptr{}
 	}
@@ -422,6 +453,7 @@ func createWizardWindow(w *wizard, dpi, x, y int) error {
 		return fmt.Errorf("create setup window: %w", e)
 	}
 	w.window = window
+	InitializeFocus(window)
 	create := func(f field) uintptr {
 		ex := uintptr(0)
 		if w.lang == "ar" {
@@ -462,6 +494,10 @@ func createWizardWindow(w *wizard, dpi, x, y int) error {
 			procSendMessage.Call(h, 0x00c5, limit, 0)
 		}
 	}
+	w.tips, err = newWizardTooltips(window, w.controls)
+	if err != nil {
+		return err
+	}
 	setText(w.controls[controlData], w.plan.Runtime.DataDir)
 	setText(w.controls[controlBackup], w.plan.Runtime.BackupDir)
 	setChecked(w.controls[controlLocal], !w.plan.LAN)
@@ -471,6 +507,7 @@ func createWizardWindow(w *wizard, dpi, x, y int) error {
 	enable(w.controls[controlCopyPhrase], false)
 	enable(w.controls[controlShowPhrase], false)
 	enable(w.controls[controlOpen], false)
+	procShowWindow.Call(w.controls[controlInformation], 0)
 	procSendMessage.Call(w.controls[controlPassphrase], 0x00cc, 0x25cf, 0)
 	procSendMessage.Call(w.controls[controlToken], 0x00cc, 0x25cf, 0)
 	procShowWindow.Call(w.controls[controlPassphrase], 0)
@@ -537,6 +574,7 @@ func showWizard(w *wizard) error {
 		if r == 0 {
 			break
 		}
+		TrackFocusInput(window, &msg)
 		// Owner-drawn buttons retain native Tab/Space input. Supply the usual
 		// default Enter action explicitly because their style is BS_OWNERDRAW.
 		if msg.Message == 0x0100 && msg.WParam == 13 {
@@ -619,10 +657,8 @@ func wizardProc(hwnd uintptr, msg uint32, wparam, lparam uintptr) uintptr {
 				case controlBrowseBackup:
 					w.browse(controlBackup)
 				case controlCopy, controlCopyPhrase:
-					if value := w.privateCopyValue(int(wparam & 0xffff)); value != "" {
-						if err := copyPrivateText(hwnd, value); err != nil {
-							showError(hwnd, uiText(w.lang, "copyError"))
-						}
+					if err := w.copyPrivateAction(id, copyPrivateText); err != nil {
+						showError(hwnd, uiText(w.lang, "copyError"))
 					}
 				case controlShowPhrase:
 					w.togglePhraseVisibility()
@@ -632,12 +668,18 @@ func wizardProc(hwnd uintptr, msg uint32, wparam, lparam uintptr) uintptr {
 							showError(hwnd, uiText(w.lang, "openError"))
 						}
 					}
+				case controlInformation:
+					w.showCompletionInformation()
 				}
 			}
 			return 0
 		case wmUpdate:
 			w.applyUpdates()
 			return 0
+		case 0x0113: // WM_TIMER: restore each copy icon independently.
+			if w.handleCopyFeedbackTimer(wparam) {
+				return 0
+			}
 		case 0x0115: // WM_VSCROLL from the actual native scrollbar
 			if lparam == w.controls[controlStatusScroll] && HandleStatusScroll(w.controls[controlStatus], lparam, wparam) {
 				w.refresh()
@@ -655,6 +697,7 @@ func wizardProc(hwnd uintptr, msg uint32, wparam, lparam uintptr) uintptr {
 			procDestroyWindow.Call(hwnd)
 			return 0
 		case wmDestroy:
+			w.stopCopyFeedback()
 			if !w.preview {
 				procPostQuit.Call(0)
 			}
@@ -669,13 +712,83 @@ func (w *wizard) refresh() {
 	if w.window == 0 {
 		return
 	}
+	w.tips.Update(w.theme, w.controls)
+	w.updateCompletionLayout()
+	centerWizardStatusText(w.controls[controlStatus])
 	SyncStatusScroll(w.controls[controlStatus], w.controls[controlStatusScroll])
 	procRedrawWindow.Call(w.window, 0, 0, 0x0085) // invalidate, erase, all children
 }
 
+func (w *wizard) contentHeight() int {
+	if !w.statusCardVisible() {
+		return wizardCompleteHeight
+	}
+	return wizardHeight
+}
+
+func (w *wizard) statusCardVisible() bool {
+	return !w.complete
+}
+
+// Collapse the status card after completion, including its native controls.
+// A failed setup retains normal instructions; error details stay in the dialog.
+// Keep the remaining actions together without leaving an empty card-sized gap.
+func (w *wizard) updateCompletionLayout() {
+	showStatus, showInformation := uintptr(windows.SW_SHOWNA), uintptr(0)
+	if !w.statusCardVisible() {
+		showStatus = 0
+	}
+	if w.complete {
+		showInformation = windows.SW_SHOWNA
+	}
+	procShowWindow.Call(w.controls[controlStatus], showStatus)
+	procShowWindow.Call(w.controls[controlInformation], showInformation)
+	enable(w.controls[controlInformation], w.complete)
+	for _, f := range wizardFieldsFor(w.lang) {
+		if f.ID == controlInstall || f.ID == controlOpen || f.ID == controlInformation {
+			if !w.statusCardVisible() {
+				f.Y -= wizardHeight - wizardCompleteHeight
+			}
+			procMoveWindow.Call(w.controls[f.ID], uintptr(w.theme.px(f.X)), uintptr(w.theme.px(f.Y)), uintptr(w.theme.px(f.W)), uintptr(w.theme.px(f.H)), 1)
+		}
+	}
+	var client, outer themeRect
+	if ok, _, _ := snapshotGetClientRect.Call(w.window, uintptr(unsafe.Pointer(&client))); ok == 0 || client.Bottom-client.Top == w.theme.px(w.contentHeight()) {
+		return
+	}
+	if ok, _, _ := snapshotGetWindowRect.Call(w.window, uintptr(unsafe.Pointer(&outer))); ok == 0 {
+		return
+	}
+	height := w.theme.px(w.contentHeight()) + outer.Bottom - outer.Top - (client.Bottom - client.Top)
+	flags := uintptr(0x0016) // NOACTIVATE | NOMOVE | NOZORDER
+	if w.preview {
+		flags |= 0x0600 // NOOWNERZORDER | NOSENDCHANGING: preserve preview DPI.
+	}
+	snapshotSetWindowPos.Call(w.window, 0, 0, 0, uintptr(outer.Right-outer.Left), uintptr(height), flags)
+}
+
+func (w *wizard) completionDialog(preview bool) (*setupErrorDialog, error) {
+	return newSetupCompletionDialog(w, w.window, localizedCompletionText(w.lang, w.result, w.plan.LAN, w.fingerprint), preview)
+}
+
+func (w *wizard) showCompletionInformation() {
+	if !w.complete || w.preview {
+		return
+	}
+	if dialog, err := w.completionDialog(false); err == nil {
+		if err = dialog.runModal(); err == nil {
+			return
+		}
+	}
+	w.showCompletionFallback(func(owner uintptr, text, title string, flags uint32) int32 {
+		answer, _ := windows.MessageBox(windows.HWND(owner), utf16ptr(text), utf16ptr(title), flags)
+		return answer
+	})
+}
+
 func (w *wizard) setStatus(text string) {
 	w.statusRaw = publicStatus(text, w.result)
-	setText(w.controls[controlStatus], localizedPublicStatus(w.lang, w.statusRaw, w.result))
+	setText(w.controls[controlStatus], w.statusText())
 	w.refresh()
 }
 
@@ -684,11 +797,10 @@ func (w *wizard) statusText() string {
 		return localizedCompletionText(w.lang, w.result, w.plan.LAN, w.fingerprint)
 	}
 	if w.failed {
-		text := uiText(w.lang, "failedPrefix") + "\r\n" + localizedPublicStatus(w.lang, w.statusRaw, w.result)
-		if w.result.RecoveryPassphrase != "" {
-			text += "\r\n" + uiText(w.lang, "savePhraseNotice")
+		if w.existing {
+			return uiText(w.lang, "existingStatus")
 		}
-		return text
+		return uiText(w.lang, "readyStatus")
 	}
 	if w.statusKind == "existing" {
 		return uiText(w.lang, "existingStatus")
@@ -700,6 +812,14 @@ func (w *wizard) statusText() string {
 		return localizedPublicStatus(w.lang, w.statusRaw, w.result)
 	}
 	return uiText(w.lang, "readyStatus")
+}
+
+func (w *wizard) errorDetail(text string) string {
+	detail := localizedPublicStatus(w.lang, text, w.result)
+	if w.failed && w.result.RecoveryPassphrase != "" {
+		detail += "\r\n\r\n" + uiText(w.lang, "savePhraseNotice")
+	}
+	return detail
 }
 
 func (w *wizard) setPresentation(lang string, dark bool) error {
@@ -771,7 +891,7 @@ func (w *wizard) setPresentation(lang string, dark bool) error {
 }
 
 // Native controls own input; language mirrors the flow and the palette follows
-// the application's light and dark modes. Product branding is text only.
+// the application's light and dark modes. The selected symbol sits beside the name.
 func (w *wizard) paint(dc uintptr) {
 	t := w.theme
 	if t == nil || dc == 0 {
@@ -794,10 +914,11 @@ func (w *wizard) paint(dc uintptr) {
 		text(uiText(w.lang, key), x, y, width, height, font, color)
 	}
 	c := t.Colors
-	t.PaintBackground(dc, int(t.px(wizardWidth)), int(t.px(wizardHeight)))
+	t.PaintBackground(dc, int(t.px(wizardWidth)), int(t.px(w.contentHeight())))
 	header := rect(0, 0, wizardWidth, 88)
 	themeFillRect.Call(dc, uintptr(unsafe.Pointer(&header)), t.surfaceBrush)
-	label("brand", 24, 22, 852, 44, t.BrandTextFont(), c.Navy)
+	w.drawVersionedBrand(dc, rect(150, 8, 726, 44), flags)
+	t.DrawText(dc, uiText(w.lang, "slogan"), t.brandTextBounds(rect(150, 52, 726, 30)), t.TextFont(), c.Muted, flags)
 	badge := uiText(w.lang, "autoBadge")
 	if w.busy {
 		badge = uiText(w.lang, "busyBadge")
@@ -814,28 +935,28 @@ func (w *wizard) paint(dc uintptr) {
 	label("modeTitle", 48, 196, 804, 28, t.HeadingTextFont(), c.Navy)
 	label("dataTitle", 488, 309, 364, 29, t.HeadingTextFont(), c.Navy)
 	label("recoveryTitle", 48, 309, 372, 29, t.HeadingTextFont(), c.Navy)
-	label("recoveryHint", 48, 346, 372, 27, t.TextFont(), c.Muted)
-	focus, _, _ := procGetFocus.Call()
+	label("phrasePending", 48, 346, 372, 27, t.TextFont(), c.Muted)
 	for _, input := range []struct {
 		id, x, y, width, height int
-	}{{controlData, 580, 374, 272, 42}, {controlBackup, 580, 453, 272, 42}, {controlPassphrase, 48, 374, 372, 42}} {
+	}{{controlData, 580, 374, 272, 42}, {controlBackup, 580, 453, 272, 42}, {controlPassphrase, 154, 374, 266, 42}, {controlToken, 102, 469, 318, 42}} {
 		h := w.controls[input.id]
 		enabled, _, _ := procIsWindowEnabled.Call(h)
 		styleIndex := int32(-16)
 		style, _, _ := procGetWindowLong.Call(h, uintptr(styleIndex))
 		locked := enabled == 0 || ((input.id == controlData || input.id == controlBackup) && style&0x0800 != 0)
-		t.DrawInputBorder(dc, rect(input.x, input.y, input.width, input.height), focus == h, locked)
+		t.DrawInputBorder(dc, rect(input.x, input.y, input.width, input.height), KeyboardFocusVisible(h), locked)
 	}
 	if w.result.RecoveryPassphrase == "" {
-		label("phrasePending", 60, 383, 348, 27, t.TextFont(), c.Muted)
+		// Keep the longer generation hint inside the empty field in either language.
+		t.DrawText(dc, uiText(w.lang, "recoveryHint"), rect(166, 378, 242, 34), t.TextFont(), c.Muted, flags|0x8000) // DT_END_ELLIPSIS
 	}
-	if w.result.BootstrapToken != "" {
-		label("tokenLabel", 48, 471, 372, 25, t.TextFont(), c.Muted)
-		t.DrawInputBorder(dc, rect(48, 497, 372, 39), focus == w.controls[controlToken], false)
-	} else {
-		label("tokenPending", 48, 497, 372, 27, t.TextFont(), c.Muted)
+	label("tokenLabel", 48, 435, 372, 30, t.TextFont(), c.Muted)
+	if w.result.BootstrapToken == "" {
+		label("tokenPending", 114, 473, 294, 34, t.TextFont(), c.Muted)
 	}
-	t.rounded(dc, rect(24, 556, 852, 88), 12, c.Soft, c.Border, 1)
+	if w.statusCardVisible() {
+		t.rounded(dc, rect(24, 556, 852, 88), 12, c.Soft, c.Border, 1)
+	}
 }
 
 func (w *wizard) start() {
@@ -894,11 +1015,13 @@ func (w *wizard) applyUpdates() {
 			if change.Err != nil {
 				w.failed = true
 				w.statusRaw = publicStatus(change.Err.Error(), w.result)
-				message := localizedPublicStatus(w.lang, w.statusRaw, w.result)
-				setText(w.controls[controlStatus], w.statusText())
 				setText(w.controls[controlInstall], uiText(w.lang, "retry"))
 				enable(w.controls[controlInstall], true)
-				if _, ok, e := setup.ExistingPlan(w.locations); e == nil && ok {
+				if retained, ok, e := setup.ExistingPlan(w.locations); e == nil && ok {
+					// A resumable local-name migration can publish its authenticated
+					// effective plan before a later step fails. Retry that retained
+					// plan rather than the pre-migration network settings.
+					w.plan = retained
 					w.existing = true
 				}
 				if !w.existing {
@@ -907,8 +1030,9 @@ func (w *wizard) applyUpdates() {
 						enable(w.controls[id], true)
 					}
 				}
+				setText(w.controls[controlStatus], w.statusText())
 				w.refresh()
-				showError(w.window, message)
+				showError(w.window, w.statusRaw)
 				continue
 			}
 			w.complete = true
@@ -927,6 +1051,7 @@ func (w *wizard) applyUpdates() {
 			enable(w.controls[controlInstall], true)
 			enable(w.controls[controlOpen], true)
 			w.refresh()
+			w.showCompletionInformation()
 			if err := setup.OpenFrontend(change.Result.Origin); err != nil {
 				showError(w.window, uiText(w.lang, "browserError"))
 			}
@@ -981,6 +1106,7 @@ func completionText(result setup.Result, lan bool, fingerprint string) string {
 }
 
 func (w *wizard) displayPrivateResult(incoming setup.Result) {
+	w.stopCopyFeedback()
 	state := w.acceptPrivateResult(incoming)
 	w.phraseVisible = false
 	procSendMessage.Call(w.controls[controlPassphrase], 0x00cc, 0x25cf, 0)
@@ -1018,6 +1144,7 @@ func (w *wizard) togglePhraseVisibility() {
 	}
 	procSendMessage.Call(w.controls[controlPassphrase], 0x00cc, mask, 0)
 	setText(w.controls[controlShowPhrase], label)
+	w.refresh()
 }
 
 func (w *wizard) browse(id int) {

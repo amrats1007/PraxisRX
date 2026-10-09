@@ -4,6 +4,8 @@ package main
 
 import (
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/misktech/praxisrx/internal/setup"
@@ -16,53 +18,119 @@ type installerText struct {
 // Keep the visible UI in one catalog so changing language updates controls,
 // painted labels, installation progress and dialogs together.
 var installerTexts = map[string]installerText{
-	"brand":             {"براكسيس أر إكس", "PraxisRX"},
-	"windowTitle":       {"براكسيس أر إكس — إعداد العيادة", "PraxisRX — Clinic setup"},
-	"setupTitle":        {"إعداد العيادة", "Clinic setup"},
-	"setupIntro":        {"اختر طريقة التشغيل ومجلدي البيانات والنسخ الاحتياطية.", "Choose how the clinic runs, and where data and backups are stored."},
-	"modeTitle":         {"طريقة التشغيل", "Run the clinic"},
-	"localMode":         {"هذا الجهاز فقط", "This computer only"},
-	"lanMode":           {"أجهزة شبكة العيادة أيضًا", "Other clinic devices too"},
-	"dataTitle":         {"بيانات العيادة", "Clinic data"},
-	"dataLabel":         {"مجلد بيانات العيادة", "Clinic data folder"},
-	"backupLabel":       {"مجلد النسخ الاحتياطية المشفرة", "Encrypted backup folder"},
-	"recoveryTitle":     {"الاسترداد ورمز الإعداد", "Recovery & setup"},
-	"recoveryHint":      {"ينشئ المثبّت عبارة الاسترداد تلقائيًا.", "The installer creates your recovery phrase."},
-	"phrasePending":     {"تظهر العبارة هنا بعد بدء التثبيت", "Your phrase appears here during setup"},
-	"tokenLabel":        {"رمز الإعداد", "Setup token"},
-	"tokenPending":      {"يظهر رمز الإعداد بعد اكتمال التثبيت", "Your setup token appears when setup finishes"},
-	"bitlocker":         {"اشتراط BitLocker (اختياري)", "Require BitLocker (optional)"},
-	"browse":            {"اختيار", "Browse"},
-	"copyPhrase":        {"نسخ العبارة", "Copy phrase"},
-	"showPhrase":        {"إظهار", "Show"},
-	"hidePhrase":        {"إخفاء", "Hide"},
-	"install":           {"بدء التثبيت", "Install"},
-	"installing":        {"جارٍ التثبيت…", "Installing…"},
-	"close":             {"إغلاق", "Close"},
-	"retry":             {"إعادة المحاولة", "Retry"},
-	"openClinic":        {"فتح العيادة", "Open clinic"},
-	"copyToken":         {"نسخ رمز الإعداد", "Copy setup token"},
-	"readyStatus":       {"جاهز للتثبيت. اختر مجلدين منفصلين وفارغين؛ يمكن أن يكونا على القرص نفسه. تظهر عبارة الاسترداد ورمز الإعداد في الحقلين الخاصين أثناء الإعداد.", "Ready to install. Choose two separate, empty folders; they can be on the same drive. Your recovery phrase and setup token appear in their private fields during setup."},
-	"existingStatus":    {"عُثر على إعداد سابق. سيُستأنف مع الاحتفاظ بالبيانات والمفاتيح والنسخ الاحتياطية. تظهر عبارة الاسترداد التي حفظها الإعداد في الحقل الخاص؛ عبارة الإعداد اليدوي تبقى لدى المسؤول.", "An existing setup was found. Resume will retain data, keys and backups. The installer’s saved recovery phrase appears in its private field; a manually created phrase remains with the administrator."},
-	"resume":            {"استئناف / فتح", "Resume / open"},
-	"autoBadge":         {"الإعداد التلقائي", "Automatic setup"},
-	"busyBadge":         {"جارٍ التثبيت", "Installing"},
-	"completeBadge":     {"اكتمل التثبيت", "Setup complete"},
-	"languageToggle":    {"English", "العربية"},
-	"themeToggleLight":  {"الوضع الفاتح", "Light mode"},
-	"themeToggleDark":   {"الوضع الداكن", "Dark mode"},
-	"errorTitle":        {"إعداد براكسيس أر إكس", "PraxisRX setup"},
-	"elevationError":    {"يلزم السماح بصلاحية مسؤول لإتمام التثبيت.", "Allow administrator access to complete setup."},
-	"noPayloadError":    {"هذا ملف إعداد للتطوير دون إصدار مضمن. استخدم ملف Setup الكامل للتثبيت، أو --plan لمعاينة الخطة.", "This development installer has no bundled release. Use the packaged Setup installer, or --plan to preview the installation plan."},
-	"existingReadError": {"تعذر قراءة التثبيت السابق. احتُفظ بالبيانات دون تعديل.", "The previous installation could not be read. Its data was retained without changes."},
-	"copyError":         {"تعذر نسخ القيمة الخاصة المحددة.", "The selected private value could not be copied."},
-	"openError":         {"تعذر فتح المتصفح. افتح العنوان الظاهر يدويًا.", "The browser could not be opened. Open the displayed address manually."},
-	"installWait":       {"انتظر انتهاء خطوة الإعداد الحالية لحماية التثبيت الجزئي.", "Wait for the current setup step to finish so the partial installation remains safe."},
-	"folderTitle":       {"اختر مجلدًا فارغًا خاصًا بالعيادة", "Choose an empty folder for this clinic"},
-	"failedPrefix":      {"لم يكتمل الإعداد. احتُفظ بأي بيانات ومفاتيح وحزمة استرداد تم إنشاؤها. يمكنك إعادة المحاولة.", "Setup did not finish. Any data, keys and recovery package already created were retained. You can retry."},
-	"savePhraseNotice":  {"عبارة الاسترداد متاحة في الحقل الخاص؛ انسخها واحفظها بعيدًا عن حزمة الاسترداد.", "Your recovery phrase is available in its private field. Copy it and store it separately from the recovery package."},
-	"browserError":      {"اكتمل التثبيت؛ تعذر فتح المتصفح تلقائيًا. افتح العنوان الظاهر يدويًا.", "Setup completed, but the browser could not be opened automatically. Open the displayed address manually."},
-	"previewRunning":    {"جارٍ تجهيز التخزين المحمي والتحقق من ملفات الإصدار…\r\nقد يستغرق الإعداد بضع دقائق. احتفظ بهذه النافذة مفتوحة.", "Preparing protected storage and checking the release files…\r\nSetup may take a few minutes. Keep this window open."},
+	"brand":                           {"براكسيس أر إكس", "PraxisRX"},
+	"brandBase":                       {"براكسيس", "Praxis"},
+	"brandAccent":                     {"أر إكس", "RX"},
+	"slogan":                          {"رعاية منظّمة، وسجل آمن.", "Organized care, a secure record."},
+	"windowTitle":                     {"براكسيس أر إكس — إعداد العيادة", "PraxisRX — Clinic setup"},
+	"setupTitle":                      {"إعداد العيادة", "Clinic setup"},
+	"setupIntro":                      {"اختر طريقة التشغيل ومجلدي البيانات والنسخ الاحتياطية.", "Choose how the clinic runs, and where data and backups are stored."},
+	"modeTitle":                       {"طريقة التشغيل", "Run the clinic"},
+	"localMode":                       {"هذا الجهاز فقط", "This computer only"},
+	"lanMode":                         {"أجهزة شبكة العيادة أيضًا", "Other clinic devices too"},
+	"dataTitle":                       {"بيانات العيادة", "Clinic data"},
+	"dataLabel":                       {"مجلد بيانات العيادة", "Clinic data folder"},
+	"backupLabel":                     {"مجلد النسخ الاحتياطية المشفرة", "Encrypted backup folder"},
+	"recoveryTitle":                   {"الاسترداد ورمز الإعداد", "Recovery & setup"},
+	"recoveryHint":                    {"ينشئ المثبّت عبارة الاسترداد تلقائيًا.", "The installer creates your recovery phrase."},
+	"phrasePending":                   {"عبارة الاسترداد", "Recovery phrase"},
+	"tokenLabel":                      {"رمز الإعداد", "Setup token"},
+	"tokenPending":                    {"يظهر بعد اكتمال التثبيت", "Available after setup"},
+	"bitlocker":                       {"اشتراط BitLocker (اختياري)", "Require BitLocker (optional)"},
+	"browse":                          {"اختيار", "Browse"},
+	"copyPhrase":                      {"نسخ العبارة", "Copy phrase"},
+	"showPhrase":                      {"إظهار", "Show"},
+	"hidePhrase":                      {"إخفاء", "Hide"},
+	"install":                         {"بدء التثبيت", "Install"},
+	"installing":                      {"جارٍ التثبيت…", "Installing…"},
+	"close":                           {"إغلاق", "Close"},
+	"retry":                           {"إعادة المحاولة", "Retry"},
+	"openClinic":                      {"فتح العيادة", "Open clinic"},
+	"copyToken":                       {"نسخ رمز الإعداد", "Copy setup token"},
+	"readyStatus":                     {"جاهز للتثبيت. اختر مجلدين منفصلين وفارغين؛ يمكن أن يكونا على القرص نفسه.\r\nتظهر عبارة الاسترداد ورمز الإعداد في الحقلين الخاصين أثناء الإعداد.", "Ready to install. Choose two separate, empty folders; they can be on the same drive.\r\nYour recovery phrase and setup token appear in their private fields during setup."},
+	"existingStatus":                  {"عُثر على إعداد سابق. سيُستأنف مع الاحتفاظ بالبيانات والمفاتيح والنسخ الاحتياطية. تظهر عبارة الاسترداد التي حفظها الإعداد في الحقل الخاص؛ عبارة الإعداد اليدوي تبقى لدى المسؤول.", "An existing setup was found. Resume will retain data, keys and backups. The installer’s saved recovery phrase appears in its private field; a manually created phrase remains with the administrator."},
+	"resume":                          {"استئناف / فتح", "Resume / open"},
+	"autoBadge":                       {"الإعداد التلقائي", "Automatic setup"},
+	"busyBadge":                       {"جارٍ التثبيت", "Installing"},
+	"completeBadge":                   {"اكتمل التثبيت", "Setup complete"},
+	"completionInformation":           {"معلومات التثبيت", "Setup information"},
+	"completionTitle":                 {"براكسيس أر إكس — اكتمل التثبيت", "PraxisRX — Setup complete"},
+	"completionHeading":               {"اكتمل التثبيت بنجاح", "Setup completed successfully"},
+	"completionDetails":               {"معلومات التثبيت والخطوات التالية", "Setup information and next steps"},
+	"completionDismiss":               {"حسنًا", "OK"},
+	"technicalDetails":                {"تفاصيل تقنية", "Technical details"},
+	"technicalPrompt":                 {"هل تريد عرض التفاصيل التقنية؟", "Would you like to view technical details?"},
+	"technicalHeading":                {"تفاصيل تقنية", "Technical details"},
+	"technicalDescription":            {"شهادة الاتصال الآمن", "Secure connection certificate"},
+	"languageToggle":                  {"Switch to English", "التبديل إلى العربية"},
+	"themeToggleLight":                {"الوضع الفاتح", "Light mode"},
+	"themeToggleDark":                 {"الوضع الداكن", "Dark mode"},
+	"errorTitle":                      {"إعداد براكسيس أر إكس", "PraxisRX setup"},
+	"errorHeading":                    {"تعذر إكمال العملية", "Action could not be completed"},
+	"errorDismiss":                    {"حسنًا", "OK"},
+	"errorDetails":                    {"تفاصيل الخطأ", "Error details"},
+	"shortcutAuthorityError":          {"تعذر التحقق من صلاحيات اختصار العيادة. احتُفظ بالاختصار دون تعديل.", "The clinic shortcut permissions could not be verified. The shortcut was retained unchanged."},
+	"shortcutFolderAuthorityError":    {"تعذر التحقق من صلاحيات مجلد اختصارات العيادة. احتُفظ بالاختصارات دون تعديل.", "The clinic shortcut folder permissions could not be verified. The shortcuts were retained unchanged."},
+	"shortcutOwnerReason":             {"المالك غير موثوق: ", "The owner is not trusted: "},
+	"shortcutRightsReason":            {"صلاحيات تعديل غير موثوقة: ", "Untrusted modification permissions: "},
+	"shortcutIdentityLabel":           {"هوية مشغّل التثبيت: ", "Setup SID: "},
+	"folderNotOwnedError":             {"المجلد يحتوي على ملفات لا تخص هذا المثبّت. اختر مجلدًا فارغًا جديدًا، أو المجلد الصحيح للتثبيت السابق.", "The folder contains files that do not belong to this installer. Choose a new empty folder, or the correct folder from an existing installation."},
+	"differentReleaseError":           {"ملفات هذا المثبّت تختلف عن ملفات التثبيت الموجود. احتُفظ ببيانات العيادة والمفاتيح وملفات الاسترداد الموجودة دون تغيير.", "This installer's files differ from the existing installation. Existing clinic data, keys and recovery files were retained unchanged."},
+	"journalAuthorityError":           {"تعذر التحقق من أن سجل الإعداد يخص هذا التثبيت. احتُفظ بالبيانات الموجودة دون تغيير.", "The setup journal could not be verified as belonging to this installation. Existing data was retained unchanged."},
+	"existingSetupMismatchError":      {"التثبيت الموجود يستخدم مجلدات أو إعدادات شبكة مختلفة. احتُفظ ببيانات العيادة دون تغيير.", "The existing installation uses different folders or network settings. Clinic data was retained unchanged."},
+	"installedFilesMismatchError":     {"ملفات الخادم المثبّت لا تطابق الإصدار المسجل في سجل الإعداد. احتُفظ ببيانات العيادة دون تغيير.", "The installed server files do not match the release recorded in the setup journal. Clinic data was retained unchanged."},
+	"runtimeJournalMismatchError":     {"إعدادات التشغيل الموجودة لا تطابق سجل الإعداد الخاص بهذا التثبيت. احتُفظ بالبيانات دون تغيير.", "The existing runtime configuration does not match this installation's setup journal. Existing data was retained unchanged."},
+	"setupAlreadyRunningError":        {"هناك إعداد آخر لبراكسيس أر إكس يعمل بالفعل. انتظر انتهاءه ثم أعد المحاولة.", "Another PraxisRX setup is already running. Wait for it to finish, then try again."},
+	"clinicSubfolderRequiredError":    {"اختر مجلدًا خاصًا بالعيادة باستخدام مسار كامل، ولا تختَر القرص بالكامل.", "Choose a clinic subfolder using its full path, not a drive root."},
+	"authorityFolderOverlapError":     {"يجب أن يكون مجلدا البيانات والنسخ الاحتياطية خارج مجلدات البرنامج والإعدادات والحالة المحمية والاسترداد.", "Data and backup folders must be outside the program, configuration, protected state and recovery folders."},
+	"dataBackupOverlapError":          {"اختر مجلدين منفصلين للبيانات والنسخ الاحتياطية؛ لا يكون أحدهما داخل الآخر.", "Choose separate data and backup folders; neither folder may be inside the other."},
+	"recoveryPhraseOpenError":         {"تعذر فتح عبارة الاسترداد المحمية المحفوظة لهذا التثبيت. احتُفظ بملفات الاسترداد دون تغيير.", "The protected recovery phrase saved for this installation could not be opened. Recovery files were retained unchanged."},
+	"recoveryPhraseMismatchError":     {"عبارة الاسترداد المحفوظة لا تطابق هذا التثبيت. احتُفظ بملفات الاسترداد دون تغيير.", "The saved recovery phrase does not match this installation. Recovery files were retained unchanged."},
+	"elevationError":                  {"يلزم السماح بصلاحية مسؤول لإتمام التثبيت.", "Allow administrator access to complete setup."},
+	"noPayloadError":                  {"هذا ملف إعداد للتطوير دون إصدار مضمن. استخدم ملف Setup الكامل للتثبيت، أو --plan لمعاينة الخطة.", "This development installer has no bundled release. Use the packaged Setup installer, or --plan to preview the installation plan."},
+	"existingReadError":               {"تعذر قراءة التثبيت السابق. احتُفظ بالبيانات دون تعديل.", "The previous installation could not be read. Its data was retained without changes."},
+	"startupAuthorityError":           {"تعذّر التحقق من صلاحيات مجلدات التثبيت السابق", "The previous installation folder permissions could not be verified"},
+	"startupAuthorityAccess":          {"تمنح صلاحيات المجلد وصولًا لحساب خارج الجهات المسموح بها: خدمة العيادة وحساب النظام ومجموعة المسؤولين.", "The folder grants access outside the clinic service, SYSTEM and the Administrators group."},
+	"startupAuthorityOwner":           {"يجب أن يملك المجلد حساب النظام أو مجموعة المسؤولين.", "The folder must be owned by SYSTEM or the Administrators group."},
+	"startupAuthorityProtected":       {"يجب حماية قائمة صلاحيات المجلد من الصلاحيات الموروثة.", "The folder's access list must be protected from inherited permissions."},
+	"startupAuthorityPrivate":         {"يجب أن يحتوي المجلد على قائمة صلاحيات خاصة قابلة للتحقق.", "The folder must have a verifiable private access list."},
+	"repairOfferHeading":              {"صلاحيات التثبيت", "Installation permissions"},
+	"repairOfferDetails":              {"خيار إصلاح الصلاحيات", "Permission repair option"},
+	"repairAction":                    {"إصلاح صلاحيات التثبيت", "Repair installation permissions"},
+	"repairCancel":                    {"إلغاء", "Cancel"},
+	"repairOfferNotice":               {"يتحقق الإصلاح من التثبيت الموجود وإعداداته الحالية، ثم يزيل صلاحيات الوصول الشخصية الإضافية فقط. يُطلب تأكيد الإعدادات قبل التنفيذ.", "Repair checks the existing installation and its current settings, then removes only extra personal access. You must confirm the settings before it runs."},
+	"repairConfirmHeading":            {"تأكيد الإصلاح", "Confirm repair"},
+	"repairConfirmDetails":            {"راجع إعدادات التثبيت الموجود", "Review the current installation"},
+	"repairConfirmAction":             {"تأكيد الإصلاح", "Confirm repair"},
+	"repairConfirmNotice":             {"ستُزال صلاحيات الوصول الشخصية الإضافية من المسارات المحددة فقط. ستبقى مواقع المجلدات ومحتويات الملفات وإعدادات التشغيل دون تغيير.", "Only extra personal access on the listed paths will be removed. Folder locations, file contents and runtime settings remain unchanged."},
+	"repairAffectedPaths":             {"مسارات إصلاح الصلاحيات:", "Permission repair paths:"},
+	"repairWindowsAccount":            {"حساب Windows صاحب الإذن الإضافي:", "Windows account with extra access:"},
+	"repairAffectedCount":             {"عدد المسارات المتأثرة المتحقق منها: %d", "Verified affected paths: %d"},
+	"repairPartialStopped":            {"توقف إصلاح الصلاحيات بعد تقييد %d من المسارات. احتُفظ بالقيود المطبقة؛ أعد التحقق قبل المحاولة مجددًا: ", "Permission repair stopped after restricting %d paths. Applied restrictions were retained; inspect again before retrying: "},
+	"repairPartialRetained":           {"توقف إصلاح الصلاحيات بعد تقييد %d من المسارات. احتُفظ بالقيود المطبقة: ", "Permission repair stopped after restricting %d paths. Applied restrictions were retained: "},
+	"repairPartialVerification":       {"قُيدت صلاحيات %d من المسارات، لكن التحقق النهائي فشل. احتُفظ بالقيود المطبقة: ", "Permissions on %d paths were restricted, but final verification failed. Applied restrictions were retained: "},
+	"repairPersonalGrantError":        {"يرفض إصلاح الصلاحيات إذن الوصول الشخصي: ", "Permission repair refuses the personal access grant: "},
+	"repairConfirmationBoundary":      {"الموافقة تعني اعتماد الإعدادات المعروضة الآن؛ لا تثبت أن الملفات لم تتغير سابقًا.", "This confirms the settings shown now; it does not establish that these files were unchanged previously."},
+	"repairDialogFailedError":         {"تعذر عرض تأكيد إصلاح الصلاحيات. لم يُنفذ الإصلاح.", "The permission repair confirmation could not be displayed. Repair was not performed."},
+	"repairFailedError":               {"لم يكتمل إصلاح صلاحيات التثبيت. لم يُفتح معالج التثبيت.", "Installation permission repair did not complete. The setup wizard was not opened."},
+	"repairMaintenanceNotice":         {"إذا كانت خدمات العيادة تعمل، فسيوقفها المثبّت مؤقتًا أثناء الإصلاح، ثم يعيد تشغيل الخدمات التي كانت تعمل قبل الإصلاح فقط. أغلق نوافذ استخدام العيادة قبل التأكيد.", "If clinic services are running, setup will stop them temporarily during repair, then restart only the services that were running beforehand. Close clinic windows before confirming."},
+	"repairProgressHeading":           {"إصلاح الصلاحيات", "Repairing permissions"},
+	"repairProgressDetails":           {"يرجى الانتظار حتى اكتمال الإصلاح", "Please wait until repair finishes"},
+	"repairProgressNotice":            {"جارٍ إصلاح الصلاحيات والتحقق منها، ثم إعادة تشغيل خدمات العيادة التي كانت تعمل قبل الإصلاح. قد يستغرق ذلك بعض الوقت. اترك هذه النافذة مفتوحة حتى تنتهي العملية.", "Repairing and verifying permissions, then restarting the clinic services that were running beforehand. This may take some time. Leave this window open until the operation finishes."},
+	"repairInspectionFailedReason":    {"تعذر إتاحة إصلاح آمن للصلاحيات. السبب: ", "Safe permission repair could not be offered. Reason: "},
+	"repairMaintenancePauseError":     {"تعذر إيقاف التشغيل التلقائي مؤقتًا لإصلاح الصلاحيات: ", "Permission repair could not temporarily pause automatic starts: "},
+	"repairMaintenanceStopError":      {"تعذر إيقاف الخدمة مؤقتًا لإصلاح الصلاحيات: ", "Permission repair could not temporarily stop the service: "},
+	"repairMaintenanceRestartError":   {"تعذر استعادة تشغيل الخدمة بعد إصلاح الصلاحيات: ", "Permission repair could not restore the service after maintenance: "},
+	"repairRestoredVerificationError": {"تعذر التحقق من الصلاحيات بعد إصلاحها: ", "Permission repair could not verify the restored permissions: "},
+	"repairReadBackError":             {"تعذر التحقق من التثبيت الموجود بعد إصلاح الصلاحيات. لم يُفتح معالج التثبيت.", "The existing installation could not be verified after permission repair. The setup wizard was not opened."},
+	"copyError":                       {"تعذر نسخ القيمة الخاصة المحددة.", "The selected private value could not be copied."},
+	"openError":                       {"تعذر فتح المتصفح. افتح العنوان الظاهر يدويًا.", "The browser could not be opened. Open the displayed address manually."},
+	"installWait":                     {"انتظر انتهاء خطوة الإعداد الحالية لحماية التثبيت الجزئي.", "Wait for the current setup step to finish so the partial installation remains safe."},
+	"folderTitle":                     {"اختر مجلدًا فارغًا خاصًا بالعيادة", "Choose an empty folder for this clinic"},
+	"failedPrefix":                    {"لم يكتمل الإعداد. احتُفظ بأي بيانات ومفاتيح وحزمة استرداد تم إنشاؤها. يمكنك إعادة المحاولة.", "Setup did not finish. Any data, keys and recovery package already created were retained. You can retry."},
+	"savePhraseNotice":                {"عبارة الاسترداد متاحة في الحقل الخاص؛ انسخها واحفظها بعيدًا عن حزمة الاسترداد.", "Your recovery phrase is available in its private field. Copy it and store it separately from the recovery package."},
+	"browserError":                    {"اكتمل التثبيت؛ تعذر فتح المتصفح تلقائيًا. افتح العنوان الظاهر يدويًا.", "Setup completed, but the browser could not be opened automatically. Open the displayed address manually."},
+	"previewRunning":                  {"جارٍ تجهيز التخزين المحمي والتحقق من ملفات الإصدار…\r\nقد يستغرق الإعداد بضع دقائق. احتفظ بهذه النافذة مفتوحة.", "Preparing protected storage and checking the release files…\r\nSetup may take a few minutes. Keep this window open."},
 }
 
 func normalizedUILanguage(lang string) string {
@@ -95,12 +163,70 @@ var installerProgress = []installerText{
 	{"تثبيت خدمة العيادة للتشغيل التلقائي", "Installing the clinic service for automatic startup"},
 	{"تثبيت شهادة العيادة العامة على هذا الجهاز", "Trusting the clinic’s public certificate on this computer"},
 	{"تعريف اسم PraxisRx على هذا الكمبيوتر", "Registering the PraxisRx name on this computer"},
+	{"تحديث عنوان هذا الجهاز إلى PraxisRx مع الاحتفاظ ببيانات العيادة", "Updating this computer’s address to PraxisRx while retaining clinic data"},
 	{"السماح لأجهزة الشبكة المحلية الخاصة بالاتصال", "Allowing connections from devices on the private clinic network"},
 	{"بدء الخدمة والتحقق من الاتصال الآمن", "Starting the service and checking the secure connection"},
 	{"اكتمل التثبيت. احتفظ بحزمة الاسترداد والعبارة السرية في مكانين منفصلين", "Setup completed. Store the recovery package and secret phrase in separate places"},
 }
 
 func localizedStatus(lang, text string) string {
+	if localized, known := localizedStartupFailure(lang, text); known {
+		return localized
+	}
+	if localized, known := localizedKnownRepairDiagnostic(lang, text); known {
+		return localized
+	}
+	// Match only complete known installer diagnostics. Native details containing
+	// these words remain intact; localized forms support later language switches.
+	for _, diagnostic := range []struct{ raw, key string }{
+		{"a different release is already staged; use the protected backup-and-upgrade workflow", "differentReleaseError"},
+		{"existing installer journal cannot be authenticated as an owned installation", "journalAuthorityError"},
+		{"existing setup uses different folders or network settings; existing clinical data is retained", "existingSetupMismatchError"},
+		{"installed release bytes differ from their installer journal", "installedFilesMismatchError"},
+		{"runtime configuration differs from the owned installer journal", "runtimeJournalMismatchError"},
+		{"another PraxisRX setup is already running", "setupAlreadyRunningError"},
+		{"choose an absolute clinic subfolder, not a drive root", "clinicSubfolderRequiredError"},
+		{"data and backup folders must be outside installer authority folders", "authorityFolderOverlapError"},
+		{"data and backup folders must be separate and cannot contain each other", "dataBackupOverlapError"},
+		{"retained generated recovery phrase could not be opened", "recoveryPhraseOpenError"},
+		{"retained generated recovery phrase does not match this installation", "recoveryPhraseMismatchError"},
+	} {
+		entry := installerTexts[diagnostic.key]
+		if text == diagnostic.raw || text == entry.ar || text == entry.en {
+			return uiText(lang, diagnostic.key)
+		}
+	}
+	// Recognize only the known folder-ownership diagnostic at its beginning.
+	// Keep the original path intact on a separate line and leave other errors
+	// untouched. Recognize our own formatted text for repeated presentation or
+	// a later language switch without duplicating the instructions.
+	path, folderDiagnostic := strings.CutPrefix(text, "folder already contains files and is not owned by this installer: ")
+	if !folderDiagnostic {
+		entry := installerTexts["folderNotOwnedError"]
+		for _, prefix := range []string{entry.ar + "\r\n", entry.en + "\r\n"} {
+			if originalPath, matches := strings.CutPrefix(text, prefix); matches {
+				path, folderDiagnostic = originalPath, true
+				break
+			}
+		}
+	}
+	if folderDiagnostic {
+		return uiText(lang, "folderNotOwnedError") + "\r\n" + path
+	}
+	for _, diagnostic := range []struct{ raw, key string }{
+		{"clinic shortcut does not have trusted administrator ownership", "shortcutAuthorityError"},
+		{"clinic shortcut folder does not have trusted administrator ownership", "shortcutFolderAuthorityError"},
+	} {
+		entry := installerTexts[diagnostic.key]
+		if text == diagnostic.raw || text == entry.ar || text == entry.en {
+			return uiText(lang, diagnostic.key)
+		}
+		for _, prefix := range []string{diagnostic.raw + ":\r\n", entry.ar + "\r\n", entry.en + "\r\n"} {
+			if details, found := strings.CutPrefix(text, prefix); found {
+				return uiText(lang, diagnostic.key) + "\r\n" + localizedShortcutDetails(lang, details)
+			}
+		}
+	}
 	english := normalizedUILanguage(lang) == "en"
 	for _, entry := range installerProgress {
 		if text == entry.ar || text == entry.en {
@@ -119,6 +245,218 @@ func localizedStatus(lang, text string) string {
 		}
 	}
 	return text
+}
+
+// Startup may fail before a wizard owns the dialog. Recognize only a complete
+// known heading or its anchored existing-installation wrapper; keep an unknown
+// native cause intact so diagnosis is never replaced by a generic message.
+func localizedStartupFailure(lang, text string) (string, bool) {
+	for _, key := range []string{"elevationError", "noPayloadError", "existingReadError", "repairDialogFailedError", "repairFailedError", "repairReadBackError"} {
+		entry := installerTexts[key]
+		for _, heading := range []string{entry.ar, entry.en} {
+			if text == heading {
+				return uiText(lang, key), true
+			}
+			if key == "elevationError" || key == "noPayloadError" {
+				continue
+			}
+			for _, separator := range []string{"\r\n", "\n"} {
+				if cause, found := strings.CutPrefix(text, heading+separator); found {
+					return uiText(lang, key) + "\r\n" + localizedStartupAuthorityCause(lang, cause), true
+				}
+			}
+		}
+	}
+	return "", false
+}
+
+// Translate an exact known authority reason on the first line only. All
+// following path/SID/mask/flag/native diagnostic evidence retains its bytes.
+func localizedStartupAuthorityCause(lang, cause string) string {
+	first, _, _ := strings.Cut(cause, "\n")
+	first = strings.TrimSuffix(first, "\r")
+	suffix := cause[len(first):]
+	heading := installerTexts["startupAuthorityError"]
+	for _, prefix := range []string{"existing installer authority is not privately administrator-owned", heading.ar, heading.en, ""} {
+		reason, found := first, true
+		if prefix != "" {
+			reason, found = strings.CutPrefix(first, prefix+": ")
+		}
+		if !found {
+			continue
+		}
+		for _, diagnostic := range []struct{ raw, key string }{
+			{"production directory grants access outside clinic service and administrators", "startupAuthorityAccess"},
+			{"production directory requires administrator ownership", "startupAuthorityOwner"},
+			{"production directory requires a protected DACL", "startupAuthorityProtected"},
+			{"production directory requires a private DACL", "startupAuthorityPrivate"},
+		} {
+			entry := installerTexts[diagnostic.key]
+			if reason == diagnostic.raw || reason == entry.ar || reason == entry.en {
+				return uiText(lang, "startupAuthorityError") + ": " + uiText(lang, diagnostic.key) + suffix
+			}
+		}
+	}
+	if translated, known := localizedKnownRepairDiagnostic(lang, first); known {
+		return translated + localizedRepairDiagnosticLines(lang, suffix)
+	}
+	return localizedRepairDiagnosticLines(lang, cause)
+}
+
+// Joined backend errors keep their original line separators and unknown
+// technical evidence; only complete known diagnostic lines are translated.
+func localizedRepairDiagnosticLines(language, text string) string {
+	lines := strings.SplitAfter(text, "\n")
+	for i, line := range lines {
+		body := strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r")
+		if translated, known := localizedKnownRepairDiagnostic(language, body); known {
+			lines[i] = translated + line[len(body):]
+		}
+	}
+	return strings.Join(lines, "")
+}
+
+// Complete fixed repair diagnostics only. Unfamiliar native errors retain
+// their original text, including paths, SIDs, permission masks and codes.
+func localizedKnownRepairDiagnostic(language, text string) (string, bool) {
+	if wrapped, known := localizedRepairDiagnosticWrapper(language, text); known {
+		return wrapped, true
+	}
+	if partial, known := localizedPartialRepairDiagnostic(language, text); known {
+		return partial, true
+	}
+	for _, prefix := range []string{"permission repair refuses personal grant ", installerTexts["repairPersonalGrantError"].ar, installerTexts["repairPersonalGrantError"].en} {
+		if evidence, found := strings.CutPrefix(text, prefix); found && repairPersonalGrantEvidence.MatchString(evidence) {
+			return uiText(language, "repairPersonalGrantError") + evidence, true
+		}
+	}
+	for _, diagnostic := range []struct{ raw, ar, en string }{
+		{"installation permission repair is unavailable", "لا يتوفر إصلاح آمن لصلاحيات هذا التثبيت.", "Safe permission repair is not available for this installation."},
+		{"permission repair requires a complete existing installation", "يتطلب إصلاح الصلاحيات تثبيتًا موجودًا مكتملًا.", "Permission repair requires a complete existing installation."},
+		{"permission repair retained release is inconsistent", "ملفات الإصدار الموجود لا تتطابق مع سجل التثبيت.", "The retained release files do not match the installation record."},
+		{"permission repair retained paths are unrelated", "مسارات التثبيت الموجود لا تخص هذا التثبيت.", "The retained paths do not belong to this installation."},
+		{"permission repair runtime does not match the retained journal", "إعدادات التشغيل الحالية لا تطابق سجل التثبيت الموجود.", "The current runtime settings do not match the retained installation journal."},
+		{"permission repair retained executable is invalid", "ملف الخادم الموجود غير صالح لهذا التثبيت.", "The retained server executable is invalid for this installation."},
+		{"permission repair retained file is invalid", "تعذر التحقق من أحد ملفات التثبيت الموجود.", "A retained installation file could not be verified."},
+		{"permission repair proposal is no longer available", "لم يعد اقتراح إصلاح الصلاحيات متاحًا. أعد فتح المثبّت للتحقق من جديد.", "The permission repair proposal is no longer available. Reopen the installer to check again."},
+		{"permission repair installation changed during confirmation", "تغيرت ملفات التثبيت أثناء عرض التأكيد. أعد فتح المثبّت للتحقق من الحالة الحالية.", "The installation files changed during confirmation. Reopen the installer to check the current state."},
+		{"permission repair service changed during confirmation", "تغيرت خدمة العيادة أثناء عرض التأكيد. أعد فتح المثبّت للتحقق من الحالة الحالية.", "The clinic service changed during confirmation. Reopen the installer to check the current state."},
+		{"permission repair personal account changed during confirmation", "تغير حساب Windows صاحب الإذن الإضافي أثناء عرض التأكيد. أعد فتح المثبّت للتحقق من الحالة الحالية.", "The Windows account with extra access changed during confirmation. Reopen the installer to check the current state."},
+		{"permission repair requires exactly one individual account recipient", "يتطلب إصلاح الصلاحيات حساب مستخدم فرديًا واحدًا فقط صاحب الإذن الإضافي.", "Permission repair requires exactly one individual account with extra access."},
+		{"permission repair recipient is not a verifiable named individual Windows account", "تعذر التحقق من أن صاحب الإذن الإضافي حساب مستخدم Windows فردي معروف الاسم.", "The account with extra access could not be verified as a named individual Windows account."},
+		{"permission repair existing service is unrelated", "خدمة العيادة الموجودة لا تخص هذا التثبيت.", "The existing clinic service does not belong to this installation."},
+		{"permission repair service authority is untrusted", "تعذر التحقق من صلاحيات خدمة العيادة الموجودة.", "The existing clinic service permissions could not be verified."},
+		{"permission repair did not recover an owned existing installation", "لم يُعثر على تثبيت موجود موثوق بعد إصلاح الصلاحيات.", "An owned existing installation was not found after permission repair."},
+		{"permission repair authenticated administrator token changed", "تغيرت هوية المسؤول المتحقق منها أثناء إصلاح الصلاحيات.", "The verified administrator identity changed during permission repair."},
+		{"permission repair requires an already protected authority root", "يتطلب إصلاح الصلاحيات مجلد تثبيت محميًا بالفعل.", "Permission repair requires an already protected installation folder."},
+		{"permission repair requires inherited owner rights isolation", "يتطلب إصلاح الصلاحيات حماية صلاحيات المالك في الملفات والمجلدات التابعة.", "Permission repair requires isolated owner rights on child files and folders."},
+		{"permission repair requires an existing private DACL", "يتطلب إصلاح الصلاحيات قائمة صلاحيات خاصة موجودة بالفعل.", "Permission repair requires an existing private access list."},
+		{"permission repair refuses unsupported or denied access entries", "لا يدعم إصلاح الصلاحيات قيود الوصول الحالية؛ لم تُعتمد لإجراء الإصلاح.", "Permission repair does not support the current access restrictions; they were not accepted for repair."},
+		{"permission repair refuses malformed access entries", "لا يمكن إصلاح قائمة صلاحيات غير صالحة.", "An invalid access list cannot be repaired."},
+		{"permission repair service is changing state or cannot be safely restarted", "حالة خدمة العيادة تتغير أو لا يمكن إعادة تشغيلها بأمان؛ لا يتوفر الإصلاح الآن.", "The clinic service is changing state or cannot be restarted safely; repair is not available now."},
+		{"permission repair requires stopped clinic services", "يتطلب إصلاح الصلاحيات توقف خدمات العيادة مؤقتًا.", "Permission repair requires the clinic services to be temporarily stopped."},
+		{"permission repair full inventory is unavailable", "لا يتوفر التحقق الكامل من مسارات التثبيت لإصلاح الصلاحيات.", "The full installation path inventory is unavailable for permission repair."},
+		{"permission repair protection service did not restart", "لم تُعد خدمة حماية بيانات العيادة إلى التشغيل.", "The clinic data protection service did not restart."},
+		{"permission repair service is changing state", "حالة خدمة العيادة تتغير أثناء الصيانة.", "The clinic service is changing state during maintenance."},
+		{"permission repair service restart did not reach running state", "لم تصل خدمة العيادة إلى حالة التشغيل بعد إعادة تشغيلها.", "The clinic service did not reach running state after restart."},
+		{"permission repair service did not reach the requested maintenance state", "لم تصل خدمة العيادة إلى الحالة المطلوبة للصيانة في الوقت المحدد.", "The clinic service did not reach the requested maintenance state in time."},
+	} {
+		if text == diagnostic.raw || text == diagnostic.ar || text == diagnostic.en {
+			if normalizedUILanguage(language) == "en" {
+				return diagnostic.en, true
+			}
+			return diagnostic.ar, true
+		}
+	}
+	return "", false
+}
+
+func localizedRepairDiagnosticWrapper(language, text string) (string, bool) {
+	for _, wrapper := range []struct {
+		raw, key string
+		service  bool
+	}{
+		{"permission repair maintenance pause failed: ", "repairMaintenancePauseError", true},
+		{"permission repair maintenance stop failed: ", "repairMaintenanceStopError", true},
+		{"permission repair maintenance restart failed: ", "repairMaintenanceRestartError", true},
+		{"permission repair could not verify restored permissions: ", "repairRestoredVerificationError", false},
+		{"", "repairInspectionFailedReason", false},
+	} {
+		entry := installerTexts[wrapper.key]
+		for _, prefix := range []string{wrapper.raw, entry.ar, entry.en} {
+			if prefix == "" {
+				continue
+			}
+			cause, found := strings.CutPrefix(text, prefix)
+			if !found || cause == "" {
+				continue
+			}
+			service := ""
+			if wrapper.service {
+				service, cause, found = strings.Cut(cause, ": ")
+				if !found || cause == "" || (service != "PraxisRX" && service != "PraxisRXStorageGuard") {
+					continue
+				}
+				service += ": "
+			}
+			return uiText(language, wrapper.key) + service + localizedStartupAuthorityCause(language, cause), true
+		}
+	}
+	return "", false
+}
+
+var repairPersonalGrantEvidence = regexp.MustCompile(`^SID=S-[0-9]+(?:-[0-9]+)+ mask=0x[0-9a-fA-F]+ flags=0x[0-9a-fA-F]+$`)
+
+func localizedPartialRepairDiagnostic(language, text string) (string, bool) {
+	for _, pattern := range []struct{ prefix, middle, key string }{
+		{"permission repair stopped after restricting ", " paths; existing restrictions were retained; inspect again before retrying: ", "repairPartialStopped"},
+		{"توقف إصلاح الصلاحيات بعد تقييد ", " من المسارات. احتُفظ بالقيود المطبقة؛ أعد التحقق قبل المحاولة مجددًا: ", "repairPartialStopped"},
+		{"Permission repair stopped after restricting ", " paths. Applied restrictions were retained; inspect again before retrying: ", "repairPartialStopped"},
+		{"permission repair stopped after restricting ", " paths; existing restrictions were retained: ", "repairPartialRetained"},
+		{"توقف إصلاح الصلاحيات بعد تقييد ", " من المسارات. احتُفظ بالقيود المطبقة: ", "repairPartialRetained"},
+		{"Permission repair stopped after restricting ", " paths. Applied restrictions were retained: ", "repairPartialRetained"},
+		{"permission repair restricted ", " paths but final verification failed; restrictions were retained: ", "repairPartialVerification"},
+		{"قُيدت صلاحيات ", " من المسارات، لكن التحقق النهائي فشل. احتُفظ بالقيود المطبقة: ", "repairPartialVerification"},
+		{"Permissions on ", " paths were restricted, but final verification failed. Applied restrictions were retained: ", "repairPartialVerification"},
+	} {
+		rest, found := strings.CutPrefix(text, pattern.prefix)
+		if !found {
+			continue
+		}
+		digits, evidence, found := strings.Cut(rest, pattern.middle)
+		if !found || evidence == "" {
+			continue
+		}
+		count, err := strconv.Atoi(digits)
+		if err != nil || count < 0 || strconv.Itoa(count) != digits {
+			continue
+		}
+		return fmt.Sprintf(uiText(language, pattern.key), count) + evidence, true
+	}
+	return "", false
+}
+
+// Keep target-machine paths and SID/mask diagnostics intact. Only translate
+// these known reason labels within an authenticated shortcut diagnostic;
+// unrelated messages and unknown native failure details remain unchanged.
+func localizedShortcutDetails(lang, details string) string {
+	lines := strings.Split(details, "\r\n")
+	for i, line := range lines {
+		for _, reason := range []struct{ raw, key string }{
+			{"clinic shortcut owner is not a verified administrator: ", "shortcutOwnerReason"},
+			{"clinic shortcut grants mutation to an untrusted principal: ", "shortcutRightsReason"},
+			{"Setup SID: ", "shortcutIdentityLabel"},
+		} {
+			entry := installerTexts[reason.key]
+			for _, prefix := range []string{reason.raw, entry.ar, entry.en} {
+				if value, found := strings.CutPrefix(line, prefix); found {
+					lines[i] = uiText(lang, reason.key) + value
+					break
+				}
+			}
+		}
+	}
+	return strings.Join(lines, "\r\n")
 }
 
 func localizedPublicStatus(lang, text string, result setup.Result) string {
@@ -150,7 +488,7 @@ func localizedPublicStatus(lang, text string, result setup.Result) string {
 func localizedCompletionText(lang string, result setup.Result, lan bool, fingerprint string) string {
 	var text string
 	if normalizedUILanguage(lang) == "en" {
-		text = fmt.Sprintf("Setup completed. Open the clinic and enter its actual details.\r\nAddress: %s\r\nRecovery package: %s\r\nPublic certificate: %s\r\nSHA256: %s", result.Origin, result.RecoveryFile, result.RootCertificateFile, fingerprint)
+		text = fmt.Sprintf("Setup completed. Open the clinic and enter its actual details.\r\nAddress: %s\r\nRecovery package: %s", result.Origin, result.RecoveryFile)
 		if result.RecoveryPassphrase != "" {
 			text += "\r\nCopy the recovery phrase from its private field and store it separately from the recovery package."
 		} else {
@@ -163,7 +501,7 @@ func localizedCompletionText(lang string, result setup.Result, lan bool, fingerp
 			text += "\r\nOn each other clinic device, map PraxisRx to this computer’s address using DNS or the hosts file, then trust the public certificate. The administrator completes these steps manually on each device."
 		}
 	} else {
-		text = fmt.Sprintf("اكتمل التثبيت. افتح العيادة وأدخل بياناتها الفعلية.\r\nالعنوان: %s\r\nحزمة الاسترداد: %s\r\nالشهادة العامة: %s\r\nSHA256: %s", result.Origin, result.RecoveryFile, result.RootCertificateFile, fingerprint)
+		text = fmt.Sprintf("اكتمل التثبيت. افتح العيادة وأدخل بياناتها الفعلية.\r\nالعنوان: %s\r\nحزمة الاسترداد: %s", result.Origin, result.RecoveryFile)
 		if result.RecoveryPassphrase != "" {
 			text += "\r\nانسخ عبارة الاسترداد من الحقل الخاص واحفظها بعيدًا عن حزمة الاسترداد."
 		} else {
@@ -174,6 +512,39 @@ func localizedCompletionText(lang string, result setup.Result, lan bool, fingerp
 		}
 		if lan {
 			text += "\r\nعلى أجهزة الشبكة الأخرى، اربط الاسم PraxisRx بعنوان هذا الجهاز عبر DNS أو ملف hosts، ثم وثّق الشهادة العامة. ينجز المسؤول ذلك يدويًا على كل جهاز."
+		}
+	}
+	return localizedPublicStatus(lang, text, result)
+}
+
+// Both setup modes use HTTPS. Certificate data stays available on demand,
+// separate from the completion message and the private credential fields.
+func localizedTechnicalDetailsText(lang string, result setup.Result, lan bool, fingerprint string) string {
+	if result.RootCertificateFile == "" && fingerprint == "" {
+		return ""
+	}
+	var text string
+	if normalizedUILanguage(lang) == "en" {
+		text = "The clinic uses HTTPS on this computer. This certificate protects the secure connection to the clinic."
+		if lan {
+			text = "The clinic uses HTTPS on this computer and other clinic devices. Trust this certificate on each other device for a secure connection to the clinic."
+		}
+		if result.RootCertificateFile != "" {
+			text += fmt.Sprintf("\r\nCertificate file: %s", result.RootCertificateFile)
+		}
+		if fingerprint != "" {
+			text += fmt.Sprintf("\r\nCertificate fingerprint (SHA-256): %s", fingerprint)
+		}
+	} else {
+		text = "تستخدم العيادة اتصال HTTPS على هذا الجهاز. تحمي هذه الشهادة الاتصال الآمن بالعيادة."
+		if lan {
+			text = "تستخدم العيادة اتصال HTTPS على هذا الجهاز وأجهزة شبكة العيادة الأخرى. وثّق هذه الشهادة على كل جهاز آخر للاتصال الآمن بالعيادة."
+		}
+		if result.RootCertificateFile != "" {
+			text += fmt.Sprintf("\r\nملف شهادة الأمان: %s", result.RootCertificateFile)
+		}
+		if fingerprint != "" {
+			text += fmt.Sprintf("\r\nبصمة شهادة الأمان (SHA-256): %s", fingerprint)
 		}
 	}
 	return localizedPublicStatus(lang, text, result)

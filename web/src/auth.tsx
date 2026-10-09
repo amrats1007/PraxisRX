@@ -1,5 +1,19 @@
 import { useState } from "react";
 import { LogoUpload } from "./branding";
+import {
+  ClinicContactDetails,
+  ClinicPhones,
+  ClinicSpecialty,
+} from "./clinic-presentation";
+import {
+  ClinicContactFields,
+  ClinicSpecialtyFields,
+  WeeklyHoursEditor,
+  clinicContactValue,
+  clinicPhones,
+  weeklyScheduleValue,
+  workingDays,
+} from "./clinic-setup-fields";
 import { ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
 import { api, field, portalURL, type Row } from "./api";
 import { Card, CommandForm, Field, useApp, useResource, State } from "./ui";
@@ -32,8 +46,7 @@ export function Login({
             t("systemName")}
         </h1>
         <p>
-          {field(clinic, lang === "ar" ? "specialtyAr" : "specialtyEn") ||
-            t("clinic")}
+          <ClinicSpecialty clinic={clinic} lang={lang} />
         </p>
         <div className="auth-detail">
           <ShieldCheck />
@@ -43,11 +56,7 @@ export function Login({
               : "Organized care and a secure record for every child."}
           </p>
         </div>
-        <address>
-          {clinic.address}
-          <br />
-          {clinic.phone}
-        </address>
+        <ClinicContactDetails clinic={clinic} lang={lang} />
         <nav>
           <a href={portalURL(clinic, "staff")}>{t("staff")}</a>
           <a href={portalURL(clinic, "guardian")}>{t("guardian")}</a>
@@ -253,7 +262,9 @@ function Register({
         {step > 0 && (
           <button onClick={() => setStep(step - 1)}>{t("back")}</button>
         )}
-        <p className="small muted">{clinic.phone}</p>
+        <div className="small muted">
+          <ClinicPhones clinic={clinic} lang={lang} />
+        </div>
       </Card>
     </div>
   );
@@ -307,21 +318,26 @@ export function Setup({
   development?: boolean;
 }) {
   const { t, lang } = useApp();
-  const [days, setDays] = useState<number[]>([]);
+  const [days, setDays] = useState(() => workingDays());
+  const [phones, setPhones] = useState(() => clinicPhones());
   const [logo, setLogo] = useState("");
   const [token, setToken] = useState("");
+  const [visitTypeId] = useState(() => crypto.randomUUID());
   const [requiredVitals, setRequiredVitals] = useState<string[]>([
     "weight",
     "temperature",
   ]);
   return (
     <div className="setup-page">
-      <Card title={t("setup")}>
-        <p className="muted">
-          {lang === "ar"
-            ? "أدخل الهوية الحقيقية للعيادة والطبيب والأسعار قبل بدء العمل."
-            : "Enter the actual clinic identity, physician and pricing before use."}
-        </p>
+      <Card>
+        <header className="setup-heading">
+          <h2>{t("setup")}</h2>
+          <p className="muted">
+            {lang === "ar"
+              ? "أدخل الهوية الحقيقية للعيادة والطبيب والأسعار قبل بدء العمل."
+              : "Enter the actual clinic identity, physician and pricing before use."}
+          </p>
+        </header>
         <CommandForm
           reset={false}
           onSubmit={async (v) => {
@@ -331,12 +347,8 @@ export function Setup({
                   ? "ارفع شعار العيادة الفعلي قبل إنشاء النظام"
                   : "Upload the actual clinic logo before setup",
               );
-            if (!days.length)
-              throw new Error(
-                lang === "ar"
-                  ? "اختر أيام العمل الفعلية للعيادة"
-                  : "Choose the clinic's actual working days",
-              );
+            const contact = clinicContactValue(phones, v.mapsUrl, lang);
+            const schedule = weeklyScheduleValue(days, lang);
             return onDone(
               await api("/setup", "POST", {
                 token: v.token,
@@ -352,17 +364,15 @@ export function Setup({
                   physicianNameAr: v.doctorName,
                   physicianNameEn: v.physicianNameEn,
                   address: v.address,
-                  phone: v.phone,
+                  ...contact,
                 },
                 schedule: {
-                  opens: v.opens,
-                  closes: v.closes,
-                  days,
+                  ...schedule,
                   visitTypes: [
                     {
-                      id: v.visitType,
-                      nameAr: v.visitNameAr,
-                      nameEn: v.visitNameEn,
+                      id: visitTypeId,
+                      nameAr: "كشف",
+                      nameEn: "Consultation",
                       durationMinutes: Number(v.duration),
                       urgentDurationMinutes: Number(v.urgentDuration),
                       priceMinor: Math.round(Number(v.price) * 100),
@@ -387,16 +397,16 @@ export function Setup({
                         unit: "kg",
                       },
                       {
-                        key: "temperature",
-                        nameAr: "الحرارة",
-                        nameEn: "Temperature",
-                        unit: "°C",
-                      },
-                      {
                         key: "height",
                         nameAr: "الطول",
                         nameEn: "Height",
                         unit: "cm",
+                      },
+                      {
+                        key: "temperature",
+                        nameAr: "الحرارة",
+                        nameEn: "Temperature",
+                        unit: "°C",
                       },
                       {
                         key: "headCircumference",
@@ -429,64 +439,11 @@ export function Setup({
           )}
           <Field name="nameAr" label={t("clinicNameAr")} required />
           <Field name="nameEn" label={t("clinicNameEn")} required />
-          <Field
-            name="specialtyAr"
-            label={lang === "ar" ? "التخصص بالعربية" : "Specialty in Arabic"}
-            required
-          />
-          <Field
-            name="specialtyEn"
-            label={
-              lang === "ar" ? "التخصص بالإنجليزية" : "Specialty in English"
-            }
-            required
-          />
+          <ClinicSpecialtyFields required />
           <Field name="doctorName" label={t("physicianNameAr")} required />
           <Field name="physicianNameEn" label={t("physicianNameEn")} required />
-          <Field name="address" label={t("address")} required />
-          <Field name="phone" label={t("phone")} required />
-          <Field
-            name="opens"
-            label={lang === "ar" ? "وقت فتح العيادة" : "Opening time"}
-            type="time"
-            required
-          />
-          <Field
-            name="closes"
-            label={lang === "ar" ? "وقت إغلاق العيادة" : "Closing time"}
-            type="time"
-            required
-          />
-          <Field
-            name="visitType"
-            label={lang === "ar" ? "رمز نوع الزيارة" : "Visit type ID"}
-            required
-          />
-          <div className="wide">
-            <p>
-              {lang === "ar" ? "أيام العمل الفعلية" : "Actual working days"}
-            </p>
-            <div className="check-row">
-              {[0, 1, 2, 3, 4, 5, 6].map((d) => (
-                <label className="check" key={d}>
-                  <input
-                    type="checkbox"
-                    checked={days.includes(d)}
-                    onChange={(e) =>
-                      setDays(
-                        e.target.checked
-                          ? [...days, d]
-                          : days.filter((x) => x !== d),
-                      )
-                    }
-                  />
-                  {new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en", {
-                    weekday: "long",
-                  }).format(new Date(2026, 9, 4 + d))}
-                </label>
-              ))}
-            </div>
-          </div>
+          <ClinicContactFields phones={phones} onPhonesChange={setPhones} />
+          <WeeklyHoursEditor days={days} onChange={setDays} />
           <div className="wide">
             <p>
               {lang === "ar"
@@ -494,7 +451,7 @@ export function Setup({
                 : "Required intake measurements (chief complaint is always required)"}
             </p>
             <div className="check-row">
-              {["weight", "temperature", "height", "headCircumference"].map(
+              {["weight", "height", "temperature", "headCircumference"].map(
                 (key) => (
                   <label className="check" key={key}>
                     <input
@@ -514,39 +471,38 @@ export function Setup({
               )}
             </div>
           </div>
-          <Field
-            name="visitNameAr"
-            label={
-              lang === "ar" ? "اسم الزيارة بالعربية" : "Visit name in Arabic"
-            }
-            required
-          />
-          <Field
-            name="visitNameEn"
-            label={
-              lang === "ar"
-                ? "اسم الزيارة بالإنجليزية"
-                : "Visit name in English"
-            }
-            required
-          />
+          <div className="wide divider">
+            {lang === "ar"
+              ? "نوع الزيارة الأول: كشف"
+              : "First visit type: Consultation"}
+          </div>
           <Field
             name="duration"
-            label={t("duration")}
+            label={
+              lang === "ar"
+                ? "مدة الكشف (بالدقائق)"
+                : "Consultation duration (minutes)"
+            }
             type="number"
             min={5}
             required
           />
           <Field
             name="urgentDuration"
-            label={lang === "ar" ? "مدة الزيارة العاجلة" : "Urgent duration"}
+            label={
+              lang === "ar"
+                ? "مدة الكشف العاجل (بالدقائق)"
+                : "Urgent consultation duration (minutes)"
+            }
             type="number"
             min={5}
             required
           />
           <Field
             name="price"
-            label={t("fee")}
+            label={
+              lang === "ar" ? "أجر الكشف (بالجنيه)" : "Consultation fee (EGP)"
+            }
             type="number"
             min={0}
             step="0.01"
@@ -555,7 +511,9 @@ export function Setup({
           <Field
             name="urgentPrice"
             label={
-              lang === "ar" ? "أجر الزيارة العاجلة بالجنيه" : "Urgent fee (EGP)"
+              lang === "ar"
+                ? "أجر الكشف العاجل (بالجنيه)"
+                : "Urgent consultation fee (EGP)"
             }
             type="number"
             min={0}

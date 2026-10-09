@@ -53,12 +53,12 @@ func TestLANAliasRefusesUnownedCaseInsensitiveIPv4AndIPv6Mappings(t *testing.T) 
 	}
 }
 
-func TestLANAliasAppliesOnlyToNewFixedLANPlans(t *testing.T) {
+func TestLANAliasAppliesOnlyToBrandedOriginsInBothModes(t *testing.T) {
 	for _, tc := range []struct {
 		lan    bool
 		origin string
 		want   bool
-	}{{true, "https://PraxisRx:8443", true}, {true, "https://praxisrx:8443", true}, {false, "https://localhost:8443", false}, {true, "https://CLINIC-PC:8443", false}} {
+	}{{true, "https://PraxisRx:8443", true}, {true, "https://praxisrx:8443", true}, {false, "https://PraxisRx:8443", true}, {false, "https://localhost:8443", false}, {true, "https://CLINIC-PC:8443", false}, {false, "http://PraxisRx:8443", false}} {
 		p := Plan{LAN: tc.lan, Runtime: Runtime{LANOrigin: tc.origin}}
 		if lanAliasApplies(p) != tc.want {
 			t.Fatalf("alias mode incorrect: %+v", tc)

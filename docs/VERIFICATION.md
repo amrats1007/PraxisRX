@@ -1,8 +1,355 @@
-# Current rc.5 and historical verification
+# Current 1.0.0 and historical verification
 
-Verification date: 2026-10-07, Africa/Cairo. The latest rc.5 entry covers bilingual installer presentation, light/dark themes and product-logo removal in the installer and application. Prior entries retain their historical source/artifact evidence; the old restrictive deployment rules are superseded. Clinical production acceptance additionally requires the installation checks below. Development fixtures are explicitly synthetic and stored under ignored `.local` paths; they are never production seed data.
+Latest verification date: 2026-10-09, Africa/Cairo. The latest entry implements explicitly confirmed installer permission repair for the extra individual-user access granted by Explorer Continue. It has been tested on repository fixtures and has not been applied to an installed host. Product version remains fixed at 1.0.0 and `bin/installers` remains the canonical output. Prior entries retain historical source/artifact evidence; old versioned artifact paths were retired when `bin/installers` became the only current installer output. The old restrictive deployment rules are superseded. Clinical production acceptance additionally requires the installation checks below. Development fixtures are explicitly synthetic and stored under ignored `.local` paths; they are never production seed data.
 
-## Current rc.5 bilingual installer and application branding verification
+## Current 1.0.0 explicit installer permission repair
+
+The updated installer offers an explicit repair when Explorer's Continue action has added a recognizable individual user's FullControl grant to its protected ProgramData or Program Files installation. The elevated administrator and the affected user are authenticated separately, so a standard user may confirm UAC using a different administrator. Exactly one known individual recipient is supported; groups, unknown/multiple recipients, unsupported grants, untrusted owners, incomplete installations and unrelated paths remain refused. The ordinary resume/publication validators and installed-versus-new-payload release guard remain unchanged.
+
+Read-only eligibility pins the retained application/control files and validates the complete journal, effective plan, runtime, retained PE architecture/hash/manifest and exact SCM roles/configuration/authority. Bounded strict JSON rejects duplicate and unknown control fields; every authority path is confined lexically before metadata reads. These checks establish consistency of the retained installation, not historical custody or an independent signature of its previous contents. The confirmation explicitly discloses that boundary and shows mode, Windows account, data folder, backup folder and managed repair roots. Cancel before confirmation changes neither ACLs nor service state.
+
+After confirmation, a responsive progress dialog remains visible while maintenance temporarily disables automatic SCM starts, stops the previously running managed services, inventories their now-quiescent files and removes only the selected grant. DACL-only writes preserve owners, group, protection/inheritance state and every remaining ACE, including the distinct clinic-service and DPAPI-file permissions. Mutable service/database bytes are not hashed, and private values are never decrypted or displayed. Retained control/executable bytes are cross-checked again before mutation and restoration. Broad file handles close before restoring the exact original start policies and restarting only services that were previously running, with the protection service first. Handled failures retain completed restrictions and report repair/restoration errors together; services with changed authority/configuration or bytes are not executed. This flow has no durable transaction receipt and does not claim recovery from sudden process termination or power loss during maintenance.
+
+The worker owns inspect/confirm/apply/close and the named setup mutex on one OS thread. Language changes re-render the existing proposal; they do not repeat inspection or mutate the host. After successful repair, fresh ordinary permission checks reopen the existing setup screen without automatic installation, resume, browser launch or disclosure of private fields. Normal status text remains separate from localized error details.
+
+Fresh verification:
+
+- Genuine Windows/NTFS fixture regressions cover exact ACE removal and descriptor preservation, inherited leaves, unaffected siblings, immutable hash changes, mutable database writes, pinned rename/delete refusal, observed hard-link invalidation and partial restrictions. Windows can create hardlinks despite no-delete sharing: the final engine checks object identity/link count before reads return, before each DACL write and during final verification; it refuses observed changes instead of claiming absolute alias prevention. The unrestricted amd64/386 alias tests ran without skips. The symlink-creation fixture skips on this host because creation privilege is unavailable; the reparse-point rejection gates remain in force.
+- Setup/controller regressions cover strict retained-state validation, changed bytes/services/recipients, cancel, maintenance order, start-policy freeze/thaw, stop/restart errors and closing mutable pins before restart. Review exposed a stopped/transitional protection-service state blocking configuration-only cleanup; both cases failed before the normalized configuration-validation fix and passed afterward. Initial eligibility and stable-stopped inventory checks retain their runtime checks.
+- Native UI regressions cover explicit cancel-default consent, optional affected-account metadata, language/theme switching, worker ownership, non-dismissible progress and exact localized recipient/partial-failure diagnostics with technical evidence/redaction preserved. Final representative production-renderer captures were visually reviewed in Arabic and English, including a 360px dark offer and confirmations with mode/account/data/backup visible on the first page. Evidence is under ignored `.local/permission-repair-verification/visual`.
+- Complete `go test -p 1 ./... -count=1 -timeout=180s` and `go vet -p 1 ./...` passed sequentially on Windows/amd64 and Windows/386. The final native UI package passed in 21.224s/22.678s, platform in 21.230s/34.421s and setup in 40.354s/88.500s. Initial concurrent runs exposed the hardlink assertion error and a pre-existing one-second cloud-backup timing failure; the existing backup test passed unchanged in isolation (3.535s) and in both final serial suites. The GUI-only rebuild additionally passed fresh complete UI tests (15.978s/18.086s) and vet for both architectures. Both canonical installers passed exact PE architecture, GUI subsystem, XML manifest, three-file payload, retained server bytes/version/digest, notices and checksum-sidecar validation. Final logs are under ignored `.local/permission-repair-verification/go-test-final-{amd64,386}.log`.
+- Independent read-only review found no remaining confirmed serious finding after the cleanup correction. Combined whitespace checks passed. Reverted inspection/update packages remain absent. All permission mutations and simulated service controls occurred only in repository fixtures; no installed-host ACLs, services, runtime, keys, trust store, firewall or real clinic data were changed. Windows 10/physical 32-bit-host installation acceptance remains separate.
+
+| Current installer | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 28,354,048 | `4C797A1AF9F608FE101E37F1D933531916ADC5BA15F7E326151954C080A2CB63` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 27,378,688 | `F0DD6B5F01C55BA2A39745906AEEFEA2C28FA9760EEA945716E008BD037C59F9` |
+
+Both bundled installers retain the exact previously verified server bytes: amd64 `BC53313B25F9DBE33BA6A52338DD34BF8CF7FD1D4DDA3F7F2D5284F63BB4B5E5`, 386 `1E153EBEB8831F19E0BBFE5585969A2EC750EF91BECCB5D8CC8BEA3483E933B5`. These installer hashes supersede the earlier GUI hashes below. The new repair feature has not been applied to either reported installation.
+
+## Earlier 1.0.0 startup authority localization
+
+The current host's first screenshot fails in `ExistingPlan` before `showWizard`. Read-only ACL inspection confirmed that `C:\ProgramData\PraxisRX` is Administrators-owned with a protected DACL, but has an additional direct, inheritable full-control entry for the interactive user. `validatePrivateDescriptor` permits SYSTEM, Administrators, OWNER RIGHTS and the clinic service SID; it rejects that extra user entry. The same entry exists on the application directory. The service is Running. Protected configuration/journal and installed-server reads were unavailable under this token, so their contents/digests are not claimed as verified. The readable installed release metadata records the pre-symbol amd64 digest `92742A575C0E5F8D5DF9058DCE87DE41F98524C405909BAD5B5BD4650F32B107`.
+
+The other host's screenshot uniquely matches the later payload-versus-authenticated-journal release digest guard in `Install`, before copying files, preparing directories or changing services. It is distinct from installed-file corruption. The screenshot establishes that rejection stage, not the other host's exact stored hash. The display version `1.0.0` does not determine byte identity. Existing host permissions and the release guard remain unchanged; no previously reverted inspection/update packages were recreated. Internal local evidence is `.local/startup-authority-review-20261009/read-only-local-evidence.json`.
+
+The native UI now translates the complete known startup wrapper and four exact authority reasons (unexpected access, owner, protected DACL, private DACL) in Arabic/English. It distinguishes permission validation from owner identity instead of retaining the misleading raw English prefix. Paths, SIDs, masks, flags and unknown native evidence are retained, with credential redaction after translation. Three startup call sites use their existing catalog keys. The untrusted-plan failure still returns before the wizard is created.
+
+Verification: the screenshot regression failed before the change and passed afterward (focused run 2.727s). Full `cmd/clinic-setup` tests passed on amd64 in 11.038s and 386 in 14.163s; package vet passed on both. Independent review found no actionable issue. GUI-only rebuilds retain the exact previously verified servers. Both installers passed PE architecture, GUI subsystem, exact XML manifest, three-file payload, version/digest/server-byte, notices and checksum-sidecar validation; whitespace checks passed. No service installation, ACL mutation, runtime/config/key change or actual host repair was performed.
+
+| Current installer | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 28,046,336 | `1145F99C8CB5081396AF4456BAAE9E0E47DE603572A287F3FDFF3F5F0259E8F5` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 27,093,504 | `210D4282CF881343753169EB86F5BA0BD334875862E28C4210775D593E35F1D0` |
+
+These GUI hashes supersede the preceding symbol revision. Server digests remain amd64 `BC53313B25F9DBE33BA6A52338DD34BF8CF7FD1D4DDA3F7F2D5284F63BB4B5E5` and 386 `1E153EBEB8831F19E0BBFE5585969A2EC750EF91BECCB5D8CC8BEA3483E933B5`. The underlying current-host authority and other-host release rejections are unresolved. Fixing an untrusted directory's ACL alone must not authorize adoption of a pre-existing journal; physical repair/update needs independently verified custody and a separate authorized plan.
+
+## Earlier 1.0.0 selected system symbol
+
+The first standalone P/R monogram now appears beside the live system name in the public header, authenticated sidebar and native installer. Original transparent light and matching dark PNGs are byte-identical across the web/native asset folders. Clinic logos and existing browser/PWA/window icon behavior remain independent. See [symbol provenance](brand-assets.md).
+
+Fresh verification:
+
+- Production TypeScript/Vite build, complete Windows/amd64 and Windows/386 `go test ./... -count=1 -timeout=180s`, `go vet ./...`, and both bundled GUI installer builds passed. Final embedded web bundles are `index-DBAt-kIP.js` and `index-H-TwtzFn.css`. Exact PE architecture, GUI subsystem, XML manifest, three-file payload, server bytes/version/digest, notices and checksum sidecars passed validation.
+- A native header regression first failed without the symbol, then passed. Sixteen Arabic/English × light/dark × 72/96/144/240-DPI cases check actual colored/transparent pixels, orientation, name/version gaps, premultiplication and GDI handle cleanup.
+- CUA reviewed public/authenticated branding, both languages/themes and a 360px mobile viewport. The Arabic mobile text initially extended into the close button; final 18px text has 9.59px measured clearance, a loaded symbol and no horizontal overflow. Final screenshots are under `.local/system-brand-review-20261009/final-web-*`.
+- Fifteen public presentation tests passed across Chromium, Firefox and Windows WebKit. The existing language/theme persistence test passed on the final server in 5.4s (9.6s runner). Its concurrent attempt remained at Loading: the trace records 22.54s document and 15.41s setup-response delays, with public-clinic still pending at assertion expiry. A sequential rerun passed without code or timeout changes.
+- The offline-theme regression first failed against the previous worker with dark-image `naturalWidth: 0`. Both symbol variants now join the nonclinical shell cache. Chromium passed in 8.3s and sequential Firefox in 6.8s, including offline API refusal and absence of API-cache entries. Windows WebKit offline emulation also prevented decoding valid cached PNGs via local `blob:` URLs, while those exact bytes decoded at 1254px before and after emulation. This new test has a documented Windows-only WebKit skip. Diagnostic evidence is `.local/system-brand-review-20261009/webkit-offline-diagnostic.json`; no successful Windows WebKit offline journey is claimed.
+- Ten final native captures cover initial languages/themes, 72/240 DPI, local completion and the localized release-error popup. Two equivalent x86 views match x64 PNG bytes and decoded pixels. Captures are under `.local/system-brand-review-20261009/native-*`. The normal status card and completion/error behavior remain correct.
+- Final consolidated symbol regression: **2 passed, 1 skipped** in 16.4s (Chromium 2.1s, Firefox 7.4s, the documented Windows WebKit skip). Results are under `.local/system-brand-review-20261009/final-brand-results`.
+- Independent review identified the missing symbol precache; it was fixed and verified above. No other actionable finding remains. Changed frontend files pass Prettier; combined whitespace checks pass. Owned preview servers and the CUA tab were closed after verification; temporary viewport changes were reset. No installation, service, firewall, trust-store or real clinic-data changes were performed.
+
+| Current installer | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 28,041,728 | `D1C70FF44F115022DE4AD374A86CA6B4E0EE44CA784ABAF8DF58A0D2540C6938` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 27,088,896 | `AE1A93016BF17761062430CB74A26A63883F226B76F5EDBF02B79C7E04238864` |
+
+Server SHA256: amd64 `BC53313B25F9DBE33BA6A52338DD34BF8CF7FD1D4DDA3F7F2D5284F63BB4B5E5`; 386 `1E153EBEB8831F19E0BBFE5585969A2EC750EF91BECCB5D8CC8BEA3483E933B5`. The final tested preview server matches the packaged amd64 executable exactly. These values supersede earlier artifacts below. The displayed version remains 1.0.0; embedded web changes alter the server digest, and existing release/update/recovery guards remain in force. No target-host installation is claimed.
+
+## Earlier 1.0.0 status card without error details
+
+After failure, the lower native status edit and painted card remain visible at their original position and the form retains its full height. The card displays normal ready/existing-installation instructions in the current language, without either a failure summary or diagnostic details. Retry changes those instructions to actual progress. Completion still hides the card as previously agreed. Error details, their localized messages and any recovery-custody reminder remain exclusively in the popup or system fallback.
+
+The retained-plan decision now precedes refreshing the normal status text, so a partial fresh installation recognized as an existing installation immediately displays the corresponding instructions. No release guard, controller, recovery binding, updater, server or localization mapping changed.
+
+Fresh verification:
+
+- The new native regression first failed in all four Arabic/English and fresh/existing failure cases because the card was hidden. It now checks the visible edit, normal instructions without diagnostics, absence of a diagnostic scrollbar, full form height, preserved Retry and subsequent progress. Theme switches and public status updates cannot inject error details into the card. The localized real-dialog, privacy, custody and existing-installation control-lock tests continue to pass.
+- Complete `go test ./cmd/clinic-setup -count=1 -timeout=60s` and `go vet ./cmd/clinic-setup` passed on Windows/amd64 and Windows/386 (12.904s / 14.392s for the test suites). Both canonical bundled GUI installers rebuilt successfully around unchanged verified servers. Exact architecture, GUI subsystem, XML manifest, three-file payload, version, server bytes/digest, notices and checksum sidecars passed final validation.
+- Twelve production native-renderer captures under `.local/error-status-review-20261009` cover the reported popup in both languages/themes and the retained status card after dismissal. All are 900×720, and all six x64/x86 pairs are byte-identical. Visual review confirms that the card retains only ordinary instructions. Independent code review found no remaining issue after the retained-plan text update.
+- Whitespace checks passed. Previously reverted inspection/update packages remain absent. No installation, service, hosts, certificate trust, firewall, clipboard or clinical-data change was performed.
+
+| Current installer under `bin/installers` | Bytes | SHA256 |
+| --- | ---: | --- |
+| `PraxisRX-Setup-x64.exe` | 26,311,680 | `C7560726D18C0F952A00A38253F63E9AC3F34A321498221007840CD8D6176BD4` |
+| `PraxisRX-Setup-x86.exe` | 25,362,432 | `95339C279A23E7FBD2A648A67644D457F57ECADBDE848344167EE6A5B271F0F0` |
+
+The embedded servers remain amd64 SHA256 `92742A575C0E5F8D5DF9058DCE87DE41F98524C405909BAD5B5BD4650F32B107` and 386 SHA256 `B1A3BA1364236DC8F9DEB873AD17E49037BB5277FDB1B17F979E4CF11586ADDD`. These current installer hashes supersede the prior GUI values below.
+
+## Earlier 1.0.0 installer error popup and language
+
+Failed installation details now appear only in the error dialog. The lower native status edit, scrollbar and painted card are hidden, and their space is collapsed. Retry restores the normal progress area and full window height. Theme/language switches retain the failure state without reviving the lower details. If a verified result contains a recovery phrase, the dialog retains the localized custody reminder without exposing the phrase or setup token. The native dialog and system fallback share the same localized, redacted detail.
+
+The reported `a different release is already staged` diagnostic now explains the differing installer/existing files in Arabic or English, with retained clinic data, keys and recovery files. Ten further exact known installer diagnostics cover journal/configuration mismatches, overlapping or invalid folders, duplicate setup and retained recovery-phrase failures. Already translated messages follow later language switches. Existing folder/shortcut paths, SID/mask/flags and private-value redaction remain intact; unrecognized native diagnostics remain unchanged rather than receiving a guessed translation. No release guard, setup controller, recovery binding, deployment updater or clinic server changed.
+
+Fresh verification:
+
+- The native regression first reproduced duplicate details in status control 111 in both languages. It now verifies that the edit and scrollbar remain hidden across presentation changes, the text field is empty, Retry remains available, completed-installation information remains hidden, and progress returns on retry. A separate real-dialog test verifies the exact reported message in all language/theme combinations and retained recovery guidance with secret redaction.
+- Localization regressions observed the raw English release error in both languages before the fix, then passed. The ten additional cases each failed in Arabic and English before their mappings, then passed with repeated-formatting/language-switch checks; unknown technical evidence/privacy regressions still pass.
+- Complete `go test ./cmd/clinic-setup -count=1 -timeout=60s` and `go vet ./cmd/clinic-setup` passed on Windows/amd64 and Windows/386 (12.668s / 13.866s for the test suites). Both bundled GUI installers were rebuilt around the same previously verified servers. Windows temporarily rejected the initial manifest resource commits; retrying each exact resource operation succeeded. Final exact PE architecture, GUI subsystem, XML manifest, three-file embedded payload, version, server bytes/digest, notices and checksum sidecars passed validation.
+- Sixteen production native-renderer PNG captures under `.local/error-popup-review-20261009` cover the reported error in Arabic/English light/dark, the closed error dialog, active progress and long scrollable details. All dimensions are correct, and all eight corresponding x64/x86 PNG pairs are byte-identical. Independent review found a preview-only control-state mismatch; its regression failed before correction, and the final release-error preview locks the same existing-installation inputs as production. No remaining actionable issue was found.
+- The previously reverted inspection/update ZIPs and helper folders remain absent. No actual installation, service, hosts, trust store, firewall, clipboard or clinical-data changes were performed. No unchanged frontend/server suites were repeated for this GUI-only correction. The combined source diff passes whitespace checks.
+
+| Current installer under `bin/installers` | Bytes | SHA256 |
+| --- | ---: | --- |
+| `PraxisRX-Setup-x64.exe` | 26,311,680 | `DF0BBF2906D9D60013D8D2862492ED178318BFB0F6234FDB5C5FFA746F55F5F6` |
+| `PraxisRX-Setup-x86.exe` | 25,362,432 | `CFDDE8C8B528AEC77BC29E0485ED8A5C39FB448DC11A7F6D23872F8C016243EC` |
+
+The embedded servers remain amd64 SHA256 `92742A575C0E5F8D5DF9058DCE87DE41F98524C405909BAD5B5BD4650F32B107` and 386 SHA256 `B1A3BA1364236DC8F9DEB873AD17E49037BB5277FDB1B17F979E4CF11586ADDD`. These installer hashes supersede the earlier GUI artifact values below.
+
+## Earlier 1.0.0 clinic details and weekday hours
+
+Setup and Settings now share multiline Arabic/English specialty and qualification editors, a multiline address, an optional HTTPS Maps link, and multiple phone numbers with mobile/landline/WhatsApp/other kinds and optional descriptions. Saved newlines remain visible on public/login pages and in optional print-template clinic fields. Record printing uses saved clinic values; preview accepts explicit overrides. CRLF/CR/LF line breaks are normalized consistently, and existing overflow checks remain active.
+
+Each selected weekday has its own opening/closing times. Nonempty `weeklyHours` overrides the old shared hours, omitted weekdays are closed, and actual booking slots and booking boundaries use that day's hours. Existing singleton phones and shared-hours schedules remain compatible, including an empty weekly-hours list. Explicit contact edits migrate to typed numbers; unrelated edits preserve legacy free-text phones. Setup and clinic API updates mirror the first typed number into legacy `phone` before hashing/persistence.
+
+Initial setup creates one stable UUID visit type named `كشف` / `Consultation`, without initial visit-name inputs. Duration and fees remain manually entered with clearer labels. Intake selection is weight, height, temperature, head circumference; chief complaint, weight and temperature retain their required defaults. The normal-flow footer fills the viewport on short/error pages and follows long content without covering controls.
+
+Fresh verification:
+
+- Regression failures were observed before the changes: single-line editors, missing map/typed contacts/manual first names, ignored per-day booking windows, collapsed CR-only print lines, and a startup-error footer above the viewport bottom. Independent review additionally reproduced lost contact descriptions, empty-list legacy-hour failures, legacy free-text phone rejection on unrelated saves and missing/stale API phone mirrors. The fixes and their regression tests passed; fresh independent review found no remaining actionable issue.
+- A real first Setup saved multiline specialties/address, three typed phone numbers and a description, a Maps link, Sunday 10:00–14:00 and Monday 16:00–20:00, and exactly one generated consultation UUID. Read-only database assertions confirmed those values, the measurement order and required defaults. Settings reloaded the same values. Public/login views retained lines and every typed contact in Arabic and English; the mobile view had no horizontal overflow. Receipt and screenshots are under `.local/rich-clinic-setup-preview`.
+- The real Settings regression seeded legacy contacts/shared hours, saved four phone kinds with a custom description and multiline clinic details, reloaded them, saved distinct Sunday/Tuesday/Thursday hours, reloaded them again, checked closed days and stable visit IDs, and restored the original settings. Phone input/select locators were corrected to their actual accessible textbox/combobox roles; no product change or relaxed assertion was needed.
+- Final complete Playwright projects passed against fresh independent development backends: Chromium **28/28** (1.0m), Firefox **28/28** (1.4m), Windows WebKit **28/28** (3.2m), **84/84 total**. Each project includes 10 real workflow/API browser tests, 5 controlled public-presentation/geometry tests and 13 server-rendered editor/helper tests. Final result files are under `.local/clinic-details-regression-20261008-2304/final-{chromium,firefox,webkit}-results`; all report `passed` with no failed tests. All tested the exact final amd64 server below, embedding `index-BJH1JoeE.js`.
+- `deployment/build-installers.ps1` completed successfully: production TypeScript/Vite build, complete Windows/amd64 and Windows/386 `go test ./... -count=1 -timeout=180s`, `go vet ./...`, and both bundled GUI installer builds. Exact PE architecture, GUI subsystem, XML manifest, three-file payload, embedded server bytes/digest/version, notices and checksum sidecars were validated for both installers. Changed frontend files pass Prettier; the combined patch passes whitespace checks.
+- All owned preview/test servers were stopped, the browser preview was closed and its temporary viewport override was reset. No physical installation, production account, real clinic/patient data, service, trust store or firewall change was involved.
+
+| Current installer under `bin/installers` | Bytes | SHA256 |
+| --- | ---: | --- |
+| `PraxisRX-Setup-x64.exe` | 26,306,560 | `11D41F91C42F4B14BE450D376BF197E56B46376B29702A5BDB62649C991E0D8A` |
+| `PraxisRX-Setup-x86.exe` | 25,356,288 | `D9B6F1470DDC1788E374CAE76F7CC7D925A7C9F52E6C915856CD418EAB8E36E3` |
+
+The final embedded servers are amd64 SHA256 `92742A575C0E5F8D5DF9058DCE87DE41F98524C405909BAD5B5BD4650F32B107` and 386 SHA256 `B1A3BA1364236DC8F9DEB873AD17E49037BB5277FDB1B17F979E4CF11586ADDD`. These canonical artifact values supersede the historical values below.
+
+## Earlier 1.0.0 automatic visit-type identifiers and reconnect refresh
+
+Clinic setup now creates its first visit-type UUID once for the form lifetime. Schedule settings generate a UUID when each new type is added. Both screens omit the internal identifier input in Arabic and English; existing identifiers remain in the serialized schedule when names, duration or fees are edited. API validation and existing records require no migration.
+
+Complete browser verification exposed a missed-policy-update race: when a guardian's event connection was rejected after publication of a new policy, reconnect checked `/auth/me` but discarded the refreshed session. Reconnect now applies that session while the effect is active. Changed identity, permissions, password restrictions or pending guardian policies invalidate stale access data; an unchanged session retains its drafts. Backend authorization remains unchanged.
+
+Fresh verification:
+
+- A real setup form, with no manual type-code input, saved a valid UUID with the entered Arabic/English names, duration and price in an isolated development database. Booking displayed `كشف` / `Examination` and used the same stored identifier. Screenshot and read-only persistence evidence are under `.local/visit-type-auto-preview`.
+- The schedule regression failed before implementation because four identifier inputs still required manual entry. It now saves two distinct UUIDs without entering codes, preserves the pre-existing identifiers, persists a changed label and preserves all identifiers after reload and further renaming.
+- The policy regression now publishes a real updated policy while the guardian browser is offline and requires the approval screen after reconnecting. It failed before the reconnect fix and passed afterward, without relaxed timeouts or mocked APIs.
+- Final complete browser suites passed on fresh independent backends: Chromium **9/9**, Firefox **9/9**, Windows WebKit **9/9**, **27/27 total**. All tested the final amd64 server SHA256 `E9E47A0C237FEDEE79DB8F46598D49A39838579472C36B19DA2A5A3335EAECAF`, embedding `index-CDECJAo4.js`. Results are under `.local/visit-type-id-regression-20261008-2049/final-{chromium,firefox,webkit}-results`. Temporary preview/test servers were stopped.
+- Production TypeScript/Vite build, complete Windows/amd64 and Windows/386 `go test ./... -count=1 -timeout=180s`, and `go vet ./...` passed. Windows initially refused the x64 manifest commit; retrying that exact operation succeeded, then the remaining 386 build completed. Both canonical installers passed exact architecture, GUI subsystem, XML manifest, embedded payload, server digest/version and notices validation.
+- Independent source review found no actionable issue in either change. Changed frontend files pass Prettier and the patch passes whitespace checks. No physical installation or real clinic data was involved.
+
+| Current installer under `bin/installers` | Bytes | SHA256 |
+| --- | ---: | --- |
+| `PraxisRX-Setup-x64.exe` | 26,304,512 | `A06357D41652C658876158A74623864BA8D16936B009D9CBE65E2DF516AEF588` |
+| `PraxisRX-Setup-x86.exe` | 25,349,120 | `58D49ABA873FCE3AD0E3076AD343C94DF8D28E199625D60EDF00AFD6BB365092` |
+
+The final embedded 386 server SHA256 is `FDBA2F3C2A39BF813DDAD0C08224A0C3A2BC857F08B812E425FE139B7CA4DDC9`. These canonical artifact values supersede the historical values below.
+
+## Earlier 1.0.0 shortcut-folder inheritance and target diagnostics
+
+The next user screenshot reports the folder authority guard, rather than the earlier file guard. The user confirmed testing on another computer, whose actual ACL/token is unavailable here. A distinct native temporary Start Menu/Programs fixture reproduces this exact folder error: Windows turns the trusted ancestor's child-only DTSD entry into an active inherited directory ACE (`flags=0x13`, `mask=0x10040`). The previous leaf-only exception did not cover this boundary.
+
+Shortcut folder validation now follows only the required inheritance chain. Every node retains trusted owner checks and rejects active foreign content/security writes. Only inherited deletion-only entries matching the immediate proven parent's exact SID/mask and container-inherit flag qualify; recursion ends at a trusted source with no unproven active mutation rights. Leaves require the object-inherit entry of their already proven folder. Explicit foreign deletions, forged inheritance, unknown owners and broader writes remain rejected. The original hosts policy and exact URL/single-link/non-reparse checks are unchanged; no extra account is trusted and no ACL is rewritten.
+
+Required directories stay open with `FILE_LIST_DIRECTORY | READ_CONTROL | FILE_READ_ATTRIBUTES` and no delete sharing until the pinned URL rewrite ends. Native testing exposed that metadata-only opens did not enforce the share lock; the list-directory access fixes it. A readonly exact-path reopen compares volume/file IDs to bind the actual directory/leaf handles and reject forged `os.File.Name`. This avoids a path-normalization query that the restricted environment denied. These guards complement [Windows file sharing rules](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew) and [ACE inheritance rules](https://learn.microsoft.com/en-us/windows/win32/secauthz/ace-inheritance-rules).
+
+Rejected shortcut operations now retain the failing path, reason and setup SID; unknown owners/ACE mutations additionally include the owner/trustee SID and mask/flags. Known diagnostic headings/reason labels follow Arabic/English, presentation changes preserve the evidence, and central redaction still removes private recovery/setup credentials. Unknown native diagnostics are retained. These details make a different target-machine failure diagnosable rather than replacing it with the same blanket message.
+
+Fresh verification:
+
+- Native folder-inheritance reproduction failed before the change and passes afterwards on amd64/386. Five new tests cover that successful rewrite with unchanged folder/file ACLs, thirteen native unsafe inheritance/ancestor rejection cases with retained bytes, four untrusted-owner/null-ACL cases, both directory-chain pins/release/idempotent close, and forged claimed-parent/native-handle rejection. Existing leaf/hosts/privacy/resume regressions remain in the suite.
+- Full setup and installer suites plus vet passed sequentially on amd64 (27.407s / 4.131s) and 386 (51.950s / 4.892s). Subsequent preview-state changes passed full GUI rebuild checks/vet (3.899s / 4.456s), around unchanged verified servers. No extra full server/browser or physical target migration run was required for this installer-only change.
+- Exact architecture/manifest/three-file payload/version/server bytes/checksum/notices validation passed. All twelve native captures in `.local/installer-folder-authority-review/` have requested dimensions; four equivalent architecture error pairs match byte-for-byte. Detailed Arabic/English light/dark and compact diagnostics and retained completion information were rendered with fictional paths/SIDs only.
+- Independent source review found no unsafe exception, identity-trust expansion, handle leak or hosts-policy change. `git diff --check` passed. No actual installation, ACL, shortcut, service, hosts, trust-store, firewall, clipboard or clinical data was modified. The target computer's actual acceptance remains to be tested with the updated executable; unknown owners or broader rights deliberately continue to reject with the new evidence.
+
+| Current installer under `bin/installers` | Bytes | SHA256 |
+| --- | ---: | --- |
+| `PraxisRX-Setup-x64.exe` | 26,290,688 | `76BA148CE5B334F82223C077034CA64BAEDF72655300E3C11065D35700862B3F` |
+| `PraxisRX-Setup-x86.exe` | 25,336,832 | `AD04600FBF6B4641F9E23FC9D0E7D0E65E9E1098A1B18106979219839E549960` |
+
+These hashes supersede the earlier controller/GUI revisions below. Version remains 1.0.0; embedded servers remain amd64 `690AB6D639E64E8F817710FF49AA2DC5FBC8A335FC5095B4BB49BA0F028451B6` and 386 `BB4E85BB758350515449DF5C452CC7CD4191C0E2A5EA8D4A88C8F5E25D9847DA`. Transfer the new executable to the test computer, close the older wizard, and resume with the retained directories.
+
+## Earlier 1.0.0 inherited shortcut permissions on resume
+
+The user reported `clinic shortcut does not have trusted administrator ownership` while resuming an existing installation. Read-only Public Desktop ACL inspection found multiple per-user inherit-only DTSD entries. `publishOwned` stages a new shortcut in that directory, so Windows turns those entries into effective inherited leaf permissions. A disposable directory reproducing this pattern produced the exact reported failure before the fix. The old shared hosts-file validator treated every foreign deletion right as content-mutation authority, even when the shortcut's owner was trusted.
+
+The shortcut-specific leaf validator now accepts only an inherited deletion-only ACE whose SID and entire mask match an allow ACE with `OBJECT_INHERIT | INHERIT_ONLY` in its validated parent. This matches [Windows ACE inheritance rules](https://learn.microsoft.com/en-us/windows/win32/secauthz/ace-inheritance-rules). No additional administrator identities or permissions are granted. Leaf/parent ownership, active parent writes, foreign file content/security writes, explicit foreign deletes and unmatched inheritance remain rejected. The pinned non-reparse regular file, single-link and exact old/new URL-template checks remain. Rewriting preserves the original owner and ACL; the hosts-file validator is unchanged. The two known shortcut/folder authority diagnostics now follow the UI language, retaining unknown diagnostics and presentation-switch semantics.
+
+Fresh verification:
+
+- The native published shortcut inheritance regression failed with the exact pictured message before the change and passes afterwards on both architectures. New cases cover 26 security-descriptor combinations, native successful URL rewrite with byte-identical retained owner/DACL, and rejection with retained bytes/security. The optional hard-link fixture was unavailable because the sandbox denied creating it; the original single-link rejection guard remains unchanged.
+- Full `internal/setup` tests and vet passed sequentially on amd64 and 386 (33.966s / 56.486s). Existing interrupted-migration, retained-authority, service/failure/retry, release-digest and recovery contracts remain in the full suite. No target-host migration or optional unchanged-server CLI fixture was run for this narrow shortcut-only change.
+- Canonical installer rebuilds passed full `cmd/clinic-setup` tests and vet (4.299s / 4.560s) around unchanged verified 1.0.0 servers. Exact architecture/GUI manifest/three-file payload/version/server bytes/checksum/notices validation passed.
+- All twelve actual executable captures under `.local/installer-shortcut-permissions-review/` have requested dimensions, and four equivalent x64/x86 error pairs match byte-for-byte. Arabic/English and light/dark shortcut-error popups, compact 78-DPI views and retained local completion information were rendered with fictional data only.
+- Independent source review confirmed the exception's boundaries; `git diff --check` passed. Actual host operations were read-only ACL inspection. Tests changed only disposable development files; no installed shortcuts, service, hosts, certificate store, firewall, clinic data or clipboard were modified.
+
+| Current installer under `bin/installers` | Bytes | SHA256 |
+| --- | ---: | --- |
+| `PraxisRX-Setup-x64.exe` | 26,271,744 | `6808E7C465C32EA90FCAE4B4B1C0EFDFA6D03CE9E5E6552A8EF001EFAD853DF8` |
+| `PraxisRX-Setup-x86.exe` | 25,319,424 | `211E02FF8C7A3178345FC9AD967DB5B543E92EB93A1FB1BA6070BAFCD745F47A` |
+
+These installer hashes supersede prior GUI/controller revisions below. Embedded server SHA256 remains amd64 `690AB6D639E64E8F817710FF49AA2DC5FBC8A335FC5095B4BB49BA0F028451B6` and 386 `BB4E85BB758350515449DF5C452CC7CD4191C0E2A5EA8D4A88C8F5E25D9847DA`; product version remains 1.0.0. Close the older setup executable and resume using the updated installer with the same retained directories.
+
+## Earlier 1.0.0 installer brand colors
+
+The application's brand has two text spans: Navy `براكسيس` / `Praxis` and Teal `أر إكس` / `RX`. The installer previously painted the entire brand in Navy. Its native header now paints the corresponding localized spans separately with the existing exact application palette: light Navy `#17334e`, Teal `#087778`; dark Navy `#e1eaf1`, Teal `#6ed3c5`. Arabic retains one measured space and right alignment; English retains adjacent spans and left alignment. The muted version is positioned beside the combined measured name, and existing fonts/slogan/completion behavior are retained.
+
+Canonical GUI-only rebuilds passed full installer-package tests and vet on amd64/386 (4.027s / 4.400s). Exact PE/manifest/three-file payload/version/server/checksum/notices validation passed. All eighteen native executable captures under `.local/installer-brand-color-review/` have requested dimensions and contain both exact CSS brand ink colors. Four equivalent x64/x86 initial-view pairs are byte-identical. Arabic/English light/dark initial and completion-popup views, compact 78-DPI views and larger 120-DPI views retain the version and correct brand direction. No backend/application UI code or host installation settings changed.
+
+| Current GUI artifact under `bin/installers` | Bytes | SHA256 |
+| --- | ---: | --- |
+| `PraxisRX-Setup-x64.exe` | 26,267,136 | `0556B3A696A2E48CBA3F760857FAC9098DB279F417B4E22D62EFA92DC2907C22` |
+| `PraxisRX-Setup-x86.exe` | 25,314,816 | `F263E24EDFECB439CB7FFBCABEF3337206868D296E90A821AFCAD2E66ED436DA` |
+
+These GUI hashes supersede the earlier revisions below. Product version remains 1.0.0; embedded server SHA256 remains amd64 `690AB6D639E64E8F817710FF49AA2DC5FBC8A335FC5095B4BB49BA0F028451B6` and 386 `BB4E85BB758350515449DF5C452CC7CD4191C0E2A5EA8D4A88C8F5E25D9847DA`.
+
+## Earlier 1.0.0 completion-information popup
+
+The bottom status card remains visible before setup, during progress and when setup fails for retry. Successful completion hides both native status controls and their painted card, reduces the client height by 88 logical pixels, and moves the footer upward. A localized themed modal shows the existing public handoff information before automatic browser launch. The new Setup information action reopens it after dismissal, using the current language and palette. Recovery phrase/setup token remain in their masked private controls; completion text centrally redacts both credentials even if a public path unexpectedly contains them.
+
+The completion popup reuses the error popup's native modal lifecycle, selectable readonly multiline EDIT, conditional scrollbar, accessible STATIC labels and keyboard dismissal. Error text and behavior are preserved. Scroll synchronization checks the EDIT's own WS_VISIBLE flag so native text/font/selection updates cannot revive the completed card's scrollbar. The former completion-scroll theme regression now covers long running progress; a separate regression verifies hidden completion controls across language/theme changes.
+
+Fresh verification:
+
+- Canonical GUI-only rebuilds passed full `cmd/clinic-setup` tests and vet on amd64 and 386 (4.289s / 4.670s), around unchanged verified servers. Native tests cover preparation/running/retry visibility, persistent completion hiding, collapsed client size, popup reopening, public handoff completeness, malicious-path redaction, masked private fields, success/error localization, selection/scrolling and owner/focus/main-loop restoration.
+- Exact PE architecture/GUI subsystem/manifest, three-file embedded payload, source-version agreement, server bytes/digests, checksum and notice validation passed for both installers.
+- All 36 actual executable captures in `.local/installer-completion-popup-final-review/` have requested dimensions; all twelve equivalent x64/x86 pairs match byte-for-byte. Completion popups and dismissed completed forms cover Arabic/English and light/dark at 96 DPI, with compact 78-DPI and larger 120-DPI popups. Initial, running and error captures retain the status card. Native completion clients are 900 × 632 logical pixels; other states remain 900 × 720.
+- `git diff --check` passed. Only owned offscreen synthetic UI and requested PNG outputs were used; no production installation, services, hosts, trust store, firewall, browser, actual clinic data or clipboard changes occurred.
+
+| Current GUI artifact under `bin/installers` | Bytes | SHA256 |
+| --- | ---: | --- |
+| `PraxisRX-Setup-x64.exe` | 26,266,624 | `32D72EC4740FFE8E2CF8B4DD28F77930A83687A30529196B51957E576221D2D7` |
+| `PraxisRX-Setup-x86.exe` | 25,313,792 | `EC839C6C4028530F7C3F40250868EC51CB8C7FE69C84D245DE234BDEC55A1EE1` |
+
+Embedded 1.0.0 server SHA256 remains amd64 `690AB6D639E64E8F817710FF49AA2DC5FBC8A335FC5095B4BB49BA0F028451B6` and 386 `BB4E85BB758350515449DF5C452CC7CD4191C0E2A5EA8D4A88C8F5E25D9847DA`. These GUI hashes supersede the historical revisions below. The branded address remains `https://PraxisRx:8443` in both modes, with the local-only network boundary unchanged.
+
+## Earlier 1.0.0 PraxisRx address in both modes
+
+The user explicitly requested `https://PraxisRx:8443` in both modes. New local-only plans now use that origin and certificate SAN while retaining `127.0.0.1:8443`; LAN plans retain `:8443`. The protected owned loopback name mapping applies to either branded plan, and only LAN mode requests a firewall rule.
+
+Owned legacy local installations can resume into the same branded address. A narrow journal marker derives only the local origin/SAN successor; the original plan, server digest and generated recovery-phrase binding remain immutable. The exact old/effective runtime is authenticated, the matching running service is stopped for existing CLI TLS checks and same-CA leaf renewal, and only owned runtime/shortcut contents are changed. Clinical data, recovery keys/package/phrase and setup token are retained; TLS maintenance legitimately records an audit/settings update. Pending retries reload the authenticated effective plan in the GUI and restore the previously running owned service on failure. Foreign settings/digests/hosts entries/shortcut contents remain rejected.
+
+Shortcut migration additionally verifies the exact current elevated administrator SID, with enabled non-deny-only Administrators membership. This supports normal Windows inherited administrator DELETE/SYNCHRONIZE permissions without accepting foreign write/delete principals. Native pinned handles, hard-link rejection and exact old/new content checks remain; hosts authority rules are unchanged.
+
+Fresh verification:
+
+- Final full `internal/setup` and `cmd/clinic-setup` suites and vet passed sequentially on both architectures after the native ACL correction: amd64 44.286s / 4.185s; 386 50.033s / 3.979s. Real unchanged-release TLS checks/renewal, instance-lock enforcement and new-origin validation ran on disposable development storage for each architecture. Native inherited-ACL/token/pinned-shortcut contracts and failure/retry/manual-recovery/service-removal regressions passed. An initial parallel amd64 run exceeded an existing bounded-journal timing assertion; its full sequential rerun passed without changing the threshold.
+- GUI-only canonical rebuilds passed final full installer tests/vet (amd64 3.161s, 386 3.829s) around the unchanged verified 1.0.0 backend. Exact architecture, GUI manifest, three-file payload, source-version, server bytes/digests, checksums and notices validation passed.
+- All 22 actual executable captures in `.local/installer-both-mode-alias-review/` have requested dimensions; eight equivalent architecture pairs match byte-for-byte. Local and LAN completion views both display the branded URL with the correct selected mode, language/theme, masked private fields and v1.0.0 header.
+- `git diff --check` passed. No production services, hosts file, trust store, firewall, actual clinic data or clipboard were changed on this machine; no frontend/browser rerun or rc6 folder was needed.
+
+| Current GUI artifact under `bin/installers` | Bytes | SHA256 |
+| --- | ---: | --- |
+| `PraxisRX-Setup-x64.exe` | 26,259,968 | `B2F35A171067F0A6CB2B7A6FC3515368C239528E4BFFA2723D6807BACFBC33EF` |
+| `PraxisRX-Setup-x86.exe` | 25,308,160 | `F34FF0212BD638EBD9D34FB4432A16FEF2257F5236F5963E71ABC9EEF96B5F3E` |
+
+Embedded 1.0.0 server hashes remain amd64 `690AB6D639E64E8F817710FF49AA2DC5FBC8A335FC5095B4BB49BA0F028451B6` and 386 `BB4E85BB758350515449DF5C452CC7CD4191C0E2A5EA8D4A88C8F5E25D9847DA`. The current setup hashes supersede the historical GUI revisions below. Existing installations with a different server digest still require the protected upgrade workflow. Switching the browser origin can require a new login; it does not create a new clinic or new credentials.
+
+## Earlier 1.0.0 themed installer error dialog verification
+
+The installer now presents errors in an owned native popup using the current language, palette, fonts and rounded controls. Native STATIC labels expose the heading/details, a readonly multiline EDIT retains selectable diagnostics, and a conditional themed scrollbar handles long text. Enter, Escape, OK, X and external destruction restore the owner's prior enabled/focus state without ending the main message loop. Startup errors can create their own theme; a localized, redacted Windows fallback remains available if custom native resources cannot be created.
+
+The pictured folder-ownership error is localized at the UI boundary with its unchanged path on a separate line and guidance to choose an empty or correct existing installation folder. Unknown diagnostics remain intact; every `showError` caller is centrally redacted before either rendering path. Backend folder/release/recovery safeguards remain unchanged. The developer-only error/long-error preview uses fictional locations, and its popup composite follows the actual native window region.
+
+Fresh full installer-package tests and vet passed on Windows/amd64 and Windows/386 (final tests 3.338s / 3.876s), followed by GUI-only rebuilds around the unchanged verified 1.0.0 servers. The native regressions cover modal lifetime/keyboard/focus/owner restoration, readable/selectable/scrollable long text, accessible labels, startup resources, credential redaction and actual rounded-region capture fidelity. A desktop-global foreground assertion was corrected to check only the owned preview HWNDs/process and native nonactivation styles, allowing unrelated user activity.
+
+Exact PE/payload/manifest/version/digest/license validation passed. All 32 exact executable captures under `.local/installer-error-review/` have requested dimensions and twelve equivalent architecture pairs match byte-for-byte. Independent review opened normal/long Arabic/English light/dark variants and compact Arabic views; no clipping, overlap or actionable findings remain. No physical installation, browser rerun, service/network/clipboard mutation or versioned duplicate folder was introduced.
+
+| Current GUI artifact under `bin/installers` | Bytes | SHA256 |
+| --- | ---: | --- |
+| `PraxisRX-Setup-x64.exe` | 26,197,504 | `4D9F3DDB1E6856FFA922A1A4E1146CD3F872D2EF2B99D4E3F58F7E6C261DF2B7` |
+| `PraxisRX-Setup-x86.exe` | 25,252,352 | `8535CA3DBB4FF8AA01F12B72D4FB63F977B3F56DB96AD713E83A3AA70F22E59B` |
+
+These GUI digests supersede the earlier revisions below; embedded server SHA256 remains amd64 `690AB6D639E64E8F817710FF49AA2DC5FBC8A335FC5095B4BB49BA0F028451B6` and 386 `BB4E85BB758350515449DF5C452CC7CD4191C0E2A5EA8D4A88C8F5E25D9847DA`. Product version remains 1.0.0.
+
+## Earlier 1.0.0 version and installer-folder consolidation
+
+The user explicitly fixed the product version at **1.0.0** until they request a new version. `app.Version`, server CLI/health version and OpenAPI metadata now agree; the installer continues to read its version from the embedded server release metadata. Source comments, README and Arabic installation instructions preserve the policy. The two setup executables and their checksums/manifests are directly under **`bin/installers`**. Architecture-specific server build inputs remain under `x64` and `x86`; the duplicate `rc6` folder was removed after checking the canonical builds and the exact cleanup path/content whitelist. Current rebuild/validation/capture helpers also use the canonical folder.
+
+Fresh verification:
+
+- `deployment/build-installers.ps1` exited 0 with its default canonical output after production frontend build, full `go test ./... -count=1 -timeout=180s` and `go vet ./...` on both Windows/amd64 and Windows/386, then both server/GUI builds. The first sandboxed attempt hit Vite `EPERM`; the authorized rerun completed with the same source. Frontend assets remain `index-DJd3ed-2.js` / `index-CshKgFuO.css`.
+- Exact PE architecture/GUI subsystem, UAC/compatibility/DPI manifest, three-file payload whitelist, source-version agreement, server bytes/digests, checksums and asset-license checks passed for both installers. Both standalone servers report `PraxisRX 1.0.0`.
+- All 28 exact executable captures under `.local/installer-current-review/` have requested dimensions, and eight equivalent x64/x86 initial/completed pairs are byte-identical. Arabic/English, light/dark and compact headers display `v1.0.0` beside the product name, with the requested slogan and status line break preserved.
+- Deployment security regressions, deployment PowerShell parsing and `git diff --check` passed. No physical installation, service/network mutation or browser rerun was performed for this version/output change.
+
+| Current artifact under `bin/installers` | Bytes | SHA256 |
+| --- | ---: | --- |
+| `PraxisRX-Setup-x64.exe` | 26,108,416 | `D22B6BBE4E469AEF42F6563D8CD98D4EFD047AF10F2360F317EAE652516EA452` |
+| `PraxisRX-Setup-x86.exe` | 25,170,432 | `80E262741ADDD63DEC5CD895DD866862B844C5AE19AC24F3F6B396DA7B6FCE7F` |
+
+Embedded `PraxisRX 1.0.0` server SHA256: amd64 `690AB6D639E64E8F817710FF49AA2DC5FBC8A335FC5095B4BB49BA0F028451B6`; 386 `BB4E85BB758350515449DF5C452CC7CD4191C0E2A5EA8D4A88C8F5E25D9847DA`. These builds supersede the historical GUI/server artifacts below. Build identity and recovery/resume safeguards still use SHA256, so different server bytes require the protected upgrade flow even when their displayed product version remains 1.0.0.
+
+## Earlier rc.6 installer slogan wording verification
+
+The installer slogan now uses the user's exact Arabic wording **رعاية منظّمة، وسجل آمن.** and the corresponding English **Organized care, a secure record.** Fresh installer-package tests and vet passed on amd64/386; both GUI executables were rebuilt around the unchanged verified rc.6 server payloads. Exact architecture, manifest, embedded release and checksum validation passed. Ten exact executable captures under `.local/installer-slogan-review/` have their requested dimensions, and four equivalent x64/x86 normal-DPI pairs match byte-for-byte.
+
+| Current GUI artifact under `bin/installers/rc6` | Bytes | SHA256 |
+| --- | ---: | --- |
+| `PraxisRX-Setup-x64.exe` | 26,108,928 | `4FA20E4A7A8862F8219C2656554A9A13D9D8247CB9465DE53ABE31F5C2CE88BC` |
+| `PraxisRX-Setup-x86.exe` | 25,170,944 | `2227C73B923C845DD6CFA99196F640C86A9591C260E280BB548D25A44AA9C188` |
+
+These GUI digests supersede the prior revisions below. Current aliases and checksums under `bin/installers` match. The embedded server version/digests and installation/recovery binding remain unchanged.
+
+## Earlier rc.6 ready-message line break verification
+
+The user requested that the Arabic recovery/setup-token sentence start on the second line. The ready message now inserts an explicit CRLF before that sentence, with the corresponding English sentence following the same layout. Fresh full installer-package tests and vet passed on amd64/386, followed by GUI-only rebuilds retaining the verified rc.6 servers. Exact binary/payload/manifest checks passed. All 28 captures in `.local/installer-status-line-review/` have requested dimensions; eight equivalent architecture pairs match byte-for-byte. The initial Arabic message fits two visible lines at normal and compact DPI without a scrollbar.
+
+| Current GUI artifact under `bin/installers/rc6` | Bytes | SHA256 |
+| --- | ---: | --- |
+| `PraxisRX-Setup-x64.exe` | 26,108,928 | `615A0A7EDAF4399BC0CF27844DD234771BC4881C03907B0A197ED3FB5CD21198` |
+| `PraxisRX-Setup-x86.exe` | 25,170,944 | `1361DD1772B53FE02350096716F678DFD967551392F8E92FE6FF5FDF1CB4D242` |
+
+These setup digests supersede the prior GUI revision; backend version/hashes and installation/recovery binding are unchanged. Current aliases and checksums under `bin/installers` match the versioned artifacts.
+
+## Earlier rc.6 installer version label verification
+
+The latest GUI revision displays `v1.0.0-rc.6` beside the product name: left of the Arabic name and right of the English name, with a separate LTR Inter run. The number is read from the embedded server release metadata, with BOM support, bounded reads and refusal of missing/duplicate/invalid display metadata. It is not a second hardcoded application version. The server version and SHA256 remain unchanged, preserving the release identity used by existing installation and recovery validation.
+
+Fresh full installer-package tests and vet passed on amd64 and 386, and both GUI executables were rebuilt around the already verified rc.6 servers. Exact binary/payload/manifest/license validation passed. All 28 new exact-bundle captures under `.local/installer-version-review/` have their requested dimensions, and eight equivalent x86/x64 initial/completed pairs are byte-identical. [Design QA](../design-qa.md) has the current header-label addendum; previous icon-change comparisons below remain historical GUI revision evidence.
+
+| Current GUI artifact under `bin/installers/rc6` | Bytes | SHA256 |
+| --- | ---: | --- |
+| `PraxisRX-Setup-x64.exe` | 26,108,928 | `BF7497C012C38C871A548AEFDFD0169C6B124D49BCCA31083E6A04A361DF6996` |
+| `PraxisRX-Setup-x86.exe` | 25,170,944 | `34FF778D4AB7C1301CBF593DC8B9AED13E25A5CBCE7BC8A3EAF0D230704A4808` |
+
+The current aliases under `bin/installers` and matching manifests/checksums use this GUI revision. No backend/frontend code, runtime settings or installation/recovery authority changed; previous browser and physical acceptance scope remains as recorded below.
+
+## Earlier rc.6 installer slogan, icon actions and focus verification
+
+The user requested a slogan below the product name, icon-only language/theme controls, phrase copy/reveal beside the phrase field, token copy beside its own field, and removal of dotted mouse focus outlines. The final shortened slogan is **رعاية منظّمة، وسجل طبي.** / **Organized care, a medical record.** All five icon actions use the actual application's pinned Lucide 0.468.0 assets. Their localized native BUTTON names remain available for accessibility and native hover tooltips; only the visible pixels are icon-only. Header direction, both palettes, private masks and separate copy values are preserved.
+
+Fresh final verification:
+
+- `deployment/build-installers.ps1 -OutputDirectory bin/installers/rc6` exited 0 after production frontend build, complete `go test ./... -count=1 -timeout=180s` and `go vet ./...` for Windows/amd64 and Windows/386, then both GUI installers. The frontend remains `index-DJd3ed-2.js` / `index-CshKgFuO.css`; browser/application source did not change. rc.5 browser results below remain historical and were not rerun for this bounded native UI change.
+- Actual native geometry tests verify phrase copy/reveal and token copy beside their matching fields in both directions. Tooltips retrieve real native text after GC, language/theme switches and phrase reveal/hide; tests verify ownership, compatible x86/x64 structure layouts, RTL flags, selected fonts and palette. Revealing the phrase leaves the setup token masked. An independently reproduced stale reveal-tooltip regression was fixed by refreshing after the action changes.
+- Pointer clicks hide keyboard focus cues without clearing focus or changing selection. Tab, arrows and Space retain native behavior and show a solid outline. Tests cover actual owner buttons, radio groups, readonly private EDITs, narrow scrollbar focus pixels/positions and subclass cleanup. Native radio activation synthesizes mouse messages; a failing arrow regression exposed that interaction and the fix preserves keyboard cues through nested `BM_CLICK`.
+- Real GDI tests cover all six library masks, both palettes, enabled/disabled states and 72/96/144/240 DPI, including alpha premultiplication, retained accessible names, source/provenance/license checks and temporary bitmap/DC cleanup. The two font OFLs and Lucide ISC license are embedded and included in shipped notices. No new runtime is needed on the clinic computer.
+- **28 images from the exact delivered executables** cover all four language/theme combinations in initial/running/completed states, compact 78-DPI and larger 120-DPI initial views, plus x86 initial/completed views. All eight equivalent x86/x64 PNG pairs are byte-identical. Images, before/after comparisons and contact sheets are under `.local/installer-icon-review/`; [design QA](../design-qa.md) records final comparisons. Preview paths/credentials are fictional and masked, and the offscreen window never captures the desktop or performs an installation.
+- A real preview test reproduced Windows constraining an oversized offscreen window to the monitor's maximum tracking size (1125 × 845 instead of the requested 1125 × 900). Preview-only fixed sizing now asserts the exact requested client size; fresh tests at 96/120/180 DPI pass. Interactive work-area fitting remains unchanged.
+- The first default-path build passed amd64 checks but encountered a transient sharing violation during manifest header repair. The build-only helper now retries only native sharing/lock violations for at most 1.9 seconds while retaining the four-byte nontruncating write. Native real-PE read-sharing, byte-range-lock and permanently held-lock regressions pass on both architectures, with byte preservation and bounded failure verified. The versioned final build succeeded.
+- Exact PE architecture/GUI subsystem, UAC/compatibility/DPI manifest, three-file payload whitelist, rc.6 version, server digest and all three asset notices passed independent binary validation. Both GUI executables ran six read-only local/LAN/optional-BitLocker plans successfully without creating selected folders. Deployment security regressions, parsing all eight deployment/notice scripts and `git diff --check` passed.
+
+Final versioned artifacts are under `bin/installers/rc6`:
+
+| Artifact | Bytes | SHA256 |
+| --- | ---: | --- |
+| `PraxisRX-Setup-x64.exe` | 26,103,808 | `D5008142D00E2A3A175C6374B699C0D7D05BE443A5FE9CF582C1741561562F91` |
+| `PraxisRX-Setup-x86.exe` | 25,166,848 | `EC32F242AA02E7CD8A81E3E266DC54B858CC665F55A822BB7A8DDF3A35EE6326` |
+
+Embedded `PraxisRX 1.0.0-rc.6` server SHA256: amd64 `A15A21BB4F087A9A2EE048ABCFCC3885D9C03401141E808E71E0A437AFCDF34A`; 386 `BF0C690876821BB72B06D3E04BA9196F366D552C306ABABD8A915816C3CED8E6`. Matching manifests and `.sha256` files accompany the installers. Current aliases under `bin/installers` were also published and their installer hashes match the versioned files. Generated binaries, captures, fixture data and logs remain ignored in Git.
+
+The 386 tests/executables ran through development-host Windows compatibility support. Physical Windows 10 installation, interactive UAC/service installation, real clinic display/accessibility/LAN/storage/print acceptance remain separate checks. No actual hosts file, certificate store, firewall, service, router or clipboard was changed for this presentation task. Use the [acceptance worksheet](INSTALLATION-ACCEPTANCE.md) before patient use.
+
+## Historical rc.5 bilingual installer and application branding verification
 
 The native installer supports immediate Arabic/English and light/dark switching using the application's actual palettes and embedded Noto Sans Arabic/Inter fonts. Arabic shows the Arabic product name on the right; English shows PraxisRX on the left. The product mark, installation subtitle and Windows/architecture footer caption are removed. The application also uses a localized text-only product name; uploaded clinic logos remain supported. These presentation changes preserve selected folders, operation mode, protection choice and private values.
 

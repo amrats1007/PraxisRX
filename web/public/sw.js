@@ -4,6 +4,8 @@ const SHELL = [
   "/index.html",
   "/manifest.webmanifest",
   "/icon.svg",
+  "/brand/praxisrx-symbol-light.png",
+  "/brand/praxisrx-symbol-dark.png",
   "/THIRD-PARTY-NOTICES.txt",
 ];
 self.addEventListener("install", (event) =>

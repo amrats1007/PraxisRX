@@ -316,6 +316,9 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("configuration_required", 400))
 		return
 	}
+	if len(b.Clinic.Phones) > 0 {
+		b.Clinic.Phone = strings.TrimSpace(b.Clinic.Phones[0].Number)
+	}
 	hash, err := HashPassword(b.Password)
 	if err != nil {
 		core.Fail(w, r, err)
@@ -578,6 +581,9 @@ func (s *Service) publicClinic(w http.ResponseWriter, r *http.Request) {
 		json.Unmarshal([]byte(raw), &refund)
 	}
 	result := map[string]any{"configured": err == nil, "clinic": clinic, "visitTypes": types, "policies": s.policyList(r.Context(), true), "paymentChannels": channels, "refundPolicy": refund}
+	if schedule.Validate() == nil {
+		result["schedule"] = map[string]any{"opens": schedule.Opens, "closes": schedule.Closes, "days": schedule.Days, "weeklyHours": schedule.WeeklyHours}
+	}
 	if len(s.opt.Origins) >= 3 {
 		result["staffOrigin"] = s.opt.Origins[1]
 		result["guardianOrigin"] = s.opt.Origins[2]
@@ -678,6 +684,14 @@ func (s *Service) saveSetting(w http.ResponseWriter, r *http.Request) {
 	if !validateSetting(key, b.Value) {
 		core.Fail(w, r, core.E("invalid_configuration", 400))
 		return
+	}
+	if key == "clinic" {
+		var clinic config.Clinic
+		json.Unmarshal(b.Value, &clinic)
+		if len(clinic.Phones) > 0 {
+			clinic.Phone = strings.TrimSpace(clinic.Phones[0].Number)
+			b.Value = json.RawMessage(core.JSON(clinic))
+		}
 	}
 	if key == "backup" {
 		var value struct {

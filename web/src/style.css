@@ -39,6 +39,12 @@ html[data-theme="dark"] {
 body {
   margin: 0;
 }
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
 button,
 input,
 select,
@@ -271,7 +277,9 @@ fieldset {
 }
 .app-shell {
   display: flex;
+  flex: 1;
   min-height: 100vh;
+  min-height: 100dvh;
 }
 .sidebar {
   width: 253px;
@@ -289,6 +297,7 @@ fieldset {
 .brand {
   display: flex;
   min-height: 42px;
+  min-width: 0;
   align-items: center;
   gap: 10px;
   text-decoration: none;
@@ -304,6 +313,26 @@ html[lang="ar"] .brand {
 }
 .brand > b > span {
   color: var(--teal);
+}
+.brand-symbol {
+  display: block;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  object-fit: contain;
+}
+.brand-name {
+  min-width: 0;
+  white-space: nowrap;
+}
+.sidebar .brand {
+  gap: 8px;
+}
+.sidebar .brand-name {
+  font-size: 22px;
+}
+html[lang="ar"] .sidebar .brand-name {
+  font-size: 20px;
 }
 .clinic-label {
   padding: 29px 11px 22px;
@@ -382,6 +411,7 @@ html[lang="ar"] .brand {
   margin-inline-start: 253px;
   width: calc(100% - 253px);
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -879,13 +909,18 @@ dd {
 }
 .public-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding: 24px 7%;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
 .public-main {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
   max-width: 1360px;
   margin: auto;
   padding: 35px 7%;
@@ -1089,6 +1124,33 @@ dd {
   max-width: 950px;
   margin: auto;
 }
+.setup-heading {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 24px;
+}
+.setup-heading p {
+  margin: 0;
+}
+.setup-page .form-grid {
+  margin-top: 0;
+}
+.logo-upload {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  min-width: 0;
+}
+.logo-upload .field {
+  width: 100%;
+}
+.logo-upload-button {
+  min-height: 43px;
+  max-width: 100%;
+  padding: 10px 18px;
+  font-size: 12px;
+  font-weight: 600;
+}
 .toast {
   position: fixed;
   bottom: 25px;
@@ -1166,6 +1228,17 @@ dd {
   }
 }
 @media (max-width: 850px) {
+  .brand {
+    gap: 8px;
+  }
+  .brand-symbol {
+    width: 36px;
+    height: 36px;
+  }
+  html[lang="ar"] .sidebar .brand-name {
+    font-size: 18px;
+    flex-shrink: 0;
+  }
   .sidebar {
     transform: translateX(100%);
     transition: transform 0.2s;
@@ -1190,6 +1263,7 @@ dd {
   }
   .mobile-close {
     display: flex;
+    flex: 0 0 auto;
     padding: 4px;
     margin-inline-start: auto;
     border: 0;
@@ -1463,6 +1537,58 @@ dd {
   border-bottom: 1px solid var(--border);
   margin-bottom: 20px;
 }
+.clinic-multiline {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.clinic-specialty > span {
+  display: block;
+  text-align: start;
+}
+.clinic-contact-details {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.clinic-address {
+  margin: 0;
+  font-style: normal;
+}
+.clinic-phones {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.clinic-phones li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.clinic-phone-label {
+  font-size: 11px;
+  color: var(--muted);
+}
+.clinic-weekly-hours h2 {
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.clinic-weekly-hours dl {
+  margin: 0;
+}
+.clinic-weekly-hours dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+}
+.clinic-weekly-hours dt,
+.clinic-weekly-hours dd {
+  margin: 0;
+  font-size: 12px;
+}
 .growth-plot {
   margin-bottom: 25px;
 }
@@ -1600,10 +1726,6 @@ dd {
 }
 .attribution p {
   margin-bottom: 3px;
-}
-.attribution a {
-  display: inline-block;
-  margin-top: 5px;
 }
 .public-attribution {
   margin-top: 35px;

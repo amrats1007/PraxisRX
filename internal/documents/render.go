@@ -173,7 +173,8 @@ func shapeField(f Field, text string, height ...float64) ([]drawnLine, error) {
 	}
 	var lines []drawnLine
 	y := f.Y
-	for _, paragraph := range strings.Split(strings.ReplaceAll(text, "\r", ""), "\n") {
+	text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
+	for _, paragraph := range strings.Split(text, "\n") {
 		if paragraph == "" {
 			y += f.FontSize * ptPerMM / 8
 			continue

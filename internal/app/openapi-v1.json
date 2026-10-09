@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "PraxisRX v1 Clinic API",
-    "version": "1.0.0-rc.1",
+    "version": "1.0.0",
     "description": "One clinic installation. Staff and guardian session pipelines are isolated. Clinical guardian responses require an active in-person verified child relationship, signed records and unrestricted ancestry; results require current doctor review. Integer amounts are EGP minor units. Clinical content is never cached. See the accompanying module contracts for conditional domain validation. Guardian clinical and child services additionally require current published terms/privacy/refund acknowledgements. Staff-issued accounts complete these after password replacement. Public logos come from an explicit encrypted public-asset allowlist."
   },
   "servers": [
@@ -20722,6 +20722,11 @@
               "logo": {
                 "type": "string"
               },
+              "mapsUrl": {
+                "description": "Optional absolute HTTPS clinic location link without URL credentials.",
+                "format": "uri",
+                "type": "string"
+              },
               "nameAr": {
                 "type": "string"
               },
@@ -20730,6 +20735,31 @@
               },
               "phone": {
                 "type": "string"
+              },
+              "phones": {
+                "description": "Typed clinic contacts; phone remains the first number for legacy clients.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "enum": ["mobile", "landline", "whatsapp", "other"],
+                      "type": "string"
+                    },
+                    "label": {
+                      "maxLength": 100,
+                      "type": "string"
+                    },
+                    "number": {
+                      "maxLength": 30,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": ["number", "kind"],
+                  "type": "object"
+                },
+                "maxItems": 20,
+                "type": "array"
               },
               "physicianNameAr": {
                 "type": "string"
@@ -20776,6 +20806,31 @@
               },
               "opens": {
                 "type": "string"
+              },
+              "weeklyHours": {
+                "description": "Per-day clinic hours, Sunday=0 through Saturday=6. A nonempty list overrides legacy hours and omitted days are closed; each day occurs once.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "closes": {
+                      "description": "Closing time in local 24-hour clock, after opening on the same day.",
+                      "type": "string"
+                    },
+                    "day": {
+                      "maximum": 6,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "opens": {
+                      "description": "Opening time in local 24-hour clock.",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["day", "opens", "closes"],
+                  "type": "object"
+                },
+                "maxItems": 7,
+                "type": "array"
               },
               "visitTypes": {
                 "items": {

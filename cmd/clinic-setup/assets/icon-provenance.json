@@ -1,0 +1,78 @@
+{
+  "package": "lucide-react",
+  "version": "0.468.0",
+  "license": "ISC",
+  "renderer": "existing Playwright Chromium",
+  "playwrightVersion": "1.63.0",
+  "renderedBundle": "web/node_modules/lucide-react/dist/cjs/lucide-react.js",
+  "renderedBundleSHA256": "f3b5ed31c6cc3068ea3e5ab8c7486ae72c4f9f47c7258bc7b22a4773b56b94f2",
+  "sourceSize": 24,
+  "pngSize": 128,
+  "strokeWidth": 2,
+  "assets": [
+    {
+      "name": "languages",
+      "export": "Languages",
+      "source": "web/node_modules/lucide-react/dist/esm/icons/languages.js",
+      "sourceSHA256": "1c203cf1f980a6d58d0788f2aed4a4132d3cb38b8b9264c72bdf813c5897dfdf",
+      "svgSHA256": "c24e8ef9def32d6b15a826c6674b245178bfc3351c491dcac79f40674b3d1794",
+      "pngSHA256": "d0465b534b6c3a35d7b3ff0819b60eb9f4ee880e9762b7fc938972f22ac9930c",
+      "bytes": 2456
+    },
+    {
+      "name": "sun",
+      "export": "Sun",
+      "source": "web/node_modules/lucide-react/dist/esm/icons/sun.js",
+      "sourceSHA256": "95b3b40a96748960b30c5d7e828a57ef0cbfe4f5c6a95df182ac7a1e23ec095b",
+      "svgSHA256": "792649beb829480b77a91950e8b47279fc6f08c9f035782390a89d83ac80568d",
+      "pngSHA256": "b69077b0103f9fd4b5e64fc99dce9babfea0c3a2820cbd734d0815b55377ebb4",
+      "bytes": 3038
+    },
+    {
+      "name": "moon",
+      "export": "Moon",
+      "source": "web/node_modules/lucide-react/dist/esm/icons/moon.js",
+      "sourceSHA256": "f87d4efd9039b08f1d01f94a84cc4a4520e1df934ebe245e68d18ac4057b43b1",
+      "svgSHA256": "6acd84d45791dc18ae6300c521e428fdce71f59aa3b1829d6e1932cfc3bf9c4c",
+      "pngSHA256": "4a8dbb0dfcd76fb28cec40d468890c088317bdc15e6fc0e65d9f9ebc62ce508f",
+      "bytes": 3127
+    },
+    {
+      "name": "copy",
+      "export": "Copy",
+      "source": "web/node_modules/lucide-react/dist/esm/icons/copy.js",
+      "sourceSHA256": "a1493ffd2fd67ac33569820b5db71cb1ccc9da2013a3ddd8b79c36013b6d4b98",
+      "svgSHA256": "2fb734c10d70e8dd4e5d695efae124629df96768056537b0dc558610b95d2d7d",
+      "pngSHA256": "e00ec81958dc964a3cb9665b164da905ba950c5b6bc48d30fba8ea7bbc39040c",
+      "bytes": 1694
+    },
+    {
+      "name": "check",
+      "export": "Check",
+      "source": "web/node_modules/lucide-react/dist/esm/icons/check.js",
+      "sourceSHA256": "4ed0383658264e54eed77d1efc5acc72cc1b33d0f12d7f5100c9ebdfca4b8fc2",
+      "svgSHA256": "2f523a638cd68f561044d4d0e549b098fd35df8a01a396161b632e429532f73e",
+      "pngSHA256": "5b57d2ac7a5d11bbd53524763c2ef00f32c19dfea67ebe20ff52651e262eb0eb",
+      "bytes": 1229
+    },
+    {
+      "name": "eye",
+      "export": "Eye",
+      "source": "web/node_modules/lucide-react/dist/esm/icons/eye.js",
+      "sourceSHA256": "49a386b665ab8c3010a5a2b321da073af9cedc5d79bd9dde169088695ad85c84",
+      "svgSHA256": "76b8de8e3918f386d466e636399f8fb9c42555f9d73e1776bf6a5901f34c4279",
+      "pngSHA256": "ae0ae2640b7bea587a41459b340cd3c367882dd9b1e13bba6721bb42d1e9dd0c",
+      "bytes": 3514
+    },
+    {
+      "name": "eye-off",
+      "export": "EyeOff",
+      "source": "web/node_modules/lucide-react/dist/esm/icons/eye-off.js",
+      "sourceSHA256": "709bd98cb1879120f590a0d4d1333c2f8e80fb992fd3f5966b7a45c7eb31e62a",
+      "svgSHA256": "eae0a6f6b83759cbd151ba360cdf993db90f62e237d35022eb36d361bfb594b9",
+      "pngSHA256": "5937de46a1214645016d0d6b733e4cc62f4381027456814df8f80b0418b88cd8",
+      "bytes": 3536
+    }
+  ],
+  "chromiumVersion": "153.0.8010.12"
+}

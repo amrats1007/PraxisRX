@@ -78,7 +78,7 @@ func TestStoredErrorRedactionFollowsLanguageAndRemovesOverlappingSecrets(t *test
 	}
 }
 
-func TestThemeSwitchPreservesPositionInLongCompletionStatus(t *testing.T) {
+func TestThemeSwitchPreservesPositionInLongRunningStatus(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	w := &wizard{preview: true, lang: "en", controls: map[int]uintptr{}, plan: previewSyntheticPlan(true)}
@@ -88,7 +88,9 @@ func TestThemeSwitchPreservesPositionInLongCompletionStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { procDestroyWindow.Call(w.window); w.theme.Close() }()
-	applyPreviewState(w, "complete")
+	applyPreviewState(w, "running")
+	w.statusKind = "progress"
+	w.setStatus(strings.Repeat("Preparing private installation folders\r\n", 40))
 	if !HandleStatusScroll(w.controls[controlStatus], w.controls[controlStatusScroll], 7) {
 		t.Fatal("long status did not scroll")
 	}
@@ -101,7 +103,7 @@ func TestThemeSwitchPreservesPositionInLongCompletionStatus(t *testing.T) {
 	}
 	after, _, _ := procSendMessage.Call(w.controls[controlStatus], statusEMGetFirstVisibleLine, 0, 0)
 	if after != before {
-		t.Fatalf("theme change moved completion text from line %d to %d", before, after)
+		t.Fatalf("theme change moved progress text from line %d to %d", before, after)
 	}
 }
 

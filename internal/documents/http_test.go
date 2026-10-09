@@ -133,6 +133,40 @@ func TestPublicationRequiresPhysicalTestAndImmutablePublishedRevision(t *testing
 		t.Fatal("published row reused")
 	}
 }
+
+func TestSavedClinicMultilineFieldsAndAllPhonesReachPreviewAndIssuedPDF(t *testing.T) {
+	h := fixture(t)
+	clinic := map[string]any{"nameAr": "عيادة الاختبار", "nameEn": "Synthetic clinic", "specialtyAr": "طب الأطفال\nصحة الطفل", "specialtyEn": "Pediatrics\nChild health", "address": "First street\r\nSecond floor", "phone": "+201000000001", "phones": []map[string]string{{"number": "+201000000001", "kind": "mobile", "label": "Reception"}, {"number": "0220000002", "kind": "landline", "label": "Office"}, {"number": "+201000000003", "kind": "whatsapp", "label": "Messages"}}}
+	if _, err := h.s.e.DB.Exec("INSERT INTO settings(key,value,updated_at) VALUES('clinic',?,?)", core.JSON(clinic), core.Now()); err != nil {
+		t.Fatal(err)
+	}
+	l := DefaultLayout()
+	for i, key := range []string{"specialtyAr", "address", "phones"} {
+		l.Fields = append(l.Fields, Field{ID: "clinic-" + key, Key: key, X: 8, Y: 8 + float64(i)*35, Width: 132, Height: 35, Font: "Amiri", FontSize: 10, Alignment: "right", RTL: true, Visible: true})
+	}
+	id := dataID(t, h.call("staff", "POST", "print-templates", map[string]any{"name": "Clinic multiline", "body": l}))
+	preview := h.call("staff", "POST", "print-templates/"+id+"/preview", map[string]any{"body": l, "values": map[string]string{}, "format": "svg"})
+	if preview.Code != 200 {
+		t.Fatalf("preview %d %s", preview.Code, preview.Body.String())
+	}
+	for _, line := range []string{"طب الأطفال", "صحة الطفل", "First street", "Second floor", "Reception: +201000000001", "Office: 0220000002", "Messages: +201000000003"} {
+		if !strings.Contains(preview.Body.String(), `aria-label="`+line+`"`) {
+			t.Fatalf("saved clinic preview line missing: %s", line)
+		}
+	}
+	h.call("staff", "POST", "print-templates/"+id+"/test", map[string]any{"version": 1, "printed": true, "reason": "Synthetic test affirmation"})
+	h.call("staff", "POST", "print-templates/"+id+"/publish", map[string]any{"version": 2})
+	if _, err := h.s.e.DB.Exec("INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('clinic-print','patient','prescription','{}','signed','staff',?,'staff',?)", core.Now(), core.Now()); err != nil {
+		t.Fatal(err)
+	}
+	artifact := dataID(t, h.call("staff", "POST", "records/clinic-print/print", map[string]any{"templateId": id}))
+	pdf := h.call("staff", "GET", "print-artifacts/"+artifact, nil)
+	for _, line := range []string{"طب الأطفال", "صحة الطفل", "First street", "Second floor", "Reception: +201000000001", "Office: 0220000002", "Messages: +201000000003"} {
+		if pdf.Code != 200 || !bytes.Contains(pdf.Body.Bytes(), []byte("/ActualText <FEFF"+utf16hex(line)+">")) {
+			t.Fatalf("issued PDF line missing: %s (%d)", line, pdf.Code)
+		}
+	}
+}
 func TestGuardianArtifactAccessRechecksRestrictionAndRevokedBinding(t *testing.T) {
 	h := fixture(t)
 	l := DefaultLayout()

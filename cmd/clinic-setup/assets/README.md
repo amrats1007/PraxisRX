@@ -47,9 +47,36 @@ license texts are included as `fonts/NotoSansArabic-OFL.txt` and
 the readable OpenType name-table license field (name ID 13), so the font bytes
 embedded in the installer carry the license and copyright notice with them.
 
-The product name is text only. The user removed the product mark from the
-installer and application headers for rc.5. No product-logo image is loaded,
-embedded or drawn by the native theme. Clinic-selected logos remain separate.
+The installer header embeds the user-selected standalone P/R symbol from
+`brand/praxisrx-symbol-light.png` and `brand/praxisrx-symbol-dark.png`. These are
+the same 1254px transparent RGBA PNGs shipped in `web/public/brand/`. The light
+image is the original selected mark; the dark image is its matching recolor.
+The symbol keeps its original orientation in both languages and uses a 44
+logical pixel image box, including the supplied transparent padding. The name
+and slogan share the same inset, and the release version retains its own gap.
+Clinic-selected logos remain separate. Window and browser icons are unchanged.
+Source identifiers and file hashes are recorded in [symbol provenance](../../../docs/brand-assets.md).
+
+The native renderer decodes each theme image once, applies an area filter to its
+full premultiplied color channels at the current DPI, and caches those immutable
+pixels. It uses the same temporary BGRA bitmap and Win32 `AlphaBlend` path as the
+action icons; it retains no native bitmap or drawing-context handles. The PNGs
+are used directly, without tracing, tinting, mirroring or shape replacement.
+
+Action buttons reuse the application's existing `lucide-react` 0.468.0 library:
+`Languages`, `Moon`, `Sun`, `Copy`, `Check`, `Eye`, and `EyeOff`. These are action icons,
+not a product logo. `icons/*.svg` preserve the library's actual paths at its 24px
+viewBox and 2px stroke. `icons/*.png` are transparent 128px masks rendered from
+those SVGs. `icon-provenance.json` records the source module, SVG, and PNG hashes.
+The unmodified ISC license is retained in `icons/LICENSE.txt`, embedded in the
+installer, and included in the generated third-party notices.
+
+The native renderer applies an area filter to the mask at the current DPI,
+tints it with the theme's enabled or disabled text color, and composites a
+premultiplied BGRA bitmap with Win32 `AlphaBlend`. Each bitmap and drawing
+context is released after painting. No icon font, browser, Node.js, or additional
+runtime is needed on the clinic computer. Native button labels remain available
+to Windows accessibility even though the pixels display only the icons.
 
 ## Rebuild
 
@@ -72,6 +99,17 @@ also successfully shaped the Arabic installer phrase in both Arabic faces, with
 no missing glyphs. Each temporary registration was removed after verification.
 Run `python cmd/clinic-setup/assets/verify_gdi.py` on Windows to repeat the font
 selection and shaping checks using the Python standard library.
+
+To regenerate action icons offline from the already installed web dependencies
+and Playwright Chromium, run:
+
+```powershell
+node cmd/clinic-setup/assets/build_icons.cjs
+```
+
+If Playwright's existing browsers are in a different location, set
+`PLAYWRIGHT_BROWSERS_PATH` to that directory before running the script. The script
+checks the pinned library version and does not download dependencies or images.
 
 Native GDI line metrics at 96 DPI need to be included in layout calculations:
 Noto Sans Arabic at 14 px has a 30 px text height (ascent 20, descent 10), while

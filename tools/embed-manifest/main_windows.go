@@ -7,10 +7,12 @@ package main
 import (
 	"debug/pe"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"os"
 	"runtime"
 	"strings"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -87,7 +89,7 @@ func embedManifest(path string, manifest []byte) error {
 func repairSymbolLocation(path, sectionName string, delta uint32) error {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return err
+		return fmt.Errorf("read updated PE for symbol repair: %w", err)
 	}
 	if len(b) < 64 {
 		return fmt.Errorf("invalid updated PE header")
@@ -111,18 +113,29 @@ func repairSymbolLocation(path, sectionName string, delta uint32) error {
 		if uint64(newPointer)+4 > uint64(len(b)) {
 			return fmt.Errorf("invalid updated symbol location")
 		}
-		file, err := os.OpenFile(path, os.O_WRONLY, 0)
-		if err != nil {
-			return err
-		}
 		pointer := make([]byte, 4)
 		binary.LittleEndian.PutUint32(pointer, newPointer)
-		_, writeErr := file.WriteAt(pointer, int64(peOffset+12))
-		closeErr := file.Close()
-		if writeErr != nil {
-			return writeErr
+		// Resource publication can trigger a scanner holding a short-lived
+		// Windows writer or byte-range lock. Retry only those two native errors,
+		// for at most 1.9 seconds. Each attempt closes its own handle and writes
+		// only the same four-byte pointer, without truncating the executable.
+		for attempt := 0; ; attempt++ {
+			file, writeErr := os.OpenFile(path, os.O_WRONLY, 0)
+			if writeErr == nil {
+				_, writeErr = file.WriteAt(pointer, int64(peOffset+12))
+				closeErr := file.Close()
+				if writeErr == nil {
+					writeErr = closeErr
+				}
+			}
+			if writeErr == nil {
+				return nil
+			}
+			if attempt == 19 || (!errors.Is(writeErr, windows.ERROR_SHARING_VIOLATION) && !errors.Is(writeErr, windows.ERROR_LOCK_VIOLATION)) {
+				return fmt.Errorf("write repaired COFF symbol pointer: %w", writeErr)
+			}
+			time.Sleep(100 * time.Millisecond)
 		}
-		return closeErr
 	}
 	return fmt.Errorf("COFF symbol section missing after resource update")
 }

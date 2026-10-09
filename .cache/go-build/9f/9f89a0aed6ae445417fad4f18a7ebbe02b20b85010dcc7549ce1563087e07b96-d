@@ -1,0 +1,16 @@
+./command_authority.go
+./pagination.go
+./queue.go
+./registry.go
+./scheduling.go
+./service.go
+./visits.go
+./benchmark_test.go
+./calendar_test.go
+./http_test.go
+./operations_test.go
+./pagination_test.go
+./queue_test.go
+./registry_validation_test.go
+./transaction_authority_test.go
+./weekly_schedule_test.go

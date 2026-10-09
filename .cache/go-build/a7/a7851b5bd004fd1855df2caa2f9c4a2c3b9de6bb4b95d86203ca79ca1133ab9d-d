@@ -1,0 +1,3 @@
+./core_test.go
+./pagination_test.go
+./storage_test.go

@@ -64,7 +64,7 @@ func NewPlan(loc Locations, o Options) (Plan, error) {
 	p.ConfigFile = filepath.Join(p.ConfigDir, "runtime.json")
 	p.JournalFile = filepath.Join(p.ConfigDir, "setup-state.json")
 	p.RecoveryFile = filepath.Join(namespace, "recovery", "clinic-recovery.pkg")
-	p.Runtime = Runtime{DataDir: o.DataDir, BackupDir: o.BackupDir, StateDir: filepath.Join(namespace, "state"), RequireBitLocker: o.RequireBitLocker, Listen: "127.0.0.1:8443", LANOrigin: "https://localhost:8443", AttestationDir: filepath.Join(p.ConfigDir, "protection")}
+	p.Runtime = Runtime{DataDir: o.DataDir, BackupDir: o.BackupDir, StateDir: filepath.Join(namespace, "state"), RequireBitLocker: o.RequireBitLocker, Listen: "127.0.0.1:8443", LANOrigin: "https://PraxisRx:8443", AttestationDir: filepath.Join(p.ConfigDir, "protection")}
 	if p.Runtime.DataDir == "" {
 		p.Runtime.DataDir = filepath.Join(namespace, "data")
 	}
@@ -74,10 +74,9 @@ func NewPlan(loc Locations, o Options) (Plan, error) {
 	p.Runtime.CertificateFile = filepath.Join(p.Runtime.StateDir, "tls", "server.crt")
 	p.Runtime.PrivateKeyFile = filepath.Join(p.Runtime.StateDir, "tls", "server.key")
 	p.LAN = o.LAN
+	p.SANs = []string{"PraxisRx"}
 	if o.LAN {
 		p.Runtime.Listen = ":8443"
-		p.Runtime.LANOrigin = "https://PraxisRx:8443"
-		p.SANs = []string{"PraxisRx"}
 		if len(o.Hostname) <= 253 && regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$`).MatchString(o.Hostname) && !strings.EqualFold(o.Hostname, "PraxisRx") {
 			p.SANs = append(p.SANs, o.Hostname)
 		}
@@ -97,20 +96,27 @@ func NewPlan(loc Locations, o Options) (Plan, error) {
 		sort.Strings(ips)
 		p.SANs = append(p.SANs, ips...)
 	}
-	p.Steps = []string{"protect installation directories", "verify and copy embedded release", "write runtime configuration", "provision HTTPS", "initialize encrypted recovery and first backup", "install native service", "trust clinic public root on this computer"}
+	p.Steps = []string{"protect installation directories", "verify and copy embedded release", "write runtime configuration", "provision HTTPS", "initialize encrypted recovery and first backup", "install native service", "trust clinic public root on this computer", "configure local PraxisRx name"}
 	if p.LAN {
-		p.Steps = append(p.Steps, "configure local PraxisRx LAN name", "allow private LAN traffic through Windows Firewall")
+		p.Steps = append(p.Steps, "allow private LAN traffic through Windows Firewall")
 	}
 	p.Steps = append(p.Steps, "start and verify HTTPS health", "create desktop and Start Menu shortcuts")
 	return p, p.Validate()
 }
 
 func (p Plan) Validate() error {
+	return p.validateWithPathCheck(RejectReparse)
+}
+
+// Explicit permission-repair eligibility validates the persisted schema without
+// probing service-writable or external storage while those paths are untrusted.
+// Normal installation/resume keeps the original RejectReparse checks above.
+func (p Plan) validateWithPathCheck(check func(string) error) error {
 	for _, path := range []string{p.AppDir, p.ConfigDir, p.Runtime.StateDir, p.Runtime.DataDir, p.Runtime.BackupDir, filepath.Dir(p.RecoveryFile)} {
 		if !filepath.IsAbs(path) || filepath.Clean(path) == filepath.VolumeName(path)+string(filepath.Separator) {
 			return errors.New("choose an absolute clinic subfolder, not a drive root")
 		}
-		if err := RejectReparse(path); err != nil {
+		if err := check(path); err != nil {
 			return err
 		}
 	}
@@ -133,7 +139,11 @@ func (p Plan) Validate() error {
 	if p.Runtime.CertificateFile != filepath.Join(p.Runtime.StateDir, "tls", "server.crt") || p.Runtime.PrivateKeyFile != filepath.Join(p.Runtime.StateDir, "tls", "server.key") {
 		return errors.New("TLS authority must remain in protected state")
 	}
-	if (!p.LAN && (p.Runtime.Listen != "127.0.0.1:8443" || p.Runtime.LANOrigin != "https://localhost:8443")) || (p.LAN && p.Runtime.Listen != ":8443") {
+	// Retained local journals may still use localhost. Both accepted local
+	// origins remain constrained to the loopback listener; other names, ports
+	// and URL components must never turn local mode into remote access.
+	localOrigin := p.Runtime.LANOrigin == "https://PraxisRx:8443" || p.Runtime.LANOrigin == "https://localhost:8443"
+	if (!p.LAN && (p.Runtime.Listen != "127.0.0.1:8443" || !localOrigin)) || (p.LAN && p.Runtime.Listen != ":8443") {
 		return errors.New("network mode and listener do not match")
 	}
 	return nil

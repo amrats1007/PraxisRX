@@ -1,0 +1,238 @@
+import { test, expect } from "@playwright/test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createRequire } from "node:module";
+import { buildSync } from "esbuild";
+import { dictionary, type Lang } from "../src/i18n";
+
+const require = createRequire(import.meta.url);
+// Playwright transforms imported JSX for its own component fixtures, so compile
+// the real React form together with its context using the project's compiler.
+const bundle = buildSync({
+  stdin: {
+    contents:
+      'export { Setup } from "./src/auth"; export { AppContext } from "./src/ui"; export { clinicPhones, workingDays, clinicContactValue, weeklyScheduleValue } from "./src/clinic-setup-fields";',
+    resolveDir: process.cwd(),
+    loader: "tsx",
+  },
+  bundle: true,
+  platform: "node",
+  format: "cjs",
+  jsx: "automatic",
+  external: ["react", "react/*"],
+  loader: { ".css": "empty" },
+  write: false,
+});
+const compiled = { exports: {} as any };
+new Function("require", "module", "exports", bundle.outputFiles[0].text)(
+  require,
+  compiled,
+  compiled.exports,
+);
+const { Setup, AppContext } = compiled.exports;
+const { clinicPhones, workingDays, clinicContactValue, weeklyScheduleValue } =
+  compiled.exports;
+
+async function setupMarkup(lang: Lang) {
+  return renderToStaticMarkup(
+    createElement(
+      AppContext.Provider,
+      {
+        value: {
+          lang,
+          t: (key: string) =>
+            (dictionary[lang] as Record<string, string>)[key] || key,
+          actor: null,
+          online: true,
+          refresh: 0,
+          epochs: {},
+          accessRevision: 0,
+          clinicalContext: null,
+          drafts: { current: {} },
+          notify: () => {},
+          changed: () => {},
+        },
+      },
+      createElement(Setup, { development: true, onDone: () => {} }),
+    ),
+  );
+}
+
+test("legacy phone and daily hours remain editable through the richer fields", () => {
+  expect(clinicPhones({ phone: "0212345678" })).toEqual([
+    { number: "0212345678", kind: "mobile" },
+  ]);
+  const days = workingDays({ days: [1, 4], opens: "09:00", closes: "15:30" });
+  expect(weeklyScheduleValue(days, "en")).toEqual({
+    days: [1, 4],
+    opens: "09:00",
+    closes: "15:30",
+    weeklyHours: [
+      { day: 1, opens: "09:00", closes: "15:30" },
+      { day: 4, opens: "09:00", closes: "15:30" },
+    ],
+  });
+});
+
+test("an empty weekly-hours list keeps the legacy selected days and times", () => {
+  const days = workingDays({
+    weeklyHours: [],
+    days: [1, 4],
+    opens: "09:00",
+    closes: "15:30",
+  });
+  expect(days.filter((day: any) => day.enabled)).toEqual([
+    { day: 1, enabled: true, opens: "09:00", closes: "15:30" },
+    { day: 4, enabled: true, opens: "09:00", closes: "15:30" },
+  ]);
+});
+
+test("every phone kind retains its optional description on unrelated edits", () => {
+  const phones = [
+    { number: "01012345678", kind: "mobile", label: " Physician " },
+    { number: "0212345678", kind: "landline", label: " Reception " },
+    { number: "+201012345678", kind: "whatsapp", label: " Bookings " },
+    { number: "0200000000", kind: "other", label: " Extension " },
+  ];
+  expect(clinicContactValue(phones, "", "en").phones).toEqual(
+    phones.map((phone) => ({ ...phone, label: phone.label.trim() })),
+  );
+});
+
+test("unchanged legacy free-text phones remain legacy until explicitly edited", () => {
+  const current = { phone: "01012345678 / 0212345678", phones: [] };
+  expect(clinicContactValue(clinicPhones(current), "", "en", current)).toEqual({
+    phone: current.phone,
+    phones: undefined,
+    mapsUrl: undefined,
+  });
+  expect(
+    clinicContactValue(
+      [{ number: "01012345678", kind: "mobile" }],
+      "",
+      "en",
+      current,
+    ).phones,
+  ).toEqual([{ number: "01012345678", kind: "mobile" }]);
+});
+
+test("new or explicitly migrated contacts reject legacy free-text numbers", () => {
+  const current = { phone: "01012345678 / 0212345678" };
+  expect(() => clinicContactValue(clinicPhones(current), "", "en")).toThrow(
+    /phone number/,
+  );
+  expect(() =>
+    clinicContactValue(
+      [{ number: current.phone, kind: "landline" }],
+      "",
+      "en",
+      current,
+    ),
+  ).toThrow(/phone number/);
+  expect(() =>
+    clinicContactValue(
+      [...clinicPhones(current), { number: "01000000000", kind: "mobile" }],
+      "",
+      "en",
+      current,
+    ),
+  ).toThrow(/phone number/);
+});
+
+test("map links reject credentials and literal whitespace or controls", () => {
+  const phones = [{ number: "01012345678", kind: "mobile" }];
+  for (const map of [
+    "https://user:password@maps.example/clinic",
+    "https://@maps.example/clinic",
+    "https:///maps",
+    "https:maps.example/clinic",
+    "https://maps.example/clinic?q=New Cairo",
+    "https://maps.example/cli\nnic",
+    "https://maps.example/cli\u0001nic",
+  ])
+    expect(() => clinicContactValue(phones, map, "en")).toThrow(/HTTPS/);
+  expect(
+    clinicContactValue(
+      phones,
+      " https://maps.example/clinic?q=New%20Cairo ",
+      "en",
+    ).mapsUrl,
+  ).toBe("https://maps.example/clinic?q=New%20Cairo");
+});
+
+test("the initial mobile contact exposes an optional description", async () => {
+  const html = await setupMarkup("en");
+  expect(html).toContain("Phone description 1 (optional)");
+});
+
+test("per-day hours override legacy hours and exclude closed draft rows", () => {
+  const days = workingDays({
+    days: [0, 1],
+    opens: "08:00",
+    closes: "16:00",
+    weeklyHours: [
+      { day: 0, opens: "09:30", closes: "13:00" },
+      { day: 2, opens: "12:00", closes: "18:30" },
+    ],
+  });
+  days[0].enabled = false;
+  expect(weeklyScheduleValue(days, "en")).toEqual({
+    days: [2],
+    opens: "12:00",
+    closes: "18:30",
+    weeklyHours: [{ day: 2, opens: "12:00", closes: "18:30" }],
+  });
+  expect(days[0].opens).toBe("09:30");
+});
+
+test("typed contacts retain order, mirror the first number and accept an optional HTTPS map", () => {
+  const phones = [
+    { number: " 0212345678 ", kind: "landline" },
+    { number: "01012345678", kind: "whatsapp" },
+    { number: "0200000000", kind: "other", label: " Reception " },
+  ];
+  expect(
+    clinicContactValue(phones, " https://maps.example/clinic ", "en"),
+  ).toEqual({
+    phone: "0212345678",
+    mapsUrl: "https://maps.example/clinic",
+    phones: [
+      { number: "0212345678", kind: "landline" },
+      { number: "01012345678", kind: "whatsapp" },
+      { number: "0200000000", kind: "other", label: "Reception" },
+    ],
+  });
+  expect(clinicContactValue(phones, "", "en").mapsUrl).toBeUndefined();
+  expect(() =>
+    clinicContactValue(phones, "http://maps.example/clinic", "en"),
+  ).toThrow(/HTTPS/);
+});
+
+for (const lang of ["ar", "en"] as const) {
+  test(`initial ${lang} setup supports multiline clinic details and an optional map link`, async () => {
+    const html = await setupMarkup(lang);
+    for (const name of ["specialtyAr", "specialtyEn", "address"])
+      expect(html).toMatch(new RegExp(`<textarea[^>]*name="${name}"`));
+    const mapInput = html.match(/<input[^>]*name="mapsUrl"[^>]*>/)?.[0];
+    expect(mapInput).toContain('type="url"');
+    expect(mapInput).not.toContain("required");
+  });
+
+  test(`initial ${lang} setup has an automatic consultation name and manual clinical values`, async () => {
+    const html = await setupMarkup(lang);
+    expect(html).not.toContain('name="visitNameAr"');
+    expect(html).not.toContain('name="visitNameEn"');
+    for (const name of ["duration", "urgentDuration", "price", "urgentPrice"]) {
+      const input = html.match(
+        new RegExp(`<input[^>]*name="${name}"[^>]*>`),
+      )?.[0];
+      expect(input).toBeDefined();
+      expect(input).not.toContain("value=");
+    }
+    const first = html.indexOf(lang === "ar" ? "الطول" : "Height");
+    const second = html.indexOf(lang === "ar" ? "الحرارة" : "Temperature");
+    expect(first).toBeGreaterThanOrEqual(0);
+    expect(second).toBeGreaterThanOrEqual(0);
+    expect(first).toBeLessThan(second);
+  });
+}

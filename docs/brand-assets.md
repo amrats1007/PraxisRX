@@ -1,0 +1,14 @@
+# PraxisRX system symbol
+
+The user selected proposal 1 on 2026-10-09: the navy P/R monogram with a teal diagonal. It represents the PraxisRX system across medical specialties and appears beside its existing live Arabic or English name. Clinic-uploaded identity images remain separate.
+
+The light and dark symbols are transparent 1254 × 1254 RGBA PNGs. The light asset is the selected Image Gen output, copied without alteration. The dark asset is an Image Gen edit of that same selected image: its geometry and transparency are preserved, with pale lettering and a mint diagonal for contrast on the dark surface. No custom SVG approximation or programmatic image editing was used.
+
+| Variant | Image Gen output | SHA256 |
+| --- | --- | --- |
+| Light | `exec-c6e43691-870c-4e47-9218-eed36af358e8.png` | `9956572D82454EBD64CBE4F8166BC65AD3C6330B2E21198A5D9E97F86108D206` |
+| Dark | `exec-8ea66a61-f305-473c-b425-780179c25bc2.png` | `972B1AC4AE49BBB15A34DAC3789EDC3A2439E034E084882C4A9EA0D0862FDFC5` |
+
+Identical asset copies live under `web/public/brand/` and `cmd/clinic-setup/assets/brand/`. The web uses the current theme preference to choose the file. The native installer embeds the files and downsamples premultiplied colors and alpha to the actual DPI before compositing them. The mark is never mirrored for Arabic.
+
+This adjacent system-name symbol does not restore the previously removed browser-tab, PWA or window-titlebar product icons. The blank browser favicon remains in place.

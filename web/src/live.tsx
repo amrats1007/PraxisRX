@@ -149,7 +149,22 @@ export function useLive(
           return;
         }
         try {
-          await api("/" + actor.portal + "/auth/me");
+          const result = await api<{
+            actor: Actor;
+            policiesAcknowledged?: boolean;
+          }>("/" + actor.portal + "/auth/me");
+          if (!stopped) {
+            if (
+              result.actor.id !== actor.id ||
+              result.actor.mustChangePassword !== actor.mustChangePassword ||
+              result.actor.permissions.join("|") !==
+                actor.permissions.join("|") ||
+              (actor.portal === "guardian" &&
+                result.policiesAcknowledged === false)
+            )
+              callbacks.current.onAccessChange();
+            callbacks.current.onSession(result);
+          }
         } catch (error) {
           if ((error as any).code === "unauthorized") {
             callbacks.current.onUnauthorized();
