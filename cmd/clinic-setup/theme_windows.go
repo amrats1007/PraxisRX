@@ -58,6 +58,7 @@ var (
 	themeFillRect              = user32.NewProc("FillRect")
 	themeDrawText              = user32.NewProc("DrawTextW")
 	themeGetDlgCtrlID          = user32.NewProc("GetDlgCtrlID")
+	themeGetClassName          = user32.NewProc("GetClassNameW")
 	themeIsWindowEnabled       = user32.NewProc("IsWindowEnabled")
 	themeSetWindowTheme        = themeUxtheme.NewProc("SetWindowTheme")
 )
@@ -465,6 +466,14 @@ func (t *wizardTheme) HandleMessage(msg uint32, wparam, lparam uintptr) (uintptr
 	}
 	themeSetTextColor.Call(wparam, uintptr(text))
 	themeSetBkColor.Call(wparam, uintptr(background))
-	themeSetBkMode.Call(wparam, 1)
+	mode := uintptr(1) // TRANSPARENT for static labels and buttons.
+	var class [16]uint16
+	if n, _, _ := themeGetClassName.Call(lparam, uintptr(unsafe.Pointer(&class[0])), uintptr(len(class))); n != 0 && strings.EqualFold(windows.UTF16ToString(class[:]), "EDIT") {
+		// Native EDIT repaints line cells incrementally while scrolling. Its
+		// text background must erase the old glyphs, including readonly edits
+		// that request their colors through WM_CTLCOLORSTATIC.
+		mode = 2 // OPAQUE
+	}
+	themeSetBkMode.Call(wparam, mode)
 	return brush, true
 }

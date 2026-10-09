@@ -88,8 +88,12 @@ func RunNamedService(name string, run func(context.Context) error) error {
 	return svc.Run(name, &ServiceRunner{Run: run})
 }
 func clinicServiceSID() (string, error) {
-	sid, _, _, err := windows.LookupSID("", `NT SERVICE\PraxisRX`)
-	if err != nil {
+	// Windows derives this exact SID from the fixed service name PraxisRX.
+	// Account lookup stops resolving after removal, but retained ACLs keep the
+	// same identity. Verify this value with the read-only sc.exe showsid oracle.
+	const identity = "S-1-5-80-4120785311-737203305-2518940607-3483738945-3838872138"
+	sid, err := windows.StringToSid(identity)
+	if err != nil || sid == nil || !sid.IsValid() {
 		return "", fmt.Errorf("clinic service SID is unavailable")
 	}
 	return sid.String(), nil
@@ -268,7 +272,7 @@ func InstallService(executable, configPath, dataDir, backupDir string) (err erro
 	}
 	defer clinic.Close()
 	// The service has been created and SID token participation configured before
-	// LookupAccountName-backed service ACEs are assigned; it is not started here.
+	// its exact service ACEs are assigned; it is not started here.
 	for _, dir := range []string{filepath.Dir(executable), filepath.Join(programData, "PraxisRX"), configDir} {
 		if err = setRequiredACL(dir, "FRFX", true); err != nil {
 			return err

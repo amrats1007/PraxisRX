@@ -19,6 +19,7 @@ const (
 	statusScrollSubclassID      = 0x50525853
 	statusEditSubclassID        = 0x50525845
 	statusScrollControlID       = 118
+	statusScrollRepeatTimer     = 0x50525853
 )
 
 var (
@@ -30,6 +31,11 @@ var (
 	statusSetScrollInfo    = user32.NewProc("SetScrollInfo")
 	statusGetScrollBarInfo = user32.NewProc("GetScrollBarInfo")
 	statusGetTextMetrics   = gdi32.NewProc("GetTextMetricsW")
+	statusSetCapture       = user32.NewProc("SetCapture")
+	statusGetCapture       = user32.NewProc("GetCapture")
+	statusReleaseCapture   = user32.NewProc("ReleaseCapture")
+	statusSetTimer         = user32.NewProc("SetTimer")
+	statusKillTimer        = user32.NewProc("KillTimer")
 	statusScrollCallback   uintptr
 	statusEditCallback     uintptr
 	statusScrollMu         sync.Mutex
@@ -62,10 +68,18 @@ type statusTextMetrics struct {
 }
 
 type statusScrollPair struct {
-	Theme                   *wizardTheme
-	Parent, Edit, Scroll    uintptr
-	Syncing, NativeTracking bool
-	WheelRemainder          int32
+	Theme                *wizardTheme
+	Parent, Edit, Scroll uintptr
+	Syncing              bool
+	WheelRemainder       int32
+	Pointer              *statusScrollPointer
+}
+
+type statusScrollPointer struct {
+	Part                        uint32
+	X, Y, StartY, StartPosition int32
+	TrackPosition               int32
+	Repeating                   bool
 }
 
 func init() {
@@ -106,10 +120,12 @@ func (t *wizardTheme) styleStatusScrollControl(id int, hwnd uintptr) error {
 
 func (t *wizardTheme) detachStatusScrollControls() {
 	var handles []uintptr
+	pairs := map[*statusScrollPair]bool{}
 	statusScrollMu.Lock()
 	for hwnd, pair := range statusScrollWindows {
 		if pair.Theme == t {
 			handles = append(handles, hwnd)
+			pairs[pair] = true
 			delete(statusScrollWindows, hwnd)
 		}
 	}
@@ -119,6 +135,9 @@ func (t *wizardTheme) detachStatusScrollControls() {
 		}
 	}
 	statusScrollMu.Unlock()
+	for pair := range pairs {
+		statusReleasePointer(pair)
+	}
 	for _, hwnd := range handles {
 		themeRemoveWindowSubclass.Call(hwnd, statusEditCallback, statusEditSubclassID)
 		themeRemoveWindowSubclass.Call(hwnd, statusScrollCallback, statusScrollSubclassID)
@@ -133,6 +152,9 @@ func statusPairFor(hwnd uintptr) *statusScrollPair {
 }
 
 func removeStatusControl(hwnd, callback, subclassID uintptr) {
+	if pair := statusPairFor(hwnd); pair != nil {
+		statusReleasePointer(pair)
+	}
 	statusScrollMu.Lock()
 	if pair := statusScrollWindows[hwnd]; pair != nil {
 		delete(statusScrollWindows, hwnd)
@@ -229,11 +251,37 @@ func statusScrollProc(hwnd uintptr, msg uint32, wparam, lparam, subclassID, refe
 			return 0
 		case 0x0014:
 			return 1
-		case 0x0201:
-			// Win32 runs its own drag/capture loop within this call. Parent
-			// notifications can read the full native 32-bit tracking position.
-			pair.NativeTracking = true
-			defer func() { pair.NativeTracking = false }()
+		case 0x0201, 0x0203: // WM_LBUTTONDOWN / WM_LBUTTONDBLCLK
+			statusBeginPointer(pair, lparam)
+			return 0
+		case 0x0200: // WM_MOUSEMOVE
+			statusMovePointer(pair, lparam)
+			return 0
+		case 0x0202: // WM_LBUTTONUP
+			statusMovePointer(pair, lparam)
+			statusFinishPointer(pair, true)
+			return 0
+		case 0x001f, 0x0215: // WM_CANCELMODE / WM_CAPTURECHANGED
+			statusFinishPointer(pair, false)
+			return 0
+		case 0x0113: // WM_TIMER
+			if wparam == statusScrollRepeatTimer {
+				if pointer := pair.Pointer; pointer != nil && pointer.Part != 5 {
+					if !pointer.Repeating {
+						pointer.Repeating = true
+						statusSetTimer.Call(hwnd, statusScrollRepeatTimer, 50, 0)
+					}
+					statusRepeatPointer(pair)
+				}
+				return 0
+			}
+		case 0x020a: // WM_MOUSEWHEEL over the companion scrollbar
+			handleStatusWheel(pair, wparam)
+			return 0
+		case 0x000a: // WM_ENABLE
+			if wparam == 0 {
+				statusFinishPointer(pair, false)
+			}
 		}
 	}
 	result, _, _ := themeDefSubclassProc.Call(hwnd, uintptr(msg), wparam, lparam)
@@ -244,6 +292,140 @@ func statusScrollProc(hwnd uintptr, msg uint32, wparam, lparam, subclassID, refe
 		}
 	}
 	return result
+}
+
+// Native SCROLLBAR pointer tracking draws directly to its window DC from a
+// modal loop, bypassing our WM_PAINT. Keep its real range, geometry, keyboard
+// and accessibility, but own pointer capture so every frame uses our painter.
+func statusBeginPointer(pair *statusScrollPair, lparam uintptr) {
+	statusFinishPointer(pair, false)
+	if enabled, _, _ := themeIsWindowEnabled.Call(pair.Scroll); enabled == 0 {
+		return
+	}
+	x, y := int32(int16(lparam&0xffff)), int32(int16((lparam>>16)&0xffff))
+	native, rect, ok := statusPointerGeometry(pair.Scroll)
+	if !ok {
+		return
+	}
+	part, ok := statusPointerHit(native, rect, x, y)
+	if !ok {
+		return
+	}
+	procSetFocus.Call(pair.Scroll)
+	statusSetCapture.Call(pair.Scroll)
+	if captured, _, _ := statusGetCapture.Call(); captured != pair.Scroll {
+		return
+	}
+	info := statusScrollInfo{Size: 28, Mask: 0x0007}
+	statusGetScrollInfo.Call(pair.Scroll, 2, uintptr(unsafe.Pointer(&info)))
+	pair.Pointer = &statusScrollPointer{Part: part, X: x, Y: y, StartY: y, StartPosition: info.Position, TrackPosition: info.Position}
+	if part != 5 {
+		statusRepeatPointer(pair)
+		statusSetTimer.Call(pair.Scroll, statusScrollRepeatTimer, 400, 0)
+	}
+	statusRepaintScrollbar(pair.Scroll)
+}
+
+func statusPointerGeometry(hwnd uintptr) (statusScrollbarInfo, themeRect, bool) {
+	native := statusScrollbarInfo{Size: 60}
+	var rect themeRect
+	ok, _, _ := statusGetScrollBarInfo.Call(hwnd, uintptr(uint32(0xfffffffc)), uintptr(unsafe.Pointer(&native)))
+	client, _, _ := themeGetClientRect.Call(hwnd, uintptr(unsafe.Pointer(&rect)))
+	return native, rect, ok != 0 && client != 0
+}
+
+func statusPointerHit(native statusScrollbarInfo, rect themeRect, x, y int32) (uint32, bool) {
+	if x < rect.Left || x >= rect.Right || y < rect.Top || y >= rect.Bottom || native.State[0]&1 != 0 {
+		return 0, false
+	}
+	part, state := uint32(5), 3
+	switch {
+	case y < rect.Top+native.LineButton:
+		part, state = 0, 1
+	case y >= rect.Bottom-native.LineButton:
+		part, state = 1, 5
+	case y < native.ThumbTop:
+		part, state = 2, 2
+	case y >= native.ThumbBottom:
+		part, state = 3, 4
+	}
+	return part, native.State[state]&1 == 0
+}
+
+func statusRepeatPointer(pair *statusScrollPair) {
+	pointer := pair.Pointer
+	if pointer == nil {
+		return
+	}
+	native, rect, ok := statusPointerGeometry(pair.Scroll)
+	part, hit := statusPointerHit(native, rect, pointer.X, pointer.Y)
+	if ok && hit && part == pointer.Part {
+		procSendMessage.Call(pair.Parent, 0x0115, uintptr(pointer.Part), pair.Scroll)
+	}
+	statusRepaintScrollbar(pair.Scroll)
+}
+
+func statusMovePointer(pair *statusScrollPair, lparam uintptr) {
+	pointer := pair.Pointer
+	if pointer == nil {
+		return
+	}
+	pointer.X, pointer.Y = int32(int16(lparam&0xffff)), int32(int16((lparam>>16)&0xffff))
+	if pointer.Part == 5 {
+		native, rect, ok := statusPointerGeometry(pair.Scroll)
+		info := statusScrollInfo{Size: 28, Mask: 0x0007}
+		read, _, _ := statusGetScrollInfo.Call(pair.Scroll, 2, uintptr(unsafe.Pointer(&info)))
+		if ok && read != 0 {
+			travel := rect.Bottom - rect.Top - 2*native.LineButton - (native.ThumbBottom - native.ThumbTop)
+			maximum := info.Max - int32(info.Page) + 1
+			if maximum < info.Min {
+				maximum = info.Min
+			}
+			position := int64(pointer.StartPosition)
+			if travel > 0 {
+				// Native thumb pixels round many line positions to one pixel.
+				// Measure from the exact initial line so a stationary click or
+				// returning to the initial pointer coordinate never jumps.
+				delta := int64(pointer.Y-pointer.StartY) * int64(maximum-info.Min)
+				if delta < 0 {
+					delta -= int64(travel) / 2
+				} else {
+					delta += int64(travel) / 2
+				}
+				position += delta / int64(travel)
+			}
+			if position < int64(info.Min) {
+				position = int64(info.Min)
+			} else if position > int64(maximum) {
+				position = int64(maximum)
+			}
+			pointer.TrackPosition = int32(position)
+			procSendMessage.Call(pair.Parent, 0x0115, 5|(uintptr(uint16(position))<<16), pair.Scroll)
+		}
+	}
+	statusRepaintScrollbar(pair.Scroll)
+}
+
+func statusReleasePointer(pair *statusScrollPair) {
+	if pair.Pointer == nil {
+		return
+	}
+	pair.Pointer = nil
+	statusKillTimer.Call(pair.Scroll, statusScrollRepeatTimer)
+	if captured, _, _ := statusGetCapture.Call(); captured == pair.Scroll {
+		statusReleaseCapture.Call()
+	}
+}
+
+func statusFinishPointer(pair *statusScrollPair, commit bool) {
+	if pointer := pair.Pointer; pointer != nil {
+		if commit && pointer.Part == 5 {
+			procSendMessage.Call(pair.Parent, 0x0115, 4|(uintptr(uint16(pointer.TrackPosition))<<16), pair.Scroll)
+		}
+		statusReleasePointer(pair)
+		procSendMessage.Call(pair.Parent, 0x0115, 8, pair.Scroll)
+		statusRepaintScrollbar(pair.Scroll)
+	}
 }
 
 func statusEditLineHeight(edit uintptr) int32 {
@@ -308,16 +490,19 @@ func SyncStatusScroll(edit, scroll uintptr) {
 	if edit == 0 || scroll == 0 {
 		return
 	}
+	pair := statusPairFor(edit)
 	// Honor the edit's own visibility, even while its parent is offscreen or
 	// hidden. Native text/font/selection messages must not revive a scrollbar
 	// belonging to a status card that was collapsed after successful setup.
 	styleIndex := int32(-16)
 	style, _, _ := statusGetWindowLong.Call(edit, uintptr(styleIndex))
 	if style&windowsVisible == 0 {
+		if pair != nil {
+			statusFinishPointer(pair, false)
+		}
 		procShowWindow.Call(scroll, 0)
 		return
 	}
-	pair := statusPairFor(edit)
 	if pair != nil {
 		if pair.Syncing {
 			return
@@ -342,6 +527,9 @@ func SyncStatusScroll(edit, scroll uintptr) {
 	info := statusScrollInfo{Size: 28, Mask: 0x0007, Min: 0, Max: int32(count) - 1, Page: uint32(page), Position: int32(first)}
 	statusSetScrollInfo.Call(scroll, 2, uintptr(unsafe.Pointer(&info)), 0)
 	if int32(count) <= page {
+		if pair != nil {
+			statusFinishPointer(pair, false)
+		}
 		procShowWindow.Call(scroll, 0)
 	} else {
 		procShowWindow.Call(scroll, 8) // SW_SHOWNA: reveal without taking focus.
@@ -350,8 +538,8 @@ func SyncStatusScroll(edit, scroll uintptr) {
 }
 
 // HandleStatusScroll translates a real SCROLLBAR's parent WM_VSCROLL into the
-// native EDIT's visible-line position; the control keeps its normal hit testing
-// and mouse capture, drag, arrow, Page Up/Down and accessibility semantics.
+// native EDIT's visible-line position. The HWND retains native keyboard and
+// accessibility behavior; themed pointer tracking uses its native geometry.
 func HandleStatusScroll(edit, scroll, wparam uintptr) bool {
 	if edit == 0 || scroll == 0 {
 		return false
@@ -372,8 +560,8 @@ func HandleStatusScroll(edit, scroll, wparam uintptr) bool {
 		position += int32(info.Page)
 	case 4, 5:
 		position = int32((wparam >> 16) & 0xffff)
-		if pair := statusPairFor(scroll); pair != nil && pair.NativeTracking {
-			position = info.TrackPosition
+		if pair := statusPairFor(scroll); pair != nil && pair.Pointer != nil && pair.Pointer.Part == 5 {
+			position = pair.Pointer.TrackPosition
 		}
 	case 6:
 		position = info.Min
@@ -436,7 +624,8 @@ func (t *wizardTheme) paintStatusScrollbar(hwnd, dc uintptr) {
 	trackColor := themeBlend(t.Colors.Soft, t.Colors.Muted, 22)
 	t.rounded(dc, track, 5, trackColor, trackColor, 1)
 	thumbColor := themeBlend(t.Colors.Soft, t.Colors.Muted, 135)
-	if native.State[3]&0x0008 != 0 {
+	pair := statusPairFor(hwnd)
+	if native.State[3]&0x0008 != 0 || (pair != nil && pair.Pointer != nil && pair.Pointer.Part == 5) {
 		thumbColor = t.Colors.Teal
 	}
 	if native.ThumbBottom > native.ThumbTop {
@@ -457,6 +646,11 @@ func (t *wizardTheme) paintStatusScrollbar(hwnd, dc uintptr) {
 			color := t.Colors.Muted
 			if native.State[1+index*4]&0x0001 != 0 {
 				color = themeBlend(t.Colors.Soft, color, 70)
+			} else if pair != nil && pair.Pointer != nil && pair.Pointer.Part == uint32(index) {
+				part, hit := statusPointerHit(native, rect, pair.Pointer.X, pair.Pointer.Y)
+				if hit && part == pair.Pointer.Part {
+					color = t.Colors.Teal
+				}
 			}
 			pen, _, _ := themeCreatePen.Call(0, uintptr(t.px(1)), uintptr(color))
 			if pen == 0 {

@@ -37,7 +37,7 @@ func TestThemedWizardRetainsKeyboardControlsInsideClientAtSmallAndLargeDPI(t *te
 			}
 		}
 	}
-	if len(seen) != 19 || !seen[controlInformation] {
+	if len(seen) != 20 || !seen[controlInformation] || !seen[controlUninstall] {
 		t.Fatal("an installation action or private field was lost")
 	}
 }

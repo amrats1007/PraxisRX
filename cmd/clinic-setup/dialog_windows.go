@@ -53,6 +53,9 @@ type setupErrorDialog struct {
 	choice                                              setupDialogChoice
 	busy                                                bool
 	transactionActive, transactionDone                  atomic.Bool
+	onAction                                            func()
+	onUpdate                                            func()
+	customBody                                          bool
 }
 
 type setupDialogChoice int
@@ -78,6 +81,7 @@ type setupDialogCopy struct {
 	dark, allowLanguageSwitch          bool
 	width                              int
 	busy                               bool
+	maximumBodyHeight, dismissWidth    int
 }
 
 func newSetupErrorDialog(w *wizard, owner uintptr, title, detail string, preview bool) (_ *setupErrorDialog, err error) {
@@ -143,6 +147,10 @@ func newSetupDialog(w *wizard, owner uintptr, title, detail string, preview bool
 		return nil, errors.New("no usable work area for setup error")
 	}
 	// Measure using the same bundled font and native wrapping as the body.
+	dismissWidth := copy.dismissWidth
+	if dismissWidth <= 0 {
+		dismissWidth = 118
+	}
 	// Long diagnostics remain selectable in a bounded native EDIT with the
 	// installer's conditional themed scrollbar, rather than being truncated.
 	bodyWidth := d.width - 80
@@ -164,7 +172,7 @@ func newSetupDialog(w *wizard, owner uintptr, title, detail string, preview bool
 	if copy.actionKey != "" {
 		captionWidth := d.theme.textWidth(dc, uiText(d.theme.Language, copy.actionKey), d.theme.TextFont(), d.theme.Language == "ar")
 		actionWidth = int((captionWidth*96+int32(d.theme.DPI)-1)/int32(d.theme.DPI)) + 24
-		if actionWidth > d.width-28-118-12-28 {
+		if actionWidth > d.width-28-dismissWidth-12-28 {
 			actionWidth, extraButtonRow = d.width-56, 52
 		}
 	}
@@ -173,8 +181,12 @@ func newSetupDialog(w *wizard, owner uintptr, title, detail string, preview bool
 	if minimum := max(120, copy.minimumBodyHeight); d.bodyHeight < minimum {
 		d.bodyHeight = minimum
 	}
-	if d.bodyHeight > 244 {
-		d.bodyHeight = 244
+	bodyLimit := copy.maximumBodyHeight
+	if bodyLimit <= 0 {
+		bodyLimit = 244
+	}
+	if d.bodyHeight > bodyLimit {
+		d.bodyHeight = bodyLimit
 	}
 	d.height = d.bodyHeight + 178 + extraButtonRow
 	if !preview && int(d.theme.px(d.height+32)) > int(work.Bottom-work.Top) {
@@ -287,10 +299,10 @@ func newSetupDialog(w *wizard, owner uintptr, title, detail string, preview bool
 	}
 	buttonX, closeX := 28, d.width-62
 	if d.theme.Language == "ar" {
-		buttonX, closeX = d.width-146, 28
+		buttonX, closeX = d.width-28-dismissWidth, 28
 	}
 	if !d.busy {
-		d.dismiss, err = create(errorDismissControl, "BUTTON", uiText(d.theme.Language, copy.dismissKey), windowsTabstop|themeButtonOwnerDraw, buttonX, d.height-66, 118, 40)
+		d.dismiss, err = create(errorDismissControl, "BUTTON", uiText(d.theme.Language, copy.dismissKey), windowsTabstop|themeButtonOwnerDraw, buttonX, d.height-66, dismissWidth, 40)
 		if err != nil {
 			return nil, err
 		}
@@ -449,6 +461,9 @@ func (d *setupErrorDialog) handleInput(msg *message) bool {
 	}
 	if msg.Message == 0x0100 && msg.WParam == 13 {
 		if d.actionButton != 0 && msg.Window == d.actionButton {
+			if d.onAction != nil {
+				d.onAction()
+			}
 			d.choice = setupDialogAction
 			d.Close()
 			return true
@@ -523,6 +538,12 @@ func (d *setupErrorDialog) runModal() error {
 			procPostQuit.Call(msg.WParam)
 			return nil
 		}
+		// A transaction can outlive a destroyed native popup or owner. Its
+		// completion wakes the UI thread independently of a surviving HWND.
+		if msg.Window == 0 && msg.Message == wmUninstallDialogFinished && d.busy && d.transactionDone.Load() {
+			d.Close()
+			continue
+		}
 		if d.handleInput(&msg) {
 			continue
 		}
@@ -566,6 +587,9 @@ func errorDialogProc(hwnd uintptr, msg uint32, wparam, lparam uintptr) uintptr {
 				return 0
 			}
 			if wparam>>16 == 0 && wparam&0xffff == errorActionControl && d.actionButton != 0 {
+				if d.onAction != nil {
+					d.onAction()
+				}
 				d.choice = setupDialogAction
 				d.Close()
 				return 0
@@ -597,6 +621,11 @@ func errorDialogProc(hwnd uintptr, msg uint32, wparam, lparam uintptr) uintptr {
 				d.Close()
 			}
 			return 0
+		case wmUninstallDialogProgress:
+			if d.busy && d.onUpdate != nil {
+				d.onUpdate()
+			}
+			return 0
 		case wmDestroy:
 			// Owner destruction can also destroy an owned popup. End its nested
 			// loop and release only this dialog, without posting an app quit.
@@ -618,8 +647,10 @@ func (d *setupErrorDialog) paint(dc uintptr) {
 	rect := themeRect{Right: t.px(d.width), Bottom: t.px(d.height)}
 	themeFillRect.Call(dc, uintptr(unsafe.Pointer(&rect)), t.surfaceBrush)
 	t.rounded(dc, rect, 12, t.Colors.Surface, t.Colors.Border, 1)
-	focused := KeyboardFocusVisible(d.detail)
-	t.DrawInputBorder(dc, themeRect{t.px(26), t.px(96), t.px(d.width - 26), t.px(96 + d.bodyHeight)}, focused, false)
+	if !d.customBody {
+		focused := KeyboardFocusVisible(d.detail)
+		t.DrawInputBorder(dc, themeRect{t.px(26), t.px(96), t.px(d.width - 26), t.px(96 + d.bodyHeight)}, focused, false)
+	}
 }
 
 func (d *setupErrorDialog) drawButton(item *drawItemInfo) bool {

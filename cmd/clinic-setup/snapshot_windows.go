@@ -62,7 +62,7 @@ func parsePreviewOptions(args []string) (previewOptions, error) {
 	if err := flags.Parse(args); err != nil {
 		return options, err
 	}
-	if flags.NArg() != 0 || (options.State != "initial" && options.State != "running" && options.State != "complete" && options.State != "complete-local" && options.State != "complete-closed" && options.State != "complete-local-closed" && options.State != "error" && options.State != "error-long" && options.State != "error-shortcut" && options.State != "error-shortcut-folder" && options.State != "error-release" && options.State != "error-release-closed") {
+	if flags.NArg() != 0 || (!isUninstallPreviewState(options.State) && options.State != "initial" && options.State != "running" && options.State != "complete" && options.State != "complete-local" && options.State != "complete-closed" && options.State != "complete-local-closed" && options.State != "error" && options.State != "error-long" && options.State != "error-shortcut" && options.State != "error-shortcut-folder" && options.State != "error-release" && options.State != "error-release-closed") {
 		return options, errors.New("use --preview initial|running|complete|complete-local|complete-closed|complete-local-closed|error|error-long|error-shortcut|error-shortcut-folder|error-release|error-release-closed --snapshot ABSOLUTE.png [--dpi 72..240]")
 	}
 	if options.DPI < 72 || options.DPI > 240 {
@@ -145,7 +145,7 @@ func previewWizard(args []string) error {
 	if activeWizard != nil {
 		return errors.New("a native wizard is already active")
 	}
-	w := &wizard{preview: true, lang: options.Language, dark: options.Theme == "dark", controls: map[int]uintptr{}, updates: make(chan update, 1), plan: previewSyntheticPlan(options.State == "complete" || options.State == "complete-closed")}
+	w := &wizard{preview: true, existing: isUninstallPreviewState(options.State), hostCompleted: isUninstallPreviewState(options.State), lang: options.Language, dark: options.Theme == "dark", controls: map[int]uintptr{}, updates: make(chan update, 1), plan: previewSyntheticPlan(options.State == "complete" || options.State == "complete-closed" || isUninstallPreviewState(options.State))}
 	activeWizard = w
 	defer func() { activeWizard = nil }()
 	if err := createWizardWindow(w, options.DPI, -32000, -32000); err != nil {
@@ -167,9 +167,11 @@ func previewWizard(args []string) error {
 	if err != nil {
 		return err
 	}
-	if options.State == "error" || options.State == "error-long" || options.State == "error-shortcut" || options.State == "error-shortcut-folder" || options.State == "error-release" || options.State == "complete" || options.State == "complete-local" {
+	if isUninstallPreviewState(options.State) || options.State == "error" || options.State == "error-long" || options.State == "error-shortcut" || options.State == "error-shortcut-folder" || options.State == "error-release" || options.State == "complete" || options.State == "complete-local" {
 		var dialog *setupErrorDialog
-		if w.complete {
+		if isUninstallPreviewState(options.State) {
+			dialog, err = previewUninstallDialog(w, options.State)
+		} else if w.complete {
 			dialog, err = w.completionDialog(true)
 		} else {
 			detail := w.errorDetail(w.statusRaw)
@@ -289,7 +291,7 @@ func applyPreviewState(w *wizard, state string) {
 	w.busy, w.failed, w.complete = false, false, false
 	w.statusKind, w.statusRaw = "", ""
 	w.displayPrivateResult(setup.Result{})
-	if state == "initial" {
+	if state == "initial" || isUninstallPreviewState(state) {
 		setText(w.controls[controlStatus], w.statusText())
 		w.refresh()
 		return
@@ -331,6 +333,7 @@ func applyPreviewState(w *wizard, state string) {
 		return
 	}
 	w.complete = true
+	w.hostCompleted = true
 	setChecked(w.controls[controlLocal], !w.plan.LAN)
 	setChecked(w.controls[controlLAN], w.plan.LAN)
 	w.displayPrivateResult(setup.Result{
@@ -345,6 +348,7 @@ func applyPreviewState(w *wizard, state string) {
 	setText(w.controls[controlInstall], uiText(w.lang, "close"))
 	enable(w.controls[controlInstall], true)
 	enable(w.controls[controlOpen], true)
+	enable(w.controls[controlUninstall], true)
 	w.refresh()
 }
 

@@ -51,6 +51,7 @@ const (
 	controlTheme         = 117
 	controlStatusScroll  = 118
 	controlInformation   = 119
+	controlUninstall     = 120
 	wmCommand            = 0x0111
 	wmClose              = 0x0010
 	wmDestroy            = 0x0002
@@ -146,6 +147,7 @@ func wizardFieldsFor(lang string) []field {
 		{controlBitLocker, "BUTTON", text("bitlocker"), 0x0003 | 0x0220, 488, 507, 364, 25},
 		{controlStatus, "EDIT", text("readyStatus"), 0x0004 | 0x0040 | 0x0800 | 0x0002, 64, 568, 788, 64},
 		{controlInstall, "BUTTON", text("install"), themeButtonOwnerDraw, 698, 659, 178, 42},
+		{controlUninstall, "BUTTON", text("uninstall"), themeButtonOwnerDraw, 24, 659, 244, 42},
 		{controlOpen, "BUTTON", text("openClinic"), themeButtonOwnerDraw, 508, 659, 178, 42},
 		{controlInformation, "BUTTON", text("completionInformation"), themeButtonOwnerDraw, 280, 659, 216, 42},
 		{controlStatusScroll, "SCROLLBAR", "", 1, 40, 568, 12, 64},
@@ -227,6 +229,7 @@ type wizard struct {
 	hostname       string
 	ips            []string
 	existing       bool
+	hostCompleted  bool
 	busy           bool
 	complete       bool
 	result         setup.Result
@@ -298,6 +301,20 @@ func run(args []string) error {
 	if len(args) > 0 && args[0] == "--preview" {
 		return previewWizard(args)
 	}
+	if isUninstallEntry(args) {
+		return dispatchUninstallEntry(args, uninstallEntryOperations{
+			elevated:  func() bool { return windows.GetCurrentProcessToken().IsElevated() },
+			elevate:   elevateUninstall,
+			locations: setup.NativeLocations,
+			run: func(ctx context.Context, loc setup.Locations, options setup.UninstallOptions, presentation uninstallPresentation) (uninstallOutcome, error) {
+				outcome, err := runUninstall(ctx, loc, options, presentation)
+				if err != nil && !outcome.applied {
+					showUninstallInformation(presentation, uiText(presentation.language, "uninstallFailureHeading"), localizedUninstallFailure(presentation.language, err))
+				}
+				return outcome, err
+			},
+		})
+	}
 	loc, err := setup.NativeLocations()
 	if err != nil {
 		return err
@@ -348,7 +365,9 @@ func run(args []string) error {
 			return err
 		}
 	}
-	return showWizard(&wizard{controls: map[int]uintptr{}, updates: make(chan update, 32), plan: p, locations: loc, hostname: hostname, ips: ips, existing: existing, lang: language, dark: dark})
+	w := &wizard{controls: map[int]uintptr{}, updates: make(chan update, 32), plan: p, locations: loc, hostname: hostname, ips: ips, existing: existing, lang: language, dark: dark}
+	w.refreshHostCompleted(setup.ExistingHostComplete)
+	return showWizard(w)
 }
 
 func showError(hwnd uintptr, text string) {
@@ -650,6 +669,8 @@ func wizardProc(hwnd uintptr, msg uint32, wparam, lparam uintptr) uintptr {
 				switch int(wparam & 0xffff) {
 				case controlInstall:
 					w.start()
+				case controlUninstall:
+					w.startUninstall()
 				case controlLocal, controlLAN, controlBitLocker:
 					w.refresh()
 				case controlBrowseData:
@@ -713,6 +734,7 @@ func (w *wizard) refresh() {
 		return
 	}
 	w.tips.Update(w.theme, w.controls)
+	w.updateUninstallAvailability()
 	w.updateCompletionLayout()
 	centerWizardStatusText(w.controls[controlStatus])
 	SyncStatusScroll(w.controls[controlStatus], w.controls[controlStatusScroll])
@@ -745,7 +767,7 @@ func (w *wizard) updateCompletionLayout() {
 	procShowWindow.Call(w.controls[controlInformation], showInformation)
 	enable(w.controls[controlInformation], w.complete)
 	for _, f := range wizardFieldsFor(w.lang) {
-		if f.ID == controlInstall || f.ID == controlOpen || f.ID == controlInformation {
+		if f.ID == controlInstall || f.ID == controlOpen || f.ID == controlInformation || f.ID == controlUninstall {
 			if !w.statusCardVisible() {
 				f.Y -= wizardHeight - wizardCompleteHeight
 			}
@@ -967,6 +989,7 @@ func (w *wizard) start() {
 		procDestroyWindow.Call(w.window)
 		return
 	}
+	w.refreshHostCompleted(setup.ExistingHostComplete)
 	p := w.plan
 	if !w.existing {
 		var err error
@@ -1011,6 +1034,7 @@ func (w *wizard) applyUpdates() {
 				continue
 			}
 			w.busy = false
+			w.updateUninstallAvailability()
 			w.displayPrivateResult(change.Result)
 			if change.Err != nil {
 				w.failed = true
@@ -1024,6 +1048,7 @@ func (w *wizard) applyUpdates() {
 					w.plan = retained
 					w.existing = true
 				}
+				w.refreshHostCompleted(setup.ExistingHostComplete)
 				if !w.existing {
 					w.setPathEditing(true)
 					for _, id := range []int{controlBrowseData, controlBrowseBackup, controlLocal, controlLAN, controlBitLocker} {
@@ -1036,6 +1061,7 @@ func (w *wizard) applyUpdates() {
 				continue
 			}
 			w.complete = true
+			w.hostCompleted = true
 			fingerprint := ""
 			if b, e := os.ReadFile(change.Result.RootCertificateFile); e == nil {
 				if block, _ := pem.Decode(b); block != nil {
