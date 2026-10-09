@@ -5,6 +5,27 @@ $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $outputPath = [IO.Path]::GetFullPath($OutputDirectory)
 if (-not $outputPath.StartsWith($projectRoot + [IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Installer output must stay inside this checkout' }
 $previousArchitecture=$env:GOARCH
+function Assert-PeArchitecture([string]$Path, [string]$Architecture) {
+    $stream=[IO.File]::OpenRead($Path)
+    $reader=[IO.BinaryReader]::new($stream)
+    try {
+        if ($stream.Length -lt 128 -or $reader.ReadUInt16() -ne 0x5a4d) { throw ('Invalid client DOS header: '+$Path) }
+        $stream.Position=60
+        $header=[long]$reader.ReadUInt32()
+        if ($header -lt 64 -or $header+26 -gt $stream.Length) { throw ('Invalid client PE header offset: '+$Path) }
+        $stream.Position=$header
+        if ($reader.ReadUInt32() -ne 0x00004550) { throw ('Invalid client PE signature: '+$Path) }
+        $machine=$reader.ReadUInt16()
+        $expectedMachine=if ($Architecture -eq '386') {0x014c} else {0x8664}
+        if ($machine -ne $expectedMachine) { throw ('Client architecture mismatch: '+$Path) }
+        $stream.Position=$header+22
+        $characteristics=$reader.ReadUInt16()
+        if (($characteristics -band 0x0002) -eq 0 -or ($characteristics -band 0x2000) -ne 0) { throw ('Client must be a native executable: '+$Path) }
+        $magic=$reader.ReadUInt16()
+        $expectedMagic=if ($Architecture -eq '386') {0x010b} else {0x020b}
+        if ($magic -ne $expectedMagic) { throw ('Client optional-header mismatch: '+$Path) }
+    } finally { $reader.Dispose() }
+}
 Push-Location $projectRoot
 try {
     $env:GOTOOLCHAIN='local'; $env:CGO_ENABLED='0'; $env:GOOS='windows'
@@ -25,6 +46,47 @@ try {
     [void][IO.Directory]::CreateDirectory($payloadDirectory)
     $payloadPath=Join-Path $payloadDirectory 'payload.zip'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
+    # Build both client architectures before any server/host installer. Every
+    # host installer includes the same independent, public-only client payload.
+    $clientDirectory=Join-Path $outputPath 'client-tools'
+    [void][IO.Directory]::CreateDirectory($clientDirectory)
+    $clientPayloadDirectory=Join-Path $projectRoot 'cmd\clinic-setup\.local'
+    [void][IO.Directory]::CreateDirectory($clientPayloadDirectory)
+    $clientPayloadPath=Join-Path $clientPayloadDirectory 'client-payload.zip'
+    $clientHashes=@{version=1}
+    $clientReleases=@()
+    # Client launch requires elevation before any trust/network operation; the
+    # OS elevation preserves arguments. Keep the common Windows/DPI settings.
+    [xml]$clientManifest=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'setup.manifest') -Raw
+    $clientManifest.SelectSingleNode('//*[local-name()="assemblyIdentity"]').SetAttribute('name','MiskTech.PraxisRX.ClientSetup')
+    $clientManifest.SelectSingleNode('//*[local-name()="description"]').InnerText='PraxisRX Pediatrics Client Setup'
+    $clientManifest.SelectSingleNode('//*[local-name()="requestedExecutionLevel"]').SetAttribute('level','requireAdministrator')
+    $clientManifestPath=Join-Path $clientDirectory 'client.manifest'
+    $clientManifest.Save($clientManifestPath)
+    foreach ($clientArchitecture in @('386','amd64')) {
+        $env:GOARCH=$clientArchitecture
+        $clientLabel=if ($clientArchitecture -eq '386') {'x86'} else {'x64'}
+        $clientName='PraxisRX-Client-Setup-windows-'+$clientLabel+'.exe'
+        $clientExecutable=Join-Path $clientDirectory $clientName
+        & go build -trimpath -ldflags '-s -w -H=windowsgui' -o $clientExecutable ./cmd/clinic-client-setup
+        if ($LASTEXITCODE -ne 0) { throw ('Client build failed for '+$clientLabel) }
+        & $resourceTool $clientExecutable $clientManifestPath
+        if ($LASTEXITCODE -ne 0) { throw ('Client UAC/compatibility manifest publication failed for '+$clientLabel) }
+        Assert-PeArchitecture $clientExecutable $clientArchitecture
+        $clientHash=(Get-FileHash -LiteralPath $clientExecutable -Algorithm SHA256).Hash.ToLowerInvariant()
+        $clientHashes[$clientLabel]=@{architecture=$clientArchitecture;sha256=$clientHash}
+        ($clientHash+'  '+$clientName) | Set-Content -LiteralPath ($clientExecutable+'.sha256') -Encoding ascii
+        $clientReleases+=@{architecture=$clientArchitecture;executable=$clientName;sha256=$clientHash;version='1.0.0'}
+    }
+    $clientMetadataPath=Join-Path $clientDirectory 'client-executables.json'
+    [IO.File]::WriteAllText($clientMetadataPath,($clientHashes | ConvertTo-Json -Depth 4),[Text.UTF8Encoding]::new($false))
+    if (Test-Path -LiteralPath $clientPayloadPath) { Remove-Item -LiteralPath $clientPayloadPath }
+    $clientZip=[IO.Compression.ZipFile]::Open($clientPayloadPath,[IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($clientMember in @('client-executables.json','PraxisRX-Client-Setup-windows-x86.exe','PraxisRX-Client-Setup-windows-x64.exe')) {
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($clientZip,(Join-Path $clientDirectory $clientMember),$clientMember,[IO.Compression.CompressionLevel]::Optimal)
+        }
+    } finally { $clientZip.Dispose() }
     $releases=@()
     foreach ($architecture in $Architectures) {
         $env:GOARCH=$architecture
@@ -61,8 +123,8 @@ try {
         if ($LASTEXITCODE -ne 0) { throw ('Installer manifest publication failed for '+$label) }
         $digest=(Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash
         ($digest+'  '+[IO.Path]::GetFileName($setup)) | Set-Content -LiteralPath ($setup+'.sha256') -Encoding ascii
-        $releases+=@{architecture=$architecture;installer=[IO.Path]::GetFileName($setup);sha256=$digest;serverSha256=$release.sha256;version=$version}
+        $releases+=@{architecture=$architecture;installer=[IO.Path]::GetFileName($setup);sha256=$digest;serverSha256=$release.sha256;clientX86Sha256=$clientHashes.x86.sha256;clientX64Sha256=$clientHashes.x64.sha256;version=$version}
         Write-Output ('Built automatic '+$label+' installer: '+$setup)
     }
-    @{product='PraxisRX Pediatrics';builtAt=[DateTime]::UtcNow.ToString('o');releases=$releases} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $outputPath 'installers.json') -Encoding utf8
+    @{product='PraxisRX Pediatrics';builtAt=[DateTime]::UtcNow.ToString('o');releases=$releases;clients=$clientReleases} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $outputPath 'installers.json') -Encoding utf8
 } finally { $env:GOARCH=$previousArchitecture; Pop-Location }

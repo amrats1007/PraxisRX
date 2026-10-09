@@ -22,6 +22,7 @@ type Options struct {
 	Hostname         string
 	LANIPs           []string
 	RequireBitLocker bool
+	Network          *NetworkPlan
 }
 
 // Runtime is the persisted clinic-server runtime contract. There are no
@@ -40,16 +41,17 @@ type Runtime struct {
 }
 
 type Plan struct {
-	AppDir       string   `json:"appDir"`
-	Executable   string   `json:"executable"`
-	ConfigDir    string   `json:"configDir"`
-	ConfigFile   string   `json:"configFile"`
-	JournalFile  string   `json:"journalFile"`
-	RecoveryFile string   `json:"recoveryFile"`
-	Runtime      Runtime  `json:"runtime"`
-	LAN          bool     `json:"lan"`
-	SANs         []string `json:"sans"`
-	Steps        []string `json:"steps"`
+	AppDir       string       `json:"appDir"`
+	Executable   string       `json:"executable"`
+	ConfigDir    string       `json:"configDir"`
+	ConfigFile   string       `json:"configFile"`
+	JournalFile  string       `json:"journalFile"`
+	RecoveryFile string       `json:"recoveryFile"`
+	Runtime      Runtime      `json:"runtime"`
+	LAN          bool         `json:"lan"`
+	SANs         []string     `json:"sans"`
+	Steps        []string     `json:"steps"`
+	Network      *NetworkPlan `json:"network,omitempty"`
 }
 
 func NewPlan(loc Locations, o Options) (Plan, error) {
@@ -74,6 +76,11 @@ func NewPlan(loc Locations, o Options) (Plan, error) {
 	p.Runtime.CertificateFile = filepath.Join(p.Runtime.StateDir, "tls", "server.crt")
 	p.Runtime.PrivateKeyFile = filepath.Join(p.Runtime.StateDir, "tls", "server.key")
 	p.LAN = o.LAN
+	if o.Network != nil {
+		copy := *o.Network
+		copy.DNS = append([]string(nil), o.Network.DNS...)
+		p.Network = &copy
+	}
 	p.SANs = []string{"PraxisRx"}
 	if o.LAN {
 		p.Runtime.Listen = ":8443"
@@ -82,7 +89,11 @@ func NewPlan(loc Locations, o Options) (Plan, error) {
 		}
 		seen := map[string]bool{}
 		ips := []string{}
-		for _, raw := range o.LANIPs {
+		lanIPs := append([]string(nil), o.LANIPs...)
+		if p.Network != nil {
+			lanIPs = append(lanIPs, p.Network.IPv4)
+		}
+		for _, raw := range lanIPs {
 			ip := net.ParseIP(raw)
 			if ip == nil || ip.To4() == nil || !ip.IsGlobalUnicast() || ip.IsLoopback() {
 				continue
@@ -98,6 +109,9 @@ func NewPlan(loc Locations, o Options) (Plan, error) {
 	}
 	p.Steps = []string{"protect installation directories", "verify and copy embedded release", "write runtime configuration", "provision HTTPS", "initialize encrypted recovery and first backup", "install native service", "trust clinic public root on this computer", "configure local PraxisRx name"}
 	if p.LAN {
+		if p.Network != nil {
+			p.Steps = append(p.Steps, "configure and verify selected host IPv4 network")
+		}
 		p.Steps = append(p.Steps, "allow private LAN traffic through Windows Firewall")
 	}
 	p.Steps = append(p.Steps, "start and verify HTTPS health", "create desktop and Start Menu shortcuts")
@@ -112,6 +126,14 @@ func (p Plan) Validate() error {
 // probing service-writable or external storage while those paths are untrusted.
 // Normal installation/resume keeps the original RejectReparse checks above.
 func (p Plan) validateWithPathCheck(check func(string) error) error {
+	if p.Network != nil {
+		if !p.LAN {
+			return errors.New("local-only setup cannot change network adapter settings")
+		}
+		if err := p.Network.Validate(); err != nil {
+			return err
+		}
+	}
 	for _, path := range []string{p.AppDir, p.ConfigDir, p.Runtime.StateDir, p.Runtime.DataDir, p.Runtime.BackupDir, filepath.Dir(p.RecoveryFile)} {
 		if !filepath.IsAbs(path) || filepath.Clean(path) == filepath.VolumeName(path)+string(filepath.Separator) {
 			return errors.New("choose an absolute clinic subfolder, not a drive root")

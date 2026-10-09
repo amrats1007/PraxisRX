@@ -48,20 +48,22 @@ type Result struct {
 	Origin              string `json:"origin"`
 	RecoveryFile        string `json:"recoveryFile"`
 	RootCertificateFile string `json:"rootCertificateFile"`
+	ClientPackageFile   string `json:"clientPackageFile,omitempty"`
 	BootstrapToken      string `json:"-"`
 	RecoveryPassphrase  string `json:"-"`
 	Existing            bool   `json:"existing"`
 }
 type journal struct {
-	Version            int    `json:"version"`
-	Plan               Plan   `json:"plan"`
-	ReleaseSHA256      string `json:"releaseSHA256"`
-	Copied             bool   `json:"copied"`
-	TLS                bool   `json:"tls"`
-	Initialized        bool   `json:"initialized"`
-	Installed          bool   `json:"installed"`
-	Complete           bool   `json:"complete"`
-	LocalPraxisRxAlias int    `json:"localPraxisRxAlias,omitempty"`
+	Version            int               `json:"version"`
+	Plan               Plan              `json:"plan"`
+	ReleaseSHA256      string            `json:"releaseSHA256"`
+	Copied             bool              `json:"copied"`
+	TLS                bool              `json:"tls"`
+	Initialized        bool              `json:"initialized"`
+	Installed          bool              `json:"installed"`
+	Complete           bool              `json:"complete"`
+	LocalPraxisRxAlias int               `json:"localPraxisRxAlias,omitempty"`
+	Network            *hostNetworkState `json:"networkState,omitempty"`
 }
 
 func ExistingPlan(loc Locations) (Plan, bool, error) {
@@ -199,6 +201,9 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 			return result, err
 		}
 	}
+	if err = prepareHostNetwork(ctx, p, &j, fx, saveState); err != nil {
+		return result, err
+	}
 	if secret, generated, err = selectSetupRecoveryPhrase(ctx, p, j, secret, fx); err != nil {
 		return result, err
 	}
@@ -247,11 +252,14 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 		}
 	}
 	createdService, createdRoot, createdFirewall, createdAlias := false, false, false, false
+	changedNetwork := false
 	var createdShortcuts []string
 	defer func() {
 		if err == nil {
 			return
 		}
+		// A failed completion publication must not mark rollback as complete.
+		j.Complete = false
 		cleanup := context.WithoutCancel(ctx)
 		var rollback []error
 		for _, path := range createdShortcuts {
@@ -281,6 +289,11 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 		}
 		if createdRoot {
 			if e := fx.RemoveRoot(cleanup, p); e != nil {
+				rollback = append(rollback, e)
+			}
+		}
+		if changedNetwork {
+			if e := restoreHostNetwork(cleanup, p, &j, fx, saveState); e != nil {
 				rollback = append(rollback, e)
 			}
 		}
@@ -384,6 +397,13 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 		}
 	}
 	if p.LAN {
+		if p.Network != nil {
+			notify("تثبيت عنوان الشبكة المختارة والتحقق منه")
+			changedNetwork, err = applyHostNetwork(ctx, p, &j, fx, saveState)
+			if err != nil {
+				return result, err
+			}
+		}
 		notify("السماح لأجهزة الشبكة المحلية الخاصة بالاتصال")
 		if createdFirewall, err = fx.AddFirewall(ctx, p); err != nil {
 			return result, err
@@ -405,6 +425,15 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 	if createdShortcuts, err = fx.Shortcuts(ctx, p); err != nil {
 		return result, err
 	}
+	clientPackage := ""
+	if p.LAN {
+		if publisher, ok := fx.(ClientPackageEffects); ok {
+			notify("تجهيز حزمة أجهزة العيادة الأخرى")
+			if clientPackage, err = publisher.PublishClientPackage(ctx, p); err != nil {
+				return result, err
+			}
+		}
+	}
 	// Final custody checks must fail inside the transaction, before completion,
 	// so rollback observes the error and removes only this attempt's effects.
 	if generated != "" {
@@ -419,7 +448,7 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 	if err = saveState(); err != nil {
 		return result, err
 	}
-	result = Result{Origin: p.Runtime.LANOrigin, RecoveryFile: p.RecoveryFile, RootCertificateFile: filepath.Join(p.Runtime.StateDir, "tls", "root-ca.crt"), BootstrapToken: strings.TrimSpace(string(token)), RecoveryPassphrase: generated, Existing: !fresh}
+	result = Result{Origin: p.Runtime.LANOrigin, RecoveryFile: p.RecoveryFile, RootCertificateFile: filepath.Join(p.Runtime.StateDir, "tls", "root-ca.crt"), ClientPackageFile: clientPackage, BootstrapToken: strings.TrimSpace(string(token)), RecoveryPassphrase: generated, Existing: !fresh}
 	notify("اكتمل التثبيت. احتفظ بحزمة الاسترداد والعبارة السرية في مكانين منفصلين")
 	return result, nil
 }
@@ -470,6 +499,12 @@ func readJournal(path string) (journal, error) {
 	}
 	if len(b) > 1<<20 || json.Unmarshal(b, &j) != nil || j.Version != 1 || len(j.ReleaseSHA256) != 64 {
 		return j, errors.New("invalid installer journal")
+	}
+	if err := validateHostNetworkState(j.Plan, j.Network); err != nil {
+		return j, err
+	}
+	if j.Complete && j.Plan.Network != nil && (j.Network == nil || j.Network.Phase != "applied") {
+		return j, errors.New("completed host network has no applied original-state receipt")
 	}
 	return j, nil
 }

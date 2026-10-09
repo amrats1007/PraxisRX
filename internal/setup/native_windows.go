@@ -30,7 +30,11 @@ import (
 	"unsafe"
 )
 
-type NativeEffects struct{}
+type NativeEffects struct {
+	ClientPackageBuilder func(context.Context, Plan, []byte) ([]byte, error)
+}
+
+func (NativeEffects) SetupNetworkController() NetworkController { return NativeNetworkController{} }
 
 func verifyJournalAuthority(path string) error { return platform.VerifySetupJournalAuthority(path) }
 func (NativeEffects) CheckJournalOwnership(_ context.Context, p Plan) error {
@@ -43,6 +47,10 @@ func (NativeEffects) CheckPublicationPath(_ context.Context, p Plan, path string
 // InstallNative holds a Windows mutex for the complete transaction. The worker
 // stays on its thread because Windows mutex ownership belongs to a thread.
 func InstallNative(ctx context.Context, p Plan, payload []byte, secret string, progress func(string)) (Result, error) {
+	return InstallNativeWithClientPackage(ctx, p, payload, secret, progress, nil)
+}
+
+func InstallNativeWithClientPackage(ctx context.Context, p Plan, payload []byte, secret string, progress func(string), build func(context.Context, Plan, []byte) ([]byte, error)) (Result, error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	name, _ := windows.UTF16PtrFromString(`Global\PraxisRXSetup`)
@@ -59,7 +67,7 @@ func InstallNative(ctx context.Context, p Plan, payload []byte, secret string, p
 		return Result{}, errors.New("another PraxisRX setup is already running")
 	}
 	defer windows.ReleaseMutex(mutex)
-	return Install(ctx, p, payload, secret, NativeEffects{}, progress)
+	return Install(ctx, p, payload, secret, NativeEffects{ClientPackageBuilder: build}, progress)
 }
 
 func NativeLocations() (Locations, error) {
@@ -293,7 +301,45 @@ func (NativeEffects) RemoveRoot(_ context.Context, p Plan) error {
 const firewallRuleName = "PraxisRX Clinic LAN"
 
 func firewallAddArgs(p Plan) []string {
-	return []string{"advfirewall", "firewall", "add", "rule", "name=" + firewallRuleName, "dir=in", "action=allow", "enable=yes", "protocol=TCP", "localport=8443", "remoteip=LocalSubnet", "profile=private,domain", "program=" + p.Executable}
+	remote := "LocalSubnet"
+	args := []string{"advfirewall", "firewall", "add", "rule", "name=" + firewallRuleName, "dir=in", "action=allow", "enable=yes", "protocol=TCP", "localport=8443"}
+	if p.Network != nil {
+		remote = hostFirewallSubnet(*p.Network)
+		args = append(args, "localip="+p.Network.IPv4)
+	}
+	return append(args, "remoteip="+remote, "profile=private,domain", "program="+p.Executable)
+}
+
+func hostFirewallSubnet(p NetworkPlan) string {
+	ip := net.ParseIP(p.IPv4).To4()
+	if ip == nil {
+		return "invalid"
+	}
+	mask := net.CIDRMask(p.PrefixLength, 32)
+	return ip.Mask(mask).String() + "/" + fmt.Sprint(p.PrefixLength)
+}
+
+func firewallAddressEqual(got, want string) bool {
+	if strings.EqualFold(got, want) {
+		return true
+	}
+	ip, network, err := net.ParseCIDR(want)
+	if err != nil {
+		return false
+	}
+	parts := strings.Split(got, "/")
+	if len(parts) != 2 {
+		return false
+	}
+	other := net.ParseIP(parts[0])
+	maskIP := net.ParseIP(parts[1])
+	if other == nil || maskIP == nil || other.To4() == nil || maskIP.To4() == nil {
+		return false
+	}
+	mask := net.IPMask(maskIP.To4())
+	ones, bits := mask.Size()
+	wanted, _ := network.Mask.Size()
+	return bits == 32 && ones == wanted && other.Mask(mask).Equal(ip.Mask(network.Mask))
 }
 func netsh(ctx context.Context, args []string) error {
 	system, err := windows.GetSystemDirectory()
@@ -337,6 +383,7 @@ type firewallDescriptor struct {
 	Program       string   `json:"program"`
 	Protocol      string   `json:"protocol"`
 	LocalPort     []string `json:"localPort"`
+	LocalAddress  []string `json:"localAddress,omitempty"`
 	RemoteAddress []string `json:"remoteAddress"`
 }
 
@@ -353,9 +400,13 @@ func validateFirewallRules(rules []firewallDescriptor, p Plan) error {
 		return errors.New("the clinic firewall rule is missing or has conflicting duplicates")
 	}
 	rule := rules[0]
+	addressOK := len(rule.RemoteAddress) == 1 && strings.EqualFold(rule.RemoteAddress[0], "LocalSubnet") && (len(rule.LocalAddress) == 0 || (len(rule.LocalAddress) == 1 && strings.EqualFold(rule.LocalAddress[0], "Any")))
+	if p.Network != nil {
+		addressOK = len(rule.LocalAddress) == 1 && rule.LocalAddress[0] == p.Network.IPv4 && len(rule.RemoteAddress) == 1 && firewallAddressEqual(rule.RemoteAddress[0], hostFirewallSubnet(*p.Network))
+	}
 	profiles := strings.Split(strings.ReplaceAll(rule.Profile, " ", ""), ",")
 	sort.Strings(profiles)
-	if rule.Name != firewallRuleName || !strings.EqualFold(rule.Enabled, "True") || rule.Action != "Allow" || rule.Direction != "Inbound" || strings.Join(profiles, ",") != "Domain,Private" || !strings.EqualFold(filepath.Clean(rule.Program), filepath.Clean(p.Executable)) || (rule.Protocol != "TCP" && rule.Protocol != "6") || len(rule.LocalPort) != 1 || rule.LocalPort[0] != "8443" || len(rule.RemoteAddress) != 1 || !strings.EqualFold(rule.RemoteAddress[0], "LocalSubnet") {
+	if rule.Name != firewallRuleName || !strings.EqualFold(rule.Enabled, "True") || rule.Action != "Allow" || rule.Direction != "Inbound" || strings.Join(profiles, ",") != "Domain,Private" || !strings.EqualFold(filepath.Clean(rule.Program), filepath.Clean(p.Executable)) || (rule.Protocol != "TCP" && rule.Protocol != "6") || len(rule.LocalPort) != 1 || rule.LocalPort[0] != "8443" || !addressOK {
 		return errors.New("an existing clinic firewall rule has unrelated or unsafe settings; it was retained without alteration")
 	}
 	return nil
@@ -364,7 +415,7 @@ func validateFirewallRules(rules []firewallDescriptor, p Plan) error {
 func queryFirewallRules(ctx context.Context) ([]firewallDescriptor, error) {
 	// The command is constant: no user-controlled path or value is interpolated
 	// into PowerShell. Compare the returned application path in Go instead.
-	const script = `$ErrorActionPreference='Stop';[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);$found=@(Get-NetFirewallRule -PolicyStore ActiveStore -ErrorAction Stop | Where-Object {$_.DisplayName -eq 'PraxisRX Clinic LAN'});$result=@(foreach($r in $found){$p=$r|Get-NetFirewallPortFilter -ErrorAction Stop;$a=$r|Get-NetFirewallApplicationFilter -ErrorAction Stop;$d=$r|Get-NetFirewallAddressFilter -ErrorAction Stop;@{name=[string]$r.DisplayName;enabled=[string]$r.Enabled;action=[string]$r.Action;direction=[string]$r.Direction;profile=[string]$r.Profile;program=[string]$a.Program;protocol=[string]$p.Protocol;localPort=@($p.LocalPort);remoteAddress=@($d.RemoteAddress)}});ConvertTo-Json -InputObject $result -Depth 4 -Compress`
+	const script = `$ErrorActionPreference='Stop';[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);$found=@(Get-NetFirewallRule -PolicyStore ActiveStore -ErrorAction Stop | Where-Object {$_.DisplayName -eq 'PraxisRX Clinic LAN'});$result=@(foreach($r in $found){$p=$r|Get-NetFirewallPortFilter -ErrorAction Stop;$a=$r|Get-NetFirewallApplicationFilter -ErrorAction Stop;$d=$r|Get-NetFirewallAddressFilter -ErrorAction Stop;@{name=[string]$r.DisplayName;enabled=[string]$r.Enabled;action=[string]$r.Action;direction=[string]$r.Direction;profile=[string]$r.Profile;program=[string]$a.Program;protocol=[string]$p.Protocol;localPort=@($p.LocalPort);localAddress=@($d.LocalAddress);remoteAddress=@($d.RemoteAddress)}});ConvertTo-Json -InputObject $result -Depth 4 -Compress`
 	system, err := windows.GetSystemDirectory()
 	if err != nil {
 		return nil, err

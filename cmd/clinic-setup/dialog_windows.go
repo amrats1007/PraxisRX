@@ -54,6 +54,8 @@ type setupErrorDialog struct {
 	busy                                                bool
 	transactionActive, transactionDone                  atomic.Bool
 	onAction                                            func()
+	canAction                                           func() bool
+	onCommand                                           func(uintptr) bool
 	onUpdate                                            func()
 	customBody                                          bool
 }
@@ -461,11 +463,7 @@ func (d *setupErrorDialog) handleInput(msg *message) bool {
 	}
 	if msg.Message == 0x0100 && msg.WParam == 13 {
 		if d.actionButton != 0 && msg.Window == d.actionButton {
-			if d.onAction != nil {
-				d.onAction()
-			}
-			d.choice = setupDialogAction
-			d.Close()
+			d.applyValidatedAction()
 			return true
 		}
 		if d.languageButton != 0 && msg.Window == d.languageButton {
@@ -484,6 +482,18 @@ func (d *setupErrorDialog) handleInput(msg *message) bool {
 	}
 	handled, _, _ := procIsDialogMessage.Call(d.window, uintptr(unsafe.Pointer(msg)))
 	return handled != 0
+}
+
+func (d *setupErrorDialog) applyValidatedAction() bool {
+	if d.canAction != nil && !d.canAction() {
+		return false
+	}
+	if d.onAction != nil {
+		d.onAction()
+	}
+	d.choice = setupDialogAction
+	d.Close()
+	return true
 }
 
 func (d *setupErrorDialog) technicalDialog(preview bool) (*setupErrorDialog, error) {
@@ -586,12 +596,11 @@ func errorDialogProc(hwnd uintptr, msg uint32, wparam, lparam uintptr) uintptr {
 			if d.busy {
 				return 0
 			}
+			if d.onCommand != nil && d.onCommand(wparam) {
+				return 0
+			}
 			if wparam>>16 == 0 && wparam&0xffff == errorActionControl && d.actionButton != 0 {
-				if d.onAction != nil {
-					d.onAction()
-				}
-				d.choice = setupDialogAction
-				d.Close()
+				d.applyValidatedAction()
 				return 0
 			}
 			if wparam>>16 == 0 && wparam&0xffff == errorLanguageControl && d.languageButton != 0 {

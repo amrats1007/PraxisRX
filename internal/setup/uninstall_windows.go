@@ -422,6 +422,9 @@ func authenticateUninstall(ctx context.Context, loc Locations, files uninstallRe
 	if decodeRepairJSON(b, &j, true) != nil || j.Version != 1 || !j.Complete || !j.Copied || !j.TLS || !j.Initialized || !j.Installed {
 		return Plan{}, nil, "", errors.New("uninstall requires a complete authenticated installation")
 	}
+	if err = validateHostNetworkState(j.Plan, j.Network); err != nil {
+		return Plan{}, nil, "", err
+	}
 	if err = validatePermissionRepairPlanLocations(loc, j.Plan); err != nil {
 		return Plan{}, nil, "", err
 	}

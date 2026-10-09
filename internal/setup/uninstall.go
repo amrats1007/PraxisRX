@@ -179,7 +179,7 @@ func (p *UninstallProposal) Apply(ctx context.Context, progress func(string)) (r
 	var restore []func(context.Context) error
 	irreversible := false
 	for name := range p.manifest.Intent {
-		if strings.HasPrefix(name, "service:") || strings.HasPrefix(name, "file:") || strings.HasPrefix(name, "certificate:") || strings.HasPrefix(name, "shortcut:") || strings.HasPrefix(name, "hosts:") || strings.HasPrefix(name, "firewall:") {
+		if strings.HasPrefix(name, "service:") || strings.HasPrefix(name, "file:") || strings.HasPrefix(name, "certificate:") || strings.HasPrefix(name, "shortcut:") || strings.HasPrefix(name, "hosts:") || strings.HasPrefix(name, "firewall:") || strings.HasPrefix(name, "network:") {
 			irreversible = true
 		}
 	}

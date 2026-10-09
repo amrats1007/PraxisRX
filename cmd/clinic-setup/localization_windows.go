@@ -18,6 +18,18 @@ type installerText struct {
 // Keep the visible UI in one catalog so changing language updates controls,
 // painted labels, installation progress and dialogs together.
 var installerTexts = map[string]installerText{
+	"networkTitle":                    {"إعداد شبكة مضيف العيادة", "Clinic host network"},
+	"networkHeading":                  {"عنوان ثابت لشبكة العيادة", "Stable clinic network address"},
+	"networkDetails":                  {"راجع الكارت والعنوان قبل تطبيق الإعدادات أثناء التثبيت.", "Review the adapter and address before setup applies the settings."},
+	"networkApply":                    {"اعتماد الإعدادات", "Use settings"},
+	"networkCancel":                   {"إلغاء", "Cancel"},
+	"networkAdapter":                  {"كارت شبكة العيادة", "Clinic network adapter"},
+	"networkIP":                       {"عنوان IPv4 للمضيف", "Host IPv4 address"},
+	"networkMask":                     {"قناع الشبكة أو طول البادئة", "Subnet mask or prefix length"},
+	"networkGateway":                  {"Gateway — اختياري لشبكة السويتش", "Gateway — optional on an isolated switch"},
+	"networkDNS":                      {"DNS — اختياري، افصل العناوين بفاصلة", "DNS — optional, separate addresses by commas"},
+	"networkPrivate":                  {"أثق بشبكة العيادة المختارة: تحويلها إلى Private", "I trust the selected clinic network: make it Private"},
+	"networkHint":                     {"لكل جهاز عنوان مختلف. شبكة السويتش المعزولة لا تحتاج Gateway أو DNS. احتفظ بعنوان المضيف خارج نطاق توزيع DHCP إن وُجد.", "Each device needs a different address. An isolated switch needs no gateway or DNS. Exclude the host address from DHCP distribution if a DHCP server exists."},
 	"uninstallHostRequired":           {"لم يُعثر على تثبيت استضافة موثوق للعيادة على هذا الجهاز. هذا الأمر مخصص لجهاز استضافة العيادة، سواء كان التشغيل محليًا أو عبر شبكة العيادة. لا تتوفر إزالة من أجهزة استخدام المتصفح فقط.", "No authenticated clinic host installation was found on this computer. Uninstall is available on the clinic host, for local-only or LAN operation. Browser-only devices are outside this removal scope."},
 	"uninstallReceiptRole":            {"سجل محاولة إزالة سابق: لم يُتحقق إلا من مجلد المحاولة الخاص الفارغ.", "Previous removal receipt: only the empty private retry folder is verified."},
 	"uninstallReceiptNotice":          {"سيُحذف المجلد الفارغ المعروض فقط. لا يمكن التحقق من اكتمال إزالة التثبيت الأصلي أو سجلاته؛ تُعرض تلك الحالة كعنصر متبقٍ يتطلب مراجعة محلية.", "Only the displayed empty folder will be deleted. The original installation removal cannot be verified; that state remains a local review task."},
@@ -568,7 +580,11 @@ func localizedCompletionText(lang string, result setup.Result, lan bool, fingerp
 			text += "\r\nCopy the separate setup token and paste it into the clinic setup screen."
 		}
 		if lan {
-			text += "\r\nOn each other clinic device, map PraxisRx to this computer’s address using DNS or the hosts file, then trust the public certificate. The administrator completes these steps manually on each device."
+			if result.ClientPackageFile != "" {
+				text += "\r\nClinic device setup package: " + result.ClientPackageFile + "\r\nCopy this ZIP to each clinic device, extract it and run its matching 32-bit or 64-bit setup tool."
+			} else {
+				text += "\r\nOn each other clinic device, map PraxisRx to this computer’s address using DNS or the hosts file, then trust the public certificate. The administrator completes these steps manually on each device."
+			}
 		}
 	} else {
 		text = fmt.Sprintf("اكتمل التثبيت. افتح العيادة وأدخل بياناتها الفعلية.\r\nالعنوان: %s\r\nحزمة الاسترداد: %s", result.Origin, result.RecoveryFile)
@@ -581,7 +597,11 @@ func localizedCompletionText(lang string, result setup.Result, lan bool, fingerp
 			text += "\r\nانسخ رمز الإعداد المستقل والصقه في شاشة إعداد العيادة."
 		}
 		if lan {
-			text += "\r\nعلى أجهزة الشبكة الأخرى، اربط الاسم PraxisRx بعنوان هذا الجهاز عبر DNS أو ملف hosts، ثم وثّق الشهادة العامة. ينجز المسؤول ذلك يدويًا على كل جهاز."
+			if result.ClientPackageFile != "" {
+				text += "\r\nحزمة تجهيز أجهزة العيادة: " + result.ClientPackageFile + "\r\nانسخ ملف ZIP إلى أجهزة العيادة، ثم فك ضغطه وافتح أداة التجهيز المناسبة لنظام 32 أو 64 بت."
+			} else {
+				text += "\r\nعلى أجهزة الشبكة الأخرى، اربط الاسم PraxisRx بعنوان هذا الجهاز عبر DNS أو ملف hosts، ثم وثّق الشهادة العامة. ينجز المسؤول ذلك يدويًا على كل جهاز."
+			}
 		}
 	}
 	return localizedPublicStatus(lang, text, result)

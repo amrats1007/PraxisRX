@@ -34,9 +34,9 @@ func uninstallOwnedObject(p Plan, e platform.UninstallEntry) bool {
 	}
 	if r, ok := rel(p.AppDir); ok {
 		if e.Directory {
-			return r == "."
+			return r == "." || r == "clientsetup"
 		}
-		return r == "clinic-server.exe" || r == "release.json" || r == "third-party-notices.txt" || match(`clinic-server\.exe\.rollback-[A-Za-z0-9._-]+|\.setup-[0-9]+\.pending`, r)
+		return r == "clinic-server.exe" || r == "release.json" || r == "third-party-notices.txt" || r == "clientsetup/praxisrx-client-package.zip" || match(`clinic-server\.exe\.rollback-[A-Za-z0-9._-]+|\.setup-[0-9]+\.pending|clientsetup/\.setup-[0-9]+\.pending`, r)
 	}
 	if r, ok := rel(p.Runtime.DataDir); ok {
 		if e.Directory {

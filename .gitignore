@@ -3,6 +3,7 @@ web/dist/
 bin/
 dist/
 .local/
+.cache/
 *.exe
 *.test
 *.tsbuildinfo

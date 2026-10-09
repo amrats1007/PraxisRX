@@ -228,6 +228,7 @@ type wizard struct {
 	locations      setup.Locations
 	hostname       string
 	ips            []string
+	network        *setup.NetworkPlan
 	existing       bool
 	hostCompleted  bool
 	busy           bool
@@ -671,7 +672,21 @@ func wizardProc(hwnd uintptr, msg uint32, wparam, lparam uintptr) uintptr {
 					w.start()
 				case controlUninstall:
 					w.startUninstall()
-				case controlLocal, controlLAN, controlBitLocker:
+				case controlLAN:
+					if !w.existing {
+						next, accepted, err := selectHostNetwork(w, w.network)
+						if err != nil {
+							showError(w.window, err.Error())
+						}
+						if accepted {
+							w.network = next
+						} else {
+							setChecked(w.controls[controlLAN], false)
+							setChecked(w.controls[controlLocal], true)
+						}
+					}
+					w.refresh()
+				case controlLocal, controlBitLocker:
 					w.refresh()
 				case controlBrowseData:
 					w.browse(controlData)
@@ -993,7 +1008,23 @@ func (w *wizard) start() {
 	p := w.plan
 	if !w.existing {
 		var err error
-		p, err = setup.NewPlan(w.locations, setup.Options{DataDir: windowText(w.controls[controlData]), BackupDir: windowText(w.controls[controlBackup]), LAN: checked(w.controls[controlLAN]), Hostname: w.hostname, LANIPs: w.ips, RequireBitLocker: checked(w.controls[controlBitLocker])})
+		network := w.network
+		if checked(w.controls[controlLAN]) && network == nil {
+			next, accepted, e := selectHostNetwork(w, nil)
+			if e != nil {
+				showError(w.window, e.Error())
+				return
+			}
+			if !accepted {
+				return
+			}
+			network = next
+			w.network = next
+		}
+		if !checked(w.controls[controlLAN]) {
+			network = nil
+		}
+		p, err = setup.NewPlan(w.locations, setup.Options{DataDir: windowText(w.controls[controlData]), BackupDir: windowText(w.controls[controlBackup]), LAN: checked(w.controls[controlLAN]), Hostname: w.hostname, LANIPs: w.ips, RequireBitLocker: checked(w.controls[controlBitLocker]), Network: network})
 		if err != nil {
 			showError(w.window, err.Error())
 			return
@@ -1019,7 +1050,7 @@ func (w *wizard) start() {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 		defer cancel()
-		result, err := setup.InstallNative(ctx, p, releasePayload, "", func(text string) { w.updates <- update{Text: text}; procPostMessage.Call(w.window, wmUpdate, 0, 0) })
+		result, err := setup.InstallNativeWithClientPackage(ctx, p, releasePayload, "", func(text string) { w.updates <- update{Text: text}; procPostMessage.Call(w.window, wmUpdate, 0, 0) }, buildHostClientPackage)
 		w.updates <- update{Result: result, Err: err, Finished: true}
 		procPostMessage.Call(w.window, wmUpdate, 0, 0)
 	}()

@@ -95,6 +95,9 @@ func inspectNativeUninstallArtifacts(ctx context.Context, p Plan, saved []uninst
 			if e = a.captureFirewall(ctx, p, nil); e != nil {
 				return nil, e
 			}
+			if e = a.captureNetwork(ctx, p, nil); e != nil {
+				return nil, e
+			}
 		}
 	}
 	a.retained = append(a.retained, "external/cloud backup archives and browser profiles")
@@ -128,6 +131,8 @@ func (a *nativeUninstallArtifacts) restoreArtifact(ctx context.Context, p Plan, 
 			return errors.New("uninstall receipt firewall scope differs")
 		}
 		return a.captureFirewall(ctx, p, &artifactRetry{e: e, m: m})
+	case "network":
+		return a.captureNetwork(ctx, p, &artifactRetry{e: e, m: m})
 	default:
 		return errors.New("uninstall receipt contains an unsupported artifact")
 	}
@@ -425,7 +430,7 @@ type uninstallFirewallDescriptor struct {
 }
 
 func queryUninstallFirewall(ctx context.Context) ([]uninstallFirewallDescriptor, error) {
-	const script = `$ErrorActionPreference='Stop';[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);$found=@(Get-NetFirewallRule -PolicyStore PersistentStore -ErrorAction Stop | Where-Object {$_.DisplayName -eq 'PraxisRX Clinic LAN'});$result=@(foreach($r in $found){$p=$r|Get-NetFirewallPortFilter -ErrorAction Stop;$a=$r|Get-NetFirewallApplicationFilter -ErrorAction Stop;$d=$r|Get-NetFirewallAddressFilter -ErrorAction Stop;@{id=[string]$r.Name;rule=@{name=[string]$r.DisplayName;enabled=[string]$r.Enabled;action=[string]$r.Action;direction=[string]$r.Direction;profile=[string]$r.Profile;program=[string]$a.Program;protocol=[string]$p.Protocol;localPort=@($p.LocalPort);remoteAddress=@($d.RemoteAddress)}}});ConvertTo-Json -InputObject $result -Depth 5 -Compress`
+	const script = `$ErrorActionPreference='Stop';[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);$found=@(Get-NetFirewallRule -PolicyStore PersistentStore -ErrorAction Stop | Where-Object {$_.DisplayName -eq 'PraxisRX Clinic LAN'});$result=@(foreach($r in $found){$p=$r|Get-NetFirewallPortFilter -ErrorAction Stop;$a=$r|Get-NetFirewallApplicationFilter -ErrorAction Stop;$d=$r|Get-NetFirewallAddressFilter -ErrorAction Stop;@{id=[string]$r.Name;rule=@{name=[string]$r.DisplayName;enabled=[string]$r.Enabled;action=[string]$r.Action;direction=[string]$r.Direction;profile=[string]$r.Profile;program=[string]$a.Program;protocol=[string]$p.Protocol;localPort=@($p.LocalPort);localAddress=@($d.LocalAddress);remoteAddress=@($d.RemoteAddress)}}});ConvertTo-Json -InputObject $result -Depth 5 -Compress`
 	b, e := runUninstallPowerShell(ctx, script, nil)
 	if e != nil {
 		return nil, e
@@ -476,8 +481,19 @@ func (a *nativeUninstallArtifacts) captureFirewall(ctx context.Context, p Plan, 
 	}
 	b, _ := json.Marshal(rules[0])
 	encoded := base64.StdEncoding.EncodeToString(b)
-	if retry != nil && (retry.e.Name != name || retry.e.Evidence != encoded || retry.m.Done[name]) {
-		return errors.New("uninstall firewall evidence changed or was reintroduced")
+	if retry != nil {
+		saved, err := base64.StdEncoding.DecodeString(retry.e.Evidence)
+		var original uninstallFirewallDescriptor
+		if err != nil || decodeRepairJSON(saved, &original, true) != nil {
+			return errors.New("uninstall saved firewall evidence is invalid")
+		}
+		if len(original.Rule.LocalAddress) == 0 && p.Network == nil {
+			original.Rule.LocalAddress = []string{"Any"}
+		}
+		if retry.e.Name != name || !reflect.DeepEqual(original, rules[0]) || retry.m.Done[name] {
+			return errors.New("uninstall firewall evidence changed or was reintroduced")
+		}
+		encoded = retry.e.Evidence
 	}
 	evidence := uninstallArtifactEvidence{Name: name, Kind: "firewall", Path: rules[0].ID, Evidence: encoded}
 	a.evidence = append(a.evidence, evidence)
