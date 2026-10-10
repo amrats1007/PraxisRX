@@ -36,11 +36,11 @@ func tlsFixture(t *testing.T, name string) (clientkit.Manifest, []byte, tls.Cert
 		t.Fatal(e)
 	}
 	sum := sha256.Sum256(der)
-	m := clientkit.Manifest{Version: 1, Origin: "https://PraxisRx:8443", HostIPv4: "192.168.8.2", PrefixLength: 24, RootSHA256: hex.EncodeToString(sum[:])}
+	m := clientkit.Manifest{Version: 1, Origin: "https://PraxisRX:8443", HostIPv4: "192.168.8.2", PrefixLength: 24, RootSHA256: hex.EncodeToString(sum[:])}
 	return m, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), tls.Certificate{Certificate: [][]byte{leafDER}, PrivateKey: leafKey}
 }
 func TestTLSProbeUsesKitIPOriginHostnameAndOnlySuppliedCA(t *testing.T) {
-	for _, name := range []string{"PraxisRx", "wrong.example"} {
+	for _, name := range []string{"PraxisRX", "wrong.example"} {
 		t.Run(name, func(t *testing.T) {
 			m, root, cert := tlsFixture(t, name)
 			dial := func(ctx context.Context, network, address string) (net.Conn, error) {
@@ -58,7 +58,7 @@ func TestTLSProbeUsesKitIPOriginHostnameAndOnlySuppliedCA(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 			defer cancel()
 			e := probeTLS(ctx, m, root, dial)
-			if (name == "PraxisRx") != (e == nil) {
+			if (name == "PraxisRX") != (e == nil) {
 				t.Fatalf("name %s error %v", name, e)
 			}
 		})

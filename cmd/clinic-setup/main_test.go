@@ -24,7 +24,7 @@ func TestPlanCommandDoesNotNeedPayloadOrRunHostEffects(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &p); err != nil {
 		t.Fatal(err)
 	}
-	if !p.LAN || p.Runtime.RequireBitLocker || p.Runtime.LANOrigin != "https://PraxisRx:8443" {
+	if !p.LAN || p.Runtime.RequireBitLocker || p.Runtime.LANOrigin != "https://PraxisRX:8443" {
 		t.Fatalf("unexpected dry-run: %+v", p)
 	}
 }

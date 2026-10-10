@@ -11,15 +11,28 @@ import (
 )
 
 const maxHostsBytes = 1 << 20
-const ownedLANAlias = "127.0.0.1\tPraxisRx\t# PraxisRX managed LAN alias v1"
+const ownedLANAlias = "127.0.0.1\tPraxisRX\t# PraxisRX managed LAN alias v1"
 const ownedLANAliasAddedSeparator = ownedLANAlias + " (preceding newline added)"
+
+func ownedLANAliasLine(text string) (owned, addedSeparator bool) {
+	if host, ok := strings.CutPrefix(text, "127.0.0.1\t"); ok {
+		if host, ok = strings.CutSuffix(host, "\t# PraxisRX managed LAN alias v1"); ok {
+			return len(host) == len("PraxisRX") && strings.EqualFold(host, "PraxisRX"), false
+		}
+		host, _ = strings.CutPrefix(text, "127.0.0.1\t")
+		if host, ok = strings.CutSuffix(host, "\t# PraxisRX managed LAN alias v1 (preceding newline added)"); ok {
+			return len(host) == len("PraxisRX") && strings.EqualFold(host, "PraxisRX"), true
+		}
+	}
+	return false, false
+}
 
 func lanAliasApplies(p Plan) bool {
 	u, err := url.Parse(p.Runtime.LANOrigin)
 	// The managed entry points this computer to loopback in either mode.
 	// Keep its original ownership marker so existing entries remain idempotent
 	// and legacy localhost or other hostnames retain their current resolution.
-	return err == nil && u.Scheme == "https" && strings.EqualFold(u.Hostname(), "PraxisRx")
+	return err == nil && u.Scheme == "https" && strings.EqualFold(u.Hostname(), "PraxisRX")
 }
 
 type hostsLine struct {
@@ -68,10 +81,10 @@ func ownedAliasLines(raw []byte) ([]hostsLine, bool, error) {
 			continue
 		}
 		for _, name := range fields[1:] {
-			if !strings.EqualFold(name, "PraxisRx") {
+			if !strings.EqualFold(name, "PraxisRX") {
 				continue
 			}
-			if line.text == ownedLANAlias || line.text == ownedLANAliasAddedSeparator {
+			if ownedLine, _ := ownedLANAliasLine(line.text); ownedLine {
 				owned = append(owned, line)
 			} else {
 				conflict = true
@@ -88,7 +101,7 @@ func addLANAlias(raw []byte) ([]byte, bool, error) {
 		return raw, false, err
 	}
 	if conflict || len(owned) > 1 {
-		return raw, false, errors.New("PraxisRx already has an unrelated or conflicting hosts entry; retained unchanged")
+		return raw, false, errors.New("PraxisRX already has an unrelated or conflicting hosts entry; retained unchanged")
 	}
 	if len(owned) == 1 {
 		return raw, false, nil
@@ -124,14 +137,15 @@ func removeLANAlias(raw []byte) ([]byte, bool, error) {
 		return raw, false, nil
 	}
 	if len(owned) > 1 {
-		return raw, false, errors.New("duplicate managed PraxisRx entries require administrator review; retained unchanged")
+		return raw, false, errors.New("duplicate managed PraxisRX entries require administrator review; retained unchanged")
 	}
 	line := owned[0]
 	start := line.start
 	if start == 0 && bytes.HasPrefix(raw, []byte{0xef, 0xbb, 0xbf}) {
 		start = 3
 	}
-	if line.text == ownedLANAliasAddedSeparator && line.end == len(raw) {
+	_, addedSeparator := ownedLANAliasLine(line.text)
+	if addedSeparator && line.end == len(raw) {
 		if start >= 2 && bytes.Equal(raw[start-2:start], []byte("\r\n")) {
 			start -= 2
 		} else if start >= 1 && (raw[start-1] == '\r' || raw[start-1] == '\n') {

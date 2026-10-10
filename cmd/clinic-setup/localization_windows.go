@@ -219,8 +219,8 @@ var installerProgress = []installerText{
 	{"إنشاء حزمة الاسترداد وأول نسخة احتياطية مشفرة", "Creating the recovery package and first encrypted backup"},
 	{"تثبيت خدمة العيادة للتشغيل التلقائي", "Installing the clinic service for automatic startup"},
 	{"تثبيت شهادة العيادة العامة على هذا الجهاز", "Trusting the clinic’s public certificate on this computer"},
-	{"تعريف اسم PraxisRx على هذا الكمبيوتر", "Registering the PraxisRx name on this computer"},
-	{"تحديث عنوان هذا الجهاز إلى PraxisRx مع الاحتفاظ ببيانات العيادة", "Updating this computer’s address to PraxisRx while retaining clinic data"},
+	{"تعريف اسم PraxisRX على هذا الكمبيوتر", "Registering the PraxisRX name on this computer"},
+	{"تحديث عنوان هذا الجهاز إلى PraxisRX مع الاحتفاظ ببيانات العيادة", "Updating this computer’s address to PraxisRX while retaining clinic data"},
 	{"السماح لأجهزة الشبكة المحلية الخاصة بالاتصال", "Allowing connections from devices on the private clinic network"},
 	{"بدء الخدمة والتحقق من الاتصال الآمن", "Starting the service and checking the secure connection"},
 	{"اكتمل التثبيت. احتفظ بحزمة الاسترداد والعبارة السرية في مكانين منفصلين", "Setup completed. Store the recovery package and secret phrase in separate places"},
@@ -583,7 +583,7 @@ func localizedCompletionText(lang string, result setup.Result, lan bool, fingerp
 			if result.ClientPackageFile != "" {
 				text += "\r\nClinic device setup package: " + result.ClientPackageFile + "\r\nCopy this ZIP to each clinic device, extract it and run its matching 32-bit or 64-bit setup tool."
 			} else {
-				text += "\r\nOn each other clinic device, map PraxisRx to this computer’s address using DNS or the hosts file, then trust the public certificate. The administrator completes these steps manually on each device."
+				text += "\r\nOn each other clinic device, map PraxisRX to this computer’s address using DNS or the hosts file, then trust the public certificate. The administrator completes these steps manually on each device."
 			}
 		}
 	} else {
@@ -600,7 +600,7 @@ func localizedCompletionText(lang string, result setup.Result, lan bool, fingerp
 			if result.ClientPackageFile != "" {
 				text += "\r\nحزمة تجهيز أجهزة العيادة: " + result.ClientPackageFile + "\r\nانسخ ملف ZIP إلى أجهزة العيادة، ثم فك ضغطه وافتح أداة التجهيز المناسبة لنظام 32 أو 64 بت."
 			} else {
-				text += "\r\nعلى أجهزة الشبكة الأخرى، اربط الاسم PraxisRx بعنوان هذا الجهاز عبر DNS أو ملف hosts، ثم وثّق الشهادة العامة. ينجز المسؤول ذلك يدويًا على كل جهاز."
+				text += "\r\nعلى أجهزة الشبكة الأخرى، اربط الاسم PraxisRX بعنوان هذا الجهاز عبر DNS أو ملف hosts، ثم وثّق الشهادة العامة. ينجز المسؤول ذلك يدويًا على كل جهاز."
 			}
 		}
 	}

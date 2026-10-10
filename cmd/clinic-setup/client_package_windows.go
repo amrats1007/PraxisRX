@@ -43,7 +43,7 @@ func buildHostClientPackage(ctx context.Context, p setup.Plan, root []byte) ([]b
 	if err != nil {
 		return nil, err
 	}
-	return clientkit.BuildPackage(clientkit.Manifest{Version: 1, Origin: p.Runtime.LANOrigin, HostIPv4: ip, PrefixLength: prefix, RootSHA256: hex.EncodeToString(digest[:])}, root, x86, x64)
+	return clientkit.BuildPackage(clientkit.Manifest{Version: 1, Origin: setup.DisplayOrigin(p.Runtime.LANOrigin), HostIPv4: ip, PrefixLength: prefix, RootSHA256: hex.EncodeToString(digest[:])}, root, x86, x64)
 }
 
 func hostClientPackageNetwork(p setup.Plan, adapters []setup.NetworkAdapter) (string, int, error) {

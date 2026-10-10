@@ -33,7 +33,7 @@ func fixture(t *testing.T) (Manifest, []byte) {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(der)
-	return Manifest{Version: 1, Origin: "https://PraxisRx:8443", HostIPv4: "192.168.1.20", PrefixLength: 24, RootSHA256: hex.EncodeToString(sum[:])}, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+	return Manifest{Version: 1, Origin: "https://PraxisRX:8443", HostIPv4: "192.168.1.20", PrefixLength: 24, RootSHA256: hex.EncodeToString(sum[:])}, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
 }
 
 func TestParseRejectsAmbiguousOrNonPublicSchema(t *testing.T) {
@@ -69,16 +69,16 @@ func TestValidateRejectsUnsafeAddressOrOrigin(t *testing.T) {
 		func(m *Manifest) { m.HostIPv4 = "224.0.0.1" }, func(m *Manifest) { m.HostIPv4 = "127.0.0.1" },
 		func(m *Manifest) { m.HostIPv4 = "192.168.001.20" }, func(m *Manifest) { m.HostIPv4 = "192.168.1.0" }, func(m *Manifest) { m.HostIPv4 = "192.168.1.255" },
 		func(m *Manifest) { m.PrefixLength = 0 }, func(m *Manifest) { m.PrefixLength = 31 },
-		func(m *Manifest) { m.Origin = "http://PraxisRx:8443" }, func(m *Manifest) { m.Origin = "https://PraxisRx:8443/" },
-		func(m *Manifest) { m.Origin = "https://user@PraxisRx:8443" }, func(m *Manifest) { m.Origin = "https://PraxisRx:8443?token=secret" },
-		func(m *Manifest) { m.Origin = "https://PraxisRx:8443#secret" }, func(m *Manifest) { m.Origin = "https://PraxisRx:0" },
-		func(m *Manifest) { m.Origin = "https://PraxisRx:8443#" },
+		func(m *Manifest) { m.Origin = "http://PraxisRX:8443" }, func(m *Manifest) { m.Origin = "https://PraxisRX:8443/" },
+		func(m *Manifest) { m.Origin = "https://user@PraxisRX:8443" }, func(m *Manifest) { m.Origin = "https://PraxisRX:8443?token=secret" },
+		func(m *Manifest) { m.Origin = "https://PraxisRX:8443#secret" }, func(m *Manifest) { m.Origin = "https://PraxisRX:0" },
+		func(m *Manifest) { m.Origin = "https://PraxisRX:8443#" },
 		func(m *Manifest) { m.Origin = "https://127.1:8443" },
 		func(m *Manifest) { m.Origin = "https://2130706433:8443" },
 		func(m *Manifest) { m.Origin = "https://0x7f000001:8443" },
 		func(m *Manifest) { m.Origin = "https://localhost:8443" }, func(m *Manifest) { m.Origin = "https://192.168.1.21:8443" },
 		func(m *Manifest) { m.Origin = "https://bad_host:8443" }, func(m *Manifest) { m.Origin = "https://-bad:8443" },
-		func(m *Manifest) { m.Origin = "https://PraxisRx:8443\r\nsecret" },
+		func(m *Manifest) { m.Origin = "https://PraxisRX:8443\r\nsecret" },
 	} {
 		m := good
 		change(&m)

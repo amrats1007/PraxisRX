@@ -51,7 +51,7 @@ func TestLanguageAndThemeSwitchPreserveSelectedFoldersModeAndMaskedSecrets(t *te
 			t.Fatal("completion actions were not translated")
 		}
 		status := windowText(w.controls[controlStatus])
-		if !strings.Contains(status, "https://PraxisRx:8443") || strings.Contains(status, snapshotDummyPhrase) || strings.Contains(status, snapshotDummyToken) {
+		if !strings.Contains(status, "https://PraxisRX:8443") || strings.Contains(status, snapshotDummyPhrase) || strings.Contains(status, snapshotDummyToken) {
 			t.Fatal("language switch lost the LAN handoff or exposed a secret")
 		}
 	}

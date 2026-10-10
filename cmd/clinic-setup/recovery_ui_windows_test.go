@@ -65,7 +65,7 @@ func TestRecoveryPhraseCopyAndBootstrapCopyUseDistinctSecrets(t *testing.T) {
 }
 
 func TestPublicStatusAndLANCompletionNeverExposePrivateSecrets(t *testing.T) {
-	result := setup.Result{Origin: "https://PraxisRx:8443", RecoveryFile: "clinic-recovery.pkg", RootCertificateFile: "public-root.crt", RecoveryPassphrase: "private recovery phrase", BootstrapToken: "private bootstrap token"}
+	result := setup.Result{Origin: "https://PraxisRX:8443", RecoveryFile: "clinic-recovery.pkg", RootCertificateFile: "public-root.crt", RecoveryPassphrase: "private recovery phrase", BootstrapToken: "private bootstrap token"}
 	failure := errors.New("failed with " + result.RecoveryPassphrase + " and " + result.BootstrapToken)
 	public := publicStatus(failure.Error(), result)
 	completion := completionText(result, true, "public SHA256")
@@ -74,7 +74,7 @@ func TestPublicStatusAndLANCompletionNeverExposePrivateSecrets(t *testing.T) {
 			t.Fatal("private secret was rendered as public status text")
 		}
 	}
-	for _, want := range []string{"https://PraxisRx:8443", "PraxisRx", "hosts", "الشهادة العامة"} {
+	for _, want := range []string{"https://PraxisRX:8443", "PraxisRX", "hosts", "الشهادة العامة"} {
 		if !strings.Contains(completion, want) {
 			t.Fatalf("LAN handoff requirement is missing: %s", want)
 		}

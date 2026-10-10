@@ -53,8 +53,8 @@ func TestPinnedLocalShortcutAcceptsPublishedInheritedDeleteOnlyACE(t *testing.T)
 	p.Runtime.LANOrigin = "https://localhost:8443"
 	p.SANs = nil
 	target := p
-	target.Runtime.LANOrigin = "https://PraxisRx:8443"
-	target.SANs = []string{"PraxisRx"}
+	target.Runtime.LANOrigin = "https://PraxisRX:8443"
+	target.SANs = []string{"PraxisRX"}
 	path := filepath.Join(dir, "PraxisRX.url")
 	if err = publishOwned(path, localAliasShortcutBytes(p.Runtime.LANOrigin)); err != nil {
 		t.Fatal(err)
@@ -205,8 +205,8 @@ func TestPinnedLocalShortcutRejectsUnsafeAuthorityAndRetainsBytes(t *testing.T) 
 			p.Runtime.LANOrigin = "https://localhost:8443"
 			p.SANs = nil
 			target := p
-			target.Runtime.LANOrigin = "https://PraxisRx:8443"
-			target.SANs = []string{"PraxisRx"}
+			target.Runtime.LANOrigin = "https://PraxisRX:8443"
+			target.SANs = []string{"PraxisRX"}
 			original := tc.contents
 			if original == nil {
 				original = localAliasShortcutBytes(p.Runtime.LANOrigin)

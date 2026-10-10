@@ -12,7 +12,7 @@ import (
 
 func TestLegacyClientPackageUsesCurrentUnambiguousAddressAndPrefix(t *testing.T) {
 	adapter := setup.NetworkAdapter{GUID: "12345678-1234-1234-1234-123456789abc", Status: "Up", Snapshot: setup.NetworkSnapshot{IPv4: []setup.NetworkAddress{{Address: "192.168.10.50", PrefixLength: 23}}}}
-	plan := setup.Plan{SANs: []string{"PraxisRx", "10.0.0.2", "192.168.10.50"}}
+	plan := setup.Plan{SANs: []string{"PraxisRX", "10.0.0.2", "192.168.10.50"}}
 	original := plan
 	ip, prefix, err := hostClientPackageNetwork(plan, []setup.NetworkAdapter{adapter})
 	if err != nil || ip != "192.168.10.50" || prefix != 23 {

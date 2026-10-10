@@ -27,7 +27,7 @@ Do not include passphrases, private keys, setup tokens or cloud credentials in e
 3. Optional required BitLocker remains off unless deliberately selected. Setup generates the recovery passphrase automatically; retain it through the separate private copy action.
 4. Let setup copy/verify the embedded release, configure HTTPS/recovery/services/trust/firewall/shortcuts, check readiness and open the application.
 5. Use the privately supplied first-setup token to enter actual clinic/account/workflow values.
-6. Retain a separate recovery package copy and separate passphrase custody. New LAN clients use https://PraxisRx:8443 after LAN name resolution and public-root trust/verification; setup defines that alias only on its own host.
+6. Retain a separate recovery package copy and separate passphrase custody. New LAN clients use https://PraxisRX:8443 after LAN name resolution and public-root trust/verification; setup defines that alias only on its own host.
 
 The installer does not format drives, activate disk encryption, fabricate clinic settings or configure other computers. An interrupted owned installation can be resumed; unrelated existing folders/services are retained and refused.
 
@@ -37,7 +37,7 @@ Record status, operator, Cairo date/time and private evidence for applicable row
 
 | Check | Expected outcome | Status |
 | --- | --- | --- |
-| Setup and modes | Correct x86/x64 installer, real clinic setup, service available on chosen ordinary/dedicated computer; local-only stays loopback; LAN host/client PraxisRx link works | Unverified |
+| Setup and modes | Correct x86/x64 installer, real clinic setup, service available on chosen ordinary/dedicated computer; local-only stays loopback; LAN host/client PraxisRX link works | Unverified |
 | Chosen storage | Both selected folders available/writable and non-overlapping; no NTFS/distinct-disk requirement; ACL/size limits understood | Unverified |
 | Optional encryption | Off does not block operation; on verifies existing full/active BitLocker protection | Unverified or Not applicable |
 | Protected state | Keys, private TLS material and bootstrap token stay in protected ProgramData state; selected FAT/exFAT data does not store new-install keys | Unverified |

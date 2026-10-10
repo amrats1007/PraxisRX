@@ -41,18 +41,25 @@ func TestSetupBrandHeaderDrawsSelectedSymbol(t *testing.T) {
 					}
 					w := wizard{theme: theme, lang: language, releaseVersion: "2.3.4+build.9"}
 					// Warm DLL initialization, font drawing and native readback before
-					// measuring the header renderer's temporary GDI ownership.
-					w.drawVersionedBrand(dc, bounds, flags)
+					// measuring ownership. RoundRect leaves a reusable GDI drawing
+					// cache; compare identical post-paint states over repeated draws.
+					for warm := 0; warm < 2; warm++ {
+						themeFillRect.Call(dc, uintptr(unsafe.Pointer(&bounds)), theme.surfaceBrush)
+						w.drawVersionedBrand(dc, bounds, flags)
+						gdi32.NewProc("GdiFlush").Call()
+					}
 					themeGetPixel.Call(dc, 0, 0)
-					themeFillRect.Call(dc, uintptr(unsafe.Pointer(&bounds)), theme.surfaceBrush)
 					gdi32.NewProc("GdiFlush").Call()
 					getResources := user32.NewProc("GetGuiResources")
 					before, _, _ := getResources.Call(^uintptr(0), 0)
-					w.drawVersionedBrand(dc, bounds, flags)
-					gdi32.NewProc("GdiFlush").Call()
-					after, _, _ := getResources.Call(^uintptr(0), 0)
-					if before == 0 || before != after {
-						t.Fatalf("header painting leaked GDI resources: before=%d after=%d", before, after)
+					for repeat := 0; repeat < 3; repeat++ {
+						themeFillRect.Call(dc, uintptr(unsafe.Pointer(&bounds)), theme.surfaceBrush)
+						w.drawVersionedBrand(dc, bounds, flags)
+						gdi32.NewProc("GdiFlush").Call()
+						after, _, _ := getResources.Call(^uintptr(0), 0)
+						if before == 0 || before != after {
+							t.Fatalf("header painting leaked GDI resources: before=%d after=%d", before, after)
+						}
 					}
 					if err := theme.ControlError(); err != nil {
 						t.Fatal(err)
@@ -73,7 +80,8 @@ func TestSetupBrandHeaderDrawsSelectedSymbol(t *testing.T) {
 					if language == "ar" {
 						left = int(bounds.Right) - size
 					}
-					assertSetupBrandPixels(t, dc, source, left, size, theme.Colors.Surface)
+					assertSetupBrandFrame(t, dc, theme, left, size)
+					assertSetupBrandPixels(t, dc, source, left, size, theme.Colors.Surface, themeBlend(theme.Colors.Surface, theme.Colors.Soft, 80))
 					assertSetupBrandSpacing(t, dc, &w, bounds)
 				})
 			}
@@ -81,7 +89,28 @@ func TestSetupBrandHeaderDrawsSelectedSymbol(t *testing.T) {
 	}
 }
 
-func assertSetupBrandPixels(t *testing.T, dc uintptr, source image.Image, left, size int, background uint32) {
+func assertSetupBrandFrame(t *testing.T, dc uintptr, theme *wizardTheme, left, size int) {
+	t.Helper()
+	edge := theme.px(5)
+	center := int32(size / 2)
+	// The PNG's transparent padding reaches every side of this box. A frame
+	// must paint each side while its rounded corner still exposes the header.
+	for _, side := range []themeRect{
+		{int32(left) + center, 0, int32(left) + center + 1, edge},
+		{int32(left) + center, int32(size) - edge, int32(left) + center + 1, int32(size)},
+		{int32(left), center, int32(left) + edge, center + 1},
+		{int32(left+size) - edge, center, int32(left + size), center + 1},
+	} {
+		if setupBrandInk(dc, side, theme.Colors.Surface) == 0 {
+			t.Fatalf("rounded brand frame is missing a side: %+v", side)
+		}
+	}
+	if got, _, _ := themeGetPixel.Call(dc, uintptr(left), 0); got != uintptr(theme.Colors.Surface) {
+		t.Fatalf("brand frame lost its rounded corner: %#x", got)
+	}
+}
+
+func assertSetupBrandPixels(t *testing.T, dc uintptr, source image.Image, left, size int, corner, background uint32) {
 	t.Helper()
 	for _, probe := range []struct{ x, y int }{{11 * size / 44, 20 * size / 44}, {30 * size / 44, 37 * size / 44}} {
 		// These points lie inside the upright left stem and teal lower arm,
@@ -100,9 +129,12 @@ func assertSetupBrandPixels(t *testing.T, dc uintptr, source image.Image, left, 
 			}
 		}
 	}
-	for _, probe := range []struct{ x, y int }{{2 * size / 44, 2 * size / 44}, {22 * size / 44, 16 * size / 44}} {
+	for _, probe := range []struct {
+		x, y int
+		want uint32
+	}{{2 * size / 44, 2 * size / 44, corner}, {22 * size / 44, 16 * size / 44, background}} {
 		got, _, _ := themeGetPixel.Call(dc, uintptr(left+probe.x), uintptr(probe.y))
-		if got != uintptr(background) {
+		if got != uintptr(probe.want) {
 			t.Fatalf("transparent symbol area painted at (%d,%d): %#x", probe.x, probe.y, got)
 		}
 	}

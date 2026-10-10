@@ -1034,7 +1034,7 @@ function Backups() {
             downloadCommand(
               "/staff/backups/recovery",
               { passphrase: v.passphrase },
-              "praxisrx-recovery.enc",
+              "PraxisRX-recovery.enc",
             )
           }
         >
@@ -1057,7 +1057,7 @@ function Backups() {
             downloadCommand(
               "/staff/backups/export",
               {},
-              "praxisrx-encrypted-backups.zip",
+              "PraxisRX-encrypted-backups.zip",
             )
           }
         >

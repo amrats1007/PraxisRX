@@ -68,3 +68,26 @@ func TestUninstallResultKeepsUnknownErrorVerbatim(t *testing.T) {
 		}
 	}
 }
+
+func TestUninstallRetainedBrandLabelsUseCanonicalDisplayName(t *testing.T) {
+	previousName := "PraxisR" + "x"
+	for _, prefix := range []string{"hosts:managed ", "manual/unmarked "} {
+		suffix := " alias"
+		if prefix == "manual/unmarked " {
+			suffix = " hosts mappings"
+		}
+		previous := prefix + previousName + suffix
+		canonical := prefix + "PraxisRX" + suffix
+		for _, language := range []string{"ar", "en"} {
+			got := localizedUninstallItem(language, previous)
+			want := localizedUninstallItem(language, canonical)
+			if got != want || strings.Contains(got, previousName) {
+				t.Fatalf("retained %s label did not use canonical display name: %q", language, got)
+			}
+		}
+	}
+	path := `D:\` + previousName + `\records`
+	if got := localizedUninstallItem("en", path); got != path {
+		t.Fatal("public label normalization changed a retained filesystem path")
+	}
+}

@@ -62,7 +62,7 @@ type journal struct {
 	Initialized        bool              `json:"initialized"`
 	Installed          bool              `json:"installed"`
 	Complete           bool              `json:"complete"`
-	LocalPraxisRxAlias int               `json:"localPraxisRxAlias,omitempty"`
+	LocalPraxisRXAlias int               `json:"localPraxisRXAlias,omitempty"`
 	Network            *hostNetworkState `json:"networkState,omitempty"`
 }
 
@@ -371,7 +371,7 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 	}
 	if isLegacyLocalPlan(j.Plan) {
 		var stopped bool
-		p, stopped, err = migrateLocalPraxisRxAlias(ctx, j, &j, fx, service, saveState, notify)
+		p, stopped, err = migrateLocalPraxisRXAlias(ctx, j, &j, fx, service, saveState, notify)
 		if stopped {
 			service.Running = false
 			defer func() {
@@ -391,7 +391,7 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 		}
 	}
 	if lanAliasApplies(p) {
-		notify("تعريف اسم PraxisRx على هذا الكمبيوتر")
+		notify("تعريف اسم PraxisRX على هذا الكمبيوتر")
 		if createdAlias, err = fx.EnsureLANAlias(ctx, p); err != nil {
 			return result, err
 		}
@@ -448,7 +448,7 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 	if err = saveState(); err != nil {
 		return result, err
 	}
-	result = Result{Origin: p.Runtime.LANOrigin, RecoveryFile: p.RecoveryFile, RootCertificateFile: filepath.Join(p.Runtime.StateDir, "tls", "root-ca.crt"), ClientPackageFile: clientPackage, BootstrapToken: strings.TrimSpace(string(token)), RecoveryPassphrase: generated, Existing: !fresh}
+	result = Result{Origin: DisplayOrigin(p.Runtime.LANOrigin), RecoveryFile: p.RecoveryFile, RootCertificateFile: filepath.Join(p.Runtime.StateDir, "tls", "root-ca.crt"), ClientPackageFile: clientPackage, BootstrapToken: strings.TrimSpace(string(token)), RecoveryPassphrase: generated, Existing: !fresh}
 	notify("اكتمل التثبيت. احتفظ بحزمة الاسترداد والعبارة السرية في مكانين منفصلين")
 	return result, nil
 }

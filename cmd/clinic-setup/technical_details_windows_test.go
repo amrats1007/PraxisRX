@@ -140,7 +140,7 @@ func TestCompletionFallbackKeepsCertificateDetailsAvailableOnDemand(t *testing.T
 		for _, lan := range []bool{false, true} {
 			for _, answer := range []int32{7, 6} {
 				w := &wizard{lang: lang, plan: setup.Plan{LAN: lan}, fingerprint: strings.Repeat("b", 64), result: setup.Result{
-					Origin: "https://PraxisRx:8443", RecoveryFile: `C:\preview\recovery.pkg`, RootCertificateFile: `C:\preview\root.crt`, RecoveryPassphrase: "PRIVATE PHRASE", BootstrapToken: "PRIVATE TOKEN",
+					Origin: "https://PraxisRX:8443", RecoveryFile: `C:\preview\recovery.pkg`, RootCertificateFile: `C:\preview\root.crt`, RecoveryPassphrase: "PRIVATE PHRASE", BootstrapToken: "PRIVATE TOKEN",
 				}}
 				var texts, titles []string
 				var styles []uint32
@@ -173,7 +173,7 @@ func TestCompletionFallbackKeepsCertificateDetailsAvailableOnDemand(t *testing.T
 }
 
 func TestCompletionFallbackWithoutCertificateHasOnlyDismissal(t *testing.T) {
-	w := &wizard{lang: "en", result: setup.Result{Origin: "https://PraxisRx:8443"}}
+	w := &wizard{lang: "en", result: setup.Result{Origin: "https://PraxisRX:8443"}}
 	var calls int
 	w.showCompletionFallback(func(_ uintptr, text, title string, flags uint32) int32 {
 		calls++

@@ -32,7 +32,7 @@ func fixture(t *testing.T, expired bool) (clientkit.Manifest, []byte) {
 		t.Fatal(e)
 	}
 	h := sha256.Sum256(der)
-	return clientkit.Manifest{Version: 1, Origin: "https://PraxisRx:8443", HostIPv4: "192.168.8.2", PrefixLength: 24, RootSHA256: hex.EncodeToString(h[:])}, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+	return clientkit.Manifest{Version: 1, Origin: "https://PraxisRX:8443", HostIPv4: "192.168.8.2", PrefixLength: 24, RootSHA256: hex.EncodeToString(h[:])}, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
 }
 func TestOfflineReceiptAllowsExpiredExactCA(t *testing.T) {
 	m, root := fixture(t, true)

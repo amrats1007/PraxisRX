@@ -86,7 +86,7 @@ func TestExistingHostCompleteAcceptsAuthenticatedCompletedLocalAliasMigration(t 
 	loc, p, j := completedHostFixture(t)
 	j.Plan.Runtime.LANOrigin = "https://localhost:8443"
 	j.Plan.SANs = nil
-	j.LocalPraxisRxAlias = 1
+	j.LocalPraxisRXAlias = 2
 	got, err := existingHostComplete(loc, func(Locations) (Plan, bool, error) { return p, true, nil }, func(string) (journal, error) { return j, nil })
 	if err != nil || !got {
 		t.Fatalf("completed migrated host not recognized: %v %v", got, err)

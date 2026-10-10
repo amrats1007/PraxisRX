@@ -147,7 +147,7 @@ func TestUninstallEntryDispatchBypassesPayloadAndPreservesUACFlags(t *testing.T)
 }
 
 func TestUninstallHostEntryRejectsClientOnlyArgumentsBeforeUAC(t *testing.T) {
-	for _, args := range [][]string{{"--uninstall", "--client-origin", "https://PraxisRx:8443"}, {"--uninstall", "--client-root-certificate", `C:\Public\root.crt`}} {
+	for _, args := range [][]string{{"--uninstall", "--client-origin", "https://PraxisRX:8443"}, {"--uninstall", "--client-root-certificate", `C:\Public\root.crt`}} {
 		e := dispatchUninstallEntry(args, uninstallEntryOperations{elevated: func() bool { t.Fatal("client-only arguments reached UAC"); return false }})
 		if e == nil {
 			t.Fatal("host uninstall accepted client-only settings")

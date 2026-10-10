@@ -157,7 +157,7 @@ func (f *testEffects) WaitReady(context.Context, Plan) error {
 
 func TestPlanDefaultsToPrivateLocalModeAndOptionalBitLocker(t *testing.T) {
 	p := testPlan(t)
-	if p.Runtime.Listen != "127.0.0.1:8443" || p.Runtime.LANOrigin != "https://PraxisRx:8443" || p.Runtime.RequireBitLocker || !reflect.DeepEqual(p.SANs, []string{"PraxisRx"}) {
+	if p.Runtime.Listen != "127.0.0.1:8443" || p.Runtime.LANOrigin != "https://PraxisRX:8443" || p.Runtime.RequireBitLocker || !reflect.DeepEqual(p.SANs, []string{"PraxisRX"}) {
 		t.Fatalf("unexpected defaults: %+v", p.Runtime)
 	}
 	if p.Runtime.DataDir == p.Runtime.BackupDir || filepath.VolumeName(p.Runtime.DataDir) != filepath.VolumeName(p.Runtime.BackupDir) {
@@ -173,19 +173,19 @@ func TestPlanDefaultsToPrivateLocalModeAndOptionalBitLocker(t *testing.T) {
 
 func TestLocalPlanValidationAllowsOnlyBrandedAndLegacyLoopbackOrigins(t *testing.T) {
 	p := testPlan(t)
-	for _, origin := range []string{"https://PraxisRx:8443", "https://localhost:8443"} {
+	for _, origin := range []string{"https://PraxisRX:8443", "https://localhost:8443"} {
 		p.Runtime.LANOrigin = origin
 		if err := p.Validate(); err != nil {
 			t.Fatalf("owned local origin rejected: %q: %v", origin, err)
 		}
 	}
-	for _, origin := range []string{"https://CLINIC-PC:8443", "https://192.168.1.50:8443", "http://PraxisRx:8443", "https://PraxisRx", "https://PraxisRx:443", "https://PraxisRx:8443/", "https://PraxisRx:8443/path", "https://PraxisRx:8443?next=remote", "https://user@PraxisRx:8443"} {
+	for _, origin := range []string{"https://CLINIC-PC:8443", "https://192.168.1.50:8443", "http://PraxisRX:8443", "https://PraxisRX", "https://PraxisRX:443", "https://PraxisRX:8443/", "https://PraxisRX:8443/path", "https://PraxisRX:8443?next=remote", "https://user@PraxisRX:8443"} {
 		p.Runtime.LANOrigin = origin
 		if err := p.Validate(); err == nil {
 			t.Fatalf("non-local authority accepted: %q", origin)
 		}
 	}
-	p.Runtime.LANOrigin = "https://PraxisRx:8443"
+	p.Runtime.LANOrigin = "https://PraxisRX:8443"
 	for _, listen := range []string{":8443", "0.0.0.0:8443", "192.168.1.50:8443", "127.0.0.1:443"} {
 		p.Runtime.Listen = listen
 		if err := p.Validate(); err == nil {
@@ -200,7 +200,7 @@ func TestLANPlanIncludesHostAndDetectedIPs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Runtime.Listen != ":8443" || got.Runtime.LANOrigin != "https://PraxisRx:8443" || !reflect.DeepEqual(got.SANs, []string{"PraxisRx", "CLINIC-PC", "192.168.1.4"}) {
+	if got.Runtime.Listen != ":8443" || got.Runtime.LANOrigin != "https://PraxisRX:8443" || !reflect.DeepEqual(got.SANs, []string{"PraxisRX", "CLINIC-PC", "192.168.1.4"}) {
 		t.Fatalf("incorrect LAN plan: %+v", got)
 	}
 }
@@ -210,7 +210,7 @@ func TestLANPlanUsesFixedNameWhenOriginalHostnameIsUnavailableAndKeepsLegacyPlan
 	loc := Locations{ProgramFiles: filepath.Dir(p.AppDir), ProgramData: filepath.Dir(filepath.Dir(p.ConfigDir))}
 	for _, original := range []string{"", "invalid host name", "praxisrx"} {
 		got, err := NewPlan(loc, Options{LAN: true, Hostname: original})
-		if err != nil || got.Runtime.LANOrigin != "https://PraxisRx:8443" || !reflect.DeepEqual(got.SANs, []string{"PraxisRx"}) {
+		if err != nil || got.Runtime.LANOrigin != "https://PraxisRX:8443" || !reflect.DeepEqual(got.SANs, []string{"PraxisRX"}) {
 			t.Fatalf("fixed alias requires a detected hostname: %+v %v", got, err)
 		}
 	}

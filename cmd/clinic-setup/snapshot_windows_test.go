@@ -111,7 +111,7 @@ func TestPreviewSyntheticPlanUsesOnlyFixedFictionalLocations(t *testing.T) {
 	if local.Runtime.DataDir != `C:\PraxisRX-Preview\data` || local.Runtime.BackupDir != `C:\PraxisRX-Preview\backups` || local.Runtime.StateDir != `C:\PraxisRX-Preview\state` {
 		t.Fatal("preview plan depends on current installation locations")
 	}
-	if local.LAN || local.Runtime.LANOrigin != "https://PraxisRx:8443" || local.Runtime.Listen != "127.0.0.1:8443" || !lan.LAN || lan.Runtime.LANOrigin != "https://PraxisRx:8443" || lan.Runtime.Listen != ":8443" {
+	if local.LAN || local.Runtime.LANOrigin != "https://PraxisRX:8443" || local.Runtime.Listen != "127.0.0.1:8443" || !lan.LAN || lan.Runtime.LANOrigin != "https://PraxisRX:8443" || lan.Runtime.Listen != ":8443" {
 		t.Fatal("preview plan network state is inconsistent")
 	}
 }

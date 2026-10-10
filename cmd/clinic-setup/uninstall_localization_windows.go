@@ -25,15 +25,23 @@ func localizedUninstallResultError(language string, err error) string {
 // Translate known public labels only. Paths, origins, native scopes, browser
 // profiles, SIDs and fingerprints remain verbatim for local scope review.
 func localizedUninstallItem(language, value string) string {
+	// Display the current name without changing authenticated receipt keys.
+	previousName := "PraxisR" + "x"
+	switch value {
+	case "hosts:managed " + previousName + " alias":
+		value = "hosts:managed PraxisRX alias"
+	case "manual/unmarked " + previousName + " hosts mappings":
+		value = "manual/unmarked PraxisRX hosts mappings"
+	}
 	if normalizedUILanguage(language) != "ar" {
 		return value
 	}
 	exact := map[string]string{
 		"original installation completion cannot be independently verified; only the inspected empty retry namespace is removable": "لا يمكن التحقق بصورة مستقلة من اكتمال إزالة التثبيت الأصلي؛ المسموح حذفه هو مجلد المحاولة الفارغ المتحقق منه فقط",
 		"external/cloud backup archives and browser profiles":                                                                      "أرشيفات النسخ الاحتياطية الخارجية أو السحابية وملفات المتصفح الشخصية",
-		"manual/unmarked PraxisRx hosts mappings":                                                                                  "خرائط PraxisRx اليدوية أو غير المعلّمة في hosts",
+		"manual/unmarked PraxisRX hosts mappings":                                                                                  "خرائط PraxisRX اليدوية أو غير المعلّمة في hosts",
 		"cloudflared service/configuration: no authenticated installation binding; retained":                                       "خدمة cloudflared وإعداداتها: لم يُتحقق من ارتباطها بهذا التثبيت؛ احتُفظ بها",
-		"hosts:managed PraxisRx alias":                                                                                             "تعريف hosts المُدار للاسم PraxisRx",
+		"hosts:managed PraxisRX alias":                                                                                             "تعريف hosts المُدار للاسم PraxisRX",
 		"firewall:exact PraxisRX Clinic LAN rule":                                                                                  "قاعدة جدار الحماية المطابقة PraxisRX Clinic LAN",
 	}
 	if translated, ok := exact[value]; ok {

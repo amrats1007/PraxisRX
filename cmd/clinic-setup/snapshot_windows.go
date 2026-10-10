@@ -116,13 +116,13 @@ func previewSyntheticPlan(lan bool) setup.Plan {
 		JournalFile:  root + `\config\setup-state.json`,
 		RecoveryFile: root + `\recovery\clinic-recovery.pkg`,
 		LAN:          lan,
-		SANs:         []string{"PraxisRx"},
+		SANs:         []string{"PraxisRX"},
 		Runtime: setup.Runtime{
 			DataDir:         root + `\data`,
 			BackupDir:       root + `\backups`,
 			StateDir:        root + `\state`,
 			Listen:          "127.0.0.1:8443",
-			LANOrigin:       "https://PraxisRx:8443",
+			LANOrigin:       "https://PraxisRX:8443",
 			CertificateFile: root + `\state\tls\server.crt`,
 			PrivateKeyFile:  root + `\state\tls\server.key`,
 			AttestationDir:  root + `\config\protection`,
@@ -130,7 +130,7 @@ func previewSyntheticPlan(lan bool) setup.Plan {
 	}
 	if lan {
 		p.Runtime.Listen = ":8443"
-		p.SANs = []string{"PraxisRx", "PREVIEW-PC", "192.0.2.10"}
+		p.SANs = []string{"PraxisRX", "PREVIEW-PC", "192.0.2.10"}
 	}
 	return p
 }

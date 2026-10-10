@@ -38,8 +38,8 @@ func TestPinnedLocalShortcutAcceptsProgramsFolderInheritedDeleteOnlyACE(t *testi
 	p.Runtime.LANOrigin = "https://localhost:8443"
 	p.SANs = nil
 	target := p
-	target.Runtime.LANOrigin = "https://PraxisRx:8443"
-	target.SANs = []string{"PraxisRx"}
+	target.Runtime.LANOrigin = "https://PraxisRX:8443"
+	target.SANs = []string{"PraxisRX"}
 	path := filepath.Join(dir, "PraxisRX.url")
 	if err = publishOwned(path, []byte("[InternetShortcut]\r\nURL=https://localhost:8443/\r\n")); err != nil {
 		t.Fatal(err)
@@ -56,7 +56,7 @@ func TestPinnedLocalShortcutAcceptsProgramsFolderInheritedDeleteOnlyACE(t *testi
 		t.Fatalf("owned shortcut in Programs directory with native inherited delete-only ACE was rejected: %v", err)
 	}
 	actual, err := os.ReadFile(path)
-	if err != nil || !bytes.Equal(actual, []byte("[InternetShortcut]\r\nURL=https://PraxisRx:8443/\r\n")) {
+	if err != nil || !bytes.Equal(actual, []byte("[InternetShortcut]\r\nURL=https://PraxisRX:8443/\r\n")) {
 		t.Fatalf("shortcut was not updated to the exact branded origin: %q, %v", actual, err)
 	}
 	if shortcutDescriptorString(t, dir) != beforeFolder || shortcutDescriptorString(t, path) != beforeFile {
@@ -146,8 +146,8 @@ func TestPinnedLocalShortcutRejectsUnprovedProgramsFolderInheritance(t *testing.
 			p.Runtime.LANOrigin = "https://localhost:8443"
 			p.SANs = nil
 			target := p
-			target.Runtime.LANOrigin = "https://PraxisRx:8443"
-			target.SANs = []string{"PraxisRx"}
+			target.Runtime.LANOrigin = "https://PraxisRX:8443"
+			target.SANs = []string{"PraxisRX"}
 			original := []byte("[InternetShortcut]\r\nURL=https://localhost:8443/\r\n")
 			path := filepath.Join(dir, "PraxisRX.url")
 			if err := publishOwned(path, original); err != nil {
@@ -298,8 +298,8 @@ func TestPinnedShortcutFolderProofRejectsHandleFromDifferentDirectory(t *testing
 	p.Runtime.LANOrigin = "https://localhost:8443"
 	p.SANs = nil
 	target := p
-	target.Runtime.LANOrigin = "https://PraxisRx:8443"
-	target.SANs = []string{"PraxisRx"}
+	target.Runtime.LANOrigin = "https://PraxisRX:8443"
+	target.SANs = []string{"PraxisRX"}
 	err = updatePinnedLocalShortcut(context.Background(), forgedName, b, p, target, user.User.Sid)
 	forgedName.Close()
 	if err == nil || !strings.Contains(err.Error(), "clinic shortcut folder does not have trusted administrator ownership") {

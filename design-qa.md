@@ -1,8 +1,14 @@
 # Installer design QA — PraxisRX 1.0.0 and historical revisions
 
-Latest review date: 2026-10-08. The current section below covers detailed shortcut-folder diagnostics and inherited directory proof, with fixed product version 1.0.0 and canonical `bin/installers` output. Following sections preserve historical screenshot/artifact evidence for the earlier shortcut diagnostic, brand color matching, completion in a themed popup, the shared PraxisRx address, themed error popup, icon, slogan, version-label and status-line changes. Earlier bilingual/theme/logo-removal decisions remain in force.
+Latest review date: 2026-10-10. The current section covers canonical PraxisRX spelling and the existing symbol's rounded raised frame/background, with fixed product version 1.0.0 and canonical `bin/installers` output. Following sections preserve historical screenshot/artifact evidence. Earlier bilingual names, chosen monogram and blank titlebar/favicon decisions remain in force.
 
-## Current detailed shortcut-folder diagnostic
+## Current canonical name and framed symbol
+
+The web symbol sits in a 44px rounded tile (40px on compact mobile layouts) with light/dark backgrounds, border, inset bevel and outer shadow. The native symbol keeps its existing 44px DPI-scaled layout box and adds rounded background, tinted border, inner highlight and lower shadow. Both retain the selected PNG bytes, bilingual live name, reading order and monogram direction.
+
+Final x64 installer screenshots `.local/branding-20261010/installer-en-light.png`, `installer-en-dark.png` and `installer-ar-light.png` were opened and inspected. English PraxisRX, Arabic alignment, frame/background and unchanged name/version spacing fit without clipping. Native rendering tests pass across DPI 72/96/144/240, both languages and both themes, including repeated-paint GDI ownership. The full canonical amd64/386 build and delivered-artifact inspection pass; physical clinic installation remains unverified.
+
+## Earlier detailed shortcut-folder diagnostic
 
 The latest screenshot reports a folder guard failure on another test computer. Native temporary Programs/Start Menu inheritance reproduces that guard; the new folder-chain proof and directory-handle identity/locking checks are documented in `docs/VERIFICATION.md`. The popup now carries the precise path, known reason, owner/trustee mask/flags where relevant, and setup SID, with translated headings/reason labels and intact technical values. Private credentials remain centrally redacted. This supplies target evidence for any remaining owner or broader-permission refusal, without silently granting trust or modifying Windows ACLs.
 
@@ -14,7 +20,7 @@ Current setup hashes: x64 `76BA148CE5B334F82223C077034CA64BAEDF72655300E3C11065D
 
 The user's resume/error screenshots showed an English native-controller diagnostic inside the Arabic themed popup. A native temporary shortcut fixture reproduced the permission rejection, and the scoped inherited-delete fix is recorded in `docs/VERIFICATION.md`. The known shortcut and folder permission failures now show plain localized copy; unknown diagnostics remain intact. The popup retains current fonts, palette, rounded controls, selectable readonly text and keyboard dismissal. This is a functional resume correction plus localized diagnostic, with no redesign or new actual installation.
 
-All twelve actual executable captures in `.local/installer-shortcut-permissions-review/` have requested dimensions; four equivalent x64/x86 error pairs match exactly. Arabic/light and English/dark error views and Arabic/light local completion were opened at original pixels. The translated message fits without clipping, the new two-color brand and v1.0.0 remain, and completion still uses `https://PraxisRx:8443` with the status card removed. Compact 78-DPI views and both languages/themes are included. Full setup/installer tests and vet, protected inheritance/retained-file regressions and exact artifact validation passed on both architectures; no actual clinic host settings were changed.
+All twelve actual executable captures in `.local/installer-shortcut-permissions-review/` have requested dimensions; four equivalent x64/x86 error pairs match exactly. Arabic/light and English/dark error views and Arabic/light local completion were opened at original pixels. The translated message fits without clipping, the new two-color brand and v1.0.0 remain, and completion still uses `https://PraxisRX:8443` with the status card removed. Compact 78-DPI views and both languages/themes are included. Full setup/installer tests and vet, protected inheritance/retained-file regressions and exact artifact validation passed on both architectures; no actual clinic host settings were changed.
 
 Current installer hashes: x64 `6808E7C465C32EA90FCAE4B4B1C0EFDFA6D03CE9E5E6552A8EF001EFAD853DF8` (26,271,744 bytes), x86 `211E02FF8C7A3178345FC9AD967DB5B543E92EB93A1FB1BA6070BAFCD745F47A` (25,319,424 bytes), superseding earlier controller/GUI builds. Embedded 1.0.0 server hashes are unchanged.
 
@@ -187,9 +193,9 @@ Native tests verify keyboard dismissal, external destruction, owner enabled/focu
 
 Final result: passed. No actionable finding remains within the requested error-dialog scope.
 
-## Shared PraxisRx address — current 1.0.0 revision
+## Shared PraxisRX address — current 1.0.0 revision
 
-The user's completion screenshot selected local-only mode but displayed localhost. Their explicit reply requested PraxisRx in both modes. Actual fresh-plan defaults, local-name provisioning and legacy-local migration now support `https://PraxisRx:8443`; local-only remains loopback-bound and creates no LAN firewall rule. The GUI reloads the authenticated effective plan after an interrupted migration so its Retry action uses the retained settings.
+The user's completion screenshot selected local-only mode but displayed localhost. Their explicit reply requested PraxisRX in both modes. Actual fresh-plan defaults, local-name provisioning and legacy-local migration now support `https://PraxisRX:8443`; local-only remains loopback-bound and creates no LAN firewall rule. The GUI reloads the authenticated effective plan after an interrupted migration so its Retry action uses the retained settings.
 
 Current exact executable captures under `.local/installer-both-mode-alias-review/` include local/LAN completion in both languages and themes, compact local views and larger Arabic local views. The URL is fully visible beside the correct local/LAN radio selection; the header shows v1.0.0 and private recovery/setup fields stay masked. All 22 dimensions and eight equivalent architecture pairs passed. Existing fonts, palette, layout, controls, slogan and themed error dialog are retained.
 

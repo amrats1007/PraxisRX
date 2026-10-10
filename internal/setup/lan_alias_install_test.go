@@ -55,7 +55,7 @@ func (f *aliasInstallEffects) RemoveLANAlias(context.Context, Plan) error {
 }
 func (f *aliasInstallEffects) WaitReady(ctx context.Context, p Plan) error {
 	if lanAliasApplies(p) && !f.alias {
-		return errors.New("PraxisRx alias is missing before browser readiness")
+		return errors.New("PraxisRX alias is missing before browser readiness")
 	}
 	return f.testEffects.WaitReady(ctx, p)
 }
@@ -70,14 +70,14 @@ func lanInstallPlan(t *testing.T) Plan {
 	return p
 }
 
-func TestLANInstallPreparesPraxisRxAliasBeforeOpeningBrowser(t *testing.T) {
+func TestLANInstallPreparesPraxisRXAliasBeforeOpeningBrowser(t *testing.T) {
 	p := lanInstallPlan(t)
 	f := &aliasInstallEffects{testEffects: &testEffects{}}
 	result, err := Install(context.Background(), p, testPayload(t), "synthetic recovery phrase", f, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Origin != "https://PraxisRx:8443" || f.ensures != 1 || f.removes != 0 || !f.alias {
+	if result.Origin != "https://PraxisRX:8443" || f.ensures != 1 || f.removes != 0 || !f.alias {
 		t.Fatal("LAN setup did not retain its new browser alias")
 	}
 }
@@ -89,10 +89,10 @@ func TestLocalInstallProvisionsBrandedHTTPSAndAliasWithoutOpeningFirewall(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Origin != "https://PraxisRx:8443" || p.Runtime.Listen != "127.0.0.1:8443" || p.LAN || f.firewall {
+	if result.Origin != "https://PraxisRX:8443" || p.Runtime.Listen != "127.0.0.1:8443" || p.LAN || f.firewall {
 		t.Fatalf("branded local setup changed its network exposure: %+v %+v", p.Runtime, result)
 	}
-	if !reflect.DeepEqual(f.tlsSANs, []string{"PraxisRx"}) {
+	if !reflect.DeepEqual(f.tlsSANs, []string{"PraxisRX"}) {
 		t.Fatalf("HTTPS provisioning omitted the browser name: %v", f.tlsSANs)
 	}
 	if f.ensures != 1 || f.removes != 0 || !f.alias {
@@ -131,7 +131,7 @@ func TestLANFailureRemovesOnlyAliasCreatedByCurrentAttempt(t *testing.T) {
 	}
 }
 
-func TestLegacyLANInstallDoesNotEditPraxisRxAlias(t *testing.T) {
+func TestLegacyLANInstallDoesNotEditPraxisRXAlias(t *testing.T) {
 	p := lanInstallPlan(t)
 	p.Runtime.LANOrigin = "https://LEGACY-PC:8443"
 	p.SANs = []string{"LEGACY-PC"}

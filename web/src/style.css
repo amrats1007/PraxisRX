@@ -314,6 +314,28 @@ html[lang="ar"] .brand {
 .brand > b > span {
   color: var(--teal);
 }
+.brand-symbol-frame {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  border: 1px solid #c6d7df;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #fafdff, #e5eef3);
+  box-shadow:
+    inset 1px 1px 1px #fff,
+    inset -1px -2px 3px #17334e14,
+    0 3px 7px #17334e20;
+}
+html[data-theme="dark"] .brand-symbol-frame {
+  border-color: #456075;
+  background: linear-gradient(145deg, #2d465b, #172b3d);
+  box-shadow:
+    inset 1px 1px 1px #b6d5e52e,
+    inset -1px -2px 3px #06142166,
+    0 3px 7px #0003;
+}
 .brand-symbol {
   display: block;
   width: 40px;
@@ -1230,6 +1252,11 @@ dd {
 @media (max-width: 850px) {
   .brand {
     gap: 8px;
+  }
+  .brand-symbol-frame {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
   }
   .brand-symbol {
     width: 36px;

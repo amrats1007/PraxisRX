@@ -143,6 +143,18 @@ type artifactRetry struct {
 	m *uninstallManifest
 }
 
+func uninstallHostsArtifactName(retry *artifactRetry) (string, error) {
+	const canonical = "hosts:managed PraxisRX alias"
+	if retry == nil {
+		return canonical, nil
+	}
+	if retry.m == nil || retry.e.Kind != "hosts" || (retry.e.Name != canonical && retry.e.Name != "hosts:managed "+previousAliasHostname+" alias") {
+		return "", errors.New("uninstall receipt hosts artifact name is unrelated")
+	}
+	// Intent/Done keys and authenticated artifact evidence are immutable.
+	return retry.e.Name, nil
+}
+
 func (a *nativeUninstallArtifacts) captureCertificate(ctx context.Context, der []byte, scope string, retry *artifactRetry) error {
 	if scope != "LocalMachine" {
 		return errors.New("uninstall certificate store scope is invalid")
@@ -347,6 +359,10 @@ func (a *nativeUninstallArtifacts) captureHosts(ctx context.Context, p Plan, ret
 		}
 		return nil
 	}
+	name, e := uninstallHostsArtifactName(retry)
+	if e != nil {
+		return e
+	}
 	system, e := windows.GetSystemDirectory()
 	if e != nil {
 		return e
@@ -376,13 +392,12 @@ func (a *nativeUninstallArtifacts) captureHosts(ctx context.Context, p Plan, ret
 		return e
 	}
 	if manual {
-		a.retained = append(a.retained, "manual/unmarked PraxisRx hosts mappings")
-		a.remaining = append(a.remaining, "manual/unmarked PraxisRx hosts mappings")
+		a.retained = append(a.retained, "manual/unmarked PraxisRX hosts mappings")
+		a.remaining = append(a.remaining, "manual/unmarked PraxisRX hosts mappings")
 	}
 	if len(owned) > 1 {
 		return errors.New("uninstall found duplicate managed hosts mappings")
 	}
-	name := "hosts:managed PraxisRx alias"
 	if len(owned) == 0 {
 		close()
 		if retry != nil {

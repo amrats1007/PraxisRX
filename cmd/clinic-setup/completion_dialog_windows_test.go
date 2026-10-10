@@ -16,7 +16,7 @@ func TestCompletionDialogHasLocalizedAccessibleSuccessLabels(t *testing.T) {
 				runtime.LockOSThread()
 				t.Cleanup(runtime.UnlockOSThread)
 				w := errorDialogTestOwner(t, language, dark)
-				d, err := newSetupCompletionDialog(w, w.window, "https://PraxisRx:8443", true)
+				d, err := newSetupCompletionDialog(w, w.window, "https://PraxisRX:8443", true)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -50,7 +50,7 @@ func TestCompletionDialogKeepsAllHandoffInformationSelectableAndScrollable(t *te
 	runtime.LockOSThread()
 	t.Cleanup(runtime.UnlockOSThread)
 	w := errorDialogTestOwner(t, "ar", true)
-	detail := "https://PraxisRx:8443\r\n" + strings.Repeat("معلومات الوصول وملف حزمة الاسترداد C:\\PraxisRX-Preview\\backups\\recovery.json\r\n", 90) + "END OF HANDOFF"
+	detail := "https://PraxisRX:8443\r\n" + strings.Repeat("معلومات الوصول وملف حزمة الاسترداد C:\\PraxisRX-Preview\\backups\\recovery.json\r\n", 90) + "END OF HANDOFF"
 	d, err := newSetupCompletionDialog(w, w.window, detail, true)
 	if err != nil {
 		t.Fatal(err)

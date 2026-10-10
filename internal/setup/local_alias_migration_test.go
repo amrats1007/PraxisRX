@@ -68,7 +68,7 @@ func (f *localAliasEffects) RunServer(ctx context.Context, p Plan, args []string
 	return f.phraseEffects.RunServer(ctx, p, args, secret)
 }
 func (f *localAliasEffects) WaitReady(ctx context.Context, p Plan) error {
-	if !f.alias || !f.tlsAlias || p.Runtime.Listen != "127.0.0.1:8443" || p.Runtime.LANOrigin != "https://PraxisRx:8443" {
+	if !f.alias || !f.tlsAlias || p.Runtime.Listen != "127.0.0.1:8443" || (p.Runtime.LANOrigin != "https://PraxisRX:8443" && p.Runtime.LANOrigin != "https://"+previousBrandHostname()+":8443") {
 		return errors.New("alias readiness is incomplete")
 	}
 	if f.fail == "health" {
@@ -161,7 +161,7 @@ func TestLegacyLocalAliasMigrationFailureSafelyResumes(t *testing.T) {
 			}
 			f.fail = ""
 			result, err := Install(context.Background(), resume, payload, "", f, nil)
-			if err != nil || result.Origin != "https://PraxisRx:8443" || result.RecoveryPassphrase != phrase {
+			if err != nil || result.Origin != "https://PraxisRX:8443" || result.RecoveryPassphrase != phrase {
 				t.Fatalf("failed migration did not resume with retained credentials: %v", err)
 			}
 			if f.renewals != 1 || f.wraps != 1 || !f.service.Running {
@@ -218,13 +218,13 @@ func TestLegacyLocalAliasRejectsForeignServerAndInvalidMarker(t *testing.T) {
 			case "server":
 				os.WriteFile(p.Executable, []byte("foreign release"), 0600)
 			case "marker-version":
-				j.LocalPraxisRxAlias = 2
+				j.LocalPraxisRXAlias = 3
 			case "marker-lan":
-				j.LocalPraxisRxAlias = 1
+				j.LocalPraxisRXAlias = 1
 				j.Plan.LAN = true
 				j.Plan.Runtime.Listen = ":8443"
 			case "marker-origin":
-				j.LocalPraxisRxAlias = 1
+				j.LocalPraxisRXAlias = 1
 				j.Plan.Runtime.LANOrigin = "https://other:8443"
 			}
 			if err := saveJournal(p.JournalFile, j); err != nil {
@@ -243,8 +243,8 @@ func TestLegacyLocalAliasRejectsForeignServerAndInvalidMarker(t *testing.T) {
 func TestLocalAliasShortcutMigrationOnlyChangesOwnedLegacyContents(t *testing.T) {
 	p, _, _, _ := legacyLocalFixture(t)
 	target := p
-	target.Runtime.LANOrigin = "https://PraxisRx:8443"
-	target.SANs = []string{"PraxisRx"}
+	target.Runtime.LANOrigin = "https://PraxisRX:8443"
+	target.SANs = []string{"PraxisRX"}
 	old := localAliasShortcutBytes(p.Runtime.LANOrigin)
 	updated, changed, err := replaceLocalAliasShortcut(old, p, target)
 	if err != nil || !changed || !bytes.Equal(updated, localAliasShortcutBytes(target.Runtime.LANOrigin)) {
@@ -272,7 +272,7 @@ func TestLegacyLocalAliasMigrationPreservesManualRecoveryAndMissingService(t *te
 			}
 			pkg, _ := os.ReadFile(p.RecoveryFile)
 			result, err := Install(context.Background(), p, payload, "", f, nil)
-			if err != nil || result.Origin != "https://PraxisRx:8443" || result.RecoveryPassphrase != "" || !f.service.Running || f.firewallCalls != 0 {
+			if err != nil || result.Origin != "https://PraxisRX:8443" || result.RecoveryPassphrase != "" || !f.service.Running || f.firewallCalls != 0 {
 				t.Fatalf("manual existing local clinic did not migrate: %v", err)
 			}
 			after, _ := os.ReadFile(p.RecoveryFile)
@@ -310,7 +310,7 @@ func TestLegacyLocalAliasMigrationRetainsClinicAuthority(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Origin != "https://PraxisRx:8443" || result.RecoveryPassphrase != phrase || !f.service.Running || f.renewals != 1 || f.firewallCalls != 0 {
+	if result.Origin != "https://PraxisRX:8443" || result.RecoveryPassphrase != phrase || !f.service.Running || f.renewals != 1 || f.firewallCalls != 0 {
 		t.Fatalf("legacy local clinic was not safely migrated: origin=%s renewals=%d running=%v firewall=%d", result.Origin, f.renewals, f.service.Running, f.firewallCalls)
 	}
 	for path, raw := range before {
@@ -331,7 +331,7 @@ func TestLegacyLocalAliasMigrationRetainsClinicAuthority(t *testing.T) {
 		t.Fatalf("migrated journal no longer resumes: %v", err)
 	}
 	result, err = Install(context.Background(), resume, payload, "", f, nil)
-	if err != nil || result.Origin != "https://PraxisRx:8443" || result.RecoveryPassphrase != phrase || f.renewals != 1 {
+	if err != nil || result.Origin != "https://PraxisRX:8443" || result.RecoveryPassphrase != phrase || f.renewals != 1 {
 		t.Fatalf("migrated alias retry replaced authority or renewed twice: %v", err)
 	}
 	if strings.Contains(strings.Join(f.secrets, " "), phrase) {

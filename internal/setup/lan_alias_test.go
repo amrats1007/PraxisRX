@@ -12,12 +12,12 @@ import (
 )
 
 func TestLANAliasAddsOneOwnedEntryAndPreservesUnrelatedBytes(t *testing.T) {
-	for _, original := range []string{"", "\xef\xbb\xbf", "# Windows hosts\r\n127.0.0.1 localhost\r\n", "# Unix lines\n::1 localhost\n", "# no final newline", "# CR lines\r::1 localhost\r", "127.0.0.1 other # PraxisRx mentioned only in a comment\r\n"} {
+	for _, original := range []string{"", "\xef\xbb\xbf", "# Windows hosts\r\n127.0.0.1 localhost\r\n", "# Unix lines\n::1 localhost\n", "# no final newline", "# CR lines\r::1 localhost\r", "127.0.0.1 other # PraxisRX mentioned only in a comment\r\n"} {
 		got, created, err := addLANAlias([]byte(original))
 		if err != nil || !created || !bytes.HasPrefix(got, []byte(original)) {
 			t.Fatalf("unrelated content modified: %q %v", got, err)
 		}
-		if !strings.Contains(string(got), "127.0.0.1\tPraxisRx\t# PraxisRX managed LAN alias v1") {
+		if !strings.Contains(string(got), "127.0.0.1\tPraxisRX\t# PraxisRX managed LAN alias v1") {
 			t.Fatalf("missing owned alias: %q", got)
 		}
 		again, created, err := addLANAlias(got)
@@ -32,7 +32,7 @@ func TestLANAliasAddsOneOwnedEntryAndPreservesUnrelatedBytes(t *testing.T) {
 }
 
 func TestLANAliasRefusesUnownedCaseInsensitiveIPv4AndIPv6Mappings(t *testing.T) {
-	for _, original := range []string{"127.0.0.1 PraxisRx\r\n", "192.168.1.10\tother PRAXISRX # existing\n", "::1 praxisrx\n", "2001:db8::1 other praxisRx\n", "bad-address PraxisRx\n", "\xef\xbb\xbf127.0.0.1 praxisrx\n", "127.0.0.1\tPraxisRx\t# PraxisRX managed LAN alias v1 altered\n"} {
+	for _, original := range []string{"127.0.0.1 PraxisRX\r\n", "192.168.1.10\tother PRAXISRX # existing\n", "::1 praxisrx\n", "2001:db8::1 other PraxisRX\n", "bad-address PraxisRX\n", "\xef\xbb\xbf127.0.0.1 praxisrx\n", "127.0.0.1\tPraxisRX\t# PraxisRX managed LAN alias v1 altered\n"} {
 		got, created, err := addLANAlias([]byte(original))
 		if err == nil || created || !bytes.Equal(got, []byte(original)) {
 			t.Fatalf("unowned alias adopted or changed: %q %v", got, err)
@@ -58,7 +58,7 @@ func TestLANAliasAppliesOnlyToBrandedOriginsInBothModes(t *testing.T) {
 		lan    bool
 		origin string
 		want   bool
-	}{{true, "https://PraxisRx:8443", true}, {true, "https://praxisrx:8443", true}, {false, "https://PraxisRx:8443", true}, {false, "https://localhost:8443", false}, {true, "https://CLINIC-PC:8443", false}, {false, "http://PraxisRx:8443", false}} {
+	}{{true, "https://PraxisRX:8443", true}, {true, "https://praxisrx:8443", true}, {false, "https://PraxisRX:8443", true}, {false, "https://localhost:8443", false}, {true, "https://CLINIC-PC:8443", false}, {false, "http://PraxisRX:8443", false}} {
 		p := Plan{LAN: tc.lan, Runtime: Runtime{LANOrigin: tc.origin}}
 		if lanAliasApplies(p) != tc.want {
 			t.Fatalf("alias mode incorrect: %+v", tc)

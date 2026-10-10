@@ -382,7 +382,7 @@ func (a *App) recovery(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("Content-Disposition", "attachment; filename=praxisrx-recovery.prxr")
+	w.Header().Set("Content-Disposition", "attachment; filename=PraxisRX-recovery.prxr")
 	w.Write(bytes)
 }
 func (a *App) export(w http.ResponseWriter, r *http.Request) {
@@ -411,8 +411,8 @@ func (a *App) export(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", "attachment; filename=praxisrx-encrypted-export.zip")
-	http.ServeContent(w, r, "praxisrx-encrypted-export.zip", time.Time{}, f)
+	w.Header().Set("Content-Disposition", "attachment; filename=PraxisRX-encrypted-export.zip")
+	http.ServeContent(w, r, "PraxisRX-encrypted-export.zip", time.Time{}, f)
 }
 
 type Event struct {

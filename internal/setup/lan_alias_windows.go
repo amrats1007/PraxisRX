@@ -43,7 +43,7 @@ func clearLocalResolverCache() {
 
 func editNativeLANAlias(ctx context.Context, transform func([]byte) ([]byte, bool, error)) (bool, error) {
 	if !platform.IsAdministrator() {
-		return false, errors.New("local PraxisRx alias setup requires elevated administrator")
+		return false, errors.New("local PraxisRX alias setup requires elevated administrator")
 	}
 	system, err := windows.GetSystemDirectory()
 	if err != nil {

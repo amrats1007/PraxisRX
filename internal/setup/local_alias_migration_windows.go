@@ -17,7 +17,7 @@ import (
 )
 
 func (fx NativeEffects) VerifyLocalAliasTLS(ctx context.Context, base, target Plan) (bool, error) {
-	if !isLegacyLocalPlan(base) || target.LAN || target.Runtime.Listen != "127.0.0.1:8443" || target.Runtime.LANOrigin != "https://PraxisRx:8443" {
+	if !isLegacyLocalPlan(base) || target.LAN || target.Runtime.Listen != "127.0.0.1:8443" || !isBrandedLocalOrigin(target.Runtime.LANOrigin) {
 		return false, errors.New("local HTTPS migration authority is unrelated")
 	}
 	// The owned existing CLI checks DB CA reference, encrypted CA, root, leaf
@@ -45,7 +45,7 @@ func (fx NativeEffects) VerifyLocalAliasTLS(ctx context.Context, base, target Pl
 	if err != nil {
 		return false, err
 	}
-	if err = certificate.VerifyHostname("PraxisRx"); err != nil {
+	if err = certificate.VerifyHostname("PraxisRX"); err != nil {
 		var nameError x509.HostnameError
 		if errors.As(err, &nameError) {
 			return false, nil

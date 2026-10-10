@@ -49,8 +49,8 @@ func TestNativeLocalAliasTLSContractWithExistingRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	target := p
-	target.Runtime.LANOrigin = "https://PraxisRx:8443"
-	target.SANs = []string{"PraxisRx"}
+	target.Runtime.LANOrigin = "https://PraxisRX:8443"
+	target.SANs = []string{"PraxisRX"}
 	if ready, err := fx.VerifyLocalAliasTLS(ctx, p, target); err != nil || ready {
 		t.Fatalf("legacy TLS did not validate with missing alias SAN: %v", err)
 	}
@@ -74,11 +74,11 @@ func TestNativeLocalAliasTLSContractWithExistingRelease(t *testing.T) {
 	if err := lock.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := fx.RunServer(ctx, p, []string{"tls-renew", "--config", p.ConfigFile, "--san", "PraxisRx"}, ""); err != nil {
+	if err := fx.RunServer(ctx, p, []string{"tls-renew", "--config", p.ConfigFile, "--san", "PraxisRX"}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if ready, err := fx.VerifyLocalAliasTLS(ctx, p, target); err != nil || !ready {
-		t.Fatalf("real renewed HTTPS did not support PraxisRx: %v", err)
+		t.Fatalf("real renewed HTTPS did not support PraxisRX: %v", err)
 	}
 	aliasRuntime, _ := json.Marshal(target.Runtime)
 	if err := os.WriteFile(p.ConfigFile, aliasRuntime, 0600); err != nil {
@@ -181,8 +181,8 @@ func TestPinnedLocalShortcutMigrationWithAdministratorDescriptor(t *testing.T) {
 	p.Runtime.LANOrigin = "https://localhost:8443"
 	p.SANs = nil
 	target := p
-	target.Runtime.LANOrigin = "https://PraxisRx:8443"
-	target.SANs = []string{"PraxisRx"}
+	target.Runtime.LANOrigin = "https://PraxisRX:8443"
+	target.SANs = []string{"PraxisRX"}
 	path := filepath.Join(dir, "PraxisRX.url")
 	if err = os.WriteFile(path, localAliasShortcutBytes(p.Runtime.LANOrigin), 0600); err != nil {
 		t.Fatal(err)

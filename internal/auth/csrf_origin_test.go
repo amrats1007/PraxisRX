@@ -7,13 +7,13 @@ import (
 )
 
 func TestCSRFOriginAcceptsBrowserCanonicalHostCaseWithoutOtherOrigins(t *testing.T) {
-	s := &Service{opt: Options{Origins: []string{"https://PraxisRx:8443"}}}
+	s := &Service{opt: Options{Origins: []string{"https://PraxisRX:8443"}}}
 	for _, test := range []struct {
 		name, origin, token string
 		want                bool
 	}{
 		{"browser lowercase", "https://praxisrx:8443", "session-csrf", true},
-		{"configured case", "https://PraxisRx:8443", "session-csrf", true},
+		{"configured case", "https://PraxisRX:8443", "session-csrf", true},
 		{"other case", "https://PRAXISRX:8443", "session-csrf", true},
 		{"different host", "https://praxisrx.example:8443", "session-csrf", false},
 		{"Unicode lookalike is a different host", "https://praxiſrx:8443", "session-csrf", false},
@@ -38,10 +38,10 @@ func TestCSRFOriginAcceptsBrowserCanonicalHostCaseWithoutOtherOrigins(t *testing
 	}
 }
 
-func TestConfiguredPraxisRxBrowserOriginCanMutateOnlyItsAuthenticatedSession(t *testing.T) {
+func TestConfiguredPraxisRXBrowserOriginCanMutateOnlyItsAuthenticatedSession(t *testing.T) {
 	f := fixture(t)
 	f.svc.opt.Development = false
-	f.svc.opt.Origins = []string{"https://PraxisRx:8443"}
+	f.svc.opt.Origins = []string{"https://PraxisRX:8443"}
 	client := f.actor("clinic-admin", "staff", []string{"settings.manage"})
 	for _, test := range []struct {
 		origin string

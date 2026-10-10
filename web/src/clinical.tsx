@@ -277,7 +277,7 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
                       v.from +
                       "&to=" +
                       v.to,
-                    "praxisrx-timeline-" + patientId + "." + v.format,
+                    "PraxisRX-timeline-" + patientId + "." + v.format,
                   )
                 }
               >
@@ -790,7 +790,7 @@ function Record({
                   (guardian ? "/guardian" : "/staff") +
                     "/print-artifacts/" +
                     item.id,
-                  "praxisrx-record-" + item.id + ".pdf",
+                  "PraxisRX-record-" + item.id + ".pdf",
                 ).catch((error) => notify(error.message, true))
               }
             >

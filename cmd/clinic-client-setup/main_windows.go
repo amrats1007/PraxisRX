@@ -160,7 +160,7 @@ func (w *wizard) remove(hwnd uintptr) error {
 		message(hwnd, "لا يوجد تثبيت عميل مسجل.\nNo registered client installation.", 0)
 		return nil
 	}
-	text := "إزالة المكونات المملوكة فقط / Remove owned components only:\n" + r.Manifest.Origin + "\n"
+	text := "إزالة المكونات المملوكة فقط / Remove owned components only:\n" + setup.DisplayOrigin(r.Manifest.Origin) + "\n"
 	for _, v := range r.Effects {
 		if v.Owned && v.State != "removed" {
 			text += v.Name + "\n"
@@ -194,7 +194,7 @@ func (w *wizard) install() error {
 	if e := w.load(); e != nil {
 		return e
 	}
-	if message(w.window, "قارن البصمة مع معلومات جهاز العيادة قبل المتابعة. استبدال الحزمة والشهادة معاً لا يثبت الهوية.\nCompare this fingerprint with the clinic host information before trusting it.\n\n"+w.kit.Origin+"\nSHA256: "+w.kit.RootSHA256, 0x24) != 6 {
+	if message(w.window, "قارن البصمة مع معلومات جهاز العيادة قبل المتابعة. استبدال الحزمة والشهادة معاً لا يثبت الهوية.\nCompare this fingerprint with the clinic host information before trusting it.\n\n"+setup.DisplayOrigin(w.kit.Origin)+"\nSHA256: "+w.kit.RootSHA256, 0x24) != 6 {
 		return nil
 	}
 	var plan *setup.NetworkPlan
@@ -311,7 +311,7 @@ func (w *wizard) show() error {
 	}
 	w.window = h
 	control(h, "STATIC", "إعداد جهاز العيادة / Clinic client installation and repair", 0, 20, 20, 790, 28, 0)
-	control(h, "EDIT", w.kit.Origin+"\r\nSHA256: "+w.kit.RootSHA256, 0x800|4|0x200000, 20, 55, 790, 62, 0)
+	control(h, "EDIT", setup.DisplayOrigin(w.kit.Origin)+"\r\nSHA256: "+w.kit.RootSHA256, 0x800|4|0x200000, 20, 55, 790, 62, 0)
 	w.manual = control(h, "BUTTON", "شبكة بدون DHCP: عنوان ثابت للعميل / No DHCP: configure static client address", 3, 20, 135, 790, 30, 9)
 	if w.o.manual {
 		send.Call(w.manual, 0xF1, 1, 0)

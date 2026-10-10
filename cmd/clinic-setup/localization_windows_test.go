@@ -56,8 +56,8 @@ func TestInstallerEnglishProgressTranslatesAllCurrentSetupStages(t *testing.T) {
 		"إنشاء حزمة الاسترداد وأول نسخة احتياطية مشفرة",
 		"تثبيت خدمة العيادة للتشغيل التلقائي",
 		"تثبيت شهادة العيادة العامة على هذا الجهاز",
-		"تعريف اسم PraxisRx على هذا الكمبيوتر",
-		"تحديث عنوان هذا الجهاز إلى PraxisRx مع الاحتفاظ ببيانات العيادة",
+		"تعريف اسم PraxisRX على هذا الكمبيوتر",
+		"تحديث عنوان هذا الجهاز إلى PraxisRX مع الاحتفاظ ببيانات العيادة",
 		"السماح لأجهزة الشبكة المحلية الخاصة بالاتصال",
 		"بدء الخدمة والتحقق من الاتصال الآمن",
 		"اكتمل التثبيت. احتفظ بحزمة الاسترداد والعبارة السرية في مكانين منفصلين",
@@ -78,7 +78,7 @@ func TestInstallerEnglishProgressTranslatesAllCurrentSetupStages(t *testing.T) {
 }
 
 func TestLocalizedCompletionKeepsHandoffAndHidesCertificateDetailsInBothModes(t *testing.T) {
-	result := setup.Result{Origin: "https://PraxisRx:8443", RecoveryFile: `C:\clinic\recovery.pkg`, RootCertificateFile: `C:\clinic\root.crt`, RecoveryPassphrase: "private recovery phrase", BootstrapToken: "private bootstrap token"}
+	result := setup.Result{Origin: "https://PraxisRX:8443", RecoveryFile: `C:\clinic\recovery.pkg`, RootCertificateFile: `C:\clinic\root.crt`, RecoveryPassphrase: "private recovery phrase", BootstrapToken: "private bootstrap token"}
 	for _, lang := range []string{"ar", "en"} {
 		for _, mode := range []struct {
 			name string
@@ -189,7 +189,7 @@ func TestLocalizedTechnicalDetailsOmitsUnavailableCertificateValues(t *testing.T
 
 func TestLocalizedCompletionAndTechnicalDetailsRedactSecretsInPublicFields(t *testing.T) {
 	result := setup.Result{
-		Origin:              "https://PraxisRx:8443/private-recovery-phrase",
+		Origin:              "https://PraxisRX:8443/private-recovery-phrase",
 		RecoveryFile:        `C:\clinic\private-setup-token\recovery.pkg`,
 		RootCertificateFile: `C:\clinic\private-recovery-phrase\private-setup-token\root.crt`,
 		RecoveryPassphrase:  "private-recovery-phrase",

@@ -23,15 +23,19 @@ func effectiveJournalPlan(j journal) (Plan, error) {
 }
 
 func effectiveJournalPlanWithValidation(j journal, validate func(Plan) error) (Plan, error) {
-	if j.LocalPraxisRxAlias == 0 {
+	if j.LocalPraxisRXAlias == 0 {
 		return j.Plan, nil
 	}
-	if j.LocalPraxisRxAlias != 1 || !isLegacyLocalPlan(j.Plan) || !j.Copied || !j.TLS || !j.Initialized {
-		return Plan{}, errors.New("invalid local PraxisRx migration authority")
+	if (j.LocalPraxisRXAlias != 1 && j.LocalPraxisRXAlias != 2) || !isLegacyLocalPlan(j.Plan) || !j.Copied || !j.TLS || !j.Initialized {
+		return Plan{}, errors.New("invalid local PraxisRX migration authority")
 	}
 	p := j.Plan
-	p.Runtime.LANOrigin = "https://PraxisRx:8443"
-	p.SANs = []string{"PraxisRx"}
+	p.Runtime.LANOrigin = "https://PraxisRX:8443"
+	p.SANs = []string{"PraxisRX"}
+	if j.LocalPraxisRXAlias == 1 {
+		p.Runtime.LANOrigin = previousAliasOrigin
+		p.SANs = []string{previousAliasHostname}
+	}
 	if err := validate(p); err != nil {
 		return Plan{}, err
 	}
@@ -39,7 +43,7 @@ func effectiveJournalPlanWithValidation(j journal, validate func(Plan) error) (P
 }
 
 func ownedRuntimeMatches(j journal, p Plan, saved Runtime) bool {
-	return saved == p.Runtime || (j.LocalPraxisRxAlias == 1 && !j.Complete && saved == j.Plan.Runtime)
+	return saved == p.Runtime || ((j.LocalPraxisRXAlias == 1 || j.LocalPraxisRXAlias == 2) && !j.Complete && saved == j.Plan.Runtime)
 }
 
 type localAliasMigrationEffects interface {
@@ -79,16 +83,16 @@ func readOwnedLocalRuntime(ctx context.Context, j journal, p Plan, fx Effects) (
 	return raw, saved, nil
 }
 
-func migrateLocalPraxisRxAlias(ctx context.Context, before journal, j *journal, fx Effects, service ServiceInfo, saveState func() error, notify func(string)) (target Plan, stopped bool, err error) {
+func migrateLocalPraxisRXAlias(ctx context.Context, before journal, j *journal, fx Effects, service ServiceInfo, saveState func() error, notify func(string)) (target Plan, stopped bool, err error) {
 	if !isLegacyLocalPlan(before.Plan) {
-		return before.Plan, false, errors.New("local PraxisRx migration requires the original private localhost plan")
+		return before.Plan, false, errors.New("local PraxisRX migration requires the original private localhost plan")
 	}
 	migrationFX, ok := fx.(localAliasMigrationEffects)
 	if !ok {
-		return before.Plan, false, errors.New("local PraxisRx migration is unavailable in these installer effects")
+		return before.Plan, false, errors.New("local PraxisRX migration is unavailable in these installer effects")
 	}
 	if !before.Copied || !before.TLS || !before.Initialized {
-		return before.Plan, false, errors.New("local PraxisRx migration requires completed clinic and TLS authority")
+		return before.Plan, false, errors.New("local PraxisRX migration requires completed clinic and TLS authority")
 	}
 	// Authenticate the exact existing runtime before setting the marker or
 	// stopping a service. The original installed server digest was checked by
@@ -101,8 +105,8 @@ func migrateLocalPraxisRxAlias(ctx context.Context, before journal, j *journal, 
 	if err != nil {
 		return current, false, err
 	}
-	if j.LocalPraxisRxAlias == 0 {
-		j.LocalPraxisRxAlias, j.Complete = 1, false
+	if j.LocalPraxisRXAlias == 0 {
+		j.LocalPraxisRXAlias, j.Complete = 2, false
 		if err = saveState(); err != nil {
 			return before.Plan, false, err
 		}
@@ -111,10 +115,10 @@ func migrateLocalPraxisRxAlias(ctx context.Context, before journal, j *journal, 
 	if err != nil {
 		return current, false, err
 	}
-	if before.LocalPraxisRxAlias == 1 && before.Complete {
+	if before.LocalPraxisRXAlias != 0 && before.Complete {
 		return target, false, nil
 	}
-	notify("تحديث عنوان هذا الجهاز إلى PraxisRx مع الاحتفاظ ببيانات العيادة")
+	notify("تحديث عنوان هذا الجهاز إلى PraxisRX مع الاحتفاظ ببيانات العيادة")
 	needsRuntime := saved != target.Runtime
 	// TLS checking and renewal both acquire the existing server's instance
 	// lock, so stop the authenticated owner before asking its CLI to verify.
@@ -131,14 +135,14 @@ func migrateLocalPraxisRxAlias(ctx context.Context, before journal, j *journal, 
 	if !ready {
 		// Existing CLI renewal preserves the encrypted clinic CA and trusted
 		// root. No clinical initialization or recovery generation is performed.
-		if err = fx.RunServer(ctx, before.Plan, []string{"tls-renew", "--config", before.Plan.ConfigFile, "--san", "PraxisRx"}, ""); err != nil {
+		if err = fx.RunServer(ctx, before.Plan, []string{"tls-renew", "--config", before.Plan.ConfigFile, "--san", target.SANs[0]}, ""); err != nil {
 			return target, stopped, err
 		}
 		if ready, err = migrationFX.VerifyLocalAliasTLS(ctx, before.Plan, target); err != nil {
 			return target, stopped, err
 		}
 		if !ready {
-			return target, stopped, errors.New("renewed clinic HTTPS certificate does not include PraxisRx")
+			return target, stopped, errors.New("renewed clinic HTTPS certificate does not include PraxisRX")
 		}
 	}
 	// Install the loopback mapping before publishing the new browser origin.
@@ -179,7 +183,7 @@ func localAliasShortcutBytes(origin string) []byte {
 }
 
 func replaceLocalAliasShortcut(raw []byte, base, target Plan) ([]byte, bool, error) {
-	if !isLegacyLocalPlan(base) || target.LAN || target.Runtime.Listen != "127.0.0.1:8443" || target.Runtime.LANOrigin != "https://PraxisRx:8443" {
+	if !isLegacyLocalPlan(base) || target.LAN || target.Runtime.Listen != "127.0.0.1:8443" || !isBrandedLocalOrigin(target.Runtime.LANOrigin) {
 		return raw, false, errors.New("shortcut migration network authority is unrelated")
 	}
 	copyTarget := target

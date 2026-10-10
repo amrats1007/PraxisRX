@@ -552,7 +552,7 @@ export function Reports() {
                 from +
                 "&to=" +
                 to,
-              `praxisrx-${v.report}-${from}.${v.format}`,
+              `PraxisRX-${v.report}-${from}.${v.format}`,
             );
             notify(t("success"));
           }}

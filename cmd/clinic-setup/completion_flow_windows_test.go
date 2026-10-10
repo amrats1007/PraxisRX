@@ -76,7 +76,7 @@ func TestCompletionPopupCanReopenPublicHandoffWithPrivateFieldsRetained(t *testi
 				t.Fatal(err)
 			}
 			text := windowText(dialog.detail)
-			for _, required := range []string{w.result.Origin, w.result.RecoveryFile, "PraxisRx", "hosts"} {
+			for _, required := range []string{w.result.Origin, w.result.RecoveryFile, "PraxisRX", "hosts"} {
 				if !strings.Contains(text, required) {
 					t.Errorf("completion popup lost handoff value %q", required)
 				}
