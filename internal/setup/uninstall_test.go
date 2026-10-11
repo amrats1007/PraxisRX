@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"github.com/misktech/praxisrx/internal/platform"
 	"io"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -134,6 +136,32 @@ func TestUninstallFullPersistsIntentBeforeDeletingAnyService(t *testing.T) {
 		t.Fatal("destruction preceded durable retry evidence")
 	}
 }
+
+func TestUninstallRetryPersistsAugmentedInventoryBeforeEffectIntent(t *testing.T) {
+	p, f := coordinatorFixture(UninstallFull)
+	p.summary.Services = nil
+	p.manifest.Entries = []platform.UninstallEntry{{Path: "owned-data", Directory: true, FileIndexLow: 10}}
+	p.deps.inventory = func(context.Context) (uninstallFiles, error) {
+		p.manifest.Entries = append(p.manifest.Entries, platform.UninstallEntry{Path: "owned-data/record", FileIndexLow: 17})
+		return f, nil
+	}
+	saves := 0
+	p.deps.save = func(_ context.Context, m *uninstallManifest) error {
+		saves++
+		if len(m.Entries) == 2 {
+			if m.Intent["certificate:exact DER"] {
+				t.Error("effect intent preceded durable augmented inventory")
+			}
+			return errors.New("inventory publication denied")
+		}
+		return nil
+	}
+	var progressed []string
+	_, err := p.Apply(context.Background(), func(name string) { progressed = append(progressed, name) })
+	if err == nil || saves != 2 || len(f.files) != 2 || !f.trust || len(progressed) != 0 {
+		t.Fatalf("inventory publication failure did not preserve pending effects and files: saves=%d files=%v trust=%v progress=%v error=%v", saves, f.files, f.trust, progressed, err)
+	}
+}
 func TestUninstallFullDeletesChildrenBeforeParent(t *testing.T) {
 	p, f := coordinatorFixture(UninstallFull)
 	r, err := p.Apply(context.Background(), nil)
@@ -147,21 +175,74 @@ func TestUninstallFullDeletesChildrenBeforeParent(t *testing.T) {
 		t.Fatalf("wrong deletion order: %v", r.Completed)
 	}
 }
-func TestUninstallRetryRejectsReplacedAndNewObjects(t *testing.T) {
-	for _, kind := range []string{"replacement", "new"} {
-		t.Run(kind, func(t *testing.T) {
+
+// Every rejection must name the object requiring review while retaining the
+// authenticated inventory and preventing destructive service/artifact actions.
+func TestUninstallRetryInventoryFailureIdentifiesRejectedObject(t *testing.T) {
+	for _, test := range []struct {
+		name, reason, path, prefix string
+		change                     func(*uninstallManifest)
+	}{
+		{"duplicate", "duplicate", "owned-data/record", "uninstall receipt has duplicate objects", func(m *uninstallManifest) { m.Entries = append(m.Entries, m.Entries[0]) }},
+		{"new", "new", "owned-data/record", "uninstall retry found a replaced or new object", func(m *uninstallManifest) { m.Entries = m.Entries[1:] }},
+		{"volume", "replaced", "owned-data/record", "uninstall retry found a replaced or new object", func(m *uninstallManifest) { m.Entries[0].VolumeSerialNumber = 9 }},
+		{"file index high", "replaced", "owned-data/record", "uninstall retry found a replaced or new object", func(m *uninstallManifest) { m.Entries[0].FileIndexHigh = 9 }},
+		{"file index low", "replaced", "owned-data/record", "uninstall retry found a replaced or new object", func(m *uninstallManifest) { m.Entries[0].FileIndexLow = 99 }},
+		{"kind", "replaced", "owned-data/record", "uninstall retry found a replaced or new object", func(m *uninstallManifest) { m.Entries[0].Directory = true }},
+		{"creation time high", "replaced", "owned-data/record", "uninstall retry found a replaced or new object", func(m *uninstallManifest) { m.Entries[0].CreationTimeHigh = 9 }},
+		{"creation time low", "replaced", "owned-data/record", "uninstall retry found a replaced or new object", func(m *uninstallManifest) { m.Entries[0].CreationTimeLow = 9 }},
+		{"exact path", "replaced", "owned-data/record", "uninstall retry found a replaced or new object", func(m *uninstallManifest) { m.Entries[0].Path = "OWNED-DATA/record" }},
+		{"reintroduced", "reintroduced", "owned-data/record", "uninstall retry found a replaced or new object", func(m *uninstallManifest) {
+			m.Intent["file:owned-data/record"] = true
+			m.Done["file:owned-data/record"] = true
+		}},
+		{"replacement before reintroduced", "replaced", "owned-data/record", "uninstall retry found a replaced or new object", func(m *uninstallManifest) {
+			m.Entries[0].FileIndexLow = 99
+			m.Intent["file:owned-data/record"] = true
+			m.Done["file:owned-data/record"] = true
+		}},
+		{"missing", "missing", "owned-data/missing", "uninstall retry found an unaccounted missing object", func(m *uninstallManifest) {
+			m.Entries = append(m.Entries, platform.UninstallEntry{Path: "owned-data/missing", FileIndexLow: 42})
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
 			p, f := coordinatorFixture(UninstallFull)
-			p.manifest.Entries = []platform.UninstallEntry{{Path: "owned-data", Directory: true, FileIndexLow: 10}, {Path: "owned-data/record", FileIndexLow: 17}}
-			if kind == "replacement" {
-				p.manifest.Entries[1].FileIndexLow = 99
-			} else {
-				p.manifest.Entries = p.manifest.Entries[:1]
+			p.manifest.Entries = f.Entries()
+			test.change(&p.manifest)
+			beforeServices, beforeFiles := cloneBoolMap(f.services), cloneBoolMap(f.files)
+			result, err := p.Apply(context.Background(), nil)
+			if err == nil || !reflect.DeepEqual(f.services, beforeServices) || !reflect.DeepEqual(f.files, beforeFiles) || !f.trust || len(result.Completed) != 0 {
+				t.Fatalf("rejected retry changed protected objects: %+v %+v %v", f, result, err)
 			}
-			_, err := p.Apply(context.Background(), nil)
-			if err == nil || len(f.services) != 2 || len(f.files) != 2 {
-				t.Fatal("retry adopted changed inventory")
+			wrapped := fmt.Errorf("retry inspection: %w", err)
+			var inventoryErr *UninstallInventoryError
+			if !errors.As(wrapped, &inventoryErr) || inventoryErr.Path != test.path || inventoryErr.Reason != UninstallInventoryReason(test.reason) {
+				t.Fatalf("rejection lost typed path/reason through wrapping: %v", wrapped)
+			}
+			if !strings.HasPrefix(err.Error(), test.prefix) || !strings.Contains(wrapped.Error(), test.path) || !strings.Contains(wrapped.Error(), "("+test.reason+")") {
+				t.Fatalf("rejection did not identify %s at %s: %v", test.reason, test.path, wrapped)
 			}
 		})
+	}
+}
+
+// A failed artifact leaves durable inventory authority; reopening the proposal
+// must reuse it and complete unchanged objects without restarting the clinic.
+func TestUninstallRetryCompletesInterruptedArtifactWithUnchangedIdentities(t *testing.T) {
+	p, f := coordinatorFixture(UninstallFull)
+	f.blocked = "certificate"
+	if _, err := p.Apply(context.Background(), nil); err == nil || f.saved == nil {
+		t.Fatalf("fixture did not retain the interrupted uninstall: %v", err)
+	}
+	p.Close()
+	retry := &UninstallProposal{summary: p.summary, manifest: *f.saved, deps: p.deps, effects: p.effects}
+	f.blocked = ""
+	result, err := retry.Apply(context.Background(), nil)
+	if err != nil || len(f.services) != 0 || len(f.files) != 0 || f.trust || f.started || len(result.Remaining) != 0 {
+		t.Fatalf("unchanged authenticated retry did not finish: %+v %+v %v", f, result, err)
+	}
+	if !reflect.DeepEqual(result.Completed, []string{"service:PraxisRX", "service:PraxisRXStorageGuard", "certificate:exact DER", "file:owned-data/record", "file:owned-data"}) {
+		t.Fatalf("retry lost its completed and resumed effects: %v", result.Completed)
 	}
 }
 func TestUninstallCancelledConsentHasNoEffects(t *testing.T) {

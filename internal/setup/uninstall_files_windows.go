@@ -56,7 +56,7 @@ func uninstallReceiptExtends(next, old uninstallManifest) bool {
 	if next.Version != old.Version || next.Mode != old.Mode || next.ReleaseSHA256 != old.ReleaseSHA256 || !sameUninstallPlan(next.Plan, old.Plan) || !reflect.DeepEqual(next.ControlHashes, old.ControlHashes) || !reflect.DeepEqual(next.Services, old.Services) || !reflect.DeepEqual(next.Artifacts, old.Artifacts) || !reflect.DeepEqual(next.RootEntries, old.RootEntries) {
 		return false
 	}
-	if len(old.Entries) > 0 && !reflect.DeepEqual(next.Entries, old.Entries) {
+	if len(old.Entries) > 0 && !reflect.DeepEqual(next.Entries, old.Entries) && !uninstallSQLiteRetryReceiptExtends(next, old) {
 		return false
 	}
 	for name, intent := range old.Intent {
@@ -429,7 +429,7 @@ func pinNativeUninstallInventory(ctx context.Context, p Plan, m *uninstallManife
 		return nil, e
 	}
 	if len(m.Entries) > 0 {
-		if e = verifyUninstallRetryEntries(*m, files.Entries()); e != nil {
+		if e = reconcileUninstallSQLiteRetryInventory(ctx, m, files); e != nil {
 			files.Close()
 			return nil, e
 		}

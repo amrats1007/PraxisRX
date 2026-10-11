@@ -69,6 +69,43 @@ func TestUninstallResultKeepsUnknownErrorVerbatim(t *testing.T) {
 	}
 }
 
+func TestUninstallInventoryFailureShowsWrappedPathAndReason(t *testing.T) {
+	path := `C:\ProgramData\PraxisRX\data\clinic.db`
+	for _, fixture := range []struct {
+		reason setup.UninstallInventoryReason
+		ar, en string
+	}{
+		{setup.UninstallInventoryNew, "غير مسجل", "not recorded"},
+		{setup.UninstallInventoryReplaced, "هوية", "identity"},
+		{setup.UninstallInventoryReintroduced, "ظهر مجددًا", "reappeared"},
+		{setup.UninstallInventoryMissing, "اختفى", "disappeared"},
+		{setup.UninstallInventoryDuplicate, "أكثر من مرة", "more than once"},
+	} {
+		for _, language := range []string{"ar", "en"} {
+			t.Run(string(fixture.reason)+"/"+language, func(t *testing.T) {
+				err := fmt.Errorf("inventory: %w", &setup.UninstallInventoryError{Path: path, Reason: fixture.reason})
+				result := setup.UninstallResult{Remaining: []string{"network:restore original clinic adapter settings", "file:" + path}}
+				_, text := localizedUninstallResult(language, result, err)
+				phrase := fixture.en
+				if language == "ar" {
+					phrase = fixture.ar
+					if !strings.Contains(text, "استعادة إعدادات شبكة العيادة الأصلية") {
+						t.Errorf("network restoration label was not translated: %q", text)
+					}
+				}
+				for _, detail := range []string{phrase, path, err.Error()} {
+					if !strings.Contains(text, detail) {
+						t.Errorf("missing inventory evidence %q in %q", detail, text)
+					}
+				}
+				if failure := localizedUninstallFailure(language, err); !strings.Contains(failure, phrase) || !strings.Contains(failure, path) {
+					t.Errorf("inspection failure lost inventory guidance: %q", failure)
+				}
+			})
+		}
+	}
+}
+
 func TestUninstallRetainedBrandLabelsUseCanonicalDisplayName(t *testing.T) {
 	previousName := "PraxisR" + "x"
 	for _, prefix := range []string{"hosts:managed ", "manual/unmarked "} {

@@ -31,6 +31,34 @@ type UninstallSummary struct {
 }
 type UninstallResult struct{ Completed, Remaining, Retained []string }
 
+type UninstallInventoryReason string
+
+const (
+	UninstallInventoryDuplicate    UninstallInventoryReason = "duplicate"
+	UninstallInventoryNew          UninstallInventoryReason = "new"
+	UninstallInventoryReplaced     UninstallInventoryReason = "replaced"
+	UninstallInventoryReintroduced UninstallInventoryReason = "reintroduced"
+	UninstallInventoryMissing      UninstallInventoryReason = "missing"
+)
+
+// UninstallInventoryError identifies the captured path requiring review without
+// disclosing file contents or granting authority to adopt a changed object.
+type UninstallInventoryError struct {
+	Path   string
+	Reason UninstallInventoryReason
+}
+
+func (e *UninstallInventoryError) Error() string {
+	message := "uninstall retry found a replaced or new object"
+	switch e.Reason {
+	case UninstallInventoryDuplicate:
+		message = "uninstall receipt has duplicate objects"
+	case UninstallInventoryMissing:
+		message = "uninstall retry found an unaccounted missing object"
+	}
+	return fmt.Sprintf("%s (%s): %s", message, e.Reason, e.Path)
+}
+
 var ErrUninstallUnavailable = errors.New("no authenticated local installation is available")
 var ErrUninstallFullRetry = errors.New("partial full removal requires authenticated full-removal retry")
 var ErrUninstallHostRequired = errors.New("local uninstall is available only on the clinic host with an authenticated installation; client and browser computers are outside this action")
@@ -244,6 +272,7 @@ func (p *UninstallProposal) Apply(ctx context.Context, progress func(string)) (r
 			return result, err
 		}
 		defer lock.Close()
+		previousEntryCount := len(p.manifest.Entries)
 		files, err = p.deps.inventory(ctx)
 		if err != nil {
 			return result, err
@@ -263,6 +292,13 @@ func (p *UninstallProposal) Apply(ctx context.Context, progress func(string)) (r
 		}
 		if err = files.Verify(ctx); err != nil {
 			return result, err
+		}
+		// Native retry reconciliation may add freshly pinned SQLite sidecars.
+		// Publish their exact identities before recording any removal effect.
+		if previousEntryCount > 0 && len(p.manifest.Entries) > previousEntryCount {
+			if err = p.deps.save(ctx, &p.manifest); err != nil {
+				return result, err
+			}
 		}
 	}
 	run := func(name string, action func(context.Context) error) error {
@@ -370,21 +406,27 @@ func verifyUninstallRetryEntries(m uninstallManifest, current []platform.Uninsta
 	for _, entry := range m.Entries {
 		key := strings.ToLower(entry.Path)
 		if _, ok := expected[key]; ok {
-			return errors.New("uninstall receipt has duplicate objects")
+			return &UninstallInventoryError{Path: entry.Path, Reason: UninstallInventoryDuplicate}
 		}
 		expected[key] = entry
 	}
 	for _, entry := range current {
 		key := strings.ToLower(entry.Path)
 		old, ok := expected[key]
-		if !ok || old != entry || m.Done["file:"+old.Path] {
-			return errors.New("uninstall retry found a replaced or new object")
+		if !ok {
+			return &UninstallInventoryError{Path: entry.Path, Reason: UninstallInventoryNew}
+		}
+		if old != entry {
+			return &UninstallInventoryError{Path: entry.Path, Reason: UninstallInventoryReplaced}
+		}
+		if m.Done["file:"+old.Path] {
+			return &UninstallInventoryError{Path: entry.Path, Reason: UninstallInventoryReintroduced}
 		}
 		delete(expected, key)
 	}
 	for _, entry := range expected {
 		if !m.Intent["file:"+entry.Path] {
-			return errors.New("uninstall retry found an unaccounted missing object")
+			return &UninstallInventoryError{Path: entry.Path, Reason: UninstallInventoryMissing}
 		}
 	}
 	return nil

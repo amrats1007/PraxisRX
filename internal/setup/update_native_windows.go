@@ -131,6 +131,19 @@ func inspectUpdateNative(ctx context.Context, loc Locations, payload []byte, bui
 	if !valid {
 		return nil, ErrUpdateUnavailable
 	}
+	lock, err := lockPermissionRepairSetup()
+	if err != nil {
+		return nil, err
+	}
+	n := &nativeUpdate{loc: loc, releaseLock: lock}
+	defer func() {
+		if err != nil {
+			n.Close()
+		}
+	}()
+	if err = requireNoUninstallRetry(loc.ProgramData); err != nil {
+		return nil, err
+	}
 	files, target, err := updatePayload(payload)
 	if err != nil {
 		return nil, err
@@ -138,16 +151,7 @@ func inspectUpdateNative(ctx context.Context, loc Locations, payload []byte, bui
 	if err = validateUpdatePE(files["clinic-server.exe"], target.Architecture); err != nil {
 		return nil, err
 	}
-	lock, err := lockPermissionRepairSetup()
-	if err != nil {
-		return nil, err
-	}
-	n := &nativeUpdate{loc: loc, payload: files, releaseLock: lock}
-	defer func() {
-		if err != nil {
-			n.Close()
-		}
-	}()
+	n.payload = files
 	journalPath := filepath.Join(loc.ProgramData, "PraxisRX", "config", "setup-state.json")
 	if _, err = os.Lstat(journalPath); os.IsNotExist(err) {
 		return nil, ErrUpdateUnavailable
@@ -258,7 +262,7 @@ func inspectUpdateNative(ctx context.Context, loc Locations, payload []byte, bui
 		}
 		source.SchemaVersion = 1
 		source.SHA256 = strings.ToLower(source.SHA256)
-		if e = updateSourceSchema(ctx, p.Runtime.DataDir); e != nil {
+		if e = inspectUpdateSourceSchema(ctx, loc, p.Runtime.DataDir); e != nil {
 			return nil, e
 		}
 		if _, e = updateEligibility(source, target, true); e != nil && !allowBlocked {
@@ -342,12 +346,33 @@ func validateUpdatePE(raw []byte, architecture string) error {
 	return nil
 }
 
+// Native update inspection holds the setup mutex before calling this guard.
+// Any retry namespace blocks update work without loading or changing its receipt.
+func requireNoUninstallRetry(programData string) error {
+	_, err := os.Lstat(filepath.Join(programData, "PraxisRX-Uninstall"))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return errors.Join(ErrUninstallFullRetry, err)
+	}
+	return ErrUninstallFullRetry
+}
+
+func inspectUpdateSourceSchema(ctx context.Context, loc Locations, data string) error {
+	if err := requireNoUninstallRetry(loc.ProgramData); err != nil {
+		return err
+	}
+	return updateSourceSchema(ctx, data)
+}
+
 func updateSourceSchema(ctx context.Context, data string) error {
 	path := filepath.Join(data, "clinic.db")
 	if e := RejectReparse(path); e != nil {
 		return e
 	}
-	// mode=ro never creates or migrates a clinic. WAL remains visible.
+	// mode=ro does not migrate clinic data, but SQLite can still create WAL/SHM
+	// sidecars. Initial native inspection must pass the uninstall guard first.
 	db, e := sql.Open("sqlite", "file:"+filepath.ToSlash(path)+"?mode=ro&_pragma=query_only(1)")
 	if e != nil {
 		return e

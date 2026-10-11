@@ -2,7 +2,30 @@
 
 Latest verification date: 2026-10-11, Africa/Cairo. The installer now supports authenticated offline host updates from a newer setup file. All real product, server, client and package versions remain **1.0.0** until the owner explicitly requests a new release. The canonical output is `bin/installers`. Windows 10/11, x86/x64, optional BitLocker and flexible data/backup storage remain the installer policy. The following section is current; preceding corrections are retained below as historical evidence. Local software/build verification is separate from installation on another PC and physical clinic-host acceptance.
 
-## Current 1.0.0 authenticated full-uninstall retry
+## Current 1.0.0 retry after reopening a partially removed host
+
+The user reported a new full-uninstall retry failure on this development computer: `uninstall retry found a replaced or new object`, with network restoration and both installed roots remaining. An elevated, read-only native inventory captured at `2026-10-11T19:22:10.8149391Z` found all 43 saved objects and all 12 root/control witnesses unchanged. Only `data/clinic.db-wal` and `data/clinic.db-shm` were new; both were created at `2026-10-11T18:43:39.5172423Z`. The protected receipt records completed clinic service deletion, pending network restoration and no file-deletion intent. Its SHA256 was `0a1eb63b595ba96b7a88d7578d9eb062a21e842889fc41a8c0f3072ace15f02a`. The helper read only the receipt and native file metadata, without opening clinical records or changing installed objects.
+
+The installer update/schema inspection opened SQLite with `mode=ro`. A disposable WAL-mode fixture reproduced that inspection creating both sidecars without changing the main database bytes. [SQLite documents that read-only WAL connections can create these files](https://www.sqlite.org/wal.html#read_only_databases). Native update inspection now refuses an existing or unreadable uninstall namespace under the setup mutex before opening SQLite, while normal inspection still reads committed WAL data.
+
+Full-removal retry recovery can append only newly pinned, formerly absent `clinic.db-wal` and `clinic.db-shm` identities. It requires recorded, plan-bound clinic service removal, no file-deletion progress, the unchanged original database/data directory/root witnesses, all original entries and control hashes, exact names and ordinary native file custody. Existing sidecar replacements, reintroduced objects, unrelated additions and changed original evidence remain rejected. The appended identities are verified and durably saved before further removal intent; interrupted receipt publication accepts only this bounded extension of the exact original inventory.
+
+Inventory refusals now carry the affected path and distinguish new, replaced, reintroduced, missing and duplicate objects. Arabic/English reports retain the original diagnostic cause, including when bounded recovery is refused. The pending network item is translated in Arabic.
+
+Focused verification passed with an ordinary Windows user token and normal user TEMP: actual SQLite read-only reopen/native-pin recovery, 15 native refusal cases including a real hardlink, 25 rejected receipt extensions, unchanged subsequent retry, and typed diagnostic preservation (`4.724s`). Two private ACL integration tests and symlink creation skipped because their required privileges were unavailable. The update suite passed in `12.135s`, including prevention of sidecar creation and visibility of committed WAL; UI uninstall tests passed in `8.906s`, and the durable augmented-inventory publication regression passed in `6.368s`. Independent production review found one diagnostic-preservation issue, which was corrected and re-reviewed with no remaining findings. Earlier broader sandbox fixture failures were rerun successfully by the canonical build with normal user TEMP, without changing installed ACLs or weakening tests.
+
+Canonical `deployment/build-installers.ps1` and file-only `deployment/verify-installers.py` exited 0. Frontend build, full `go test ./... -count=1 -timeout=300s` and `go vet ./...` passed for Windows amd64 and 386; setup test durations were `178.442s` and `250.337s`. Reviewed production source hashes remained unchanged. Package metadata is dated `2026-10-11T19:57:29.6282759Z`; host, server and client versions remain 1.0.0.
+
+An independent final file-only review at `2026-10-11T19:58:47.4384331Z` repeated installer verification successfully, confirmed all four host/client architectures and GUI/UAC manifests, exact public archive members and payload hashes, and all six reviewed production source hashes. It launched no generated executable and reported no findings.
+
+| Current host artifact | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 39,117,312 | `19a41500080ebe91c15ea97999acbe29da74dd25dac0420501bbf740e04a02dd` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 38,052,864 | `fa62055b35840f04f3eabbdd3bc0d2dc27ea560674c6526bffd2af68aca3995b` |
+
+Evidence is retained under ignored `.local/uninstall-retry-investigation`. The native private-fixture RED run reproduced the rejection under administrator authority using disposable workspace files. The final elevated fixture run was canceled at Windows elevation before the test started; it is not recorded as passing. Installation removal and network restoration have not been executed by the agent in this correction; affected-host completion remains pending the user's retry with the corrected installer. The older acceptance report below belongs to the earlier installation and does not establish completion of this new removal.
+
+## Previous 1.0.0 authenticated full-uninstall retry
 
 Affected-host read-only evidence showed the original DHCP and automatic DNS configuration had returned, with a valid renewed lease at `192.168.1.5/24` instead of the original `192.168.1.3/24`. The adapter GUID, profile identity/name, gateway and DNS servers matched; the installer-owned Private category still differed from original Public. The protected uninstall receipt had completed service/trust/shortcut/hosts/firewall removal but not network restoration, so file deletion had not started. These snapshots do not establish internet reachability or the exact cause of the earlier timeout.
 

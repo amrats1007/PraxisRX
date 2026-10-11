@@ -12,14 +12,37 @@ func localizedUninstallFailure(language string, err error) string {
 	if errors.Is(err, setup.ErrUninstallHostRequired) {
 		return uiText(language, "uninstallHostRequired")
 	}
-	return err.Error()
+	return localizedUninstallInventoryFailure(language, err)
 }
 
 func localizedUninstallResultError(language string, err error) string {
 	if errors.Is(err, setup.ErrUninstallServiceDeletionPending) {
 		return uiText(language, "uninstallServiceDeletionPending") + "\r\n" + err.Error()
 	}
-	return err.Error()
+	return localizedUninstallInventoryFailure(language, err)
+}
+
+func localizedUninstallInventoryFailure(language string, err error) string {
+	var inventory *setup.UninstallInventoryError
+	if !errors.As(err, &inventory) {
+		return err.Error()
+	}
+	key := ""
+	switch inventory.Reason {
+	case setup.UninstallInventoryNew:
+		key = "uninstallInventoryNew"
+	case setup.UninstallInventoryReplaced:
+		key = "uninstallInventoryReplaced"
+	case setup.UninstallInventoryReintroduced:
+		key = "uninstallInventoryReintroduced"
+	case setup.UninstallInventoryMissing:
+		key = "uninstallInventoryMissing"
+	case setup.UninstallInventoryDuplicate:
+		key = "uninstallInventoryDuplicate"
+	default:
+		return err.Error()
+	}
+	return uiText(language, key) + "\r\n" + inventory.Path + "\r\n" + uiText(language, "uninstallInventoryReview") + "\r\n" + err.Error()
 }
 
 // Translate known public labels only. Paths, origins, native scopes, browser
@@ -37,6 +60,7 @@ func localizedUninstallItem(language, value string) string {
 		return value
 	}
 	exact := map[string]string{
+		"network:restore original clinic adapter settings":                                                                         "استعادة إعدادات شبكة العيادة الأصلية",
 		"original installation completion cannot be independently verified; only the inspected empty retry namespace is removable": "لا يمكن التحقق بصورة مستقلة من اكتمال إزالة التثبيت الأصلي؛ المسموح حذفه هو مجلد المحاولة الفارغ المتحقق منه فقط",
 		"external/cloud backup archives and browser profiles":                                                                      "أرشيفات النسخ الاحتياطية الخارجية أو السحابية وملفات المتصفح الشخصية",
 		"manual/unmarked PraxisRX hosts mappings":                                                                                  "خرائط PraxisRX اليدوية أو غير المعلّمة في hosts",
