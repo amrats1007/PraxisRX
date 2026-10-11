@@ -33,6 +33,7 @@ type nativeUninstallArtifacts struct {
 	closers                []func()
 	remaining              []string
 	publicPin              *platform.UninstallFiles
+	networkJournalPin      *platform.UninstallFiles
 	publicPath, publicHash string
 }
 
@@ -49,6 +50,19 @@ func (a *nativeUninstallArtifacts) Close() {
 		close()
 	}
 	a.closers = nil
+}
+
+// Release installation inspection pins for the verified inventory transfer.
+// Artifact effect handles remain live for their authenticated mutations.
+func (a *nativeUninstallArtifacts) releaseInventoryPins() {
+	if a.publicPin != nil {
+		a.publicPin.Close()
+		a.publicPin = nil
+	}
+	if a.networkJournalPin != nil {
+		a.networkJournalPin.Close()
+		a.networkJournalPin = nil
+	}
 }
 
 func inspectNativeUninstallArtifacts(ctx context.Context, p Plan, saved []uninstallArtifactEvidence, m *uninstallManifest) (_ *nativeUninstallArtifacts, err error) {

@@ -48,6 +48,7 @@ func (a *nativeUninstallArtifacts) captureNetwork(ctx context.Context, p Plan, r
 		if err != nil {
 			return err
 		}
+		a.networkJournalPin = pin
 		a.closers = append(a.closers, pin.Close)
 		data, err := pin.ReadFile(ctx, p.JournalFile, 1<<20)
 		if err != nil {

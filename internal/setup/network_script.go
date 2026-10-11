@@ -280,6 +280,14 @@ switch($request.Action){
    SetIPv4DNS $idx $want.DNSAutomatic $want.DNSServers
    $settled=WaitConfiguredProfile $before $want $before.Category $false $false $idx
   }else{
+   $needsLease=@(LeaseGateways $before).Count -gt 0
+   if((SameProfileConfiguration $current $before) -and (!$needsLease -or (LeaseAddressReady $current))){
+    $restored=$current
+    if($plan.MakePrivate -and $before.Category -eq 'Public' -and $restored.Category -eq 'Private'){$restored=SetProfileCategory $before $restored 'Public'}
+    $restored=Snapshot (Adapter $before.AdapterGUID)
+    if($restored.InterfaceIndex -ne $idx -or !(SameState $restored $before) -or ($needsLease -and !(LeaseAddressReady $restored))){throw 'Original network state restoration could not be verified; settings retained'}
+    '{}';break
+   }
    foreach($store in @('PersistentStore','ActiveStore')){
     $addressName='IPv4';$routeName='Gateways';if($store -eq 'PersistentStore'){$addressName='PersistentIPv4';$routeName='PersistentGateways'}
     if(@($before.$addressName|Where-Object {$_.PrefixOrigin -eq 'Manual' -and $_.Address -eq $plan.IPv4}).Count -eq 0){
@@ -294,7 +302,6 @@ switch($request.Action){
    $dhcp='Disabled';if($before.DHCPEnabled){$dhcp='Enabled'}
    Set-NetIPInterface -InterfaceIndex $idx -AddressFamily IPv4 -Dhcp $dhcp
    SetIPv4DNS $idx $before.DNSAutomatic $before.DNSServers
-   $needsLease=@(LeaseGateways $before).Count -gt 0
    $restored=WaitConfiguredProfile $before $before $want.Category $needsLease $true $idx
    if($plan.MakePrivate -and $before.Category -eq 'Public' -and $restored.Category -eq 'Private'){$restored=SetProfileCategory $before $restored 'Public'}
    if(!(SameState $restored $before)){throw 'Original network state restoration could not be verified; settings retained'}

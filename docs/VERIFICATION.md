@@ -2,7 +2,33 @@
 
 Latest verification date: 2026-10-11, Africa/Cairo. The installer now supports authenticated offline host updates from a newer setup file. All real product, server, client and package versions remain **1.0.0** until the owner explicitly requests a new release. The canonical output is `bin/installers`. Windows 10/11, x86/x64, optional BitLocker and flexible data/backup storage remain the installer policy. The following section is current; preceding corrections are retained below as historical evidence. Local software/build verification is separate from installation on another PC and physical clinic-host acceptance.
 
-## Current 1.0.0 offline installer updates
+## Current 1.0.0 authenticated full-uninstall retry
+
+Affected-host read-only evidence showed the original DHCP and automatic DNS configuration had returned, with a valid renewed lease at `192.168.1.5/24` instead of the original `192.168.1.3/24`. The adapter GUID, profile identity/name, gateway and DNS servers matched; the installer-owned Private category still differed from original Public. The protected uninstall receipt had completed service/trust/shortcut/hosts/firewall removal but not network restoration, so file deletion had not started. These snapshots do not establish internet reachability or the exact cause of the earlier timeout.
+
+Native restoration now reuses an already original semantic IPv4/DNS configuration when the existing required DHCP address-readiness proof is present. It restores only the owned category and verifies a fresh final snapshot. Ownership, fresh Expected state, independent DNS source, manual configuration, compound gateway provenance and interface-index guards remain intact. Normal restoration and its bounded waits are unchanged; no new gateway or internet-readiness requirement was added.
+
+The network journal inspection pin is released with the public inspection pin at the existing inventory custody handoff. Fresh root identities and control hashes are checked before deletion, private authority checks remain enabled, and unrelated effect handles remain usable. Retained receipt cleanup and repeated Close stay idempotent.
+
+Final local verification:
+
+- New native network fixtures reproduced unnecessary IPv4 writes before the change, then passed all four tests and fifteen subcases. The affected native restore suite passed in 34.861s with no skips. It covers renewed leases, automatic and independent manual DNS, already original profiles, fresh final drift, absent lease evidence and refusal of foreign state. All network mutators are shadowed.
+- Disposable native file fixtures reproduced the retained journal handle blocking directory deletion, then passed all three handoff/lifetime tests in 2.233s. They assert actual journal/root absence and surviving effect custody; production private permissions were not relaxed.
+- Independent task and combined source reviews found no actionable issue. Reviewed source hashes and scoped whitespace checks passed.
+- Canonical `deployment/build-installers.ps1` exited 0, including frontend build, complete `go test ./... -count=1 -timeout=300s` and `go vet ./...` on Windows amd64 and 386. Setup package durations were 165.586s and 189.768s. The version remains 1.0.0; metadata is dated `2026-10-11T15:01:26.5568387Z`.
+- An initial build used repository scratch directories whose inherited permissions prevented native fixture owner/DACL publication. Diagnostic test overlays exposed `Access is denied` before update staging/freezing. The unchanged failing tests passed in 8.843s after directing GOTMPDIR, TEMP and TMP together to a disposable directory beneath normal user TEMP. No host ACL change or production/test weakening was needed.
+- `deployment/verify-installers.py` exited 0 after file-only inspection of all four host/client PE architectures, manifests, sidecars, metadata, exact embedded archives, hashes and frozen protocol/schema/version. It launched no executable.
+
+| Current host artifact | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 39,084,032 | `3f3eaf9e32a3d411f3389d64714f9fe9b25db752e7acf27756de125aa154d251` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 38,014,464 | `5b394d905085417d7554f47605b1889761d126bb3ff58ad20903184b33399964` |
+
+Evidence is retained under ignored `.local/uninstall-network-retry-*`, `.local/restore-retry-*` and the read-only diagnostic helper/fixture. The validation token was not Administrator. Agent-run checks used synthetic fixtures and file-only inspection; the agent did not execute a real installer/uninstall, clinic service, trust, firewall, network setter or installed-data deletion.
+
+Affected-host acceptance reported by the user on 2026-10-11: the rebuilt installer displayed completed removal, and the copied final report listed network restoration, installed files/data and both `C:\Program Files\PraxisRX` and `C:\ProgramData\PraxisRX` roots as completed, with no remaining/manual items. External/cloud backup archives and personal browser files were retained as specified. This confirms the user-reported full-uninstall retry result. Independent post-removal filesystem inspection, internet reachability and reboot persistence were not measured.
+
+## Previous 1.0.0 offline installer updates
 
 A completed installer-owned host can update when the supplied target has a higher numeric release, the same architecture, protocol 1 and supported schema 1. The installer authenticates the retained journal/config/server, recovery binding and service authority before effects. Same version/same server bytes opens the matching installation; equal version with different server bytes and older, incompatible or incomplete sources are refused. No internet discovery, download or automatic version bump was added. Higher versions in fixtures and previews are fictional test data.
 
@@ -19,7 +45,7 @@ Final verification:
 - `deployment/verify-installers.py` passed file-only inspection of all four PE architectures and GUI/UAC/compatibility/DPI manifests, sidecars, hashes, metadata, exact embedded ZIP members, original notices, version 1.0.0 and protocol/schema 1. It launched no executable. Its independent malformed PE/ZIP/JSON, frozen-version, exact integer and disabled-assertion regressions passed.
 - Changed Go source formatting and staged patch whitespace passed. Final executable and validator sources matched the recorded frozen SHA256 inventory. Thirty hidden native GDI captures cover confirmation/pending/rollback, Arabic/English, light/dark and every narrow-width scroll page. Root checked representative final Arabic and English captures, including the compact English caption and explicit LTR backup path; these are source-dialog fixtures, not target-machine acceptance.
 
-| Current artifact | Bytes | SHA256 |
+| Offline update build artifact | Bytes | SHA256 |
 | --- | ---: | --- |
 | `bin\installers\PraxisRX-Setup-x64.exe` | 39,083,008 | `7c31b74b8cad776f0350251b580784ff6c91b6dd0d3d064047b24e6b2e2964cc` |
 | `bin\installers\PraxisRX-Setup-x86.exe` | 38,012,928 | `250695b8b147666d70cf62113c65b78e13c94974da1b9ff018a4405597a186d9` |

@@ -331,10 +331,7 @@ func InspectUninstall(ctx context.Context, loc Locations, opts UninstallOptions)
 				rootCustody.Close()
 				rootCustody = nil
 			}
-			if artifacts.publicPin != nil {
-				artifacts.publicPin.Close()
-				artifacts.publicPin = nil
-			}
+			artifacts.releaseInventoryPins()
 			files, e := pinNativeUninstallInventory(ctx, plan, &p.manifest)
 			if e != nil {
 				return nil, e
