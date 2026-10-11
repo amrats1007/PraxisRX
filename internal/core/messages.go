@@ -46,6 +46,7 @@ func init() {
 		{[]string{"patient_reservation_active"}, "للمريض موعد لم ينتهِ بعد؛ انتظر انتهاءه أو ألغِ الحجز الحالي", "Wait until the current appointment ends or cancel it before booking another"},
 		{[]string{"slot_unavailable", "appointment_unavailable"}, "الموعد لم يعد متاحاً؛ حدّث القائمة واختر فترة أخرى", "Refresh availability and choose another time slot"},
 		{[]string{"daily_visit_limit"}, "اكتمل العدد المحدد للزيارات في هذا اليوم أو لهذا النوع من الزيارات؛ اختر يوماً آخر أو تواصل مع فريق العيادة", "The daily or visit-type booking count is full; choose another day or contact the clinic"},
+		{[]string{"portal_booking_limit"}, "اكتمل العدد المحدد لحجوزات البوابة لهذا اليوم أو نوع الزيارة، أو للحجوزات القادمة؛ اختر يوماً آخر أو تواصل مع فريق العيادة", "The portal daily, visit-type, or upcoming booking limit has been reached; choose another day or contact the clinic"},
 		{[]string{"slot_grid", "invalid_time", "past_appointment", "clinic_closed", "walkin_same_day_required"}, "اختر وقتاً متاحاً ضمن مواعيد عمل العيادة؛ تسجيل الحضور المباشر يكون لليوم الحالي", "Choose an available clinic session; walk-in attendance must be recorded for today"},
 		{[]string{"booking_source_required"}, "حدد مصدر الحجز", "Select the booking source"},
 		{[]string{"no_show_grace"}, "يمكن تسجيل عدم الحضور بعد ١٥ دقيقة من نهاية الموعد إذا لم يصل المريض", "Record a no-show only 15 minutes after scheduled end and before arrival"},

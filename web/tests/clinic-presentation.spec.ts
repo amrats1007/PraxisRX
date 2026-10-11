@@ -1,5 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 
+// Keep page.route fixtures authoritative when exercising the production shell.
+test.use({ serviceWorkers: "block" });
+
 const clinic = {
   nameAr: "عيادة اصطناعية",
   nameEn: "Synthetic clinic",

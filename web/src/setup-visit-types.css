@@ -1,0 +1,53 @@
+.setup-visit-types {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.setup-visit-type {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  min-width: 0;
+}
+.setup-visit-type-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.setup-visit-type-heading h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--navy);
+}
+.setup-visit-type-remove {
+  flex-shrink: 0;
+  min-height: 44px;
+  color: var(--danger);
+  padding: 8px 10px;
+}
+.setup-visit-type-add {
+  justify-self: start;
+  min-height: 44px;
+  padding: 10px 16px;
+}
+.setup-visit-type input {
+  min-width: 0;
+  width: 100%;
+  background: var(--surface);
+}
+.setup-visit-type input[type="number"] {
+  direction: ltr;
+}
+@media (max-width: 600px) {
+  .setup-visit-type {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+}

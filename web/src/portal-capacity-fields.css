@@ -1,0 +1,42 @@
+.portal-capacity-editor,
+.portal-capacity-types {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.portal-capacity-editor > p {
+  margin-bottom: 0;
+}
+.portal-capacity-overall,
+.portal-capacity-type-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+}
+.portal-capacity-overall > .field,
+.portal-capacity-type {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  min-width: 0;
+}
+.portal-capacity-overall > .field {
+  border-inline-start: 3px solid var(--teal);
+}
+.portal-capacity-types h4 {
+  margin: 0;
+  font-size: 13px;
+}
+.portal-capacity-editor .field {
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.portal-capacity-editor input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}

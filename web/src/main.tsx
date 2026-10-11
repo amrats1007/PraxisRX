@@ -45,7 +45,7 @@ import {
   type Row,
 } from "./api";
 import { dictionary, type Lang } from "./i18n";
-import { AppContext, Card, State, day } from "./ui";
+import { AppContext, Card, State, day, useResource } from "./ui";
 import { Login, PasswordChange, Setup, PolicyAcknowledgement } from "./auth";
 import { Appointments, Dashboard, Patients, Queue } from "./operations";
 import { Clinical, Tasks, Results } from "./clinical";
@@ -53,6 +53,8 @@ import { Finance, Stock } from "./finance";
 import { Chat, GuardianChildren, Profile, Reports } from "./communication";
 import { Settings } from "./settings";
 import { SystemBrand } from "./system-brand";
+import Modal from "./modal";
+import { version as systemVersion } from "../package.json";
 import {
   ClinicContactDetails,
   ClinicSpecialty,
@@ -130,6 +132,13 @@ function App() {
     error: boolean;
   } | null>(null);
   const [install, setInstall] = useState<InstallEvent | null>(null);
+  const [installed, setInstalled] = useState(
+    () =>
+      window.matchMedia("(display-mode: standalone)").matches ||
+      !!(navigator as Navigator & { standalone?: boolean }).standalone,
+  );
+  const [installBusy, setInstallBusy] = useState(false);
+  const [installHelp, setInstallHelp] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [password, setPassword] = useState(false);
   const path = window.location.pathname.split("/").filter(Boolean);
@@ -228,6 +237,12 @@ function App() {
       setInstall(e as InstallEvent);
     };
     window.addEventListener("beforeinstallprompt", before);
+    const appInstalled = () => {
+      setInstalled(true);
+      setInstall(null);
+      setInstallHelp(false);
+    };
+    window.addEventListener("appinstalled", appInstalled);
     if ("serviceWorker" in navigator && import.meta.env.PROD)
       navigator.serviceWorker.register("/sw.js");
     return () => {
@@ -235,6 +250,7 @@ function App() {
       window.removeEventListener("offline", update);
       window.removeEventListener("praxisrx-connection", host);
       window.removeEventListener("beforeinstallprompt", before);
+      window.removeEventListener("appinstalled", appInstalled);
       clearInterval(reconnect);
     };
   }, []);
@@ -335,27 +351,71 @@ function App() {
   const controls = (
     <div className="preference-controls">
       <button
+        type="button"
+        className="preference-icon"
+        title={
+          installed
+            ? lang === "ar"
+              ? "التطبيق مثبت"
+              : "App installed"
+            : t("install")
+        }
+        aria-label={
+          installed
+            ? lang === "ar"
+              ? "التطبيق مثبت"
+              : "App installed"
+            : t("install")
+        }
+        aria-busy={installBusy}
+        disabled={installed || installBusy}
+        onClick={async (event) => {
+          event.currentTarget.focus();
+          if (!install) {
+            setInstallHelp(true);
+            return;
+          }
+          const prompt = install;
+          setInstall(null);
+          setInstallBusy(true);
+          try {
+            await prompt.prompt();
+            await prompt.userChoice;
+          } catch {
+            setInstallHelp(true);
+          } finally {
+            setInstallBusy(false);
+          }
+        }}
+      >
+        <Download size={20} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className="preference-icon"
         title={t("language")}
+        aria-label={t("language")}
+        aria-description={
+          lang === "ar" ? "Switch to English" : "التبديل إلى العربية"
+        }
         onClick={() => setLang(lang === "ar" ? "en" : "ar")}
       >
-        <Globe size={18} />
-        <span>{lang === "ar" ? "EN" : "عربي"}</span>
+        <Globe size={20} aria-hidden="true" />
       </button>
-      <button title={t("theme")} onClick={() => setDark(!dark)}>
-        {dark ? <Sun size={19} /> : <Moon size={19} />}
+      <button
+        type="button"
+        className="preference-icon"
+        title={t("theme")}
+        aria-label={t("theme")}
+        aria-pressed={dark}
+        onClick={() => setDark(!dark)}
+      >
+        {dark ? (
+          <Sun size={20} aria-hidden="true" />
+        ) : (
+          <Moon size={20} aria-hidden="true" />
+        )}
       </button>
-      {install && (
-        <button
-          onClick={async () => {
-            await install.prompt();
-            await install.userChoice;
-            setInstall(null);
-          }}
-        >
-          <Download size={17} />
-          {t("install")}
-        </button>
-      )}
     </div>
   );
   return (
@@ -536,19 +596,28 @@ function App() {
                 />
               )}
             </main>
-            <footer className="workspace-footer">
-              <span>
-                {t("systemName")} · {t("clinic")}
-              </span>
-              <span>
-                {lang === "ar"
-                  ? "توقيت القاهرة • الجنيه المصري"
-                  : "Cairo time • EGP"}
-              </span>
-            </footer>
             <Attribution />
           </div>
         </div>
+      )}
+      {installHelp && (
+        <Modal
+          id="app-install-dialog"
+          title={t("install")}
+          closeLabel={lang === "ar" ? "إغلاق" : "Close"}
+          onClose={() => setInstallHelp(false)}
+        >
+          <p>
+            {lang === "ar"
+              ? "ثبّت PraxisRX للوصول إلى العيادة مباشرة من جهازك."
+              : "Install PraxisRX to open your clinic directly from your device."}
+          </p>
+          <p>
+            {lang === "ar"
+              ? "افتح قائمة المتصفح واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»، إذا كان الخيار متاحاً."
+              : 'Open the browser menu and choose "Install app" or "Add to Home Screen", if available.'}
+          </p>
+        </Modal>
       )}
       {toast && (
         <div
@@ -609,17 +678,116 @@ function Content({
   }
 }
 function Attribution({ publicPage = false }: { publicPage?: boolean }) {
+  const { lang, t } = React.useContext(AppContext);
+  const [selected, setSelected] = useState<string | null>(null);
+  const policies = useResource<Row[]>(selected ? "/public/policies" : null);
+  const policy =
+    policies.data?.find(
+      (entry) => entry.kind === selected && entry.language === lang,
+    ) || policies.data?.find((entry) => entry.kind === selected);
+  const labels: Record<string, string> = {
+    terms: t("terms"),
+    privacy: t("privacy"),
+    refund: lang === "ar" ? "الاسترداد" : "Refund",
+  };
   return (
     <footer
       className={"attribution " + (publicPage ? "public-attribution" : "")}
     >
-      <p lang="ar" dir="rtl">
-        تم تطوير نظام براكسيس أر إكس بواسطة مسك التقنية، وهي المالكة لحقوقه.
-        جميع حقوق النظام محفوظة.
-      </p>
-      <p lang="en" dir="ltr">
-        PraxisRX is developed and owned by MiskTech. All rights to the system
-        are reserved.
+      <div className="footer-overview">
+        <div className="footer-system">
+          <strong>{t("systemName")}</strong>
+          <p>
+            {lang === "ar"
+              ? "رعاية منظّمة، وسجل آمن."
+              : "Organized care, a secure record."}
+          </p>
+          <div className="footer-metadata">
+            <span>
+              {t("version")} <bdi dir="ltr">{systemVersion}</bdi>
+            </span>
+            <span>
+              {lang === "ar"
+                ? "توقيت القاهرة · الجنيه المصري"
+                : "Cairo time · EGP"}
+            </span>
+          </div>
+        </div>
+        <nav
+          className="footer-policy-links"
+          aria-label={lang === "ar" ? "سياسات العيادة" : "Clinic policies"}
+        >
+          {Object.entries(labels).map(([kind, label]) => (
+            <button
+              type="button"
+              key={kind}
+              aria-haspopup="dialog"
+              aria-expanded={selected === kind}
+              aria-controls="clinic-footer-policy"
+              onClick={(event) => {
+                event.currentTarget.focus();
+                setSelected(kind);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+      </div>
+      {selected && (
+        <Modal
+          id="clinic-footer-policy"
+          title={policy?.title || labels[selected]}
+          closeLabel={lang === "ar" ? "إغلاق السياسة" : "Close policy"}
+          onClose={() => setSelected(null)}
+        >
+          <div className="footer-policy-content">
+            {policies.loading ? (
+              <p role="status">{t("loading")}</p>
+            ) : policies.error ? (
+              <div role="alert">
+                <p>{policies.error}</p>
+                <button type="button" onClick={policies.reload}>
+                  {t("retry")}
+                </button>
+              </div>
+            ) : policy ? (
+              <>
+                <span className="footer-policy-version">
+                  {t("version")} <bdi>{policy.version}</bdi>
+                </span>
+                <p
+                  className="policy-text"
+                  lang={policy.language}
+                  dir={policy.language === "ar" ? "rtl" : "ltr"}
+                >
+                  {policy.content}
+                </p>
+              </>
+            ) : (
+              <p>
+                {lang === "ar"
+                  ? "ستتاح هذه السياسة بعد أن تنشرها العيادة."
+                  : "This policy will be available after the clinic publishes it."}
+              </p>
+            )}
+          </div>
+        </Modal>
+      )}
+      <p className="footer-copyright">
+        {lang === "ar"
+          ? "تم تطوير نظام براكسيس أر إكس بواسطة "
+          : "PraxisRX is developed and owned by "}
+        <a
+          href="https://misktech.vercel.app/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {lang === "ar" ? "مسك التقنية" : "MiskTech"}
+        </a>
+        {lang === "ar"
+          ? "، وهي المالكة لحقوقه. جميع حقوق النظام محفوظة."
+          : ". All rights to the system are reserved."}
       </p>
     </footer>
   );

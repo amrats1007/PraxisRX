@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { CredentialReissue } from "./credentials";
 import { MasterDataSettings } from "./clinical-master";
-import { LogoUpload } from "./branding";
+import { LogoPicker, uploadClinicLogo } from "./branding";
 import {
   ClinicContactFields,
   ClinicSpecialtyFields,
@@ -16,6 +16,11 @@ import {
   visitCapacityDrafts,
   visitCapacityValue,
 } from "./visit-capacity-fields";
+import {
+  PortalCapacityEditor,
+  portalCapacityDrafts,
+  portalCapacityValue,
+} from "./portal-capacity-fields";
 import {
   api,
   downloadCommand,
@@ -190,6 +195,7 @@ function SettingEditor({
   const { t, lang } = useApp();
   const current = values[key] || {};
   const [logo, setLogo] = useState(current.logo || "");
+  const [logoFile, setLogoFile] = useState<File | null>(null);
   const [scheduleTypes, setTypes] = useState<Row[]>(list(current.visitTypes));
   const [vitals, setVitals] = useState<Row[]>(list(current.fields));
   const [channels, setChannels] = useState<Row[]>(list(values.paymentChannels));
@@ -200,6 +206,9 @@ function SettingEditor({
     visitCapacityDrafts(current),
   );
   const [phones, setPhones] = useState(() => clinicPhones(current));
+  const [portalCapacity, setPortalCapacity] = useState(() =>
+    portalCapacityDrafts(current),
+  );
   const update = (name: string, value: any) =>
     api("/staff/settings/" + name, "PUT", {
       version: values._versions?.[name] ?? 0,
@@ -369,14 +378,28 @@ function SettingEditor({
         reset={false}
         onSubmit={async (v) => {
           let value: Row | Row[] = {};
-          if (key === "clinic")
+          if (key === "clinic") {
+            const contact = clinicContactValue(
+              phones,
+              v.mapsUrl,
+              lang,
+              current,
+            );
+            const savedLogo = logoFile
+              ? await uploadClinicLogo(logoFile)
+              : logo;
+            if (logoFile) {
+              setLogo(savedLogo);
+              setLogoFile(null);
+            }
             value = {
               ...current,
               ...v,
-              ...clinicContactValue(phones, v.mapsUrl, lang, current),
+              ...contact,
               services,
-              logo,
+              logo: savedLogo,
             };
+          }
           if (key === "schedule")
             value = {
               ...current,
@@ -387,6 +410,11 @@ function SettingEditor({
                 scheduleTypes,
                 lang,
               ),
+              portalLimits: portalCapacityValue(
+                portalCapacity,
+                scheduleTypes,
+                lang,
+              ),
               visitTypes: scheduleTypes.map((item) => ({
                 ...Object.fromEntries(
                   Object.entries(item).filter(
@@ -394,9 +422,7 @@ function SettingEditor({
                   ),
                 ),
                 durationMinutes: Number(item.durationMinutes),
-                urgentDurationMinutes: Number(
-                  item.urgentDurationMinutes ?? item.durationMinutes,
-                ),
+                urgentDurationMinutes: Number(item.durationMinutes),
                 priceMinor:
                   item.price === undefined
                     ? Number(item.priceMinor)
@@ -465,23 +491,7 @@ function SettingEditor({
               type="email"
               defaultValue={current.email}
             />
-            <Field
-              name="logo"
-              key={logo}
-              readOnly
-              label={
-                lang === "ar" ? "شعار العيادة المرفوع" : "Uploaded clinic logo"
-              }
-              defaultValue={logo}
-            />
-            <LogoUpload onUploaded={setLogo} />
-            {logo && (
-              <img
-                className="clinic-logo"
-                src={logo}
-                alt={lang === "ar" ? "شعار العيادة" : "Clinic logo"}
-              />
-            )}
+            <LogoPicker file={logoFile} current={logo} onChange={setLogoFile} />
             <div className="wide">
               <p>
                 {lang === "ar"
@@ -531,6 +541,11 @@ function SettingEditor({
               capacities={capacities}
               onChange={setCapacities}
             />
+            <PortalCapacityEditor
+              draft={portalCapacity}
+              visitTypes={scheduleTypes}
+              onChange={setPortalCapacity}
+            />
             <div className="wide">
               {scheduleTypes.map((type, i) => (
                 <EditRow
@@ -546,7 +561,6 @@ function SettingEditor({
                     "nameAr",
                     "nameEn",
                     "durationMinutes",
-                    "urgentDurationMinutes",
                     "price",
                     "urgentPrice",
                   ]}
@@ -561,12 +575,8 @@ function SettingEditor({
                         : "Visit type name in English",
                     durationMinutes:
                       lang === "ar"
-                        ? "مدة الزيارة (بالدقائق)"
-                        : "Visit duration (minutes)",
-                    urgentDurationMinutes:
-                      lang === "ar"
-                        ? "مدة الزيارة العاجلة (بالدقائق)"
-                        : "Urgent visit duration (minutes)",
+                        ? "مدة الزيارة العادية والعاجلة (بالدقائق)"
+                        : "Normal and urgent visit duration (minutes)",
                     price:
                       lang === "ar"
                         ? "أجر الزيارة (بالجنيه)"

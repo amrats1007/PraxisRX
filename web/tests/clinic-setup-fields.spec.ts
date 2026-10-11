@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url);
 const bundle = buildSync({
   stdin: {
     contents:
-      'export { Setup } from "./src/auth"; export { AppContext } from "./src/ui"; export { clinicPhones, workingDays, clinicContactValue, weeklyScheduleValue } from "./src/clinic-setup-fields";',
+      'export { Setup } from "./src/auth"; export { AppContext } from "./src/ui"; export { ClinicContactFields, clinicPhones, workingDays, clinicContactValue, weeklyScheduleValue } from "./src/clinic-setup-fields";',
     resolveDir: process.cwd(),
     loader: "tsx",
   },
@@ -29,11 +29,14 @@ new Function("require", "module", "exports", bundle.outputFiles[0].text)(
   compiled,
   compiled.exports,
 );
-const { Setup, AppContext } = compiled.exports;
+const { Setup, AppContext, ClinicContactFields } = compiled.exports;
 const { clinicPhones, workingDays, clinicContactValue, weeklyScheduleValue } =
   compiled.exports;
 
-async function setupMarkup(lang: Lang) {
+async function setupMarkup(
+  lang: Lang,
+  child = createElement(Setup, { development: true, onDone: () => {} }),
+) {
   return renderToStaticMarkup(
     createElement(
       AppContext.Provider,
@@ -53,7 +56,7 @@ async function setupMarkup(lang: Lang) {
           changed: () => {},
         },
       },
-      createElement(Setup, { development: true, onDone: () => {} }),
+      child,
     ),
   );
 }
@@ -162,8 +165,59 @@ test("map links reject credentials and literal whitespace or controls", () => {
 
 test("the initial mobile contact exposes an optional description", async () => {
   const html = await setupMarkup("en");
-  expect(html).toContain("Phone description 1 (optional)");
+  expect(html).toContain("Phone description (optional)");
 });
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} contact labels omit row numbers while removal stays unambiguous`, async () => {
+    const html = await setupMarkup(
+      lang,
+      createElement(ClinicContactFields, {
+        phones: [
+          { number: "01012345678", kind: "mobile" },
+          { number: "0212345678", kind: "other", label: "Reception" },
+        ],
+        onPhonesChange: () => {},
+      }),
+    );
+    const visibleLabels = [...html.matchAll(/<span>(.*?)<\/span>/g)].map(
+      (match) => match[1].replace(/<[^>]*>/g, "").trim(),
+    );
+    for (const text of visibleLabels)
+      expect(text).not.toMatch(/(?:Phone|رقم|نوع|وصف).*\d/);
+    expect(html).toContain(
+      lang === "ar"
+        ? 'aria-label="حذف رقم الهاتف 1"'
+        : 'aria-label="Remove phone number 1"',
+    );
+    expect(html).toContain(
+      lang === "ar"
+        ? 'aria-label="حذف رقم الهاتف 2"'
+        : 'aria-label="Remove phone number 2"',
+    );
+  });
+
+  test(`${lang} contact fields retain bilingual multiline addresses without requiring a legacy English address`, async () => {
+    const html = await setupMarkup(
+      lang,
+      createElement(ClinicContactFields, {
+        current: {
+          address: "العنوان العربي\nالطابق الأول",
+          addressEn: "English address\nFirst floor",
+        },
+        phones: [{ number: "01012345678", kind: "mobile" }],
+        onPhonesChange: () => {},
+      }),
+    );
+    const address = html.match(/<textarea[^>]*name="address"[^>]*>/)?.[0];
+    const addressEn = html.match(/<textarea[^>]*name="addressEn"[^>]*>/)?.[0];
+    expect(address).toContain("required");
+    expect(addressEn).toBeDefined();
+    expect(addressEn).not.toContain("required");
+    expect(html).toContain("العنوان العربي\nالطابق الأول");
+    expect(html).toContain("English address\nFirst floor");
+  });
+}
 
 test("per-day hours override legacy hours and exclude closed draft rows", () => {
   const days = workingDays({
@@ -211,18 +265,19 @@ test("typed contacts retain order, mirror the first number and accept an optiona
 for (const lang of ["ar", "en"] as const) {
   test(`initial ${lang} setup supports multiline clinic details and an optional map link`, async () => {
     const html = await setupMarkup(lang);
-    for (const name of ["specialtyAr", "specialtyEn", "address"])
+    for (const name of ["specialtyAr", "specialtyEn", "address", "addressEn"])
       expect(html).toMatch(new RegExp(`<textarea[^>]*name="${name}"`));
     const mapInput = html.match(/<input[^>]*name="mapsUrl"[^>]*>/)?.[0];
     expect(mapInput).toContain('type="url"');
     expect(mapInput).not.toContain("required");
   });
 
-  test(`initial ${lang} setup has an automatic consultation name and manual clinical values`, async () => {
+  test(`initial ${lang} setup uses one duration for its automatic consultation and manual prices`, async () => {
     const html = await setupMarkup(lang);
     expect(html).not.toContain('name="visitNameAr"');
     expect(html).not.toContain('name="visitNameEn"');
-    for (const name of ["duration", "urgentDuration", "price", "urgentPrice"]) {
+    expect(html).not.toContain('name="urgentDuration"');
+    for (const name of ["duration", "price", "urgentPrice"]) {
       const input = html.match(
         new RegExp(`<input[^>]*name="${name}"[^>]*>`),
       )?.[0];

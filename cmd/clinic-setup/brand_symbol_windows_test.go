@@ -6,12 +6,90 @@ import (
 	"bytes"
 	"fmt"
 	"image"
+	"image/color"
 	"image/png"
 	"os"
+	"path/filepath"
 	"runtime"
 	"testing"
 	"unsafe"
 )
+
+// These literal colors come from the original web badge, independent of the
+// native renderer. A flat face, the old lower strip, or the wrong palette must
+// fail after painting through the real native AlphaBlend path.
+func TestSetupBrandFrameMatchesOriginalWebGradientAndBevel(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	for _, dpi := range []int{96, 144, 192, 240} {
+		for _, dark := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%d/dark=%v", dpi, dark), func(t *testing.T) {
+				theme, err := newWizardTheme(dpi)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer theme.Close()
+				if err := theme.SetPresentation("en", dark); err != nil {
+					t.Fatal(err)
+				}
+				bounds := themeRect{0, 0, theme.px(44), theme.px(44)}
+				dc, dispose := themeTestCanvas(t, int(bounds.Right), int(bounds.Bottom))
+				defer dispose()
+				themeFillRect.Call(dc, uintptr(unsafe.Pointer(&bounds)), theme.surfaceBrush)
+				theme.drawBrandSymbol(dc, bounds)
+				gdi32.NewProc("GdiFlush").Call()
+				if err := theme.ControlError(); err != nil {
+					t.Fatal(err)
+				}
+				pixel := func(x, y float64) [3]int {
+					got, _, _ := themeGetPixel.Call(dc, uintptr(x*float64(dpi)/96), uintptr(y*float64(dpi)/96))
+					return [3]int{int(got & 255), int((got >> 8) & 255), int((got >> 16) & 255)}
+				}
+				border, upper, lower := [3]int{198, 215, 223}, [3]int{242, 248, 251}, [3]int{236, 243, 248}
+				markInset := [3]int{242, 247, 251}
+				if dark {
+					border, upper, lower = [3]int{69, 96, 117}, [3]int{36, 59, 79}, [3]int{30, 51, 70}
+					markInset = [3]int{37, 60, 80}
+				}
+				for _, probe := range []struct {
+					name string
+					x, y float64
+					want [3]int
+					// At x8.5 the 40px mark's left stem leaves the face visible;
+					// expanding the mark to 44px incorrectly paints over this probe.
+				}{{"border", 22, 0, border}, {"upper face", 22, 16, upper}, {"lower face", 22, 35, lower}, {"40px mark inset", 8.5, 22, markInset}} {
+					got := pixel(probe.x, probe.y)
+					for channel, want := range probe.want {
+						if delta := got[channel] - want; delta < -3 || delta > 3 {
+							t.Errorf("%s differs from the original web frame: got RGB%v want RGB%v", probe.name, got, probe.want)
+							break
+						}
+					}
+				}
+				for _, side := range []struct {
+					name                       string
+					edgeX, edgeY, faceX, faceY float64
+					lighter                    bool
+					// Half-pixel positions keep probes inside the bevel rather than
+					// straddling the 1px border at fractional Windows DPI scales.
+				}{{"top", 22, 1.5, 22, 4, true}, {"left", 1.5, 22, 4, 22, true}, {"right", 42, 22, 39, 22, false}, {"bottom", 22, 42, 22, 39, false}} {
+					edge, face := pixel(side.edgeX, side.edgeY), pixel(side.faceX, side.faceY)
+					delta := edge[0] + edge[1] + edge[2] - face[0] - face[1] - face[2]
+					if (side.lighter && delta < 5) || (!side.lighter && delta > -5) {
+						t.Errorf("%s bevel is missing: edge RGB%v face RGB%v", side.name, edge, face)
+					}
+				}
+				for _, corner := range [][2]float64{{2, 2}, {41, 2}, {2, 41}, {41, 41}} {
+					got := pixel(corner[0], corner[1])
+					want := [3]int{int(theme.Colors.Surface & 255), int((theme.Colors.Surface >> 8) & 255), int((theme.Colors.Surface >> 16) & 255)}
+					if got != want {
+						t.Errorf("14px rounded corner was filled: got RGB%v want RGB%v", got, want)
+					}
+				}
+			})
+		}
+	}
+}
 
 // A missing symbol, a mirrored symbol, or a lost PNG color/alpha channel must
 // change these pixels in the real native header, even if its text still draws.
@@ -81,8 +159,11 @@ func TestSetupBrandHeaderDrawsSelectedSymbol(t *testing.T) {
 						left = int(bounds.Right) - size
 					}
 					assertSetupBrandFrame(t, dc, theme, left, size)
-					assertSetupBrandPixels(t, dc, source, left, size, theme.Colors.Surface, themeBlend(theme.Colors.Surface, theme.Colors.Soft, 80))
+					assertSetupBrandPixels(t, dc, source, left, size, int(theme.px(40)))
 					assertSetupBrandSpacing(t, dc, &w, bounds)
+					if dpi == 144 && os.Getenv("PRAXISRX_BRAND_PREVIEW_DIR") != "" {
+						saveSetupBrandHeaderPreview(t, dc, theme, language)
+					}
 				})
 			}
 		}
@@ -110,34 +191,55 @@ func assertSetupBrandFrame(t *testing.T, dc uintptr, theme *wizardTheme, left, s
 	}
 }
 
-func assertSetupBrandPixels(t *testing.T, dc uintptr, source image.Image, left, size int, corner, background uint32) {
+func assertSetupBrandPixels(t *testing.T, dc uintptr, source image.Image, left, size, markSize int) {
 	t.Helper()
-	for _, probe := range []struct{ x, y int }{{11 * size / 44, 20 * size / 44}, {30 * size / 44, 37 * size / 44}} {
+	padding := (size - markSize) / 2
+	for _, probe := range []struct{ x, y int }{{11 * markSize / 44, 20 * markSize / 44}, {30 * markSize / 44, 37 * markSize / 44}} {
 		// These points lie inside the upright left stem and teal lower arm,
 		// away from edges. Compare against the selected PNG, not a drawn shape.
-		r, g, b, a := source.At((2*probe.x+1)*source.Bounds().Dx()/(2*size), (2*probe.y+1)*source.Bounds().Dy()/(2*size)).RGBA()
+		r, g, b, a := source.At((2*probe.x+1)*source.Bounds().Dx()/(2*markSize), (2*probe.y+1)*source.Bounds().Dy()/(2*markSize)).RGBA()
 		if a < 60000 {
 			t.Fatalf("selected symbol probe (%d,%d) is outside a solid stroke: alpha=%d", probe.x, probe.y, a)
 		}
-		got, _, _ := themeGetPixel.Call(dc, uintptr(left+probe.x), uintptr(probe.y))
+		got, _, _ := themeGetPixel.Call(dc, uintptr(left+padding+probe.x), uintptr(padding+probe.y))
 		for channel, foreground := range []uint32{r >> 8, g >> 8, b >> 8} {
-			want := foreground + ((background>>uint(channel*8))&255)*(255-(a>>8))/255
 			actual := int((got >> (channel * 8)) & 255)
-			difference := actual - int(want)
+			// Solid PNG samples permit the gradient behind a partially opaque
+			// stroke without assuming the old badge's single background color.
+			difference := actual - int(foreground)
 			if difference < -12 || difference > 12 {
-				t.Fatalf("selected symbol missing or altered at (%d,%d): channel %d=%d, PNG=%d", probe.x, probe.y, channel, actual, want)
+				t.Fatalf("selected symbol missing or altered at (%d,%d): channel %d=%d, PNG=%d", probe.x, probe.y, channel, actual, foreground)
 			}
 		}
 	}
-	for _, probe := range []struct {
-		x, y int
-		want uint32
-	}{{2 * size / 44, 2 * size / 44, corner}, {22 * size / 44, 16 * size / 44, background}} {
-		got, _, _ := themeGetPixel.Call(dc, uintptr(left+probe.x), uintptr(probe.y))
-		if got != uintptr(probe.want) {
-			t.Fatalf("transparent symbol area painted at (%d,%d): %#x", probe.x, probe.y, got)
+}
+
+func saveSetupBrandHeaderPreview(t *testing.T, dc uintptr, theme *wizardTheme, language string) {
+	t.Helper()
+	width, height := int(theme.px(800)), int(theme.px(44))
+	pixels := scrollTestCanvasPixels(t, dc)
+	preview := image.NewRGBA(image.Rect(0, 0, width, height))
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			i := (y*width + x) * 4
+			preview.SetRGBA(x, y, color.RGBA{pixels[i+2], pixels[i+1], pixels[i], 255})
 		}
 	}
+	name := "light"
+	if theme.Dark {
+		name = "dark"
+	}
+	path := filepath.Join(os.Getenv("PRAXISRX_BRAND_PREVIEW_DIR"), "native-brand-"+language+"-"+name+".png")
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encodeErr := png.Encode(file, preview)
+	closeErr := file.Close()
+	if encodeErr != nil || closeErr != nil {
+		t.Fatal("save native brand header preview", encodeErr, closeErr)
+	}
+	t.Log(path)
 }
 
 func assertSetupBrandSpacing(t *testing.T, dc uintptr, w *wizard, bounds themeRect) {

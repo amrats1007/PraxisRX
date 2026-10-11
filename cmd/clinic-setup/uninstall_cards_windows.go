@@ -150,11 +150,9 @@ func (c *uninstallRadioCard) paint(hwnd, dc uintptr) {
 			fill, border, accent = themeBlend(t.Colors.Surface, t.Colors.Text, 14), t.Colors.Muted, t.Colors.Navy
 		}
 	}
-	line := 1
-	if checked(hwnd) {
-		line = 2
-	}
-	t.rounded(dc, r, 12, fill, border, line)
+	// Changing the GDI pen width also changes the outer corner silhouette.
+	// Keep its geometry fixed; selection changes only the fill and colors.
+	t.rounded(dc, r, 12, fill, border, 2)
 	titleH := t.px(measureUninstallText(t, c.title, int(r.Right)*96/t.DPI-64, t.HeadingTextFont()))
 	text := themeRect{t.px(48), t.px(12), r.Right - t.px(16), t.px(12) + titleH}
 	radio := themeRect{t.px(16), t.px(14), t.px(36), t.px(34)}

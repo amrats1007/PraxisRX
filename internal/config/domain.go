@@ -19,6 +19,7 @@ type Clinic struct {
 	PhysicianNameAr string        `json:"physicianNameAr,omitempty"`
 	PhysicianNameEn string        `json:"physicianNameEn,omitempty"`
 	Address         string        `json:"address"`
+	AddressEn       string        `json:"addressEn,omitempty"`
 	Phone           string        `json:"phone"`
 	MapsURL         string        `json:"mapsUrl,omitempty"`
 	Phones          []ClinicPhone `json:"phones,omitempty"`
@@ -48,12 +49,26 @@ type VisitType struct {
 	Enabled               bool     `json:"enabled"`
 }
 type Schedule struct {
-	Opens       string           `json:"opens"`
-	Closes      string           `json:"closes"`
-	Days        []int            `json:"days"`
-	WeeklyHours []DayHours       `json:"weeklyHours,omitempty"`
-	VisitTypes  []VisitType      `json:"visitTypes"`
-	DailyLimits []DayVisitLimits `json:"dailyLimits,omitempty"`
+	Opens        string               `json:"opens"`
+	Closes       string               `json:"closes"`
+	Days         []int                `json:"days"`
+	WeeklyHours  []DayHours           `json:"weeklyHours,omitempty"`
+	VisitTypes   []VisitType          `json:"visitTypes"`
+	DailyLimits  []DayVisitLimits     `json:"dailyLimits,omitempty"`
+	PortalLimits *PortalBookingLimits `json:"portalLimits,omitempty"`
+}
+
+// PortalBookingLimits apply only to reservations created by guardians.
+// Nil limits are unlimited; normal and urgent bookings share each count.
+type PortalBookingLimits struct {
+	Daily      *int                    `json:"daily,omitempty"`
+	Total      *int                    `json:"total,omitempty"`
+	VisitTypes []PortalVisitTypeLimits `json:"visitTypes,omitempty"`
+}
+
+type PortalVisitTypeLimits struct {
+	VisitType string `json:"visitType"`
+	Daily     *int   `json:"daily,omitempty"`
 }
 type DayHours struct {
 	Day    int    `json:"day"`
@@ -119,6 +134,18 @@ func (s Schedule) Validate() error {
 		for _, item := range limits.VisitTypes {
 			if !seen[item.VisitType] || types[item.VisitType] || !validLimits(item.Normal, item.Urgent) {
 				return fmt.Errorf("invalid visit type limits")
+			}
+			types[item.VisitType] = true
+		}
+	}
+	if limits := s.PortalLimits; limits != nil {
+		if !validLimits(limits.Daily, limits.Total) {
+			return fmt.Errorf("invalid portal limits")
+		}
+		types := map[string]bool{}
+		for _, item := range limits.VisitTypes {
+			if !seen[item.VisitType] || types[item.VisitType] || !validLimits(item.Daily, nil) {
+				return fmt.Errorf("invalid portal visit type limits")
 			}
 			types[item.VisitType] = true
 		}
@@ -191,6 +218,9 @@ func (c Clinic) Validate() error {
 		if strings.TrimSpace(v) == "" || len(v) > 1000 {
 			return fmt.Errorf("clinic identity required")
 		}
+	}
+	if len(c.AddressEn) > 1000 {
+		return fmt.Errorf("invalid clinic English address")
 	}
 	if len(c.Phones) == 0 {
 		if strings.TrimSpace(c.Phone) == "" || len(c.Phone) > 1000 {

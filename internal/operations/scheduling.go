@@ -42,9 +42,6 @@ func visitPrice(c config.Schedule, id, priority string) (config.VisitType, int, 
 	}
 	minutes, price := v.DurationMinutes, v.PriceMinor
 	if priority == "urgent" {
-		if v.UrgentDurationMinutes > 0 {
-			minutes = v.UrgentDurationMinutes
-		}
 		if v.UrgentPriceMinor != nil {
 			price = *v.UrgentPriceMinor
 		}
@@ -162,6 +159,15 @@ func (s *Service) reserve(ctx context.Context, tx *sql.Tx, a core.Actor, in appo
 	if capacity.reached() && !in.CapacityOverride {
 		return nil, core.E("daily_visit_limit", 409)
 	}
+	if a.Portal == "guardian" {
+		reached, err := portalCapacityReached(ctx, tx, c, local, in.VisitType, now)
+		if err != nil {
+			return nil, err
+		}
+		if reached {
+			return nil, core.E("portal_booking_limit", 409)
+		}
+	}
 	id := core.ID()
 	_, err = tx.ExecContext(ctx, "INSERT INTO appointments(id,patient_id,start_at,end_at,visit_type,priority,source,notes,price_minor,actor_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", id, in.PatientID, core.Time(start), core.Time(end), in.VisitType, in.Priority, in.Source, in.Notes, price, a.ID, s.now())
 	if err != nil {
@@ -203,6 +209,48 @@ func dailyCapacity(ctx context.Context, q queryer, c config.Schedule, local time
 	}
 	err = q.QueryRowContext(ctx, "SELECT COUNT(*),COALESCE(SUM(CASE WHEN visit_type=? THEN 1 ELSE 0 END),0) FROM appointments WHERE priority=? AND status<>'cancelled' AND substr(start_at,1,19)>=substr(?,1,19) AND substr(start_at,1,19)<substr(?,1,19)", visitType, priority, core.Time(day), core.Time(day.AddDate(0, 0, 1))).Scan(&out.dailyCount, &out.typeCount)
 	return out, err
+}
+
+// Staff source text is free-form. The recorded actor's immutable portal also
+// identifies guardian-origin reservations, so staff bookings cannot consume
+// the portal quota just by using the word "guardian" as their source.
+const portalBookingOrigin = "source='guardian' AND EXISTS (SELECT 1 FROM users WHERE users.id=appointments.actor_id AND users.portal='guardian')"
+
+func portalCapacityReached(ctx context.Context, q queryer, c config.Schedule, local time.Time, visitType string, now time.Time) (bool, error) {
+	limits := c.PortalLimits
+	if limits == nil {
+		return false, nil
+	}
+	var byType *int
+	for _, item := range limits.VisitTypes {
+		if item.VisitType == visitType {
+			byType = item.Daily
+			break
+		}
+	}
+	if limits.Daily != nil || byType != nil {
+		day, err := clinicDay(local.Format("2006-01-02"))
+		if err != nil {
+			return false, err
+		}
+		var dailyCount, typeCount int
+		err = q.QueryRowContext(ctx, "SELECT COUNT(*),COALESCE(SUM(CASE WHEN visit_type=? THEN 1 ELSE 0 END),0) FROM appointments WHERE "+portalBookingOrigin+" AND status<>'cancelled' AND substr(start_at,1,19)>=substr(?,1,19) AND substr(start_at,1,19)<substr(?,1,19)", visitType, core.Time(day), core.Time(day.AddDate(0, 0, 1))).Scan(&dailyCount, &typeCount)
+		if err != nil {
+			return false, err
+		}
+		if (limits.Daily != nil && dailyCount >= *limits.Daily) || (byType != nil && typeCount >= *byType) {
+			return true, nil
+		}
+	}
+	if limits.Total != nil {
+		var totalCount int
+		err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM appointments WHERE "+portalBookingOrigin+" AND status<>'cancelled' AND substr(end_at,1,19)>substr(?,1,19)", core.Time(now)).Scan(&totalCount)
+		if err != nil {
+			return false, err
+		}
+		return totalCount >= *limits.Total, nil
+	}
+	return false, nil
 }
 func minTime(a, b time.Time) time.Time {
 	if a.Before(b) {
@@ -295,6 +343,17 @@ func (s *Service) slots(w http.ResponseWriter, r *http.Request) {
 	if capacity.reached() && core.ActorFrom(ctx).Portal == "guardian" {
 		core.Reply(w, 200, out)
 		return
+	}
+	if core.ActorFrom(ctx).Portal == "guardian" {
+		reached, err := portalCapacityReached(ctx, s.e.DB, c, day, kind, s.e.Now())
+		if err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+		if reached {
+			core.Reply(w, 200, out)
+			return
+		}
 	}
 	reserved, err := rows(ctx, s.e.DB, "SELECT start_at,end_at FROM appointments WHERE status<>'cancelled' AND substr(end_at,1,19)>=substr(?,1,19) AND substr(start_at,1,19)<substr(?,1,19)", core.Time(open), core.Time(close))
 	if err != nil {

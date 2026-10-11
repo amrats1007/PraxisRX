@@ -142,7 +142,15 @@ export function WeeklyVisitCapacityEditor({
     visitType?: string,
   ) => (
     <label className="field">
-      <span>{label}</span>
+      <span>
+        {priority === "normal"
+          ? lang === "ar"
+            ? "زيارات عادية / يوم"
+            : "Normal visits / day"
+          : lang === "ar"
+            ? "زيارات عاجلة / يوم"
+            : "Urgent visits / day"}
+      </span>
       <input
         type="number"
         min={0}
@@ -166,76 +174,88 @@ export function WeeklyVisitCapacityEditor({
       <h3>{lang === "ar" ? "حدود الحجز اليومية" : "Daily booking limits"}</h3>
       <p className="muted small" id={helpId}>
         {lang === "ar"
-          ? "الحقل الفارغ بلا حد. الصفر يمنع الحجز لهذه الفئة إلا عند تأكيد الموظف تجاوز الحد. يُطبّق الحد اليومي وحد نوع الزيارة معاً."
-          : "Blank means no limit. Zero prevents booking for that category unless staff confirm an override. Daily and visit-type limits both apply."}
+          ? "حدود يومية للزيارات العادية والعاجلة، إجمالاً ولكل نوع زيارة. الحقل الفارغ بلا حد؛ الصفر يمنع الحجز لهذه الفئة إلا عند تأكيد الموظف تجاوز الحد. يُطبّق إجمالي اليوم وحد نوع الزيارة معاً."
+          : "Daily limits for normal and urgent visits, in total and for each visit type. Blank means no limit; zero prevents booking for that category unless staff confirm an override. Daily totals and visit-type limits both apply."}
       </p>
-      {days
-        .filter((day) => day.enabled)
-        .map((row) => {
-          const name = weekdayLabel(row.day, lang);
-          const draft = capacities.find((limit) => limit.day === row.day);
-          return (
-            <section
-              className="visit-capacity-day"
-              key={row.day}
-              aria-label={name}
-            >
-              <h4>{name}</h4>
-              <div className="visit-capacity-total">
-                {field(
-                  row.day,
-                  "normal",
-                  draft?.normal || "",
-                  lang === "ar"
-                    ? `الحد اليومي للعادية يوم ${name}`
-                    : `${name} daily normal limit`,
-                )}
-                {field(
-                  row.day,
-                  "urgent",
-                  draft?.urgent || "",
-                  lang === "ar"
-                    ? `الحد اليومي للعاجلة يوم ${name}`
-                    : `${name} daily urgent limit`,
-                )}
-              </div>
-              {visitTypes
-                .filter((type) => type.enabled !== false)
-                .map((type) => {
-                  const typeName = String(
-                    (lang === "ar" ? type.nameAr : type.nameEn) ||
-                      (lang === "ar" ? "نوع زيارة جديد" : "New visit type"),
-                  );
-                  const typeDraft = draft?.visitTypes.find(
-                    (limit) => limit.visitType === type.id,
-                  );
-                  return (
-                    <div className="visit-capacity-type" key={type.id}>
-                      <strong>{typeName}</strong>
-                      {field(
-                        row.day,
-                        "normal",
-                        typeDraft?.normal || "",
-                        lang === "ar"
-                          ? `الحد للعادية: ${typeName} يوم ${name}`
-                          : `${name} normal limit: ${typeName}`,
-                        type.id,
-                      )}
-                      {field(
-                        row.day,
-                        "urgent",
-                        typeDraft?.urgent || "",
-                        lang === "ar"
-                          ? `الحد للعاجلة: ${typeName} يوم ${name}`
-                          : `${name} urgent limit: ${typeName}`,
-                        type.id,
-                      )}
-                    </div>
-                  );
-                })}
-            </section>
-          );
-        })}
+      {!days.some((day) => day.enabled) && (
+        <p className="muted small">
+          {lang === "ar"
+            ? "اختر أيام العمل لإدخال حدود الحجز لكل يوم."
+            : "Select working days to enter each day's booking limits."}
+        </p>
+      )}
+      <div className="visit-capacity-days">
+        {days
+          .filter((day) => day.enabled)
+          .map((row) => {
+            const name = weekdayLabel(row.day, lang);
+            const draft = capacities.find((limit) => limit.day === row.day);
+            return (
+              <section
+                className="visit-capacity-day"
+                key={row.day}
+                aria-label={name}
+              >
+                <h4>{name}</h4>
+                <div className="visit-capacity-total">
+                  <strong>
+                    {lang === "ar" ? "إجمالي اليوم" : "Daily total"}
+                  </strong>
+                  {field(
+                    row.day,
+                    "normal",
+                    draft?.normal || "",
+                    lang === "ar"
+                      ? `الحد اليومي للزيارات العادية يوم ${name}`
+                      : `${name} daily normal limit`,
+                  )}
+                  {field(
+                    row.day,
+                    "urgent",
+                    draft?.urgent || "",
+                    lang === "ar"
+                      ? `الحد اليومي للزيارات العاجلة يوم ${name}`
+                      : `${name} daily urgent limit`,
+                  )}
+                </div>
+                {visitTypes
+                  .filter((type) => type.enabled !== false)
+                  .map((type) => {
+                    const typeName = String(
+                      (lang === "ar" ? type.nameAr : type.nameEn) ||
+                        (lang === "ar" ? "نوع زيارة جديد" : "New visit type"),
+                    );
+                    const typeDraft = draft?.visitTypes.find(
+                      (limit) => limit.visitType === type.id,
+                    );
+                    return (
+                      <div className="visit-capacity-type" key={type.id}>
+                        <strong>{typeName}</strong>
+                        {field(
+                          row.day,
+                          "normal",
+                          typeDraft?.normal || "",
+                          lang === "ar"
+                            ? `الحد اليومي للزيارات العادية لنوع الزيارة ${typeName} يوم ${name}`
+                            : `${name} normal limit: ${typeName}`,
+                          type.id,
+                        )}
+                        {field(
+                          row.day,
+                          "urgent",
+                          typeDraft?.urgent || "",
+                          lang === "ar"
+                            ? `الحد اليومي للزيارات العاجلة لنوع الزيارة ${typeName} يوم ${name}`
+                            : `${name} urgent limit: ${typeName}`,
+                          type.id,
+                        )}
+                      </div>
+                    );
+                  })}
+              </section>
+            );
+          })}
+      </div>
     </div>
   );
 }

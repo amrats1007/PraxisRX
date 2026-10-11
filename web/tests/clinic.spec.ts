@@ -789,7 +789,7 @@ test("Arabic, language and dark preferences are independent and only preferences
     path: "test-results/screenshots/public.png",
     fullPage: true,
   });
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await page.getByRole("button", { name: "اللغة", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.getByRole("button", { name: "Appearance" }).click();
@@ -1172,11 +1172,8 @@ test("schedule settings generate distinct visit type IDs and preserve them when 
         .getByLabel("اسم نوع الزيارة بالإنجليزية", { exact: true })
         .fill("Automatic visit type " + index + " " + nonce);
       await row
-        .getByLabel("مدة الزيارة (بالدقائق)", { exact: true })
+        .getByLabel("مدة الزيارة العادية والعاجلة (بالدقائق)", { exact: true })
         .fill("15");
-      await row
-        .getByLabel("مدة الزيارة العاجلة (بالدقائق)", { exact: true })
-        .fill("10");
       await row
         .getByLabel("أجر الزيارة (بالجنيه)", { exact: true })
         .fill("100");
@@ -1327,16 +1324,16 @@ test("clinic settings preserve multiline details, typed phones and different wee
     );
     await page.goto("/staff/settings");
     await expect(
-      clinic.getByRole("textbox", { name: "رقم الهاتف 1", exact: true }),
+      clinic.getByRole("textbox", { name: "رقم الهاتف", exact: true }),
     ).toHaveValue("0212345678");
     await expect(
-      clinic.getByRole("combobox", { name: "نوع الرقم 1", exact: true }),
+      clinic.getByRole("combobox", { name: "نوع الرقم", exact: true }),
     ).toHaveValue("mobile");
     await expect(
       clinic.getByLabel("التخصص والمؤهلات بالعربية", { exact: true }),
     ).toHaveValue(legacyClinic.specialtyAr);
     await expect(
-      clinic.getByLabel("عنوان العيادة", { exact: true }),
+      clinic.getByLabel("عنوان العيادة بالعربية", { exact: true }),
     ).toHaveValue(legacyClinic.address);
     await openSchedule();
     for (const label of ["الأحد", "الثلاثاء"]) {
@@ -1363,7 +1360,9 @@ test("clinic settings preserve multiline details, typed phones and different wee
     await clinic
       .getByLabel("التخصص والمؤهلات بالإنجليزية", { exact: true })
       .fill(specialtyEn);
-    await clinic.getByLabel("عنوان العيادة", { exact: true }).fill(address);
+    await clinic
+      .getByLabel("عنوان العيادة بالعربية", { exact: true })
+      .fill(address);
     await clinic
       .getByLabel("رابط موقع العيادة على الخرائط (اختياري)", { exact: true })
       .fill(mapsUrl);
@@ -1372,21 +1371,22 @@ test("clinic settings preserve multiline details, typed phones and different wee
         await clinic
           .getByRole("button", { name: "إضافة رقم اتصال", exact: true })
           .click();
-      await clinic
+      const contact = clinic.locator(".clinic-phone-row").nth(index);
+      await contact
         .getByRole("textbox", {
-          name: "رقم الهاتف " + (index + 1),
+          name: "رقم الهاتف",
           exact: true,
         })
         .fill(phone.number);
-      await clinic
+      await contact
         .getByRole("combobox", {
-          name: "نوع الرقم " + (index + 1),
+          name: "نوع الرقم",
           exact: true,
         })
         .selectOption(phone.kind);
       if (phone.label)
-        await clinic
-          .getByLabel("وصف نوع الرقم " + (index + 1) + " (اختياري)", {
+        await contact
+          .getByLabel("وصف نوع الرقم (اختياري)", {
             exact: true,
           })
           .fill(phone.label);
@@ -1409,7 +1409,7 @@ test("clinic settings preserve multiline details, typed phones and different wee
       clinic.getByLabel("التخصص والمؤهلات بالإنجليزية", { exact: true }),
     ).toHaveValue(specialtyEn);
     await expect(
-      clinic.getByLabel("عنوان العيادة", { exact: true }),
+      clinic.getByLabel("عنوان العيادة بالعربية", { exact: true }),
     ).toHaveValue(address);
     await expect(
       clinic.getByLabel("رابط موقع العيادة على الخرائط (اختياري)", {
@@ -1417,21 +1417,22 @@ test("clinic settings preserve multiline details, typed phones and different wee
       }),
     ).toHaveValue(mapsUrl);
     for (const [index, phone] of phones.entries()) {
+      const contact = clinic.locator(".clinic-phone-row").nth(index);
       await expect(
-        clinic.getByRole("textbox", {
-          name: "رقم الهاتف " + (index + 1),
+        contact.getByRole("textbox", {
+          name: "رقم الهاتف",
           exact: true,
         }),
       ).toHaveValue(phone.number);
       await expect(
-        clinic.getByRole("combobox", {
-          name: "نوع الرقم " + (index + 1),
+        contact.getByRole("combobox", {
+          name: "نوع الرقم",
           exact: true,
         }),
       ).toHaveValue(phone.kind);
       if (phone.label)
         await expect(
-          clinic.getByLabel("وصف نوع الرقم " + (index + 1) + " (اختياري)", {
+          contact.getByLabel("وصف نوع الرقم (اختياري)", {
             exact: true,
           }),
         ).toHaveValue(phone.label);

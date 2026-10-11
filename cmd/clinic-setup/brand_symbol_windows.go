@@ -12,6 +12,7 @@ import (
 )
 
 const setupBrandBox = 44
+const setupBrandMark = 40
 const setupBrandGap = 4
 
 var setupBrandSources [2]struct {
@@ -123,35 +124,18 @@ func (t *wizardTheme) drawBrandSymbol(dc uintptr, bounds themeRect) {
 	} else {
 		bounds.Right = bounds.Left + int32(size)
 	}
-	// Draw the badge behind the selected PNG, using its existing transparent
-	// padding. Keep all layers within the reserved box so language changes do
-	// not move the name/version or mirror the monogram.
-	frame := bounds
-	frame.Top = bounds.Top + (bounds.Bottom-bounds.Top-int32(size))/2
-	frame.Bottom = frame.Top + int32(size)
-	frame.Left += t.px(1)
-	frame.Top += t.px(1)
-	frame.Right -= t.px(1)
-	frame.Bottom -= t.px(1)
-	t.rounded(dc, frame, 12, t.Colors.Shadow, t.Colors.Shadow, 1)
-	frame.Bottom -= t.px(2)
-	fill := themeBlend(t.Colors.Surface, t.Colors.Soft, 80)
-	border := themeBlend(t.Colors.Border, t.Colors.Teal, 60)
-	t.rounded(dc, frame, 12, fill, border, 1)
-	frame.Left += t.px(1)
-	frame.Top += t.px(1)
-	frame.Right -= t.px(1)
-	frame.Bottom -= t.px(1)
-	// A thin bright inner rim and the lower shadow give the rounded face a
-	// slight raised profile in both palettes without altering the PNG pixels.
-	highlightAlpha := uint32(160)
-	if t.Dark {
-		highlightAlpha = 24
-	}
-	t.rounded(dc, frame, 11, fill, themeBlend(fill, 0x00ffffff, highlightAlpha), 1)
-	pixels, err := setupBrandPixels(t.Dark, size)
+	pixels, err := setupBrandFramePixels(t.Dark, size)
 	if err == nil {
 		err = t.drawIconPixels(dc, bounds, size, pixels, false)
+	}
+	// The original web badge centers a 40px PNG in its 44px frame. Preserve
+	// the selected mark's colors/alpha and upright orientation in either RTL.
+	if err == nil {
+		markSize := int(t.px(setupBrandMark))
+		pixels, err = setupBrandPixels(t.Dark, markSize)
+		if err == nil {
+			err = t.drawIconPixels(dc, bounds, markSize, pixels, false)
+		}
 	}
 	if err != nil && t.controlError == nil {
 		t.controlError = err

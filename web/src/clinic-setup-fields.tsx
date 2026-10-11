@@ -237,18 +237,39 @@ export function ClinicContactFields({
           ? "عنوان العيادة ووسائل الاتصال"
           : "Clinic address and contact details"}
       </div>
-      <Field
-        name="address"
-        label={lang === "ar" ? "عنوان العيادة" : "Clinic address"}
-        type="textarea"
-        required
-        defaultValue={current.address}
-        help={
-          lang === "ar"
-            ? "اكتب العنوان بالتفصيل، ويمكن تقسيمه إلى عدة أسطر."
-            : "Enter the full address, using multiple lines when useful."
-        }
-      />
+      <div className="wide clinic-bilingual-fields">
+        <Field
+          name="address"
+          label={
+            lang === "ar"
+              ? "عنوان العيادة بالعربية"
+              : "Clinic address in Arabic"
+          }
+          type="textarea"
+          required
+          defaultValue={current.address}
+          help={
+            lang === "ar"
+              ? "اكتب العنوان بالتفصيل، ويمكن تقسيمه إلى عدة أسطر."
+              : "Enter the full address, using multiple lines when useful."
+          }
+        />
+        <Field
+          name="addressEn"
+          label={
+            lang === "ar"
+              ? "عنوان العيادة بالإنجليزية (اختياري)"
+              : "Clinic address in English (optional)"
+          }
+          type="textarea"
+          defaultValue={current.addressEn}
+          help={
+            lang === "ar"
+              ? "يظهر هذا العنوان عند استخدام الواجهة الإنجليزية."
+              : "This address appears when using the English interface."
+          }
+        />
+      </div>
       <div className="wide clinic-maps-field">
         <Field
           name="mapsUrl"
@@ -286,9 +307,7 @@ export function ClinicContactFields({
           <div className="clinic-phone-row" key={i}>
             <label className="field">
               <span>
-                {lang === "ar"
-                  ? `رقم الهاتف ${i + 1}`
-                  : `Phone number ${i + 1}`}
+                {lang === "ar" ? "رقم الهاتف" : "Phone number"}
                 <b className="required" aria-hidden="true">
                   {" "}
                   *
@@ -303,9 +322,7 @@ export function ClinicContactFields({
               />
             </label>
             <label className="field">
-              <span>
-                {lang === "ar" ? `نوع الرقم ${i + 1}` : `Phone type ${i + 1}`}
-              </span>
+              <span>{lang === "ar" ? "نوع الرقم" : "Phone type"}</span>
               <select
                 value={phone.kind}
                 onChange={(event) =>
@@ -323,11 +340,11 @@ export function ClinicContactFields({
               <span>
                 {phone.kind === "other"
                   ? lang === "ar"
-                    ? `وصف نوع الرقم ${i + 1} (اختياري)`
-                    : `Custom phone type ${i + 1} (optional)`
+                    ? "وصف نوع الرقم (اختياري)"
+                    : "Custom phone type (optional)"
                   : lang === "ar"
-                    ? `وصف الرقم ${i + 1} (اختياري)`
-                    : `Phone description ${i + 1} (optional)`}
+                    ? "وصف الرقم (اختياري)"
+                    : "Phone description (optional)"}
               </span>
               <input
                 value={phone.label || ""}
@@ -398,6 +415,11 @@ export function WeeklyHoursEditor({
           : "Select working days, then enter each day's opening and closing times. Unselected days are closed."}
       </p>
       <div className="clinic-hours-list">
+        <div className="clinic-hours-header" aria-hidden="true">
+          <span>{lang === "ar" ? "يوم العمل" : "Working day"}</span>
+          <span>{lang === "ar" ? "وقت الفتح" : "Opening time"}</span>
+          <span>{lang === "ar" ? "وقت الإغلاق" : "Closing time"}</span>
+        </div>
         {days.map((row) => {
           const day = weekdayLabel(row.day, lang);
           return (

@@ -368,7 +368,7 @@ func addClinicTemplateValues(ctx context.Context, q interface {
 	if len(contacts) == 0 && phone != "" {
 		contacts = append(contacts, phone)
 	}
-	for key, value := range map[string]string{"clinicNameAr": clinic.NameAr, "clinicNameEn": clinic.NameEn, "specialtyAr": clinic.SpecialtyAr, "specialtyEn": clinic.SpecialtyEn, "address": clinic.Address, "phone": phone, "phones": strings.Join(contacts, "\n")} {
+	for key, value := range map[string]string{"clinicNameAr": clinic.NameAr, "clinicNameEn": clinic.NameEn, "specialtyAr": clinic.SpecialtyAr, "specialtyEn": clinic.SpecialtyEn, "address": clinic.Address, "addressEn": clinic.AddressEn, "phone": phone, "phones": strings.Join(contacts, "\n")} {
 		if _, supplied := values[key]; !supplied {
 			values[key] = value
 		}

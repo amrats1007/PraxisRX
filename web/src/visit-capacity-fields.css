@@ -4,8 +4,15 @@
   gap: 12px;
   min-width: 0;
 }
+.visit-capacity-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+}
 .visit-capacity-day {
-  padding: 14px;
+  padding: 12px;
   border: 1px solid var(--border);
   border-inline-start: 3px solid var(--teal);
   border-radius: 10px;
@@ -17,19 +24,23 @@
 .visit-capacity-total,
 .visit-capacity-type {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: minmax(0, 1.1fr) repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px;
   min-width: 0;
 }
 .visit-capacity-type {
-  padding-block-start: 12px;
+  padding-block-start: 10px;
   border-block-start: 1px solid var(--border);
 }
+.visit-capacity-total strong,
 .visit-capacity-type strong {
-  grid-column: 1 / -1;
+  align-self: center;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 .visit-capacity-editor .field {
+  gap: 4px;
   min-width: 0;
 }
 .visit-capacity-editor input {
@@ -40,6 +51,10 @@
 @media (max-width: 620px) {
   .visit-capacity-total,
   .visit-capacity-type {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .visit-capacity-total strong,
+  .visit-capacity-type strong {
+    grid-column: 1 / -1;
   }
 }

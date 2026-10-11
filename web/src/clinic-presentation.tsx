@@ -102,12 +102,14 @@ export function ClinicContactDetails({
   showMaps = true,
 }: ClinicProps & { showMaps?: boolean }) {
   const maps = showMaps ? mapsTarget(clinic.mapsUrl) : undefined;
+  const address =
+    lang === "en"
+      ? clinic.addressEn || clinic.address
+      : clinic.address || clinic.addressEn;
   return (
     <div className="clinic-contact-details">
-      {clinic.address && (
-        <address className="clinic-address clinic-multiline">
-          {clinic.address}
-        </address>
+      {address && (
+        <address className="clinic-address clinic-multiline">{address}</address>
       )}
       <ClinicPhones clinic={clinic} lang={lang} />
       {maps && (

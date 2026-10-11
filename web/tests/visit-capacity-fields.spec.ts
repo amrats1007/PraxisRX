@@ -195,7 +195,7 @@ async function loadBrowserApp(page: Page, bundle: string, lang: "ar" | "en") {
     );
 }
 
-test("settings save daily and type limits, preserve them through reload and day toggling", async ({
+test("settings save clinic and portal caps and one shared duration, preserve them through reload and day toggling", async ({
   page,
 }) => {
   let settings: any = {
@@ -247,20 +247,37 @@ test("settings save daily and type limits, preserve them through reload and day 
     .locator(".tabs")
     .getByRole("button", { name: "المواعيد", exact: true })
     .click();
-  const total = page.getByLabel("الحد اليومي للعادية يوم الاثنين", {
+  const total = page.getByLabel("الحد اليومي للزيارات العادية يوم الاثنين", {
     exact: true,
   });
   await expect(total).toBeVisible();
   await total.fill("12");
   await page
-    .getByLabel("الحد اليومي للعاجلة يوم الاثنين", { exact: true })
+    .getByLabel("الحد اليومي للزيارات العاجلة يوم الاثنين", { exact: true })
     .fill("3");
   await page
-    .getByLabel("الحد للعادية: كشف يوم الاثنين", { exact: true })
+    .getByLabel("الحد اليومي للزيارات العادية لنوع الزيارة كشف يوم الاثنين", {
+      exact: true,
+    })
     .fill("8");
   await page
-    .getByLabel("الحد للعاجلة: كشف يوم الاثنين", { exact: true })
+    .getByLabel("الحد اليومي للزيارات العاجلة لنوع الزيارة كشف يوم الاثنين", {
+      exact: true,
+    })
     .fill("0");
+  const portalDaily = page.getByLabel("الحد اليومي لجميع حجوزات البوابة", {
+    exact: true,
+  });
+  const portalTotal = page.getByLabel("الحد الإجمالي لحجوزات البوابة القادمة", {
+    exact: true,
+  });
+  const portalType = page.getByLabel(
+    "الحد اليومي لحجوزات البوابة لنوع الزيارة كشف",
+    { exact: true },
+  );
+  await portalDaily.fill("6");
+  await portalTotal.fill("20");
+  await portalType.fill("0");
   await page.getByRole("checkbox", { name: "الاثنين", exact: true }).uncheck();
   await expect(total).toHaveCount(0);
   await page.getByRole("checkbox", { name: "الاثنين", exact: true }).check();
@@ -279,14 +296,27 @@ test("settings save daily and type limits, preserve them through reload and day 
         ],
       },
     ]);
+  expect(settings.schedule.portalLimits).toEqual({
+    daily: 6,
+    total: 20,
+    visitTypes: [{ visitType: "consult", daily: 0 }],
+  });
+  expect(settings.schedule.visitTypes[0].durationMinutes).toBe(15);
+  expect(settings.schedule.visitTypes[0].urgentDurationMinutes).toBe(15);
   await loadBrowserApp(page, bundle, "ar");
   await page
     .locator(".tabs")
     .getByRole("button", { name: "المواعيد", exact: true })
     .click();
   await expect(total).toHaveValue("12");
+  await expect(portalDaily).toHaveValue("6");
+  await expect(portalTotal).toHaveValue("20");
+  await expect(portalType).toHaveValue("0");
   await expect(
-    page.getByLabel("الحد للعاجلة: كشف يوم الاثنين", { exact: true }),
+    page.getByLabel(
+      "الحد اليومي للزيارات العاجلة لنوع الزيارة كشف يوم الاثنين",
+      { exact: true },
+    ),
   ).toHaveValue("0");
   await page.getByRole("checkbox", { name: "الاثنين", exact: true }).uncheck();
   await page.getByRole("button", { name: "حفظ", exact: true }).click();
@@ -302,6 +332,11 @@ test("settings save daily and type limits, preserve them through reload and day 
       ],
     },
   ]);
+  expect(settings.schedule.portalLimits).toEqual({
+    daily: 6,
+    total: 20,
+    visitTypes: [{ visitType: "consult", daily: 0 }],
+  });
   await loadBrowserApp(page, bundle, "ar");
   await page
     .locator(".tabs")
@@ -355,7 +390,6 @@ test("initial setup sends limits under its automatically generated consultation 
     physicianNameEn: "Doctor",
     address: "Synthetic address",
     duration: "15",
-    urgentDuration: "10",
     price: "100",
     urgentPrice: "150",
     username: "test.doctor",
@@ -363,9 +397,11 @@ test("initial setup sends limits under its automatically generated consultation 
   }))
     await page.locator(`[name="${name}"]`).fill(value);
   await page
-    .getByRole("textbox", { name: "Phone number 1", exact: true })
+    .getByRole("textbox", { name: "Phone number", exact: true })
     .fill("01000000000");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Save and get started", exact: true })
+    .click();
   await expect
     .poll(() => submitted?.schedule?.visitTypes?.[0]?.id)
     .toMatch(/^[0-9a-f-]{36}$/);

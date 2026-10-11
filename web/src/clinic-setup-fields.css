@@ -7,10 +7,12 @@
 .clinic-bilingual-fields .field {
   grid-column: auto;
 }
-.clinic-bilingual-fields textarea[name="specialtyAr"] {
+.clinic-bilingual-fields textarea[name="specialtyAr"],
+.clinic-bilingual-fields textarea[name="address"] {
   direction: rtl;
 }
-.clinic-bilingual-fields textarea[name="specialtyEn"] {
+.clinic-bilingual-fields textarea[name="specialtyEn"],
+.clinic-bilingual-fields textarea[name="addressEn"] {
   direction: ltr;
 }
 .clinic-maps-field input {
@@ -46,14 +48,23 @@
 }
 .clinic-hours-list {
   display: grid;
-  gap: 10px;
+  gap: 6px;
+}
+.clinic-hours-header {
+  display: grid;
+  grid-template-columns: minmax(120px, 1.25fr) repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-inline: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
 }
 .clinic-hours-row {
   display: grid;
   grid-template-columns: minmax(120px, 1.25fr) repeat(2, minmax(0, 1fr));
   align-items: center;
-  gap: 16px;
-  padding: 12px 14px;
+  gap: 12px;
+  padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
@@ -81,6 +92,17 @@
 .clinic-hours-row.is-closed .field {
   opacity: 0.65;
 }
+.clinic-hours-row .field {
+  gap: 4px;
+}
+.clinic-hours-row .field > span {
+  display: none;
+}
+.clinic-hours-row input[type="time"] {
+  width: 100%;
+  min-width: 0;
+  direction: ltr;
+}
 .clinic-phone-row > *,
 .clinic-hours-row > * {
   min-width: 0;
@@ -104,6 +126,12 @@
   .clinic-hours-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
+  }
+  .clinic-hours-header {
+    display: none;
+  }
+  .clinic-hours-row .field > span {
+    display: block;
   }
   .clinic-hours-toggle {
     grid-column: 1 / -1;

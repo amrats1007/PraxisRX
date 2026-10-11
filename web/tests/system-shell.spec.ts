@@ -1,0 +1,265 @@
+import { test, expect, type Page } from "@playwright/test";
+
+// Keep page.route fixtures authoritative when exercising the production shell.
+test.use({ serviceWorkers: "block" });
+
+const policies = ["terms", "privacy", "refund"].flatMap((kind) =>
+  ["ar", "en"].map((language) => ({
+    id: kind + "-" + language,
+    kind,
+    language,
+    title: language === "ar" ? "سياسة العيادة " + kind : "Clinic " + kind,
+    content:
+      language === "ar"
+        ? "سياسة عربية منشورة " + kind
+        : "Published clinic policy " + kind,
+    version: 3,
+  })),
+);
+
+async function shell(
+  page: Page,
+  options: {
+    lang?: "ar" | "en";
+    dark?: boolean;
+    setup?: boolean;
+    path?: string;
+    policies?: typeof policies;
+  } = {},
+) {
+  await page.addInitScript(
+    ({ lang, dark }) => {
+      if (!localStorage.getItem("praxisrx-language"))
+        localStorage.setItem("praxisrx-language", lang);
+      if (!localStorage.getItem("praxisrx-theme"))
+        localStorage.setItem("praxisrx-theme", dark ? "dark" : "light");
+    },
+    { lang: options.lang || "en", dark: options.dark || false },
+  );
+  await page.route("**/api/v1/setup", (route) =>
+    route.fulfill({
+      json: { data: { required: options.setup || false, development: true } },
+    }),
+  );
+  await page.route("**/api/v1/public/clinic", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          clinic: { nameAr: "عيادة الاختبار", nameEn: "Test clinic" },
+          policies: options.policies || policies,
+        },
+      },
+    }),
+  );
+  await page.route("**/api/v1/public/policies", (route) =>
+    route.fulfill({
+      json: { data: options.policies || policies },
+    }),
+  );
+  await page.route("**/api/v1/guardian/auth/me", (route) =>
+    route.fulfill({
+      status: 401,
+      json: { error: { code: "unauthorized", message: "Sign in" } },
+    }),
+  );
+  await page.goto(options.path || "/");
+}
+
+test("icon-only header controls remain accessible and retain choices across reload", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shell(page);
+  const language = page.getByRole("button", { name: "Language", exact: true });
+  const appearance = page.getByRole("button", {
+    name: "Appearance",
+    exact: true,
+  });
+  await expect(language).toHaveText("");
+  for (const control of [language, appearance]) {
+    const box = await control.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+  }
+  const symbol = page.locator(".public-header .brand-symbol");
+  await expect(symbol).toHaveAttribute(
+    "src",
+    "/brand/praxisrx-symbol-light.png",
+  );
+  await appearance.click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(symbol).toHaveAttribute(
+    "src",
+    "/brand/praxisrx-symbol-dark.png",
+  );
+  await language.click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ar");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(
+    page.getByRole("button", { name: "المظهر", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+});
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} footer policies open published content from setup and login without leaving the form`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const location of [
+      { setup: true, path: "/" },
+      { setup: false, path: "/guardian" },
+    ]) {
+      await shell(page, { lang, dark: true, ...location });
+      const username = page.locator('input[name="username"]');
+      await username.fill("retained-draft");
+      const footer = page.locator("footer.attribution");
+      await expect(footer).toContainText("1.0.0");
+      await expect(footer).toContainText(
+        lang === "ar"
+          ? "رعاية منظّمة، وسجل آمن."
+          : "Organized care, a secure record.",
+      );
+      await expect(
+        footer.getByRole("link", {
+          name: lang === "ar" ? "مسك التقنية" : "MiskTech",
+          exact: true,
+        }),
+      ).toHaveAttribute("href", "https://misktech.vercel.app/");
+      for (const [kind, label] of [
+        ["terms", lang === "ar" ? "شروط الاستخدام" : "Terms of use"],
+        ["privacy", lang === "ar" ? "الخصوصية" : "Privacy"],
+        ["refund", lang === "ar" ? "الاسترداد" : "Refund"],
+      ]) {
+        const link = footer.getByRole("button", { name: label, exact: true });
+        await link.scrollIntoViewIfNeeded();
+        const footerHeight = (await footer.boundingBox())!.height;
+        const pageHeight = await page.evaluate(
+          () => document.documentElement.scrollHeight,
+        );
+        await link.click();
+        await expect(link).toHaveAttribute("aria-expanded", "true");
+        const dialog = page.getByRole("dialog", {
+          name: lang === "ar" ? "سياسة العيادة " + kind : "Clinic " + kind,
+          exact: true,
+        });
+        await expect(dialog).toBeVisible();
+        await expect(dialog).toHaveAttribute("aria-modal", "true");
+        await expect(dialog).toContainText(
+          lang === "ar"
+            ? "سياسة عربية منشورة " + kind
+            : "Published clinic policy " + kind,
+        );
+        const box = (await dialog.boundingBox())!;
+        expect(Math.abs(box.x + box.width / 2 - 195)).toBeLessThan(2);
+        expect(Math.abs(box.y + box.height / 2 - 422)).toBeLessThan(2);
+        expect((await footer.boundingBox())!.height).toBe(footerHeight);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollHeight),
+        ).toBe(pageHeight);
+        const close = dialog.getByRole("button", {
+          name: lang === "ar" ? "إغلاق السياسة" : "Close policy",
+          exact: true,
+        });
+        await expect(close).toBeFocused();
+        await page.keyboard.press("Shift+Tab");
+        await expect(dialog.locator(".modal-content")).toBeFocused();
+        await page.keyboard.press("Tab");
+        await expect(close).toBeFocused();
+        await expect(page).toHaveURL(
+          new RegExp(location.path === "/" ? "/$" : "/guardian$"),
+        );
+        await expect(username).toHaveValue("retained-draft");
+        await page.keyboard.press("Escape");
+        await expect(dialog).not.toBeVisible();
+        await expect(link).toHaveAttribute("aria-expanded", "false");
+        await expect(link).toBeFocused();
+      }
+      const mainBox = await page.locator("main.public-main").boundingBox();
+      const footerBox = await footer.boundingBox();
+      expect(footerBox!.y).toBeGreaterThanOrEqual(mainBox!.y + mainBox!.height);
+      expect(
+        await footer.evaluate((element) => getComputedStyle(element).position),
+      ).toBe("static");
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(390);
+    }
+  });
+}
+
+test("an unpublished clinic policy is explained without fabricating policy text", async ({
+  page,
+}) => {
+  await shell(page, { setup: true, policies: [] });
+  const footer = page.locator("footer.attribution");
+  await footer.getByRole("button", { name: "Privacy", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Privacy" })).toContainText(
+    "This policy will be available after the clinic publishes it.",
+  );
+});
+
+test("footer uses the published alternative language when the selected policy has no translation", async ({
+  page,
+}) => {
+  await shell(page, {
+    lang: "ar",
+    policies: policies.filter((policy) => policy.language === "en"),
+  });
+  const footer = page.locator("footer.attribution");
+  await footer.getByRole("button", { name: "الخصوصية", exact: true }).click();
+  await expect(page.getByRole("dialog").locator(".policy-text")).toContainText(
+    "Published clinic policy privacy",
+  );
+  await expect(
+    page.getByRole("dialog").locator(".policy-text"),
+  ).toHaveAttribute("lang", "en");
+  await expect(
+    page.getByRole("dialog").locator(".policy-text"),
+  ).toHaveAttribute("dir", "ltr");
+});
+
+test("long published policies scroll inside the modal and close by button or backdrop", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const longContent = Array.from(
+    { length: 80 },
+    (_, index) => "Published policy paragraph " + index,
+  ).join("\n\n");
+  await shell(page, {
+    setup: true,
+    policies: policies.map((policy) => ({ ...policy, content: longContent })),
+  });
+  const trigger = page.getByRole("button", { name: "Privacy", exact: true });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", {
+    name: "Clinic privacy",
+    exact: true,
+  });
+  await expect(dialog).toContainText("Published policy paragraph 79");
+  const content = dialog.locator(".modal-content");
+  expect(
+    await content.evaluate(
+      (element) => element.scrollHeight > element.clientHeight,
+    ),
+  ).toBe(true);
+  await content.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  expect(
+    await content.evaluate((element) => element.scrollTop),
+  ).toBeGreaterThan(0);
+  await dialog.getByRole("button", { name: "Close policy" }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(4, 4);
+  await expect(dialog).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+});
