@@ -30,23 +30,28 @@ import (
 
 // Change the product version only when the user explicitly requests a new
 // release. Ordinary edits and rebuilds retain the current version.
-const Version = "1.0.0"
+const Version = platform.ProductVersion
 
 type App struct {
-	Config   platform.Runtime
-	Engine   *core.Engine
-	Auth     *auth.Service
-	Vault    *platform.Vault
-	Backup   *platform.Backup
-	mux      *http.ServeMux
-	assets   fs.FS
-	active   atomic.Int64
-	lifetime context.Context
-	cancel   context.CancelFunc
-	instance io.Closer
+	Config     platform.Runtime
+	Engine     *core.Engine
+	Auth       *auth.Service
+	Vault      *platform.Vault
+	Backup     *platform.Backup
+	mux        *http.ServeMux
+	assets     fs.FS
+	active     atomic.Int64
+	lifetime   context.Context
+	cancel     context.CancelFunc
+	instance   io.Closer
+	updateRead func() (*platform.UpdateBarrier, error)
 }
 
 func New(ctx context.Context, c platform.Runtime, assets fs.FS) (*App, error) {
+	return NewWithConfigDir(ctx, c, assets, "")
+}
+
+func NewWithConfigDir(ctx context.Context, c platform.Runtime, assets fs.FS, configDir string) (*App, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
@@ -119,6 +124,7 @@ func New(ctx context.Context, c platform.Runtime, assets fs.FS) (*App, error) {
 	}
 	lifetime, cancel := context.WithCancel(ctx)
 	a := &App{Config: c, Engine: e, Vault: v, Backup: backup, mux: http.NewServeMux(), assets: assets, lifetime: lifetime, cancel: cancel, instance: instance}
+	a.updateRead = platform.NewUpdateBarrierReader(configDir)
 	a.Auth = auth.New(e, auth.Options{Development: c.Development, BootstrapToken: token, Origins: []string{c.LANOrigin, c.StaffOrigin, c.GuardianOrigin}, BackupDirectory: c.BackupDir, SecretFingerprint: v.Fingerprint})
 	a.Auth.Register(a.mux)
 	operations.New(e).Register(a.mux, a.Auth.Middleware)
@@ -165,6 +171,9 @@ func (a *App) Handler(mode string) http.Handler {
 				core.Fail(w, r, core.E("internal", 500))
 			}
 		}()
+		if a.updateRequest(w, r) {
+			return
+		}
 		if mode != "lan" && mode != "development" {
 			host, _, err := net.SplitHostPort(r.RemoteAddr)
 			if err != nil || net.ParseIP(host) == nil || !net.ParseIP(host).IsLoopback() {
@@ -209,6 +218,7 @@ func (a *App) Handler(mode string) http.Handler {
 				r.RemoteAddr = net.JoinHostPort(ip, "0")
 			}
 		}
+
 		if mode != "lan" && mode != "development" {
 			r.Header.Del("X-Forwarded-For")
 		}
@@ -280,16 +290,16 @@ func readSeeker(f fs.File) seekable {
 func (a *App) Background(ctx context.Context) {
 	ticker := time.NewTicker(15 * time.Minute)
 	defer ticker.Stop()
-	runBackupSchedule(ctx, ticker.C, a.Backup.Ready, func(ctx context.Context) error {
+	runBackupSchedule(ctx, ticker.C, func() bool { return a.updateWorkAllowed() && a.Backup.Ready() }, a.updateWriter(func(ctx context.Context) error {
 		_, err := a.Backup.Snapshot(ctx)
 		return err
-	}, func(ctx context.Context) error {
+	}), a.updateWriter(func(ctx context.Context) error {
 		client, err := a.cloud(ctx)
 		if err != nil {
 			return err
 		}
 		return a.Backup.UploadR2(ctx, client)
-	})
+	}))
 }
 func (a *App) registerOperations() {
 	mw := a.Auth.Middleware
@@ -592,6 +602,10 @@ func (a *App) events(w http.ResponseWriter, r *http.Request) {
 		case <-a.lifetime.Done():
 			return
 		case <-ticker.C:
+			if !a.updateWorkAllowed() {
+				conn.Close(websocket.StatusTryAgainLater, "update maintenance")
+				return
+			}
 			current, _, err := a.Auth.SessionActor(r, user.Portal)
 			if err != nil || current.Restricted {
 				conn.Close(websocket.StatusPolicyViolation, "session expired")

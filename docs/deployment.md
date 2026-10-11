@@ -8,7 +8,19 @@ Open the matching PraxisRX-Setup-x86.exe or PraxisRX-Setup-x64.exe. Windows requ
 
 The installer verifies its embedded release, protects application/configuration/state folders, writes runtime configuration, provisions HTTPS, initializes encrypted recovery and the first backup, installs/starts the clinic service, trusts only the public root on this host, creates a scoped LAN firewall rule when selected, checks SCM and certificate-validated HTTPS readiness, creates shortcuts and opens the application. It privately supplies the first-setup token for entering actual clinic identity, accounts, fees, schedules and policies in the existing application.
 
-An installer-owned journal permits retry of interrupted fresh setup while retaining data and recovery material. The generated passphrase is machine-DPAPI wrapped in private config before recovery initialization, bound to the owned plan/release, and checked against any retained recovery package before redisplay. It is excluded from runtime/journal JSON, progress and errors. Existing manual recovery packages without a generated-phrase envelope retain their operator-held phrase. Unrelated existing installations are refused. A different installed release requires the protected backup/upgrade workflow; setup does not overwrite it.
+An installer-owned journal permits retry of interrupted fresh setup while retaining data and recovery material. The generated passphrase is machine-DPAPI wrapped in private config before recovery initialization, bound to the original owned plan/release, and checked against any retained recovery package before redisplay. It is excluded from runtime/journal JSON, progress and errors. Existing manual recovery packages without a generated-phrase envelope retain their operator-held phrase. Unrelated existing installations are refused. Completed owned hosts use the offline installer update below when an approved newer release exists.
+
+## Offline installer updates
+
+Open the newer setup executable on the host, using the same architecture. The wizard authenticates the existing installation, shows both versions and the encrypted backup location, and requires confirmation of temporary downtime. It stages and checks the embedded release descriptor, preserves original service startup/running state, exports and authenticates a checkpoint, publishes the release, and tests authenticated loopback readiness under maintenance before durable commit. A failed target launch restores the complete original database/object snapshot and original protected state before the old service can resume.
+
+Product and delivery versions remain **1.0.0** until the user explicitly requests a new release; clinic installation itself does not bump the version. Same version and identical server SHA256 permits opening/resuming. Same version with different server bytes, older targets, cross-architecture targets and schema migrations outside schema 1 are refused. Future-version test fixtures do not publish a new product version. No internet update discovery or download is involved.
+
+The full private transaction receipt is `config/updates/<id>/receipt.json`; the bounded server maintenance projection is `config/update-state.json`, linked by `activeUpdateID` in the setup journal. Missing or conflicting active evidence keeps access blocked. The pre-update encrypted archive is under the selected backup directory at `updates/<id>/pre-update.zip`. Prior server files, protected state checkpoint and any failed dataset are retained with recorded identities; they are not deleted automatically. The immutable recovery binding survives a change to the current release hash without rewrapping the saved phrase or changing the recovery package.
+
+Resume an interrupted transaction with its exact original target installer. Ordinary setup, permission repair and uninstall cannot run during a pending transaction. A retry after durable commit or rollback commit only finishes service/receipt bookkeeping; it never replays an older checkpoint over later clinic writes. See [update acceptance](UPDATE-ACCEPTANCE.md) for synthetic target-host checks.
+
+If interrupted restoration preparation has incomplete object evidence, its recorded stage is retained for inspection and publication stays refused; the UI reports pending recovery rather than claiming a completed rollback. The existing public client connection package is preserved byte-for-byte. Browser application assets update with the host; refreshing the separate Windows client setup tools/package is a later explicit scope.
 
 ## Storage choices
 
@@ -42,12 +54,14 @@ The automatic installer is the normal fresh-install entry point. Advanced comman
 
 Configure TLS at EffectiveStateDir()/tls/server.crt and server.key. Stop the service before renewal. Portable restore uses empty data/state destinations and rewraps keys for the replacement machine; tls-restore preserves the recovered root. See [backup and recovery](backup.md).
 
-upgrade.ps1 stages a trusted binary in the private installed directory, creates a fresh encrypted archive, preserves the prior binary and waits for startup. It tolerates an absent optional guard. Incompatible schema rollback still requires restoration into empty destinations.
+`upgrade.ps1` is the older advanced binary-only workflow for manually managed deployments. It does not synchronize an installer journal, preserve its phrase binding, or automatically restore data after a failed target startup. Use the offline setup update for installer-owned hosts; the wizard does not invoke this script. Incompatible schema changes are outside the supported installer update protocol.
 
 Public staff/guardian access remains separately provisioned and disabled in the LAN-only example. Native cloudflared credentials/DNS and optional R2 storage are not fabricated by setup. install-cloudflared.ps1 retains protected staging, trusted SHA256 and dedicated service SID checks.
 
 ## Build and acceptance
 
 Run deployment/build-installers.ps1 to build frontend assets, verify native code and emit x86/x64 installers, server releases, manifests and SHA256 files under bin/installers. build.ps1 remains the standalone-server builder.
+
+`clinic-server.exe release-info` prints the embedded version, architecture, supported schema interval and update protocol without reading clinic configuration. `python deployment/verify-installers.py` independently checks both canonical host/client packages, PE/manifests, payload allowlists, version/protocol/schema and SHA256 identities without launching delivered executables.
 
 Use [installation acceptance](INSTALLATION-ACCEPTANCE.md) on the actual clinic computer. Record selected storage/protection, startup before sign-in, chosen LAN/client trust, backups/replacement-host recovery, document clients and A5 print approval. Software checks do not establish physical Windows 10/11 installation, UAC interaction, disk behavior or power-loss/printer acceptance.

@@ -48,6 +48,12 @@ func LoadRuntime(path string) (Runtime, error) {
 	if err = json.Unmarshal(b, &c); err != nil {
 		return c, err
 	}
+	// Historical native configurations can explicitly name the data directory
+	// as state. Interpret that spelling as the existing omitted-state layout
+	// in memory only; direct validation and vault construction remain strict.
+	if c.StateDir != "" && c.DataDir != "" && strings.EqualFold(filepath.Clean(c.StateDir), filepath.Clean(c.DataDir)) {
+		c.StateDir = ""
+	}
 	if !c.Development && c.AttestationDir == "" {
 		c.AttestationDir = filepath.Join(filepath.Dir(path), "protection")
 	}

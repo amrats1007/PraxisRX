@@ -237,6 +237,10 @@ type wizard struct {
 	phraseVisible  bool
 	tips           *wizardTooltips
 	releaseVersion string
+	updateSummary  *setup.UpdateSummary
+	updateResult   *setup.UpdateResult
+	updateErr      error
+	updateCanOpen  bool
 }
 
 type hostNetworkSelector func(*wizard, *setup.NetworkPlan) (*setup.NetworkPlan, bool, error)
@@ -353,8 +357,13 @@ func run(args []string) error {
 		return errors.New("missing embedded release payload")
 	}
 	language, dark := "ar", false
-	p, existing, err := readStartupExistingPlan(loc, setup.ExistingPlan, setup.VerifyExistingSetupPermissions)
+	startup, err := readUpdateStartup(context.Background(), loc, releasePayload, updateStartupOperations{inspect: setup.InspectUpdateSummary, read: setup.ExistingPlan, check: setup.RequireNoPendingUpdate, verify: setup.VerifyExistingSetupPermissions})
+	p, existing := startup.plan, startup.existing
 	if err != nil {
+		if errors.Is(err, setup.ErrUpdatePending) {
+			showUpdateResult(setup.UpdateResult{Pending: true}, err, uninstallPresentation{language: language, dark: dark})
+			return err
+		}
 		recovered, repairErr := recoverStartupPermissions(loc, err)
 		if repairErr != nil {
 			return repairErr
@@ -368,8 +377,13 @@ func run(args []string) error {
 			return err
 		}
 	}
-	w := &wizard{controls: map[int]uintptr{}, updates: make(chan update, 32), plan: p, locations: loc, hostname: hostname, ips: ips, existing: existing, lang: language, dark: dark}
+	w := &wizard{controls: map[int]uintptr{}, updates: make(chan update, 32), plan: p, locations: loc, hostname: hostname, ips: ips, existing: existing, lang: language, dark: dark, updateSummary: startup.summary}
 	w.refreshHostCompleted(setup.ExistingHostComplete)
+	if startup.summary != nil {
+		w.hostCompleted = startup.summary.Action != setup.UpdateResume
+		w.updateCanOpen = updateSummaryCanOpen(*startup.summary)
+		w.result.Origin = startup.summary.Origin
+	}
 	return showWizard(w)
 }
 
@@ -689,7 +703,7 @@ func wizardProc(hwnd uintptr, msg uint32, wparam, lparam uintptr) uintptr {
 				case controlShowPhrase:
 					w.togglePhraseVisibility()
 				case controlOpen:
-					if w.complete {
+					if w.canOpenClinic() {
 						if err := setup.OpenFrontend(w.result.Origin); err != nil {
 							showError(hwnd, uiText(w.lang, "openError"))
 						}
@@ -740,6 +754,7 @@ func (w *wizard) refresh() {
 	}
 	w.tips.Update(w.theme, w.controls)
 	w.updateUninstallAvailability()
+	w.refreshUpdateActions()
 	w.updateCompletionLayout()
 	centerWizardStatusText(w.controls[controlStatus])
 	SyncStatusScroll(w.controls[controlStatus], w.controls[controlStatusScroll])
@@ -817,6 +832,10 @@ func (w *wizard) completionDialog(preview bool) (*setupErrorDialog, error) {
 }
 
 func (w *wizard) showCompletionInformation() {
+	if w.updateResult != nil {
+		showUpdateResult(*w.updateResult, w.updateErr, uninstallPresentation{language: w.lang, dark: w.dark, owner: w.window})
+		return
+	}
 	if !w.complete || w.preview {
 		return
 	}
@@ -838,6 +857,17 @@ func (w *wizard) setStatus(text string) {
 }
 
 func (w *wizard) statusText() string {
+	if w.updateSummary != nil {
+		if w.updateResult != nil {
+			_, detail := localizedUpdateResult(w.lang, *w.updateResult, w.updateErr)
+			return detail
+		}
+		detail := localizedUpdateSummary(w.lang, *w.updateSummary)
+		if reason := localizedUpdateFailureReason(w.lang, w.updateErr); reason != "" {
+			detail += "\r\n\r\n" + reason
+		}
+		return detail
+	}
 	if w.complete {
 		return localizedCompletionText(w.lang, w.result, w.plan.LAN, w.fingerprint)
 	}
@@ -917,6 +947,7 @@ func (w *wizard) setPresentation(lang string, dark bool) error {
 		key = "resume"
 	}
 	setText(w.controls[controlInstall], uiText(lang, key))
+	w.refreshUpdateActions()
 	key = "showPhrase"
 	if w.phraseVisible {
 		key = "hidePhrase"
@@ -956,6 +987,18 @@ func (w *wizard) paint(dc uintptr) {
 		t.DrawText(dc, s, rect(x, y, width, height), font, color, flags)
 	}
 	label := func(key string, x, y, width, height int, font uintptr, color uint32) {
+		if w.updateSummary != nil {
+			switch key {
+			case "setupTitle":
+				key = "updateTitle"
+			case "setupIntro":
+				key = "updateWizardIntro"
+			case "phrasePending":
+				key = "updateRecoveryHint"
+			case "tokenPending":
+				key = "updateTokenHint"
+			}
+		}
 		text(uiText(w.lang, key), x, y, width, height, font, color)
 	}
 	c := t.Colors
@@ -993,7 +1036,11 @@ func (w *wizard) paint(dc uintptr) {
 	}
 	if w.result.RecoveryPassphrase == "" {
 		// Keep the longer generation hint inside the empty field in either language.
-		t.DrawText(dc, uiText(w.lang, "recoveryHint"), rect(166, 378, 242, 34), t.TextFont(), c.Muted, flags|0x8000) // DT_END_ELLIPSIS
+		hint := "recoveryHint"
+		if w.updateSummary != nil {
+			hint = "updateRecoveryHint"
+		}
+		t.DrawText(dc, uiText(w.lang, hint), rect(166, 378, 242, 34), t.TextFont(), c.Muted, flags|0x8000) // DT_END_ELLIPSIS
 	}
 	label("tokenLabel", 48, 435, 372, 30, t.TextFont(), c.Muted)
 	if w.result.BootstrapToken == "" {
@@ -1014,6 +1061,10 @@ func (w *wizard) startWithNetworkSelection(selectNetwork hostNetworkSelector, re
 	}
 	if w.complete {
 		procDestroyWindow.Call(w.window)
+		return
+	}
+	if w.updateSummary != nil {
+		w.startUpdate()
 		return
 	}
 	w.refreshHostCompleted(setup.ExistingHostComplete)

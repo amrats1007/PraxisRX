@@ -142,6 +142,14 @@ func inspectPermissionRepair(ctx context.Context, loc Locations, files permissio
 	if err = decodeRepairJSON(raw, &j, true); err != nil || j.Version != 1 || !j.Complete || !j.Copied || !j.TLS || !j.Initialized || !j.Installed {
 		return nil, errors.New("permission repair requires a complete existing installation")
 	}
+	if j.ActiveUpdateID != "" {
+		return nil, ErrUpdatePending
+	}
+	if id, e := findPendingUpdateReceipt(ctx, loc); e != nil {
+		return nil, e
+	} else if id != "" {
+		return nil, ErrUpdatePending
+	}
 	digest, err := hex.DecodeString(j.ReleaseSHA256)
 	if err != nil || len(digest) != sha256.Size {
 		return nil, errors.New("permission repair retained release is inconsistent")

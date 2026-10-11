@@ -361,7 +361,7 @@ func (n *Native) hosts(transform func([]byte) ([]byte, error), write bool) error
 	return nil
 }
 func (n *Native) appValues() map[string]string {
-	return map[string]string{"DisplayName": "PraxisRX Clinic Client", "DisplayVersion": "1.0.0", "Publisher": "MiskTech", "InstallLocation": n.App, "UninstallString": `"` + filepath.Join(n.App, "PraxisRX-Client-Setup.exe") + `" --uninstall`}
+	return map[string]string{"DisplayName": "PraxisRX Clinic Client", "DisplayVersion": platform.ProductVersion, "Publisher": "MiskTech", "InstallLocation": n.App, "UninstallString": `"` + filepath.Join(n.App, "PraxisRX-Client-Setup.exe") + `" --uninstall`}
 }
 func (n *Native) registryRead(e Effect) ([]byte, error) {
 	k, err := registry.OpenKey(registry.LOCAL_MACHINE, appKey, registry.READ)

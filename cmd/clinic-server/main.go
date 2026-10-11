@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -56,9 +57,9 @@ func executeArgs(args []string) error {
 		command = args[0]
 		args = args[1:]
 	}
-	allowed := map[string]bool{"serve": true, "version": true, "start": true, "stop": true, "uninstall": true, "install": true, "init": true, "backup": true, "export": true, "restore": true, "tls": true, "tls-renew": true, "tls-restore": true, "tls-check": true, "tls-resume": true, "storage-guard": true, "recover-staff": true}
+	allowed := map[string]bool{"serve": true, "release-info": true, "version": true, "start": true, "stop": true, "uninstall": true, "install": true, "init": true, "backup": true, "export": true, "restore": true, "tls": true, "tls-renew": true, "tls-restore": true, "tls-check": true, "tls-resume": true, "storage-guard": true, "recover-staff": true}
 	if !allowed[command] {
-		return fmt.Errorf("unsupported command; use serve, install, init, backup, export, restore, tls, tls-check, tls-resume, start, stop, uninstall or version")
+		return fmt.Errorf("unsupported command; use serve, install, init, backup, export, restore, tls, tls-check, tls-resume, start, stop, uninstall, release-info or version")
 	}
 	flags := flag.NewFlagSet("clinic-server", flag.ContinueOnError)
 	configFile := flags.String("config", "", "Runtime configuration file (required in production)")
@@ -81,6 +82,9 @@ func executeArgs(args []string) error {
 	}
 	if flags.NArg() != 0 {
 		return fmt.Errorf("unexpected positional arguments")
+	}
+	if command == "release-info" {
+		return json.NewEncoder(os.Stdout).Encode(platform.CurrentReleaseDescriptor(app.Version))
 	}
 	if *version || command == "version" {
 		fmt.Println("PraxisRX", app.Version)
@@ -286,7 +290,11 @@ func executeArgs(args []string) error {
 		operatorID = operator.Uid
 	}
 	run := func(parent context.Context) error {
-		a, e := app.New(parent, cfg, assets)
+		configDir := ""
+		if *configFile != "" {
+			configDir = filepath.Dir(*configFile)
+		}
+		a, e := app.NewWithConfigDir(parent, cfg, assets, configDir)
 		if e != nil {
 			return e
 		}

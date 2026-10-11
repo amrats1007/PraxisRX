@@ -22,6 +22,9 @@ type retainedRecoveryPhrase struct {
 }
 
 func recoveryPhraseBinding(j journal) string {
+	if j.RecoveryBinding != "" {
+		return j.RecoveryBinding
+	}
 	raw, _ := json.Marshal(struct {
 		Plan    Plan
 		Release string

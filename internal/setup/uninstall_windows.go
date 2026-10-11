@@ -132,10 +132,13 @@ func InspectUninstall(ctx context.Context, loc Locations, opts UninstallOptions)
 		if e = decodeRepairJSON(raw, &j, true); e != nil {
 			return nil, e
 		}
+		if j.ActiveUpdateID != "" {
+			return nil, ErrUpdatePending
+		}
 		found := false
 		for _, files := range allowed {
 			candidate := Locations{ProgramFiles: files, ProgramData: loc.ProgramData}
-			if validatePermissionRepairPlanLocations(candidate, j.Plan) == nil {
+			if validatePermissionRepairPlanLocations(candidate, j.Plan) == nil || (validateUpdatePlanLocations(candidate, j.Plan) == nil && legacyUpdateHistoryAllows(ctx, j.Plan)) {
 				loc = candidate
 				found = true
 				break
@@ -152,7 +155,7 @@ func InspectUninstall(ctx context.Context, loc Locations, opts UninstallOptions)
 		if err != nil {
 			return nil, err
 		}
-		plan, hashes, release, err = authenticateUninstall(ctx, loc, authority)
+		plan, hashes, release, err = authenticateUninstallUpdateAware(ctx, loc, authority)
 		if err != nil {
 			return nil, err
 		}
@@ -163,13 +166,17 @@ func InspectUninstall(ctx context.Context, loc Locations, opts UninstallOptions)
 		found := false
 		for _, files := range allowed {
 			candidate := Locations{ProgramFiles: files, ProgramData: loc.ProgramData}
-			if validatePermissionRepairPlanLocations(candidate, plan) == nil {
+			if validatePermissionRepairPlanLocations(candidate, plan) == nil || (len(retained.UpdateHistory) > 0 && validateUninstallUpdateHistory(plan, retained.UpdateHistory) == nil && validateUpdatePlanLocations(candidate, plan) == nil) {
 				loc = candidate
 				found = true
 				break
 			}
 		}
-		if !found || validateRepairPlanSchema(plan) != nil {
+		planErr := validateRepairPlanSchema(plan)
+		if len(retained.UpdateHistory) > 0 && validateUninstallUpdateHistory(plan, retained.UpdateHistory) == nil {
+			planErr = validateUpdatePlan(plan)
+		}
+		if !found || planErr != nil {
 			return nil, errors.New("private uninstall receipt has unrelated paths")
 		}
 		for _, path := range []string{plan.Runtime.DataDir, plan.Runtime.BackupDir} {
@@ -194,13 +201,23 @@ func InspectUninstall(ctx context.Context, loc Locations, opts UninstallOptions)
 			}
 		}
 	}
-	for _, root := range uninstallRoots(plan) {
+	var updateHistory []updateManifest
+	if retained != nil {
+		updateHistory = retained.UpdateHistory
+	} else {
+		updateHistory, err = loadUninstallUpdateHistory(ctx, plan)
+		if err != nil {
+			return nil, err
+		}
+	}
+	ownedRoots := uninstallUpdateRoots(plan, updateHistory)
+	for _, root := range ownedRoots {
 		if overlap(root.Path, receipt.dir) {
 			return nil, errors.New("uninstall storage overlaps its private retry authority")
 		}
 	}
 	var rootPaths []string
-	for _, root := range uninstallRoots(plan) {
+	for _, root := range ownedRoots {
 		rootPaths = append(rootPaths, root.Path)
 	}
 	rootPaths = append(rootPaths, plan.Runtime.DataDir, plan.Runtime.BackupDir, plan.Runtime.StateDir, plan.ConfigDir, filepath.Dir(plan.RecoveryFile))
@@ -221,7 +238,7 @@ func InspectUninstall(ctx context.Context, loc Locations, opts UninstallOptions)
 	if err != nil {
 		return nil, err
 	}
-	for _, root := range uninstallRoots(plan) {
+	for _, root := range ownedRoots {
 		if inside(root.Path, self) {
 			return nil, errors.New("run downloaded setup outside every folder being removed")
 		}
@@ -231,7 +248,7 @@ func InspectUninstall(ctx context.Context, loc Locations, opts UninstallOptions)
 		return nil, err
 	}
 	summary := UninstallSummary{Role: "host", LAN: plan.LAN, Mode: opts.Mode, Services: services.Names()}
-	for _, root := range uninstallRoots(plan) {
+	for _, root := range ownedRoots {
 		if opts.Mode == UninstallFull {
 			summary.DeletePaths = append(summary.DeletePaths, root.Path)
 		} else {
@@ -239,6 +256,7 @@ func InspectUninstall(ctx context.Context, loc Locations, opts UninstallOptions)
 		}
 	}
 	p := &UninstallProposal{summary: summary, manifest: uninstallManifest{Version: 1, Mode: UninstallFull, Plan: plan, ReleaseSHA256: release, ControlHashes: hashes, Services: services.Evidence(), Intent: map[string]bool{}, Done: map[string]bool{}}}
+	p.manifest.UpdateHistory = updateHistory
 	if retained != nil {
 		p.manifest = *retained
 	} else {
@@ -401,6 +419,10 @@ type uninstallReader interface {
 }
 
 func authenticateUninstall(ctx context.Context, loc Locations, files uninstallReader) (Plan, map[string]string, string, error) {
+	return authenticateRetainedControl(ctx, loc, files, validatePermissionRepairPlanLocations, validateRepairPlanSchema)
+}
+
+func authenticateRetainedControl(ctx context.Context, loc Locations, files uninstallReader, validateLocations func(Locations, Plan) error, validatePlan func(Plan) error) (Plan, map[string]string, string, error) {
 	hashes := map[string]string{}
 	read := func(path string, limit int64) ([]byte, error) {
 		b, e := files.ReadFile(ctx, path, limit)
@@ -425,7 +447,7 @@ func authenticateUninstall(ctx context.Context, loc Locations, files uninstallRe
 	if err = validateHostNetworkState(j.Plan, j.Network); err != nil {
 		return Plan{}, nil, "", err
 	}
-	if err = validatePermissionRepairPlanLocations(loc, j.Plan); err != nil {
+	if err = validateLocations(loc, j.Plan); err != nil {
 		return Plan{}, nil, "", err
 	}
 	for _, path := range []string{j.Plan.Runtime.DataDir, j.Plan.Runtime.BackupDir} {
@@ -433,11 +455,11 @@ func authenticateUninstall(ctx context.Context, loc Locations, files uninstallRe
 			return Plan{}, nil, "", err
 		}
 	}
-	p, err := effectiveJournalPlanWithValidation(j, validateRepairPlanSchema)
+	p, err := effectiveJournalPlanWithValidation(j, validatePlan)
 	if err != nil {
 		return Plan{}, nil, "", err
 	}
-	if err = validateRepairPlanSchema(p); err != nil {
+	if err = validatePlan(p); err != nil {
 		return Plan{}, nil, "", err
 	}
 	b, err = read(p.ConfigFile, 1<<20)

@@ -50,6 +50,9 @@ func selectUninstallReceiptProgress(base *uninstallManifest, stages []uninstallM
 	return selected, nil
 }
 func uninstallReceiptExtends(next, old uninstallManifest) bool {
+	if !reflect.DeepEqual(next.UpdateHistory, old.UpdateHistory) {
+		return false
+	}
 	if next.Version != old.Version || next.Mode != old.Mode || next.ReleaseSHA256 != old.ReleaseSHA256 || !sameUninstallPlan(next.Plan, old.Plan) || !reflect.DeepEqual(next.ControlHashes, old.ControlHashes) || !reflect.DeepEqual(next.Services, old.Services) || !reflect.DeepEqual(next.Artifacts, old.Artifacts) || !reflect.DeepEqual(next.RootEntries, old.RootEntries) {
 		return false
 	}
@@ -161,6 +164,12 @@ func decodeUninstallReceipt(b []byte) (*uninstallManifest, error) {
 		}
 	}
 	dirPaths := map[string]bool{m.Plan.AppDir: true, filepath.Dir(m.Plan.ConfigDir): true, m.Plan.Runtime.DataDir: true, m.Plan.Runtime.BackupDir: true, m.Plan.Runtime.StateDir: true, m.Plan.ConfigDir: true, filepath.Dir(m.Plan.RecoveryFile): true}
+	if e := validateUninstallUpdateHistory(m.Plan, m.UpdateHistory); e != nil {
+		return nil, e
+	}
+	for _, root := range uninstallUpdateRoots(m.Plan, m.UpdateHistory) {
+		dirPaths[root.Path] = true
+	}
 	witnesses := map[string]bool{}
 	identities := map[[3]uint32]bool{}
 	if len(m.RootEntries) > 64 {
@@ -195,7 +204,7 @@ func decodeUninstallReceipt(b []byte) (*uninstallManifest, error) {
 			return nil, e
 		}
 		owned := false
-		for _, root := range uninstallRoots(m.Plan) {
+		for _, root := range uninstallUpdateRoots(m.Plan, m.UpdateHistory) {
 			if inside(root.Path, entry.Path) {
 				owned = true
 			}
@@ -401,7 +410,7 @@ func (r *nativeUninstallReceipt) Close() {
 
 func pinNativeUninstallInventory(ctx context.Context, p Plan, m *uninstallManifest) (*platform.UninstallFiles, error) {
 	var roots []platform.UninstallRoot
-	for _, root := range uninstallRoots(p) {
+	for _, root := range uninstallUpdateRoots(p, m.UpdateHistory) {
 		if _, e := os.Lstat(root.Path); e == nil {
 			roots = append(roots, root)
 		} else if !os.IsNotExist(e) || !m.Intent["file:"+root.Path] {
@@ -415,7 +424,7 @@ func pinNativeUninstallInventory(ctx context.Context, p Plan, m *uninstallManife
 	if e != nil {
 		return nil, e
 	}
-	if e = validateUninstallInventory(p, files.Entries()); e != nil {
+	if e = validateUninstallInventoryWithHistory(p, files.Entries(), m.UpdateHistory); e != nil {
 		files.Close()
 		return nil, e
 	}

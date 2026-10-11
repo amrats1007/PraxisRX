@@ -57,6 +57,8 @@ type journal struct {
 	Version            int               `json:"version"`
 	Plan               Plan              `json:"plan"`
 	ReleaseSHA256      string            `json:"releaseSHA256"`
+	RecoveryBinding    string            `json:"recoveryBinding,omitempty"`
+	ActiveUpdateID     string            `json:"activeUpdateID,omitempty"`
 	Copied             bool              `json:"copied"`
 	TLS                bool              `json:"tls"`
 	Initialized        bool              `json:"initialized"`
@@ -141,6 +143,16 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 	fresh := os.IsNotExist(readErr)
 	if readErr != nil && !fresh {
 		return result, errors.New("existing installer journal cannot be authenticated as an owned installation")
+	}
+	if !fresh && j.ActiveUpdateID != "" {
+		return result, ErrUpdatePending
+	}
+	if guard, ok := fx.(interface {
+		CheckNoPendingUpdate(context.Context, Plan) error
+	}); ok {
+		if err = guard.CheckNoPendingUpdate(ctx, p); err != nil {
+			return result, err
+		}
 	}
 	if fresh {
 		if service.Exists {
@@ -497,8 +509,11 @@ func readJournal(path string) (journal, error) {
 	if err != nil {
 		return j, err
 	}
-	if len(b) > 1<<20 || json.Unmarshal(b, &j) != nil || j.Version != 1 || len(j.ReleaseSHA256) != 64 {
+	if len(b) > 1<<20 || decodeUpdateJSON(b, &j, true) != nil || j.Version != 1 || !validUpdateHash(j.ReleaseSHA256) {
 		return j, errors.New("invalid installer journal")
+	}
+	if (j.RecoveryBinding != "" && !validUpdateHash(j.RecoveryBinding)) || (j.ActiveUpdateID != "" && !validUpdateJournalID(j.ActiveUpdateID)) {
+		return j, errors.New("invalid installer update authority")
 	}
 	if err := validateHostNetworkState(j.Plan, j.Network); err != nil {
 		return j, err

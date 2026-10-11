@@ -12,6 +12,9 @@ import (
 	"strings"
 )
 
+// SchemaVersion is the executable's current persisted schema contract.
+const SchemaVersion = 1
+
 //go:embed schema.sql
 var Schema string
 
@@ -44,7 +47,7 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	}
 	var migrated int
 	err = db.QueryRowContext(ctx, "SELECT MAX(version) FROM schema_version").Scan(&migrated)
-	if err == nil && migrated > 1 {
+	if err == nil && migrated > SchemaVersion {
 		return fail(fmt.Errorf("database schema is newer than executable"))
 	}
 	tx, err := db.BeginTx(ctx, nil)

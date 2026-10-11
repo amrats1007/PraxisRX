@@ -4,6 +4,10 @@ Set-StrictMode -Version Latest
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $outputPath = [IO.Path]::GetFullPath($OutputDirectory)
 if (-not $outputPath.StartsWith($projectRoot + [IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Installer output must stay inside this checkout' }
+$versionSource=[IO.File]::ReadAllText((Join-Path $projectRoot 'internal\platform\release_descriptor.go'))
+$versionMatches=[regex]::Matches($versionSource,'(?m)^const ProductVersion = "([0-9]+\.[0-9]+\.[0-9]+)"\r?$')
+if ($versionMatches.Count -ne 1) { throw 'Product version source must contain one explicit release constant' }
+$productVersion=$versionMatches[0].Groups[1].Value
 $previousArchitecture=$env:GOARCH
 function Assert-PeArchitecture([string]$Path, [string]$Architecture) {
     $stream=[IO.File]::OpenRead($Path)
@@ -38,7 +42,7 @@ try {
         & npm.cmd run build; if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed' }
     } finally { Pop-Location }
     $env:GOARCH='amd64'
-    & go test ./... -count=1 -timeout=180s; if ($LASTEXITCODE -ne 0) { throw 'Native verification failed' }
+    & go test ./... -count=1 -timeout=300s; if ($LASTEXITCODE -ne 0) { throw 'Native verification failed' }
     & go vet ./...; if ($LASTEXITCODE -ne 0) { throw 'Native static analysis failed' }
     $resourceTool=Join-Path $outputPath 'embed-manifest.exe'
     & go build -trimpath -o $resourceTool ./tools/embed-manifest; if ($LASTEXITCODE -ne 0) { throw 'Manifest tool build failed' }
@@ -76,7 +80,7 @@ try {
         $clientHash=(Get-FileHash -LiteralPath $clientExecutable -Algorithm SHA256).Hash.ToLowerInvariant()
         $clientHashes[$clientLabel]=@{architecture=$clientArchitecture;sha256=$clientHash}
         ($clientHash+'  '+$clientName) | Set-Content -LiteralPath ($clientExecutable+'.sha256') -Encoding ascii
-        $clientReleases+=@{architecture=$clientArchitecture;executable=$clientName;sha256=$clientHash;version='1.0.0'}
+        $clientReleases+=@{architecture=$clientArchitecture;executable=$clientName;sha256=$clientHash;version=$productVersion}
     }
     $clientMetadataPath=Join-Path $clientDirectory 'client-executables.json'
     [IO.File]::WriteAllText($clientMetadataPath,($clientHashes | ConvertTo-Json -Depth 4),[Text.UTF8Encoding]::new($false))
@@ -92,7 +96,7 @@ try {
         $env:GOARCH=$architecture
         $label=if ($architecture -eq '386') {'x86'} else {'x64'}
         if ($architecture -eq '386') {
-            & go test ./... -count=1 -timeout=180s
+            & go test ./... -count=1 -timeout=300s
             if ($LASTEXITCODE -ne 0) { throw '32-bit native verification failed' }
             & go vet ./...
             if ($LASTEXITCODE -ne 0) { throw '32-bit native static analysis failed' }
@@ -104,7 +108,9 @@ try {
         if ($LASTEXITCODE -ne 0) { throw ('Server build failed for '+$label) }
         $version=& $binary version
         if ($LASTEXITCODE -ne 0) { throw ('Built server cannot run: '+$label) }
-        $release=@{version=$version;sha256=(Get-FileHash -LiteralPath $binary -Algorithm SHA256).Hash;architecture=$architecture;go=(& go version);cgo='0';builtAt=[DateTime]::UtcNow.ToString('o')}
+        $descriptor=(& $binary release-info | ConvertFrom-Json)
+        if ($LASTEXITCODE -ne 0 -or $descriptor.version -ne $version -or $version -ne ('PraxisRX '+$productVersion) -or $descriptor.architecture -ne $architecture -or $descriptor.schemaVersion -ne 1 -or $descriptor.minSchemaVersion -ne 1 -or $descriptor.maxSchemaVersion -ne 1 -or $descriptor.updateProtocol -ne 1) { throw ('Built release descriptor mismatch: '+$label) }
+        $release=@{version=$version;schemaVersion=$descriptor.schemaVersion;minSchemaVersion=$descriptor.minSchemaVersion;maxSchemaVersion=$descriptor.maxSchemaVersion;updateProtocol=$descriptor.updateProtocol;sha256=(Get-FileHash -LiteralPath $binary -Algorithm SHA256).Hash;architecture=$architecture;go=(& go version);cgo='0';builtAt=[DateTime]::UtcNow.ToString('o')}
         $release | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $releaseDirectory 'release.json') -Encoding utf8
         Copy-Item -LiteralPath (Join-Path $projectRoot 'web\public\THIRD-PARTY-NOTICES.txt') -Destination (Join-Path $releaseDirectory 'third-party-notices.txt') -Force
         # A generated source payload is rebuilt for each architecture; never

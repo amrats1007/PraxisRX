@@ -67,6 +67,9 @@ func InstallNativeWithClientPackage(ctx context.Context, p Plan, payload []byte,
 		return Result{}, errors.New("another PraxisRX setup is already running")
 	}
 	defer windows.ReleaseMutex(mutex)
+	if err := RequireNoPendingUpdate(ctx, p); err != nil {
+		return Result{}, err
+	}
 	return Install(ctx, p, payload, secret, NativeEffects{ClientPackageBuilder: build}, progress)
 }
 

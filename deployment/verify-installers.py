@@ -1,0 +1,216 @@
+"""Inspect canonical installer files without launching them or changing a host."""
+
+import hashlib
+import io
+import json
+from pathlib import Path
+import re
+import struct
+import xml.etree.ElementTree as ET
+import zipfile
+
+if not __debug__:
+    raise RuntimeError("Installer verification requires Python without optimization")
+
+
+ROOT = Path(__file__).resolve().parents[1]
+OUTPUT = ROOT / "bin" / "installers"
+
+
+def unique_object(items):
+    result = {}
+    for key, value in items:
+        assert key not in result, f"Duplicate JSON field: {key}"
+        result[key] = value
+    return result
+
+
+def metadata(raw):
+    return json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_object)
+
+
+def digest(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def pe_info(raw):
+    assert raw[:2] == b"MZ", "Missing DOS header"
+    offset = struct.unpack_from("<I", raw, 60)[0]
+    assert raw[offset:offset + 4] == b"PE\0\0", "Missing PE header"
+    machine, sections = struct.unpack_from("<HH", raw, offset + 4)
+    assert machine in (0x14C, 0x8664)
+    characteristics = struct.unpack_from("<H", raw, offset + 22)[0]
+    assert characteristics & 2 and not characteristics & 0x2000
+    optional_size = struct.unpack_from("<H", raw, offset + 20)[0]
+    optional = offset + 24
+    magic = struct.unpack_from("<H", raw, optional)[0]
+    assert magic == (0x10B if machine == 0x14C else 0x20B)
+    directories = optional + (96 if magic == 0x10B else 112)
+    assert optional + optional_size <= len(raw) and directories + 24 <= optional + optional_size
+    directory_count = struct.unpack_from("<I", raw, directories - 4)[0]
+    assert directory_count >= 3 and directories + directory_count * 8 <= optional + optional_size
+    resource_rva = struct.unpack_from("<I", raw, directories + 16)[0]
+    resource_size = struct.unpack_from("<I", raw, directories + 20)[0]
+    headers = []
+    for index in range(sections):
+        position = optional + optional_size + index * 40
+        size, rva, raw_size, start = struct.unpack_from("<IIII", raw, position + 8)
+        assert start + raw_size <= len(raw)
+        headers.append((rva, raw_size, start))
+
+    def position(rva, length=1):
+        for start, size, disk in headers:
+            if start <= rva and rva + length <= start + size:
+                return disk + rva - start
+        raise AssertionError("Resource RVA outside sections")
+
+    resource = None
+    if resource_rva:
+        assert resource_size >= 16
+        base = position(resource_rva, resource_size)
+
+        def child(offset, identifier):
+            assert 0 <= offset and offset + 16 <= resource_size
+            names, ids = struct.unpack_from("<HH", raw, base + offset + 12)
+            assert offset + 16 + (names + ids) * 8 <= resource_size
+            for index in range(names + ids):
+                name, destination = struct.unpack_from("<II", raw, base + offset + 16 + index * 8)
+                if name == identifier:
+                    return destination
+            raise AssertionError("Required manifest resource missing")
+
+        level = child(0, 24)
+        assert level & 0x80000000
+        level = child(level & 0x7FFFFFFF, 1)
+        assert level & 0x80000000
+        data = child(level & 0x7FFFFFFF, 0)
+        assert not data & 0x80000000
+        assert data + 16 <= resource_size
+        rva, length = struct.unpack_from("<II", raw, base + data)
+        begin = position(rva, length)
+        assert begin + length <= len(raw)
+        resource = raw[begin:begin + length]
+    return machine, struct.unpack_from("<H", raw, optional + 68)[0], resource
+
+
+def manifest(raw, name, elevation):
+    document = ET.fromstring(raw)
+
+    def one(tag):
+        matches = [item for item in document.iter() if item.tag.split("}")[-1] == tag]
+        assert len(matches) == 1, tag
+        return matches[0]
+
+    assert one("assemblyIdentity").attrib == {
+        "version": "1.0.0.0", "processorArchitecture": "*", "name": name, "type": "win32"
+    }
+    assert one("requestedExecutionLevel").attrib == {"level": elevation, "uiAccess": "false"}
+    assert one("supportedOS").attrib["Id"] == "{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"
+    assert one("dpiAware").text == "true"
+
+
+def archive(raw, names):
+    result = zipfile.ZipFile(io.BytesIO(raw))
+    assert len(result.infolist()) == len(names) and set(result.namelist()) == names
+    for entry in result.infolist():
+        assert not entry.is_dir() and not entry.flag_bits & 1 and entry.compress_type in (0, 8)
+        assert entry.file_size <= (16384 if entry.filename.endswith(".json") else 67108864)
+    assert result.testzip() is None
+    return result
+
+
+def embedded_archives(raw):
+    found, cursor = [], 0
+    while True:
+        end = raw.find(b"PK\x05\x06", cursor)
+        if end < 0:
+            return found
+        cursor = end + 1
+        if end + 22 > len(raw):
+            continue
+        size, offset, comment = struct.unpack_from("<IIH", raw, end + 12)
+        begin = end - size - offset
+        if begin < 0 or end + 22 + comment > len(raw) or raw[begin:begin + 4] != b"PK\x03\x04":
+            continue
+        blob = raw[begin:end + 22 + comment]
+        try:
+            zipped = zipfile.ZipFile(io.BytesIO(blob))
+            zipped.infolist()
+        except (zipfile.BadZipFile, ValueError):
+            continue
+        found.append((blob, set(zipped.namelist())))
+
+
+def sidecar(path, sha):
+    fields = path.with_suffix(".exe.sha256").read_text(encoding="ascii").split()
+    assert len(fields) == 2 and fields[0].lower() == sha and fields[1] == path.name
+
+
+def main():
+    source = (ROOT / "internal/platform/release_descriptor.go").read_text(encoding="utf-8")
+    versions = re.findall(r'^const ProductVersion = "([0-9]+\.[0-9]+\.[0-9]+)"$', source, re.MULTILINE)
+    assert len(versions) == 1
+    version = versions[0]
+    assert version == "1.0.0", "Version stays frozen until an explicitly requested release"
+    assert metadata((ROOT / "web/package.json").read_bytes())["version"] == version
+    assert "const Version = platform.ProductVersion" in (ROOT / "internal/app/app.go").read_text(encoding="utf-8")
+    releases = metadata((OUTPUT / "installers.json").read_bytes())
+    assert releases["product"] == "PraxisRX" and releases["builtAt"]
+    assert len(releases["releases"]) == len(releases["clients"]) == 2
+    assert {item["architecture"] for item in releases["releases"]} == {"386", "amd64"}
+    assert {item["architecture"] for item in releases["clients"]} == {"386", "amd64"}
+    client_members = {"client-executables.json", "PraxisRX-Client-Setup-windows-x86.exe", "PraxisRX-Client-Setup-windows-x64.exe"}
+    server_members = {"clinic-server.exe", "release.json", "third-party-notices.txt"}
+    client_blob = (ROOT / "cmd/clinic-setup/.local/client-payload.zip").read_bytes()
+    client_zip = archive(client_blob, client_members)
+    client_metadata = metadata(client_zip.read("client-executables.json"))
+    assert type(client_metadata["version"]) is int and client_metadata["version"] == 1
+    report = []
+    for item in releases["clients"]:
+        label = "x86" if item["architecture"] == "386" else "x64"
+        path = OUTPUT / "client-tools" / f"PraxisRX-Client-Setup-windows-{label}.exe"
+        raw = path.read_bytes()
+        sha = digest(raw)
+        assert item["executable"] == path.name and item["version"] == version and item["sha256"].lower() == sha
+        assert client_zip.read(path.name) == raw
+        assert client_metadata[label] == {"architecture": item["architecture"], "sha256": sha}
+        sidecar(path, sha)
+        machine, subsystem, resource = pe_info(raw)
+        assert machine == (0x14C if label == "x86" else 0x8664) and subsystem == 2
+        manifest(resource, "MiskTech.PraxisRX.ClientSetup", "requireAdministrator")
+        report.append({"file": str(path.relative_to(ROOT)), "bytes": len(raw), "sha256": sha})
+    for item in releases["releases"]:
+        label = "x86" if item["architecture"] == "386" else "x64"
+        path = OUTPUT / f"PraxisRX-Setup-{label}.exe"
+        raw = path.read_bytes()
+        sha = digest(raw)
+        assert item["installer"] == path.name and item["version"] == "PraxisRX " + version and item["sha256"].lower() == sha
+        sidecar(path, sha)
+        machine, subsystem, resource = pe_info(raw)
+        assert machine == (0x14C if label == "x86" else 0x8664) and subsystem == 2
+        assert resource == (ROOT / "deployment/setup.manifest").read_bytes()
+        manifest(resource, "MiskTech.PraxisRX.Setup", "asInvoker")
+        embedded = embedded_archives(raw)
+        assert len(embedded) == 2
+        assert [blob for blob, names in embedded if names == client_members] == [client_blob]
+        server_blobs = [blob for blob, names in embedded if names == server_members]
+        assert len(server_blobs) == 1
+        server_zip = archive(server_blobs[0], server_members)
+        server = server_zip.read("clinic-server.exe")
+        info = metadata(server_zip.read("release.json"))
+        assert info == metadata((OUTPUT / label / "release.json").read_bytes())
+        assert info["version"] == item["version"] and info["architecture"] == item["architecture"]
+        assert info["sha256"].lower() == item["serverSha256"].lower() == digest(server)
+        assert all(type(info[field]) is int and info[field] == 1 for field in ("schemaVersion", "minSchemaVersion", "maxSchemaVersion", "updateProtocol"))
+        assert pe_info(server)[0] == machine
+        assert server == (OUTPUT / label / "clinic-server.exe").read_bytes()
+        assert server_zip.read("third-party-notices.txt") == (ROOT / "web/public/THIRD-PARTY-NOTICES.txt").read_bytes()
+        for architecture in ("x86", "x64"):
+            key = "client" + architecture[0].upper() + architecture[1:] + "Sha256"
+            assert item[key].lower() == client_metadata[architecture]["sha256"]
+        report.append({"file": str(path.relative_to(ROOT)), "bytes": len(raw), "sha256": sha, "serverSha256": digest(server)})
+    print(json.dumps({"version": version, "updateProtocol": 1, "schema": 1, "executablesLaunched": False, "artifacts": report}, indent=2))
+
+
+if __name__ == "__main__":
+    main()

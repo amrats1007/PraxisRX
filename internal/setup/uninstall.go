@@ -75,6 +75,8 @@ type uninstallManifest struct {
 	Entries       []platform.UninstallEntry           `json:"entries"`
 	Intent        map[string]bool                     `json:"intent"`
 	Done          map[string]bool                     `json:"done"`
+	// Captured before deletion; retry authority survives removal of history.
+	UpdateHistory []updateManifest `json:"updateHistory,omitempty"`
 }
 type uninstallServiceEvidence struct {
 	Executable, Config, Account, Authority string

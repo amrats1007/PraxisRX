@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/misktech/praxisrx/internal/clientkit"
+	"github.com/misktech/praxisrx/internal/platform"
 	"github.com/misktech/praxisrx/internal/setup"
 )
 
@@ -163,7 +164,7 @@ func (c Controller) Install(ctx context.Context, m clientkit.Manifest, root, exe
 func BuildEffects(m clientkit.Manifest, root, exe []byte) []Effect {
 	u, _ := url.Parse(m.Origin)
 	manifest, _ := json.MarshalIndent(m, "", "  ")
-	return []Effect{{Name: "root", Data: root}, {Name: "hosts", Data: []byte(m.HostIPv4 + "\t" + u.Hostname() + "\t# PraxisRX client v1 " + m.RootSHA256)}, {Name: "desktop", Data: []byte("[InternetShortcut]\r\nURL=" + m.Origin + "/\r\n")}, {Name: "start", Data: []byte("[InternetShortcut]\r\nURL=" + m.Origin + "/\r\n")}, {Name: "manifest", Data: manifest}, {Name: "public-ca", Data: root}, {Name: "tool", Data: exe}, {Name: "apps", Data: []byte("PraxisRX Clinic Client 1.0.0")}}
+	return []Effect{{Name: "root", Data: root}, {Name: "hosts", Data: []byte(m.HostIPv4 + "\t" + u.Hostname() + "\t# PraxisRX client v1 " + m.RootSHA256)}, {Name: "desktop", Data: []byte("[InternetShortcut]\r\nURL=" + m.Origin + "/\r\n")}, {Name: "start", Data: []byte("[InternetShortcut]\r\nURL=" + m.Origin + "/\r\n")}, {Name: "manifest", Data: manifest}, {Name: "public-ca", Data: root}, {Name: "tool", Data: exe}, {Name: "apps", Data: []byte("PraxisRX Clinic Client " + platform.ProductVersion)}}
 }
 func (c Controller) apply(ctx context.Context, r *Receipt) (result error) {
 	created := []int{}
