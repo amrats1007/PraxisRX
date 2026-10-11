@@ -27,6 +27,7 @@ type visitInput struct {
 	ChiefComplaint    string                 `json:"chiefComplaint"`
 	Observations      map[string]Measurement `json:"observations"`
 	LateArrivalReason string                 `json:"lateArrivalReason"`
+	CapacityOverride  bool                   `json:"capacityOverride,omitempty"`
 }
 
 func (s *Service) visits(m *http.ServeMux, mw core.Middleware) {
@@ -183,7 +184,7 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 		var price int64
 		var slot, kind, priority, end, status string
 		if appointment == "" {
-			ap, err := s.reserve(ctx, tx, a, appointmentInput{in.PatientID, in.SlotAt, in.VisitType, in.Priority, "walk-in", ""}, true)
+			ap, err := s.reserve(ctx, tx, a, appointmentInput{PatientID: in.PatientID, StartAt: in.SlotAt, VisitType: in.VisitType, Priority: in.Priority, Source: "walk-in", CapacityOverride: in.CapacityOverride}, true)
 			if err != nil {
 				return nil, err
 			}

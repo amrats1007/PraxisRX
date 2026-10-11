@@ -2,7 +2,7 @@
 
 React 19, TypeScript and Vite. Arabic and RTL are the initial language and direction. English and dark appearance are separate preferences. Noto Sans Arabic and Inter are bundled from npm; runtime pages require no font CDN. Responsive staff and guardian interfaces use Lucide icons and real API responses. No production demo patients, placeholder totals or simulated workflows are present.
 
-`src/system-brand.tsx` displays the selected PraxisRX symbol beside the live system name in the public header and authenticated sidebar. Transparent light/dark PNGs follow the existing theme preference; Arabic placement follows RTL without mirroring the symbol. The header uses a 40px image box, reduced to 36px on mobile. Clinic-uploaded logos and the blank browser favicon are independent. See [symbol provenance](brand-assets.md).
+`src/system-brand.tsx` displays the selected PraxisRX symbol beside the live system name in the public header and authenticated sidebar. Transparent light/dark PNGs follow the existing theme preference; Arabic placement follows RTL without mirroring the symbol. The header uses a 40px image box, reduced to 36px on mobile. Browser tabs use the approved symbol, with a dark variant selected by the browser's color preference. Clinic-uploaded logos retain their separate identity. See [symbol provenance](brand-assets.md).
 
 ## Build and development
 

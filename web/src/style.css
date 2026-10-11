@@ -1157,6 +1157,16 @@ dd {
 .setup-page .form-grid {
   margin-top: 0;
 }
+.setup-branding {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.setup-branding .clinic-logo {
+  justify-self: start;
+  max-width: min(170px, 100%);
+  margin-bottom: 0;
+}
 .logo-upload {
   display: grid;
   gap: 12px;

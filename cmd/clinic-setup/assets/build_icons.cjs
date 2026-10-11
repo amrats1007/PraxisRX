@@ -10,7 +10,7 @@ const lucide = webRequire('lucide-react');
 const { chromium } = webRequire('@playwright/test');
 const packageRoot = path.dirname(webRequire.resolve('lucide-react/package.json'));
 const packageInfo = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
-const icons = { languages: 'Languages', sun: 'Sun', moon: 'Moon', copy: 'Copy', check: 'Check', eye: 'Eye', 'eye-off': 'EyeOff' };
+const icons = { globe: 'Globe', sun: 'Sun', moon: 'Moon', copy: 'Copy', check: 'Check', eye: 'Eye', 'eye-off': 'EyeOff' };
 const output = path.join(__dirname, 'icons');
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
 

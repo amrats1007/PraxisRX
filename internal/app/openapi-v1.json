@@ -20807,6 +20807,34 @@
               "opens": {
                 "type": "string"
               },
+              "dailyLimits": {
+                "description": "Per-weekday aggregate and per-visit-type limits, Sunday=0 through Saturday=6. Omitted/null limits are unlimited, zero blocks ordinary booking. Counts include all noncancelled appointments on the Cairo calendar date. Days and type IDs must be unique; type IDs must exist in schedule.visitTypes.",
+                "type": "array",
+                "maxItems": 7,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["day"],
+                  "properties": {
+                    "day": { "type": "integer", "minimum": 0, "maximum": 6 },
+                    "normal": { "type": ["integer", "null"], "minimum": 0 },
+                    "urgent": { "type": ["integer", "null"], "minimum": 0 },
+                    "visitTypes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["visitType"],
+                        "properties": {
+                          "visitType": { "type": "string", "minLength": 1 },
+                          "normal": { "type": ["integer", "null"], "minimum": 0 },
+                          "urgent": { "type": ["integer", "null"], "minimum": 0 }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
               "weeklyHours": {
                 "description": "Per-day clinic hours, Sunday=0 through Saturday=6. A nonempty list overrides legacy hours and omitted days are closed; each day occurs once.",
                 "items": {
@@ -21862,6 +21890,10 @@
       "operations.arrive": {
         "additionalProperties": false,
         "properties": {
+          "capacityOverride": {
+            "description": "Staff confirmation to exceed a reached daily or visit-type booking count for a new walk-in reservation. Does not bypass hours, overlaps or active-patient checks.",
+            "type": "boolean"
+          },
           "appointmentId": {
             "type": "string"
           },
@@ -21910,6 +21942,10 @@
       "operations.book": {
         "additionalProperties": false,
         "properties": {
+          "capacityOverride": {
+            "description": "Staff-only explicit confirmation to exceed a reached daily or visit-type count. Guardians cannot use a true override; temporal reservation rules still apply. Actual overrides retain audit provenance.",
+            "type": "boolean"
+          },
           "notes": {
             "type": "string"
           },

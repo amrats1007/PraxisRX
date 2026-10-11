@@ -58,6 +58,9 @@ type setupErrorDialog struct {
 	onCommand                                           func(uintptr) bool
 	onUpdate                                            func()
 	customBody                                          bool
+	paintBody                                           func(uintptr)
+	drawBodyItem                                        func(*drawItemInfo) bool
+	colorBodyControl                                    func(uint32, uintptr, uintptr) (uintptr, bool)
 }
 
 type setupDialogChoice int
@@ -571,8 +574,16 @@ func errorDialogProc(hwnd uintptr, msg uint32, wparam, lparam uintptr) uintptr {
 		if msg == themeWMDrawItem && lparam != 0 {
 			var item drawItemInfo
 			procMoveMemory.Call(uintptr(unsafe.Pointer(&item)), lparam, unsafe.Sizeof(item))
+			if d.drawBodyItem != nil && d.drawBodyItem(&item) {
+				return 1
+			}
 			if d.drawButton(&item) {
 				return 1
+			}
+		}
+		if d.colorBodyControl != nil {
+			if result, handled := d.colorBodyControl(msg, wparam, lparam); handled {
+				return result
 			}
 		}
 		if result, handled := d.theme.HandleMessage(msg, wparam, lparam); handled {
@@ -659,6 +670,9 @@ func (d *setupErrorDialog) paint(dc uintptr) {
 	if !d.customBody {
 		focused := KeyboardFocusVisible(d.detail)
 		t.DrawInputBorder(dc, themeRect{t.px(26), t.px(96), t.px(d.width - 26), t.px(96 + d.bodyHeight)}, focused, false)
+	}
+	if d.paintBody != nil {
+		d.paintBody(dc)
 	}
 }
 

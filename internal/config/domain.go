@@ -48,16 +48,30 @@ type VisitType struct {
 	Enabled               bool     `json:"enabled"`
 }
 type Schedule struct {
-	Opens       string      `json:"opens"`
-	Closes      string      `json:"closes"`
-	Days        []int       `json:"days"`
-	WeeklyHours []DayHours  `json:"weeklyHours,omitempty"`
-	VisitTypes  []VisitType `json:"visitTypes"`
+	Opens       string           `json:"opens"`
+	Closes      string           `json:"closes"`
+	Days        []int            `json:"days"`
+	WeeklyHours []DayHours       `json:"weeklyHours,omitempty"`
+	VisitTypes  []VisitType      `json:"visitTypes"`
+	DailyLimits []DayVisitLimits `json:"dailyLimits,omitempty"`
 }
 type DayHours struct {
 	Day    int    `json:"day"`
 	Opens  string `json:"opens"`
 	Closes string `json:"closes"`
+}
+
+// Nil limits retain unlimited booking; zero requires a staff confirmation.
+type DayVisitLimits struct {
+	Day        int               `json:"day"`
+	Normal     *int              `json:"normal,omitempty"`
+	Urgent     *int              `json:"urgent,omitempty"`
+	VisitTypes []VisitTypeLimits `json:"visitTypes,omitempty"`
+}
+type VisitTypeLimits struct {
+	VisitType string `json:"visitType"`
+	Normal    *int   `json:"normal,omitempty"`
+	Urgent    *int   `json:"urgent,omitempty"`
 }
 
 func (s Schedule) Validate() error {
@@ -95,7 +109,51 @@ func (s Schedule) Validate() error {
 		}
 		seen[v.ID] = true
 	}
+	days := map[int]bool{}
+	for _, limits := range s.DailyLimits {
+		if limits.Day < 0 || limits.Day > 6 || days[limits.Day] || !validLimits(limits.Normal, limits.Urgent) {
+			return fmt.Errorf("invalid daily limits")
+		}
+		days[limits.Day] = true
+		types := map[string]bool{}
+		for _, item := range limits.VisitTypes {
+			if !seen[item.VisitType] || types[item.VisitType] || !validLimits(item.Normal, item.Urgent) {
+				return fmt.Errorf("invalid visit type limits")
+			}
+			types[item.VisitType] = true
+		}
+	}
 	return nil
+}
+
+func validLimits(normal, urgent *int) bool {
+	return (normal == nil || *normal >= 0) && (urgent == nil || *urgent >= 0)
+}
+
+// LimitsForDay returns the independent daily and visit-type caps for a priority.
+// A weekday, type or priority without a configured limit remains unlimited.
+func (s Schedule) LimitsForDay(day time.Weekday, visitType, priority string) (daily, byType *int) {
+	for _, limits := range s.DailyLimits {
+		if limits.Day != int(day) {
+			continue
+		}
+		daily = limits.Normal
+		if priority == "urgent" {
+			daily = limits.Urgent
+		}
+		for _, item := range limits.VisitTypes {
+			if item.VisitType != visitType {
+				continue
+			}
+			byType = item.Normal
+			if priority == "urgent" {
+				byType = item.Urgent
+			}
+			break
+		}
+		return daily, byType
+	}
+	return nil, nil
 }
 func validateHours(opens, closes string) error {
 	a, err := time.Parse("15:04", opens)

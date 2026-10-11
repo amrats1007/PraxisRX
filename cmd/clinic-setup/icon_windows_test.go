@@ -117,7 +117,8 @@ func TestSetupIconSelectionTracksThemeAndRecoveryAction(t *testing.T) {
 		dark        bool
 		label, want string
 	}{
-		{controlLanguage, false, uiText("ar", "languageToggle"), "languages"},
+		{controlLanguage, false, uiText("ar", "languageToggle"), "globe"},
+		{controlLanguage, true, uiText("en", "languageToggle"), "globe"},
 		{controlTheme, false, uiText("ar", "themeToggleDark"), "moon"},
 		{controlTheme, true, uiText("en", "themeToggleLight"), "sun"},
 		{controlCopyPhrase, false, uiText("ar", "copyPhrase"), "copy"},
@@ -174,7 +175,7 @@ func TestSetupIconNativeDPIAndPaletteRenderingReleasesTemporaryGDI(t *testing.T)
 					if disabled {
 						fill, color = theme.Colors.Disabled, theme.Colors.Muted
 					}
-					for _, name := range []string{"languages", "moon", "sun", "copy", "check", "eye", "eye-off"} {
+					for _, name := range []string{"globe", "moon", "sun", "copy", "check", "eye", "eye-off"} {
 						pixels, err := setupTintedIcon(name, int(theme.px(20)), color)
 						if err != nil {
 							t.Fatal(err)

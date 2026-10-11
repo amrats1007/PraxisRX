@@ -62,8 +62,8 @@ func parsePreviewOptions(args []string) (previewOptions, error) {
 	if err := flags.Parse(args); err != nil {
 		return options, err
 	}
-	if flags.NArg() != 0 || (!isUninstallPreviewState(options.State) && options.State != "initial" && options.State != "running" && options.State != "complete" && options.State != "complete-local" && options.State != "complete-closed" && options.State != "complete-local-closed" && options.State != "error" && options.State != "error-long" && options.State != "error-shortcut" && options.State != "error-shortcut-folder" && options.State != "error-release" && options.State != "error-release-closed") {
-		return options, errors.New("use --preview initial|running|complete|complete-local|complete-closed|complete-local-closed|error|error-long|error-shortcut|error-shortcut-folder|error-release|error-release-closed --snapshot ABSOLUTE.png [--dpi 72..240]")
+	if flags.NArg() != 0 || (!isUninstallPreviewState(options.State) && options.State != "network" && options.State != "initial" && options.State != "running" && options.State != "complete" && options.State != "complete-local" && options.State != "complete-closed" && options.State != "complete-local-closed" && options.State != "error" && options.State != "error-long" && options.State != "error-shortcut" && options.State != "error-shortcut-folder" && options.State != "error-release" && options.State != "error-release-closed") {
+		return options, errors.New("use --preview network|initial|running|complete|complete-local|complete-closed|complete-local-closed|error|error-long|error-shortcut|error-shortcut-folder|error-release|error-release-closed --snapshot ABSOLUTE.png [--dpi 72..240]")
 	}
 	if options.DPI < 72 || options.DPI > 240 {
 		return options, errors.New("preview DPI must be between 72 and 240")
@@ -167,9 +167,11 @@ func previewWizard(args []string) error {
 	if err != nil {
 		return err
 	}
-	if isUninstallPreviewState(options.State) || options.State == "error" || options.State == "error-long" || options.State == "error-shortcut" || options.State == "error-shortcut-folder" || options.State == "error-release" || options.State == "complete" || options.State == "complete-local" {
+	if options.State == "network" || isUninstallPreviewState(options.State) || options.State == "error" || options.State == "error-long" || options.State == "error-shortcut" || options.State == "error-shortcut-folder" || options.State == "error-release" || options.State == "complete" || options.State == "complete-local" {
 		var dialog *setupErrorDialog
-		if isUninstallPreviewState(options.State) {
+		if options.State == "network" {
+			dialog, err = previewHostNetworkDialog(w)
+		} else if isUninstallPreviewState(options.State) {
 			dialog, err = previewUninstallDialog(w, options.State)
 		} else if w.complete {
 			dialog, err = w.completionDialog(true)
@@ -194,8 +196,12 @@ func previewWizard(args []string) error {
 			return errors.New("read native popup preview placement")
 		}
 		snapshotMapWindowPoints.Call(0, w.window, uintptr(unsafe.Pointer(&popupRect)), 2)
-		if err := compositeOffscreenDialog(decoded, dialog, popup, image.Pt(int(popupRect.Left), int(popupRect.Top))); err != nil {
-			return err
+		if options.State == "network" {
+			decoded = popup
+		} else {
+			if err := compositeOffscreenDialog(decoded, dialog, popup, image.Pt(int(popupRect.Left), int(popupRect.Top))); err != nil {
+				return err
+			}
 		}
 	}
 	if _, err = validatePreviewPath(options.Path); err != nil {
@@ -291,7 +297,11 @@ func applyPreviewState(w *wizard, state string) {
 	w.busy, w.failed, w.complete = false, false, false
 	w.statusKind, w.statusRaw = "", ""
 	w.displayPrivateResult(setup.Result{})
-	if state == "initial" || isUninstallPreviewState(state) {
+	if state == "initial" || state == "network" || isUninstallPreviewState(state) {
+		if state == "network" {
+			setChecked(w.controls[controlLAN], true)
+			setChecked(w.controls[controlLocal], false)
+		}
 		setText(w.controls[controlStatus], w.statusText())
 		w.refresh()
 		return

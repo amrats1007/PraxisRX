@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CredentialReissue } from "./credentials";
+import { bookWithCapacityConfirmation } from "./booking-capacity";
 import {
   CalendarDays,
   DoorOpen,
@@ -968,14 +969,19 @@ export function Appointments({
                     ? "اختر وقتاً متاحاً"
                     : "Select an available slot",
                 );
-              return api(prefix + "/appointments", "POST", {
-                patientId,
-                startAt: slot,
-                visitType,
-                priority,
-                source: v.source || "guardian",
-                notes: v.notes,
-              });
+              return bookWithCapacityConfirmation(
+                prefix + "/appointments",
+                {
+                  patientId,
+                  startAt: slot,
+                  visitType,
+                  priority,
+                  source: v.source || "guardian",
+                  notes: v.notes,
+                },
+                lang,
+                !guardian,
+              );
             }}
           >
             <div className="wide">
@@ -1032,6 +1038,14 @@ export function Appointments({
             </label>
             <div className="wide">
               <State resource={slots}>
+                {!guardian &&
+                  slots.data?.some((entry) => entry.capacityReached) && (
+                    <p className="callout" role="status">
+                      {lang === "ar"
+                        ? "اكتمل العدد المحدد لهذا اليوم أو نوع الزيارة. يتطلب الحجز الإضافي تأكيد تجاوز العدد."
+                        : "The daily or visit-type count is full. Additional bookings require confirmation to exceed the limit."}
+                    </p>
+                  )}
                 <div className="slots">
                   {(slots.data || []).map((s: any) => {
                     const start =
@@ -1148,10 +1162,15 @@ export function Queue({ clinic }: { clinic: Row }) {
           </summary>
           <CommandForm
             onSubmit={(v) =>
-              api("/staff/visits", "POST", {
-                ...v,
-                slotAt: timestamp(v.slotAt),
-              })
+              bookWithCapacityConfirmation(
+                "/staff/visits",
+                {
+                  ...v,
+                  slotAt: timestamp(v.slotAt),
+                },
+                lang,
+                true,
+              )
             }
           >
             <div className="wide">

@@ -14,6 +14,11 @@ import {
   weeklyScheduleValue,
   workingDays,
 } from "./clinic-setup-fields";
+import {
+  WeeklyVisitCapacityEditor,
+  visitCapacityDrafts,
+  visitCapacityValue,
+} from "./visit-capacity-fields";
 import { ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
 import { api, field, portalURL, type Row } from "./api";
 import { Card, CommandForm, Field, useApp, useResource, State } from "./ui";
@@ -323,6 +328,10 @@ export function Setup({
   const [logo, setLogo] = useState("");
   const [token, setToken] = useState("");
   const [visitTypeId] = useState(() => crypto.randomUUID());
+  const [capacities, setCapacities] = useState(() => visitCapacityDrafts());
+  const initialVisitTypes = [
+    { id: visitTypeId, nameAr: "كشف", nameEn: "Consultation", enabled: true },
+  ];
   const [requiredVitals, setRequiredVitals] = useState<string[]>([
     "weight",
     "temperature",
@@ -368,6 +377,12 @@ export function Setup({
                 },
                 schedule: {
                   ...schedule,
+                  dailyLimits: visitCapacityValue(
+                    capacities,
+                    days,
+                    initialVisitTypes,
+                    lang,
+                  ),
                   visitTypes: [
                     {
                       id: visitTypeId,
@@ -429,14 +444,16 @@ export function Setup({
             onValue={setToken}
             label={lang === "ar" ? "رمز الإعداد المحلي" : "Local setup token"}
           />
-          <LogoUpload setup token={token} onUploaded={setLogo} />
-          {logo && (
-            <img
-              className="clinic-logo"
-              src={logo}
-              alt={lang === "ar" ? "الشعار المرفوع" : "Uploaded clinic logo"}
-            />
-          )}
+          <div className="wide setup-branding">
+            <LogoUpload setup token={token} onUploaded={setLogo} />
+            {logo && (
+              <img
+                className="clinic-logo"
+                src={logo}
+                alt={lang === "ar" ? "الشعار المرفوع" : "Uploaded clinic logo"}
+              />
+            )}
+          </div>
           <Field name="nameAr" label={t("clinicNameAr")} required />
           <Field name="nameEn" label={t("clinicNameEn")} required />
           <ClinicSpecialtyFields required />
@@ -444,6 +461,12 @@ export function Setup({
           <Field name="physicianNameEn" label={t("physicianNameEn")} required />
           <ClinicContactFields phones={phones} onPhonesChange={setPhones} />
           <WeeklyHoursEditor days={days} onChange={setDays} />
+          <WeeklyVisitCapacityEditor
+            days={days}
+            visitTypes={initialVisitTypes}
+            capacities={capacities}
+            onChange={setCapacities}
+          />
           <div className="wide">
             <p>
               {lang === "ar"

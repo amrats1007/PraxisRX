@@ -12,6 +12,11 @@ import {
   workingDays,
 } from "./clinic-setup-fields";
 import {
+  WeeklyVisitCapacityEditor,
+  visitCapacityDrafts,
+  visitCapacityValue,
+} from "./visit-capacity-fields";
+import {
   api,
   downloadCommand,
   field,
@@ -191,6 +196,9 @@ function SettingEditor({
   const [taskRules, setTaskRules] = useState<Row[]>(list(values.taskRules));
   const [services, setServices] = useState<Row[]>(list(current.services));
   const [days, setDays] = useState(() => workingDays(current));
+  const [capacities, setCapacities] = useState(() =>
+    visitCapacityDrafts(current),
+  );
   const [phones, setPhones] = useState(() => clinicPhones(current));
   const update = (name: string, value: any) =>
     api("/staff/settings/" + name, "PUT", {
@@ -373,6 +381,12 @@ function SettingEditor({
             value = {
               ...current,
               ...weeklyScheduleValue(days, lang),
+              dailyLimits: visitCapacityValue(
+                capacities,
+                days,
+                scheduleTypes,
+                lang,
+              ),
               visitTypes: scheduleTypes.map((item) => ({
                 ...Object.fromEntries(
                   Object.entries(item).filter(
@@ -511,6 +525,12 @@ function SettingEditor({
         {key === "schedule" && (
           <>
             <WeeklyHoursEditor days={days} onChange={setDays} />
+            <WeeklyVisitCapacityEditor
+              days={days}
+              visitTypes={scheduleTypes}
+              capacities={capacities}
+              onChange={setCapacities}
+            />
             <div className="wide">
               {scheduleTypes.map((type, i) => (
                 <EditRow

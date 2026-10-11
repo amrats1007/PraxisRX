@@ -239,6 +239,8 @@ type wizard struct {
 	releaseVersion string
 }
 
+type hostNetworkSelector func(*wizard, *setup.NetworkPlan) (*setup.NetworkPlan, bool, error)
+
 var activeWizard *wizard
 
 func utf16ptr(s string) *uint16 { p, _ := windows.UTF16PtrFromString(s); return p }
@@ -673,19 +675,7 @@ func wizardProc(hwnd uintptr, msg uint32, wparam, lparam uintptr) uintptr {
 				case controlUninstall:
 					w.startUninstall()
 				case controlLAN:
-					if !w.existing {
-						next, accepted, err := selectHostNetwork(w, w.network)
-						if err != nil {
-							showError(w.window, err.Error())
-						}
-						if accepted {
-							w.network = next
-						} else {
-							setChecked(w.controls[controlLAN], false)
-							setChecked(w.controls[controlLocal], true)
-						}
-					}
-					w.refresh()
+					w.chooseHostNetwork(selectHostNetwork, showError)
 				case controlLocal, controlBitLocker:
 					w.refresh()
 				case controlBrowseData:
@@ -754,6 +744,24 @@ func (w *wizard) refresh() {
 	centerWizardStatusText(w.controls[controlStatus])
 	SyncStatusScroll(w.controls[controlStatus], w.controls[controlStatusScroll])
 	procRedrawWindow.Call(w.window, 0, 0, 0x0085) // invalidate, erase, all children
+}
+
+func (w *wizard) chooseHostNetwork(selectNetwork hostNetworkSelector, reportError func(uintptr, string)) {
+	if !w.existing {
+		next, accepted, err := selectNetwork(w, w.network)
+		if err != nil {
+			reportError(w.window, err.Error())
+			w.refresh()
+			return
+		}
+		if accepted {
+			w.network = next
+		} else {
+			setChecked(w.controls[controlLAN], false)
+			setChecked(w.controls[controlLocal], true)
+		}
+	}
+	w.refresh()
 }
 
 func (w *wizard) contentHeight() int {
@@ -997,6 +1005,10 @@ func (w *wizard) paint(dc uintptr) {
 }
 
 func (w *wizard) start() {
+	w.startWithNetworkSelection(selectHostNetwork, showError)
+}
+
+func (w *wizard) startWithNetworkSelection(selectNetwork hostNetworkSelector, reportError func(uintptr, string)) {
 	if w.busy {
 		return
 	}
@@ -1010,9 +1022,9 @@ func (w *wizard) start() {
 		var err error
 		network := w.network
 		if checked(w.controls[controlLAN]) && network == nil {
-			next, accepted, e := selectHostNetwork(w, nil)
+			next, accepted, e := selectNetwork(w, nil)
 			if e != nil {
-				showError(w.window, e.Error())
+				reportError(w.window, e.Error())
 				return
 			}
 			if !accepted {
@@ -1026,7 +1038,7 @@ func (w *wizard) start() {
 		}
 		p, err = setup.NewPlan(w.locations, setup.Options{DataDir: windowText(w.controls[controlData]), BackupDir: windowText(w.controls[controlBackup]), LAN: checked(w.controls[controlLAN]), Hostname: w.hostname, LANIPs: w.ips, RequireBitLocker: checked(w.controls[controlBitLocker]), Network: network})
 		if err != nil {
-			showError(w.window, err.Error())
+			reportError(w.window, err.Error())
 			return
 		}
 	}

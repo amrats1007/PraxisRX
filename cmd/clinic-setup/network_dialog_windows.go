@@ -87,26 +87,41 @@ func newHostNetworkDialog(w *wizard, adapters []setup.NetworkAdapter, current *s
 	if len(adapters) == 0 || w == nil || w.theme == nil {
 		return nil, nil, errors.New("no connected clinic network adapter is available")
 	}
-	// Reserve a separate footer below every form control. Fit the complete form,
-	// rather than letting the generic dialog shorten a non-scrolling custom body.
-	const bodyHeight = 440
-	dpi := min(w.theme.DPI, int(work.Right-work.Left)*96/(560+32), int(work.Bottom-work.Top)*96/(bodyHeight+178+32))
-	if dpi < 72 {
-		return nil, nil, errors.New("increase the available display area to review clinic network settings")
-	}
 	presentation := w.theme
-	ownTheme := dpi != w.theme.DPI
-	if ownTheme {
+	ownTheme := false
+	var layout networkFormLayout
+	// Fit the measured form as a whole, including its footer. A separate theme
+	// preserves the main installer's scale when a smaller screen needs fitting.
+	for {
+		layout, err = measureNetworkForm(presentation, adapters)
+		if err != nil {
+			if ownTheme {
+				presentation.Close()
+			}
+			return nil, nil, err
+		}
+		dpi := min(w.theme.DPI, int(work.Right-work.Left)*96/(560+32), int(work.Bottom-work.Top)*96/(layout.height+32))
+		if dpi >= presentation.DPI {
+			break
+		}
+		if ownTheme {
+			presentation.Close()
+		}
+		if dpi < 72 {
+			return nil, nil, errors.New("increase the available display area to review clinic network settings")
+		}
 		presentation, err = newWizardTheme(dpi)
 		if err != nil {
 			return nil, nil, err
 		}
+		ownTheme = true
 		if err = presentation.SetPresentation(w.theme.Language, w.theme.Dark); err != nil {
 			presentation.Close()
 			return nil, nil, err
 		}
 	}
 	view := &wizard{theme: presentation, lang: w.lang, dark: w.dark, window: w.window}
+	bodyHeight := layout.height - 178
 	d, err := newSetupDialog(view, w.window, uiText(w.lang, "networkTitle"), "", preview, setupDialogCopy{headingKey: "networkHeading", detailsKey: "networkDetails", dismissKey: "networkCancel", actionKey: "networkApply", minimumBodyHeight: bodyHeight, maximumBodyHeight: bodyHeight, dismissWidth: 90})
 	if err != nil {
 		if ownTheme {
@@ -124,9 +139,11 @@ func newHostNetworkDialog(w *wizard, adapters []setup.NetworkAdapter, current *s
 	procShowWindow.Call(d.detail, 0)
 	procShowWindow.Call(d.scroll, 0)
 	controls := map[int]uintptr{}
+	form := &networkForm{theme: presentation, dialog: d, layout: layout, controls: controls}
+	d.paintBody, d.drawBodyItem, d.colorBodyControl = form.paint, form.drawItem, form.colorControl
 	create := func(id int, class, text string, style uint32, x, y, width, height int) error {
 		ex := uintptr(0)
-		if w.lang == "ar" && class != "EDIT" && class != "COMBOBOX" {
+		if w.lang == "ar" && class != "EDIT" && class != "COMBOBOX" && id != networkAddressControl {
 			ex = 0x2000
 			if class == "STATIC" {
 				style |= 2
@@ -138,37 +155,74 @@ func newHostNetworkDialog(w *wizard, adapters []setup.NetworkAdapter, current *s
 		}
 		controls[id] = h
 		d.theme.StyleControl(id, h)
+		if class == "EDIT" || id == networkDescriptionControl || id == networkAddressControl {
+			procSendMessage.Call(h, 0x0030, d.theme.LatinFont, 0)
+		}
 		return nil
 	}
-	width := d.width - 80
-	y := 126
-	if err = create(4110, "STATIC", uiText(w.lang, "networkAdapter"), 0, 40, y, width, 23); err != nil {
+	static := func(id int, key string, b networkFormBox) error {
+		style := uint32(0x80 | 0x2000) // SS_NOPREFIX | SS_EDITCONTROL
+		if id == networkAddressControl {
+			style = 0x80 | 0x200
+		} // one numeric line, vertically centered
+		return create(id, "STATIC", uiText(w.lang, key), style, b.x, b.y, b.width, b.height)
+	}
+	if err = static(4110, "networkAdapter", layout.labels[4110]); err != nil {
 		return nil, nil, err
 	}
-	if err = create(networkAdapterControl, "COMBOBOX", "", windowsTabstop|0x3|0x40|0x200000, 40, y+25, width, 180); err != nil {
+	b := layout.inputs[networkAdapterControl]
+	if err = create(networkAdapterControl, "COMBOBOX", "", windowsTabstop|0x3|0x10|0x200|0x200000, b.x, b.y, b.width, 200); err != nil {
 		return nil, nil, err
 	}
-	if err = create(networkCurrentControl, "STATIC", "", 0, 40, y+54, width, 28); err != nil {
+	// Win32 sizes a combo's collapsed area separately from its dropdown. The
+	// selected caption and every list row get enough space for the bundled font.
+	procSendMessage.Call(controls[networkAdapterControl], 0x153, ^uintptr(0), uintptr(d.theme.px(layout.comboHeight)-6))
+	procSendMessage.Call(controls[networkAdapterControl], 0x153, 0, uintptr(d.theme.px(layout.comboHeight)))
+	if err = form.styleNativeControl(controls[networkAdapterControl]); err != nil {
+		return nil, nil, err
+	}
+	if err = static(networkDescriptionControl, "", layout.description); err != nil {
+		return nil, nil, err
+	}
+	if err = static(networkCurrentControl, "", layout.summary); err != nil {
+		return nil, nil, err
+	}
+	if err = static(networkAddressControl, "", layout.address); err != nil {
 		return nil, nil, err
 	}
 	for i, key := range []string{"networkIP", "networkMask", "networkGateway", "networkDNS"} {
-		row := y + 87 + i*55
-		if err = create(4120+i, "STATIC", uiText(w.lang, key), 0, 40, row, width, 22); err != nil {
+		if err = static(4120+i, key, layout.labels[4120+i]); err != nil {
 			return nil, nil, err
 		}
-		if err = create(networkIPControl+i, "EDIT", "", windowsTabstop|editAutoHScroll|windowsBorder, 40, row+23, width, 27); err != nil {
+		b = layout.inputs[networkIPControl+i]
+		textHeight, measureErr := networkTextHeight(d.theme, "192.168.1.1", b.width-24, d.theme.LatinFont)
+		if measureErr != nil {
+			return nil, nil, measureErr
+		}
+		if err = create(networkIPControl+i, "EDIT", "", windowsTabstop|editAutoHScroll, b.x+12, b.y+(b.height-textHeight)/2, b.width-24, textHeight); err != nil {
 			return nil, nil, err
 		}
+		procSendMessage.Call(controls[networkIPControl+i], 0xd3, 3, 0) // explicit left/right EM_SETMARGINS
 	}
-	if err = create(networkPrivateControl, "BUTTON", uiText(w.lang, "networkPrivate"), windowsTabstop|0x3|0x2000, 40, y+310, width, 44); err != nil {
+	b = layout.inputs[networkPrivateControl]
+	if err = create(networkPrivateControl, "BUTTON", uiText(w.lang, "networkPrivate"), windowsTabstop|0x3|0x2000, b.x, b.y, b.width, b.height); err != nil {
 		return nil, nil, err
 	}
-	if err = create(4130, "STATIC", uiText(w.lang, "networkHint"), 0, 40, y+357, width, 50); err != nil {
+	if err = form.styleNativeControl(controls[networkPrivateControl]); err != nil {
 		return nil, nil, err
+	}
+	if err = static(4130, "networkHint", layout.hint); err != nil {
+		return nil, nil, err
+	}
+	// The generic dialog's single-line subheading uses a fixed box. This form
+	// measures and reserves its Arabic/English caption instead of clipping it.
+	head, _, _ := user32.NewProc("GetDlgItem").Call(d.window, errorLabelControl)
+	if h, measureErr := networkTextHeight(d.theme, uiText(w.lang, "networkDetails"), d.width-56, d.theme.TextFont()); measureErr == nil {
+		procMoveWindow.Call(head, uintptr(d.theme.px(28)), uintptr(d.theme.px(67)), uintptr(d.theme.px(d.width-56)), uintptr(d.theme.px(h)), 0)
 	}
 	selected := 0
 	for index, a := range adapters {
-		label := a.Name + " — " + a.Description + " (" + a.Status + ")"
+		label := a.Name
 		procSendMessage.Call(controls[networkAdapterControl], 0x143, 0, uintptr(unsafe.Pointer(utf16ptr(label))))
 		if current != nil && strings.EqualFold(current.AdapterGUID, a.GUID) {
 			selected = index
@@ -187,11 +241,14 @@ func newHostNetworkDialog(w *wizard, adapters []setup.NetworkAdapter, current *s
 		setText(controls[networkDNSControl], strings.Join(p.DNS, ", "))
 		setChecked(controls[networkPrivateControl], p.MakePrivate && a.Snapshot.Category != "DomainAuthenticated")
 		enable(controls[networkPrivateControl], a.Snapshot.Category == "Public")
-		addresses := []string{}
-		for _, address := range a.Snapshot.IPv4 {
-			addresses = append(addresses, address.Address)
+		setText(controls[networkDescriptionControl], a.Description)
+		setText(controls[networkCurrentControl], hostNetworkSummary(w.lang, a))
+		address := hostNetworkDefaults(a).IPv4
+		if address == "" {
+			address = "—"
 		}
-		setText(controls[networkCurrentControl], strings.Join(addresses, ", ")+" · "+a.Snapshot.Category)
+		setText(controls[networkAddressControl], address)
+		setText(controls[networkPrivateControl], hostNetworkTrustText(w.lang, a))
 	}
 	fill(selected)
 	d.onCommand = func(value uintptr) bool {

@@ -1,8 +1,140 @@
 # Current 1.0.0 and historical verification
 
-Latest verification date: 2026-10-10, Africa/Cairo. The current revision standardizes the English name as PraxisRX and adds a rounded raised background/frame to the existing system symbol. Product version remains fixed at 1.0.0 and `bin/installers` remains the canonical output. Windows 10/11, x86/x64, optional BitLocker and flexible storage choices remain the installer policy. Existing networking, client setup and host removal behavior remain in place. Software verification, delivered-artifact inspection and physical clinic-host/client acceptance are separate evidence. Prior entries below retain historical source/artifact results. Development fixtures are synthetic and contain no production seed data.
+Latest verification date: 2026-10-10, Africa/Cairo. The current correction moves opted-in Private conversion before IPv4 changes and waits for temporary network identification to settle, with strict identity and configuration guards during application and restoration. The preceding active-only NetMgmt/0 DHCP gateway correction, refreshed native network form, rounded selector redraw, empty IPv4-store correction and preserved LAN selection remain included. Product version stays 1.0.0, with canonical output in `bin/installers`. Windows 10/11, x86/x64, optional BitLocker and flexible storage choices remain the installer policy. Software verification, artifact inspection and physical target-PC acceptance are separate evidence. Prior sections retain historical results; development fixtures contain no production seed data.
 
-## Current 1.0.0 canonical name and framed symbol
+## Current 1.0.0 temporary network identification correction
+
+The reported `MI RESULT 7,Set-NetConnectionProfile` occurred after IPv4 changes triggered network identification. Read-only diagnosis of the same PC at `2026-10-10T18:39:52Z` found the protected network receipt in `restoring`, the exact requested manual IPv4/gateway/DNS still present, and Public category. Its original adapter GUID, CIM profile ID and profile-name hash had already returned. Copy, TLS and recovery initialization stages were retained; service installation and completion were false. The diagnosis collected no private keys, recovery phrase, bootstrap token or clinic database and ran no network setter.
+
+The selected Public-to-Private opt-in now completes before DHCP/IP/DNS/route writes. The original lease proof is checked before that first effect and again before DHCP disable. Only a typed CIM exception with the exact command identifier `MI RESULT 7,Set-NetConnectionProfile` is retried, within one twelve-second deadline and fresh guards for original identity, name, category, configuration and lease proof. Other errors propagate. Category writes use the freshly selected original profile object. An interface-index change within the waiting operation is refused; legitimate reindexing before invocation remains supported.
+
+After IPv4 changes, the script waits for the exact original profile and full requested configuration. Original Public may be observed while polling, but successful application requires the actual requested Private category. Restoration first restores owned IPv4/DHCP/DNS, then waits for the original profile even on a static adapter without lease evidence. Public undo uses the fresh settled category, covering a cached Private profile reactivated by DHCP. Deadlines are checked after reads and before category writes. A foreign identity, Domain transition or incompatible configuration is retained and cannot authorize a category change.
+
+The Go controller may wait only when the profile name is the sole failing ownership field. Name substitution is used in a scratch comparison to decide whether read-only waiting is safe; mutation still requires the unchanged strict ownership check on the real fresh snapshot. Original evidence is immutable. Uninstall preflight remains strict, and saved receipts are not rewritten or migrated.
+
+Focused regression evidence:
+
+- Five Go wait tests reproduced the missing name-settling behavior (RED, 2.941s), then passed on final source (GREEN, 3.434s). They cover fresh real Expected evidence, immutable Before, the normal fast path, caller deadline/cancellation and immediate refusal of independent adapter/profile/category/address/DNS/route conflicts. The canonical static check required direct `defer cancel()` custody for the bounded context; the refined source passed focused tests and full amd64 vet before the final canonical build.
+- The isolated native ordering fixture reproduced the same typed CIM exception and exact reported command identifier (RED, 5.238s). All native network regressions then passed (118.457s), including Private-before-IPv4, exact-error retry, nonretryable errors, temporary Public returning to actual Private, fresh cached-category restoration, true original static restoration, foreign-profile refusal and slow-read deadlines. Every network mutator is shadowed inside the child process.
+- The final pre-Private lease-proof safeguard and strengthened index regression passed focused reruns (6.202s and 7.538s). The index fixture changes every synthetic address/route interface index and proves configuration still matches, so refusal specifically protects the invocation-local index boundary; entry reindexing still passes.
+- Independent source review approved the final implementation with no remaining findings. Oversized composed lease/profile test fixtures use a test-only file transport; smaller fixtures still exercise the unchanged production command transport. Assertion coverage and production `nativeNetworkRun` are retained.
+
+Final canonical delivery verification:
+
+- `deployment/build-installers.ps1` completed with exit 0, rebuilding all four host/client executables. Frontend build, full `go test ./... -count=1 -timeout=180s` and `go vet ./...` passed for Windows amd64 and 386. Full setup tests took 129.040s/178.430s; host UI tests took 38.296s/50.283s. Metadata is dated `2026-10-10T19:20:46.7974226Z`.
+- Independent file-only inspection passed at `2026-10-10T19:22:00.832371+00:00`: all four PE architectures and GUI/UAC/compatibility/DPI manifests, hashes, sidecars, metadata and embedded archives agree. Both exact server hashes are unchanged from the retained attempt's release, preserving the staged-resume release boundary. The inspector launched no executable.
+- Both hosts embed the identical refreshed generic client ZIP (9,300,026 bytes, SHA256 `7ae5ed44734429a0834af7f5ec6bb144412d4e4a8650d8aad0449a93d97d230a`). This build payload contains client executables and build hashes; clinic-specific public trust/connection material is still added by successful host setup.
+- All nine frozen production sources match. Eight delivered-EXE previews cover Arabic/English, light/dark and both architectures at 120 DPI; every PNG matches the prior verified form design, and all four architecture pairs are byte-identical. Preview mode uses fictional adapters and does not read or change actual networking. Scoped formatting and whitespace checks passed.
+
+| Current artifact | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 38,308,352 | `e815f6fa4221062d843e00931899299ade5f6a48f6d3412a4ecf9ead21cee2fa` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 37,287,936 | `5ea856fde9c7367282a92441f9c625f952c56cfbe36206685410ef6fc93ab7e5` |
+| `bin/installers/client-tools/PraxisRX-Client-Setup-windows-x64.exe` | 10,767,872 | `be958cb915a537562031fefe1b2673c6c57827d3aa69edaebe2e5bcd64a7a4c3` |
+| `bin/installers/client-tools/PraxisRX-Client-Setup-windows-x86.exe` | 10,324,992 | `69e65d7210422c1e6dc0d740f95cb8c42e4d411b69295686c148765cb648c19f` |
+
+Evidence is under ignored `.local/network-identifying-fix`: sanitized same-PC diagnosis, regression logs, source review and delivery inspection. Actual installation, reboot persistence and controlled rollback remain target-PC acceptance work in `docs/CLINIC-CLIENT-ACCEPTANCE.md`. This correction does not perform a live network restore or replace the saved recovery material.
+
+## Earlier 1.0.0 DHCP gateway source correction
+
+The reported `requested original manual gateway has inconsistent active/persistent state` was reproduced by read-only local adapter evidence: DHCP is enabled in both sources; the active DHCP-origin address and registry lease agree; the active default route is NetMgmt/0, with no persistent or configured manual gateway. Native route Origin also reports Manual, so an Origin-only change would not correct this state. Windows documents that [NetMgmt includes DHCP network-management routes](https://learn.microsoft.com/en-us/windows/win32/api/netioapi/ns-netioapi-mib_ipforward_row2).
+
+Optional protected lease evidence now distinguishes this narrow candidate without changing the raw route protocol. Qualification requires one matching active DHCP address, an inspected empty configured gateway list, a matching in-subnet leased gateway, a unique active NetMgmt/0 tuple and no persistent same-hop route. Missing or contradictory evidence preserves the previous asymmetric-manual-route rejection. Original manual pairs remain intact even when their per-store metrics differ.
+
+Before disabling DHCP, the production script checks that the protected lease provenance has not changed. Scoped DHCP set/restore use the documented default paired-store operation. Before creating addresses or routes, a bounded wait checks both stores for the candidate next hops. Original candidates must disappear naturally; changed/new tuples are retained and cause a refusal. A legitimate retry may retain only an exact unique owned NetMgmt/256 route already present in the same pre-disable store. Restoration permits unique subsets of unchanged active candidate survivors, retains unrelated manual routes, removes only the owned installer tuple, and verifies a fresh matching DHCP address after re-enabling DHCP. The reacquired address/gateway may change, and an empty new gateway is allowed.
+
+The fresh-failure resume banner is explained by verified installer control flow: the initial protected journal is saved before network preparation, and this gateway rejection occurs before the network receipt or later installation stages are saved. Re-reading that journal can therefore show an existing setup from the failed attempt itself. No journal deletion or actual install/uninstall was used for this correction.
+
+Focused regression evidence on frozen production source:
+
+- Go tests reproduced the original rejection, duplicate matching address ambiguity, partial candidate-survivor rollback rejection and uninspected null/absent manual-gateway source. Final lease regressions passed in 3.200s. They cover protected JSON evidence, unchanged manual pairs, desired paired ownership, changed lease reacquisition, exact survivor subsets and rejection of foreign/duplicated/persisted candidate tuples.
+- Isolated native PowerShell fixtures reproduced capture/persistence/restore failures (14.389s), premature restore completion (4.557s), post-disable route adoption and partial-survivor refusal (11.484s), and duplicate owned-route adoption (4.585s). Final native lease regressions passed on amd64 in 35.767s. Every OS mutator is shadowed; independent active/persistent DHCP state, lease removal, same-store retry, pending fresh lease, empty/new gateway and safe refusal are exercised through the production script.
+- Independent source/test review approved the bounded implementation with no remaining actionable finding. Formatting and scoped whitespace checks passed. Native fixture success and read-only capture are separate from physical installation acceptance.
+- Fresh read-only `NativeNetworkController.Capture` followed by pure `ValidateNetworkSnapshot` succeeded against the same actual selected adapter on amd64 (`2026-10-10T17:35:57.0027619Z`) and 386 (`2026-10-10T17:36:10.4928419Z`). Both captured the original active NetMgmt/0, empty persistent route store and agreeing DHCP lease sources. The helpers call neither Apply nor Restore; this confirms the reported pre-mutation validation is corrected locally, without claiming a completed physical network transition.
+- The canonical `deployment/build-installers.ps1` completed successfully, rebuilding all four host/client executables. Frontend build, complete `go test ./... -count=1 -timeout=180s` and `go vet ./...` passed for Windows amd64 and 386. Full setup tests took 83.879s/108.392s; full host UI tests took 39.713s/42.198s. Aggregate metadata is dated `2026-10-10T17:46:06.1117972Z`.
+- Independent file-only artifact inspection passed at `2026-10-10T17:46:42.319196+00:00`: all four PE architectures and GUI/UAC/compatibility/DPI manifests, hashes/sidecars and metadata agree. Each host embeds the correct per-architecture server archive and the identical new generic client ZIP. All nine frozen production source hashes match. The inspector did not launch the executables.
+- Eight isolated delivered-EXE previews cover Arabic/English, light/dark and both architectures at 120 DPI. Every PNG matches the previously verified network-form design; x64/x86 counterparts are byte-identical. Preview data is fictional and does not read or change actual networking.
+
+| Current artifact | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 38,299,648 | `93dddb106b95bb82660c4c30742312eb09053755731f16c7449e414c2ad09d85` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 37,280,256 | `f069e1d4e46b05cb80337a27414b5b27bc2eeb6be4a32af6b7d117fcd0f26736` |
+| `bin/installers/client-tools/PraxisRX-Client-Setup-windows-x64.exe` | 10,760,704 | `4a342f376730a3b419b62cfc904cd39c8baa91d312165440d02f0bb60504dd83` |
+| `bin/installers/client-tools/PraxisRX-Client-Setup-windows-x86.exe` | 10,319,360 | `4c1a84e0312424301b505dcfcfe475b70dfa4e583b41af351f53446c1c334581` |
+
+The generic embedded client ZIP is 9,297,294 bytes, SHA256 `12df7731ea96b201f93cb4c79196a5083be612baa379f5ab2ee0ba76a7de1140`. This build payload contains the two executables and build hashes. Clinic-specific public trust/connection material is added when the host installation creates its transferable clinic client package; raw client executables are not that complete package.
+
+Evidence is under ignored `.local/gateway-origin-fix` (Go RED/GREEN logs, canonical build log, frozen source hashes, delivered previews and artifact checks) and `.local/gateway-retained-investigation` (native RED/GREEN logs, native origin evidence, read-only production capture/validation and independent source review). Physical installation, persistence after reboot and rollback on an affected or separate target PC remain acceptance work in `docs/CLINIC-CLIENT-ACCEPTANCE.md`.
+
+### Same-PC early-attempt permission recovery
+
+After the refreshed installer was retried, startup refused an additional personal FullControl grant on the native ProgramData namespace. Elevated read-only diagnosis confirmed one explicit personal ACE on `C:\ProgramData\PraxisRX` and its inherited copies on the empty `data`, `backups` and `recovery` directories. Configuration, journal, state and application descriptors remained private; the sole file was the initial setup journal, with all five stage flags false, no network receipt and no clinic/guard services. Its retained server hash matched the current x64 server. The existing complete-installation permission-repair gate was left unchanged.
+
+After independent source review and a successful read-only proposal, the user explicitly approved revoking only those four grants on the same computer. A one-off guarded helper reused the existing full pinned inventory/revocation engine, held the setup mutex, required the exact native SID/paths/descriptors, bounded empty inventory and unchanged journal digest, and then verified the exact resulting descriptors plus ordinary `ExistingPlan`/permission readback. Apply completed with `verified=true`. The journal stayed byte-identical: SHA256 `c1872a21326d0bae6168afeaf09c38453d6795bc74cdcd40d7c0e6372be2d324`. No files were deleted or rewritten, no saved plan was executed, and no service, certificate or network operation ran. Existing installer artifacts remain unchanged; this repairs startup permissions, not a completed physical clinic installation.
+
+Evidence is in ignored `.local/startup-acl-investigation`: sanitized installed diagnostics, independent authority review, helper source/build, read-only `repair-inspect.json` and successful `repair-applied.json`. PowerShell's ACL serializer reordered the root ACEs; the helper's exact descriptor constants were grounded in the native `GetSecurityInfo` order before approval, with comparisons and all guards retained. [Microsoft documents](https://learn.microsoft.com/en-us/troubleshoot/windows-server/windows-security/dont-have-permission-access-folder) that Explorer's Continue action can add an individual account grant; the actual origin of this PC's grant was not established.
+
+## Earlier 1.0.0 adapter selector redraw correction
+
+Switching adapters could paint a rectangular dropdown-item highlight over the rounded closed selector and use the wrong caption/arrow padding. The owner-draw callback treated the collapsed selection field like a list row. It now distinguishes `ODS_COMBOBOXEDIT` and uses the same closed-control renderer as normal painting, preserving the supplied DC clip and restoring its state. Genuine dropdown rows keep their selection highlight. Adapter selection, validation and networking effects are unchanged. The selection-field distinction is documented by [Microsoft's DRAWITEMSTRUCT reference](https://learn.microsoft.com/en-us/windows/win32/api/winuser/ns-winuser-drawitemstruct).
+
+Fresh verification on frozen source and delivered artifacts:
+
+- The regression reproduced the rectangle in all eight Arabic/English, light/dark and 96/144-DPI variants before the fix (7.513s). It uses native selection-field coordinates, erases the region, clips the DC and sends the actual parent owner-draw message. Ordinary, selected and focused collapsed-state pixels now match the clean renderer exactly (5.678s); a no-op handler cannot pass. Dropdown highlight and native arrow-key switching also pass, including generated change notifications, current/editable IPv4 and Public/Private consent state.
+- Complete `go test ./cmd/clinic-setup -count=1 -timeout=180s` and `go vet ./cmd/clinic-setup` passed on Windows amd64 (23.535s) and 386 (21.127s). Independent source/test review has no actionable issue. Formatting and scoped whitespace checks passed.
+- Both host installers were rebuilt. Independent file-only inspection passed all four PE architectures, GUI/UAC/compatibility/DPI manifests, hashes, sidecars, metadata preservation and embedded ZIP integrity. Server/client executables and payload metadata remain identical to the verified baseline; the client ZIP remains 9,286,579 bytes with SHA256 `a8f26bced8c39446227284e4296e615a0d65c02aecf2e19bbf49b7d6dc287fc0`. Build metadata is dated `2026-10-10T16:29:39.5587840Z`; artifact inspection completed at `2026-10-10T16:30:21.309492Z`. All six frozen production source hashes match.
+- Eight delivered-EXE isolated native previews cover Arabic/English and light/dark at 120 DPI. x64/x86 counterparts match byte-for-byte and match the preceding form-design previews. These static captures confirm the layout is retained; the owner-draw and keyboard regressions above separately cover the reported switching behavior. Tests/previews use owned synthetic windows and fictional adapters, without changing real networking, certificates, hosts, firewall, services or clinic records. Confirmation on the affected PC remains separate.
+
+| Current host installer | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 38,273,024 | `f7e40e61f7b37cf46ff379ffeb9f905ccb11fc935f021b863af69b5ddc15e264` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 37,254,144 | `02af00e1ba3a20072eaec3842be6a2e7fb784b1cadf15dccce0b9b8dacf198d6` |
+
+Evidence is under ignored `.local/network-combo-fix`: `red-drawitem.log`, `green-drawitem.log`, `source-review.md`, `build.log`, delivered PNGs, `native-preview-comparison.json`, `delivered-artifact-validation.json`, `delivered-artifact-review.md` and `frozen-source-validation.json`. Previous form-design evidence remains under `.local/network-design`.
+
+## Earlier 1.0.0 native clinic network form
+
+The native Windows form separates the short adapter selector from the full NIC description and current network status. Address and subnet mask share a row with RTL reading order, while all numeric editors use the bundled Latin font and LTR editing. Rounded fields, a distinct trust option, complete switch/DHCP guidance and a separated footer follow the installer's light/dark theme. Current IPv4 uses its own LTR display control beside the localized status, avoiding mixed-direction control glyphs. Adapter refill, input validation, explicit Public-to-Private consent, Private/Domain handling and cancel behavior are preserved.
+
+Wrapping text is measured with the actual native font and rendered with matching multiline styles. Layout reserves the longest adapter description/status/trust caption and fits a separate owned theme to the available work area. The previous minimum 72 DPI remains; ordinary small-display fixtures fit, while insufficient space produces an actionable error. Generic error/completion dialogs retain their previous presentation.
+
+Fresh verification on frozen production source:
+
+- Native regressions reproduced numeric-font inconsistency, insufficient guidance height and clipped long adapter captions. Focused tests passed in 5.288s after correction, including actual multiline glyph rendering, native adapter/checkbox keyboard and click behavior, Domain preservation, theme/subclass lifetime and normal/small/high-DPI bounds. The Arabic 800x560 work-area fixture renders a complete 420x535-pixel form at 72 DPI.
+- Complete `go test ./cmd/clinic-setup -count=1 -timeout=180s` and `go vet ./cmd/clinic-setup` passed on Windows amd64 (28.715s) and 386 (31.358s). Formatting and scoped whitespace checks passed. Independent source/visual review has no outstanding finding.
+- Both host installers were rebuilt with the verified per-architecture server and identical client payloads. Server/client executables and release/client metadata remain byte-identical to the prior correction. Independent inspection passed all four PE architectures, GUI subsystems, UAC/compatibility/DPI manifests, hashes, sidecars and independent ZIP payloads. The embedded client ZIP remains 9,286,579 bytes with SHA256 `a8f26bced8c39446227284e4296e615a0d65c02aecf2e19bbf49b7d6dc287fc0`. Metadata is dated `2026-10-10T16:11:39.8811361Z`; artifact inspection completed at `2026-10-10T16:12:07.558447Z`, and all six frozen production source hashes still match.
+- Eight isolated native captures from the delivered installers cover Arabic/English and light/dark at 120 DPI. x64/x86 counterparts match byte-for-byte and match the independently reviewed source previews. All controls, guidance and footer remain visible. Captures use fictional adapters and documentation-range addresses through `--preview network`; they do not run installation or read/change actual network settings. Physical installation and assistive-technology acceptance remain separate.
+
+| Current host installer | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 38,272,512 | `1b4cc29b1fd79c9881d99adcd662f38d233b193350266e96750bd4fd4c8acfa2` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 37,253,632 | `2c13f13f0de7dbbd9eb27ad40020ef4bad76ccff33a6e7deac7051ea9964a5e9` |
+
+Evidence is under ignored `.local/network-design`: delivered native PNGs, `ar-small-fit.png`, `delivered-architecture-preview-comparison.json`, `delivered-artifact-validation.json`, `delivered-artifact-review.md` and `frozen-source-validation.json`. Build and independent native review are recorded in `.local/network-design-build.log` and `.local/network-design-review.md`. Existing installation, networking and client-removal behavior remains covered by the earlier verification below.
+
+## Earlier 1.0.0 empty IPv4-store discovery correction
+
+The reported LAN selection failed with `CmdletizationQuery_NotFound_AddressFamily,Get-NetIPAddress`. Windows can report this `ObjectNotFound` category when a filtered store has no IPv4 objects, including a DHCP adapter's empty PersistentStore. Address and route readers now translate only that category together with the exact cmdlet identifier to an empty collection. Other errors still propagate. All eleven query sites use the corrected readers, preserving selected-interface filtering through discovery, capture, application, verification and restoration. Missing requested addresses still fail verification.
+
+The wizard previously treated discovery failure as dialog cancellation and checked Local automatically. It now reports the failure while preserving LAN selection. Starting without accepted network settings repeats selection and returns on error/cancellation before installation work. Deliberate dialog cancellation keeps its previous behavior.
+
+Fresh evidence:
+
+- New native-script tests failed before the fix with the reported address/route identifiers (13.374s), then all native-script tests passed (35.469s), covering empty active/persistent stores, apply/verify/restore and non-benign error propagation. The native-radio regression separately reproduced automatic Local selection. Focused UI tests passed (3.565s); complete UI tests/vet passed on amd64 (29.320s) and 386 (30.981s).
+- Actual production-script discovery on the development host failed the exact Get-NetIPAddress identifier before correction and returned two adapters afterward. This was read-only; only counts/error identifiers were recorded. No real network, trust, hosts, service or firewall settings were changed. Retry on the user's affected PC remains separate.
+- Canonical `deployment/build-installers.ps1` exited 0. The frontend build (39.03s), full `go test ./... -count=1 -timeout=180s` and `go vet ./...` passed on both Windows architectures. Full setup suites passed in 76.841s/118.404s and host UI suites in 49.063s/46.134s. Both host and client architectures were rebuilt with the correction. Independent source review has no actionable finding. Formatting passed with checkout line endings normalized in an ignored copy; whitespace checks passed.
+- Independent artifact inspection passed all four PE architectures, GUI subsystems, UAC/compatibility/DPI manifests, sidecars and metadata. Each host embeds its appropriate server archive and the identical new client archive (9,286,579 bytes; SHA256 `a8f26bced8c39446227284e4296e615a0d65c02aecf2e19bbf49b7d6dc287fc0`). Build metadata is dated `2026-10-10T15:23:38.5590234Z`; inspection completed at `2026-10-10T15:24:48.004157Z`. No delivered installer/client executable was launched.
+
+| Artifact at this earlier correction | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 38,236,672 | `fde57e807c77e32f47aa3dd2b2caeebcfb6f7875b69b4d3f199da88c76fcb95f` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 37,221,376 | `7245dd2d6d17af2a82c2ea049bf88b0867c41e868a1cf20737fc5f1e178a023f` |
+| `bin/installers/client-tools/PraxisRX-Client-Setup-windows-x64.exe` | 10,745,344 | `02eef776496aa55daeaf3ecd459586f8efbabfda2adc8be3fa951ef0e10d3284` |
+| `bin/installers/client-tools/PraxisRX-Client-Setup-windows-x86.exe` | 10,304,000 | `862c15bac8dd557a84370fcb44b0fc708bd24990024cf6201a1f24fbcc00a61a` |
+
+Evidence is under ignored `.superpowers/sdd/2026-10-09-clinic-network-clients`: `empty-store-red.log`, `empty-store-green.log`, `native-discovery-before-after.json`, `empty-store-fix-review.md`, `empty-store-build.log` and `empty-store-artifact-validation.json`. Administrator-token mutation fixtures and physical installation/removal acceptance retain their earlier limitations; [the checklist](CLINIC-CLIENT-ACCEPTANCE.md) now includes this empty-store case.
+
+## Earlier 1.0.0 canonical name and framed symbol
 
 First-party source, default clinic origins, installer messages, public download names and documentation use PraxisRX. The GitHub repository is `amrats1007/PraxisRX-Pediatrics`, with the local origin updated. The physical project folder rename remains pending because Windows reports it in use while the project is open in Codex.
 

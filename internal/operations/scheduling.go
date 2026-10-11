@@ -75,15 +75,19 @@ func window(c config.Schedule, day time.Time) (time.Time, time.Time, bool) {
 }
 
 type appointmentInput struct {
-	PatientID string `json:"patientId"`
-	StartAt   string `json:"startAt"`
-	VisitType string `json:"visitType"`
-	Priority  string `json:"priority"`
-	Source    string `json:"source"`
-	Notes     string `json:"notes"`
+	PatientID        string `json:"patientId"`
+	StartAt          string `json:"startAt"`
+	VisitType        string `json:"visitType"`
+	Priority         string `json:"priority"`
+	Source           string `json:"source"`
+	Notes            string `json:"notes"`
+	CapacityOverride bool   `json:"capacityOverride,omitempty"`
 }
 
 func (s *Service) reserve(ctx context.Context, tx *sql.Tx, a core.Actor, in appointmentInput, walkin bool) (map[string]any, error) {
+	if in.CapacityOverride && a.Portal != "staff" {
+		return nil, core.E("forbidden", 403)
+	}
 	if err := existsPatient(ctx, tx, in.PatientID); err != nil {
 		return nil, err
 	}
@@ -151,12 +155,54 @@ func (s *Service) reserve(ctx context.Context, tx *sql.Tx, a core.Actor, in appo
 			return nil, core.E("slot_unavailable", 409)
 		}
 	}
+	capacity, err := dailyCapacity(ctx, tx, c, local, in.VisitType, in.Priority)
+	if err != nil {
+		return nil, err
+	}
+	if capacity.reached() && !in.CapacityOverride {
+		return nil, core.E("daily_visit_limit", 409)
+	}
 	id := core.ID()
 	_, err = tx.ExecContext(ctx, "INSERT INTO appointments(id,patient_id,start_at,end_at,visit_type,priority,source,notes,price_minor,actor_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", id, in.PatientID, core.Time(start), core.Time(end), in.VisitType, in.Priority, in.Source, in.Notes, price, a.ID, s.now())
 	if err != nil {
 		return nil, err
 	}
+	if capacity.reached() {
+		if err := s.history(ctx, tx, in.PatientID, map[string]any{
+			"action": "booking_capacity_override", "appointmentId": id,
+			"day": local.Format("2006-01-02"), "weekday": int(local.Weekday()),
+			"visitType": in.VisitType, "priority": in.Priority, "confirmed": true,
+			"startAt": core.Time(start), "endAt": core.Time(end), "source": in.Source,
+			"dailyLimit": capacity.dailyLimit, "typeLimit": capacity.typeLimit,
+			"dailyCount": capacity.dailyCount, "typeCount": capacity.typeCount,
+		}); err != nil {
+			return nil, err
+		}
+	}
 	return one(ctx, tx, "SELECT a.*,p.name AS patient_name FROM appointments a JOIN patients p ON p.id=a.patient_id WHERE a.id=?", id)
+}
+
+type bookingCapacity struct {
+	dailyLimit, typeLimit *int
+	dailyCount, typeCount int
+}
+
+func (c bookingCapacity) reached() bool {
+	return (c.dailyLimit != nil && c.dailyCount >= *c.dailyLimit) || (c.typeLimit != nil && c.typeCount >= *c.typeLimit)
+}
+
+func dailyCapacity(ctx context.Context, q queryer, c config.Schedule, local time.Time, visitType, priority string) (bookingCapacity, error) {
+	daily, byType := c.LimitsForDay(local.Weekday(), visitType, priority)
+	out := bookingCapacity{dailyLimit: daily, typeLimit: byType}
+	if daily == nil && byType == nil {
+		return out, nil
+	}
+	day, err := clinicDay(local.Format("2006-01-02"))
+	if err != nil {
+		return out, err
+	}
+	err = q.QueryRowContext(ctx, "SELECT COUNT(*),COALESCE(SUM(CASE WHEN visit_type=? THEN 1 ELSE 0 END),0) FROM appointments WHERE priority=? AND status<>'cancelled' AND substr(start_at,1,19)>=substr(?,1,19) AND substr(start_at,1,19)<substr(?,1,19)", visitType, priority, core.Time(day), core.Time(day.AddDate(0, 0, 1))).Scan(&out.dailyCount, &out.typeCount)
+	return out, err
 }
 func minTime(a, b time.Time) time.Time {
 	if a.Before(b) {
@@ -241,6 +287,15 @@ func (s *Service) slots(w http.ResponseWriter, r *http.Request) {
 		core.Reply(w, 200, out)
 		return
 	}
+	capacity, err := dailyCapacity(ctx, s.e.DB, c, day, kind, priority)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	if capacity.reached() && core.ActorFrom(ctx).Portal == "guardian" {
+		core.Reply(w, 200, out)
+		return
+	}
 	reserved, err := rows(ctx, s.e.DB, "SELECT start_at,end_at FROM appointments WHERE status<>'cancelled' AND substr(end_at,1,19)>=substr(?,1,19) AND substr(start_at,1,19)<substr(?,1,19)", core.Time(open), core.Time(close))
 	if err != nil {
 		core.Fail(w, r, err)
@@ -270,7 +325,11 @@ func (s *Service) slots(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if available {
-			out = append(out, map[string]any{"startAt": core.Time(t), "endAt": core.Time(end), "priceMinor": price, "visitType": kind, "priority": priority})
+			slot := map[string]any{"startAt": core.Time(t), "endAt": core.Time(end), "priceMinor": price, "visitType": kind, "priority": priority}
+			if capacity.reached() {
+				slot["capacityReached"] = true
+			}
+			out = append(out, slot)
 		}
 	}
 	core.Reply(w, 200, out)

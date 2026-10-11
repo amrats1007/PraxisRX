@@ -1,6 +1,12 @@
 # Installer design QA — PraxisRX 1.0.0 and historical revisions
 
-Latest review date: 2026-10-10. The current section covers canonical PraxisRX spelling and the existing symbol's rounded raised frame/background, with fixed product version 1.0.0 and canonical `bin/installers` output. Following sections preserve historical screenshot/artifact evidence. Earlier bilingual names, chosen monogram and blank titlebar/favicon decisions remain in force.
+Latest review date: 2026-10-11. The latest review covers shared web/installer preference icons. Product version remains 1.0.0 and canonical installer output remains `bin/installers`. Following sections preserve historical screenshot/artifact evidence. The chosen monogram and bilingual names remain; browser tabs now use the system symbol, while the native titlebar policy remains unchanged.
+
+## Current preference icon parity
+
+The installer now uses the same pinned Lucide Globe, Moon and Sun paths as the web application, with stroke width 2 and matching logical sizes: Globe 18px and Moon/Sun 19px. Native button targets, accessible action names, tooltips and DPI scaling remain. Recovery action icons retain their existing 20px size. The obsolete Languages mask was removed and the source/SVG/PNG provenance regenerated from the web library.
+
+Actual offscreen native preview builds under `.local/preference-icon-review/` were inspected in Arabic/light, English/dark and Arabic/dark at 144 DPI. All four language/theme combinations rendered successfully at 96 DPI, and equivalent Arabic/light and English/dark x86/x64 images were byte-identical. Full amd64 installer tests, affected x86 icon/dialog tests, and native static checks on both architectures passed. Chromium, Firefox and WebKit verified the current web bundle's exact library paths, icon sizes and preserved language/theme switching. These preview runs did not perform an installation.
 
 ## Current canonical name and framed symbol
 

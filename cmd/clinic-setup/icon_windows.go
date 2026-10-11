@@ -27,7 +27,7 @@ const setupIconSourceSize = 128
 func validateSetupIcons() error {
 	setupIconOnce.Do(func() {
 		setupIconMasks = make(map[string][]uint8, 7)
-		for _, name := range []string{"languages", "sun", "moon", "copy", "check", "eye", "eye-off"} {
+		for _, name := range []string{"globe", "sun", "moon", "copy", "check", "eye", "eye-off"} {
 			data, err := setupIconAssets.ReadFile("assets/icons/" + name + ".png")
 			if err != nil {
 				setupIconError = fmt.Errorf("read setup icon %s: %w", name, err)
@@ -68,7 +68,7 @@ func validateSetupIcons() error {
 func setupButtonIcon(id int, dark bool, label string) (string, bool) {
 	switch id {
 	case controlLanguage:
-		return "languages", true
+		return "globe", true
 	case controlTheme:
 		if dark {
 			return "sun", true
@@ -127,7 +127,15 @@ func (t *wizardTheme) drawButtonIcon(item *drawItemInfo, color uint32, pressed b
 	if name == "check" {
 		color = t.Colors.Teal
 	}
-	size := int(t.px(20))
+	// Match the application's preference controls, using the same Lucide paths.
+	logicalSize := 20
+	switch name {
+	case "globe":
+		logicalSize = 18
+	case "moon", "sun":
+		logicalSize = 19
+	}
+	size := int(t.px(logicalSize))
 	pixels, err := setupTintedIcon(name, size, color)
 	if err != nil {
 		if t.controlError == nil {

@@ -11,13 +11,13 @@
   "strokeWidth": 2,
   "assets": [
     {
-      "name": "languages",
-      "export": "Languages",
-      "source": "web/node_modules/lucide-react/dist/esm/icons/languages.js",
-      "sourceSHA256": "1c203cf1f980a6d58d0788f2aed4a4132d3cb38b8b9264c72bdf813c5897dfdf",
-      "svgSHA256": "c24e8ef9def32d6b15a826c6674b245178bfc3351c491dcac79f40674b3d1794",
-      "pngSHA256": "d0465b534b6c3a35d7b3ff0819b60eb9f4ee880e9762b7fc938972f22ac9930c",
-      "bytes": 2456
+      "name": "globe",
+      "export": "Globe",
+      "source": "web/node_modules/lucide-react/dist/esm/icons/globe.js",
+      "sourceSHA256": "9017e1293fc4bbf56ad61cefb0e41068eae6ebc6b1090d3136ee939944035574",
+      "svgSHA256": "bd583f3d9c45b7f5764d8635a22b30fbb0c338fa7a42603c651b626134f6d6a6",
+      "pngSHA256": "e73805847708aac4066aaa0f2c75eb8eb19d5edd1e20b8696d523619d20eb13d",
+      "bytes": 4495
     },
     {
       "name": "sun",

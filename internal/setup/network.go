@@ -35,6 +35,15 @@ type NetworkRoute struct {
 	Metric   int
 	Protocol string
 }
+
+// A lease is supporting evidence, not proof of route ownership. Apply must
+// observe candidate routes disappear after disabling DHCP before replacing
+// them. Missing evidence keeps older receipts conservative.
+type NetworkLeaseEvidence struct {
+	Address        string
+	Gateways       []string
+	ManualGateways []string
+}
 type NetworkSnapshot struct {
 	AdapterGUID                                      string
 	InterfaceIndex                                   int
@@ -43,6 +52,7 @@ type NetworkSnapshot struct {
 	IPv4, PersistentIPv4                             []NetworkAddress
 	Gateways, PersistentGateways                     []NetworkRoute
 	ProfileID, ProfileName, Category                 string
+	DHCPLease                                        *NetworkLeaseEvidence `json:",omitempty"`
 }
 type NetworkAdapter struct {
 	GUID, Name, Description, Status string
@@ -220,14 +230,17 @@ func ValidateNetworkSnapshot(p NetworkPlan, s NetworkSnapshot) error {
 			}
 		}
 	}
+	if err := validateNetworkLeaseEvidence(s.DHCPLease); err != nil {
+		return err
+	}
 	if p.Gateway != "" {
 		activeGateway, persistedGateway := false, false
-		for _, r := range networkManualRoutes(s.Gateways) {
+		for _, r := range networkManualSnapshotRoutes(s, s.Gateways) {
 			if r.NextHop == p.Gateway {
 				activeGateway = true
 			}
 		}
-		for _, r := range networkManualRoutes(s.PersistentGateways) {
+		for _, r := range networkManualSnapshotRoutes(s, s.PersistentGateways) {
 			if r.NextHop == p.Gateway {
 				persistedGateway = true
 			}
@@ -264,6 +277,121 @@ func networkManualRoutes(in []NetworkRoute) []NetworkRoute {
 	})
 	return out
 }
+
+func validateNetworkLeaseEvidence(lease *NetworkLeaseEvidence) error {
+	if lease == nil {
+		return nil
+	}
+	if _, err := networkIPv4(lease.Address); err != nil {
+		return errors.New("invalid saved DHCP lease address")
+	}
+	for _, list := range [][]string{lease.Gateways, lease.ManualGateways} {
+		if len(list) > 16 {
+			return errors.New("too many saved DHCP lease gateways")
+		}
+		seen := map[string]bool{}
+		for _, value := range list {
+			address, err := networkIPv4(value)
+			if err != nil || seen[address.String()] {
+				return errors.New("invalid saved DHCP lease gateway")
+			}
+			seen[address.String()] = true
+		}
+	}
+	return nil
+}
+
+func networkLeaseGateways(s NetworkSnapshot) []NetworkRoute {
+	out := []NetworkRoute{}
+	lease := s.DHCPLease
+	if lease == nil || validateNetworkLeaseEvidence(lease) != nil || !s.DHCPEnabled || !s.PersistentDHCPEnabled || lease.ManualGateways == nil || len(lease.ManualGateways) != 0 {
+		return out
+	}
+	var prefix netip.Prefix
+	matchingAddresses := 0
+	for _, address := range s.IPv4 {
+		if address.Address == lease.Address && address.PrefixOrigin == "Dhcp" && address.PrefixLength >= 1 && address.PrefixLength <= 32 {
+			matchingAddresses++
+			ip, err := networkIPv4(address.Address)
+			if err == nil {
+				prefix = netip.PrefixFrom(ip, address.PrefixLength).Masked()
+			}
+		}
+	}
+	if matchingAddresses != 1 || !prefix.IsValid() {
+		return out
+	}
+	for _, route := range s.Gateways {
+		gateway, err := networkIPv4(route.NextHop)
+		if err != nil || route.Protocol != "NetMgmt" || route.Metric != 0 || !prefix.Contains(gateway) || gateway.String() == lease.Address {
+			continue
+		}
+		matchesLease, activeCount, persistedCount := false, 0, 0
+		for _, value := range lease.Gateways {
+			if value == route.NextHop {
+				matchesLease = true
+			}
+		}
+		for _, current := range s.Gateways {
+			if current.NextHop == route.NextHop {
+				activeCount++
+			}
+		}
+		for _, current := range s.PersistentGateways {
+			if current.NextHop == route.NextHop {
+				persistedCount++
+			}
+		}
+		if matchesLease && activeCount == 1 && persistedCount == 0 {
+			out = append(out, route)
+		}
+	}
+	return networkManualRoutes(out)
+}
+
+func networkManualSnapshotRoutes(s NetworkSnapshot, in []NetworkRoute) []NetworkRoute {
+	candidates := networkLeaseGateways(s)
+	out := []NetworkRoute{}
+	for _, route := range networkManualRoutes(in) {
+		candidate := false
+		for _, leaseRoute := range candidates {
+			if route == leaseRoute {
+				candidate = true
+			}
+		}
+		if !candidate {
+			out = append(out, route)
+		}
+	}
+	return out
+}
+
+// DHCP can remove only part of a multipath lease before an interrupted change.
+// Each remaining active candidate must still be an exact, unique saved tuple;
+// every unrelated manual route remains equal to its original state.
+func networkLeaseSurvivorsMatch(current, original, candidates []NetworkRoute) bool {
+	if len(candidates) == 0 {
+		return false
+	}
+	protected := make(map[NetworkRoute]bool, len(candidates))
+	for _, route := range candidates {
+		protected[route] = true
+	}
+	seen := map[NetworkRoute]bool{}
+	stable := []NetworkRoute{}
+	for _, route := range current {
+		if protected[route] {
+			if seen[route] {
+				return false
+			}
+			seen[route] = true
+		} else {
+			stable = append(stable, route)
+		}
+	}
+	return reflect.DeepEqual(stable, original)
+}
+
 func requestedNetworkState(p NetworkPlan, b NetworkSnapshot) NetworkSnapshot {
 	s := b
 	s.DHCPEnabled = false
@@ -284,7 +412,7 @@ func requestedNetworkState(p NetworkPlan, b NetworkSnapshot) NetworkSnapshot {
 		*dst = networkManualAddresses(a)
 	}
 	for _, dst := range []*[]NetworkRoute{&s.Gateways, &s.PersistentGateways} {
-		r := networkManualRoutes(*dst)
+		r := networkManualSnapshotRoutes(b, *dst)
 		exists := false
 		for _, v := range r {
 			if v.NextHop == p.Gateway {
@@ -329,9 +457,14 @@ func networkRestoreAllowed(p NetworkPlan, b, c NetworkSnapshot) error {
 			return errors.New("manual IPv4 addresses were changed externally; settings retained")
 		}
 	}
-	for _, v := range []struct{ old, want, cur []NetworkRoute }{{b.Gateways, want.Gateways, c.Gateways}, {b.PersistentGateways, want.PersistentGateways, c.PersistentGateways}} {
-		current := networkManualRoutes(v.cur)
-		if !reflect.DeepEqual(current, networkManualRoutes(v.old)) && !reflect.DeepEqual(current, networkManualRoutes(v.want)) {
+	for store, v := range []struct{ old, want, cur []NetworkRoute }{{b.Gateways, want.Gateways, c.Gateways}, {b.PersistentGateways, want.PersistentGateways, c.PersistentGateways}} {
+		current := networkManualSnapshotRoutes(c, v.cur)
+		original := networkManualSnapshotRoutes(b, v.old)
+		requested := networkManualSnapshotRoutes(want, v.want)
+		// Only the active store contained the protected lease candidates.
+		// A newly persisted candidate is always foreign.
+		exactSurvivor := store == 0 && (!c.DHCPEnabled || !c.PersistentDHCPEnabled) && networkLeaseSurvivorsMatch(current, original, networkLeaseGateways(b))
+		if !reflect.DeepEqual(current, original) && !reflect.DeepEqual(current, requested) && !exactSurvivor {
 			return errors.New("manual default routes were changed externally; settings retained")
 		}
 	}
@@ -390,15 +523,57 @@ func (n networkScriptController) Apply(ctx context.Context, p NetworkPlan, b Net
 func (n networkScriptController) Restore(ctx context.Context, p NetworkPlan, b NetworkSnapshot) error {
 	return n.mutate(ctx, "restore", p, b)
 }
+
+// NLA can temporarily replace a profile's display name while an owned IPv4
+// change is being identified. Waiting never grants ownership to that name:
+// every other guard must already pass, and mutation needs a fresh snapshot
+// with the exact original profile identity and name.
+func (n networkScriptController) captureOwnedState(ctx context.Context, p NetworkPlan, b NetworkSnapshot) (NetworkSnapshot, error) {
+	c, err := n.Capture(ctx, p.AdapterGUID)
+	if err != nil {
+		return c, err
+	}
+	waitCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
+	defer cancel()
+	for {
+		if err = ctx.Err(); err != nil {
+			return c, err
+		}
+		if waitCtx.Err() != nil {
+			return c, fmt.Errorf("selected network profile did not settle to its original identity; settings retained: %w", waitCtx.Err())
+		}
+		err = networkRestoreAllowed(p, b, c)
+		if err == nil {
+			return c, nil
+		}
+		if c.ProfileName == b.ProfileName {
+			return c, err
+		}
+		probe := c
+		probe.ProfileName = b.ProfileName
+		if networkRestoreAllowed(p, b, probe) != nil {
+			return c, err
+		}
+		timer := time.NewTimer(250 * time.Millisecond)
+		select {
+		case <-waitCtx.Done():
+			timer.Stop()
+			return c, fmt.Errorf("selected network profile did not settle to its original identity; settings retained: %w", waitCtx.Err())
+		case <-timer.C:
+		}
+		c, err = n.Capture(waitCtx, p.AdapterGUID)
+		if err != nil {
+			return c, err
+		}
+	}
+}
+
 func (n networkScriptController) mutate(ctx context.Context, action string, p NetworkPlan, b NetworkSnapshot) error {
 	if e := ValidateNetworkSnapshot(p, b); e != nil {
 		return e
 	}
-	c, e := n.Capture(ctx, p.AdapterGUID)
+	c, e := n.captureOwnedState(ctx, p, b)
 	if e != nil {
-		return e
-	}
-	if e = networkRestoreAllowed(p, b, c); e != nil {
 		return e
 	}
 	_, e = n.request(ctx, networkScriptRequest{Action: action, Plan: p, Before: b, Expected: c})

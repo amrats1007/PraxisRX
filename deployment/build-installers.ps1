@@ -59,7 +59,7 @@ try {
     # OS elevation preserves arguments. Keep the common Windows/DPI settings.
     [xml]$clientManifest=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'setup.manifest') -Raw
     $clientManifest.SelectSingleNode('//*[local-name()="assemblyIdentity"]').SetAttribute('name','MiskTech.PraxisRX.ClientSetup')
-    $clientManifest.SelectSingleNode('//*[local-name()="description"]').InnerText='PraxisRX Pediatrics Client Setup'
+    $clientManifest.SelectSingleNode('//*[local-name()="description"]').InnerText='PraxisRX Client Setup'
     $clientManifest.SelectSingleNode('//*[local-name()="requestedExecutionLevel"]').SetAttribute('level','requireAdministrator')
     $clientManifestPath=Join-Path $clientDirectory 'client.manifest'
     $clientManifest.Save($clientManifestPath)
@@ -126,5 +126,5 @@ try {
         $releases+=@{architecture=$architecture;installer=[IO.Path]::GetFileName($setup);sha256=$digest;serverSha256=$release.sha256;clientX86Sha256=$clientHashes.x86.sha256;clientX64Sha256=$clientHashes.x64.sha256;version=$version}
         Write-Output ('Built automatic '+$label+' installer: '+$setup)
     }
-    @{product='PraxisRX Pediatrics';builtAt=[DateTime]::UtcNow.ToString('o');releases=$releases;clients=$clientReleases} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $outputPath 'installers.json') -Encoding utf8
+    @{product='PraxisRX';builtAt=[DateTime]::UtcNow.ToString('o');releases=$releases;clients=$clientReleases} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $outputPath 'installers.json') -Encoding utf8
 } finally { $env:GOARCH=$previousArchitecture; Pop-Location }
