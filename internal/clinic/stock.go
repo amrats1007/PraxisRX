@@ -11,6 +11,7 @@ import (
 )
 
 func (s *Service) registerStock(mux *http.ServeMux, mw core.Middleware) {
+	s.route(mux, mw, "GET", "staff/vaccine-options", "clinical.write|vaccinations.administer|stock.manage", false, s.vaccineOptions)
 	s.route(mux, mw, "GET", "staff/stock", "stock.manage", false, s.stock)
 	s.route(mux, mw, "GET", "staff/stock/movements", "stock.manage", false, func(w http.ResponseWriter, r *http.Request) {
 		where, args := "1=1", []any{}
@@ -38,6 +39,45 @@ func (s *Service) registerStock(mux *http.ServeMux, mw core.Middleware) {
 	}
 	s.route(mux, mw, "POST", "staff/vaccinations", "clinical.write", false, s.vaccination)
 	s.route(mux, mw, "POST", "staff/stock/discrepancies/{id}/resolve", "stock.manage", false, s.resolveDiscrepancy)
+}
+
+// Operational selectors receive only product identity and usable container balances.
+// Inventory administration, ledger history and discrepancies remain stock.manage-only.
+func (s *Service) vaccineOptions(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	tx, err := s.E.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	defer tx.Rollback()
+	products, err := rows(ctx, tx, "SELECT id,name,unit FROM stock_products ORDER BY name,id")
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	candidates, err := rows(ctx, tx, "SELECT c.id,l.product_id FROM stock_containers c JOIN stock_lots l ON l.id=c.lot_id WHERE c.quarantined=0 AND l.quarantined=0 ORDER BY l.expires_at,c.created_at,c.id")
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	available := []map[string]any{}
+	now := s.E.Now()
+	for _, candidate := range candidates {
+		state, err := container(ctx, tx, candidate["id"].(string))
+		if err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+		if state.usable(now, 1) == nil {
+			available = append(available, map[string]any{"id": candidate["id"], "productId": state.ProductID, "balance": state.Balance})
+		}
+	}
+	if err = tx.Commit(); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	core.Reply(w, 200, map[string]any{"products": products, "containers": available})
 }
 
 type containerState struct {
@@ -388,7 +428,7 @@ func (s *Service) administer(ctx context.Context, tx *sql.Tx, a core.Actor, in a
 	var c containerState
 	var stockErr error
 	if in.ContainerID != "" {
-		if !a.Can("stock.manage") {
+		if !a.Can("stock.manage") && !a.Can("vaccinations.administer") {
 			return nil, core.E("forbidden", 403)
 		}
 		c, stockErr = container(ctx, tx, in.ContainerID)

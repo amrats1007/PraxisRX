@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CredentialReissue } from "./credentials";
 import { bookWithCapacityConfirmation } from "./booking-capacity";
 import {
@@ -10,6 +10,7 @@ import {
   Search,
 } from "lucide-react";
 import { api, field, list, children, parse, type Row } from "./api";
+import { hasPermission, staffWorkspaceRole } from "./workspace-model";
 import {
   Action,
   Badge,
@@ -98,13 +99,16 @@ function VerifyBinding({
   relationship?: string;
   guardians?: Row[];
 }) {
-  const { t, lang } = useApp();
+  const { t, lang, actor } = useApp();
+  const canReadPatients = hasPermission(actor, "patients.read");
   const [selectedPatient, setPatient] = useState(patientId || "");
   const patients = useResource<Row[]>(
-    patientId ? null : "/staff/patients?search=",
+    patientId || !canReadPatients ? null : "/staff/patients?search=",
   );
   const visits = useResource<Row[]>(
-    selectedPatient ? "/staff/visits?patientId=" + selectedPatient : null,
+    selectedPatient && canReadPatients
+      ? "/staff/visits?patientId=" + selectedPatient
+      : null,
   );
   return (
     <CommandForm
@@ -297,7 +301,9 @@ function ChildRequestReview() {
     actor?.permissions.includes("guardians.manage");
   const r = useResource<Row[]>(allowed ? "/staff/child-requests" : null);
   const patients = useResource<Row[]>(
-    allowed ? "/staff/patients?search=" : null,
+    allowed && hasPermission(actor, "patients.read")
+      ? "/staff/patients?search="
+      : null,
   );
   if (!allowed) return null;
   return (
@@ -440,26 +446,39 @@ export function Dashboard() {
   );
 }
 export function Patients() {
-  const { t, lang, actor } = useApp();
+  const { t, lang, actor, navigate, workflowContext } = useApp();
+  const can = (permission: string) => hasPermission(actor, permission);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<Row | null>(null);
+  const [selected, setSelected] = useState<Row | null>(
+    workflowContext?.patientId
+      ? { id: workflowContext.patientId, name: workflowContext.patientName }
+      : null,
+  );
   const [create, setCreate] = useState(false);
   const r = useResource<Row[]>(
-    "/staff/patients?search=" + encodeURIComponent(query),
+    can("patients.read")
+      ? "/staff/patients?search=" + encodeURIComponent(query)
+      : null,
   );
   const profile = useResource<Row>(
     selected ? "/staff/patients/" + selected.id : null,
   );
   const duplicate = useResource<Row[]>(
-    selected ? "/staff/patients/" + selected.id + "/duplicates" : null,
+    selected && can("patients.merge")
+      ? "/staff/patients/" + selected.id + "/duplicates"
+      : null,
   );
   const history = useResource<Row[]>(
     selected ? "/staff/patients/" + selected.id + "/history" : null,
   );
-  const guardians = useResource<Row[]>("/staff/guardians?search=");
+  const guardians = useResource<Row[]>(
+    can("guardians.manage") ? "/staff/guardians?search=" : null,
+  );
   const bindings = useResource<Row[]>(
-    selected ? "/staff/bindings?patientId=" + selected.id : null,
+    selected && can("guardians.manage")
+      ? "/staff/bindings?patientId=" + selected.id
+      : null,
   );
   const patient = profile.data || selected;
   return (
@@ -485,11 +504,13 @@ export function Patients() {
           />
           <button type="submit">{t("search")}</button>
         </form>
-        <button className="primary" onClick={() => setCreate(!create)}>
-          {t("new")} {t("patient")}
-        </button>
+        {can("patients.register") && (
+          <button className="primary" onClick={() => setCreate(!create)}>
+            {t("new")} {t("patient")}
+          </button>
+        )}
       </div>
-      {create && (
+      {create && can("patients.register") && (
         <Card title={t("new")}>
           <PatientForm
             onSubmit={async (v) => {
@@ -528,109 +549,176 @@ export function Patients() {
             aside={<button onClick={() => setSelected(null)}>×</button>}
           >
             <State resource={profile}>
-              <PatientForm
-                key={patient!.id + "|" + patient!.version}
-                patient={patient!}
-                onSubmit={(v) =>
-                  api("/staff/patients/" + selected.id, "PUT", {
-                    ...v,
-                    version: field(patient!, "version"),
-                    temporary: v.temporary === "true",
-                  })
-                }
-              />
-              <details>
-                <summary>
-                  {lang === "ar"
-                    ? "ربط ولي الأمر بعد التحقق"
-                    : "Verify guardian binding"}
-                </summary>
-                <VerifyBinding
-                  patientId={selected.id}
-                  guardians={guardians.data || []}
-                />
-              </details>
-              <details>
-                <summary>
-                  {lang === "ar"
-                    ? "مراجعة التكرار والدمج"
-                    : "Duplicate review and merge"}
-                </summary>
-                <State resource={duplicate}>
-                  <Rows
-                    rows={duplicate.data || []}
-                    columns={[
-                      { key: "name", title: t("name") },
-                      { key: "phone", title: t("phone") },
-                    ]}
-                  />
-                </State>
-                <CommandForm
+              <div className="row-actions">
+                {can("appointments.manage") && (
+                  <button
+                    onClick={() =>
+                      navigate?.("appointments", {
+                        patientId: selected.id,
+                        patientName: patient!.name,
+                      })
+                    }
+                  >
+                    {lang === "ar"
+                      ? "حجز موعد لهذا الطفل"
+                      : "Book for this child"}
+                  </button>
+                )}
+                {can("clinical.read") && (
+                  <button
+                    onClick={() =>
+                      navigate?.("clinical", {
+                        patientId: selected.id,
+                        patientName: patient!.name,
+                        visitId: "",
+                      })
+                    }
+                  >
+                    {lang === "ar"
+                      ? "فتح السجل السريري"
+                      : "Open clinical record"}
+                  </button>
+                )}
+                {can("payments.record") && (
+                  <button
+                    onClick={() =>
+                      navigate?.("finance", {
+                        patientId: selected.id,
+                        patientName: patient!.name,
+                        visitId: "",
+                      })
+                    }
+                  >
+                    {lang === "ar" ? "فتح حساب الطفل" : "Open patient account"}
+                  </button>
+                )}
+              </div>
+              {can("patients.register") ? (
+                <PatientForm
+                  key={patient!.id + "|" + patient!.version}
+                  patient={patient!}
                   onSubmit={(v) =>
-                    api("/staff/patients/" + selected.id + "/merge", "POST", {
-                      targetId: v.targetId,
-                      reason: v.reason,
-                      version: patient!.version,
-                      bindingResolutions: (bindings.data || [])
-                        .filter((b) => !field(b, "revokedAt"))
-                        .map((b) => ({
-                          bindingId: b.id,
-                          action: v["binding_" + b.id],
-                          reason: v["bindingReason_" + b.id],
-                        })),
+                    api("/staff/patients/" + selected.id, "PUT", {
+                      ...v,
+                      version: field(patient!, "version"),
+                      temporary: v.temporary === "true",
                     })
                   }
-                >
-                  <Field
-                    name="targetId"
-                    label={
-                      lang === "ar" ? "الملف الرئيسي" : "Canonical patient"
-                    }
-                    required
-                    options={(r.data || [])
-                      .filter((p) => p.id !== selected.id)
-                      .map((p) => ({ value: p.id, label: p.name }))}
+                />
+              ) : (
+                <dl>
+                  <div>
+                    <dt>{t("dob")}</dt>
+                    <dd>{patient!.dob || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>{t("phone")}</dt>
+                    <dd>{patient!.phone || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>{t("address")}</dt>
+                    <dd>{patient!.address || "—"}</dd>
+                  </div>
+                </dl>
+              )}
+              {can("guardians.manage") && (
+                <details>
+                  <summary>
+                    {lang === "ar"
+                      ? "ربط ولي الأمر بعد التحقق"
+                      : "Verify guardian binding"}
+                  </summary>
+                  <VerifyBinding
+                    patientId={selected.id}
+                    guardians={guardians.data || []}
                   />
-                  <Field name="reason" label={t("reason")} required />
-                  {(bindings.data || [])
-                    .filter((b) => !field(b, "revokedAt"))
-                    .map((b) => (
-                      <div key={b.id} className="wide">
-                        <Field
-                          name={"binding_" + b.id}
-                          label={
-                            lang === "ar"
-                              ? "قرار ربط ولي الأمر " + field(b, "guardianId")
-                              : "Binding decision " + field(b, "guardianId")
-                          }
-                          required
-                          options={[
-                            {
-                              value: "retain-source",
-                              label:
-                                lang === "ar"
-                                  ? "الاحتفاظ بالربط للهوية الأصلية"
-                                  : "Retain original identity binding",
-                            },
-                            {
-                              value: "revoke",
-                              label:
-                                lang === "ar"
-                                  ? "إلغاء الربط"
-                                  : "Revoke binding",
-                            },
-                          ]}
-                        />
-                        <Field
-                          name={"bindingReason_" + b.id}
-                          label={t("reason")}
-                          required
-                        />
-                      </div>
-                    ))}
-                </CommandForm>
-              </details>
-              <BindingReview patientId={selected.id} />
+                </details>
+              )}
+              {can("patients.merge") && (
+                <details>
+                  <summary>
+                    {lang === "ar"
+                      ? "مراجعة التكرار والدمج"
+                      : "Duplicate review and merge"}
+                  </summary>
+                  <State resource={duplicate}>
+                    <Rows
+                      rows={duplicate.data || []}
+                      columns={[
+                        { key: "name", title: t("name") },
+                        { key: "phone", title: t("phone") },
+                      ]}
+                    />
+                  </State>
+                  <CommandForm
+                    onSubmit={(v) =>
+                      api("/staff/patients/" + selected.id + "/merge", "POST", {
+                        targetId: v.targetId,
+                        reason: v.reason,
+                        version: patient!.version,
+                        bindingResolutions: (bindings.data || [])
+                          .filter((b) => !field(b, "revokedAt"))
+                          .map((b) => ({
+                            bindingId: b.id,
+                            action: v["binding_" + b.id],
+                            reason: v["bindingReason_" + b.id],
+                          })),
+                      })
+                    }
+                  >
+                    <Field
+                      name="targetId"
+                      label={
+                        lang === "ar" ? "الملف الرئيسي" : "Canonical patient"
+                      }
+                      required
+                      options={(r.data || [])
+                        .filter((p) => p.id !== selected.id)
+                        .map((p) => ({ value: p.id, label: p.name }))}
+                    />
+                    <Field name="reason" label={t("reason")} required />
+                    {(bindings.data || [])
+                      .filter((b) => !field(b, "revokedAt"))
+                      .map((b) => (
+                        <div key={b.id} className="wide">
+                          <Field
+                            name={"binding_" + b.id}
+                            label={
+                              lang === "ar"
+                                ? "قرار ربط ولي الأمر " + field(b, "guardianId")
+                                : "Binding decision " + field(b, "guardianId")
+                            }
+                            required
+                            options={[
+                              {
+                                value: "retain-source",
+                                label:
+                                  lang === "ar"
+                                    ? "الاحتفاظ بالربط للهوية الأصلية"
+                                    : "Retain original identity binding",
+                              },
+                              {
+                                value: "revoke",
+                                label:
+                                  lang === "ar"
+                                    ? "إلغاء الربط"
+                                    : "Revoke binding",
+                              },
+                            ]}
+                          />
+                          <Field
+                            name={"bindingReason_" + b.id}
+                            label={t("reason")}
+                            required
+                          />
+                        </div>
+                      ))}
+                  </CommandForm>
+                </details>
+              )}
+              {can("guardians.manage") && (
+                <BindingReview patientId={selected.id} />
+              )}
               <details>
                 <summary>
                   {lang === "ar"
@@ -842,18 +930,33 @@ export function Appointments({
   guardian?: boolean;
   clinic: Row;
 }) {
-  const { t, lang } = useApp();
+  const { t, lang, actor, navigate, workflowContext, updateWorkflowContext } =
+    useApp();
+  const can = (permission: string) => hasPermission(actor, permission);
   const [selectedDay, setDay] = useState(day());
-  const [patientId, setPatient] = useState("");
+  const [patientId, setPatient] = useState(workflowContext?.patientId || "");
   const [visitType, setType] = useState("");
   const [priority, setPriority] = useState("normal");
   const [slot, setSlot] = useState("");
   const prefix = guardian ? "/guardian" : "/staff";
   const patients = useResource<any>(
-    prefix + (guardian ? "/children" : "/patients?search="),
+    guardian || can("patients.read")
+      ? prefix + (guardian ? "/children" : "/patients?search=")
+      : null,
   );
   const r = useResource<Row[]>(prefix + "/appointments?day=" + selectedDay);
-  const config = useResource<Row>(guardian ? null : "/staff/workflow-settings");
+  const config = useResource<Row>(
+    guardian || !can("patients.read") ? null : "/staff/workflow-settings",
+  );
+  const patientOptions = [...children(patients.data)];
+  if (
+    workflowContext?.patientId &&
+    !patientOptions.some((patient) => patient.id === workflowContext.patientId)
+  )
+    patientOptions.push({
+      id: workflowContext.patientId,
+      name: workflowContext.patientName || t("patient"),
+    });
   const types = list(config.data?.schedule?.visitTypes || clinic.visitTypes);
   const slots = useResource<Row[]>(
     visitType
@@ -927,7 +1030,7 @@ export function Appointments({
                   render: (r) =>
                     r.status === "scheduled" ? (
                       <div className="row-actions">
-                        {!guardian && (
+                        {!guardian && can("visits.manage") && (
                           <Action
                             path="/staff/visits"
                             body={{
@@ -937,6 +1040,18 @@ export function Appointments({
                               priority: r.priority,
                               slotAt: field(r, "startAt"),
                             }}
+                            onDone={(visit) =>
+                              navigate?.(
+                                staffWorkspaceRole(actor) === "doctor"
+                                  ? "clinical"
+                                  : "queue",
+                                {
+                                  patientId: visit.patientId,
+                                  patientName: field(r, "patientName"),
+                                  visitId: visit.id,
+                                },
+                              )
+                            }
                           >
                             {t("attend")}
                           </Action>
@@ -986,11 +1101,20 @@ export function Appointments({
           >
             <div className="wide">
               <SelectPatient
-                patients={children(patients.data).filter(
+                patients={patientOptions.filter(
                   (p) => !guardian || field(p, "verified", true),
                 )}
                 value={patientId}
-                onChange={setPatient}
+                onChange={(id) => {
+                  setPatient(id);
+                  updateWorkflowContext?.({
+                    patientId: id,
+                    patientName: patientOptions.find(
+                      (patient) => patient.id === id,
+                    )?.name,
+                    visitId: "",
+                  });
+                }}
               />
               {guardian && (
                 <More
@@ -1123,11 +1247,39 @@ function CancelAppointment({
   );
 }
 export function Queue({ clinic }: { clinic: Row }) {
-  const { t, lang } = useApp();
-  const r = useResource<Row>("/staff/dashboard");
-  const patients = useResource<Row[]>("/staff/patients?search=");
-  const config = useResource<Row>("/staff/workflow-settings");
+  const {
+    t,
+    lang,
+    actor,
+    navigate,
+    workflowContext,
+    updateWorkflowContext,
+    drafts,
+  } = useApp();
+  const can = (permission: string) => hasPermission(actor, permission);
+  const r = useResource<Row>(can("patients.read") ? "/staff/dashboard" : null);
+  const patients = useResource<Row[]>(
+    can("patients.read") ? "/staff/patients?search=" : null,
+  );
+  const config = useResource<Row>(
+    can("patients.read") ? "/staff/workflow-settings" : null,
+  );
   const [selected, setSelected] = useState<Row | null>(null);
+  const [, setIntakeRevision] = useState(0);
+  const exact = useResource<Row[]>(
+    can("patients.read") && workflowContext?.visitId
+      ? "/staff/visits?id=" + encodeURIComponent(workflowContext.visitId)
+      : null,
+  );
+  useEffect(() => {
+    if (workflowContext?.visitId) {
+      const target =
+        list(r.data?.queue).find(
+          (visit) => visit.id === workflowContext.visitId,
+        ) || exact.data?.find((visit) => visit.id === workflowContext.visitId);
+      if (target) setSelected(target);
+    }
+  }, [workflowContext?.visitId, r.data, exact.data]);
   const [walkInPatient, setWalkInPatient] = useState("");
   const vitalFields = list(config.data?.vitals?.fields);
   const remote =
@@ -1137,13 +1289,24 @@ export function Queue({ clinic }: { clinic: Row }) {
       ? remote
       : selected
     : null;
+  const intakeKey = visit ? visit.patientId + "|" + visit.id + "|intake" : "";
+  const editedVersion = drafts.current[intakeKey]?.fields.__visitVersion;
+  const intakeChangedRemotely =
+    !!visit && !!editedVersion && Number(editedVersion) !== visit.version;
   return (
     <div className="two-columns">
       <Card title={t("queue")}>
         <State resource={r}>
           <Rows
             rows={list(r.data?.queue)}
-            onSelect={setSelected}
+            onSelect={(visit) => {
+              setSelected(visit);
+              updateWorkflowContext?.({
+                patientId: visit.patientId,
+                patientName: visit.patientName,
+                visitId: visit.id,
+              });
+            }}
             columns={[
               { key: "queueOrder", title: "#" },
               { key: "patientName", title: t("patient") },
@@ -1156,199 +1319,350 @@ export function Queue({ clinic }: { clinic: Row }) {
             ]}
           />
         </State>
-        <details>
-          <summary>
-            {lang === "ar" ? "حضور بدون موعد" : "Walk-in attendance"}
-          </summary>
-          <CommandForm
-            onSubmit={(v) =>
-              bookWithCapacityConfirmation(
-                "/staff/visits",
-                {
-                  ...v,
-                  slotAt: timestamp(v.slotAt),
-                },
-                lang,
-                true,
-              )
-            }
-          >
-            <div className="wide">
-              <SelectPatient
-                name="patientId"
+        {can("visits.manage") && (
+          <details>
+            <summary>
+              {lang === "ar" ? "حضور بدون موعد" : "Walk-in attendance"}
+            </summary>
+            <CommandForm
+              onSubmit={async (v) => {
+                const visit = await bookWithCapacityConfirmation(
+                  "/staff/visits",
+                  {
+                    ...v,
+                    slotAt: timestamp(v.slotAt),
+                  },
+                  lang,
+                  true,
+                );
+                setSelected(visit);
+                updateWorkflowContext?.({
+                  patientId: visit.patientId,
+                  patientName: (patients.data || []).find(
+                    (patient) => patient.id === visit.patientId,
+                  )?.name,
+                  visitId: visit.id,
+                });
+                return visit;
+              }}
+            >
+              <div className="wide">
+                <SelectPatient
+                  name="patientId"
+                  required
+                  patients={patients.data || []}
+                  value={walkInPatient}
+                  onChange={setWalkInPatient}
+                />
+              </div>
+              <Field
+                name="visitType"
+                label={t("visitType")}
                 required
-                patients={patients.data || []}
-                value={walkInPatient}
-                onChange={setWalkInPatient}
+                options={list(
+                  config.data?.schedule?.visitTypes || clinic.visitTypes,
+                ).map((v) => ({
+                  value: v.id,
+                  label: field(v, lang === "ar" ? "nameAr" : "nameEn"),
+                }))}
               />
-            </div>
-            <Field
-              name="visitType"
-              label={t("visitType")}
-              required
-              options={list(
-                config.data?.schedule?.visitTypes || clinic.visitTypes,
-              ).map((v) => ({
-                value: v.id,
-                label: field(v, lang === "ar" ? "nameAr" : "nameEn"),
-              }))}
-            />
-            <Field
-              name="priority"
-              label={t("priority")}
-              defaultValue="normal"
-              options={["normal", "urgent"].map((v) => ({
-                value: v,
-                label: t(v),
-              }))}
-            />
-            <Field
-              name="slotAt"
-              label={t("time")}
-              required
-              type="datetime-local"
-            />
-            <Field
-              name="chiefComplaint"
-              label={t("chiefComplaint")}
-              type="textarea"
-            />
-          </CommandForm>
-        </details>
+              <Field
+                name="priority"
+                label={t("priority")}
+                defaultValue="normal"
+                options={["normal", "urgent"].map((v) => ({
+                  value: v,
+                  label: t(v),
+                }))}
+              />
+              <Field
+                name="slotAt"
+                label={t("time")}
+                required
+                type="datetime-local"
+              />
+              <Field
+                name="chiefComplaint"
+                label={t("chiefComplaint")}
+                type="textarea"
+              />
+            </CommandForm>
+          </details>
+        )}
       </Card>
       {visit ? (
         <Card title={field(visit, "patientName", t("patient"))}>
-          <CommandForm
-            key={visit.id + "-" + visit.version}
-            reset={false}
-            onSubmit={(v) => {
-              const observations = Object.fromEntries(
-                vitalFields
-                  .filter((f) => f.key !== "chiefComplaint" && v[f.key] !== "")
-                  .map((f) => [
-                    f.key,
-                    {
-                      value: Number(v[f.key]),
-                      unit: f.unit,
-                      measuredAt: new Date().toISOString(),
-                      ...(f.key === "height" ? { posture: v.posture } : {}),
-                    },
-                  ]),
-              );
-              return api(
-                "/staff/visits/" + visit.id + "/observations",
-                "POST",
-                {
-                  version: visit.version,
-                  chiefComplaint: v.chiefComplaint,
-                  observations,
-                  reason: v.reason,
-                },
-              ).then((data) => {
-                setSelected(data);
-                return data;
-              });
-            }}
-          >
-            <Field
-              name="chiefComplaint"
-              label={t("chiefComplaint")}
-              required
-              type="textarea"
-              defaultValue={field(visit, "chiefComplaint")}
-            />
-            {vitalFields
-              .filter((v) => v.key !== "chiefComplaint")
-              .map((v) => (
-                <Field
-                  key={v.key}
-                  name={v.key}
-                  type="number"
-                  step="any"
-                  min={0}
-                  required={
-                    v.required ||
-                    list(parse(visit.requirements)).includes(v.key as any)
-                  }
-                  label={
-                    field(v, lang === "ar" ? "nameAr" : "nameEn", t(v.key)) +
-                    (v.unit ? " · " + v.unit : "")
-                  }
-                  defaultValue={parse(visit.observations)?.[v.key]?.value}
-                />
-              ))}
-            <Field
-              name="posture"
-              label={
-                lang === "ar" ? "وضع قياس الطول" : "Height measurement posture"
-              }
-              options={[
-                {
-                  value: "recumbent",
-                  label: lang === "ar" ? "مستلقي" : "Recumbent",
-                },
-                {
-                  value: "standing",
-                  label: lang === "ar" ? "واقف" : "Standing",
-                },
-              ]}
-            />
-            <Field name="reason" label={t("reason")} />
-          </CommandForm>
           <div className="row-actions">
-            <Action
-              path={"/staff/visits/" + visit.id + "/room-entry"}
-              body={{ version: visit.version }}
-              onDone={setSelected}
-            >
-              {t("enter")}
-            </Action>
-            <Action
-              path={"/staff/visits/" + visit.id + "/room-exit"}
-              body={{ version: visit.version }}
-              onDone={setSelected}
-            >
-              {t("exit")}
-            </Action>
+            {can("clinical.read") && (
+              <button
+                onClick={() =>
+                  navigate?.("clinical", {
+                    patientId: visit.patientId,
+                    patientName: visit.patientName,
+                    visitId: visit.id,
+                  })
+                }
+              >
+                {lang === "ar" ? "فتح الزيارة عند الطبيب" : "Open doctor visit"}
+              </button>
+            )}
+            {can("tasks.manage") && (
+              <button
+                onClick={() =>
+                  navigate?.("tasks", {
+                    patientId: visit.patientId,
+                    patientName: visit.patientName,
+                    visitId: visit.id,
+                  })
+                }
+              >
+                {lang === "ar"
+                  ? "أوامر الطبيب لهذا الطفل"
+                  : "Doctor orders for this child"}
+              </button>
+            )}
+            {can("results.capture") && (
+              <button
+                onClick={() =>
+                  navigate?.("results", {
+                    patientId: visit.patientId,
+                    patientName: visit.patientName,
+                    visitId: visit.id,
+                  })
+                }
+              >
+                {lang === "ar" ? "استلام نتائج الفحوص" : "Receive test results"}
+              </button>
+            )}
+            {can("payments.record") && (
+              <button
+                onClick={() =>
+                  navigate?.("finance", {
+                    patientId: visit.patientId,
+                    patientName: visit.patientName,
+                    visitId: visit.id,
+                  })
+                }
+              >
+                {lang === "ar" ? "تحصيل رسوم الزيارة" : "Receive visit payment"}
+              </button>
+            )}
           </div>
-          <details>
-            <summary>
-              {lang === "ar" ? "إلغاء الحضور" : "Cancel attendance"}
-            </summary>
-            <CommandForm
-              onSubmit={(v) =>
-                api("/staff/visits/" + visit.id + "/cancel", "POST", {
-                  version: visit.version,
-                  reason: v.reason,
-                })
-              }
-            >
-              <Field name="reason" label={t("reason")} required />
-            </CommandForm>
-          </details>
-          <details>
-            <summary>
-              {lang === "ar" ? "ترتيب الانتظار" : "Queue order"}
-            </summary>
-            <CommandForm
-              onSubmit={(v) =>
-                api("/staff/visits/" + visit.id + "/queue", "POST", {
-                  version: visit.version,
-                  queueOrder: Number(v.queueOrder),
-                  reason: v.reason,
-                })
-              }
-            >
-              <Field
-                name="queueOrder"
-                type="number"
-                label="#"
-                required
-                min={1}
-              />
-              <Field name="reason" label={t("reason")} required />
-            </CommandForm>
-          </details>
+          {visit.clinicalFinalizedAt && (
+            <p className="callout">
+              {lang === "ar"
+                ? "تم التوقيع السريري. راجع خروج الغرفة وأوامر الطبيب والتحصيل كلٌ على حدة."
+                : "Clinical work is signed. Review room exit, doctor tasks and payment separately."}
+            </p>
+          )}
+          {intakeChangedRemotely && (
+            <div className="callout" role="status">
+              <p>
+                {lang === "ar"
+                  ? "تغيّرت هذه الزيارة أثناء إدخالك. إدخالك محفوظ هنا؛ راجع آخر البيانات قبل حفظه فوق النسخة الحالية."
+                  : "This visit changed while you were typing. Your input is retained; review the latest data before saving against the current version."}
+              </p>
+              <details>
+                <summary>
+                  {lang === "ar" ? "آخر بيانات محفوظة" : "Latest saved data"}
+                </summary>
+                <p>{visit.chiefComplaint || "—"}</p>
+                {Object.entries(parse(visit.observations) || {}).map(
+                  ([key, observation]) => (
+                    <p key={key}>
+                      {t(key)}: {(observation as Row)?.value}{" "}
+                      {(observation as Row)?.unit}
+                    </p>
+                  ),
+                )}
+              </details>
+              <button
+                onClick={() => {
+                  const draft = drafts.current[intakeKey];
+                  if (draft)
+                    draft.fields.__visitVersion = String(visit.version);
+                  setIntakeRevision((revision) => revision + 1);
+                }}
+              >
+                {lang === "ar"
+                  ? "راجعت التحديث — احتفظ بإدخالي للحفظ"
+                  : "Reviewed update — keep my input for saving"}
+              </button>
+            </div>
+          )}
+          {(can("visits.intake") || can("clinical.write")) && (
+            <State resource={config}>
+              <CommandForm
+                key={
+                  visit.id +
+                  "|" +
+                  (drafts.current[intakeKey]?.fields.__visitVersion ||
+                    visit.version)
+                }
+                reset={false}
+                draft={drafts.current[intakeKey]?.fields}
+                onDraft={(fields) => {
+                  drafts.current[intakeKey] = {
+                    fields: {
+                      ...fields,
+                      __visitVersion:
+                        drafts.current[intakeKey]?.fields.__visitVersion ||
+                        String(visit.version),
+                    },
+                    medicines: [],
+                    task: false,
+                  };
+                  setIntakeRevision((revision) => revision + 1);
+                }}
+                onSubmit={(v) => {
+                  const observations = Object.fromEntries(
+                    vitalFields
+                      .filter(
+                        (f) => f.key !== "chiefComplaint" && v[f.key] !== "",
+                      )
+                      .map((f) => [
+                        f.key,
+                        {
+                          value: Number(v[f.key]),
+                          unit: f.unit,
+                          measuredAt: new Date().toISOString(),
+                          ...(f.key === "height" ? { posture: v.posture } : {}),
+                        },
+                      ]),
+                  );
+                  return api(
+                    "/staff/visits/" + visit.id + "/observations",
+                    "POST",
+                    {
+                      version: Number(
+                        drafts.current[intakeKey]?.fields.__visitVersion ||
+                          visit.version,
+                      ),
+                      chiefComplaint: v.chiefComplaint,
+                      observations,
+                      reason: v.reason,
+                    },
+                  ).then((data) => {
+                    delete drafts.current[intakeKey];
+                    setSelected(data);
+                    return data;
+                  });
+                }}
+              >
+                <Field
+                  name="chiefComplaint"
+                  label={t("chiefComplaint")}
+                  required
+                  type="textarea"
+                  defaultValue={field(visit, "chiefComplaint")}
+                />
+                {vitalFields
+                  .filter((v) => v.key !== "chiefComplaint")
+                  .map((v) => (
+                    <Field
+                      key={v.key}
+                      name={v.key}
+                      type="number"
+                      step="any"
+                      min={0}
+                      required={
+                        v.required ||
+                        list(parse(visit.requirements)).includes(v.key as any)
+                      }
+                      label={
+                        field(
+                          v,
+                          lang === "ar" ? "nameAr" : "nameEn",
+                          t(v.key),
+                        ) + (v.unit ? " · " + v.unit : "")
+                      }
+                      defaultValue={parse(visit.observations)?.[v.key]?.value}
+                    />
+                  ))}
+                <Field
+                  name="posture"
+                  label={
+                    lang === "ar"
+                      ? "وضع قياس الطول"
+                      : "Height measurement posture"
+                  }
+                  options={[
+                    {
+                      value: "recumbent",
+                      label: lang === "ar" ? "مستلقي" : "Recumbent",
+                    },
+                    {
+                      value: "standing",
+                      label: lang === "ar" ? "واقف" : "Standing",
+                    },
+                  ]}
+                />
+                <Field name="reason" label={t("reason")} />
+              </CommandForm>
+            </State>
+          )}
+          <div className="row-actions">
+            {can("visits.manage") && visit.status === "waiting" && (
+              <Action
+                path={"/staff/visits/" + visit.id + "/room-entry"}
+                body={{ version: visit.version }}
+                onDone={setSelected}
+              >
+                {t("enter")}
+              </Action>
+            )}
+            {can("visits.manage") && visit.status === "in_room" && (
+              <Action
+                path={"/staff/visits/" + visit.id + "/room-exit"}
+                body={{ version: visit.version }}
+                onDone={setSelected}
+              >
+                {t("exit")}
+              </Action>
+            )}
+          </div>
+          {can("visits.manage") && (
+            <details>
+              <summary>
+                {lang === "ar" ? "إلغاء الحضور" : "Cancel attendance"}
+              </summary>
+              <CommandForm
+                onSubmit={(v) =>
+                  api("/staff/visits/" + visit.id + "/cancel", "POST", {
+                    version: visit.version,
+                    reason: v.reason,
+                  })
+                }
+              >
+                <Field name="reason" label={t("reason")} required />
+              </CommandForm>
+            </details>
+          )}
+          {can("visits.manage") && visit.status === "waiting" && (
+            <details>
+              <summary>
+                {lang === "ar" ? "ترتيب الانتظار" : "Queue order"}
+              </summary>
+              <CommandForm
+                onSubmit={(v) =>
+                  api("/staff/visits/" + visit.id + "/queue", "POST", {
+                    version: visit.version,
+                    queueOrder: Number(v.queueOrder),
+                    reason: v.reason,
+                  })
+                }
+              >
+                <Field
+                  name="queueOrder"
+                  type="number"
+                  label="#"
+                  required
+                  min={1}
+                />
+                <Field name="reason" label={t("reason")} required />
+              </CommandForm>
+            </details>
+          )}
         </Card>
       ) : (
         <Card title={t("details")}>

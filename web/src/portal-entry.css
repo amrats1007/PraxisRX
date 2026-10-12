@@ -1,0 +1,265 @@
+.portal-entry {
+  max-width: 1080px;
+  margin: 8px auto 24px;
+}
+.portal-entry .portal-entry-grid {
+  max-width: none;
+  min-height: 0;
+  gap: 42px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.9fr);
+  align-items: start;
+}
+.portal-entry-story {
+  min-width: 0;
+  padding: 20px 8px 8px;
+}
+.portal-clinic-identity {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  margin-bottom: 30px;
+}
+.portal-clinic-mark {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  flex-shrink: 0;
+  background: var(--teal-soft);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  color: var(--teal);
+}
+.portal-clinic-mark img {
+  width: 100%;
+  height: 100%;
+  padding: 8px;
+  object-fit: contain;
+}
+.portal-clinic-identity > div {
+  min-width: 0;
+}
+.portal-clinic-identity strong {
+  display: block;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.portal-clinic-identity .clinic-specialty {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.portal-entry-kicker {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--teal);
+}
+.portal-entry .portal-entry-story h1 {
+  font-size: clamp(27px, 3.1vw, 38px);
+  line-height: 1.55;
+  margin: 12px 0;
+  letter-spacing: -0.6px;
+}
+.portal-entry .portal-entry-description {
+  font-size: 15px;
+  line-height: 1.9;
+  margin: 0;
+  max-width: 480px;
+  color: var(--muted);
+}
+.portal-entry-physician {
+  font-weight: 600;
+  font-size: 13px;
+}
+.portal-feature-list {
+  display: grid;
+  gap: 20px;
+  margin-top: 32px;
+}
+.portal-feature-list > div {
+  display: flex;
+  align-items: start;
+  gap: 13px;
+}
+.portal-feature-list > div > span {
+  display: grid;
+  place-items: center;
+  background: var(--teal-soft);
+  color: var(--teal);
+  width: 41px;
+  height: 41px;
+  border-radius: 13px;
+  flex-shrink: 0;
+}
+.portal-feature-list h2 {
+  margin: 0 0 3px;
+  font-size: 14px;
+}
+.portal-feature-list p {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 0;
+  line-height: 1.8;
+}
+.portal-entry .portal-login-card {
+  position: relative;
+  border-radius: 20px;
+  border-top: 4px solid var(--teal);
+  margin: 0;
+  padding: 32px;
+  box-shadow: 0 12px 35px #17334e0d;
+}
+.portal-login-card .card-title h2 {
+  font-size: 23px;
+  margin: 45px 0 0;
+}
+.portal-login-icon {
+  position: absolute;
+  top: 29px;
+  inset-inline-start: 32px;
+  color: var(--teal);
+}
+.portal-login-intro {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 6px 0 23px;
+}
+.portal-login-card input {
+  min-height: 46px;
+}
+.portal-entry .portal-login-card fieldset {
+  gap: 19px;
+}
+.portal-entry .portal-login-card .primary {
+  margin-top: 7px;
+  min-height: 46px;
+}
+.portal-register-prompt {
+  margin-top: 23px;
+  padding-top: 19px;
+  border-top: 1px solid var(--border);
+}
+.portal-register-prompt p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0;
+}
+.portal-entry .portal-register-prompt button {
+  margin: 3px 0 0;
+  min-height: 44px;
+  font-weight: 600;
+}
+.portal-account-help {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.85;
+  margin: 18px 0 0;
+}
+.portal-entry-support {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.9fr);
+  gap: 42px;
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+.portal-entry-support section {
+  min-width: 0;
+}
+.portal-entry-support h2 {
+  font-size: 14px;
+  margin: 0 0 12px;
+}
+.portal-entry-support .clinic-contact-details {
+  font-size: 12px;
+}
+.portal-entry-support .clinic-address {
+  margin: 0 0 11px;
+}
+.portal-entry-support .clinic-phones {
+  margin: 0;
+}
+.portal-entry-help p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.85;
+  margin: 0 0 13px;
+}
+.portal-entry-help a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  min-height: 44px;
+  color: var(--teal);
+  text-decoration: none;
+  font-weight: 600;
+}
+.portal-entry-help a:hover {
+  text-decoration: underline;
+}
+.portal-entry button:focus-visible,
+.portal-entry a:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+}
+@media (max-width: 850px) {
+  .portal-entry .portal-entry-grid {
+    gap: 25px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .portal-entry-support {
+    gap: 25px;
+    grid-template-columns: 1fr 1fr;
+  }
+  .portal-entry .portal-login-card {
+    padding: 26px;
+  }
+  .portal-login-icon {
+    inset-inline-start: 26px;
+  }
+}
+@media (max-width: 600px) {
+  .portal-entry {
+    margin-top: 0;
+  }
+  .portal-entry .portal-entry-grid {
+    grid-template-columns: 1fr;
+    gap: 23px;
+  }
+  .portal-entry-story {
+    padding: 7px 0 0;
+  }
+  .portal-clinic-identity {
+    margin-bottom: 20px;
+    gap: 11px;
+  }
+  .portal-clinic-mark {
+    width: 52px;
+    height: 52px;
+    border-radius: 15px;
+  }
+  .portal-entry .portal-entry-story h1 {
+    font-size: 27px;
+    margin-top: 8px;
+  }
+  .portal-entry .portal-entry-description {
+    font-size: 13px;
+  }
+  .portal-feature-list {
+    display: none;
+  }
+  .portal-entry .portal-login-card {
+    padding: 26px;
+  }
+  .portal-entry-support {
+    grid-template-columns: 1fr;
+    gap: 25px;
+    margin-top: 28px;
+  }
+  .portal-entry-help {
+    padding-top: 22px;
+    border-top: 1px solid var(--border);
+  }
+}

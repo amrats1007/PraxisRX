@@ -1,0 +1,411 @@
+import { test, expect, type Page } from "@playwright/test";
+
+// Synthetic API responses exercise the real portal shell and components.
+test.use({ serviceWorkers: "block" });
+
+const child = {
+  id: "synthetic-child",
+  name: "Synthetic Child",
+  dob: "2023-05-02",
+  gender: "female",
+  phone: "+201000000001",
+  address: "Synthetic address",
+  relationship: "parent",
+  version: 1,
+};
+const request = {
+  id: "synthetic-request",
+  name: "Pending Child",
+  dob: "2024-02-02",
+  gender: "male",
+  relationship: "parent",
+  status: "pending",
+};
+
+async function portal(
+  page: Page,
+  options: {
+    lang?: "ar" | "en";
+    path?: string;
+    authenticated?: boolean;
+    empty?: boolean;
+    childrenError?: boolean;
+    more?: boolean;
+    twoChildren?: boolean;
+    mustChangePassword?: boolean;
+    policiesAcknowledged?: boolean;
+  } = {},
+) {
+  // At this UTC time the clinic's Cairo calendar is already October 12.
+  await page.clock.install({ time: new Date("2026-10-11T22:00:00Z") });
+  await page.addInitScript((lang) => {
+    localStorage.setItem("praxisrx-language", lang);
+    localStorage.setItem("praxisrx-theme", "light");
+  }, options.lang || "en");
+  const appointments = [
+    {
+      id: "today-appointment",
+      patientId: child.id,
+      patientName: child.name,
+      startAt: "2026-10-12T10:00:00Z",
+      endAt: "2026-10-12T10:20:00Z",
+      visitType: "consultation",
+      priority: "normal",
+      status: "scheduled",
+      priceMinor: 20000,
+      version: 1,
+    },
+  ];
+  await page.route("**/api/v1/**", async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname.replace("/api/v1", "");
+    let data: unknown;
+    if (path === "/setup") data = { required: false, development: true };
+    else if (path === "/public/clinic") {
+      data = {
+        clinic: {
+          nameAr: "عيادة اصطناعية للأطفال",
+          nameEn: "Synthetic children's clinic",
+          specialtyAr: "طب الأطفال",
+          specialtyEn: "Pediatrics",
+          phone: "+201000000001",
+          address: "Synthetic street",
+        },
+        schedule: {},
+        policies: [],
+        visitTypes: [
+          {
+            id: "consultation",
+            nameAr: "كشف",
+            nameEn: "Consultation",
+            enabled: true,
+            priceMinor: 20000,
+          },
+        ],
+      };
+    } else if (path.endsWith("/auth/me")) {
+      if (options.authenticated === false) {
+        await route.fulfill({
+          status: 401,
+          json: { error: { code: "unauthorized", message: "Sign in" } },
+        });
+        return;
+      }
+      data = {
+        actor: {
+          id: "synthetic-guardian",
+          portal: "guardian",
+          name: "Synthetic Guardian",
+          permissions: [],
+          mustChangePassword: options.mustChangePassword || false,
+        },
+        csrf: "synthetic-csrf",
+        policiesAcknowledged: options.policiesAcknowledged ?? true,
+      };
+    } else if (path === "/guardian/children") {
+      if (options.childrenError) {
+        await route.fulfill({
+          status: 503,
+          json: {
+            error: { code: "unavailable", message: "Children unavailable" },
+          },
+        });
+        return;
+      }
+      const continuation = Number(url.searchParams.get("offset") || 0) > 0;
+      data = {
+        patients: options.empty
+          ? []
+          : continuation
+            ? [{ ...child, id: "second-child", name: "Second Child" }]
+            : options.twoChildren
+              ? [child, { ...child, id: "second-child", name: "Second Child" }]
+              : [child],
+        requests: options.empty || continuation ? [] : [request],
+        patientsHasMore: !!options.more && !continuation,
+        requestsHasMore: false,
+      };
+      await route.fulfill({
+        json: { data },
+        headers: {
+          "X-Has-More": String(!!options.more && !continuation),
+          "X-Page-Limit": "25",
+          "X-Page-Offset": continuation ? "25" : "0",
+        },
+      });
+      return;
+    } else if (path === "/guardian/appointments") {
+      data =
+        options.empty || url.searchParams.get("day") !== "2026-10-12"
+          ? []
+          : appointments;
+    } else if (path === "/guardian/financial-summary") {
+      data = {
+        chargesMinor: 20000,
+        receiptsMinor: 10000,
+        refundsMinor: 0,
+        accountBalanceMinor: 10000,
+        chargeOutstandingMinor: 10000,
+        unallocatedCreditMinor: 0,
+        asOf: "2026-10-12T08:00:00Z",
+      };
+    } else if (path === "/guardian/policies") data = { policies: [] };
+    else if (path === "/guardian/clinical-profiles") data = {};
+    else if (path === "/guardian/growth") data = {};
+    else if (path === "/guardian/payment-channels") data = [];
+    else if (path === "/guardian/profile")
+      data = { name: "Synthetic Guardian" };
+    else if (path.startsWith("/guardian/")) data = [];
+    else {
+      await route.fulfill({
+        status: 404,
+        json: {
+          error: { code: "not_found", message: "Unexpected fixture route" },
+        },
+      });
+      return;
+    }
+    await route.fulfill({ json: { data } });
+  });
+  await page.goto(options.path || "/guardian");
+}
+
+test("guardian home shows verified children, pending verification and actual Cairo-day appointments", async ({
+  page,
+}, testInfo) => {
+  await portal(page);
+  const home = page.locator(".guardian-home");
+  await expect(
+    home.getByText("Synthetic Guardian", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    home
+      .locator(".guardian-child-card")
+      .getByRole("heading", { name: "Synthetic Child", exact: true }),
+  ).toBeVisible();
+  await expect(home.getByText("Pending Child", { exact: true })).toBeVisible();
+  await expect(
+    home.getByRole("heading", { name: "Today’s appointments", exact: true }),
+  ).toBeVisible();
+  await expect(home.getByText("Consultation", { exact: true })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await page.screenshot({
+    path: `../.local/portal-workspaces/guardian-home-en-${testInfo.project.name}.png`,
+    fullPage: true,
+  });
+  await home
+    .getByRole("button", {
+      name: "Medical records for Synthetic Child",
+      exact: true,
+    })
+    .click();
+  await expect(page).toHaveURL(/\/guardian\/records$/);
+  await expect(page.getByLabel("Patient", { exact: true })).toHaveValue(
+    "synthetic-child",
+  );
+});
+
+test("Back and Forward restore the child selected for each guardian records entry", async ({
+  page,
+}) => {
+  await portal(page, { twoChildren: true });
+  const home = page.locator(".guardian-home");
+  const patient = page.getByLabel("Patient", { exact: true });
+  await home
+    .getByRole("button", {
+      name: "Medical records for Synthetic Child",
+      exact: true,
+    })
+    .click();
+  await expect(patient).toHaveValue("synthetic-child");
+  await page
+    .locator(".sidebar nav")
+    .getByRole("button", { name: "Home", exact: true })
+    .click();
+  await home
+    .getByRole("button", {
+      name: "Medical records for Second Child",
+      exact: true,
+    })
+    .click();
+  await expect(patient).toHaveValue("second-child");
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/guardian\/home$/);
+  await expect(home).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/guardian\/records$/);
+  await expect(patient).toHaveValue("synthetic-child");
+
+  await page.goForward();
+  await expect(page).toHaveURL(/\/guardian\/home$/);
+  await page.goForward();
+  await expect(page).toHaveURL(/\/guardian\/records$/);
+  await expect(patient).toHaveValue("second-child");
+});
+
+test("child payments action carries the selected child into accounts", async ({
+  page,
+}) => {
+  await portal(page);
+  await page
+    .locator(".guardian-home")
+    .getByRole("button", { name: "Payments for Synthetic Child", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/guardian\/finance$/);
+  await expect(page.getByLabel("Patient", { exact: true })).toHaveValue(
+    "synthetic-child",
+  );
+  await expect(
+    page.getByText("100.00", { exact: false }).first(),
+  ).toBeVisible();
+});
+
+test("new guardian sees an actionable child verification state", async ({
+  page,
+}) => {
+  await portal(page, { empty: true });
+  const home = page.locator(".guardian-home");
+  await expect(
+    home.getByText("No children linked yet", { exact: true }),
+  ).toBeVisible();
+  await home
+    .getByRole("button", { name: "Request child registration", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/guardian\/children$/);
+  await expect(
+    page.getByRole("heading", {
+      name: "Request child registration",
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
+test("guardian home offers continued child results without claiming a complete count", async ({
+  page,
+}) => {
+  await portal(page, { more: true });
+  const home = page.locator(".guardian-home");
+  await home
+    .getByRole("button", { name: "Load more children", exact: true })
+    .click();
+  await expect(
+    home.getByRole("heading", { name: "Second Child", exact: true }),
+  ).toBeVisible();
+  await expect(
+    home
+      .locator(".guardian-child-card")
+      .getByRole("heading", { name: "Synthetic Child", exact: true }),
+  ).toBeVisible();
+});
+
+test("child loading errors remain visible and retain independent appointment results", async ({
+  page,
+}) => {
+  await portal(page, { childrenError: true });
+  const home = page.locator(".guardian-home");
+  await expect(home.getByRole("alert")).toContainText("Children unavailable");
+  await expect(home.getByText("Consultation", { exact: true })).toBeVisible();
+  await expect(
+    home.getByRole("button", { name: "Retry", exact: true }),
+  ).toBeVisible();
+});
+
+test("Arabic guardian home keeps child actions accessible within a narrow viewport", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await portal(page, { lang: "ar" });
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  const home = page.locator(".guardian-home");
+  await expect(
+    home.getByRole("button", {
+      name: "السجل الطبي للطفل Synthetic Child",
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await page.screenshot({
+    path: `../.local/portal-workspaces/guardian-home-ar-mobile-${testInfo.project.name}.png`,
+    fullPage: true,
+  });
+  if (testInfo.project.name === "chromium")
+    await page.screenshot({
+      path: "test-results/guardian-preview/home-ar-mobile.png",
+      fullPage: true,
+    });
+});
+
+for (const area of ["guardian", "staff"] as const) {
+  test(`${area} login presents the portal-specific entry while retaining accessible credentials`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await portal(page, { lang: "ar", path: "/" + area, authenticated: false });
+    await expect(page.locator(".portal-entry")).toBeVisible();
+    await expect(
+      page.getByLabel("اسم المستخدم", { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByLabel("كلمة المرور", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "تسجيل الدخول", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "إنشاء حساب ولي أمر", exact: true }),
+    ).toHaveCount(area === "guardian" ? 1 : 0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(390);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await page.screenshot({
+      path: `../.local/portal-workspaces/${area}-entry-ar-mobile-${testInfo.project.name}.png`,
+      fullPage: true,
+    });
+    if (testInfo.project.name === "chromium")
+      await page.screenshot({
+        path: `test-results/guardian-preview/${area}-entry-ar-mobile.png`,
+        fullPage: true,
+      });
+  });
+}
+
+test("guardian home stays behind the temporary-password gate", async ({
+  page,
+}) => {
+  await portal(page, { mustChangePassword: true });
+  await expect(page.getByLabel("New password", { exact: true })).toBeVisible();
+  await expect(page.locator(".guardian-home")).toHaveCount(0);
+});
+
+test("registration Back returns to guardian sign-in and allows starting again", async ({
+  page,
+}) => {
+  await portal(page, { authenticated: false });
+  await page
+    .getByRole("button", { name: "Create guardian account", exact: true })
+    .click();
+  const registration = page.locator(".register-page");
+  await expect(registration.getByLabel("Name", { exact: true })).toBeVisible();
+  await registration.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.locator(".portal-entry-guardian")).toBeVisible();
+  await expect(page.getByLabel("Username", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Create guardian account", exact: true })
+    .click();
+  await expect(registration.getByLabel("Name", { exact: true })).toBeVisible();
+});
+
+test("guardian home stays behind the current-policy gate", async ({ page }) => {
+  await portal(page, { policiesAcknowledged: false });
+  await expect(
+    page.getByRole("heading", {
+      name: "Review current clinic policies",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.locator(".guardian-home")).toHaveCount(0);
+});

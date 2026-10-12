@@ -1,0 +1,394 @@
+.guardian-home {
+  display: grid;
+  gap: 24px;
+}
+.guardian-welcome {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  padding: 32px 36px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: linear-gradient(120deg, var(--surface), var(--teal-soft));
+}
+.guardian-welcome > div:first-child {
+  position: relative;
+  z-index: 1;
+  max-width: 700px;
+}
+.guardian-kicker {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--teal);
+  font-size: 12px;
+  font-weight: 600;
+}
+.guardian-welcome h2 {
+  margin: 12px 0 8px;
+  font-size: clamp(21px, 2.3vw, 29px);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.guardian-welcome p {
+  margin: 0 0 22px;
+  max-width: 600px;
+  color: var(--muted);
+}
+.guardian-welcome button {
+  min-height: 44px;
+}
+.guardian-welcome-art {
+  position: relative;
+  width: 156px;
+  height: 148px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: var(--teal);
+}
+.guardian-welcome-art > div {
+  height: 114px;
+  width: 114px;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 30px;
+  transform: rotate(-8deg);
+  box-shadow: var(--shadow);
+}
+.guardian-welcome-art > span {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+}
+.guardian-welcome-check {
+  top: 0;
+  inset-inline-start: 0;
+}
+.guardian-welcome-calendar {
+  bottom: 0;
+  inset-inline-end: 0;
+}
+.guardian-home-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.guardian-home .card {
+  min-width: 0;
+  margin: 0;
+}
+.guardian-home .card-title {
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.guardian-home .card-title h2 {
+  font-size: 17px;
+}
+.guardian-home .guardian-text-action {
+  color: var(--teal);
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  font-weight: 600;
+  font-size: 12px;
+  text-align: start;
+}
+.guardian-text-action:hover {
+  text-decoration: underline;
+}
+.guardian-panel-icon {
+  color: var(--teal);
+}
+.guardian-child-grid {
+  display: grid;
+  gap: 14px;
+}
+.guardian-child-card {
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--bg);
+}
+.guardian-child-identity {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+}
+.guardian-child-identity > div {
+  min-width: 0;
+}
+.guardian-child-avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  height: 47px;
+  width: 47px;
+  border-radius: 15px;
+  background: var(--teal-soft);
+  color: var(--teal);
+  font-size: 21px;
+  font-weight: 700;
+}
+.guardian-child-card h3 {
+  margin: 0;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.guardian-linked-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--teal);
+  font-size: 11px;
+}
+.guardian-child-dob {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 12px;
+  margin: 15px 0;
+}
+.guardian-child-dob span {
+  color: var(--text);
+}
+.guardian-child-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.guardian-child-actions button {
+  font-size: 11px;
+  min-height: 42px;
+  padding: 7px 10px;
+  flex: 1;
+  white-space: nowrap;
+}
+.guardian-pending {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+.guardian-pending h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  margin: 0 0 12px;
+}
+.guardian-pending > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  font-size: 13px;
+}
+.guardian-pending > div > span:first-child {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.guardian-pending > p {
+  color: var(--muted);
+  font-size: 11px;
+  margin: 10px 0 0;
+}
+.guardian-start {
+  padding: 16px 0;
+}
+.guardian-start-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.guardian-start h3 {
+  margin: 15px 0 8px;
+  font-size: 16px;
+}
+.guardian-start p {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.guardian-start button {
+  min-height: 44px;
+}
+.guardian-today-list {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 17px;
+}
+.guardian-today-list article {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.guardian-appointment-time {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--teal);
+}
+.guardian-today-list h3 {
+  margin: 10px 0 4px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.guardian-today-list p {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 0 0 10px;
+}
+.guardian-today-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: 25px 8px;
+}
+.guardian-today-empty > svg {
+  color: var(--teal);
+}
+.guardian-today-empty h3 {
+  font-size: 14px;
+  margin: 16px 0 6px;
+}
+.guardian-today-empty p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.guardian-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.guardian-home .guardian-shortcut {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  text-align: start;
+  padding: 22px;
+  min-height: 126px;
+  border-radius: 15px;
+  white-space: normal;
+}
+.guardian-shortcut-icon {
+  flex-shrink: 0;
+  color: var(--teal);
+}
+.guardian-shortcut > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.guardian-shortcut strong,
+.guardian-shortcut small {
+  display: block;
+}
+.guardian-shortcut strong {
+  font-size: 14px;
+  margin-bottom: 7px;
+}
+.guardian-shortcut small {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 400;
+  line-height: 1.7;
+}
+.guardian-shortcut > svg {
+  flex-shrink: 0;
+  margin-top: 4px;
+  color: var(--muted);
+}
+.guardian-help {
+  display: flex;
+  gap: 28px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 22px 25px;
+  border-top: 1px solid var(--border);
+}
+.guardian-help h2 {
+  font-size: 15px;
+  margin: 0 0 5px;
+}
+.guardian-help p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0;
+  max-width: 550px;
+}
+.guardian-help .clinic-contact-details {
+  font-size: 12px;
+}
+.guardian-help .clinic-address {
+  margin: 0 0 7px;
+}
+.guardian-help .clinic-phones {
+  margin: 0;
+}
+.guardian-home button:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+}
+@media (max-width: 1100px) {
+  .guardian-home-columns {
+    grid-template-columns: 1fr;
+  }
+  .guardian-shortcuts {
+    grid-template-columns: 1fr;
+  }
+  .guardian-home .guardian-shortcut {
+    min-height: 0;
+  }
+}
+@media (max-width: 600px) {
+  .guardian-home {
+    gap: 18px;
+  }
+  .guardian-welcome {
+    padding: 24px;
+    gap: 10px;
+  }
+  .guardian-welcome-art {
+    display: none;
+  }
+  .guardian-welcome p {
+    font-size: 13px;
+  }
+  .guardian-home-columns {
+    gap: 18px;
+  }
+  .guardian-child-card {
+    padding: 16px;
+  }
+  .guardian-child-actions button {
+    flex: 1 1 calc(50% - 8px);
+  }
+  .guardian-help {
+    padding: 18px 2px;
+    gap: 18px;
+  }
+  .guardian-shortcuts {
+    gap: 12px;
+  }
+  .guardian-home .guardian-shortcut {
+    padding: 18px;
+  }
+}

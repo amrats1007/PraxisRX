@@ -31,6 +31,9 @@ type Context = {
   epochs: Record<string, number>;
   accessRevision: number;
   clinicalContext: Row | null;
+  workflowContext?: Row | null;
+  navigate?: (page: string, context?: Row) => void;
+  updateWorkflowContext?: (context: Row | null) => void;
   drafts: MutableRefObject<Record<string, ClinicalDraft>>;
   notify: (message: string, error?: boolean) => void;
   changed: () => void;

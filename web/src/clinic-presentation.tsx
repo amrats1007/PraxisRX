@@ -71,7 +71,10 @@ export function ClinicPhones({ clinic, lang }: ClinicProps) {
                 ? `${phone.label} (${kinds[phone.kind] || kinds.other})`
                 : kinds[phone.kind] || kinds.other}
             </span>
-            {" · "}
+            <span className="clinic-phone-divider" aria-hidden="true">
+              {" "}
+              ·{" "}
+            </span>
             <bdi dir="ltr">{phone.number}</bdi>
           </>
         );

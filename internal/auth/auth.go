@@ -162,7 +162,7 @@ func (s *Service) authenticate(r *http.Request, portal string) (core.Actor, stri
 	var a core.Actor
 	var perms, csrf, expires string
 	var active, restricted int
-	err = s.e.DB.QueryRowContext(r.Context(), "SELECT u.id,u.name,u.portal,u.permissions,u.active,u.must_change,s.csrf,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?", digest(c.Value)).Scan(&a.ID, &a.Name, &a.Portal, &perms, &active, &restricted, &csrf, &expires)
+	err = s.e.DB.QueryRowContext(r.Context(), "SELECT u.id,u.name,u.portal,u.permissions,u.active,u.must_change,s.csrf,s.expires_at,COALESCE(w.workspace_role,'') FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN staff_workspace_roles w ON w.user_id=u.id WHERE s.token_hash=?", digest(c.Value)).Scan(&a.ID, &a.Name, &a.Portal, &perms, &active, &restricted, &csrf, &expires, &a.WorkspaceRole)
 	if err != nil || active != 1 || a.Portal != portal {
 		return a, "", core.E("unauthorized", 401)
 	}
@@ -388,7 +388,7 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request, portal string) {
 	var hash, perms string
 	var active, temp int
 	var expires sql.NullString
-	err := s.e.DB.QueryRowContext(r.Context(), "SELECT id,name,portal,password_hash,permissions,active,must_change,temp_expires FROM users WHERE portal=? AND username=?", portal, strings.ToLower(strings.TrimSpace(b.Username))).Scan(&a.ID, &a.Name, &a.Portal, &hash, &perms, &active, &temp, &expires)
+	err := s.e.DB.QueryRowContext(r.Context(), "SELECT u.id,u.name,u.portal,u.password_hash,u.permissions,u.active,u.must_change,u.temp_expires,COALESCE(w.workspace_role,'') FROM users u LEFT JOIN staff_workspace_roles w ON w.user_id=u.id WHERE u.portal=? AND u.username=?", portal, strings.ToLower(strings.TrimSpace(b.Username))).Scan(&a.ID, &a.Name, &a.Portal, &hash, &perms, &active, &temp, &expires, &a.WorkspaceRole)
 	if err != nil || active != 1 || !VerifyPassword(hash, b.Password) {
 		core.Fail(w, r, core.E("invalid_credentials", 401))
 		return
@@ -736,7 +736,7 @@ func (s *Service) saveSetting(w http.ResponseWriter, r *http.Request) {
 	core.Handle(w, r, result, err)
 }
 func (s *Service) users(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.e.DB.Query("SELECT id,portal,username,name,phone,permissions,active,must_change FROM users ORDER BY name")
+	rows, err := s.e.DB.Query("SELECT u.id,u.portal,u.username,u.name,u.phone,u.permissions,u.active,u.must_change,COALESCE(w.workspace_role,'') FROM users u LEFT JOIN staff_workspace_roles w ON w.user_id=u.id ORDER BY u.name")
 	if err != nil {
 		core.Fail(w, r, err)
 		return
@@ -744,12 +744,12 @@ func (s *Service) users(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	result := []any{}
 	for rows.Next() {
-		var id, portal, username, name, phone, raw string
+		var id, portal, username, name, phone, raw, workspaceRole string
 		var active, must int
-		rows.Scan(&id, &portal, &username, &name, &phone, &raw, &active, &must)
+		rows.Scan(&id, &portal, &username, &name, &phone, &raw, &active, &must, &workspaceRole)
 		var p []string
 		json.Unmarshal([]byte(raw), &p)
-		result = append(result, map[string]any{"id": id, "portal": portal, "username": username, "name": name, "phone": phone, "permissions": p, "active": active == 1, "mustChangePassword": must == 1})
+		result = append(result, map[string]any{"id": id, "portal": portal, "username": username, "name": name, "phone": phone, "permissions": p, "active": active == 1, "mustChangePassword": must == 1, "workspaceRole": workspaceRole})
 	}
 	core.Reply(w, 200, result)
 }

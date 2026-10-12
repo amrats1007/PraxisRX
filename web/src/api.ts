@@ -4,6 +4,7 @@ export type Actor = {
   name: string;
   portal: "staff" | "guardian";
   permissions: string[];
+  workspaceRole?: "doctor" | "assistant" | "admin";
   mustChangePassword: boolean;
 };
 let csrf = "";
@@ -20,7 +21,11 @@ export class ApiError extends Error {
     message: string,
     public requestId?: string,
   ) {
-    super(requestId ? message + " · " + requestId : message);
+    super(
+      requestId && code !== "password_strength"
+        ? message + " · " + requestId
+        : message,
+    );
   }
 }
 export async function api<T = any>(

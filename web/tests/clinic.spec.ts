@@ -186,10 +186,20 @@ test("guardian registration wizard and mobile keyboard access", async ({
   await page.getByLabel("كلمة المرور", { exact: true }).fill(password);
   await page.getByLabel("تأكيد كلمة المرور", { exact: true }).fill(password);
   await page.getByRole("button", { name: "متابعة", exact: true }).click();
+  await expect(
+    page.locator(".register-page").getByRole("checkbox"),
+  ).toHaveCount(3);
   for (const checkbox of await page.getByRole("checkbox").all())
     await checkbox.check();
   await page
     .getByRole("button", { name: "إنشاء حساب ولي أمر", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "الرئيسية", level: 1 }),
+  ).toBeVisible();
+  await page
+    .locator(".sidebar")
+    .getByRole("button", { name: "الأطفال", exact: true })
     .click();
   await expect(
     page.getByRole("heading", { name: "الأطفال", level: 1 }),
@@ -210,7 +220,7 @@ test("guardian registration wizard and mobile keyboard access", async ({
     page.locator("tbody").getByText("طفل المسار " + nonce, { exact: true }),
   ).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await page.getByRole("button", { name: "القائمة", exact: true }).click();
   await page
     .locator(".sidebar")
     .getByRole("button", { name: "حسابي", exact: true })
@@ -300,7 +310,7 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
     .getByRole("button", { name: "تسجيل الدخول", exact: true })
     .click();
   await expect(
-    secretary.getByRole("heading", { name: "نظرة عامة", level: 1 }),
+    secretary.getByRole("heading", { name: "يوم العمل", level: 1 }),
   ).toBeVisible();
   await secretary
     .locator(".sidebar")
@@ -660,7 +670,45 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
   await task
     .getByLabel("توثيق التنفيذ", { exact: true })
     .fill("Synthetic follow-up completed separately after room exit");
-  await task.getByRole("button", { name: "حفظ", exact: true }).click();
+  const [completionResponse] = await Promise.all([
+    secretary.waitForResponse(
+      (response) =>
+        response.url().includes("/staff/tasks/") &&
+        response.url().endsWith("/complete") &&
+        response.request().method() === "POST" &&
+        response.ok(),
+    ),
+    task.getByRole("button", { name: "حفظ", exact: true }).click(),
+  ]);
+  const completedTask = (await completionResponse.json()).data;
+  expect(completedTask).toMatchObject({
+    patientId: patient.id,
+    visitId: visit.id,
+    status: "completed",
+    version: 2,
+    result: {
+      text: "Synthetic follow-up completed separately after room exit",
+    },
+  });
+  expect(completedTask.completedAt).toBeTruthy();
+  expect(completedTask.completedBy).toBeTruthy();
+  await expect(task).toHaveCount(0);
+  const completedTasksResponse = await secretary.request.get(
+    "/api/v1/staff/tasks?patientId=" +
+      patient.id +
+      "&visitId=" +
+      visit.id +
+      "&status=completed",
+  );
+  expect(completedTasksResponse.ok()).toBeTruthy();
+  expect(
+    (await completedTasksResponse.json()).data.find(
+      (item: any) => item.id === completedTask.id,
+    ),
+  ).toMatchObject({ status: "completed", version: 2 });
+  await secretary
+    .getByRole("button", { name: "سجل جميع المهام", exact: true })
+    .click();
   await expect(task.getByText("مكتمل", { exact: true })).toBeVisible();
   await secretary
     .locator(".sidebar")
@@ -738,7 +786,7 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
     ),
     refundForm.getByRole("button", { name: "حفظ", exact: true }).click(),
   ]);
-  await page.goto("/staff/finance");
+  await page.goto("/staff/admin/finance");
   await page.getByLabel("المريض", { exact: true }).selectOption(patient.id);
   await page
     .locator(".tabs")
@@ -814,7 +862,7 @@ test("staff register actual patient and offline form does not submit", async ({
   await page.getByLabel("كلمة المرور", { exact: true }).fill(password);
   await page.getByRole("button", { name: "تسجيل الدخول", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "نظرة عامة", exact: true }),
+    page.getByRole("heading", { name: "يوم العمل", exact: true }),
   ).toBeVisible();
   await page
     .locator(".sidebar")
@@ -1672,6 +1720,13 @@ test("temporary guardian password and current-policy acknowledgements gate the r
     await checkbox.check();
   await gate
     .getByRole("button", { name: "الموافقة والمتابعة", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "الرئيسية", level: 1 }),
+  ).toBeVisible();
+  await page
+    .locator(".sidebar")
+    .getByRole("button", { name: "الأطفال", exact: true })
     .click();
   await expect(
     page.getByRole("heading", { name: "طلب إضافة طفل", exact: true }),

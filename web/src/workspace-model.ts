@@ -1,0 +1,235 @@
+import {
+  Activity,
+  CalendarDays,
+  ClipboardList,
+  FileBarChart,
+  HeartPulse,
+  House,
+  LayoutDashboard,
+  MessageCircle,
+  Package,
+  Settings,
+  ShieldCheck,
+  Stethoscope,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+import type { Actor } from "./api";
+
+export type StaffWorkspaceRole = "doctor" | "assistant" | "admin";
+export type WorkspaceSurface = "work" | "admin" | "guardian";
+export type WorkspaceLocation = {
+  surface: WorkspaceSurface;
+  page: string;
+  section?: string;
+};
+export type WorkspaceItem = {
+  id: string;
+  icon: LucideIcon;
+  permissions?: string[];
+};
+
+export function hasPermission(actor: Actor | null, permission: string) {
+  return !!actor?.permissions.some(
+    (value) => value === "*" || value === permission,
+  );
+}
+export function staffWorkspaceRole(actor: Actor | null): StaffWorkspaceRole {
+  return (
+    actor?.workspaceRole ||
+    (hasPermission(actor, "clinical.write") ||
+    hasPermission(actor, "clinical.read")
+      ? "doctor"
+      : "assistant")
+  );
+}
+const administrativePermissions = [
+  "settings.manage",
+  "users.manage",
+  "reports.read",
+  "printing.manage",
+  "growth.manage",
+  "backup.manage",
+  "refunds.approve",
+  "refunds.execute",
+  "stock.manage",
+];
+export function canUseAdministration(actor: Actor | null) {
+  return (
+    actor?.portal === "staff" &&
+    administrativePermissions.some((p) => hasPermission(actor, p))
+  );
+}
+const clinical: WorkspaceItem[] = [
+  {
+    id: "clinical",
+    icon: Stethoscope,
+    permissions: ["clinical.read", "clinical.write"],
+  },
+  { id: "patients", icon: Users, permissions: ["patients.read"] },
+  {
+    id: "appointments",
+    icon: CalendarDays,
+    permissions: ["appointments.manage"],
+  },
+  { id: "chat", icon: MessageCircle, permissions: ["chat.use"] },
+];
+const assistance: WorkspaceItem[] = [
+  {
+    id: "appointments",
+    icon: CalendarDays,
+    permissions: ["appointments.manage"],
+  },
+  { id: "patients", icon: Users, permissions: ["patients.read"] },
+  {
+    id: "queue",
+    icon: ClipboardList,
+    permissions: ["visits.manage", "visits.intake"],
+  },
+  { id: "tasks", icon: Activity, permissions: ["tasks.manage"] },
+  { id: "results", icon: HeartPulse, permissions: ["results.capture"] },
+  {
+    id: "finance",
+    icon: Wallet,
+    permissions: ["payments.record", "payments.verify", "refunds.request"],
+  },
+  { id: "chat", icon: MessageCircle, permissions: ["chat.use"] },
+];
+const administration: WorkspaceItem[] = [
+  { id: "administration", icon: ShieldCheck },
+  { id: "reports", icon: FileBarChart, permissions: ["reports.read"] },
+  {
+    id: "finance",
+    icon: Wallet,
+    permissions: ["refunds.approve", "refunds.execute"],
+  },
+  { id: "stock", icon: Package, permissions: ["stock.manage"] },
+  {
+    id: "settings",
+    icon: Settings,
+    permissions: [
+      "settings.manage",
+      "users.manage",
+      "printing.manage",
+      "growth.manage",
+      "backup.manage",
+    ],
+  },
+];
+const guardian: WorkspaceItem[] = [
+  { id: "home", icon: House },
+  { id: "children", icon: Users },
+  { id: "appointments", icon: CalendarDays },
+  { id: "records", icon: Stethoscope },
+  { id: "finance", icon: Wallet },
+  { id: "chat", icon: MessageCircle },
+  { id: "profile", icon: Settings },
+];
+function granted(actor: Actor | null, items: WorkspaceItem[]) {
+  return items.filter(
+    (item) =>
+      !item.permissions ||
+      item.permissions.some((p) => hasPermission(actor, p)),
+  );
+}
+export function workspaceNavigation(
+  actor: Actor | null,
+  surface: WorkspaceSurface,
+): WorkspaceItem[] {
+  if (actor?.portal === "guardian") return guardian;
+  if (surface === "admin")
+    return canUseAdministration(actor)
+      ? granted(actor, administration)
+      : staffWorkspaceRole(actor) === "admin"
+        ? [administration[0]]
+        : [];
+  if (staffWorkspaceRole(actor) === "admin") return [];
+  return [
+    { id: "dashboard", icon: LayoutDashboard },
+    ...granted(
+      actor,
+      staffWorkspaceRole(actor) === "doctor" ? clinical : assistance,
+    ),
+  ];
+}
+export function readWorkspaceLocation(): WorkspaceLocation {
+  const path = window.location.pathname.split("/").filter(Boolean);
+  const section =
+    new URLSearchParams(window.location.search).get("section") || undefined;
+  if (path[0] === "guardian")
+    return { surface: "guardian", page: path[1] || "home" };
+  if (path[1] === "admin")
+    return { surface: "admin", page: path[2] || "administration", section };
+  if (["settings", "reports"].includes(path[1]))
+    return { surface: "admin", page: path[1], section };
+  return { surface: "work", page: path[1] || "dashboard" };
+}
+export function resolveWorkspaceLocation(
+  actor: Actor,
+  location: WorkspaceLocation,
+): WorkspaceLocation {
+  const surface: WorkspaceSurface =
+    actor.portal === "guardian"
+      ? "guardian"
+      : staffWorkspaceRole(actor) === "admin"
+        ? "admin"
+        : location.surface === "admin" && canUseAdministration(actor)
+          ? "admin"
+          : "work";
+  const nav = workspaceNavigation(actor, surface);
+  const page = nav.some((item) => item.id === location.page)
+    ? location.page
+    : nav[0]?.id || "dashboard";
+  return {
+    surface,
+    page,
+    ...(page === "settings" && location.section
+      ? { section: location.section }
+      : {}),
+  };
+}
+export function workspacePath(location: WorkspaceLocation) {
+  const base =
+    location.surface === "guardian"
+      ? "/guardian/"
+      : location.surface === "admin"
+        ? "/staff/admin/"
+        : "/staff/";
+  const path =
+    location.page === "administration" ? "/staff/admin" : base + location.page;
+  return (
+    path +
+    (location.section ? "?section=" + encodeURIComponent(location.section) : "")
+  );
+}
+export function workspaceTitle(
+  actor: Actor | null,
+  surface: WorkspaceSurface,
+  lang: "ar" | "en",
+) {
+  if (surface === "guardian")
+    return lang === "ar" ? "مساحة العائلة" : "Family workspace";
+  if (surface === "admin")
+    return lang === "ar" ? "مساحة الإدارة" : "Administration workspace";
+  return staffWorkspaceRole(actor) === "doctor"
+    ? lang === "ar"
+      ? "مساحة الطبيب"
+      : "Doctor workspace"
+    : lang === "ar"
+      ? "مساحة الاستقبال والمساعدة"
+      : "Reception & assistant workspace";
+}
+export function workspacePageTitle(
+  page: string,
+  lang: "ar" | "en",
+  translate: (key: string) => string,
+) {
+  const titles: Record<string, [string, string]> = {
+    dashboard: ["يوم العمل", "My workday"],
+    home: ["الرئيسية", "Home"],
+    administration: ["الإدارة", "Administration"],
+    clinical: ["مساحة الكشف", "Clinical workspace"],
+  };
+  return titles[page]?.[lang === "ar" ? 0 : 1] || translate(page);
+}

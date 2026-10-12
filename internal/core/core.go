@@ -17,11 +17,12 @@ import (
 )
 
 type Actor struct {
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Portal      string   `json:"portal"`
-	Permissions []string `json:"permissions"`
-	Restricted  bool     `json:"mustChangePassword"`
+	ID            string   `json:"id"`
+	Name          string   `json:"name"`
+	Portal        string   `json:"portal"`
+	WorkspaceRole string   `json:"workspaceRole,omitempty"`
+	Permissions   []string `json:"permissions"`
+	Restricted    bool     `json:"mustChangePassword"`
 }
 
 func (a Actor) Can(p string) bool {

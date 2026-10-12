@@ -2,30 +2,21 @@ import React, { useEffect, useState, useRef } from "react";
 import { useLive, Notifications } from "./live";
 import { createRoot } from "react-dom/client";
 import {
-  Activity,
-  CalendarDays,
   Check,
   ChevronLeft,
-  ClipboardList,
   Download,
-  HeartPulse,
-  LayoutDashboard,
   LogOut,
   Menu,
-  MessageCircle,
   Moon,
-  Settings as SettingsIcon,
   ShieldCheck,
-  Stethoscope,
   Sun,
-  Users,
-  Wallet,
   Wifi,
   WifiOff,
-  Package,
-  FileBarChart,
   X,
   Globe,
+  ArrowLeftRight,
+  UserRound,
+  RefreshCw,
 } from "lucide-react";
 import "@fontsource/noto-sans-arabic/arabic-400.css";
 import "@fontsource/noto-sans-arabic/arabic-500.css";
@@ -35,19 +26,11 @@ import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-500.css";
 import "@fontsource/inter/latin-600.css";
 import "@fontsource/inter/latin-700.css";
-import {
-  api,
-  setCSRF,
-  setLanguage,
-  field,
-  portalURL,
-  type Actor,
-  type Row,
-} from "./api";
+import { api, setCSRF, setLanguage, field, type Actor, type Row } from "./api";
 import { dictionary, type Lang } from "./i18n";
-import { AppContext, Card, State, day, useResource } from "./ui";
+import { AppContext, State, useResource } from "./ui";
 import { Login, PasswordChange, Setup, PolicyAcknowledgement } from "./auth";
-import { Appointments, Dashboard, Patients, Queue } from "./operations";
+import { Appointments, Patients, Queue } from "./operations";
 import { Clinical, Tasks, Results } from "./clinical";
 import { Finance, Stock } from "./finance";
 import { Chat, GuardianChildren, Profile, Reports } from "./communication";
@@ -55,38 +38,28 @@ import { Settings } from "./settings";
 import { SystemBrand } from "./system-brand";
 import Modal from "./modal";
 import { version as systemVersion } from "../package.json";
+import { Landing } from "./landing";
+import { AdministrationHome } from "./administration-home";
+import { StaffHome } from "./staff-home";
+import { GuardianHome } from "./guardian-home";
 import {
-  ClinicContactDetails,
-  ClinicSpecialty,
-  ClinicWeeklyHours,
-} from "./clinic-presentation";
+  canUseAdministration,
+  readWorkspaceLocation,
+  resolveWorkspaceLocation,
+  staffWorkspaceRole,
+  workspaceNavigation,
+  workspacePageTitle,
+  workspacePath,
+  workspaceTitle,
+  type WorkspaceLocation,
+} from "./workspace-model";
 import "./style.css";
+import "./landing.css";
+import "./workspace-shell.css";
 type InstallEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: string }>;
 };
-const staffNav = [
-  { id: "dashboard", icon: LayoutDashboard, permission: "patients.read" },
-  { id: "patients", icon: Users, permission: "patients.read" },
-  { id: "appointments", icon: CalendarDays, permission: "appointments.manage" },
-  { id: "queue", icon: ClipboardList, permission: "visits.manage" },
-  { id: "clinical", icon: Stethoscope, permission: "clinical.read" },
-  { id: "results", icon: ClipboardList, permission: "results.capture" },
-  { id: "tasks", icon: Activity, permission: "tasks.manage" },
-  { id: "finance", icon: Wallet, permission: "payments.record" },
-  { id: "stock", icon: Package, permission: "stock.manage" },
-  { id: "chat", icon: MessageCircle, permission: "chat.use" },
-  { id: "reports", icon: FileBarChart, permission: "reports.read" },
-  { id: "settings", icon: SettingsIcon, permission: "settings.manage" },
-];
-const guardianNav = [
-  { id: "children", icon: Users },
-  { id: "appointments", icon: CalendarDays },
-  { id: "records", icon: Stethoscope },
-  { id: "finance", icon: Wallet },
-  { id: "chat", icon: MessageCircle },
-  { id: "profile", icon: SettingsIcon },
-];
 function App() {
   const [lang, setLang] = useState<Lang>(() =>
     localStorage.getItem("praxisrx-language") === "en" ? "en" : "ar",
@@ -106,6 +79,36 @@ function App() {
   const [accessRevision, setAccessRevision] = useState(0);
   const [epochs, setEpochs] = useState<Record<string, number>>({});
   const [clinicalContext, setClinicalContext] = useState<Row | null>(null);
+  const [workflowContext, setWorkflowContext] = useState<Row | null>(null);
+  const historyContexts = useRef(new Map<string, Row | null>());
+  // Browser history keeps only an opaque token; patient context stays in memory.
+  const rememberContext = (selected: Row | null) => {
+    const token =
+      typeof history.state?.praxisrxEntry === "string"
+        ? history.state.praxisrxEntry
+        : crypto.randomUUID();
+    historyContexts.current.set(token, selected);
+    if (history.state?.praxisrxEntry !== token)
+      history.replaceState({ praxisrxEntry: token }, "");
+  };
+  const updateWorkflowContext = (selected: Row | null) => {
+    setWorkflowContext(selected);
+    rememberContext(selected);
+  };
+  const pushLocation = (
+    next: WorkspaceLocation,
+    selected = workflowContext,
+  ) => {
+    rememberContext(workflowContext);
+    const token = crypto.randomUUID();
+    historyContexts.current.set(token, selected);
+    history.pushState({ praxisrxEntry: token }, "", workspacePath(next));
+  };
+  const [view, setView] = useState<WorkspaceLocation>(readWorkspaceLocation);
+  const operationalLocation = useRef<WorkspaceLocation>({
+    surface: "work",
+    page: "dashboard",
+  });
   const drafts = useRef<Record<string, import("./ui").ClinicalDraft>>({});
   useEffect(() => {
     const protectDrafts = (event: BeforeUnloadEvent) => {
@@ -144,13 +147,20 @@ function App() {
   const path = window.location.pathname.split("/").filter(Boolean);
   const portal =
     path[0] === "staff" ? "staff" : path[0] === "guardian" ? "guardian" : null;
-  const [page, setPage] = useState(
-    path[1] || (portal === "guardian" ? "children" : "dashboard"),
-  );
+  const location = actor ? resolveWorkspaceLocation(actor, view) : view;
+  const page = location.page;
+  const administrative = location.surface === "admin";
   const t = (key: string) => (dictionary[lang] as Row)[key] || key;
   const notify = (message: string, isError = false) =>
     setToast({ message, error: isError });
   const acceptAuth = (result: any) => {
+    if (actor && actor.id !== result.actor.id) {
+      drafts.current = {};
+      setClinicalContext(null);
+      setWorkflowContext(null);
+      historyContexts.current.clear();
+      operationalLocation.current = { surface: "work", page: "dashboard" };
+    }
     setCSRF(result.csrf);
     setActor(result.actor);
     setPoliciesAcknowledged(result.policiesAcknowledged ?? true);
@@ -160,6 +170,14 @@ function App() {
     setActor(null);
     setCSRF("");
     setClinicalContext(null);
+    setWorkflowContext(null);
+    historyContexts.current.clear();
+    history.replaceState(null, "");
+    operationalLocation.current = { surface: "work", page: "dashboard" };
+    setView({
+      surface: actor?.portal === "guardian" ? "guardian" : "work",
+      page: actor?.portal === "guardian" ? "home" : "dashboard",
+    });
     drafts.current = {};
   };
   const live = useLive(
@@ -173,9 +191,14 @@ function App() {
       }),
     (context) => {
       setClinicalContext(context);
-      if (context.newEntry || page === "clinical" || page === "dashboard") {
-        setPage("clinical");
-        history.replaceState(null, "", "/staff/clinical");
+      if (
+        !administrative &&
+        staffWorkspaceRole(actor) !== "admin" &&
+        (context.newEntry || (page === "clinical" && workflowContext == null))
+      ) {
+        updateWorkflowContext(context);
+        setView({ surface: "work", page: "clinical" });
+        history.replaceState(history.state, "", "/staff/clinical");
       }
     },
     signOutLocal,
@@ -184,7 +207,10 @@ function App() {
       setAccessRevision((value) => value + 1);
       drafts.current = {};
       setClinicalContext(null);
+      setWorkflowContext(null);
+      historyContexts.current.clear();
     },
+    !administrative && staffWorkspaceRole(actor) !== "admin",
   );
   useEffect(() => {
     const unauthorized = (event: Event) => {
@@ -290,41 +316,77 @@ function App() {
   }
   useEffect(() => {
     boot();
-    const pop = () =>
-      setPage(
-        window.location.pathname.split("/")[2] ||
-          (portal === "guardian" ? "children" : "dashboard"),
-      );
+    const pop = (event: PopStateEvent) => {
+      const next = readWorkspaceLocation();
+      const selected =
+        historyContexts.current.get(event.state?.praxisrxEntry) || null;
+      setWorkflowContext(selected);
+      if (next.page === "clinical" && selected) setClinicalContext(selected);
+      setView(next);
+    };
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
   }, []);
-  const nav =
-    actor?.portal === "staff"
-      ? staffNav.filter(
-          (n) =>
-            actor.permissions.includes("*") ||
-            actor.permissions.includes(n.permission) ||
-            (n.id === "finance" &&
-              [
-                "payments.verify",
-                "refunds.request",
-                "refunds.approve",
-                "refunds.execute",
-              ].some((permission) => actor.permissions.includes(permission))) ||
-            (n.id === "settings" &&
-              [
-                "users.manage",
-                "printing.manage",
-                "growth.manage",
-                "backup.manage",
-              ].some((p) => actor.permissions.includes(p))),
-        )
-      : guardianNav;
-  const active = nav.find((n) => n.id === page)?.id || nav[0]?.id || "profile";
-  const navigate = (id: string) => {
-    setPage(id);
-    history.pushState(null, "", "/" + actor?.portal + "/" + id);
+  const nav = workspaceNavigation(actor, location.surface);
+  const active = page;
+  const pageTitle = workspacePageTitle(active, lang, t);
+  const surfaceTitle = workspaceTitle(actor, location.surface, lang);
+  useEffect(() => {
+    if (!actor) return;
+    if (!historyContexts.current.has(history.state?.praxisrxEntry))
+      rememberContext(workflowContext);
+    const canonical = workspacePath(location);
+    if (window.location.pathname + window.location.search !== canonical)
+      history.replaceState(history.state, "", canonical);
+    if (
+      view.surface !== location.surface ||
+      view.page !== location.page ||
+      view.section !== location.section
+    )
+      setView(location);
+    if (location.surface === "work") operationalLocation.current = location;
+  }, [
+    actor?.id,
+    actor?.permissions.join("|"),
+    actor?.workspaceRole,
+    location.surface,
+    location.page,
+    location.section,
+  ]);
+  const navigate = (id: string, selected?: Row) => {
+    if (!actor) return;
+    const [destination, query = ""] = id.split("?");
+    const next = resolveWorkspaceLocation(actor, {
+      surface: location.surface,
+      page: destination,
+      section: new URLSearchParams(query).get("section") || undefined,
+    });
+    if (next.page !== destination) return;
+    if (selected) {
+      setWorkflowContext(selected);
+      if (destination === "clinical") setClinicalContext(selected);
+    }
+    setView(next);
+    pushLocation(next, selected || workflowContext);
     setMobile(false);
+  };
+  const switchWorkspace = () => {
+    if (
+      !actor ||
+      !canUseAdministration(actor) ||
+      staffWorkspaceRole(actor) === "admin"
+    )
+      return;
+    const next = resolveWorkspaceLocation(
+      actor,
+      administrative
+        ? operationalLocation.current
+        : { surface: "admin", page: "administration" },
+    );
+    setView(next);
+    pushLocation(next);
+    setMobile(false);
+    setPassword(false);
   };
   async function logout() {
     try {
@@ -344,6 +406,9 @@ function App() {
     epochs,
     accessRevision,
     clinicalContext,
+    workflowContext,
+    navigate,
+    updateWorkflowContext,
     drafts,
     notify,
     changed: () => setRefresh((x) => x + 1),
@@ -455,7 +520,7 @@ function App() {
           <Attribution publicPage />
         </>
       ) : (
-        <div className="app-shell">
+        <div className="app-shell" data-workspace={location.surface}>
           <div
             className={"mobile-overlay " + (mobile ? "show" : "")}
             onClick={() => setMobile(false)}
@@ -478,17 +543,31 @@ function App() {
                 {field(clinic, lang === "ar" ? "nameAr" : "nameEn") ||
                   t("systemName")}
               </strong>
-              <small>{t(actor.portal)}</small>
+              <span className="workspace-marker">{surfaceTitle}</span>
             </div>
-            <nav>
+            <span className="sidebar-nav-label">
+              {lang === "ar"
+                ? administrative
+                  ? "مهام الإدارة"
+                  : actor.portal === "guardian"
+                    ? "رعاية العائلة"
+                    : "مهام يومك"
+                : administrative
+                  ? "Management tools"
+                  : actor.portal === "guardian"
+                    ? "Family care"
+                    : "Your daily work"}
+            </span>
+            <nav aria-label={surfaceTitle}>
               {nav.map((n) => (
                 <button
                   key={n.id}
                   className={active === n.id ? "active" : ""}
+                  aria-current={active === n.id ? "page" : undefined}
                   onClick={() => navigate(n.id)}
                 >
                   <n.icon size={20} />
-                  <span>{t(n.id)}</span>
+                  <span>{workspacePageTitle(n.id, lang, t)}</span>
                   {active === n.id && <ChevronLeft size={15} />}
                 </button>
               ))}
@@ -499,9 +578,7 @@ function App() {
                 <strong>{actor.name}</strong>
                 <small>
                   {actor.portal === "staff"
-                    ? lang === "ar"
-                      ? "فريق العيادة"
-                      : "Clinic staff"
+                    ? workspaceTitle(actor, location.surface, lang)
                     : t("guardian")}
                 </small>
               </div>
@@ -514,15 +591,16 @@ function App() {
             <header className="topbar">
               <button
                 className="menu-button"
-                title="Menu"
+                title={lang === "ar" ? "القائمة" : "Menu"}
+                aria-label={lang === "ar" ? "القائمة" : "Menu"}
                 onClick={() => setMobile(true)}
               >
                 <Menu size={23} />
               </button>
               <div className="breadcrumb">
-                <span>{t(actor.portal)}</span>
+                <span>{surfaceTitle}</span>
                 <ChevronLeft size={14} />
-                <strong>{t(active)}</strong>
+                <strong>{pageTitle}</strong>
               </div>
               <div className={"connection " + (!online ? "disconnected" : "")}>
                 {online ? <Wifi size={15} /> : <WifiOff size={15} />}
@@ -540,7 +618,42 @@ function App() {
                 />
                 <span>{t(online ? "online" : "offline")}</span>
               </div>
+              {canUseAdministration(actor) &&
+                staffWorkspaceRole(actor) !== "admin" && (
+                  <button
+                    className="workspace-switch"
+                    onClick={switchWorkspace}
+                    title={
+                      lang === "ar"
+                        ? administrative
+                          ? "العودة إلى مساحة عملي"
+                          : "فتح مساحة الإدارة"
+                        : administrative
+                          ? "Return to my workspace"
+                          : "Open administration workspace"
+                    }
+                    aria-label={
+                      lang === "ar"
+                        ? administrative
+                          ? "العودة إلى مساحة عملي"
+                          : "فتح مساحة الإدارة"
+                        : administrative
+                          ? "Return to my workspace"
+                          : "Open administration workspace"
+                    }
+                  >
+                    <ArrowLeftRight size={21} aria-hidden="true" />
+                  </button>
+                )}
               {controls}
+              <button
+                className="account-button"
+                title={t("changePassword")}
+                aria-label={t("changePassword")}
+                onClick={() => setPassword(!password)}
+              >
+                <UserRound size={20} aria-hidden="true" />
+              </button>
               {!actor.mustChangePassword &&
                 (actor.portal === "staff" || policiesAcknowledged) && (
                   <Notifications />
@@ -562,14 +675,12 @@ function App() {
                       { dateStyle: "full", timeZone: "Africa/Cairo" },
                     ).format(new Date())}
                   </p>
-                  <h1>{t(active)}</h1>
+                  <h1>{pageTitle}</h1>
                 </div>
                 <div className="heading-actions">
                   <button onClick={() => setRefresh((x) => x + 1)}>
+                    <RefreshCw size={16} aria-hidden="true" />
                     {t("refresh")}
-                  </button>
-                  <button onClick={() => setPassword(!password)}>
-                    {t("changePassword")}
                   </button>
                 </div>
               </div>
@@ -593,6 +704,8 @@ function App() {
                   page={active}
                   guardian={actor.portal === "guardian"}
                   clinic={clinic}
+                  administrative={administrative}
+                  section={location.section}
                 />
               )}
             </main>
@@ -638,14 +751,22 @@ function Content({
   page,
   guardian,
   clinic,
+  administrative,
+  section,
 }: {
   page: string;
   guardian: boolean;
   clinic: Row;
+  administrative: boolean;
+  section?: string;
 }) {
   switch (page) {
     case "dashboard":
-      return <Dashboard />;
+      return <StaffHome clinic={clinic} />;
+    case "administration":
+      return <AdministrationHome />;
+    case "home":
+      return <GuardianHome clinic={clinic} />;
     case "patients":
       return <Patients />;
     case "appointments":
@@ -660,7 +781,13 @@ function Content({
     case "results":
       return <Results />;
     case "finance":
-      return <Finance guardian={guardian} clinic={clinic} />;
+      return (
+        <Finance
+          guardian={guardian}
+          clinic={clinic}
+          administrative={administrative}
+        />
+      );
     case "stock":
       return <Stock />;
     case "chat":
@@ -668,7 +795,7 @@ function Content({
     case "reports":
       return <Reports />;
     case "settings":
-      return <Settings />;
+      return <Settings initialSection={section} />;
     case "children":
       return <GuardianChildren />;
     case "profile":
@@ -790,140 +917,6 @@ function Attribution({ publicPage = false }: { publicPage?: boolean }) {
           : ". All rights to the system are reserved."}
       </p>
     </footer>
-  );
-}
-function Landing({ clinic }: { clinic: Row }) {
-  const { lang, t } = React.useContext(AppContext);
-  return (
-    <div className="landing">
-      <div className="hero">
-        <div>
-          {clinic.logo && (
-            <img
-              className="clinic-logo"
-              src={clinic.logo}
-              alt={field(clinic, lang === "ar" ? "nameAr" : "nameEn")}
-            />
-          )}
-          <span className="eyebrow">
-            <HeartPulse size={18} />
-            {field(clinic, lang === "ar" ? "specialtyAr" : "specialtyEn") ? (
-              <ClinicSpecialty clinic={clinic} lang={lang} />
-            ) : (
-              t("clinic")
-            )}
-          </span>
-          <h1>
-            {field(clinic, lang === "ar" ? "nameAr" : "nameEn") ||
-              t("systemName")}
-          </h1>
-          {field(
-            clinic,
-            lang === "ar" ? "physicianNameAr" : "physicianNameEn",
-          ) && (
-            <p>
-              {field(
-                clinic,
-                lang === "ar" ? "physicianNameAr" : "physicianNameEn",
-              )}
-            </p>
-          )}
-          <p>
-            {lang === "ar"
-              ? "كل ما يخص رعاية طفلك، في مكان واحد. تابع المواعيد والسجلات الطبية وتواصل مع فريق العيادة بأمان."
-              : "Your child’s care, in one place. Manage appointments, view medical records and securely contact the clinic team."}
-          </p>
-          <div className="hero-actions">
-            <a className="primary button" href={portalURL(clinic, "guardian")}>
-              {t("guardian")}
-              <ChevronLeft size={18} />
-            </a>
-            <a className="button" href={portalURL(clinic, "staff")}>
-              {t("staff")}
-            </a>
-          </div>
-          <ClinicContactDetails clinic={clinic} lang={lang} />
-          <ClinicWeeklyHours clinic={clinic} lang={lang} />
-        </div>
-        <div className="hero-art">
-          <div className="care-symbol">
-            <HeartPulse size={78} />
-          </div>
-          <div className="orbit orbit-one">
-            <Stethoscope />
-          </div>
-          <div className="orbit orbit-two">
-            <ShieldCheck />
-          </div>
-          <div className="orbit orbit-three">
-            <CalendarDays />
-          </div>
-          <p>
-            {lang === "ar"
-              ? "رعاية تبدأ بالاهتمام"
-              : "Care begins with attention"}
-          </p>
-        </div>
-      </div>
-      <div className="landing-features">
-        {[
-          {
-            icon: CalendarDays,
-            title: lang === "ar" ? "مواعيد واضحة" : "Clear appointments",
-            body:
-              lang === "ar"
-                ? "اختر من المواعيد المتاحة للعيادة."
-                : "Choose from the clinic’s available time slots.",
-          },
-          {
-            icon: Stethoscope,
-            title: lang === "ar" ? "سجل طبي موثق" : "Documented care",
-            body:
-              lang === "ar"
-                ? "اطّلع على السجلات الموقعة والنتائج المراجعة."
-                : "View signed records and reviewed results.",
-          },
-          {
-            icon: MessageCircle,
-            title: lang === "ar" ? "تواصل آمن" : "Secure communication",
-            body:
-              lang === "ar"
-                ? "تواصل مع الفريق من خلال حسابك المتحقق."
-                : "Contact the team through your verified account.",
-          },
-        ].map((f) => (
-          <Card key={f.title}>
-            <f.icon size={24} />
-            <h2>{f.title}</h2>
-            <p>{f.body}</p>
-          </Card>
-        ))}
-      </div>
-      <Card title={t("policies")}>
-        {(clinic.services || []).some((s: Row) => s.enabled) && (
-          <div className="clinic-services">
-            <h2>{lang === "ar" ? "خدمات العيادة" : "Clinic services"}</h2>
-            {(clinic.services || [])
-              .filter((s: Row) => s.enabled)
-              .map((s: Row, i: number) => (
-                <span className="badge" key={i}>
-                  {field(s, lang === "ar" ? "nameAr" : "nameEn")}
-                </span>
-              ))}
-          </div>
-        )}
-        {(clinic.policies || [])
-          .filter((p: Row) => p.language === lang)
-          .map((p: Row) => (
-            <details key={p.id}>
-              <summary>
-                {p.title} · {t("version")} {p.version}
-              </summary>
-              <p className="policy-text">{p.content}</p>
-            </details>
-          ))}
-      </Card>
-    </div>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);

@@ -650,7 +650,7 @@ func (s *Service) completeTask(w http.ResponseWriter, r *http.Request) {
 		}
 		if (kind == "vaccine" || kind == "vaccination" || kind == "administer_vaccine") && in.Status == "completed" {
 			a := core.ActorFrom(ctx)
-			if (!a.Can("clinical.write") && !a.Can("vaccinations.administer")) || !a.Can("stock.manage") {
+			if (!a.Can("clinical.write") && !a.Can("vaccinations.administer")) || (!a.Can("stock.manage") && !a.Can("vaccinations.administer")) {
 				return nil, core.E("forbidden", 403)
 			}
 			details, result, err := s.taskVaccineOrder(ctx, tx, id, patient, visit, body, in.Result)

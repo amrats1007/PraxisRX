@@ -1,4 +1,4 @@
-const CACHE = "praxisrx-shell-v3";
+const CACHE = "praxisrx-shell-v4";
 const SHELL = [
   "/",
   "/index.html",
@@ -30,6 +30,30 @@ self.addEventListener("fetch", (event) => {
     u.pathname.startsWith("/api/")
   )
     return;
+  // Installation metadata must reflect the running host, even if an older
+  // manifest remains cached. Use one canonical key for versioned links too.
+  if (u.pathname === "/manifest.webmanifest") {
+    event.respondWith(
+      fetch(event.request, { cache: "no-cache" })
+        .then(async (response) => {
+          if (response.ok) {
+            await caches
+              .open(CACHE)
+              .then((cache) =>
+                cache.put("/manifest.webmanifest", response.clone()),
+              )
+              .catch(() => {});
+          }
+          return response;
+        })
+        .catch(() =>
+          caches
+            .open(CACHE)
+            .then((cache) => cache.match("/manifest.webmanifest")),
+        ),
+    );
+    return;
+  }
   if (event.request.mode === "navigate")
     event.respondWith(
       fetch(event.request)

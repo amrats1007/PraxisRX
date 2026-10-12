@@ -1,0 +1,350 @@
+import {
+  ArrowLeft,
+  ArrowRight,
+  Baby,
+  CalendarDays,
+  CircleCheck,
+  Clock3,
+  FileHeart,
+  MessageCircle,
+  Plus,
+  ShieldCheck,
+  Users,
+  Wallet,
+} from "lucide-react";
+import { children, field, list, type Row } from "./api";
+import { ClinicContactDetails } from "./clinic-presentation";
+import { Badge, Card, date, day, State, useApp, useResource } from "./ui";
+import "./guardian-home.css";
+
+export function GuardianHome({ clinic }: { clinic: Row }) {
+  const { actor, lang, t, navigate } = useApp();
+  const arabic = lang === "ar";
+  const childResource = useResource<Row>("/guardian/children?limit=25");
+  const appointments = useResource<Row[]>(
+    "/guardian/appointments?day=" + day() + "&limit=25",
+  );
+  const linked = children(childResource.data);
+  const requests = list(childResource.data?.requests);
+  const today = list(appointments.data)
+    .slice()
+    .sort(
+      (a, b) =>
+        new Date(field(a, "startAt")).getTime() -
+        new Date(field(b, "startAt")).getTime(),
+    );
+  const Arrow = arabic ? ArrowLeft : ArrowRight;
+  const go = (page: string, patient?: Row) => {
+    const context = patient
+      ? { patientId: patient.id, patientName: patient.name }
+      : undefined;
+    if (navigate) navigate(page, context);
+    else window.location.assign("/guardian/" + page);
+  };
+  const birthDate = (value: string) =>
+    value
+      ? new Intl.DateTimeFormat(arabic ? "ar-EG" : "en-GB", {
+          dateStyle: "medium",
+          timeZone: "UTC",
+        }).format(new Date(value + "T00:00:00Z"))
+      : "—";
+
+  return (
+    <div className="guardian-home">
+      <section
+        className="guardian-welcome"
+        aria-labelledby="guardian-welcome-title"
+      >
+        <div>
+          <span className="guardian-kicker">
+            <ShieldCheck size={17} aria-hidden="true" />
+            {arabic ? "رعاية متصلة بعيادتك" : "Connected to your clinic"}
+          </span>
+          <h2 id="guardian-welcome-title">
+            {arabic ? "أهلًا، " : "Welcome, "}
+            {actor?.name}
+          </h2>
+          <p>
+            {arabic
+              ? "تابع مواعيد أطفالك وسجلاتهم، وتواصل مع فريق العيادة من مكان واحد."
+              : "Follow your children’s appointments and records, and reach the clinic team from one place."}
+          </p>
+          <button className="primary" onClick={() => go("appointments")}>
+            <CalendarDays size={19} aria-hidden="true" />
+            {arabic ? "حجز موعد" : "Book an appointment"}
+            <Arrow size={17} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="guardian-welcome-art" aria-hidden="true">
+          <div>
+            <Baby size={52} strokeWidth={1.5} />
+          </div>
+          <span className="guardian-welcome-check">
+            <CircleCheck size={25} />
+          </span>
+          <span className="guardian-welcome-calendar">
+            <CalendarDays size={25} />
+          </span>
+        </div>
+      </section>
+
+      <div className="guardian-home-columns">
+        <Card
+          className="guardian-children-panel"
+          title={arabic ? "أطفالك" : "Your children"}
+          aside={
+            <button
+              className="guardian-text-action"
+              onClick={() => go("children")}
+            >
+              {arabic ? "إدارة الأطفال" : "Manage children"}
+              <Arrow size={15} aria-hidden="true" />
+            </button>
+          }
+        >
+          <State
+            resource={childResource}
+            moreLabel={arabic ? "تحميل أطفال إضافيين" : "Load more children"}
+          >
+            {linked.length > 0 ? (
+              <div className="guardian-child-grid">
+                {linked.map((child) => (
+                  <article className="guardian-child-card" key={child.id}>
+                    <div className="guardian-child-identity">
+                      <span
+                        className="guardian-child-avatar"
+                        aria-hidden="true"
+                      >
+                        {child.name?.slice(0, 1) || <Baby size={23} />}
+                      </span>
+                      <div>
+                        <h3>{child.name}</h3>
+                        <span className="guardian-linked-label">
+                          <CircleCheck size={13} aria-hidden="true" />
+                          {arabic ? "مرتبط بحسابك" : "Linked to your account"}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="guardian-child-dob">
+                      {t("dob")} <span>{birthDate(child.dob)}</span>
+                    </p>
+                    <div className="guardian-child-actions">
+                      <button
+                        aria-label={
+                          arabic
+                            ? `السجل الطبي للطفل ${child.name}`
+                            : `Medical records for ${child.name}`
+                        }
+                        onClick={() => go("records", child)}
+                      >
+                        <FileHeart size={17} aria-hidden="true" />
+                        {arabic ? "السجل الطبي" : "Medical records"}
+                      </button>
+                      <button
+                        aria-label={
+                          arabic
+                            ? `الحسابات للطفل ${child.name}`
+                            : `Payments for ${child.name}`
+                        }
+                        onClick={() => go("finance", child)}
+                      >
+                        <Wallet size={17} aria-hidden="true" />
+                        {arabic ? "الحسابات" : "Payments"}
+                      </button>
+                      <button
+                        aria-label={
+                          arabic
+                            ? `حجز موعد للطفل ${child.name}`
+                            : `Book an appointment for ${child.name}`
+                        }
+                        onClick={() => go("appointments", child)}
+                      >
+                        <CalendarDays size={17} aria-hidden="true" />
+                        {arabic ? "حجز موعد" : "Book"}
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="guardian-start">
+                <span className="guardian-start-icon">
+                  <Users size={29} aria-hidden="true" />
+                </span>
+                <h3>
+                  {arabic
+                    ? "لم يُربط طفل بحسابك بعد"
+                    : "No children linked yet"}
+                </h3>
+                <p>
+                  {arabic
+                    ? "أرسل طلب إضافة الطفل. يتحقق فريق العيادة من الهوية وصلة القرابة أثناء الزيارة قبل إتاحة الحجز والسجل الطبي."
+                    : "Request to add your child. The clinic verifies identity and your relationship in person before booking and medical records become available."}
+                </p>
+                <button onClick={() => go("children")}>
+                  <Plus size={17} aria-hidden="true" />
+                  {t("requestChild")}
+                </button>
+              </div>
+            )}
+            {requests.length > 0 && (
+              <div className="guardian-pending">
+                <h3>
+                  <Clock3 size={17} aria-hidden="true" />
+                  {arabic
+                    ? "طلبات إضافة الأطفال"
+                    : "Child registration requests"}
+                </h3>
+                {requests.map((request) => (
+                  <div key={request.id}>
+                    <span>{request.name}</span>
+                    <Badge>{field(request, "status", "pending")}</Badge>
+                  </div>
+                ))}
+                <p>
+                  {arabic
+                    ? "يتابع فريق العيادة هذه الطلبات للتحقق من الهوية وصلة القرابة."
+                    : "The clinic team reviews these requests to verify identity and relationship."}
+                </p>
+              </div>
+            )}
+          </State>
+        </Card>
+
+        <Card
+          className="guardian-appointments-panel"
+          title={arabic ? "مواعيد اليوم" : "Today’s appointments"}
+          aside={
+            <CalendarDays
+              size={22}
+              className="guardian-panel-icon"
+              aria-hidden="true"
+            />
+          }
+        >
+          <State
+            resource={appointments}
+            moreLabel={
+              arabic ? "تحميل مواعيد إضافية" : "Load more appointments"
+            }
+          >
+            {today.length ? (
+              <div className="guardian-today-list">
+                {today.map((appointment) => {
+                  const type = list(clinic.visitTypes).find(
+                    (item) => item.id === field(appointment, "visitType"),
+                  );
+                  return (
+                    <article key={appointment.id}>
+                      <div className="guardian-appointment-time">
+                        <Clock3 size={18} aria-hidden="true" />
+                        <span>{date(field(appointment, "startAt"), lang)}</span>
+                      </div>
+                      <h3>
+                        {field(
+                          appointment,
+                          "patientName",
+                          linked.find(
+                            (item) =>
+                              item.id === field(appointment, "patientId"),
+                          )?.name || t("patient"),
+                        )}
+                      </h3>
+                      <p>
+                        {type
+                          ? field(type, arabic ? "nameAr" : "nameEn")
+                          : field(appointment, "visitType")}
+                      </p>
+                      <Badge>{appointment.status}</Badge>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="guardian-today-empty">
+                <CalendarDays size={32} aria-hidden="true" />
+                <h3>
+                  {arabic ? "لا توجد مواعيد اليوم" : "No appointments today"}
+                </h3>
+                <p>
+                  {arabic
+                    ? "يمكنك مراجعة حجوزاتك واختيار وقت متاح من صفحة المواعيد."
+                    : "Review your bookings and choose an available time on the appointments page."}
+                </p>
+              </div>
+            )}
+            <button
+              className="guardian-text-action"
+              onClick={() => go("appointments")}
+            >
+              {arabic
+                ? "كل المواعيد والحجوزات"
+                : "All appointments and bookings"}
+              <Arrow size={16} aria-hidden="true" />
+            </button>
+          </State>
+        </Card>
+      </div>
+
+      <section
+        className="guardian-shortcuts"
+        aria-label={arabic ? "خدمات حسابك" : "Your account services"}
+      >
+        {[
+          {
+            page: "records",
+            icon: FileHeart,
+            title: arabic ? "السجلات الطبية" : "Medical records",
+            body: arabic
+              ? "السجلات الموقعة ونتائج الفحوصات المراجعة."
+              : "Signed records and reviewed test results.",
+          },
+          {
+            page: "finance",
+            icon: Wallet,
+            title: arabic ? "حسابات الأطفال" : "Child accounts",
+            body: arabic
+              ? "الرسوم والمدفوعات المؤكدة والتحويلات."
+              : "Charges, confirmed payments and transfers.",
+          },
+          {
+            page: "chat",
+            icon: MessageCircle,
+            title: arabic ? "تواصل مع العيادة" : "Contact the clinic",
+            body: arabic
+              ? "محادثات آمنة مع فريق العيادة حول رعاية طفلك."
+              : "Secure conversations with the clinic about your child’s care.",
+          },
+        ].map((item) => (
+          <button
+            className="guardian-shortcut"
+            key={item.page}
+            onClick={() => go(item.page)}
+          >
+            <span className="guardian-shortcut-icon">
+              <item.icon size={24} aria-hidden="true" />
+            </span>
+            <span>
+              <strong>{item.title}</strong>
+              <small>{item.body}</small>
+            </span>
+            <Arrow size={18} aria-hidden="true" />
+          </button>
+        ))}
+      </section>
+      <section className="guardian-help" aria-labelledby="guardian-help-title">
+        <div>
+          <h2 id="guardian-help-title">
+            {arabic ? "فريق العيادة بجانبك" : "The clinic team is here to help"}
+          </h2>
+          <p>
+            {arabic
+              ? "للمساعدة في ربط طفل أو تحديث بيانات حسابك، تواصل مع العيادة."
+              : "Contact the clinic for help linking a child or updating your account."}
+          </p>
+        </div>
+        <ClinicContactDetails clinic={clinic} lang={lang} />
+      </section>
+    </div>
+  );
+}

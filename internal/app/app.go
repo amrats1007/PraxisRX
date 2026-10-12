@@ -618,7 +618,7 @@ func (a *App) events(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 			}
-			if core.JSON(current.Permissions) != core.JSON(user.Permissions) || current.Name != user.Name || currentPolicies != policiesReady {
+			if core.JSON(current.Permissions) != core.JSON(user.Permissions) || current.WorkspaceRole != user.WorkspaceRole || current.Name != user.Name || currentPolicies != policiesReady {
 				b, _ := json.Marshal(Event{Action: "session.changed", Resource: current.ID, CreatedAt: core.Time(a.Engine.Now())})
 				if err = conn.Write(ctx, websocket.MessageText, b); err != nil {
 					return

@@ -1,6 +1,7 @@
 {
   "name": "PraxisRX",
   "short_name": "PraxisRX",
+  "id": "/",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "/",

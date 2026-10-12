@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CredentialReissue } from "./credentials";
+import { AccountAccess } from "./account-access";
 import { MasterDataSettings } from "./clinical-master";
 import { LogoPicker, uploadClinicLogo } from "./branding";
 import {
@@ -43,7 +43,7 @@ import {
   useApp,
   useResource,
 } from "./ui";
-export function Settings() {
+export function Settings({ initialSection }: { initialSection?: string } = {}) {
   const { t, lang, actor } = useApp();
   const allowed = (permission: string) =>
     !!actor?.permissions.some((p) => p === "*" || p === permission);
@@ -72,7 +72,15 @@ export function Settings() {
       )[key] || "settings.manage",
     ),
   );
-  const [tab, setTab] = useState(choices[0] || "clinic");
+  const [tab, setTab] = useState(
+    choices.includes(initialSection || "")
+      ? initialSection!
+      : choices[0] || "clinic",
+  );
+  useEffect(() => {
+    if (initialSection && choices.includes(initialSection))
+      setTab(initialSection);
+  }, [initialSection, choices.join("|")]);
   useEffect(() => {
     if (!choices.includes(tab)) setTab(choices[0] || "clinic");
   }, [choices.join("|"), tab]);
@@ -114,7 +122,7 @@ export function Settings() {
         ))}
       </nav>
       {tab === "users" ? (
-        <Users />
+        <AccountAccess />
       ) : tab === "policies" ? (
         <Policies />
       ) : tab === "printing" ? (
@@ -738,134 +746,6 @@ function EditRow({
         ×
       </button>
     </div>
-  );
-}
-function Users() {
-  const { t, lang, notify } = useApp();
-  const r = useResource<Row[]>("/staff/users");
-  const catalog = useResource<string[]>("/staff/permissions");
-  const [selected, setSelected] = useState<Row | null>(null);
-  const [temporary, setTemporary] = useState("");
-  return (
-    <>
-      <Card title={lang === "ar" ? "الفريق" : "Team"}>
-        <State resource={r}>
-          <Rows
-            rows={r.data || []}
-            onSelect={setSelected}
-            columns={[
-              { key: "name", title: t("name") },
-              { key: "username", title: t("username") },
-              { key: "portal", title: lang === "ar" ? "البوابة" : "Portal" },
-              {
-                key: "active",
-                title: t("status"),
-                render: (r) => <Badge>{r.active ? "open" : "closed"}</Badge>,
-              },
-            ]}
-          />
-        </State>
-        {selected && (
-          <CommandForm
-            key={selected.id}
-            onSubmit={async (v, form) =>
-              api("/staff/users/" + selected.id + "/access", "POST", {
-                permissions: new FormData(form).getAll("permissions"),
-                active: v.active === "true",
-              })
-            }
-          >
-            <Field
-              name="active"
-              label={t("status")}
-              defaultValue={String(!!selected.active)}
-              options={[
-                { value: "true", label: lang === "ar" ? "نشط" : "Active" },
-                { value: "false", label: lang === "ar" ? "موقوف" : "Inactive" },
-              ]}
-            />
-            <div className="wide permission-grid">
-              {(selected.portal === "staff" ? catalog.data || [] : []).map(
-                (p) => (
-                  <label className="check" key={p}>
-                    <input
-                      type="checkbox"
-                      name="permissions"
-                      value={p}
-                      defaultChecked={list(
-                        parse(selected.permissions),
-                      ).includes(p as any)}
-                    />
-                    <bdi>{p}</bdi>
-                  </label>
-                ),
-              )}
-            </div>
-          </CommandForm>
-        )}
-      </Card>
-      <Card title={lang === "ar" ? "حساب جديد" : "New account"}>
-        {selected && <CredentialReissue key={selected.id} user={selected} />}
-        <CommandForm
-          onSubmit={async (v, form) => {
-            const data = await api("/staff/users", "POST", {
-              portal: "staff",
-              username: v.username,
-              name: v.name,
-              phone: v.phone,
-              password: v.password || undefined,
-              temporary: !v.password,
-              permissions: new FormData(form).getAll("permissions"),
-            });
-            setTemporary(data.temporaryPassword || "");
-            if (data.temporaryPassword)
-              notify(
-                lang === "ar"
-                  ? "كلمة المرور المؤقتة تُعرض مرة واحدة"
-                  : "Temporary password is shown once",
-              );
-          }}
-        >
-          <p className="wide callout">
-            {lang === "ar"
-              ? "حسابات الفريق هنا. تُنشأ حسابات أولياء الأمر من صفحة المرضى مع بيانات التحقق الفعلية."
-              : "Create staff accounts here. Guardian accounts are created on the patients page with actual verification details."}
-          </p>
-          <Field name="name" label={t("name")} required />
-          <Field name="username" label={t("username")} required />
-          <Field name="phone" label={t("phone")} />
-          <Field
-            name="password"
-            label={t("password")}
-            type="password"
-            help={
-              lang === "ar"
-                ? "اتركها فارغة لتوليد كلمة مؤقتة لمدة 24 ساعة"
-                : "Leave empty for a temporary password valid for 24 hours"
-            }
-          />
-          <div className="wide permission-grid">
-            {(catalog.data || []).map((p) => (
-              <label className="check" key={p}>
-                <input type="checkbox" name="permissions" value={p} />
-                <bdi>{p}</bdi>
-              </label>
-            ))}
-          </div>
-        </CommandForm>
-        {temporary && (
-          <div className="callout">
-            <strong>
-              {lang === "ar" ? "كلمة المرور المؤقتة" : "Temporary password"}:{" "}
-              <bdi>{temporary}</bdi>
-            </strong>
-            <button onClick={() => setTemporary("")}>
-              {lang === "ar" ? "إخفاء" : "Dismiss"}
-            </button>
-          </div>
-        )}
-      </Card>
-    </>
   );
 }
 function Policies() {

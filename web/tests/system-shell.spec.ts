@@ -181,7 +181,10 @@ for (const lang of ["ar", "en"] as const) {
       }
       const mainBox = await page.locator("main.public-main").boundingBox();
       const footerBox = await footer.boundingBox();
-      expect(footerBox!.y).toBeGreaterThanOrEqual(mainBox!.y + mainBox!.height);
+      // Gecko rounds adjacent fractional layout coordinates independently.
+      expect(footerBox!.y + 0.5).toBeGreaterThanOrEqual(
+        mainBox!.y + mainBox!.height,
+      );
       expect(
         await footer.evaluate((element) => getComputedStyle(element).position),
       ).toBe("static");

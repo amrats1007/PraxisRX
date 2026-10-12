@@ -1,0 +1,229 @@
+import { test, expect, type Page } from "@playwright/test";
+
+test.use({ serviceWorkers: "block" });
+
+async function workspace(
+  page: Page,
+  role: string,
+  permissions: string[],
+  path = "/staff",
+) {
+  await page.addInitScript(() =>
+    localStorage.setItem("praxisrx-language", "en"),
+  );
+  const requests: string[] = [];
+  await page.route("**/api/v1/**", async (route) => {
+    const url = new URL(route.request().url());
+    requests.push(url.pathname);
+    let data: unknown = [];
+    if (url.pathname.endsWith("/setup"))
+      data = { required: false, development: true };
+    if (url.pathname.endsWith("/public/clinic"))
+      data = { clinic: { nameEn: "Test clinic" }, policies: [] };
+    if (url.pathname.endsWith("/auth/me"))
+      data = {
+        actor: {
+          id: "staff-1",
+          name: "Test staff",
+          portal: "staff",
+          workspaceRole: role || undefined,
+          permissions,
+          mustChangePassword: false,
+        },
+        csrf: "fixture",
+      };
+    if (url.pathname.endsWith("/dashboard"))
+      data = {
+        counts: { appointmentsToday: 0, waiting: 0 },
+        queue: [],
+        tasks: [],
+        room: null,
+      };
+    if (url.pathname.endsWith("/settings")) data = {};
+    await route.fulfill({ json: { data } });
+  });
+  await page.goto(path);
+  await expect(page.locator(".sidebar")).toBeVisible();
+  return requests;
+}
+
+test("doctor keeps administration separate and returns to the clinical workspace", async ({
+  page,
+}) => {
+  await workspace(page, "doctor", [
+    "patients.read",
+    "clinical.read",
+    "clinical.write",
+    "settings.manage",
+    "users.manage",
+    "chat.use",
+  ]);
+  const nav = page.locator(".sidebar nav");
+  await expect(
+    nav.getByRole("button", { name: "Settings", exact: true }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Open administration workspace", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/staff\/admin$/);
+  await page.screenshot({
+    path: `../.local/portal-workspaces/administration-${test.info().project.name}.png`,
+    fullPage: true,
+  });
+  await expect(
+    nav.getByRole("button", { name: "Settings", exact: true }),
+  ).toBeVisible();
+  await expect(
+    nav.getByRole("button", { name: "Clinical workspace", exact: true }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Return to my workspace", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/staff\/dashboard$/);
+  await expect(
+    nav.getByRole("button", { name: "Settings", exact: true }),
+  ).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/staff\/admin$/);
+  await expect(
+    nav.getByRole("button", { name: "Settings", exact: true }),
+  ).toBeVisible();
+});
+
+test("unauthorized administrative deep link canonicalizes without administrative data requests", async ({
+  page,
+}) => {
+  const requests = await workspace(
+    page,
+    "assistant",
+    ["patients.read", "appointments.manage"],
+    "/staff/admin/settings",
+  );
+  await expect(page).toHaveURL(/\/staff\/dashboard$/);
+  await expect(
+    page.getByRole("button", {
+      name: "Open administration workspace",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  expect(
+    requests.some((path) => /\/(settings|users|reports)$/.test(path)),
+  ).toBe(false);
+});
+
+test("dedicated administrator lands in administration with no operational navigation", async ({
+  page,
+}) => {
+  await workspace(page, "admin", [
+    "patients.read",
+    "clinical.read",
+    "clinical.write",
+    "users.manage",
+    "settings.manage",
+    "reports.read",
+  ]);
+  await expect(page).toHaveURL(/\/staff\/admin$/);
+  const nav = page.locator(".sidebar nav");
+  await expect(
+    nav.getByRole("button", { name: "Patients", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Return to my workspace", exact: true }),
+  ).toHaveCount(0);
+});
+
+test("administrative role without grants shows no protected resources", async ({
+  page,
+}) => {
+  const requests = await workspace(page, "admin", []);
+  await expect(page).toHaveURL(/\/staff\/admin$/);
+  await expect(page.locator(".administration-home")).toContainText(
+    "no available administrative tasks",
+  );
+  expect(
+    requests.some((path) =>
+      /\/(dashboard|patients|settings|users|reports|stock)$/.test(path),
+    ),
+  ).toBe(false);
+});
+
+test("inventory-only administrator opens the inventory tool", async ({
+  page,
+}) => {
+  await workspace(page, "admin", ["stock.manage"]);
+  await page
+    .locator("main")
+    .getByRole("button", { name: /Inventory management/ })
+    .click();
+  await expect(page).toHaveURL(/\/staff\/admin\/stock$/);
+});
+
+test("live room entry does not move an administrative workspace into clinical", async ({
+  page,
+}) => {
+  let socket: import("@playwright/test").WebSocketRoute | undefined;
+  await page.routeWebSocket("**/api/v1/staff/events", (route) => {
+    socket = route;
+  });
+  const requests = await workspace(page, "doctor", [
+    "patients.read",
+    "clinical.read",
+    "clinical.write",
+    "settings.manage",
+  ]);
+  await expect.poll(() => !!socket).toBe(true);
+  await page
+    .getByRole("button", { name: "Open administration workspace", exact: true })
+    .click();
+  const before = requests.filter((path) =>
+    path.endsWith("/notifications"),
+  ).length;
+  socket!.send(
+    JSON.stringify({ action: "visit.room_entry", resource: "visit-fixture" }),
+  );
+  await expect
+    .poll(
+      () => requests.filter((path) => path.endsWith("/notifications")).length,
+    )
+    .toBeGreaterThan(before);
+  await expect(page).toHaveURL(/\/staff\/admin$/);
+  await expect(page.locator(".administration-home")).toBeVisible();
+});
+
+test("legacy full-capability doctor keeps clinical workspace and administrative switch", async ({
+  page,
+}) => {
+  await workspace(page, "", ["*"]);
+  await expect(
+    page.getByRole("button", {
+      name: "Open administration workspace",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page
+      .locator(".sidebar nav")
+      .getByRole("button", { name: "Clinical workspace", exact: true }),
+  ).toBeVisible();
+});
+
+test("old settings link opens isolated administration and supports refresh", async ({
+  page,
+}) => {
+  await workspace(
+    page,
+    "doctor",
+    ["patients.read", "clinical.read", "clinical.write", "users.manage"],
+    "/staff/settings",
+  );
+  await expect(page).toHaveURL(/\/staff\/admin\/settings$/);
+  await expect(
+    page.getByRole("button", { name: "Return to my workspace", exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page
+      .locator(".sidebar nav")
+      .getByRole("button", { name: "Settings", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+});

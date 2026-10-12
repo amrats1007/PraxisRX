@@ -12,15 +12,16 @@ import (
 )
 
 type accountInput struct {
-	Portal      string   `json:"portal"`
-	Username    string   `json:"username"`
-	Name        string   `json:"name"`
-	Phone       string   `json:"phone"`
-	Identity    string   `json:"identity"`
-	Address     string   `json:"address"`
-	Password    string   `json:"password"`
-	Temporary   *bool    `json:"temporary"`
-	Permissions []string `json:"permissions"`
+	Portal        string   `json:"portal"`
+	WorkspaceRole string   `json:"workspaceRole"`
+	Username      string   `json:"username"`
+	Name          string   `json:"name"`
+	Phone         string   `json:"phone"`
+	Identity      string   `json:"identity"`
+	Address       string   `json:"address"`
+	Password      string   `json:"password"`
+	Temporary     *bool    `json:"temporary"`
+	Permissions   []string `json:"permissions"`
 }
 
 func (s *Service) createUser(w http.ResponseWriter, r *http.Request) { s.createAccount(w, r, false) }
@@ -35,7 +36,7 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 	}
 	a := core.ActorFrom(r.Context())
 	if guardianOnly {
-		if (b.Portal != "" && b.Portal != "guardian") || len(b.Permissions) > 0 {
+		if (b.Portal != "" && b.Portal != "guardian") || len(b.Permissions) > 0 || b.WorkspaceRole != "" {
 			core.Fail(w, r, core.E("invalid_input", 400))
 			return
 		}
@@ -50,6 +51,10 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 	if b.Permissions == nil {
 		b.Permissions = []string{}
 	}
+	if !validWorkspaceRole(b.WorkspaceRole) || (b.Portal == "guardian" && b.WorkspaceRole != "") {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
 	if (b.Portal != "staff" && b.Portal != "guardian") || (b.Username == "" && !guardianOnly) || (b.Username != "" && !validUsername(b.Username)) || b.Name == "" || !grants(a, b.Permissions) || (b.Portal == "guardian" && (len(b.Permissions) > 0 || !validPhone(b.Phone) || strings.TrimSpace(b.Identity) == "" || strings.TrimSpace(b.Address) == "")) {
 		core.Fail(w, r, core.E("invalid_input", 400))
 		return
@@ -61,6 +66,9 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 	// Every supplied field participates in idempotency, including keyed credentials.
 	// Generated identifiers and temporary credentials exist only in the fresh callback.
 	payload := map[string]any{"portal": b.Portal, "username": b.Username, "name": b.Name, "phone": b.Phone, "identity": b.Identity, "address": b.Address, "temporary": temporary, "permissions": b.Permissions, "passwordFingerprint": s.opt.SecretFingerprint(b.Password)}
+	if b.WorkspaceRole != "" {
+		payload["workspaceRole"] = b.WorkspaceRole
+	}
 	delivered := ""
 	result, err := s.e.Command(r.Context(), a, core.Key(r), "user.create", b.Portal+":"+b.Username, payload, func(tx *sql.Tx) (any, error) {
 		username := b.Username
@@ -89,12 +97,15 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 		if _, err = tx.Exec("INSERT INTO users(id,portal,username,name,phone,identity,address,password_hash,permissions,must_change,temp_expires,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", id, b.Portal, username, b.Name, b.Phone, b.Identity, b.Address, hash, core.JSON(b.Permissions), temporary, expires, core.Time(s.e.Now())); err != nil {
 			return nil, err
 		}
+		if err = saveWorkspaceRole(tx, id, b.WorkspaceRole); err != nil {
+			return nil, err
+		}
 		if temporary {
 			if err = s.recordCredentialDelivery(tx, a.ID, id, "Initial account credential"); err != nil {
 				return nil, err
 			}
 		}
-		return map[string]any{"user": map[string]any{"id": id, "username": username, "name": b.Name, "portal": b.Portal}, "temporary": temporary}, nil
+		return map[string]any{"user": map[string]any{"id": id, "username": username, "name": b.Name, "portal": b.Portal, "workspaceRole": b.WorkspaceRole}, "temporary": temporary}, nil
 	})
 	if err != nil {
 		core.Fail(w, r, err)
@@ -121,11 +132,24 @@ func dominates(a core.Actor, target core.Actor) bool {
 	}
 	return true
 }
+
+// Workspace roles choose presentation only; grants remain the sole authority.
+func validWorkspaceRole(role string) bool {
+	return role == "" || role == "doctor" || role == "assistant" || role == "admin"
+}
+func saveWorkspaceRole(tx *sql.Tx, id, role string) error {
+	if role == "" {
+		_, err := tx.Exec("DELETE FROM staff_workspace_roles WHERE user_id=?", id)
+		return err
+	}
+	_, err := tx.Exec("INSERT INTO staff_workspace_roles(user_id,workspace_role) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET workspace_role=excluded.workspace_role", id, role)
+	return err
+}
 func accountTarget(tx *sql.Tx, id string) (core.Actor, bool, error) {
 	var a core.Actor
 	var raw string
 	var active int
-	err := tx.QueryRow("SELECT id,name,portal,permissions,active FROM users WHERE id=?", id).Scan(&a.ID, &a.Name, &a.Portal, &raw, &active)
+	err := tx.QueryRow("SELECT u.id,u.name,u.portal,u.permissions,u.active,COALESCE(w.workspace_role,'') FROM users u LEFT JOIN staff_workspace_roles w ON w.user_id=u.id WHERE u.id=?", id).Scan(&a.ID, &a.Name, &a.Portal, &raw, &active, &a.WorkspaceRole)
 	if errors.Is(err, sql.ErrNoRows) {
 		return a, false, core.E("not_found", 404)
 	}
@@ -139,8 +163,9 @@ func accountTarget(tx *sql.Tx, id string) (core.Actor, bool, error) {
 }
 func (s *Service) access(w http.ResponseWriter, r *http.Request) {
 	var b struct {
-		Permissions []string `json:"permissions"`
-		Active      bool     `json:"active"`
+		Permissions   []string `json:"permissions"`
+		Active        bool     `json:"active"`
+		WorkspaceRole *string  `json:"workspaceRole,omitempty"`
 	}
 	if err := core.Decode(r, &b); err != nil {
 		core.Fail(w, r, err)
@@ -148,7 +173,13 @@ func (s *Service) access(w http.ResponseWriter, r *http.Request) {
 	}
 	a := core.ActorFrom(r.Context())
 	id := r.PathValue("id")
-	if id == a.ID || !grants(a, b.Permissions) {
+	if b.WorkspaceRole != nil && !validWorkspaceRole(*b.WorkspaceRole) {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
+	validGrants := grants(a, b.Permissions)
+	requested := core.Actor{Permissions: b.Permissions}
+	if id == a.ID || (!validGrants && !requested.Can("*")) {
 		core.Fail(w, r, core.E("forbidden", 403))
 		return
 	}
@@ -160,7 +191,15 @@ func (s *Service) access(w http.ResponseWriter, r *http.Request) {
 		if !dominates(a, target) {
 			return nil, core.E("forbidden", 403)
 		}
+		// Role-only edits may retain identical legacy wildcard grants, but never
+		// create, expand or copy wildcard authority to another account.
+		if !validGrants && core.JSON(b.Permissions) != core.JSON(target.Permissions) {
+			return nil, core.E("forbidden", 403)
+		}
 		if target.Portal == "guardian" && len(b.Permissions) > 0 {
+			return nil, core.E("invalid_input", 400)
+		}
+		if target.Portal == "guardian" && b.WorkspaceRole != nil && *b.WorkspaceRole != "" {
 			return nil, core.E("invalid_input", 400)
 		}
 		proposed := core.Actor{Permissions: b.Permissions}
@@ -196,6 +235,11 @@ func (s *Service) access(w http.ResponseWriter, r *http.Request) {
 		}
 		if _, err = tx.Exec("UPDATE users SET permissions=?,active=? WHERE id=?", core.JSON(b.Permissions), b.Active, id); err != nil {
 			return nil, err
+		}
+		if b.WorkspaceRole != nil {
+			if err = saveWorkspaceRole(tx, id, *b.WorkspaceRole); err != nil {
+				return nil, err
+			}
 		}
 		_, err = tx.Exec("DELETE FROM sessions WHERE user_id=?", id)
 		return map[string]bool{"updated": true}, err

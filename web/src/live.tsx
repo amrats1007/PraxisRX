@@ -12,6 +12,7 @@ export function useLive(
   onUnauthorized: () => void,
   onSession: (result: Row) => void,
   onAccessChange: () => void,
+  clinicalEnabled = true,
 ) {
   const [live, setLive] = useState(false);
   const callbacks = useRef({
@@ -20,6 +21,7 @@ export function useLive(
     onUnauthorized,
     onSession,
     onAccessChange,
+    clinicalEnabled,
   });
   callbacks.current = {
     onEpochs,
@@ -27,6 +29,7 @@ export function useLive(
     onUnauthorized,
     onSession,
     onAccessChange,
+    clinicalEnabled,
   };
   useEffect(() => {
     if (!actor || actor.mustChangePassword || !online) {
@@ -41,6 +44,7 @@ export function useLive(
     const pending = new Set<string>();
     const room = async (resource?: string) => {
       if (
+        !callbacks.current.clinicalEnabled ||
         actor.portal !== "staff" ||
         !actor.permissions.some((p) => p === "*" || p === "clinical.read")
       )
@@ -49,6 +53,7 @@ export function useLive(
         const dashboard = await api("/staff/dashboard");
         if (
           !stopped &&
+          callbacks.current.clinicalEnabled &&
           dashboard.room?.visitId &&
           (!resource || dashboard.room.visitId === resource)
         )
@@ -159,6 +164,7 @@ export function useLive(
               result.actor.mustChangePassword !== actor.mustChangePassword ||
               result.actor.permissions.join("|") !==
                 actor.permissions.join("|") ||
+              result.actor.workspaceRole !== actor.workspaceRole ||
               (actor.portal === "guardian" &&
                 result.policiesAcknowledged === false)
             )
@@ -192,6 +198,7 @@ export function useLive(
     actor?.portal,
     actor?.mustChangePassword,
     actor?.permissions.join("|"),
+    actor?.workspaceRole,
     online,
   ]);
   return live;

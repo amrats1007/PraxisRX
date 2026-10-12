@@ -1,12 +1,9 @@
 import { useState } from "react";
-import {
-  ClinicContactDetails,
-  ClinicPhones,
-  ClinicSpecialty,
-} from "./clinic-presentation";
-import { ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
-import { api, field, portalURL, type Row } from "./api";
+import { ClinicPhones } from "./clinic-presentation";
+import { ArrowRight } from "lucide-react";
+import { api, type Row } from "./api";
 import { Card, CommandForm, Field, useApp, useResource, State } from "./ui";
+import { PortalEntry } from "./portal-entry";
 export function Login({
   portal,
   onLogin,
@@ -16,7 +13,6 @@ export function Login({
   onLogin: (data: any) => void;
   clinic: Row;
 }) {
-  const { t, lang } = useApp();
   const [register, setRegister] = useState(false);
   if (register)
     return (
@@ -29,59 +25,12 @@ export function Login({
       />
     );
   return (
-    <div className="auth-page">
-      <section className="auth-story">
-        <h1>
-          {field(clinic, lang === "ar" ? "nameAr" : "nameEn") ||
-            t("systemName")}
-        </h1>
-        <p>
-          <ClinicSpecialty clinic={clinic} lang={lang} />
-        </p>
-        <div className="auth-detail">
-          <ShieldCheck />
-          <p>
-            {lang === "ar"
-              ? "رعاية منظّمة، وسجل آمن لكل طفل."
-              : "Organized care and a secure record for every child."}
-          </p>
-        </div>
-        <ClinicContactDetails clinic={clinic} lang={lang} />
-        <nav>
-          <a href={portalURL(clinic, "staff")}>{t("staff")}</a>
-          <a href={portalURL(clinic, "guardian")}>{t("guardian")}</a>
-        </nav>
-      </section>
-      <Card className="auth-card" title={t(portal)}>
-        <p className="muted">{t("welcome")}</p>
-        <CommandForm
-          reset={false}
-          submitLabel={t("login")}
-          onSubmit={async (v) =>
-            onLogin(await api(`/${portal}/auth/login`, "POST", v))
-          }
-        >
-          <Field name="username" label={t("username")} required />
-          <Field
-            name="password"
-            label={t("password")}
-            type="password"
-            required
-          />
-        </CommandForm>
-        {portal === "guardian" && (
-          <button className="link-button" onClick={() => setRegister(true)}>
-            {t("register")}
-            <ArrowLeft size={16} />
-          </button>
-        )}
-        <p className="muted small">
-          {lang === "ar"
-            ? "للمساعدة في الحساب تواصل مع العيادة."
-            : "Contact the clinic for account assistance."}
-        </p>
-      </Card>
-    </div>
+    <PortalEntry
+      portal={portal}
+      clinic={clinic}
+      onLogin={onLogin}
+      onRegister={() => setRegister(true)}
+    />
   );
 }
 function Register({
@@ -103,7 +52,7 @@ function Register({
       : ["Guardian information", "Account details", "Review policies"];
   return (
     <div className="register-page">
-      <button onClick={onDone}>
+      <button type="button" onClick={() => onDone()}>
         <ArrowRight size={16} />
         {t("back")}
       </button>

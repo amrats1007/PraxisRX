@@ -16488,6 +16488,134 @@
         }
       }
     },
+    "/api/v1/staff/vaccine-options": {
+      "get": {
+        "operationId": "GET_api_v1_staff_vaccine_options",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Products and usable containers for operational vaccine selection",
+        "description": "Read-only minimum projection for doctor vaccine orders and authorized administration tasks. Containers have a positive balance, are unquarantined, and remain inside lot expiry and any opened-container use window. No inventory ledger, lots, discrepancies, thresholds or administrative actions are exposed. Administration rechecks all stock and order conditions when saving.",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operational vaccine selection options",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "products",
+                        "containers"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "products": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "name",
+                              "unit"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "unit": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "containers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "productId",
+                              "balance"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "productId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "balance": {
+                                "type": "integer",
+                                "minimum": 1
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Staff authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Clinical writing, vaccination administration or inventory permission required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "clinical.write|vaccinations.administer|stock.manage"
+      }
+    },
     "/api/v1/staff/vaccinations": {
       "post": {
         "operationId": "POST_api_v1_staff_vaccinations",
@@ -20564,6 +20692,16 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "workspaceRole": {
+            "type": "string",
+            "enum": [
+              "",
+              "doctor",
+              "assistant",
+              "admin"
+            ],
+            "description": "Optional staff workspace presentation only; never grants permissions. Omission preserves the current role; an empty string restores legacy permission-based workspace selection. Guardian accounts must not carry a staff role."
           }
         },
         "type": "object"
@@ -20615,6 +20753,16 @@
           },
           "username": {
             "type": "string"
+          },
+          "workspaceRole": {
+            "type": "string",
+            "enum": [
+              "",
+              "doctor",
+              "assistant",
+              "admin"
+            ],
+            "description": "Optional staff workspace presentation only; never grants permissions. An omitted or empty role keeps legacy permission-based workspace selection. Guardian accounts must not carry a staff role."
           }
         },
         "type": "object"
@@ -20746,7 +20894,12 @@
                   "additionalProperties": false,
                   "properties": {
                     "kind": {
-                      "enum": ["mobile", "landline", "whatsapp", "other"],
+                      "enum": [
+                        "mobile",
+                        "landline",
+                        "whatsapp",
+                        "other"
+                      ],
                       "type": "string"
                     },
                     "label": {
@@ -20759,7 +20912,10 @@
                       "type": "string"
                     }
                   },
-                  "required": ["number", "kind"],
+                  "required": [
+                    "number",
+                    "kind"
+                  ],
                   "type": "object"
                 },
                 "maxItems": 20,
@@ -20818,21 +20974,56 @@
                 "items": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["day"],
+                  "required": [
+                    "day"
+                  ],
                   "properties": {
-                    "day": { "type": "integer", "minimum": 0, "maximum": 6 },
-                    "normal": { "type": ["integer", "null"], "minimum": 0 },
-                    "urgent": { "type": ["integer", "null"], "minimum": 0 },
+                    "day": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 6
+                    },
+                    "normal": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "urgent": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
                     "visitTypes": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "additionalProperties": false,
-                        "required": ["visitType"],
+                        "required": [
+                          "visitType"
+                        ],
                         "properties": {
-                          "visitType": { "type": "string", "minLength": 1 },
-                          "normal": { "type": ["integer", "null"], "minimum": 0 },
-                          "urgent": { "type": ["integer", "null"], "minimum": 0 }
+                          "visitType": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "normal": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "urgent": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0
+                          }
                         }
                       }
                     }
@@ -20841,20 +21032,46 @@
               },
               "portalLimits": {
                 "description": "Guardian-origin booking caps, combining normal and urgent priorities. Omitted/null caps are unlimited; zero closes portal booking only. Daily and per-type daily counts include every noncancelled guardian-origin appointment on the requested Africa/Cairo service date. Total counts noncancelled guardian-origin appointments whose scheduled end is after now. Cancellation releases all caps, and scheduled end releases total capacity. Origin requires guardian source and a guardian actor; staff bookings do not consume these quotas. IDs must be unique and exist in schedule.visitTypes. Existing reservations are retained.",
-                "type": ["object", "null"],
+                "type": [
+                  "object",
+                  "null"
+                ],
                 "additionalProperties": false,
                 "properties": {
-                  "daily": { "type": ["integer", "null"], "minimum": 0 },
-                  "total": { "type": ["integer", "null"], "minimum": 0 },
+                  "daily": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0
+                  },
+                  "total": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0
+                  },
                   "visitTypes": {
                     "type": "array",
                     "items": {
                       "type": "object",
                       "additionalProperties": false,
-                      "required": ["visitType"],
+                      "required": [
+                        "visitType"
+                      ],
                       "properties": {
-                        "visitType": { "type": "string", "minLength": 1 },
-                        "daily": { "type": ["integer", "null"], "minimum": 0 }
+                        "visitType": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "daily": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0
+                        }
                       }
                     }
                   }
@@ -20879,7 +21096,11 @@
                       "type": "string"
                     }
                   },
-                  "required": ["day", "opens", "closes"],
+                  "required": [
+                    "day",
+                    "opens",
+                    "closes"
+                  ],
                   "type": "object"
                 },
                 "maxItems": 7,

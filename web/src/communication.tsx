@@ -580,14 +580,21 @@ export function Reports() {
   );
 }
 export function GuardianChildren() {
-  const { t, lang } = useApp();
+  const { t, lang, navigate, workflowContext } = useApp();
   const r = useResource<any>("/guardian/children");
-  const [selected, setSelected] = useState<Row | null>(null);
+  const [selected, setSelected] = useState<Row | null>(
+    workflowContext?.patientId ? { id: workflowContext.patientId } : null,
+  );
   const patient = children(r.data).find((child) => child.id === selected?.id);
   return (
     <>
       <Card title={t("children")}>
-        <State resource={r}>
+        <State
+          resource={r}
+          moreLabel={
+            lang === "ar" ? "تحميل أطفال إضافيين" : "Load more children"
+          }
+        >
           <Rows
             rows={[...children(r.data), ...list(r.data?.requests)]}
             onSelect={(row) =>
@@ -606,6 +613,39 @@ export function GuardianChildren() {
                 title: t("status"),
                 render: (r) => <Badge>{field(r, "status", "verified")}</Badge>,
               },
+              ...(navigate
+                ? [
+                    {
+                      key: "actions",
+                      title: t("actions"),
+                      render: (row: Row) =>
+                        children(r.data).some(
+                          (child) => child.id === row.id,
+                        ) && (
+                          <div className="row-actions">
+                            {[
+                              ["records", t("records")],
+                              ["appointments", t("book")],
+                              ["finance", t("finance")],
+                            ].map(([page, label]) => (
+                              <button
+                                key={page}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  navigate(page, {
+                                    patientId: row.id,
+                                    patientName: row.name,
+                                  });
+                                }}
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+                        ),
+                    },
+                  ]
+                : []),
             ]}
           />
         </State>

@@ -22,7 +22,7 @@ func init() {
 		{[]string{"invalid_credentials"}, "اسم المستخدم أو كلمة المرور غير صحيحة", "The username or password is incorrect"},
 		{[]string{"csrf_failed"}, "انتهت صلاحية الطلب؛ حدّث الصفحة ثم حاول مرة أخرى", "Refresh the page and try again"},
 		{[]string{"rate_limited"}, "محاولات كثيرة؛ انتظر دقيقة ثم حاول مرة أخرى", "Too many attempts; wait a minute before trying again"},
-		{[]string{"password_strength"}, "استخدم كلمة مرور من ١٢ حرفاً على الأقل وبحد أقصى ٢٥٦ بايت", "Use a password of at least 12 characters and at most 256 bytes"},
+		{[]string{"password_strength"}, "استخدم كلمة مرور من ١٢ حرفاً على الأقل", "Use a password of at least 12 characters"},
 		{[]string{"password_change_required"}, "يجب استبدال كلمة المرور المؤقتة قبل استخدام البوابة", "Replace your temporary password before accessing the portal"},
 		{[]string{"credentials_expired", "credentials_changed"}, "انتهت صلاحية بيانات الدخول؛ سجّل الدخول مجدداً أو اطلب بيانات مؤقتة جديدة من العيادة", "Sign in again or request new temporary credentials from the clinic"},
 		{[]string{"temporary_credential_reissue_required"}, "تم تسليم البيانات المؤقتة مرة واحدة؛ أعد إصدارها بمعرّف طلب جديد وسبب مسجّل", "Temporary credentials were already delivered; reissue them with a new request and a recorded reason"},

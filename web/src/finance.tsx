@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, field, list, children, type Row } from "./api";
 import { Attachments } from "./communication";
 import {
@@ -101,16 +101,23 @@ function PaymentAllocations({
 }
 export function Finance({
   guardian = false,
+  administrative = false,
   clinic,
 }: {
   guardian?: boolean;
+  administrative?: boolean;
   clinic: Row;
 }) {
-  const { t, lang, actor } = useApp();
+  const { t, lang, actor, workflowContext, updateWorkflowContext } = useApp();
   const can = (permission: string) =>
     !!actor?.permissions.some((item) => item === "*" || item === permission);
-  const [patientId, setPatient] = useState("");
-  const [tab, setTab] = useState("payments");
+  const [patientId, setPatient] = useState(
+    administrative ? "" : workflowContext?.patientId || "",
+  );
+  const [tab, setTab] = useState(administrative ? "refunds" : "payments");
+  useEffect(() => {
+    setTab(administrative ? "refunds" : "payments");
+  }, [administrative]);
   const [allocationPayment, setAllocationPayment] = useState<Row | null>(null);
   const prefix = guardian ? "/guardian" : "/staff";
   const patients = useResource<any>(
@@ -137,23 +144,34 @@ export function Finance({
     "page",
   );
   const transfers = useResource<Row[]>(
-    patientId
-      ? prefix + "/transfer-reports?patientId=" + patientId
-      : !guardian
-        ? "/staff/transfer-reports"
-        : null,
+    !guardian && !(can("payments.record") || can("payments.verify"))
+      ? null
+      : patientId
+        ? prefix + "/transfer-reports?patientId=" + patientId
+        : !guardian
+          ? "/staff/transfer-reports"
+          : null,
     "page",
   );
   const refunds = useResource<Row[]>(
-    patientId
-      ? prefix + "/refunds?patientId=" + patientId
-      : !guardian
-        ? "/staff/refunds"
-        : null,
+    !guardian &&
+      !(
+        can("refunds.request") ||
+        can("refunds.approve") ||
+        can("refunds.execute")
+      )
+      ? null
+      : patientId
+        ? prefix + "/refunds?patientId=" + patientId
+        : !guardian
+          ? "/staff/refunds"
+          : null,
     "page",
   );
   const register = useResource<Row>(
-    !guardian && can("payments.record") ? "/staff/register" : null,
+    !guardian && !administrative && can("payments.record")
+      ? "/staff/register"
+      : null,
   );
   const visits = useResource<Row[]>(
     !guardian && can("patients.read") && patientId
@@ -175,13 +193,33 @@ export function Finance({
   const summary = useResource<Row>(
     patientId ? prefix + "/financial-summary?patientId=" + patientId : null,
   );
+  const patientOptions = [...children(patients.data)];
+  if (
+    !administrative &&
+    workflowContext?.patientId &&
+    !patientOptions.some((patient) => patient.id === workflowContext.patientId)
+  )
+    patientOptions.push({
+      id: workflowContext.patientId,
+      name: workflowContext.patientName || t("patient"),
+    });
   return (
     <>
       <div className="toolbar">
         <SelectPatient
-          patients={children(patients.data)}
+          patients={patientOptions}
           value={patientId}
-          onChange={setPatient}
+          onChange={(id) => {
+            setPatient(id);
+            if (!administrative)
+              updateWorkflowContext?.({
+                patientId: id,
+                patientName: children(patients.data).find(
+                  (patient) => patient.id === id,
+                )?.name,
+                visitId: "",
+              });
+          }}
         />
         {guardian && (
           <More
@@ -190,6 +228,25 @@ export function Finance({
           />
         )}
       </div>
+      {!administrative &&
+        patientId &&
+        workflowContext?.patientId === patientId && (
+          <p className="callout">
+            {workflowContext?.patientName || t("patient")}
+            {workflowContext?.visitId
+              ? lang === "ar"
+                ? " · تحصيل للزيارة المحددة"
+                : " · Payment for the selected visit"
+              : ""}
+          </p>
+        )}
+      {administrative && (
+        <p className="callout">
+          {lang === "ar"
+            ? "مراجعة واعتماد وتنفيذ طلبات الاسترداد بحسب صلاحيتك."
+            : "Review, approve and execute refund requests according to your permissions."}
+        </p>
+      )}
       <div key={patientId} className="finance-context">
         {patientId && (
           <State resource={summary}>
@@ -221,11 +278,21 @@ export function Finance({
         )}
         <nav className="tabs">
           {[
-            "payments",
-            "transfers",
-            "charges",
-            "refunds",
-            ...(!guardian && can("payments.record") ? ["register"] : []),
+            ...(administrative
+              ? ["refunds", "payments", "charges"]
+              : [
+                  "payments",
+                  ...(guardian ||
+                  can("payments.record") ||
+                  can("payments.verify")
+                    ? ["transfers"]
+                    : []),
+                  "charges",
+                  ...(guardian || can("refunds.request") ? ["refunds"] : []),
+                ]),
+            ...(!guardian && !administrative && can("payments.record")
+              ? ["register"]
+              : []),
           ].map((k) => (
             <button
               key={k}
@@ -255,7 +322,7 @@ export function Finance({
                 <Rows
                   rows={payments.data || []}
                   onSelect={
-                    !guardian && can("payments.record")
+                    !guardian && !administrative && can("payments.record")
                       ? (row) =>
                           setAllocationPayment({
                             ...row,
@@ -302,6 +369,7 @@ export function Finance({
               </State>
             </Card>
             {!guardian &&
+              !administrative &&
               can("payments.record") &&
               allocationPayment &&
               allocationPayment.selectedPatientId === patientId && (
@@ -310,50 +378,62 @@ export function Finance({
                   charges={charges.data || []}
                 />
               )}
-            {patientId && !guardian && can("payments.record") && (
-              <Card title={lang === "ar" ? "إيصال نقدي" : "Cash receipt"}>
-                <CommandForm
-                  onSubmit={(v) =>
-                    api("/staff/payments/cash", "POST", {
-                      patientId,
-                      amountMinor: Math.round(Number(v.amount) * 100),
-                      reference: v.reference,
-                      visitId: v.visitId || undefined,
-                    })
-                  }
-                >
-                  <Field
-                    name="visitId"
-                    label={lang === "ar" ? "الزيارة" : "Visit"}
-                    options={(visits.data || [])
-                      .filter(
-                        (v) => v.patientId === patientId && !v.cancelledAt,
-                      )
-                      .map((v) => ({
-                        value: v.id,
-                        label: date(v.arrivedAt, lang),
-                      }))}
-                    help={
-                      lang === "ar"
-                        ? "اتركها فارغة لدفعة مقدمة غير مخصصة"
-                        : "Leave blank for an unallocated advance payment"
-                    }
-                  />
-                  <Field
-                    name="amount"
-                    label={t("amount")}
-                    type="number"
-                    min={0.01}
-                    step="0.01"
-                    required
-                  />
-                  <Field
-                    name="reference"
-                    label={lang === "ar" ? "مرجع الإيصال" : "Receipt reference"}
-                  />
-                </CommandForm>
-              </Card>
-            )}
+            {patientId &&
+              !guardian &&
+              !administrative &&
+              can("payments.record") && (
+                <Card title={lang === "ar" ? "إيصال نقدي" : "Cash receipt"}>
+                  <State resource={visits}>
+                    <CommandForm
+                      onSubmit={(v) =>
+                        api("/staff/payments/cash", "POST", {
+                          patientId,
+                          amountMinor: Math.round(Number(v.amount) * 100),
+                          reference: v.reference,
+                          visitId: v.visitId || undefined,
+                        })
+                      }
+                    >
+                      <Field
+                        name="visitId"
+                        label={lang === "ar" ? "الزيارة" : "Visit"}
+                        defaultValue={
+                          workflowContext?.patientId === patientId
+                            ? workflowContext?.visitId || ""
+                            : ""
+                        }
+                        options={(visits.data || [])
+                          .filter(
+                            (v) => v.patientId === patientId && !v.cancelledAt,
+                          )
+                          .map((v) => ({
+                            value: v.id,
+                            label: date(v.arrivedAt, lang),
+                          }))}
+                        help={
+                          lang === "ar"
+                            ? "اتركها فارغة لدفعة مقدمة غير مخصصة"
+                            : "Leave blank for an unallocated advance payment"
+                        }
+                      />
+                      <Field
+                        name="amount"
+                        label={t("amount")}
+                        type="number"
+                        min={0.01}
+                        step="0.01"
+                        required
+                      />
+                      <Field
+                        name="reference"
+                        label={
+                          lang === "ar" ? "مرجع الإيصال" : "Receipt reference"
+                        }
+                      />
+                    </CommandForm>
+                  </State>
+                </Card>
+              )}
           </>
         )}
         {tab === "charges" && (
@@ -380,7 +460,7 @@ export function Finance({
                     title: t("date"),
                     render: (r) => date(field(r, "createdAt"), lang),
                   },
-                  ...(!guardian
+                  ...(!guardian && !administrative && can("payments.record")
                     ? [
                         {
                           key: "actions",
@@ -451,6 +531,7 @@ export function Finance({
                       <Badge>{report.status}</Badge>
                     </div>
                     {!guardian &&
+                      !administrative &&
                       can("payments.verify") &&
                       report.status === "pending" && (
                         <>
@@ -491,82 +572,85 @@ export function Finance({
                 ))}
               </State>
             </Card>
-            {patientId && (guardian || can("payments.record")) && (
-              <Card
-                title={
-                  lang === "ar"
-                    ? "تسجيل تحويل للتحقق"
-                    : "Report transfer for verification"
-                }
-              >
-                <Attachments patientId={patientId} guardian={guardian} />
-                <p className="muted">
-                  {lang === "ar"
-                    ? "التقرير لا يسوّي الرصيد حتى يتحقق الفريق من وصول المبلغ."
-                    : "Reporting a transfer does not settle the balance until staff verify receipt."}
-                </p>
-                <CommandForm
-                  onSubmit={(v) =>
-                    api(prefix + "/transfer-reports", "POST", {
-                      patientId,
-                      amountMinor: Math.round(Number(v.amount) * 100),
-                      channelId: v.channelId,
-                      reference: v.reference,
-                      transferredAt: timestamp(v.transferredAt),
-                      proofId: v.proofId || undefined,
-                    })
+            {patientId &&
+              (guardian || (!administrative && can("payments.record"))) && (
+                <Card
+                  title={
+                    lang === "ar"
+                      ? "تسجيل تحويل للتحقق"
+                      : "Report transfer for verification"
                   }
                 >
-                  <Field
-                    name="channelId"
-                    label={lang === "ar" ? "قناة الدفع" : "Payment channel"}
-                    required
-                    options={channels
-                      .filter((c) => c.enabled)
-                      .map((c) => ({
-                        value: c.id,
-                        label: c.label + " · " + c.account,
-                      }))}
-                  />
-                  <Field
-                    name="amount"
-                    label={t("amount")}
-                    type="number"
-                    min={0.01}
-                    step="0.01"
-                    required
-                  />
-                  <Field
-                    name="reference"
-                    label={
-                      lang === "ar" ? "مرجع العملية" : "Transfer reference"
+                  <Attachments patientId={patientId} guardian={guardian} />
+                  <p className="muted">
+                    {lang === "ar"
+                      ? "التقرير لا يسوّي الرصيد حتى يتحقق الفريق من وصول المبلغ."
+                      : "Reporting a transfer does not settle the balance until staff verify receipt."}
+                  </p>
+                  <CommandForm
+                    onSubmit={(v) =>
+                      api(prefix + "/transfer-reports", "POST", {
+                        patientId,
+                        amountMinor: Math.round(Number(v.amount) * 100),
+                        channelId: v.channelId,
+                        reference: v.reference,
+                        transferredAt: timestamp(v.transferredAt),
+                        proofId: v.proofId || undefined,
+                      })
                     }
-                    required
-                  />
-                  <Field
-                    name="transferredAt"
-                    label={t("time")}
-                    type="datetime-local"
-                    required
-                  />
-                  <Field
-                    name="proofId"
-                    label={
-                      lang === "ar" ? "رقم مرفق الإثبات" : "Proof attachment ID"
-                    }
-                  />
-                </CommandForm>
-                {channels
-                  .filter((c) => c.enabled)
-                  .map((c) => (
-                    <p className="callout" key={c.id}>
-                      {c.label} · {c.beneficiary} · <bdi>{c.account}</bdi>
-                      <br />
-                      {c.instructions}
-                    </p>
-                  ))}
-              </Card>
-            )}
+                  >
+                    <Field
+                      name="channelId"
+                      label={lang === "ar" ? "قناة الدفع" : "Payment channel"}
+                      required
+                      options={channels
+                        .filter((c) => c.enabled)
+                        .map((c) => ({
+                          value: c.id,
+                          label: c.label + " · " + c.account,
+                        }))}
+                    />
+                    <Field
+                      name="amount"
+                      label={t("amount")}
+                      type="number"
+                      min={0.01}
+                      step="0.01"
+                      required
+                    />
+                    <Field
+                      name="reference"
+                      label={
+                        lang === "ar" ? "مرجع العملية" : "Transfer reference"
+                      }
+                      required
+                    />
+                    <Field
+                      name="transferredAt"
+                      label={t("time")}
+                      type="datetime-local"
+                      required
+                    />
+                    <Field
+                      name="proofId"
+                      label={
+                        lang === "ar"
+                          ? "رقم مرفق الإثبات"
+                          : "Proof attachment ID"
+                      }
+                    />
+                  </CommandForm>
+                  {channels
+                    .filter((c) => c.enabled)
+                    .map((c) => (
+                      <p className="callout" key={c.id}>
+                        {c.label} · {c.beneficiary} · <bdi>{c.account}</bdi>
+                        <br />
+                        {c.instructions}
+                      </p>
+                    ))}
+                </Card>
+              )}
           </>
         )}
         {tab === "refunds" && (
@@ -583,6 +667,7 @@ export function Finance({
                       <Badge>{refund.status}</Badge>
                     </div>
                     {!guardian &&
+                      administrative &&
                       can("refunds.approve") &&
                       refund.status === "requested" && (
                         <Action
@@ -593,6 +678,7 @@ export function Finance({
                         </Action>
                       )}
                     {!guardian &&
+                      administrative &&
                       (can("refunds.approve") ||
                         (can("refunds.execute") &&
                           refund.status === "approved")) &&
@@ -655,7 +741,9 @@ export function Finance({
                 ))}
               </State>
             </Card>
-            {(guardian ? !!patientId : can("refunds.request")) && (
+            {(guardian
+              ? !!patientId
+              : !administrative && can("refunds.request")) && (
               <Card title={lang === "ar" ? "طلب استرداد" : "Request refund"}>
                 <CommandForm
                   onSubmit={(v) =>
