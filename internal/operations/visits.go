@@ -32,9 +32,9 @@ type visitInput struct {
 
 func (s *Service) visits(m *http.ServeMux, mw core.Middleware) {
 	s.route(m, mw, "GET", "staff/visits", "patients.read", s.visitList)
-	s.route(m, mw, "POST", "staff/visits", "visits.manage", s.arrive)
+	s.route(m, mw, "POST", "staff/visits", "queue.manage|visits.manage", s.arrive)
 	s.route(m, mw, "POST", "staff/visits/{id}/observations", "visits.intake|clinical.write", s.observations)
-	s.route(m, mw, "POST", "staff/visits/{id}/room-entry", "visits.manage", func(w http.ResponseWriter, r *http.Request) {
+	s.route(m, mw, "POST", "staff/visits/{id}/room-entry", "queue.manage|visits.manage", func(w http.ResponseWriter, r *http.Request) {
 		var in versionInput
 		if err := core.Decode(r, &in); err != nil {
 			core.Fail(w, r, err)
@@ -43,7 +43,7 @@ func (s *Service) visits(m *http.ServeMux, mw core.Middleware) {
 		v, err := s.RoomEntry(r.Context(), core.ActorFrom(r.Context()), core.Key(r), r.PathValue("id"), in.Version)
 		core.Handle(w, r, v, err)
 	})
-	s.route(m, mw, "POST", "staff/visits/{id}/room-exit", "visits.manage", func(w http.ResponseWriter, r *http.Request) {
+	s.route(m, mw, "POST", "staff/visits/{id}/room-exit", "queue.manage|visits.manage", func(w http.ResponseWriter, r *http.Request) {
 		var in versionInput
 		if err := core.Decode(r, &in); err != nil {
 			core.Fail(w, r, err)
@@ -52,8 +52,8 @@ func (s *Service) visits(m *http.ServeMux, mw core.Middleware) {
 		v, err := s.RoomExit(r.Context(), core.ActorFrom(r.Context()), core.Key(r), r.PathValue("id"), in.Version)
 		core.Handle(w, r, v, err)
 	})
-	s.route(m, mw, "POST", "staff/visits/{id}/queue", "visits.manage", s.queue)
-	s.route(m, mw, "POST", "staff/visits/{id}/cancel", "visits.manage", s.cancelVisit)
+	s.route(m, mw, "POST", "staff/visits/{id}/queue", "queue.manage|visits.manage", s.queue)
+	s.route(m, mw, "POST", "staff/visits/{id}/cancel", "queue.manage|visits.manage", s.cancelVisit)
 	s.route(m, mw, "GET", "staff/dashboard", "patients.read", s.dashboard)
 }
 func (s *Service) requiredFields(ctx context.Context, q queryer, kind string) ([]string, error) {
@@ -161,8 +161,12 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 	s.command(w, r, "visit.arrive", in.PatientID, in, func(tx *sql.Tx) (any, error) {
 		ctx := r.Context()
 		a := core.ActorFrom(ctx)
-		if err := existsPatient(ctx, tx, in.PatientID); err != nil {
+		root, err := canonicalPatient(ctx, tx, in.PatientID)
+		if err != nil {
 			return nil, err
+		}
+		if in.AppointmentID == "" {
+			in.PatientID = root
 		}
 		if len(in.ChiefComplaint) > 10000 {
 			return nil, core.E("invalid_input", 400)
@@ -174,7 +178,7 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		var n int
-		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM visits WHERE patient_id=? AND status IN ('waiting','in_room')", in.PatientID).Scan(&n); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM visits WHERE patient_id IN "+staffPatientFamily+" AND status IN ('waiting','in_room')", root).Scan(&n); err != nil {
 			return nil, err
 		}
 		if n > 0 {
@@ -184,7 +188,7 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 		var price int64
 		var slot, kind, priority, end, status string
 		if appointment == "" {
-			ap, err := s.reserve(ctx, tx, a, appointmentInput{PatientID: in.PatientID, StartAt: in.SlotAt, VisitType: in.VisitType, Priority: in.Priority, Source: "walk-in", CapacityOverride: in.CapacityOverride}, true)
+			ap, err := s.reserveTx(ctx, tx, a, appointmentInput{PatientID: in.PatientID, StartAt: in.SlotAt, VisitType: in.VisitType, Priority: in.Priority, Source: "walk-in", CapacityOverride: in.CapacityOverride}, reservationOptions{WalkIn: true})
 			if err != nil {
 				return nil, err
 			}
@@ -205,9 +209,16 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return nil, err
 			}
-			if patient != in.PatientID || arrived.Valid || (status != "scheduled" && status != "no_show") {
+			appointmentRoot, err := canonicalPatient(ctx, tx, patient)
+			if err != nil {
+				return nil, err
+			}
+			if appointmentRoot != root || arrived.Valid || (status != "scheduled" && status != "no_show") {
 				return nil, core.E("appointment_unavailable", 409)
 			}
+			// The canonical selection is an operational equality check only; the
+			// visit and charge remain anchored to the appointment's original child.
+			in.PatientID = patient
 			if in.VisitType != "" && in.VisitType != kind || in.Priority != "" && in.Priority != priority {
 				return nil, core.E("appointment_mismatch", 400)
 			}
@@ -217,6 +228,17 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 			if n > 0 {
 				return nil, core.E("attendance_exists", 409)
 			}
+		}
+		starts, err := timeValue(slot)
+		if err != nil {
+			return nil, err
+		}
+		loc, err := time.LoadLocation("Africa/Cairo")
+		if err != nil {
+			return nil, err
+		}
+		if starts.In(loc).Format("2006-01-02") > s.e.Now().In(loc).Format("2006-01-02") {
+			return nil, core.E("arrival_before_appointment_day", 409)
 		}
 		ends, err := timeValue(end)
 		if err != nil {
@@ -237,6 +259,9 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 		id := core.ID()
 		stamp := s.now()
 		if _, err = tx.ExecContext(ctx, "INSERT INTO visits(id,patient_id,appointment_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,observations,chief_complaint,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", id, in.PatientID, appointment, kind, priority, slot, stamp, order, core.JSON(required), core.JSON(in.Observations), in.ChiefComplaint, stamp); err != nil {
+			return nil, err
+		}
+		if _, err = tx.ExecContext(ctx, `INSERT INTO visit_registration(visit_id,operating_day,source,notes) SELECT ?,?,source,notes FROM appointments WHERE id=?`, id, s.e.Now().In(loc).Format("2006-01-02"), appointment); err != nil {
 			return nil, err
 		}
 		if err = s.autoOrderWaiting(ctx, tx); err != nil {
@@ -345,9 +370,10 @@ func (s *Service) RoomEntry(ctx context.Context, a core.Actor, key, id string, v
 	if a.Portal != "staff" {
 		return nil, core.E("forbidden", 403)
 	}
-	if err := core.Require(a, "visits.manage"); err != nil {
-		return nil, err
+	if !receptionQueueManage(a) {
+		return nil, core.E("forbidden", 403)
 	}
+	ctx = receptionCommandAuthority(ctx, a, "queue.manage|visits.manage")
 	return s.e.Command(ctx, a, key, "visit.room_entry", id, versionInput{version}, func(tx *sql.Tx) (any, error) {
 		if err := core.Version(tx, ctx, "visits", id, version); err != nil {
 			return nil, err
@@ -396,9 +422,10 @@ func (s *Service) RoomExit(ctx context.Context, a core.Actor, key, id string, ve
 	if a.Portal != "staff" {
 		return nil, core.E("forbidden", 403)
 	}
-	if err := core.Require(a, "visits.manage"); err != nil {
-		return nil, err
+	if !receptionQueueManage(a) {
+		return nil, core.E("forbidden", 403)
 	}
+	ctx = receptionCommandAuthority(ctx, a, "queue.manage|visits.manage")
 	return s.e.Command(ctx, a, key, "visit.room_exit", id, versionInput{version}, func(tx *sql.Tx) (any, error) {
 		if err := core.Version(tx, ctx, "visits", id, version); err != nil {
 			return nil, err

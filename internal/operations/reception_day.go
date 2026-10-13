@@ -1,0 +1,308 @@
+package operations
+
+import (
+	"context"
+	"database/sql"
+	"github.com/misktech/praxisrx/internal/core"
+	"github.com/misktech/praxisrx/internal/identity"
+	"net/http"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+type ReceptionRow struct {
+	ID                 string `json:"id"`
+	Kind               string `json:"kind"`
+	PatientID          string `json:"patientId"`
+	CanonicalPatientID string `json:"canonicalPatientId"`
+	PatientName        string `json:"patientName"`
+	DOB                string `json:"dob"`
+	AppointmentID      string `json:"appointmentId,omitempty"`
+	VisitID            string `json:"visitId,omitempty"`
+	Version            int64  `json:"version"`
+	Status             string `json:"status"`
+	SlotAt             string `json:"slotAt"`
+	ArrivedAt          string `json:"arrivedAt,omitempty"`
+	OperatingDay       string `json:"operatingDay"`
+	QueueOrder         *int64 `json:"queueOrder,omitempty"`
+	VisitType          string `json:"visitType"`
+	Priority           string `json:"priority"`
+	Source             string `json:"source"`
+	Notes              string `json:"notes"`
+}
+type ReceptionCounts struct {
+	Expected int `json:"expected"`
+	Waiting  int `json:"waiting"`
+	InRoom   int `json:"inRoom"`
+	Previous int `json:"previous"`
+}
+type ReceptionDay struct {
+	Day       string          `json:"day"`
+	ServerNow string          `json:"serverNow"`
+	NextDayAt string          `json:"nextDayAt"`
+	Rows      []ReceptionRow  `json:"rows"`
+	Counts    ReceptionCounts `json:"counts"`
+	Room      *ReceptionRow   `json:"room"`
+	HasMore   bool            `json:"hasMore"`
+}
+type receptionFilters struct{ Status, VisitType, Priority, Source, Search, FromTime, ToTime, Payment, Preparation, Sort string }
+
+func (s *Service) receptionDay(w http.ResponseWriter, r *http.Request) {
+	limit, offset, err := core.ParsePage(r)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	q := r.URL.Query()
+	f := receptionFilters{q.Get("status"), q.Get("visitType"), q.Get("priority"), q.Get("source"), q.Get("search"), q.Get("fromTime"), q.Get("toTime"), q.Get("payment"), q.Get("preparation"), q.Get("sort")}
+	// An explicit filter requires its permission, including explicit "all".
+	a := core.ActorFrom(r.Context())
+	if q.Has("payment") && !receptionFinancialRead(a) || q.Has("preparation") && !receptionPreparationRead(a) {
+		core.Fail(w, r, core.E("forbidden", 403))
+		return
+	}
+	out, err := s.readReceptionDay(r.Context(), a, q.Get("day"), limit, offset, f)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	core.SetPageHeaders(w, limit, offset, out.HasMore)
+	core.Reply(w, 200, out)
+}
+func (s *Service) validateReceptionFilters(ctx context.Context, a core.Actor, f receptionFilters) error {
+	invalid := core.E("invalid_input", 400)
+	for _, item := range []struct {
+		value   string
+		choices []string
+	}{
+		{f.Status, []string{"", "all", "expected", "waiting", "in_room", "post_consultation", "previous"}},
+		{f.Priority, []string{"", "all", "normal", "urgent"}},
+		{f.Sort, []string{"", "queue", "slot", "arrival", "name"}},
+	} {
+		if !receptionChoice(item.value, item.choices...) {
+			return invalid
+		}
+	}
+	if f.Payment != "" && !receptionFinancialRead(a) || f.Preparation != "" && !receptionPreparationRead(a) {
+		return core.E("forbidden", 403)
+	}
+	if !receptionChoice(f.Payment, "", "all", "settled", "outstanding", "transfer_pending") || !receptionChoice(f.Preparation, "", "all", "not_started", "incomplete", "complete") {
+		return invalid
+	}
+	if f.Payment != "" && f.Payment != "all" || f.Preparation != "" && f.Preparation != "all" {
+		return core.E("readiness_unavailable", 409)
+	}
+	if f.Source != "" && (strings.TrimSpace(f.Source) != f.Source || utf8.RuneCountInString(f.Source) > 100) {
+		return invalid
+	}
+	if utf8.RuneCountInString(f.Search) > 200 {
+		return invalid
+	}
+	for _, value := range []string{f.FromTime, f.ToTime} {
+		if value != "" {
+			parsed, err := time.Parse("15:04", value)
+			if err != nil || parsed.Format("15:04") != value {
+				return invalid
+			}
+		}
+	}
+	if f.FromTime != "" && f.ToTime != "" && f.FromTime > f.ToTime {
+		return invalid
+	}
+	if f.VisitType != "" && f.VisitType != "all" {
+		c, err := schedule(ctx, s.e.DB)
+		if err != nil {
+			return err
+		}
+		if _, ok := c.Type(f.VisitType); !ok {
+			return invalid
+		}
+	}
+	return nil
+}
+
+// Projection deliberately selects operational fields only. No complaint, measurements,
+// financial amounts, or fabricated readiness are loaded by this reader.
+const receptionCandidates = `WITH RECURSIVE family(root_id,id) AS (
+ SELECT id,id FROM patients WHERE canonical_id IS NULL UNION SELECT f.root_id,p.id FROM patients p JOIN family f ON p.canonical_id=f.id
+), candidates AS (
+ SELECT 'appointment:'||a.id AS id,'expected' AS kind,a.patient_id,f.root_id AS canonical_patient_id,p.name AS patient_name,p.dob,a.id AS appointment_id,'' AS visit_id,a.version,'expected' AS status,a.start_at AS slot_at,'' AS arrived_at,? AS operating_day,NULL AS queue_order,a.visit_type,a.priority,a.source,a.notes,0 AS occupied
+ FROM appointments a JOIN patients p ON p.id=a.patient_id LEFT JOIN family f ON f.id=p.id
+ WHERE a.status<>'cancelled' AND NOT EXISTS(SELECT 1 FROM visits v WHERE v.appointment_id=a.id)
+ AND substr(a.start_at,1,19)>=substr(?,1,19) AND substr(a.start_at,1,19)<substr(?,1,19)
+ UNION ALL
+ SELECT CASE WHEN v.appointment_id IS NULL THEN 'visit:'||v.id ELSE 'appointment:'||v.appointment_id END,'visit',v.patient_id,f.root_id,p.name,p.dob,COALESCE(v.appointment_id,''),v.id,v.version,v.status,v.slot_at,v.arrived_at,COALESCE(reg.operating_day,''),v.queue_order,v.visit_type,v.priority,COALESCE(reg.source,a.source,'walk-in'),COALESCE(reg.notes,a.notes,''),EXISTS(SELECT 1 FROM room_sessions rs WHERE rs.visit_id=v.id AND rs.exited_at IS NULL)
+ FROM visits v JOIN patients p ON p.id=v.patient_id LEFT JOIN family f ON f.id=p.id LEFT JOIN appointments a ON a.id=v.appointment_id LEFT JOIN visit_registration reg ON reg.visit_id=v.id
+ WHERE v.status IN ('waiting','in_room') OR (v.status='post_consultation' AND (reg.operating_day=? OR (reg.visit_id IS NULL AND substr(v.arrived_at,1,19)>=substr(?,1,19) AND substr(v.arrived_at,1,19)<substr(?,1,19))))
+)
+ SELECT c.* FROM candidates c LEFT JOIN patient_search_terms t ON t.patient_id=c.canonical_patient_id`
+
+func scanReceptionRow(rs *sql.Rows, loc *time.Location) (ReceptionRow, bool, error) {
+	var row ReceptionRow
+	var canonical sql.NullString
+	var order sql.NullInt64
+	var occupied bool
+	err := rs.Scan(&row.ID, &row.Kind, &row.PatientID, &canonical, &row.PatientName, &row.DOB, &row.AppointmentID, &row.VisitID, &row.Version, &row.Status, &row.SlotAt, &row.ArrivedAt, &row.OperatingDay, &order, &row.VisitType, &row.Priority, &row.Source, &row.Notes, &occupied)
+	if err != nil {
+		return row, false, err
+	}
+	if !canonical.Valid {
+		return row, false, core.E("invalid_patient_identity", 409)
+	}
+	row.CanonicalPatientID = canonical.String
+	if order.Valid {
+		row.QueueOrder = &order.Int64
+	}
+	if row.OperatingDay == "" {
+		at, err := timeValue(row.ArrivedAt)
+		if err != nil {
+			return row, false, err
+		}
+		row.OperatingDay = at.In(loc).Format("2006-01-02")
+	}
+	return row, occupied, nil
+}
+func receptionMatches(row ReceptionRow, day string, loc *time.Location, f receptionFilters) (bool, error) {
+	if row.Kind == "visit" && row.Status != "in_room" && row.OperatingDay > day {
+		return false, nil
+	}
+	previous := row.Status == "waiting" && row.OperatingDay < day
+	if f.Status != "" && f.Status != "all" {
+		if f.Status == "previous" {
+			if !previous {
+				return false, nil
+			}
+		} else if row.Status != f.Status {
+			return false, nil
+		}
+	}
+	if f.FromTime != "" || f.ToTime != "" {
+		slot, err := timeValue(row.SlotAt)
+		if err != nil {
+			return false, err
+		}
+		clock := slot.In(loc).Format("15:04")
+		if f.FromTime != "" && clock < f.FromTime || f.ToTime != "" && clock > f.ToTime {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+func (s *Service) readReceptionDay(ctx context.Context, a core.Actor, day string, limit, offset int, f receptionFilters) (ReceptionDay, error) {
+	out := ReceptionDay{Rows: []ReceptionRow{}}
+	if !receptionQueueRead(a) && !(a.Portal == "staff" && a.Can("visits.intake")) {
+		return out, core.E("forbidden", 403)
+	}
+	if limit < 1 || limit > 500 || offset < 0 || offset > 10000000 {
+		return out, core.E("invalid_page", 400)
+	}
+	if err := s.validateReceptionFilters(ctx, a, f); err != nil {
+		return out, err
+	}
+	loc, err := time.LoadLocation("Africa/Cairo")
+	if err != nil {
+		return out, err
+	}
+	now := s.e.Now()
+	out.Day = now.In(loc).Format("2006-01-02")
+	out.ServerNow = core.Time(now)
+	if day != "" && day != out.Day {
+		return out, core.E("invalid_date", 400)
+	}
+	start, err := clinicDay(out.Day)
+	if err != nil {
+		return out, err
+	}
+	// AddDate on noon retains the intended adjacent civil date across skipped midnight.
+	next, err := nextClinicDay(start)
+	if err != nil {
+		return out, err
+	}
+	out.NextDayAt = core.Time(next)
+	tx, err := s.e.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return out, err
+	}
+	defer tx.Rollback()
+	args := []any{out.Day, core.Time(start), core.Time(next), out.Day, core.Time(start), core.Time(next)}
+	where := " WHERE 1=1"
+	if !receptionQueueRead(a) {
+		where += " AND c.kind='visit'"
+	}
+	for _, filter := range []struct{ column, value string }{{"visit_type", f.VisitType}, {"priority", f.Priority}, {"source", f.Source}} {
+		if filter.value != "" && filter.value != "all" {
+			where += " AND c." + filter.column + "=?"
+			args = append(args, filter.value)
+		}
+	}
+	if f.Search != "" {
+		where += " AND instr(COALESCE(t.normalized_text,''),?)>0"
+		args = append(args, identity.NormalizeSearch(f.Search))
+	}
+	ordering := map[string]string{"": "CASE WHEN c.queue_order IS NULL THEN 1 ELSE 0 END,c.queue_order,julianday(c.slot_at),julianday(c.arrived_at),c.id", "queue": "CASE WHEN c.queue_order IS NULL THEN 1 ELSE 0 END,c.queue_order,julianday(c.slot_at),julianday(c.arrived_at),c.id", "slot": "julianday(c.slot_at),julianday(c.arrived_at),c.queue_order,c.id", "arrival": "CASE WHEN c.arrived_at='' THEN 1 ELSE 0 END,julianday(c.arrived_at),julianday(c.slot_at),c.queue_order,c.id", "name": "c.patient_name COLLATE NOCASE,julianday(c.slot_at),julianday(c.arrived_at),c.id"}[f.Sort]
+	rs, err := tx.QueryContext(ctx, receptionCandidates+where+" ORDER BY "+ordering, args...)
+	if err != nil {
+		return out, err
+	}
+	matched := 0
+	for rs.Next() {
+		row, _, err := scanReceptionRow(rs, loc)
+		if err != nil {
+			rs.Close()
+			return out, err
+		}
+		ok, err := receptionMatches(row, out.Day, loc, f)
+		if err != nil {
+			rs.Close()
+			return out, err
+		}
+		if !ok {
+			continue
+		}
+		if row.Kind == "expected" {
+			out.Counts.Expected++
+		}
+		if row.Status == "waiting" {
+			out.Counts.Waiting++
+			if row.OperatingDay < out.Day {
+				out.Counts.Previous++
+			}
+		}
+		if row.Status == "in_room" {
+			out.Counts.InRoom++
+		}
+		if matched >= offset && len(out.Rows) < limit {
+			out.Rows = append(out.Rows, row)
+		}
+		matched++
+	}
+	err = rs.Err()
+	rs.Close()
+	if err != nil {
+		return out, err
+	}
+	out.HasMore = matched > offset+len(out.Rows)
+	// Occupied room is independent from pagination, status/search filters, and booking day.
+	rs, err = tx.QueryContext(ctx, receptionCandidates+" WHERE c.occupied=1 ORDER BY c.id LIMIT 1", out.Day, core.Time(start), core.Time(next), out.Day, core.Time(start), core.Time(next))
+	if err != nil {
+		return out, err
+	}
+	if rs.Next() {
+		row, _, scanErr := scanReceptionRow(rs, loc)
+		if scanErr != nil {
+			rs.Close()
+			return out, scanErr
+		}
+		out.Room = &row
+	}
+	err = rs.Err()
+	rs.Close()
+	if err != nil {
+		return out, err
+	}
+	if err = tx.Commit(); err != nil {
+		return out, err
+	}
+	return out, nil
+}

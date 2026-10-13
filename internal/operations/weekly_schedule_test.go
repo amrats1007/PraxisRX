@@ -99,7 +99,9 @@ func TestWeeklyScheduleReservationReleasesAtScheduledEnd(t *testing.T) {
 		h.post("appointments", fmt.Sprintf(`{"patientId":"p","startAt":%q,"visitType":"consult","priority":"normal","source":"phone"}`, start), key, status)
 	}
 	book("2026-10-12T14:00:00+03:00", "first", 200)
-	book("2026-10-12T14:20:00+03:00", "active", 409)
+	book("2026-10-12T14:20:00+03:00", "nonoverlapping", 200)
 	h.e.Now = func() time.Time { return time.Date(2026, 10, 12, 11, 20, 0, 0, time.UTC) }
-	book("2026-10-12T14:20:00+03:00", "scheduled-end", 200)
+	// The adjacent interval stays reserved; another slot begins at its end.
+	book("2026-10-12T14:20:00+03:00", "overlap", 409)
+	book("2026-10-12T14:40:00+03:00", "scheduled-end", 200)
 }

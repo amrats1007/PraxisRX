@@ -31,6 +31,7 @@ func defaultReceptionPreferences() ReceptionPreferences {
 	return ReceptionPreferences{Layout: "split", QueueShare: 55, Density: "comfortable", Columns: []string{"name", "status", "slot", "arrival", "visitType", "priority", "source"}, Views: []SavedReceptionView{}}
 }
 func (s *Service) receptionRoutes(m *http.ServeMux, mw core.Middleware) {
+	s.route(m, mw, "GET", "staff/reception/day", receptionQueuePermission+"|visits.intake", s.receptionDay)
 	s.route(m, mw, "GET", "staff/reception/preferences", receptionPreferencesPermission, s.getReceptionPreferences)
 	s.route(m, mw, "PUT", "staff/reception/preferences", receptionPreferencesPermission, s.putReceptionPreferences)
 }

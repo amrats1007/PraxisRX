@@ -153,6 +153,7 @@ func TestReceptionEventScopesFollowPanelPermissions(t *testing.T) {
 	}{
 		{"queue.read", "visit.arrive", "event-child", "reception.queue.changed", "queue", true},
 		{"visits.intake", "visit.arrive", "event-child", "reception.queue.changed", "queue", true},
+		{"visits.intake", "visit.arrive", "unrelated", "", "", false},
 		{"queue.manage", "visit.queue", "present", "reception.queue.changed", "queue", true},
 		{"visits.manage", "room.enter", "present", "reception.queue.changed", "queue", true},
 		{"visits.intake", "visit.observations", "present", "reception.queue.changed", "queue", true},
@@ -162,7 +163,13 @@ func TestReceptionEventScopesFollowPanelPermissions(t *testing.T) {
 		{"visits.intake", "record.create", "event-child", "reception.queue.changed", "queue", true},
 		{"visits.intake", "payment.cash", "unrelated", "", "", false},
 		{"visits.intake", "appointment.book", "private-appointment", "", "", false},
-		{"queue.read", "appointment.book", "private-appointment", "", "", false},
+		{"queue.read", "appointment.book", "private-appointment", "reception.queue.changed", "queue", true},
+		{"queue.manage", "appointment.update", "private-appointment", "reception.queue.changed", "queue", true},
+		{"visits.manage", "appointment.cancel", "private-appointment", "reception.queue.changed", "queue", true},
+		{"queue.read", "appointment.no_show", "private-appointment", "reception.queue.changed", "queue", true},
+		{"visits.intake", "appointment.update", "private-appointment", "", "", false},
+		{"patients.read", "appointment.update", "private-appointment", "appointment.update", "private-appointment", true},
+		{"queue.read|appointments.manage", "appointment.update", "private-appointment", "appointment.update", "private-appointment", true},
 		{"appointments.manage", "appointment.book", "private-appointment", "appointment.book", "private-appointment", true},
 		{"appointments.review", "appointment.book", "private-appointment", "", "", false},
 		{"queue.read", "payment.record", "private-payment", "reception.queue.changed", "queue", true},
@@ -208,6 +215,84 @@ func TestReceptionArrivalProducerRefreshesIntakeOnlySubscriber(t *testing.T) {
 		if strings.Contains(encoded, private) {
 			t.Fatal("arrival invalidation leaked identifier/content", encoded)
 		}
+	}
+}
+
+func TestReceptionMergedArrivalProducerRefreshesIntakeOnlySubscriber(t *testing.T) {
+	for _, walkin := range []bool{false, true} {
+		t.Run(map[bool]string{false: "source appointment canonical selection", true: "source walkin canonicalized"}[walkin], func(t *testing.T) {
+			a := testApp(t)
+			a.Engine.Now = func() time.Time { return time.Date(2026, 10, 6, 9, 0, 0, 0, time.UTC) }
+			staff := fileActor(t, a, "arrival-staff", "staff", []string{"*"})
+			execFixture(t, a, `INSERT INTO patients(id,name,dob,created_at) VALUES('source','Source','2024-01-01','2026-10-06T08:00:00Z'),('target','Target','2024-01-01','2026-10-06T08:00:00Z'),('unrelated','Unrelated','2024-01-01','2026-10-06T08:00:00Z')`)
+			execFixture(t, a, `INSERT INTO settings(key,value,updated_at) VALUES('schedule','{"opens":"09:00","closes":"20:00","days":[0,1,2,3,4,5,6],"visitTypes":[{"id":"consult","nameAr":"كشف","nameEn":"Consult","durationMinutes":20,"urgentDurationMinutes":30,"priceMinor":10000,"urgentPriceMinor":12000,"enabled":true}]}','2026-10-06T08:00:00Z'),('vitals','{"fields":[{"key":"weight","unit":"kg","required":true}]}','2026-10-06T08:00:00Z')`)
+			if !walkin {
+				execFixture(t, a, `INSERT INTO appointments(id,patient_id,start_at,end_at,visit_type,priority,source,price_minor,actor_id,created_at) VALUES('source-appointment','source','2026-10-06T10:00:00Z','2026-10-06T10:20:00Z','consult','normal','phone',10000,'arrival-staff','2026-10-06T08:00:00Z')`)
+			}
+			execFixture(t, a, `UPDATE patients SET canonical_id='target' WHERE id='source'`)
+			body := `{"patientId":"target","appointmentId":"source-appointment"}`
+			patient, resource := "source", "target"
+			if walkin {
+				body = `{"patientId":"source","slotAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal"}`
+				patient, resource = "target", "source"
+			}
+			response := fileJSON(t, a, staff, "POST", "/api/v1/staff/visits", "merged-arrival", body)
+			fileStatus(t, response, 200)
+			if fileData(t, response)["patientId"] != patient {
+				t.Fatal("wrong immutable visit anchor", fileData(t, response))
+			}
+			var event Event
+			if err := a.Engine.DB.QueryRow(`SELECT id,action,resource FROM outbox WHERE action='visit.arrive'`).Scan(&event.ID, &event.Action, &event.Resource); err != nil {
+				t.Fatal(err)
+			}
+			if event.Resource != resource {
+				t.Fatal("producer changed submitted resource", event)
+			}
+			subscriber := core.Actor{ID: "intake-colleague", Portal: "staff", Permissions: []string{"visits.intake"}}
+			events, _, err := a.eventList(t.Context(), subscriber, 0)
+			if err != nil || len(events) != 1 || events[0].Action != "reception.queue.changed" || events[0].Resource != "queue" {
+				t.Fatalf("merged arrival did not refresh intake: %+v %v", events, err)
+			}
+			if _, visible, err := a.projectEvent(t.Context(), subscriber, "arrival-staff", Event{Action: "visit.arrive", Resource: "unrelated"}); err != nil || visible {
+				t.Fatal("unrelated arrival widened", visible, err)
+			}
+		})
+	}
+}
+
+func TestReceptionAppointmentProducersRefreshExpectedRows(t *testing.T) {
+	a := testApp(t)
+	a.Engine.Now = func() time.Time { return time.Date(2026, 10, 6, 9, 0, 0, 0, time.UTC) }
+	staff := fileActor(t, a, "booking-staff", "staff", []string{"*"})
+	execFixture(t, a, `INSERT INTO patients(id,name,dob,created_at) VALUES('private-child','Private Name','2024-01-01','2026-10-06T08:00:00Z')`)
+	execFixture(t, a, `INSERT INTO settings(key,value,updated_at) VALUES('schedule','{"opens":"09:00","closes":"20:00","days":[0,1,2,3,4,5,6],"visitTypes":[{"id":"consult","nameAr":"كشف","nameEn":"Consult","durationMinutes":20,"urgentDurationMinutes":30,"priceMinor":10000,"urgentPriceMinor":12000,"enabled":true}]}','2026-10-06T08:00:00Z')`)
+	response := fileJSON(t, a, staff, "POST", "/api/v1/staff/appointments", "booking", `{"patientId":"private-child","startAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone","notes":"Private notes"}`)
+	fileStatus(t, response, 200)
+	id := fileData(t, response)["id"].(string)
+	// Moving today to tomorrow requires invalidating the expected row's removal.
+	response = fileJSON(t, a, staff, "PUT", "/api/v1/staff/appointments/"+id, "move", `{"version":1,"startAt":"2026-10-07T14:00:00+03:00","visitType":"consult","priority":"normal","source":"phone","reason":"Private reschedule"}`)
+	fileStatus(t, response, 200)
+	response = fileJSON(t, a, staff, "POST", "/api/v1/staff/appointments/"+id+"/cancel", "cancel", `{"version":2,"reason":"Private cancellation"}`)
+	fileStatus(t, response, 200)
+	subscriber := core.Actor{ID: "queue-colleague", Portal: "staff", Permissions: []string{"queue.read"}}
+	events, _, err := a.eventList(t.Context(), subscriber, 0)
+	if err != nil || len(events) != 3 {
+		t.Fatalf("expected-row producers did not refresh: %+v %v", events, err)
+	}
+	for _, event := range events {
+		if event.Action != "reception.queue.changed" || event.Resource != "queue" {
+			t.Fatal(event)
+		}
+	}
+	encoded := core.JSON(events)
+	for _, private := range []string{id, "private-child", "Private", "2026-10-07", "phone"} {
+		if strings.Contains(encoded, private) {
+			t.Fatal("expected-row invalidation leaked", encoded)
+		}
+	}
+	events, _, err = a.eventList(t.Context(), core.Actor{ID: "intake-colleague", Portal: "staff", Permissions: []string{"visits.intake"}}, 0)
+	if err != nil || len(events) != 0 {
+		t.Fatal("expected appointments exposed to intake", events, err)
 	}
 }
 

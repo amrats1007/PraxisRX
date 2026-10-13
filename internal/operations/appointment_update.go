@@ -1,0 +1,76 @@
+package operations
+
+import (
+	"database/sql"
+	"errors"
+	"github.com/misktech/praxisrx/internal/core"
+	"net/http"
+)
+
+type appointmentUpdateInput struct {
+	Version          int64  `json:"version"`
+	StartAt          string `json:"startAt"`
+	VisitType        string `json:"visitType"`
+	Priority         string `json:"priority"`
+	Source           string `json:"source"`
+	Notes            string `json:"notes"`
+	Reason           string `json:"reason"`
+	CapacityOverride bool   `json:"capacityOverride,omitempty"`
+}
+
+func (s *Service) updateAppointment(w http.ResponseWriter, r *http.Request) {
+	var in appointmentUpdateInput
+	if err := core.Decode(r, &in); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	id := r.PathValue("id")
+	s.command(w, r, "appointment.update", id, in, func(tx *sql.Tx) (any, error) {
+		ctx := r.Context()
+		var version int64
+		var patient, actor, status string
+		var arrived sql.NullString
+		err := tx.QueryRowContext(ctx, `SELECT version,patient_id,actor_id,status,arrived_at FROM appointments WHERE id=?`, id).Scan(&version, &patient, &actor, &status, &arrived)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, core.E("not_found", 404)
+		}
+		if err != nil {
+			return nil, err
+		}
+		if version != in.Version {
+			return nil, core.E("conflict", 409)
+		}
+		var attended int
+		if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM visits WHERE appointment_id=?`, id).Scan(&attended); err != nil {
+			return nil, err
+		}
+		if arrived.Valid || attended > 0 {
+			return nil, core.E("appointment_already_attended", 409)
+		}
+		if status != "scheduled" {
+			return nil, core.E("appointment_unavailable", 409)
+		}
+		if !req(in.Reason) {
+			return nil, core.E("reason_required", 400)
+		}
+		if len(in.Reason) > 10000 {
+			return nil, core.E("invalid_input", 400)
+		}
+		var portal string
+		if err = tx.QueryRowContext(ctx, `SELECT portal FROM users WHERE id=?`, actor).Scan(&portal); err != nil {
+			return nil, err
+		}
+		old, err := one(ctx, tx, `SELECT * FROM appointments WHERE id=?`, id)
+		if err != nil {
+			return nil, err
+		}
+		result, err := s.reserveTx(ctx, tx, core.Actor{ID: actor, Portal: portal}, appointmentInput{PatientID: patient, StartAt: in.StartAt, VisitType: in.VisitType, Priority: in.Priority, Source: in.Source, Notes: in.Notes, CapacityOverride: in.CapacityOverride}, reservationOptions{ExcludeAppointmentID: id})
+		if err != nil {
+			return nil, err
+		}
+		if err = s.history(ctx, tx, patient, map[string]any{"action": "appointment_update", "appointmentId": id, "reason": in.Reason, "before": old, "after": result}); err != nil {
+			return nil, err
+		}
+		return result, nil
+	})
+}

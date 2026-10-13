@@ -33,6 +33,14 @@ func authorizeGuardianCommand(ctx context.Context, q queryer, a core.Actor, acti
 func (s *Service) command(w http.ResponseWriter, r *http.Request, action, resource string, payload any, fn func(*sql.Tx) (any, error)) {
 	ctx := r.Context()
 	a := core.ActorFrom(ctx)
+	if a.Portal == "staff" {
+		switch action {
+		case "visit.arrive", "visit.queue", "visit.cancel":
+			ctx = receptionCommandAuthority(ctx, a, "queue.manage|visits.manage")
+		case "appointment.update":
+			ctx = receptionCommandAuthority(ctx, a, "appointments.manage")
+		}
+	}
 	if a.Portal == "guardian" {
 		if err := authorizeGuardianCommand(ctx, s.e.DB, a, action, resource); err != nil {
 			core.Fail(w, r, err)

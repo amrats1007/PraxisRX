@@ -94,9 +94,9 @@ func TestReservationReleasesAtScheduledEndAndNoShowGrace(t *testing.T) {
 	h := setup(t)
 	out := h.post("appointments", `{"patientId":"p","startAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "book", 200)
 	id := out["data"].(map[string]any)["id"].(string)
-	h.post("appointments", `{"patientId":"p","startAt":"2026-10-06T14:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "second", 409)
+	h.post("appointments", `{"patientId":"p","startAt":"2026-10-06T14:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "second", 200)
 	h.e.Now = func() time.Time { return time.Date(2026, 10, 6, 10, 20, 0, 0, time.UTC) }
-	h.post("appointments", `{"patientId":"p","startAt":"2026-10-06T14:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "elapsed", 200)
+	h.post("appointments", `{"patientId":"p","startAt":"2026-10-06T15:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "elapsed", 200)
 	h.post("appointments/"+id+"/no-show", `{"version":1}`, "early", 409)
 	h.e.Now = func() time.Time { return time.Date(2026, 10, 6, 10, 35, 0, 0, time.UTC) }
 	h.post("appointments/"+id+"/no-show", `{"version":1}`, "noshow", 200)

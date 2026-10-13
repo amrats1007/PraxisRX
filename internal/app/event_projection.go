@@ -80,25 +80,37 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 			return changed()
 		}
 		if intake {
-			var n int
+			var present bool
 			var err error
 			if event.Action == "visit.arrive" {
-				// Arrival's command/outbox resource is the original patient ID.
-				err = a.Engine.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM visits WHERE patient_id=? AND status IN ('waiting','in_room','post_consultation')`, event.Resource).Scan(&n)
+				// Arrival's immutable patient-scoped resource is the submitted
+				// source/canonical selection, which can differ from the visit anchor.
+				present, err = a.receptionFamilyPresent(ctx, event.Resource)
 			} else {
-				err = a.Engine.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM visits WHERE id=? AND (status IN ('waiting','in_room','post_consultation') OR (?='visit.cancel' AND status='cancelled'))`, event.Resource, event.Action).Scan(&n)
+				err = a.Engine.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM visits WHERE id=? AND (status IN ('waiting','in_room','post_consultation') OR (?='visit.cancel' AND status='cancelled')))`, event.Resource, event.Action).Scan(&present)
 			}
 			if err != nil {
 				return Event{}, false, true, err
 			}
-			if n > 0 {
+			if present {
 				return changed()
 			}
 		}
 		return event, false, true, nil
 	}
 	if prefix("appointment.") {
-		return event, user.Can("patients.read") || user.Can("appointments.manage"), true, nil
+		if user.Can("patients.read") || user.Can("appointments.manage") {
+			return event, true, true, nil
+		}
+		if queue {
+			switch event.Action {
+			case "appointment.book", "appointment.update", "appointment.cancel", "appointment.no_show":
+				// Coarse invalidation also covers removal when today's appointment
+				// moves to a future date, without exposing any appointment metadata.
+				return changed()
+			}
+		}
+		return event, false, true, nil
 	}
 	if event.Action == "patient.update" || event.Action == "patient.merge" || event.Action == "patient.guardian_demographics" {
 		if actor == user.ID || user.Can("settings.manage") {
@@ -113,13 +125,7 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 			return identityChanged()
 		}
 		if intake {
-			var present bool
-			// A source identity can now point at the identity displayed in the panel.
-			// Walk only this connected identity family; unrelated patients stay hidden.
-			err := a.Engine.DB.QueryRowContext(ctx, `WITH RECURSIVE affected(id,canonical_id) AS (
-   SELECT id,canonical_id FROM patients WHERE id=?
-   UNION SELECT p.id,p.canonical_id FROM patients p JOIN affected a ON p.id=a.canonical_id OR p.canonical_id=a.id
-  ) SELECT EXISTS(SELECT 1 FROM visits v JOIN affected a ON a.id=v.patient_id WHERE v.status IN ('waiting','in_room','post_consultation'))`, event.Resource).Scan(&present)
+			present, err := a.receptionFamilyPresent(ctx, event.Resource)
 			if err != nil {
 				return Event{}, false, true, err
 			}
@@ -156,4 +162,15 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 		return event, false, true, nil
 	}
 	return event, false, false, nil
+}
+
+// UNION terminates even malformed cycles. Only the connected operational family
+// is considered; the caller emits a generic refresh, never clinical identifiers.
+func (a *App) receptionFamilyPresent(ctx context.Context, patient string) (bool, error) {
+	var present bool
+	err := a.Engine.DB.QueryRowContext(ctx, `WITH RECURSIVE affected(id,canonical_id) AS (
+ SELECT id,canonical_id FROM patients WHERE id=?
+ UNION SELECT p.id,p.canonical_id FROM patients p JOIN affected a ON p.id=a.canonical_id OR p.canonical_id=a.id
+ ) SELECT EXISTS(SELECT 1 FROM visits v JOIN affected a ON a.id=v.patient_id WHERE v.status IN ('waiting','in_room','post_consultation'))`, patient).Scan(&present)
+	return present, err
 }
