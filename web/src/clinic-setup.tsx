@@ -12,6 +12,7 @@ import { api } from "./api";
 import { LogoPicker, uploadClinicLogo } from "./branding";
 import {
   ClinicContactFields,
+  ClinicSloganFields,
   ClinicSpecialtyFields,
   WeeklyHoursEditor,
   clinicContactValue,
@@ -185,6 +186,8 @@ export function Setup({
                   logo: logo || undefined,
                   nameAr: v.nameAr,
                   nameEn: v.nameEn,
+                  sloganAr: v.sloganAr,
+                  sloganEn: v.sloganEn,
                   specialtyAr: v.specialtyAr,
                   specialtyEn: v.specialtyEn,
                   physicianNameAr: v.doctorName,
@@ -241,6 +244,7 @@ export function Setup({
             <LogoPicker file={file} onChange={setFile} />
             <Field name="nameAr" label={t("clinicNameAr")} required />
             <Field name="nameEn" label={t("clinicNameEn")} required />
+            <ClinicSloganFields />
             <ClinicSpecialtyFields required />
           </SetupSection>
           <SetupSection

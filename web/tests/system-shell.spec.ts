@@ -82,10 +82,18 @@ test("icon-only header controls remain accessible and retain choices across relo
     expect(box?.height).toBeGreaterThanOrEqual(44);
   }
   const symbol = page.locator(".public-header .brand-symbol");
+  const brand = page.locator(".public-header .brand-name");
+  await expect(brand).toHaveText("PraxisRX");
   await expect(symbol).toHaveAttribute(
     "src",
     "/brand/praxisrx-symbol-light.png",
   );
+  const expectLogoOnLeft = async () => {
+    const symbolBox = (await symbol.boundingBox())!;
+    const nameBox = (await brand.boundingBox())!;
+    expect(symbolBox.x + symbolBox.width).toBeLessThan(nameBox.x);
+  };
+  await expectLogoOnLeft();
   await appearance.click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(symbol).toHaveAttribute(
@@ -94,9 +102,14 @@ test("icon-only header controls remain accessible and retain choices across relo
   );
   await language.click();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(brand).toHaveText("PraxisRX");
+  await expect(brand).toHaveAttribute("dir", "ltr");
+  await expectLogoOnLeft();
+  await expect(page).toHaveTitle("PraxisRX");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "ar");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expectLogoOnLeft();
   await expect(
     page.getByRole("button", { name: "المظهر", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -118,6 +131,41 @@ for (const lang of ["ar", "en"] as const) {
       const username = page.locator('input[name="username"]');
       await username.fill("retained-draft");
       const footer = page.locator("footer.attribution");
+      await expect(page.locator(".public-header .brand-name")).toHaveText(
+        "PraxisRX",
+      );
+      await expect(footer.locator(".footer-system .brand-name")).toHaveText(
+        "PraxisRX",
+      );
+      await expect(footer.locator(".brand-symbol")).toHaveAttribute(
+        "src",
+        "/brand/praxisrx-symbol-dark.png",
+      );
+      const footerSymbol = (await footer
+        .locator(".brand-symbol")
+        .boundingBox())!;
+      const footerName = (await footer.locator(".brand-name").boundingBox())!;
+      const footerRelease = (await footer
+        .locator(".footer-release")
+        .boundingBox())!;
+      expect(footerSymbol.x + footerSymbol.width).toBeLessThan(footerName.x);
+      expect(footerRelease.y).toBeGreaterThanOrEqual(
+        footerName.y + footerName.height,
+      );
+      await expect(footer.locator(".footer-release")).toHaveText("v1.0.0");
+      await expect(footer.locator(".footer-release")).toHaveAttribute(
+        "dir",
+        "ltr",
+      );
+      await expect(footer.locator(".footer-copyright")).toContainText(
+        lang === "ar"
+          ? "تم تطوير نظام PraxisRX بواسطة"
+          : "PraxisRX is developed and owned by",
+      );
+      if (!location.setup)
+        await expect(page.locator(".portal-clinic-identity strong")).toHaveText(
+          lang === "ar" ? "عيادة الاختبار" : "Test clinic",
+        );
       await expect(footer).toContainText("1.0.0");
       await expect(footer).toContainText(
         lang === "ar"

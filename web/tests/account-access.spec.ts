@@ -79,23 +79,12 @@ async function accounts(page: Page, language = "en") {
     else if (path.endsWith("/settings")) data = {};
     await route.fulfill({ json: { data } });
   });
-  await page.goto("/staff/admin/settings?section=users");
+  await page.goto("/staff/admin/team?section=accounts");
   await expect(
-    page.getByRole("heading", {
+    page.locator(".card").getByRole("heading", {
       name: language === "en" ? "Clinic team" : "فريق العيادة",
       exact: true,
     }),
-  ).toBeVisible();
-  await expect(
-    page
-      .locator(".card")
-      .filter({
-        has: page.getByRole("heading", {
-          name: language === "en" ? "New account" : "حساب جديد",
-          exact: true,
-        }),
-      })
-      .locator('input[value="patients.read"]'),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Legacy clinician", exact: true })
@@ -110,6 +99,7 @@ async function accounts(page: Page, language = "en") {
     }),
   });
   await expect(edit).toBeVisible();
+  await expect(edit.locator('input[value="patients.read"]')).toBeVisible();
   return { edit, writes };
 }
 
@@ -189,6 +179,10 @@ test("clinical assistant grants require explicit preset selection", async ({
   page,
 }) => {
   await accounts(page);
+  await page
+    .getByRole("navigation", { name: "Clinic team sections" })
+    .getByRole("button", { name: "New account", exact: true })
+    .click();
   const create = page.locator(".card").filter({
     has: page.getByRole("heading", { name: "New account", exact: true }),
   });

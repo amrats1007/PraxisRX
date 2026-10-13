@@ -1,12 +1,6 @@
 .app-shell {
   --workspace-accent: var(--teal);
 }
-.app-shell[data-workspace="admin"] {
-  --workspace-accent: #7655a6;
-}
-html[data-theme="dark"] .app-shell[data-workspace="admin"] {
-  --workspace-accent: #c6a8f4;
-}
 .app-shell .sidebar {
   padding-top: 26px;
 }
@@ -166,7 +160,7 @@ html[data-theme="dark"] .app-shell[data-workspace="admin"] {
 }
 .administration-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
 }
 .administration-tool {
@@ -176,20 +170,21 @@ html[data-theme="dark"] .app-shell[data-workspace="admin"] {
   text-align: start;
   padding: 21px;
   border-radius: 13px;
-  min-height: 110px;
+  min-height: 92px;
 }
 .administration-tool > span:nth-child(2) {
   min-width: 0;
 }
 .administration-tool strong {
   display: block;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   margin-bottom: 5px;
 }
 .administration-tool small {
   display: block;
   color: var(--muted);
+  font-size: 13px;
   line-height: 1.8;
 }
 .administration-tool > svg {
@@ -211,6 +206,308 @@ html[data-theme="dark"] .app-shell[data-workspace="admin"] {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+}
+
+.app-shell[data-workspace="admin"] .workspace {
+  margin-inline-start: 0;
+  width: 100%;
+}
+.app-shell[data-workspace="admin"] .workspace-main {
+  max-width: 1344px;
+  padding: 28px 32px 52px;
+}
+.administration-header {
+  min-height: 74px;
+  height: auto;
+  gap: 12px;
+  padding: 12px 32px;
+  border-bottom: 2px solid var(--workspace-accent);
+  flex-wrap: wrap;
+}
+.administration-brand {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+.administration-brand .brand {
+  padding: 0;
+  border: 0;
+  background: none;
+  gap: 8px;
+}
+.administration-brand .brand-name > span {
+  color: #087778;
+}
+html[data-theme="dark"] .administration-brand .brand-name > span {
+  color: #6ed3c5;
+}
+.administration-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--workspace-accent);
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: 18px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.administration-header .workspace-switch {
+  width: auto;
+  flex: 0 1 auto;
+  padding: 8px 12px;
+  font-size: 11px;
+}
+.administration-header .account-button {
+  width: auto;
+  flex: 0 1 auto;
+  max-width: 180px;
+  gap: 8px;
+  padding: 8px 12px;
+}
+.administration-account-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.administration-logout,
+.administration-refresh {
+  padding: 0;
+  width: 40px;
+  min-height: 40px;
+  flex-shrink: 0;
+}
+.administration-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 17px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--workspace-accent);
+  margin-bottom: 25px;
+}
+.administration-search input {
+  border: 0;
+  border-radius: 0;
+  padding: 15px 0;
+  min-width: 0;
+  width: 100%;
+  background: transparent;
+}
+.administration-search:focus-within {
+  outline: 2px solid var(--workspace-accent);
+  outline-offset: 2px;
+}
+.administration-group > h2 {
+  font-size: 18px;
+}
+.administration-app-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 15px 24px;
+  padding: 23px 26px 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  margin-bottom: 30px;
+}
+.administration-app-header:not(:has(.administration-app-tabs)) {
+  padding-bottom: 23px;
+}
+.administration-app-identity {
+  min-width: 0;
+}
+.administration-app-breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 11px;
+  margin-bottom: 13px;
+}
+.administration-app-breadcrumb button {
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 28px;
+  color: var(--workspace-accent);
+  font-size: inherit;
+}
+.administration-app-title {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+}
+.administration-app-title h1 {
+  font-size: clamp(23px, 2.2vw, 30px);
+  line-height: 1.5;
+}
+.administration-app-title p,
+.administration-section-heading p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.administration-app-title .workspace-tool-icon {
+  width: 54px;
+  height: 54px;
+  flex-basis: 54px;
+}
+.administration-back {
+  align-self: center;
+  font-size: 12px;
+  padding: 10px 14px;
+}
+.administration-app-tabs {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  min-width: 0;
+}
+.administration-app-tabs button {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  padding: 11px 6px 13px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.administration-app-tabs button.active {
+  color: var(--workspace-accent);
+  border-bottom-color: var(--workspace-accent);
+  font-weight: 600;
+}
+.administration-app-welcome {
+  min-height: 184px;
+  margin-bottom: 32px;
+}
+.administration-app-welcome h2 {
+  font-size: 30px;
+}
+.administration-app-welcome > svg {
+  flex-shrink: 0;
+  color: var(--workspace-accent);
+  margin: 15px 30px;
+}
+.administration-section-heading {
+  margin-bottom: 21px;
+}
+.administration-section-heading h2 {
+  font-size: 24px;
+}
+.administration-app-content .card {
+  box-shadow: none;
+}
+.administration-app-content .form-actions {
+  gap: 10px;
+}
+.administration-application .two-columns {
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .administration-header .administration-brand {
+    flex-basis: 100%;
+  }
+  .administration-header .connection {
+    margin-inline-start: 0;
+    margin-inline-end: auto;
+  }
+  .administration-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .app-shell[data-workspace="admin"] .workspace-main {
+    padding: 22px 16px 34px;
+  }
+  .administration-header {
+    gap: 8px;
+    padding: 10px 16px;
+    position: relative;
+  }
+  .administration-brand {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .administration-marker {
+    font-size: 11px;
+    padding-inline-start: 12px;
+  }
+  .administration-header .brand {
+    font-size: 20px;
+  }
+  .administration-header .brand-symbol-frame {
+    width: 38px;
+    height: 38px;
+  }
+  .administration-header .brand-symbol {
+    width: 34px;
+    height: 34px;
+  }
+  .administration-header .connection > span:last-child {
+    display: none;
+  }
+  .administration-account-name {
+    display: none;
+  }
+  .administration-header .account-button {
+    width: 40px;
+    padding: 0;
+  }
+  .administration-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .administration-welcome {
+    padding: 22px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .administration-identity {
+    padding: 15px 0 0;
+    border-inline-start: 0;
+    border-top: 1px solid var(--border);
+    min-width: 0;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+  .administration-identity svg {
+    width: 25px;
+    height: 25px;
+    margin: 0;
+  }
+  .administration-app-header {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 18px 18px 0;
+    gap: 15px;
+  }
+  .administration-back {
+    justify-self: start;
+  }
+  .administration-app-tabs {
+    gap: 4px 10px;
+  }
+  .administration-app-tabs button {
+    font-size: 12px;
+    padding-inline: 2px;
+  }
+  .administration-app-welcome > svg {
+    display: none;
+  }
+  .administration-tool {
+    padding: 16px;
+    gap: 11px;
+  }
+  .administration-section-heading h2 {
+    font-size: 22px;
+  }
 }
 .permission-group {
   border: 1px solid var(--border);

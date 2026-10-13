@@ -139,6 +139,71 @@ const policies = [
 const logo = "/api/v1/public/branding/11111111-1111-4111-8111-111111111111";
 
 for (const lang of ["ar", "en"] as const) {
+  test(`${lang} homepage keeps welcome and clinic slogan above the logo and named clinic identity`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await landing(page, {
+      lang,
+      logoAvailable: true,
+      clinic: {
+        logo,
+        sloganAr: "معًا لصحة طفلك وطمأنينة أسرتك",
+        sloganEn:
+          "Together for your child's health and your family's peace of mind",
+      },
+    });
+    const homepage = page.locator(".landing");
+    const welcome = homepage.locator(".landing-welcome");
+    const slogan = homepage.locator(".landing-slogan");
+    const identity = homepage.locator(".landing-identity");
+    const title = identity.getByRole("heading", { level: 1 });
+    await expect(slogan).toHaveText(
+      lang === "ar"
+        ? "معًا لصحة طفلك وطمأنينة أسرتك"
+        : "Together for your child's health and your family's peace of mind",
+    );
+    await expect(title).toHaveText(
+      lang === "ar" ? clinic.nameAr : clinic.nameEn,
+    );
+    await expect(
+      homepage.getByText(
+        lang === "ar" ? clinic.physicianNameAr : clinic.physicianNameEn,
+        { exact: true },
+      ),
+    ).toHaveCount(0);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const welcomeBox = (await welcome.boundingBox())!;
+    const sloganBox = (await slogan.boundingBox())!;
+    const identityBox = (await identity.boundingBox())!;
+    const markBox = (await identity
+      .locator(".landing-clinic-mark")
+      .boundingBox())!;
+    const titleBox = (await title.boundingBox())!;
+    const specialtyBox = (await identity
+      .locator(".clinic-specialty")
+      .boundingBox())!;
+    expect(welcomeBox.y + welcomeBox.height).toBeLessThanOrEqual(sloganBox.y);
+    expect(sloganBox.y + sloganBox.height).toBeLessThanOrEqual(identityBox.y);
+    expect(titleBox.y + titleBox.height).toBeLessThanOrEqual(specialtyBox.y);
+    if (lang === "ar")
+      expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(markBox.x);
+    else expect(markBox.x + markBox.width).toBeLessThanOrEqual(titleBox.x);
+    const descriptionLines = homepage.locator(".landing-description > span");
+    await expect(descriptionLines).toHaveCount(2);
+    for (const line of await descriptionLines.all()) {
+      const lineBox = (await line.boundingBox())!;
+      const lineHeight = await line.evaluate((element) =>
+        parseFloat(getComputedStyle(element).lineHeight),
+      );
+      expect(lineBox.height).toBeLessThanOrEqual(lineHeight + 1);
+    }
+    if (testInfo.project.name === "chromium")
+      await homepage.locator(".landing-hero").screenshot({
+        path: `../.local/clinic-slogan-20261013/hero-${lang}.png`,
+      });
+  });
+
   test(`${lang} homepage shows enabled services and expands the localized published policy`, async ({
     page,
   }, testInfo) => {
@@ -207,6 +272,16 @@ for (const lang of ["ar", "en"] as const) {
   });
 }
 
+test("homepage without a configured slogan omits the doctor-name replacement", async ({
+  page,
+}) => {
+  await landing(page, { lang: "ar" });
+  await expect(page.locator(".landing-slogan")).toHaveCount(0);
+  await expect(
+    page.locator(".landing").getByText(clinic.physicianNameAr, { exact: true }),
+  ).toHaveCount(0);
+});
+
 test("homepage omits a policy section when policies exist only in another language", async ({
   page,
 }) => {
@@ -246,7 +321,10 @@ test("Arabic mobile homepage keeps contacts and hours readable without horizonta
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await landing(page, { lang: "ar" });
+  await landing(page, {
+    lang: "ar",
+    clinic: { sloganAr: "نرافق نمو طفلك ونطمئن أسرتك في كل خطوة" },
+  });
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(
     page
@@ -267,24 +345,34 @@ test("Arabic mobile homepage keeps contacts and hours readable without horizonta
   expect(phoneBox!.x - phoneLinkBox!.x).toBeLessThan(20);
   const hours = page.locator(".clinic-weekly-hours bdi").first();
   await expect(hours).toHaveAttribute("dir", "ltr");
-  await expect(hours).toHaveText("09:00 – 13:00");
-  const positions = await hours.evaluate((element) => {
-    const positions: Record<string, number> = {};
+  await expect(hours).toHaveText("09:00 ص – 01:00 م");
+  const tokens = await hours.evaluate((element) => {
+    const tokens: { text: string; x: number }[] = [];
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     let node: Node | null;
     while ((node = walker.nextNode())) {
-      for (const time of ["09:00", "13:00"]) {
-        const index = node.textContent?.indexOf(time) ?? -1;
-        if (index < 0) continue;
+      for (const match of (node.textContent || "").matchAll(
+        /\d{1,2}:\d{2}|[صم]|–/gu,
+      )) {
         const range = document.createRange();
-        range.setStart(node, index);
-        range.setEnd(node, index + time.length);
-        positions[time] = range.getBoundingClientRect().x;
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        tokens.push({ text: match[0], x: range.getBoundingClientRect().x });
       }
     }
-    return positions;
+    return tokens;
   });
-  expect(positions["09:00"]).toBeLessThan(positions["13:00"]);
+  expect(tokens.map((token) => token.text)).toEqual([
+    "09:00",
+    "ص",
+    "–",
+    "01:00",
+    "م",
+  ]);
+  expect(tokens[1].x).toBeLessThan(tokens[0].x);
+  expect(tokens[0].x).toBeLessThan(tokens[2].x);
+  expect(tokens[2].x).toBeLessThan(tokens[4].x);
+  expect(tokens[4].x).toBeLessThan(tokens[3].x);
   await expect(page.locator(".clinic-weekly-hours")).toContainText("مغلق");
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),

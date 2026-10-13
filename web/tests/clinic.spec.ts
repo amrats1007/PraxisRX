@@ -1176,7 +1176,11 @@ test("schedule settings generate distinct visit type IDs and preserve them when 
   const uuid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const schedule = page.locator(".card").filter({
-    has: page.getByRole("heading", { name: "المواعيد", exact: true }),
+    has: page.getByRole("heading", {
+      name: "أنواع الزيارات والأسعار",
+      exact: true,
+      level: 2,
+    }),
   });
   const rows = schedule.locator(".edit-row");
   const readSettings = async () =>
@@ -1195,11 +1199,7 @@ test("schedule settings generate distinct visit type IDs and preserve them when 
     ).toBeEnabled();
   };
   try {
-    await page.goto("/staff/settings");
-    await page
-      .locator(".tabs")
-      .getByRole("button", { name: "المواعيد", exact: true })
-      .click();
+    await page.goto("/staff/admin/visit-types");
     await expect(rows).toHaveCount(original.schedule.visitTypes.length);
     expect(original.schedule.visitTypes.map((type: any) => type.id)).toEqual(
       expect.arrayContaining(["e2e-examination", "e2e-journey"]),
@@ -1252,10 +1252,6 @@ test("schedule settings generate distinct visit type IDs and preserve them when 
       savedTypes.length,
     );
     await page.reload();
-    await page
-      .locator(".tabs")
-      .getByRole("button", { name: "المواعيد", exact: true })
-      .click();
     await expect(rows).toHaveCount(savedTypes.length);
     const renamed = "نوع زيارة تلقائي معدل " + nonce;
     await rows
@@ -1325,17 +1321,28 @@ test("clinic settings preserve multiline details, typed phones and different wee
     { day: 2, label: "الثلاثاء", opens: "15:00", closes: "20:15" },
     { day: 4, label: "الخميس", opens: "11:00", closes: "17:45" },
   ];
+  const identity = page.locator(".card").filter({
+    has: page.getByRole("heading", {
+      name: "البيانات والهوية",
+      exact: true,
+      level: 2,
+    }),
+  });
   const clinic = page.locator(".card").filter({
-    has: page.getByRole("heading", { name: "عيادة طب الأطفال", exact: true }),
+    has: page.getByRole("heading", {
+      name: "التواصل والموقع",
+      exact: true,
+      level: 2,
+    }),
   });
   const schedule = page.locator(".card").filter({
-    has: page.getByRole("heading", { name: "المواعيد", exact: true }),
+    has: page.getByRole("heading", {
+      name: "ساعات العمل",
+      exact: true,
+      level: 2,
+    }),
   });
-  const openSchedule = async () =>
-    page
-      .locator(".tabs")
-      .getByRole("button", { name: "المواعيد", exact: true })
-      .click();
+  const openSchedule = async () => page.goto("/staff/admin/hours");
   const save = async (key: string, card: typeof clinic) => {
     const response = page.waitForResponse(
       (r) =>
@@ -1370,16 +1377,17 @@ test("clinic settings preserve multiline details, typed phones and different wee
       auth.csrf,
       "PUT",
     );
-    await page.goto("/staff/settings");
+    await page.goto("/staff/admin/clinic?section=identity");
+    await expect(
+      identity.getByLabel("التخصص والمؤهلات بالعربية", { exact: true }),
+    ).toHaveValue(legacyClinic.specialtyAr);
+    await page.goto("/staff/admin/clinic?section=contact");
     await expect(
       clinic.getByRole("textbox", { name: "رقم الهاتف", exact: true }),
     ).toHaveValue("0212345678");
     await expect(
       clinic.getByRole("combobox", { name: "نوع الرقم", exact: true }),
     ).toHaveValue("mobile");
-    await expect(
-      clinic.getByLabel("التخصص والمؤهلات بالعربية", { exact: true }),
-    ).toHaveValue(legacyClinic.specialtyAr);
     await expect(
       clinic.getByLabel("عنوان العيادة بالعربية", { exact: true }),
     ).toHaveValue(legacyClinic.address);
@@ -1398,16 +1406,15 @@ test("clinic settings preserve multiline details, typed phones and different wee
     await expect(
       schedule.getByRole("checkbox", { name: "الاثنين", exact: true }),
     ).not.toBeChecked();
-    await page
-      .locator(".tabs")
-      .getByRole("button", { name: "عيادة طب الأطفال", exact: true })
-      .click();
-    await clinic
+    await page.goto("/staff/admin/clinic?section=identity");
+    await identity
       .getByLabel("التخصص والمؤهلات بالعربية", { exact: true })
       .fill(specialtyAr);
-    await clinic
+    await identity
       .getByLabel("التخصص والمؤهلات بالإنجليزية", { exact: true })
       .fill(specialtyEn);
+    await save("clinic", identity);
+    await page.goto("/staff/admin/clinic?section=contact");
     await clinic
       .getByLabel("عنوان العيادة بالعربية", { exact: true })
       .fill(address);
@@ -1450,12 +1457,14 @@ test("clinic settings preserve multiline details, typed phones and different wee
       phone: phones[0].number,
     });
     await page.reload();
+    await page.goto("/staff/admin/clinic?section=identity");
     await expect(
-      clinic.getByLabel("التخصص والمؤهلات بالعربية", { exact: true }),
+      identity.getByLabel("التخصص والمؤهلات بالعربية", { exact: true }),
     ).toHaveValue(specialtyAr);
     await expect(
-      clinic.getByLabel("التخصص والمؤهلات بالإنجليزية", { exact: true }),
+      identity.getByLabel("التخصص والمؤهلات بالإنجليزية", { exact: true }),
     ).toHaveValue(specialtyEn);
+    await page.goto("/staff/admin/clinic?section=contact");
     await expect(
       clinic.getByLabel("عنوان العيادة بالعربية", { exact: true }),
     ).toHaveValue(address);
@@ -1514,7 +1523,6 @@ test("clinic settings preserve multiline details, typed phones and different wee
       original.schedule.visitTypes.map((type: any) => type.id),
     );
     await page.reload();
-    await openSchedule();
     for (const hours of weeklyHours) {
       await expect(
         schedule.getByRole("checkbox", { name: hours.label, exact: true }),
@@ -1599,20 +1607,24 @@ test("actual Go print-engine SVG renders under the embedded server CSP", async (
     },
     auth.csrf,
   );
-  await page.goto("http://127.0.0.1:8080/staff/settings");
+  await page.goto("/staff/admin/print-templates");
   await page.getByLabel("اسم المستخدم", { exact: true }).fill(username);
   await page.getByLabel("كلمة المرور", { exact: true }).fill(password);
   await page.getByRole("button", { name: "تسجيل الدخول", exact: true }).click();
   await expect(page.locator(".live-indicator")).toBeVisible();
-  await page
-    .locator(".tabs")
-    .getByRole("button", { name: "قوالب الطباعة", exact: true })
-    .click();
-  await page.locator("tbody").getByText(name, { exact: true }).click();
+  const layouts = page.locator(".card").filter({
+    has: page.getByRole("heading", {
+      name: "قوالب الطباعة",
+      exact: true,
+      level: 2,
+    }),
+  });
+  await layouts.locator("tbody").getByText(name, { exact: true }).click();
   const preview = page.locator(".card").filter({
     has: page.getByRole("heading", {
       name: "معاينة فعلية من محرّك الطباعة",
       exact: true,
+      level: 2,
     }),
   });
   await preview.locator("textarea").first().fill("طفل معاينة اصطناعي أحمد");
@@ -1635,9 +1647,7 @@ test("actual Go print-engine SVG renders under the embedded server CSP", async (
     path: "test-results/screenshots/print-preview.png",
     fullPage: true,
   });
-  const notices = await page.request.get(
-    "http://127.0.0.1:8080/THIRD-PARTY-NOTICES.txt",
-  );
+  const notices = await page.request.get("/THIRD-PARTY-NOTICES.txt");
   expect(notices.ok()).toBeTruthy();
   expect(await notices.text()).toContain("Noto");
   await page.evaluate(() => navigator.serviceWorker.ready);

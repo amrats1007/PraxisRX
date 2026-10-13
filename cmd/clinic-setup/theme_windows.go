@@ -175,9 +175,6 @@ func (t *wizardTheme) TitleTextFont() uintptr {
 	return t.TitleFont
 }
 func (t *wizardTheme) BrandTextFont() uintptr {
-	if t.Language == "ar" {
-		return t.TitleFont
-	}
 	return t.BrandFont
 }
 func (t *wizardTheme) ControlError() error { return t.controlError }

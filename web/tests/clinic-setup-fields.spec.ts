@@ -282,7 +282,7 @@ for (const lang of ["ar", "en"] as const) {
         new RegExp(`<input[^>]*name="${name}"[^>]*>`),
       )?.[0];
       expect(input).toBeDefined();
-      expect(input).not.toContain("value=");
+      expect(input?.match(/\bvalue="([^"]*)"/)?.[1] ?? "").toBe("");
     }
     const first = html.indexOf(lang === "ar" ? "الطول" : "Height");
     const second = html.indexOf(lang === "ar" ? "الحرارة" : "Temperature");

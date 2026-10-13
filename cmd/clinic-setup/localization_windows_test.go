@@ -20,7 +20,7 @@ func containsArabic(s string) bool {
 }
 
 func TestInstallerCatalogResolvesEveryVisibleStateInBothLanguages(t *testing.T) {
-	keys := []string{"brand", "windowTitle", "setupTitle", "setupIntro", "modeTitle", "localMode", "lanMode", "dataTitle", "dataLabel", "backupLabel", "recoveryTitle", "recoveryHint", "phrasePending", "tokenLabel", "tokenPending", "bitlocker", "browse", "copyPhrase", "showPhrase", "hidePhrase", "install", "installing", "close", "retry", "openClinic", "copyToken", "readyStatus", "existingStatus", "resume", "autoBadge", "busyBadge", "completeBadge", "technicalDetails", "technicalHeading", "technicalDescription", "languageToggle", "themeToggleLight", "themeToggleDark", "errorTitle", "errorHeading", "errorDismiss", "errorDetails", "folderNotOwnedError", "elevationError", "noPayloadError", "existingReadError", "copyError", "openError", "installWait", "folderTitle", "failedPrefix", "savePhraseNotice", "browserError", "previewRunning"}
+	keys := []string{"brand", "brandBase", "brandAccent", "windowTitle", "updateTitle", "uninstallTitle", "completionTitle", "setupTitle", "setupIntro", "modeTitle", "localMode", "lanMode", "dataTitle", "dataLabel", "backupLabel", "recoveryTitle", "recoveryHint", "phrasePending", "tokenLabel", "tokenPending", "bitlocker", "browse", "copyPhrase", "showPhrase", "hidePhrase", "install", "installing", "close", "retry", "openClinic", "copyToken", "readyStatus", "existingStatus", "resume", "autoBadge", "busyBadge", "completeBadge", "technicalDetails", "technicalHeading", "technicalDescription", "languageToggle", "themeToggleLight", "themeToggleDark", "errorTitle", "errorHeading", "errorDismiss", "errorDetails", "folderNotOwnedError", "elevationError", "noPayloadError", "existingReadError", "copyError", "openError", "installWait", "folderTitle", "failedPrefix", "savePhraseNotice", "browserError", "previewRunning"}
 	for _, key := range keys {
 		for _, lang := range []string{"ar", "en"} {
 			text := uiText(lang, key)
@@ -32,8 +32,10 @@ func TestInstallerCatalogResolvesEveryVisibleStateInBothLanguages(t *testing.T) 
 			}
 		}
 	}
-	if uiText("ar", "brand") != "براكسيس أر إكس" || uiText("en", "brand") != "PraxisRX" {
-		t.Fatal("brand does not follow the selected language")
+	for _, lang := range []string{"ar", "en"} {
+		if uiText(lang, "brand") != "PraxisRX" || uiText(lang, "brandBase")+uiText(lang, "brandAccent") != "PraxisRX" {
+			t.Fatal("visible and drawn brands must retain the canonical Latin name in both languages")
+		}
 	}
 	if !strings.Contains(uiText("ar", "languageToggle"), "English") || !strings.Contains(uiText("en", "languageToggle"), "العربية") {
 		t.Fatal("language action does not identify its target language")
@@ -41,8 +43,8 @@ func TestInstallerCatalogResolvesEveryVisibleStateInBothLanguages(t *testing.T) 
 }
 
 func TestInstallerLanguageSelectionUsesArabicDefaultAndEnglishLocales(t *testing.T) {
-	for _, tc := range []struct{ input, want string }{{"", "براكسيس أر إكس"}, {"unknown", "براكسيس أر إكس"}, {"ar-EG", "براكسيس أر إكس"}, {" en-US ", "PraxisRX"}, {"EN", "PraxisRX"}, {"english", "براكسيس أر إكس"}} {
-		if got := uiText(tc.input, "brand"); got != tc.want {
+	for _, tc := range []struct{ input, want string }{{"", "إعداد العيادة"}, {"unknown", "إعداد العيادة"}, {"ar-EG", "إعداد العيادة"}, {" en-US ", "Clinic setup"}, {"EN", "Clinic setup"}, {"english", "إعداد العيادة"}} {
+		if got := uiText(tc.input, "setupTitle"); got != tc.want {
 			t.Errorf("language %q: got %q, want %q", tc.input, got, tc.want)
 		}
 	}

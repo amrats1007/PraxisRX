@@ -1,7 +1,7 @@
 export type Lang = "ar" | "en";
 export const dictionary = {
   ar: {
-    systemName: "براكسيس أر إكس",
+    systemName: "PraxisRX",
     dashboard: "نظرة عامة",
     patients: "المرضى",
     appointments: "المواعيد",

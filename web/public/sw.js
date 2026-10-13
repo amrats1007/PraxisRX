@@ -1,15 +1,47 @@
-const CACHE = "praxisrx-shell-v4";
+const CACHE = "praxisrx-shell-v5";
 const SHELL = [
   "/",
   "/index.html",
   "/manifest.webmanifest",
+  "/pwa-install.js",
+  "/brand/praxisrx-icon-192.png",
+  "/brand/praxisrx-icon-512.png",
   "/brand/praxisrx-symbol-light.png",
   "/brand/praxisrx-symbol-dark.png",
   "/THIRD-PARTY-NOTICES.txt",
 ];
-self.addEventListener("install", (event) =>
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL))),
-);
+async function cacheShell() {
+  const cache = await caches.open(CACHE);
+  await cache.addAll(SHELL);
+  const index = await cache.match("/index.html");
+  const html = await index.text();
+  const dependencies = new Set();
+  // Vite's current index names the hashed entry scripts/styles and any module
+  // preloads. Prepare those files before activation can remove the old cache.
+  for (const tag of html.match(/<(?:script|link)\b[^>]*>/gi) || []) {
+    const attributes = {};
+    for (const match of tag.matchAll(
+      /\s(src|href|rel)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi,
+    ))
+      attributes[match[1].toLowerCase()] = match[2] ?? match[3];
+    const rel = (attributes.rel || "").toLowerCase().split(/\s+/);
+    const reference = /^<script\b/i.test(tag)
+      ? attributes.src
+      : rel.includes("stylesheet") || rel.includes("modulepreload")
+        ? attributes.href
+        : null;
+    if (!reference) continue;
+    const url = new URL(reference, new URL("/index.html", location.origin));
+    if (
+      url.origin === location.origin &&
+      url.pathname.startsWith("/assets/") &&
+      /\.(?:m?js|css)$/i.test(url.pathname)
+    )
+      dependencies.add(url.href);
+  }
+  await cache.addAll([...dependencies]);
+}
+self.addEventListener("install", (event) => event.waitUntil(cacheShell()));
 self.addEventListener("activate", (event) =>
   event.waitUntil(
     caches

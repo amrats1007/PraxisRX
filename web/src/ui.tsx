@@ -439,6 +439,7 @@ export function CommandForm({
   className = "",
   draft,
   onDraft,
+  onCancel,
 }: {
   children: ReactNode;
   onSubmit: (v: Record<string, string>, form: HTMLFormElement) => Promise<any>;
@@ -447,6 +448,7 @@ export function CommandForm({
   className?: string;
   draft?: Record<string, string>;
   onDraft?: (fields: Record<string, string>) => void;
+  onCancel?: () => void;
 }) {
   const { online, notify, t, changed } = useApp();
   const [busy, setBusy] = useState(false);
@@ -499,6 +501,11 @@ export function CommandForm({
             )}{" "}
             {submitLabel || t("save")}
           </button>
+          {onCancel && (
+            <button type="button" onClick={onCancel}>
+              {t("cancel")}
+            </button>
+          )}
         </div>
       </fieldset>
     </form>

@@ -20940,6 +20940,14 @@
               },
               "specialtyEn": {
                 "type": "string"
+              },
+              "sloganAr": {
+                "maxLength": 200,
+                "type": "string"
+              },
+              "sloganEn": {
+                "maxLength": 200,
+                "type": "string"
               }
             },
             "type": "object"

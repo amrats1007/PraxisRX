@@ -136,7 +136,7 @@ func TestActualWizardRadioArrowsWrapWithoutEnteringFolderOrFooterControls(t *tes
 	}
 }
 
-func TestArabicBrandUsesTheBundledArabicFace(t *testing.T) {
+func TestBrandUsesBundledLatinFaceWhileArabicTitlesKeepArabicFace(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	theme, err := newWizardTheme(96)
@@ -146,12 +146,26 @@ func TestArabicBrandUsesTheBundledArabicFace(t *testing.T) {
 	defer theme.Close()
 	dc, dispose := themeTestCanvas(t, 20, 20)
 	defer dispose()
-	old, _, _ := themeSelectObject.Call(dc, theme.BrandTextFont())
-	defer themeSelectObject.Call(dc, old)
-	name := make([]uint16, 100)
-	themeGetTextFace.Call(dc, uintptr(len(name)), uintptr(unsafe.Pointer(&name[0])))
-	if decodeWindowText(name) != "Noto Sans Arabic SemiBold" {
-		t.Fatal("Arabic product name depends on a system fallback font")
+	for _, language := range []string{"ar", "en"} {
+		if err := theme.SetPresentation(language, false); err != nil {
+			t.Fatal(err)
+		}
+		titleFace := "Inter SemiBold"
+		if language == "ar" {
+			titleFace = "Noto Sans Arabic SemiBold"
+		}
+		for _, font := range []struct {
+			handle uintptr
+			face   string
+		}{{theme.BrandTextFont(), "Inter SemiBold"}, {theme.TitleTextFont(), titleFace}} {
+			old, _, _ := themeSelectObject.Call(dc, font.handle)
+			name := make([]uint16, 100)
+			themeGetTextFace.Call(dc, uintptr(len(name)), uintptr(unsafe.Pointer(&name[0])))
+			themeSelectObject.Call(dc, old)
+			if got := decodeWindowText(name); got != font.face {
+				t.Fatalf("%s native face=%q, want %q", language, got, font.face)
+			}
+		}
 	}
 }
 

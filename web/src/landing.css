@@ -5,7 +5,7 @@
   --landing-lilac-text: #726599;
   display: grid;
   gap: 30px;
-  max-width: 1120px;
+  max-width: var(--public-content-width);
   margin: 8px auto 24px;
 }
 html[data-theme="dark"] .landing {
@@ -43,10 +43,13 @@ html[data-theme="dark"] .landing {
   display: flex;
   gap: 17px;
   align-items: center;
-  margin-bottom: 22px;
+  margin-bottom: 18px;
 }
 .landing-identity > div {
   min-width: 0;
+}
+.landing-clinic-heading {
+  flex: 1;
 }
 .landing-clinic-mark {
   display: grid;
@@ -70,9 +73,22 @@ html[data-theme="dark"] .landing {
 }
 .landing-welcome {
   display: block;
-  margin-bottom: 5px;
+  margin: 0 0 6px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 16px;
+  line-height: 1.8;
+}
+.landing-welcome + .landing-identity {
+  margin-top: 18px;
+}
+.landing-slogan {
+  color: var(--teal);
+  font-weight: 500;
+  font-size: clamp(15px, 1.35vw, 18px);
+  line-height: 1.8;
+  margin: 0 0 20px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 .landing-identity .clinic-specialty {
   color: var(--teal);
@@ -81,15 +97,10 @@ html[data-theme="dark"] .landing {
   line-height: 1.8;
 }
 .landing-hero h1 {
-  margin: 0 0 10px;
-  font-size: clamp(28px, 3vw, 39px);
+  margin: 0 0 4px;
+  font-size: clamp(24px, 2.4vw, 31px);
   line-height: 1.6;
   overflow-wrap: anywhere;
-}
-.landing-physician {
-  color: var(--teal);
-  font-weight: 500;
-  margin-bottom: 15px;
 }
 .landing-description {
   max-width: 540px;
@@ -97,6 +108,9 @@ html[data-theme="dark"] .landing {
   color: var(--muted);
   line-height: 2;
   margin-bottom: 0;
+}
+.landing-description > span {
+  display: block;
 }
 .landing .landing-actions {
   flex-wrap: wrap;
@@ -265,9 +279,17 @@ html[data-theme="dark"] .landing {
 .landing .clinic-contact-details {
   gap: 18px;
 }
-.landing .clinic-address {
+.landing .clinic-address-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--border);
+}
+.landing .clinic-address {
+  flex: 1 1 200px;
+  min-width: 0;
   font-size: 14px;
   line-height: 1.9;
 }
@@ -321,7 +343,9 @@ html[data-theme="dark"] .landing {
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  align-self: flex-start;
+  align-self: center;
+  flex-shrink: 0;
+  margin-inline-start: auto;
   gap: 8px;
   min-height: 44px;
   padding: 8px 16px;
@@ -411,11 +435,19 @@ html[data-theme="dark"] .landing {
   gap: 18px;
 }
 .landing-benefit {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 3px 15px;
+  align-items: start;
+  align-content: start;
   min-width: 0;
   padding: 24px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 18px;
+}
+.landing-benefit-icon {
+  grid-row: 1 / 3;
 }
 .landing-benefit:nth-child(2) .landing-benefit-icon {
   color: var(--landing-warm-text);
@@ -426,11 +458,12 @@ html[data-theme="dark"] .landing {
   background: var(--landing-lilac);
 }
 .landing-benefit h3 {
-  margin: 15px 0 7px;
+  margin: 0;
   font-size: 16px;
   color: var(--navy);
 }
 .landing-benefit p {
+  grid-column: 2;
   color: var(--muted);
   font-size: 13px;
   line-height: 1.9;
@@ -520,21 +553,6 @@ html[data-theme="dark"] .landing {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
-  .landing-benefit {
-    display: grid;
-    grid-template-columns: 44px minmax(0, 1fr);
-    gap: 3px 15px;
-    align-items: start;
-  }
-  .landing-benefit-icon {
-    grid-row: 1 / 3;
-  }
-  .landing-benefit h3 {
-    margin: 0;
-  }
-  .landing-benefit p {
-    grid-column: 2;
-  }
 }
 @media (max-width: 450px) {
   .landing-hero {
@@ -553,13 +571,13 @@ html[data-theme="dark"] .landing {
     padding: 8px;
   }
   .landing-welcome {
-    font-size: 11px;
+    font-size: 14px;
   }
   .landing-identity .clinic-specialty {
     font-size: 12px;
   }
   .landing-hero h1 {
-    font-size: 27px;
+    font-size: 23px;
   }
   .landing-description {
     font-size: 13px;

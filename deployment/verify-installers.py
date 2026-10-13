@@ -146,6 +146,27 @@ def sidecar(path, sha):
     assert len(fields) == 2 and fields[0].lower() == sha and fields[1] == path.name
 
 
+def current_frontend(server):
+    """Check the frontend inside the packaged server, without launching it."""
+    frontend = (ROOT / "web/dist").resolve()
+    index = (frontend / "index.html").read_bytes()
+    assert index and index in server, "Packaged server has a stale frontend index; rebuild the installers"
+    references = re.findall(rb'(?:src|href)="(/assets/[^"?#]+)"', index)
+    assert references, "Current frontend index has no bundled assets"
+    for reference in references:
+        asset = (frontend / reference.decode("utf-8").lstrip("/")).resolve()
+        assert asset.is_relative_to(frontend), "Frontend asset escapes the build directory"
+        content = asset.read_bytes()
+        assert content and content in server, f"Packaged server has a stale frontend asset: {reference.decode('utf-8')}"
+    for name in (
+        "pwa-install.js", "manifest.webmanifest", "sw.js",
+        "brand/praxisrx-icon-192.png", "brand/praxisrx-icon-512.png",
+    ):
+        content = (frontend / name).read_bytes()
+        assert content == (ROOT / "web/public" / name).read_bytes(), f"Frontend build has a stale public asset: {name}"
+        assert content and content in server, f"Packaged server has a stale public asset: {name}"
+
+
 def main():
     source = (ROOT / "internal/platform/release_descriptor.go").read_text(encoding="utf-8")
     versions = re.findall(r'^const ProductVersion = "([0-9]+\.[0-9]+\.[0-9]+)"$', source, re.MULTILINE)
@@ -204,12 +225,13 @@ def main():
         assert all(type(info[field]) is int and info[field] == 1 for field in ("schemaVersion", "minSchemaVersion", "maxSchemaVersion", "updateProtocol"))
         assert pe_info(server)[0] == machine
         assert server == (OUTPUT / label / "clinic-server.exe").read_bytes()
+        current_frontend(server)
         assert server_zip.read("third-party-notices.txt") == (ROOT / "web/public/THIRD-PARTY-NOTICES.txt").read_bytes()
         for architecture in ("x86", "x64"):
             key = "client" + architecture[0].upper() + architecture[1:] + "Sha256"
             assert item[key].lower() == client_metadata[architecture]["sha256"]
         report.append({"file": str(path.relative_to(ROOT)), "bytes": len(raw), "sha256": sha, "serverSha256": digest(server)})
-    print(json.dumps({"version": version, "updateProtocol": 1, "schema": 1, "executablesLaunched": False, "artifacts": report}, indent=2))
+    print(json.dumps({"version": version, "updateProtocol": 1, "schema": 1, "frontendMatchesCurrentBuild": True, "executablesLaunched": False, "artifacts": report}, indent=2))
 
 
 if __name__ == "__main__":

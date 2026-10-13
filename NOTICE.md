@@ -1,6 +1,6 @@
 # PraxisRX attribution
 
-تم تطوير نظام براكسيس أر إكس بواسطة مسك التقنية، وهي المالكة لحقوقه. جميع حقوق النظام محفوظة.
+تم تطوير نظام PraxisRX بواسطة مسك التقنية، وهي المالكة لحقوقه. جميع حقوق النظام محفوظة.
 
 PraxisRX is developed and owned by MiskTech. All rights to the system are reserved.
 

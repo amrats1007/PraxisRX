@@ -107,23 +107,9 @@ func setupBrandPixels(dark bool, size int) ([]byte, error) {
 	return pixels, nil
 }
 
-// Keep the slogan aligned with the name after reserving the leading logo box.
-func (t *wizardTheme) brandTextBounds(bounds themeRect) themeRect {
-	if t.Language == "ar" {
-		bounds.Right -= t.px(setupBrandBox + setupBrandGap)
-	} else {
-		bounds.Left += t.px(setupBrandBox + setupBrandGap)
-	}
-	return bounds
-}
-
 func (t *wizardTheme) drawBrandSymbol(dc uintptr, bounds themeRect) {
 	size := int(t.px(setupBrandBox))
-	if t.Language == "ar" {
-		bounds.Left = bounds.Right - int32(size)
-	} else {
-		bounds.Right = bounds.Left + int32(size)
-	}
+	bounds.Right = bounds.Left + int32(size)
 	pixels, err := setupBrandFramePixels(t.Dark, size)
 	if err == nil {
 		err = t.drawIconPixels(dc, bounds, size, pixels, false)

@@ -4,7 +4,7 @@ import type { Lang } from "./i18n";
 import { Field, useApp } from "./ui";
 import "./clinic-setup-fields.css";
 
-export type ClinicPhone = {
+export type ClinicPhone = Record<string, unknown> & {
   number: string;
   kind: "mobile" | "landline" | "whatsapp" | "other";
   label?: string;
@@ -20,6 +20,11 @@ const phoneKinds = ["mobile", "landline", "whatsapp", "other"] as const;
 export function clinicPhones(current: Row = {}): ClinicPhone[] {
   if (Array.isArray(current.phones) && current.phones.length)
     return current.phones.map((phone: Row) => ({
+      ...Object.fromEntries(
+        Object.entries(phone).filter(
+          ([key]) => !["number", "kind", "label"].includes(key),
+        ),
+      ),
       number: String(phone.number || ""),
       kind: phoneKinds.includes(phone.kind) ? phone.kind : "mobile",
       ...(phone.label ? { label: String(phone.label) } : {}),
@@ -55,6 +60,11 @@ export function clinicContactValue(
   current?: Row,
 ) {
   const numbers = phones.map((phone) => ({
+    ...Object.fromEntries(
+      Object.entries(phone).filter(
+        ([key]) => !["number", "kind", "label"].includes(key),
+      ),
+    ),
     number: phone.number.trim(),
     kind: phone.kind,
     ...(phone.label?.trim() ? { label: phone.label.trim() } : {}),
@@ -159,6 +169,43 @@ export function weeklyScheduleValue(rows: WorkingDay[], lang: Lang) {
     opens: weeklyHours[0].opens,
     closes: weeklyHours[0].closes,
   };
+}
+
+export function ClinicSloganFields({ current = {} }: { current?: Row }) {
+  const { lang } = useApp();
+  const ar = lang === "ar";
+  const help = ar
+    ? "اختياري: يظهر أسفل الترحيب في الصفحة الرئيسية."
+    : "Optional: shown below the welcome message on the homepage.";
+  return (
+    <div className="wide clinic-bilingual-fields">
+      {[
+        {
+          name: "sloganAr",
+          label: ar ? "سلوجان العيادة بالعربية" : "Clinic slogan in Arabic",
+          dir: "rtl",
+        },
+        {
+          name: "sloganEn",
+          label: ar ? "سلوجان العيادة بالإنجليزية" : "Clinic slogan in English",
+          dir: "ltr",
+        },
+      ].map(({ name, label, dir }) => (
+        <label className="field" key={name}>
+          <span>{label}</span>
+          <input
+            name={name}
+            aria-label={label}
+            type="text"
+            dir={dir}
+            maxLength={200}
+            defaultValue={current[name] || ""}
+          />
+          <small>{help}</small>
+        </label>
+      ))}
+    </div>
+  );
 }
 
 export function ClinicSpecialtyFields({

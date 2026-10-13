@@ -1,6 +1,54 @@
 # Installer design QA — PraxisRX 1.0.0 and historical revisions
 
-Latest review date: 2026-10-11. The latest review covers shared web/installer preference icons. Product version remains 1.0.0 and canonical installer output remains `bin/installers`. Following sections preserve historical screenshot/artifact evidence. The chosen monogram and bilingual names remain; browser tabs now use the system symbol, while the native titlebar policy remains unchanged.
+Latest review date: 2026-10-13. The latest review covers public header/footer alignment, Arabic time-period placement, the footer release and native Chrome installation eligibility. Product version remains 1.0.0 and canonical installer output remains `bin/installers`. Following sections preserve historical screenshot/artifact evidence. The chosen monogram remains beside the exact name `PraxisRX`; browser tabs use the system symbol, while the native titlebar policy remains unchanged.
+
+## Current public alignment, footer release and Arabic periods
+
+Public header brand/preferences and footer identity/policy links align with the homepage's shared 1120px content bounds. Arabic and English landing/setup/login layouts passed 24 captures at 1920/1366/390/320px with equal edges and no horizontal overflow. Setup retains its existing maximum and non-overlapping outline/form columns; login retains its existing maximum. Representative desktop/mobile captures were opened and inspected under `.local/public-shell-corrections-20261013/alignment/`.
+
+The compact footer logo stays physically left of `PraxisRX`; release text moves below the name/slogan and reads exactly `v1.0.0`. Arabic hours use leading zeroes and place `ص`/`م` physically left of each numeric endpoint; English AM/PM remains unchanged. Separate desktop/mobile Arabic/English hours captures and glyph-position checks confirm the requested placement.
+
+Actual production Google Chrome 154 accepts the 192px/512px installation icons derived from the selected light symbol and naturally sends a trusted installation event. The button calls Chrome's original `prompt()` during a trusted click without opening fallback instructions. This isolated headless check did not display a native popup or confirm an installation on the clinic device. Product name, selected monogram and 1.0.0 version remain the current identity.
+
+Worker migration now precaches the current JS/CSS before dropping v4, preserving a usable shell when the fixture server is stopped and HTTP caching is disabled. All six worker cases pass in Chromium/Firefox/WebKit without skips. Together with 78 public UI and 24 install-control checks, 108 relevant browser cases are verified. Final Google Chrome confirms active v5 holds the current compiled bundles. Final TypeScript/Vite compilation, canonical package rebuild and exact embedded frontend/PWA asset verification passed; unchanged native code retains its preceding full test/vet evidence. Current package hashes are recorded in `docs/VERIFICATION.md`. Existing clinic-device installation remains unverified.
+
+## Previous logo, name and version order
+
+The native system header now draws the logo on the left of the Latin `PraxisRX` wordmark and the release on its right in both languages. The entire group retains Arabic right anchoring and English left anchoring. Slogan alignment follows the measured name bounds. The web shared identity group also has a fixed left-to-right interior in public/setup/login headers and the sidebar; the footer uses a compact shared logo/name with its existing release label to the right. Current framed symbol, two-color name, language controls and surrounding reading flow are retained.
+
+The native rendered-pixel regression covers 72/96/144/240 DPI, both languages and both themes; old Arabic ordering failed before implementation and corrected ordering passed. Fourteen captures from the delivered executables under `.local/system-brand-order-20261013/` include initial/completed/release-error owner states and compact/enlarged DPI. Four x64/x86 initial pairs match exactly. Arabic/light, English/dark, completed Arabic and compact Arabic captures were opened and inspected with no clipping or spacing concerns. Seven web capture scenarios verified physical logo-left/release-right ordering, correct light/dark symbol and no overflow; Arabic desktop, mobile dark footer/sidebar and English footer images were inspected.
+
+All 93 relevant browser cases are verified: 92 passed in the combined run, and all 15 app-install cases passed after fixing an early synthetic-event fixture race. Full native tests/vet and production frontend compilation passed. An x86 resource commit failed once, succeeded on exact-step retry, and canonical checksum/metadata publication finished. Exact current embedded-frontend and PE/payload inspection passed for both 1.0.0 host packages. Existing clinic-host installation remains a separate acceptance step.
+
+## Current benefit icons beside their text
+
+All three guardian-benefit cards now put the icon on the right of both title and paragraph in Arabic, and on the left in English. Their existing mobile grid is applied at every width; text retains a flexible column while the 44px icon keeps its own column. Card colors, icon artwork and localized copy remain the current design.
+
+Independent baseline/final captures under `.local/benefit-icon-row-20261013/` cover Arabic/English at 1366px, 960px, 390px and 320px. All 24 final card checks passed with a 15px gap and no horizontal overflow. Arabic/English desktop, English 960px and Arabic 320px captures were opened and inspected: the icon sits beside the text block, with natural title/body wrapping at narrow widths. Existing browser regressions passed all 60 checks across Chromium, Firefox and WebKit. Final production compilation, canonical packaging steps and exact embedded-frontend inspection passed for both 1.0.0 host packages, reusing previously completed native tests/vet for unchanged native code. Existing clinic-host installation remains a separate acceptance step.
+
+## Previous 12-hour clinic opening hours
+
+The homepage hours badges show `4:17 م – 10:17 م` for the requested afternoon range, with English AM/PM equivalents. Arabic period markers and the separator retain their correct positions through independently isolated endpoint spans. Midnight, noon, morning-to-afternoon transitions, one-digit legacy hours and closed days are covered by public UI checks. This is local wall-clock formatting without a date/timezone conversion or scheduling-data change.
+
+Arabic/English desktop captures and Arabic 390px/320px captures under `.local/clinic-hours-12h-20261013/` confirm readable, correctly ordered badges and no horizontal overflow. Desktop Arabic/English and 320px images were opened and inspected. The combined homepage/presentation suite passed 60 checks across Chromium, Firefox and WebKit; all 21 presentation checks passed again after the final legacy-parser correction. Full native tests/vet passed before the frontend-only correction; final production compilation and canonical packaging steps produced both 1.0.0 host packages. Exact embedded-frontend inspection passed. Existing clinic-host installation remains a separate acceptance step.
+
+## Current map action opposite the address
+
+The homepage map action shares the address row above phones, at the opposing edge in Arabic and English. Desktop captures `.local/clinic-map-row-20261013/contact-ar.png` and `contact-en.png` were opened and inspected: both address/button boxes overlap vertically by 44px. The 390px Arabic capture wraps the button after the address, before the separator and phones, with scroll width exactly 390px. The action retains its existing teal appearance and HTTPS link behavior. Existing browser regressions passed 54 checks; both canonical 1.0.0 packages passed full native tests/vet and current embedded-frontend inspection.
+
+## Current clinic welcome, slogan and identity
+
+The welcome stands alone, followed by the selected-language clinic slogan. The uploaded logo is beside the clinic name, with multiline specialty/qualifications below the name. The previous physician line is replaced by the optional slogan configured during setup or through clinic settings. The unchanged description is divided into two desktop lines, with normal responsive wrapping on mobile. The original white/teal palette, restrained pediatric accents, logo containment/fallback, contacts, hours and portal actions remain.
+
+Arabic and English desktop hero captures `.local/clinic-slogan-20261013/hero-ar.png` and `hero-en.png`, plus the Arabic mobile capture, were opened and inspected with synthetic clinic data. The clinic name and specialty align beside the logo in each reading direction; the welcome and slogan have independent rows. Desktop description checks, mobile overflow checks and setup/settings save/edit/clear checks passed in Chromium, Firefox and WebKit. The canonical 1.0.0 host packages passed full native tests/vet and exact embedded-frontend inspection. Existing clinic-host installation remains a separate acceptance step.
+
+## Current English product name in both languages
+
+The web header, sidebar, footer attribution and unnamed-clinic fallbacks display `PraxisRX` in Arabic and English. The split navy `Praxis` and teal `RX` wordmark uses English language metadata and left-to-right direction. Native setup, update, uninstall, completion and error titles also use `PraxisRX`; its header retains Arabic placement while drawing adjacent Latin spans with the bundled Inter face. Arabic titles and surrounding controls retain their bundled Arabic font.
+
+Arabic and English setup/footer screenshots under `.local/english-system-name-20261013/` were opened and inspected. Existing browser checks cover setup, login, authenticated sidebar, language switching, attribution and preserved configured clinic names. Native render checks cover both architectures, both languages/themes and DPI 72/96/144/240, including a pixel assertion that navy `Praxis` precedes teal `RX`.
+
+The canonical 1.0.0 build completed with full Windows amd64/386 tests and vet. Eight offscreen initial screenshots from the delivered host installers cover both languages/themes, with four identical x86/x64 pairs. Arabic/light and English/dark delivered images were opened and inspected: the English name remains readable and ordered correctly beside the symbol and version. Exact embedded-frontend and installer-file verification passed; this was local build/preview verification without a clinic-host installation.
 
 ## Current preference icon parity
 
@@ -8,7 +56,7 @@ The installer now uses the same pinned Lucide Globe, Moon and Sun paths as the w
 
 Actual offscreen native preview builds under `.local/preference-icon-review/` were inspected in Arabic/light, English/dark and Arabic/dark at 144 DPI. All four language/theme combinations rendered successfully at 96 DPI, and equivalent Arabic/light and English/dark x86/x64 images were byte-identical. Full amd64 installer tests, affected x86 icon/dialog tests, and native static checks on both architectures passed. Chromium, Firefox and WebKit verified the current web bundle's exact library paths, icon sizes and preserved language/theme switching. These preview runs did not perform an installation.
 
-## Current canonical name and framed symbol
+## Previous canonical name and framed symbol
 
 The web symbol sits in a 44px rounded tile (40px on compact mobile layouts) with light/dark backgrounds, border, inset bevel and outer shadow. The native symbol keeps its existing 44px DPI-scaled layout box and adds rounded background, tinted border, inner highlight and lower shadow. Both retain the selected PNG bytes, bilingual live name, reading order and monogram direction.
 
@@ -214,3 +262,56 @@ Final result: passed for the requested shared-address change. Host installation 
 The selected first P/R symbol is used directly as transparent theme PNGs beside the live name, including RTL without mirroring. CUA reviewed the public header, authenticated sidebar and 360px mobile view. A discovered Arabic mobile close-button overlap was fixed; final measured clearance is 9.59px, with no horizontal overflow. The symbol remains clear on dark backgrounds. Ten native captures cover both languages/themes, 72/96/240 DPI, completion and the localized failure popup. Corresponding x64/x86 views match exactly. The original image, colors, slogan and version spacing remain clear.
 
 Evidence is under `.local/system-brand-review-20261009/`, including `final-web-*` screenshots and `native-*` captures. Full Go tests/vet and exact installer validation passed on both architectures; presentation tests passed in three browser engines. Offline-theme behavior passed in Chromium and Firefox after adding both images to the static shell cache. Windows WebKit offline emulation demonstrably also breaks local PNG blob decoding; its narrowly documented test skip is recorded with diagnostic evidence in the verification report. No unresolved product finding remains in this branding scope. Physical installation was not performed.
+
+## Independent administration applications — 2026-10-13
+
+**Approved direction and scope**
+
+The user approved the separate administration surface and then the expanded directory: 39 permission-controlled tools in eight groups, without a sidebar. Each tool opens its own application; applications with child sections have their own homepage and header navigation. The implemented surface retains PraxisRX branding, Arabic RTL and English LTR, existing theme preferences, account controls and explicit return to the previous work surface where the account is authorized to use it. The product version remains 1.0.0.
+
+**Reference and rendered evidence**
+
+The selected generated references are preserved under `.local/administration-applications/`: `reference-directory.png` (935 × 1683), `reference-clinic.png` and `reference-contact.png` (both 1487 × 1058). The reviewed final Chromium full-page Arabic captures are `ar-1440-directory.png` (1440 × 2914), `ar-1440-clinic.png` (1440 × 1001), and `ar-1440-clinic-contact.png` (1440 × 1659), captured from a 1440 × 900 viewport. Mobile Arabic captures use a 390 × 900 viewport and measure 390 × 5868, 390 × 1375 and 390 × 1982 respectively. English captures at 1440 × 900 are also retained for all three surfaces. The responsive tests additionally cover both directions at 768px.
+
+All three reference/render pairs were opened together through `comparison-directory.png`, `comparison-clinic.png` and `comparison-contact.png`; the directory header, hero, search and initial cards were also inspected in `comparison-directory-focus.png`. The comparison helper normalizes each full image to 720px wide with its aspect ratio intact and places them side by side. Full-page heights differ because the production interface retains real controls and complete fields. The focused directory sheet is explicitly a crop, not full-page evidence.
+
+**Fidelity review and corrections**
+
+- Structure and navigation: full-width administration header, no sidebar/overlay/mobile menu, eight titled directory groups and 39 actionable cards. Application breadcrumb, back action and local section navigation match the approved flow. Other workspaces keep their established navigation.
+- Typography and spacing: the first review found small directory copy. Final card titles are 16px, descriptions 13px, group titles 18px, section navigation 14px and child-home titles 30px. The RTL hierarchy, line wrapping, card gutters, form action spacing and mobile header were recaptured and checked.
+- Color and imagery: the administration purple accent and pale hero surfaces distinguish this space while retaining the existing PraxisRX symbol, local fonts, theme behavior and shared controls. Clinic child cards received distinct identity/services/contact icons after the initial repeated-icon review.
+- Content and controls: the production clinic form retains bilingual addresses, phone descriptions/types, logo controls, validation, save/cancel, notification/preferences controls, footer and the synthetic development banner. These are intentional functional additions to the simplified generated contact reference. No invented clinical or business capabilities were added to populate the directory.
+- States and behavior: search and empty results, permission filtering, denied deep links, local application sections, legacy bookmarks, reload and browser back/forward were verified. An actual preview exposed retained scroll position after opening a bottom directory card; administration route changes now start at the top of the application, with a passing three-engine regression. Contact Cancel returns without a write and restores stored data on reopening.
+- Data preservation: isolated saves retain hidden settings and opaque phone metadata. Independent review identified removed visit types retaining daily/portal capacity references; only references to the deleted type are now pruned, with retained limits and metadata covered by regression tests.
+
+The final embedded frontend was also opened through the in-app browser against the actual Go development server with a separate synthetic store. It showed 39 cards, zero sidebar elements, the current `/assets/index-vhp6ptUj.js` module, and no captured JavaScript error logs. The directory and clinic/contact journey were visually inspected, and the directory preview was left open for the user.
+
+**Verification and remaining observations**
+
+The production frontend build, scoped three-engine suites, broader workspace regressions, final navigation/scroll/responsive checks and three real-backend settings/printing journeys passed; detailed results and artifact identity are recorded in `docs/VERIFICATION.md`. No unresolved P1/P2 design finding remains. A P3 observation remains: the contact section heading and form card title repeat the same label; it does not impair navigation, readability or functionality and was retained to preserve the existing form hierarchy.
+
+This visual review covers the local source and synthetic preview. At the initial UI sign-off the canonical installers had not been rebuilt, and an installed clinic host was not used for acceptance.
+
+The subsequent installer request was completed on 2026-10-13: both canonical 1.0.0 host packages now embed the exact frontend bytes reviewed here. The full native build/tests/static checks, staged and canonical file-only payload validation, independent artifact review and six read-only plans passed. Current package identities and the retained previous-artifact snapshot are recorded in `docs/VERIFICATION.md`. This packaging follow-up changed no visual source and does not establish physical clinic-host acceptance.
+
+final result: passed
+
+## Shared system header and normal administration colors — 2026-10-13
+
+The user explicitly changed the approved palette direction: administration must use the same colors as the rest of PraxisRX, and the administration global header must be adopted on every system page. The earlier generated directory reference was opened together with the final 39-card directory capture. Its layout/hierarchy remains the visual reference; purple is intentionally replaced by the existing system teal tokens at the user's request.
+
+`SystemHeader` now renders once above the full page on both unauthenticated and authenticated surfaces. The reviewed scope includes landing, initial setup, staff/guardian login and guardian registration, work, guardian and administration, plus existing password/policy gates. The old sidebar logo/logout duplication is consolidated into the header, while operational/guardian navigation remains below it. Local application section headers and form content are retained.
+
+Twenty screenshots are preserved under `.local/shared-header-review`. The 390 × 900 and 1440 × 900 Chromium viewport matrix captures seven surfaces in Arabic, plus English public/work/admin at 1440px. Additional wildcard captures show all 39 administration cards in both themes, and a dark work capture covers 390px. Limited-grant administration captures intentionally show 19 allowed tools, preserving visible permission filtering.
+
+The reviewer opened the reference and final directory together, then actual Arabic public/work/admin and mobile work/guardian images, English work and dark 39-card administration. Representative full-page dimensions are: `ar-1440-work.png` 1440 × 1123, `ar-1440-public.png` 1440 × 1369, `ar-1440-admin-all.png` and its dark counterpart 1440 × 2914, `ar-390-work.png` 390 × 1691, and `ar-390-guardian.png` 390 × 2027. Images retain their native aspect ratios; no simulated product pixels or reconstructed screenshots were used.
+
+The header identity, 74px desktop minimum height, 2px teal divider, action grouping, RTL/LTR brand direction, typography, spacing, muted text and rounded controls were compared across the actual surfaces. The shared light/dark surface/text/teal palette is consistent. Mobile wrapping keeps all controls visible at 44px touch size, and the measured header height moves the sidebar/drawer beneath it. The logo is not mirrored; long synthetic clinic/account names wrap or truncate deliberately without overlapping controls. Content/footer layouts and print output retain their established hierarchy.
+
+The 63 scoped header checks passed in all three engines, including primary-action/header color comparisons in both themes and account/menu/switch/preference behavior. The broader suite had 254 passes and one Firefox context-teardown timeout; its unchanged case passed in the isolated rerun. Source review, formatting, frontend build, both full native build/test/vet passes, independent/staged/canonical package validation and six read-only plans passed. Detailed evidence and latest hashes are in `docs/VERIFICATION.md`.
+
+The exact embedded x64 frontend was also inspected in the actual in-app synthetic development preview: one shared header, all 39 admin cards, normal teal colors, successful return to the work surface with its retained sidebar, the current module filename and no captured JavaScript error logs. The updated preview remains open for the user. This does not establish deployed-clinic acceptance.
+
+No actionable design finding remains within this header/palette scope. The earlier contact-title P3 observation is unchanged and outside this visual change.
+
+final result: passed

@@ -1,4 +1,4 @@
-# PraxisRX | براكسيس أر إكس — Pediatrics v1.0.0
+# PraxisRX — Pediatrics v1.0.0
 
 Native Windows 10/11 pediatric clinic host for a dedicated or everyday computer, with separate staff/guardian portals, SQLite audit-backed workflows, encrypted immutable files and portable backups. Windows editions/builds are not pinned. Data/backup folders may share a disk, NTFS is not required, and BitLocker is optional. Web assets, bilingual fonts and notices are embedded in the Go executable; Node and Office are not runtime dependencies.
 
@@ -14,7 +14,7 @@ See the [implementation ledger](docs/IMPLEMENTATION.md) and [verification eviden
 
 For installation on the clinic host, use the [acceptance worksheet](docs/INSTALLATION-ACCEPTANCE.md) to record prerequisites, actual configuration, recovery drills and physical-device evidence. A [LAN-only runtime example](deployment/runtime.lan.example.json) keeps external listeners absent until provisioned.
 
-تم تطوير نظام براكسيس أر إكس بواسطة مسك التقنية، وهي المالكة لحقوقه. جميع حقوق النظام محفوظة.
+تم تطوير نظام PraxisRX بواسطة مسك التقنية، وهي المالكة لحقوقه. جميع حقوق النظام محفوظة.
 
 PraxisRX is developed and owned by MiskTech. All rights to the system are reserved.
 

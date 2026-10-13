@@ -102,6 +102,91 @@ test("public address follows the selected language with legacy fallback", async 
   await expect(page.locator(".clinic-address")).toHaveText("العنوان العربي");
 });
 
+test("clinic slogans retain saved values on unrelated edits and can be edited or cleared", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem("praxisrx-language", "en"),
+  );
+  let settings: any = {
+    clinic: {
+      nameAr: "عيادة",
+      nameEn: "Clinic",
+      sloganAr: "رعاية طفلك تبدأ هنا",
+      sloganEn: "Your child's care starts here",
+      physicianNameAr: "طبيب العيادة",
+      physicianNameEn: "Clinic physician",
+      address: "القاهرة",
+      phone: "01012345678",
+    },
+    _versions: { clinic: 1 },
+  };
+  const saves: any[] = [];
+  await page.route("**/api/v1/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    let data: any = {};
+    if (path.endsWith("/setup")) data = { required: false, development: true };
+    else if (path.endsWith("/public/clinic"))
+      data = { clinic: settings.clinic, policies: [] };
+    else if (path.endsWith("/auth/me"))
+      data = {
+        actor: {
+          id: "test",
+          name: "Doctor",
+          portal: "staff",
+          permissions: ["*"],
+          mustChangePassword: false,
+        },
+        csrf: "test",
+      };
+    else if (path.endsWith("/staff/settings")) data = settings;
+    else if (path.endsWith("/staff/settings/clinic")) {
+      saves.push(request.postDataJSON());
+      settings = {
+        clinic: saves.at(-1).value,
+        _versions: { clinic: settings._versions.clinic + 1 },
+      };
+    }
+    await route.fulfill({ json: { data } });
+  });
+  await page.goto("/staff/settings");
+  const arabicSlogan = page.getByLabel("Clinic slogan in Arabic", {
+    exact: true,
+  });
+  const englishSlogan = page.getByLabel("Clinic slogan in English", {
+    exact: true,
+  });
+  await expect(arabicSlogan).toHaveValue("رعاية طفلك تبدأ هنا");
+  await expect(englishSlogan).toHaveValue("Your child's care starts here");
+  await page.locator('[name="nameEn"]').fill("Updated clinic");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => saves.length).toBe(1);
+  expect(saves[0].value).toMatchObject({
+    nameEn: "Updated clinic",
+    sloganAr: "رعاية طفلك تبدأ هنا",
+    sloganEn: "Your child's care starts here",
+    physicianNameAr: "طبيب العيادة",
+    physicianNameEn: "Clinic physician",
+  });
+  await expect(
+    page.getByRole("button", { name: "Save", exact: true }),
+  ).toBeEnabled();
+  await arabicSlogan.fill("");
+  await englishSlogan.fill("Growing together");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => saves.length).toBe(2);
+  expect(saves[1].value).toMatchObject({
+    sloganAr: "",
+    sloganEn: "Growing together",
+    physicianNameAr: "طبيب العيادة",
+    physicianNameEn: "Clinic physician",
+  });
+  await page.reload();
+  await expect(arabicSlogan).toHaveValue("");
+  await expect(englishSlogan).toHaveValue("Growing together");
+});
+
 test("setup previews the selected logo and uploads it only when saving the complete form", async ({
   page,
 }) => {
@@ -146,10 +231,18 @@ test("setup previews the selected logo and uploads it only when saving the compl
   await expect(
     page.getByRole("button", { name: "رفع الشعار", exact: true }),
   ).toHaveCount(0);
+  await expect(
+    page.getByLabel("سلوجان العيادة بالعربية", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByLabel("سلوجان العيادة بالإنجليزية", { exact: true }),
+  ).toBeVisible();
   for (const [name, value] of Object.entries({
     token: "test-token",
     nameAr: "عيادة الاختبار",
     nameEn: "Test clinic",
+    sloganAr: "معاً لنمو صحي",
+    sloganEn: "Growing healthy together",
     specialtyAr: "طب الأطفال",
     specialtyEn: "Pediatrics",
     address: "القاهرة",
@@ -189,6 +282,8 @@ test("setup previews the selected logo and uploads it only when saving the compl
   expect(calls[0].token).toBe("test-token");
   const payload = calls[1].body;
   expect(payload.clinic).toMatchObject({
+    sloganAr: "معاً لنمو صحي",
+    sloganEn: "Growing healthy together",
     addressEn: "Cairo",
     logo: "/api/v1/public/branding/test-logo",
     physicianNameAr: "طبيب الاختبار",
@@ -205,9 +300,12 @@ test("setup previews the selected logo and uploads it only when saving the compl
     total: 50,
     visitTypes: [{ visitType: payload.schedule.visitTypes[0].id, daily: 8 }],
   });
+  await page.locator('[name="sloganAr"]').fill("");
+  await page.locator('[name="sloganEn"]').fill("");
   await page.locator('button[type="submit"]').click();
   await expect.poll(() => calls.length).toBe(3);
   expect(calls[2].path).toBe("/api/v1/setup");
+  expect(calls[2].body.clinic).toMatchObject({ sloganAr: "", sloganEn: "" });
 });
 
 for (const [lang, theme, width] of [

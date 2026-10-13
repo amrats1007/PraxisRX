@@ -2,12 +2,10 @@ import {
   Activity,
   CalendarDays,
   ClipboardList,
-  FileBarChart,
   HeartPulse,
   House,
   LayoutDashboard,
   MessageCircle,
-  Package,
   Settings,
   ShieldCheck,
   Stethoscope,
@@ -16,6 +14,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Actor } from "./api";
+import {
+  administrationApplication,
+  legacyAdministrationApplication,
+  visibleAdministrationApplications,
+} from "./administration-model";
 
 export type StaffWorkspaceRole = "doctor" | "assistant" | "admin";
 export type WorkspaceSurface = "work" | "admin" | "guardian";
@@ -96,27 +99,6 @@ const assistance: WorkspaceItem[] = [
   },
   { id: "chat", icon: MessageCircle, permissions: ["chat.use"] },
 ];
-const administration: WorkspaceItem[] = [
-  { id: "administration", icon: ShieldCheck },
-  { id: "reports", icon: FileBarChart, permissions: ["reports.read"] },
-  {
-    id: "finance",
-    icon: Wallet,
-    permissions: ["refunds.approve", "refunds.execute"],
-  },
-  { id: "stock", icon: Package, permissions: ["stock.manage"] },
-  {
-    id: "settings",
-    icon: Settings,
-    permissions: [
-      "settings.manage",
-      "users.manage",
-      "printing.manage",
-      "growth.manage",
-      "backup.manage",
-    ],
-  },
-];
 const guardian: WorkspaceItem[] = [
   { id: "home", icon: House },
   { id: "children", icon: Users },
@@ -139,11 +121,15 @@ export function workspaceNavigation(
 ): WorkspaceItem[] {
   if (actor?.portal === "guardian") return guardian;
   if (surface === "admin")
-    return canUseAdministration(actor)
-      ? granted(actor, administration)
-      : staffWorkspaceRole(actor) === "admin"
-        ? [administration[0]]
-        : [];
+    return canUseAdministration(actor) || staffWorkspaceRole(actor) === "admin"
+      ? [
+          { id: "administration", icon: ShieldCheck },
+          ...visibleAdministrationApplications(actor).map((application) => ({
+            id: application.id,
+            icon: application.icon,
+          })),
+        ]
+      : [];
   if (staffWorkspaceRole(actor) === "admin") return [];
   return [
     { id: "dashboard", icon: LayoutDashboard },
@@ -178,15 +164,31 @@ export function resolveWorkspaceLocation(
           ? "admin"
           : "work";
   const nav = workspaceNavigation(actor, surface);
-  const page = nav.some((item) => item.id === location.page)
-    ? location.page
+  const legacy =
+    surface === "admin"
+      ? legacyAdministrationApplication(location.page, location.section)
+      : undefined;
+  const requested =
+    location.page === "settings" && !location.section && surface === "admin"
+      ? visibleAdministrationApplications(actor).find(
+          (application) =>
+            !["finance", "stock", "reports"].includes(application.group),
+        )?.id || "administration"
+      : legacy?.page || location.page;
+  const page = nav.some((item) => item.id === requested)
+    ? requested
     : nav[0]?.id || "dashboard";
+  const application =
+    surface === "admin" ? administrationApplication(page) : undefined;
+  const section =
+    !legacy &&
+    application?.sections.some((item) => item.id === location.section)
+      ? location.section
+      : undefined;
   return {
     surface,
     page,
-    ...(page === "settings" && location.section
-      ? { section: location.section }
-      : {}),
+    ...(section ? { section } : {}),
   };
 }
 export function workspacePath(location: WorkspaceLocation) {
@@ -225,6 +227,8 @@ export function workspacePageTitle(
   lang: "ar" | "en",
   translate: (key: string) => string,
 ) {
+  const application = administrationApplication(page);
+  if (application) return application.title[lang === "ar" ? 0 : 1];
   const titles: Record<string, [string, string]> = {
     dashboard: ["يوم العمل", "My workday"],
     home: ["الرئيسية", "Home"],

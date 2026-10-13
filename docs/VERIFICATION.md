@@ -1,8 +1,138 @@
 # Current 1.0.0 and historical verification
 
-Latest verification date: 2026-10-11, Africa/Cairo. The installer now supports authenticated offline host updates from a newer setup file. All real product, server, client and package versions remain **1.0.0** until the owner explicitly requests a new release. The canonical output is `bin/installers`. Windows 10/11, x86/x64, optional BitLocker and flexible data/backup storage remain the installer policy. The following section is current; preceding corrections are retained below as historical evidence. Local software/build verification is separate from installation on another PC and physical clinic-host acceptance.
+Latest verification date: 2026-10-13, Africa/Cairo. The installer supports authenticated offline host updates from a newer setup file. All real product, server, client and package versions remain **1.0.0** until the owner explicitly requests a new release. The canonical output is `bin/installers`. Windows 10/11, x86/x64, optional BitLocker and flexible data/backup storage remain the installer policy. The following section is current; earlier corrections are retained below as historical evidence. Local software/build verification is separate from installation on another PC and physical clinic-host acceptance.
 
-## Current 1.0.0 retry after reopening a partially removed host
+## Current 1.0.0 public shell, Arabic periods and Chrome installation
+
+Arabic clinic times now have two-digit 12-hour hours and an isolated RTL endpoint: the Arabic `ص`/`م` marker sits physically to the left of the readable numeric time. The enclosing interval retains chronological left-to-right order. English AM/PM, legacy input parsing, closed days, stored schedule values and timezone behavior are preserved. Footer release text is exactly `v1.0.0` below the logo/name and slogan. Public header, main content and footer use a shared 1120px content width with responsive gutters.
+
+Independent geometry checks passed 24 Arabic/English landing/setup/login states at 1920/1366/390/320px. Header, landing, footer overview and copyright edges differ by less than 0.001px; there is no horizontal overflow. Six separate hours captures verify marker-to-digit positions on desktop and mobile. Representative screenshots were opened and inspected. Evidence is under `.local/public-shell-corrections-20261013/`.
+
+The sole 1254px PWA icon was rejected by actual Google Chrome 154.0.8037.99 with `manifest-missing-suitable-icon`; its desktop maximum is 1024px. The manifest now uses real 192px/512px PNG copies of the same selected symbol. A synchronous external `/pwa-install.js` loaded before the manifest captures `beforeinstallprompt` before React mounts, complies with `script-src 'self'`, and holds the single-use event until a direct user click invokes `prompt()`. The visible product/version remains `PraxisRX`/1.0.0; manifest/cache v5 is an asset-cache revision.
+
+All 24 install-control regressions passed in Chromium, Firefox and WebKit, including early events, trusted user activation, dismissal/new prompts, rejection, installed state and actual PNG dimensions. Production files served locally to a normal persistent Google Chrome profile have no installability errors and naturally emit a trusted `BeforeInstallPromptEvent`. A trusted click called Chrome's original `prompt()` with active user activation, consumed the stored event, and displayed no fallback instructions. The headless native choice remained pending after 15 seconds; no installation confirmation was supplied, and a visible native popup or completed clinic-device installation was not observed. `https://PraxisRX:8443` remains unreachable from this test environment with `ERR_NAME_NOT_RESOLVED`.
+
+The service worker now prepares the current index's same-origin hashed JS/CSS dependencies before v5 activation deletes v4. A real HTTP regression reproduced the previous blank offline shell after migration, then passed with the correction. All six metadata/migration checks pass across the three engines: stopping the fixture server with `Cache-Control: no-store` verifies offline HTML, JS/CSS, manifest freshness and API exclusion without relying on HTTP cache. This also corrects the WebKit fixture limitation: routed API responses and `context.setOffline` emulation previously failed inside worker fetches, whereas actual server shutdown passes without skips. All 108 relevant cases are verified: 78 public UI checks, 24 install-control checks and six worker checks. Final production Google Chrome confirms both current hashed bundles are present in `praxisrx-shell-v5` and installation remains eligible.
+
+Production TypeScript/Vite compilation and all canonical host/client packaging steps passed. The local `repackage-verified.ps1` reuses the completed amd64/386 native tests/vet from the preceding brand-order build, checks 411 native inputs have not changed since those checks, and authenticates the preserved verified artifacts before rebuilding the frontend and every package. `deployment/verify-installers.py` passed PE, manifest, ZIP allowlist, version/schema/protocol and SHA256 checks; freshness now also compares bootstrap, manifest, worker and both derived installation icons against current source/build bytes inside each packaged server. Product/package versions stay 1.0.0; final metadata is dated `2026-10-13T09:52:38.5636067Z`.
+
+| Current host artifact | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 39,244,288 | `0cf78d7905c337a558918af7c3000f8f1f4472950413313d953353f3aae4e7bd` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 38,173,696 | `8ee3d7eb8a6fb9bbf8cdb125ccb3ea32455f3961706eb3da205ae2642f43ba33` |
+
+Previous packages are retained under `.local/public-shell-corrections-20261013/prior-installers/installers`. These rebuilt same-version packages are for fresh installation; the authenticated update path still refuses different server bytes with the same version. No existing clinic installation, data or keys were changed. Physical clinic-host and completed Chrome-install acceptance remain separate from these local checks.
+
+## Previous 1.0.0 system logo/name/version order in both languages
+
+System identity groups now use the same physical left-to-right order in Arabic and English: logo, `PraxisRX`, then the product release version where displayed. Native setup keeps the group at the existing language-dependent header edge, measures the entire group before placing it, and aligns the slogan with the name. The shared renderer covers all main wizard states. Web public/setup/login headers and authenticated sidebars use an isolated left-to-right identity group; the footer uses the same compact logo/name group with its existing release label on the right and slogan below. Configured clinic branding remains separate.
+
+The existing native pixel test was observed failing only its eight Arabic DPI/theme cases before the change; all English cases passed. The corrected renderer passed the focused test in 6.246s. Full Windows amd64/386 tests and vet completed in the canonical build (installer suites: 68.646s and 35.871s). Production TypeScript/Vite compilation passed. The x86 Windows resource commit initially failed at `EndUpdateResourceW`; repeating the exact manifest step succeeded, then the remaining canonical checksum/aggregate metadata steps completed through the local `finish-package-metadata.ps1`. The original failed-step log is preserved alongside the recovery record; no builder/runtime retry behavior was changed.
+
+The combined browser run passed 92 of 93 checks across Chromium, Firefox and WebKit. Its WebKit synthetic install-prompt fixture sent the event before the app was ready, opening the fallback instructions. The two synthetic prompt tests now wait for the setup form before sending the event; all 15 app-install checks passed afterward, covering the one previously failed case. Thus all 93 relevant cases are verified. Seven Arabic/English desktop/mobile setup/login/sidebar/footer capture scenarios passed logo order, release placement, active image theme and overflow checks. Representative screenshots were opened and inspected.
+
+Fourteen offscreen screenshots were generated from the delivered installers, covering both languages/themes, initial/completed/release-error owner states and 72/96/144 DPI. All four matching x64/x86 initial pairs are byte-identical. Arabic/light, English/dark, completed Arabic and compact Arabic views were opened and inspected: logo is left, version is right, and the slogan aligns below the name. File-only `deployment/verify-installers.py` passed, including `frontendMatchesCurrentBuild: true`; preview reports bind their captures to the delivered executable hashes. Evidence is under `.local/system-brand-order-20261013/`. All product/package versions remain 1.0.0; final metadata is dated `2026-10-13T08:32:57.4464015Z`.
+
+| Host artifact verified at that revision | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 39,146,496 | `978b27bb57f99866d324c07573705d21a820797dfcd3cb4dbcaedd1d1e42d581` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 38,083,584 | `c0942afa9ee43802f39616e98c11b2e9b2efa959e8e9eacfa3dd26201df5f008` |
+
+Previous packages are retained under `.local/system-brand-order-20261013/prior-installers/installers`. These rebuilt same-version packages are for fresh installation; the supported update path still refuses different server bytes with the same version. No existing clinic host was installed or changed; affected-device acceptance remains unverified.
+
+## Previous 1.0.0 benefit icons beside the title and description
+
+The three homepage guardian-benefit cards now place each icon beside both the title and description: on the right in Arabic and on the left in English. The existing mobile grid is now the base layout, with a fixed 44px icon column and a flexible text column; logical direction determines the side. The CSS-only change keeps text spacing consistent when adjacent cards have different content heights.
+
+All 60 existing homepage/presentation checks passed across Chromium, Firefox and WebKit. Independent geometry checks covered all 24 cards in Arabic/English at 1366px, 960px, 390px and 320px: icons sit on the requested side of both text elements, with a 15px gap and no card or viewport overflow. Before-change captures show the stacked desktop layout; final screenshots were inspected in both languages, including narrow/mobile layouts. Evidence is under `.local/benefit-icon-row-20261013/`.
+
+Production TypeScript/Vite compilation and canonical host/client packaging steps passed for both architectures. The unchanged native implementation reuses the completed full amd64/386 tests and vet recorded in `.local/clinic-hours-12h-20261013/build-installers.log`; no newer native inputs were found. The local `repackage-verified.ps1` records this reuse without changing the canonical builder. File-only `deployment/verify-installers.py` passed, including `frontendMatchesCurrentBuild: true`. All versions remain 1.0.0; final metadata is dated `2026-10-13T07:59:48.3570360Z`.
+
+| Current host artifact | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 39,147,008 | `6506a874e47014672c5c8f4a3570c4d97c8840405bd9cebf647c434e091656c4` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 38,083,584 | `9d0e9bd84e526c19c175bc2ef9950071fb8510c7f1e8cf480bdcf20944f04fd4` |
+
+Previous packages are retained under `.local/benefit-icon-row-20261013/prior-installers/installers`. These rebuilt same-version packages are for fresh installation; the supported update path still refuses different server bytes with the same version. No existing clinic host was installed or changed; affected-device acceptance remains unverified.
+
+## Previous 1.0.0 clinic hours in the 12-hour format
+
+The homepage clinic-hours card now formats each local opening/closing time in the 12-hour system: `16:17 – 22:17` becomes `4:17 م – 10:17 م` in Arabic and `4:17 PM – 10:17 PM` in English. Midnight/noon use 12 with the correct period. Each endpoint is independently isolated inside the left-to-right range so Arabic period markers stay with their own numbers. Weekly-hours precedence, legacy schedules and closed days remain; schedule storage and editing retain their existing local-time values. One-digit legacy hours such as `9:00`, accepted by backend parsing, also receive the period marker.
+
+The combined homepage/presentation suite passed all 60 checks across Chromium, Firefox and WebKit, including actual glyph-position assertions for `9:00`, `ص`, the separator, `1:00` and `م`. A legacy compatibility test was observed failing before the parser correction; all 21 presentation checks passed again after that correction. Arabic/English desktop and Arabic 390px/320px captures confirmed correct marker order and no horizontal overflow. Evidence is under `.local/clinic-hours-12h-20261013/`; the earlier incorrect marker geometry is retained alongside final captures.
+
+The full canonical `deployment/build-installers.ps1` passed Windows amd64/386 tests and vet (installer suites: 31.838s and 65.585s). After the final frontend-only parsing correction, production TypeScript/Vite compilation and the unchanged canonical packaging steps ran again for both architectures, reusing the completed native checks. The local `repackage-verified.ps1` records that bounded reuse; it does not modify the canonical builder. File-only `deployment/verify-installers.py` passed, including `frontendMatchesCurrentBuild: true`. All versions remain 1.0.0; final metadata is dated `2026-10-13T07:51:39.2079573Z`.
+
+| Current host artifact | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 39,147,008 | `ff792aa53ff1d7eb4d988e756aa710da9c3c4389ce639e5769095a3c8c6afe3a` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 38,083,584 | `73247086b03db0645ddb8d81cff71c4b73ec0d0d6748837b863441ec8a8b48c8` |
+
+The previous map-layout packages are retained under `.local/clinic-hours-12h-20261013/prior-installers/installers`. These rebuilt same-version packages are for fresh installation; the supported update path still refuses different server bytes with the same version. No existing clinic host was installed or changed; affected-device acceptance remains unverified.
+
+## Previous 1.0.0 homepage map action beside the address
+
+The homepage clinic-location action now sits opposite the address in the same row, above the phone list. Arabic/English reading direction determines the opposing edge; narrow layouts wrap the action after the address before the separator and phones. The shared contact component enables this layout only on the homepage, retaining its HTTPS validation and external-link attributes.
+
+All 54 existing homepage/presentation browser checks passed across Chromium, Firefox and WebKit. Desktop Arabic/English and 390px Arabic captures were opened and inspected; geometry confirmed 44px vertical overlap between the desktop address/button and no mobile overflow. Evidence is under `.local/clinic-map-row-20261013/`.
+
+Canonical `deployment/build-installers.ps1` passed production frontend compilation, full Windows amd64/386 native tests and vet, and bundled host/client generation. Installer package suites passed in 34.796s and 37.052s. File-only `deployment/verify-installers.py` passed, including `frontendMatchesCurrentBuild: true`. All versions remain 1.0.0; metadata is dated `2026-10-13T07:31:13.4456951Z`.
+
+| Current host artifact | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 39,147,008 | `1bfb42c876d07eca81aa1f50b8bf16737eba98d6e6c0915bdae8fb692e1d0c96` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 38,083,584 | `502cbe4cecd72c9fb1fc75d4521932d7a7281dee6f39c592ea3b337e56e952f4` |
+
+Prior installers are retained under `.local/clinic-map-row-20261013/prior-installers/installers`. These rebuilt same-version packages are for fresh installation; the supported update path still refuses different server bytes with the same version. No existing clinic host was installed or changed; affected-device acceptance remains unverified.
+
+## Previous 1.0.0 clinic slogan and homepage identity
+
+The homepage now presents the welcome on its own line, the configured clinic slogan below it, then the uploaded logo beside the clinic name with specialty/qualifications below the name. The previous public physician line is replaced by the slogan. Both description blocks fit on two lines at the tested desktop width and wrap normally on mobile. Initial clinic setup and clinic settings expose optional Arabic/English slogans; older clinic settings without slogans remain valid. Each field is limited to 200 Unicode code points in backend validation. Physician account/identity fields remain separate, with no database or API version migration.
+
+Tests were observed failing for the missing slogan controls, unknown setup fields and missing length validation before implementation. Config/auth/app tests cover setup, settings persistence, public reads, editing/clearing, independent languages, retained physician identity and rejected overlong values without writes. Browser checks passed 54 homepage/presentation tests and 75 setup/settings tests across Chromium, Firefox and WebKit; 12 final layout/mobile/capture checks also passed. Two existing duration tests had incorrectly required an absent `value` attribute; they now accept absent or empty controlled-input values while still rejecting a populated preset. Arabic/English desktop hero and Arabic mobile screenshots were opened and inspected.
+
+Canonical `deployment/build-installers.ps1` passed production frontend compilation, full Windows amd64/386 native tests and vet, and generated all bundled host/client artifacts. Installer package suites passed in 32.202s and 33.287s respectively. `deployment/verify-installers.py` passed current embedded frontend, PE/manifests, ZIP membership, metadata/version and SHA256 checks, reporting `frontendMatchesCurrentBuild: true`. All product/package versions remain 1.0.0; metadata is dated `2026-10-13T07:15:07.6154531Z`. Evidence is under `.local/clinic-slogan-20261013/`.
+
+| Host artifacts for the 2026-10-13 slogan correction | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 39,147,008 | `b63f1352e2db546e6afe924bb3f5d7ef199353695d49d349159cf84d18a3f091` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 38,083,584 | `690668bc067d44e7db91e9846d3e8f7233b1026655252ec7c060682c3a4de23a` |
+
+Previous installers are retained under `.local/clinic-slogan-20261013/prior-installers/installers`. These rebuilt 1.0.0 packages are for fresh installation; the supported update path still refuses different server bytes with the same version. This work built local artifacts and used synthetic data for verification without installing or changing an existing clinic host. Existing-device acceptance remains unverified.
+
+## Previous 1.0.0 English product name in both display languages
+
+The system name is now exactly `PraxisRX` in Arabic and English: web headers/sidebar, footer attribution, unnamed-clinic fallbacks, and native setup/update/uninstall/completion/error text. Both wordmarks draw adjacent Latin `Praxis` and `RX` spans in left-to-right order. Native Arabic titles retain their bundled Arabic face; the product name uses bundled Inter in both languages. Configured clinic names and historical installer authority identifiers retain their existing behavior.
+
+The canonical `deployment/build-installers.ps1` completed successfully: production frontend build, full native tests and vet on Windows amd64 and 386, then bundled server/client/host artifacts. Installer package suites passed in 43.489s and 33.402s respectively. A previous full run correctly caught an obsolete test requiring an Arabic product-name font; its existing assertion now verifies the Latin wordmark in both locales and the retained Arabic title font. All product/package versions remain 1.0.0; package metadata is dated `2026-10-13T06:48:34.2981978Z`.
+
+Focused browser verification passed 22 Chromium checks, all 22 Firefox checks after retrying one transient install-button interaction, and 21 WebKit UI checks. WebKit also passed canonical online PWA metadata checks, but its unchanged offline manifest fetch failed under Windows offline emulation and remains unverified. Separate Arabic/English checks confirmed the correct fallback name on the landing page and both portal login pages. Setup/footer screenshots were inspected in both languages.
+
+`deployment/verify-installers.py` passed the exact current frontend, PE/manifests, embedded ZIP membership, version/metadata and SHA256 checks for both host/client architectures, reporting `frontendMatchesCurrentBuild: true`. Eight offscreen previews from the delivered host installers covered both languages/themes; all four matching x86/x64 pairs were byte-identical. Arabic/light and English/dark delivered screenshots were opened and inspected. Source and compiled-frontend scans found no Arabic product-name transliterations. Evidence is retained under `.local/english-system-name-20261013/`.
+
+| Host artifacts for the 2026-10-13 English-name correction | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 39,147,520 | `e5d04f2cae771267f560c82db6904ca6a025309db744835c4c7d51a356c3fd7c` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 38,083,072 | `7a2fc1045613444becba3745d08544d9e02543b5de4fa9868f1408997f457553` |
+
+Previous installers are retained under `.local/english-system-name-20261013/prior-installers/installers`. These rebuilt 1.0.0 packages are for fresh installation; different server bytes with the same version still do not qualify for the supported update path. This work built and previewed local artifacts without installing or modifying a clinic host. Existing-device acceptance remains unverified.
+
+## Previous 1.0.0 portal workspace packaging
+
+The user installed on another computer in local-only mode and did not see the portal changes. The canonical installers still carried the 2026-10-11 build; the updated frontend was built on 2026-10-12 but had not been packaged into the host installers. File-only inspection of the previous x64 server found neither the current frontend entry nor the administrative switch and workspace-role markers. Local-only mode changes the listener, not the embedded frontend.
+
+The user explicitly chose to retain 1.0.0. `deployment/build-installers.ps1` completed successfully on the current source: production frontend build, full native tests and vet for both Windows amd64 and 386, then server/client payload and host installer generation. Setup package tests passed in 141.473s and 160.688s respectively. Package metadata is dated `2026-10-12T12:55:20.1728097Z`; all versions, schema and update protocol remain unchanged.
+
+`deployment/verify-installers.py` now additionally checks that the exact current frontend index and its referenced compiled JS/CSS bytes occur inside each packaged server. The retained previous x64 server failed this freshness check; both new host installers pass it along with the existing PE, manifests, ZIP membership, metadata and SHA256 checks. The validator reports `frontendMatchesCurrentBuild: true` and launches no executables. This checks the current frontend entry and referenced bundles; it is not a separate completeness audit of every public asset.
+
+| Host artifacts for the 2026-10-12 portal packaging | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 39,148,544 | `882341378fd167e5675d4fd240173d73ece845edc00663a62bc107faabb03a70` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 38,083,584 | `6e214bf201e08e4046c80fe38ca068357739ff49c5a86a7c35516bbe608a58ed` |
+
+Previous matching installers and server/client metadata are retained under `.local/portal-workspaces/prior-installers-20261012/installers`. These rebuilt 1.0.0 packages are for fresh installation. The supported update path still refuses different server bytes with the same version; no same-version replacement policy, host uninstall, data reset, service/network change or target-machine installation was performed. The user's other-computer installer identity/data-retention details and affected-host acceptance remain unverified.
+
+## Previous 1.0.0 retry after reopening a partially removed host
 
 The user reported a new full-uninstall retry failure on this development computer: `uninstall retry found a replaced or new object`, with network restoration and both installed roots remaining. An elevated, read-only native inventory captured at `2026-10-11T19:22:10.8149391Z` found all 43 saved objects and all 12 root/control witnesses unchanged. Only `data/clinic.db-wal` and `data/clinic.db-shm` were new; both were created at `2026-10-11T18:43:39.5172423Z`. The protected receipt records completed clinic service deletion, pending network restoration and no file-deletion intent. Its SHA256 was `0a1eb63b595ba96b7a88d7578d9eb062a21e842889fc41a8c0f3072ace15f02a`. The helper read only the receipt and native file metadata, without opening clinical records or changing installed objects.
 
@@ -18,7 +148,7 @@ Canonical `deployment/build-installers.ps1` and file-only `deployment/verify-ins
 
 An independent final file-only review at `2026-10-11T19:58:47.4384331Z` repeated installer verification successfully, confirmed all four host/client architectures and GUI/UAC manifests, exact public archive members and payload hashes, and all six reviewed production source hashes. It launched no generated executable and reported no findings.
 
-| Current host artifact | Bytes | SHA256 |
+| Host artifact for the 2026-10-11 correction | Bytes | SHA256 |
 | --- | ---: | --- |
 | `bin/installers/PraxisRX-Setup-x64.exe` | 39,117,312 | `19a41500080ebe91c15ea97999acbe29da74dd25dac0420501bbf740e04a02dd` |
 | `bin/installers/PraxisRX-Setup-x86.exe` | 38,052,864 | `fa62055b35840f04f3eabbdd3bc0d2dc27ea560674c6526bffd2af68aca3995b` |
@@ -902,3 +1032,95 @@ The software fails closed when required production configuration/protection is m
 7. Installed Word/Excel interoperability, manual PDF-reader search/selection, and a physical 100% A5 test print before a prescription template is published.
 
 See [deployment](deployment.md), [backup/recovery](backup.md), [document/growth contracts](documents-api.md) and the [implementation ledger](IMPLEMENTATION.md). No production host installation, external provisioning, real patient import or physical print approval was performed in this development session.
+
+## Administration redesign verification — 2026-10-13
+
+This dated section verifies the separate administration directory and applications in the current source. It supersedes older browser evidence only for this scope; it does not identify a newly delivered installer. The product version remains 1.0.0.
+
+The full-permission directory contains 39 tools in eight groups. Permission filtering and application deep links use the existing capabilities; selecting an administrator role alone grants none. Administration has no sidebar, and each application exposes only its own sections. Partial settings saves retain hidden values, optimistic versions and metadata. Removing a visit type also removes its obsolete capacity references without discarding unrelated limits. Existing work/guardian navigation and in-memory clinical context remain covered by regressions.
+
+| Local check | Result |
+| --- | --- |
+| Production `npm.cmd run build` (TypeScript and Vite) | Passed, 1.0.0; existing bundle-size advisory only |
+| `administration-applications.spec.ts` and `workspace-navigation.spec.ts` | 111/111 across Chromium, Firefox and WebKit before the final scroll regression was added |
+| `administration-operations.spec.ts` | 33/33 across the three engines; payment isolation was rechecked after its final change |
+| `administration-settings-preservation.spec.ts` | 27/27 across the three engines, including visit-type reference pruning and Cancel without a write |
+| Account access, visit/portal capacity, clinic setup, staff workflow, guardian workspace and system shell regressions | 204/204 across the three engines |
+| Final responsive, history and scroll subset | 24/24 across the three engines after the administration scroll correction; covers both languages and 390/768/1440px layouts |
+| Actual Go backend: schedule/booking generation, multiline clinic/contact/hours persistence, actual SVG print engine | 3/3 Chromium journeys, 9.2 seconds, using authenticated real handlers and isolated synthetic data |
+| Formatting, whitespace and independent scoped code review | Passed; the review's visit-type deletion finding was fixed and independently rechecked |
+
+The final navigation suite contains one extra scroll test (three engine executions). The 24-case final subset and earlier responsive/payment rechecks are reruns, not additional distinct coverage. Full suites with mocked APIs verify frontend behavior; the three backend journeys separately verify actual settings persistence, booking and printing integration. They do not constitute a full backend-suite rerun.
+
+The actual integration server was built with `go build -o .local/administration-integration/clinic-server.exe ./cmd/clinic-server` and run in development mode on loopback port 8080 with separate `.local/administration-integration/data` and `backups` directories. The focused journeys restore their changed settings. The final server was rebuilt after the scroll change and its current embedded module was confirmed in the live preview. No production service, patient store, key, recovery package or machine configuration was used or changed.
+
+Current local identities:
+
+| Artifact | SHA256 |
+| --- | --- |
+| `web/dist/assets/index-vhp6ptUj.js` | `479AAACE23EEAA2EE4705863A15641388B658CBD25D10381EB5720A5E47631EF` |
+| `web/dist/assets/index-D0tmE-6D.css` | `E99EA1652DBDF0F61310FD965DDA10E0FF3C620694D39DF2F333C2A6D0CCA19C` |
+| `.local/administration-integration/clinic-server.exe` | `76FC78CC6F161B5196B2F6DF07B73D4E484D204C528B0D09F61A7E180BC1DE51` |
+
+Retained evidence remains under `.local/administration-applications`, `.local/administration-visual-final`, `.local/administration-regressions`, `.local/administration-navigation-final` and `.local/administration-integration`. The test sources preserve the operations and partial-save coverage. The visual reference/render comparison and residual P3 observation are recorded in `design-qa.md`.
+
+Environment diagnostics were resolved separately from product failures: sandboxed Vite realpath/browser loopback access was blocked and the same checks passed in the permitted execution environment; one interrupted run lost an agent-owned preview server and passed after restarting a coordinator-owned server. An initial real-backend run on a custom port hit the existing exact-origin CSRF restriction; the successful run used the supported development port 8080 without weakening that restriction.
+
+At the initial UI implementation sign-off, canonical `bin/installers` packages had not been rebuilt or deployed for this redesign. The user's subsequent installer request was completed in the packaging verification below. Installed clinic-host acceptance and physical client acceptance remain separate work.
+
+## Administration installer packaging — 2026-10-13
+
+The user requested the installer after the administration implementation. Both host installers were rebuilt from the current checkout with the product version retained at 1.0.0. Before rebuilding, file-only validation reproduced the stale packaged frontend index. The previous canonical directory was copied to `.local/administration-installer-build-20261013/prior-installers`; both prior host hashes were checked against that snapshot. No old journal or installation authority was deleted or bypassed.
+
+`deployment/build-installers.ps1 -OutputDirectory .local/administration-installer-build-20261013/installers` completed with exit 0. It generated notices, rebuilt the frontend, ran complete `go test ./... -count=1 -timeout=300s` and `go vet ./...` on Windows/amd64 and Windows/386, and built both clients, servers and bundled host installers with the pinned Go 1.27.1 toolchain and CGO disabled. Both native test passes succeeded; `internal/setup` reported 143.034s and 161.220s respectively. The 386 executables and tests ran on the development host through Windows compatibility support, not a physical 32-bit clinic computer.
+
+Staged file-only verification passed before publication, and an independent reviewer repeated it successfully. Eighteen generated files were copied to canonical `bin/installers`, checked byte-for-byte against staging, and canonical `deployment/verify-installers.py` then passed with exit 0. The verifier checked PE architectures/GUI subsystem, exact manifests, both embedded ZIPs, metadata, notices, sidecars, embedded server digests and all current frontend/PWA bytes. It reported `frontendMatchesCurrentBuild: true`, version 1.0.0 and schema/update protocol 1. The verifier itself launches no executable.
+
+Canonical artifact identity at the initial administration packaging (superseded by the shared-header build below):
+
+| Artifact | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 39,250,944 | `84293EFE22F51A1F547567D1592C7EEEE53908EE7E8A20C5C0C5471636755D8D` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 38,184,960 | `AE0097BC6CFD726B980F34FABD2CBE3249743DAF1E592F26201B23FD02FC3EE4` |
+| `bin/installers/x64/clinic-server.exe` | — | `946971A6E8F2F7D6CA51F3D094BF0B6B45CE9D09C20BDCFED27A6E8D26B7CFE0` |
+| `bin/installers/x86/clinic-server.exe` | — | `3414C203A37CF7DF13D3B2DAF1A9E86F849C60C6A620DCFF92BF8D38888F7A09` |
+
+The embedded frontend remains `index-vhp6ptUj.js` and `index-D0tmE-6D.css`, with the same hashes recorded in the administration UI verification above. The prior source/browser coverage therefore applies to the exact packaged frontend bytes. Browser journeys were not rerun for this packaging-only follow-up.
+
+Separate read-only executable checks passed on both canonical architectures: server `version` and `release-info`, host setup `--version`, and six `--plan` cases (local, LAN and optional BitLocker requirement on each architecture). Product version was PraxisRX 1.0.0; the native setup version query correctly identifies its separate setup protocol 1. The plans retained `https://PraxisRX:8443`, loopback-only listening in local mode, LAN listening only when selected and BitLocker disabled by default. Client executables were inspected file-only and were not launched.
+
+The plan harness initially failed to capture GUI-subsystem output because direct PowerShell assignment returned before native completion. A minimal reproduction returned null output/exit code; piping the same exact executable through `Out-String` returned the expected protocol and exit 0 for both architectures. The corrected harness then passed all six cases. An early canonical validation started while copying was still underway; after publication completed, the complete canonical validation was rerun and passed. Neither diagnostic required a product or security-policy change.
+
+Evidence is retained in `.local/administration-installer-build-20261013/build.log`, `verify-staged.json`, `verify-canonical.json`, `read-only-plans.json`, six plan JSON files and the reusable `check-plans.ps1`. Staged and previous artifacts are retained alongside the canonical outputs. Physical installation, affected clinic-host update/data-retention acceptance and physical LAN-client acceptance were not performed.
+
+These different-byte 1.0.0 packages are for fresh installation. The supported update path still rejects replacing a completed older 1.0.0 installation with different bytes carrying the same version; updating it requires a separately approved higher version. No version bump, installer execution for installation, or forced same-version replacement was performed.
+
+## Shared system header and unified palette — 2026-10-13
+
+The user requested the normal system colors in administration and the administration header design on every system page. `SystemHeader` now supplies the full-width global header for landing, setup, staff/guardian login and guardian registration, all authenticated workspaces, mandatory password change and policy acknowledgement. Sidebar identity remains in work/guardian, with its duplicate logo/logout action moved into the global header. Administration remains without a sidebar. Authenticated home actions use existing client navigation, preserving patient context and drafts; account controls, notification guards and permission-controlled administration switching retain their prior authorization boundaries.
+
+The two administration-only purple variable overrides were removed. Administration now inherits the existing light/dark teal, surface and text tokens. The shared header uses the same theme tokens, wraps its controls and maintains at least 44px touch targets. A measured header-height CSS variable offsets fixed sidebars and mobile overlays; print styles hide the global application controls.
+
+Current local verification:
+
+- Production TypeScript/Vite build passed. Formatting and `git diff --check` passed; independent source review found no actionable regression.
+- The shared-header and affected mobile-branding checks passed **63/63** across Chromium, Firefox and WebKit in 10.0 minutes. They cover seven surfaces, AR/EN, 390/768/1440px layouts, account/logout, permission-based switching, menu offsets/close, preferences/reload, and actual primary-action/header color equality in both themes. Existing narrow-header checks additionally cover 320/360px. All use isolated mocked APIs.
+- Seven broader suites ran 255 cases across the three engines: administration applications, app installation, guardian workspaces, landing, staff workflows, system shell and workspace navigation. **254 passed**, with one Firefox timeout while tearing down its browser context after the legacy-clinic refresh case. The unchanged case was rerun alone and **passed in 10.8 seconds**. No assertion relaxation, source fix or timeout increase was used. Original failure context/trace and targeted rerun evidence are retained. The 63 scoped executions include six narrow-header cases also present in this broader set; they are not additional unique coverage.
+- The normal installer builder ran complete Go tests and vet for both architectures and finished both packages, exit 0. Setup package tests reported 292.292s on amd64 and 230.380s on 386. The existing Vite size advisory remains nonfatal.
+- Staged file-only package verification passed and was independently repeated. After copying all 18 staged files with per-file hash checks and waiting for publication to finish, canonical file-only verification also passed. It confirmed the current frontend/PWA bytes, payload structure, PE/manifests, metadata, notices and hashes, with version 1.0.0 and schema/protocol 1.
+- Six read-only local/LAN/optional-BitLocker plan cases and both server release descriptors passed on the canonical executables. Client installers were not launched, and no host installation/update was performed.
+
+The actual embedded x64 development server was opened through the in-app browser with the existing isolated synthetic store on loopback 8080. Its directory showed all 39 cards and one shared header; switching to the work surface showed the same header and its retained sidebar, with no captured JavaScript error logs. The current `/assets/index-fV_h3S-G.js` module was confirmed, and the work preview was left open. This is a synthetic development preview, not clinic-host acceptance or a fresh full backend browser-journey run.
+
+Latest canonical identities, superseding the preceding administration build:
+
+| Artifact | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 39,249,920 | `1F0B6C7C3C95DD96B9F1A13A0AD6A100A2881F23DFD3A876FD3944D2D3994D49` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 38,185,984 | `68EE49BB07816A5A6717CAE717BDFD5BC75AAA0F30C5E0C3873B8D7A0919DAD3` |
+| Embedded amd64 server | — | `32EFB8A9070FCD7739D6C506B310A7920202863740E7358D64F52160B9B83954` |
+| Embedded 386 server | — | `7F2BBE9E409983E366F58B8E36B2BC439869913B21CE3AD7414393F8777AA379` |
+| `web/dist/assets/index-fV_h3S-G.js` | — | `92772A104356C9427D77FBF42BAE46CFEEA0FB24B7925517165E46B861447AAB` |
+| `web/dist/assets/index-M38gm2RN.css` | — | `A0D0E607014F066E182B71D003655515FC029B46D39F56950F896F16FFBACCC6` |
+
+Visual evidence is under `.local/shared-header-review`; broad and targeted browser artifacts are under `.local/shared-header-regressions` and `.local/shared-header-targeted`. Build, staged/canonical reports, plan outputs and the immediate prior installer snapshot remain under `.local/shared-header-installer-build-20261013`. Earlier installer snapshots remain retained. The fixed 1.0.0 fresh-install-only boundary and separate physical clinic-host acceptance described above still apply.

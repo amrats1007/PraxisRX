@@ -1005,8 +1005,14 @@ func (w *wizard) paint(dc uintptr) {
 	t.PaintBackground(dc, int(t.px(wizardWidth)), int(t.px(w.contentHeight())))
 	header := rect(0, 0, wizardWidth, 88)
 	themeFillRect.Call(dc, uintptr(unsafe.Pointer(&header)), t.surfaceBrush)
-	w.drawVersionedBrand(dc, rect(150, 8, 726, 44), flags)
-	t.DrawText(dc, uiText(w.lang, "slogan"), t.brandTextBounds(rect(150, 52, 726, 30)), t.TextFont(), c.Muted, flags)
+	nameBounds := w.drawVersionedBrand(dc, rect(150, 8, 726, 44), flags)
+	sloganBounds := rect(150, 52, 726, 30)
+	if w.lang == "ar" {
+		sloganBounds.Right = nameBounds.Right
+	} else {
+		sloganBounds.Left = nameBounds.Left
+	}
+	t.DrawText(dc, uiText(w.lang, "slogan"), sloganBounds, t.TextFont(), c.Muted, flags)
 	badge := uiText(w.lang, "autoBadge")
 	if w.busy {
 		badge = uiText(w.lang, "busyBadge")

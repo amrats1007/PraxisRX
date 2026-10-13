@@ -26,28 +26,48 @@ export function ClinicalDatalists() {
     </>
   );
 }
-export function MasterDataSettings({ values }: { values: Row }) {
+export function MasterDataSettings({
+  values,
+  initialCategory,
+  isolated = false,
+}: {
+  values: Row;
+  initialCategory?: string;
+  isolated?: boolean;
+}) {
   const { lang, t } = useApp();
   const [catalog, setCatalog] = useState<Row>(values.clinicalMasterData || {});
-  const [category, setCategory] = useState("medications");
+  const [category, setCategory] = useState(
+    ["medications", "diagnoses", "allergens", "investigations"].includes(
+      initialCategory || "",
+    )
+      ? initialCategory!
+      : "medications",
+  );
   const names: Row = {
     medications: ["الأدوية", "Medications"],
     diagnoses: ["التشخيصات", "Diagnoses"],
     allergens: ["مسببات الحساسية", "Allergens"],
     investigations: ["الفحوص والتحاليل", "Investigations"],
   };
-  const items = list(catalog[category]);
+  const activeCategory =
+    isolated && names[initialCategory || ""] ? initialCategory! : category;
+  const items = list(catalog[activeCategory]);
   const update = (index: number, key: string, value: any) =>
     setCatalog({
       ...catalog,
-      [category]: items.map((item, i) =>
+      [activeCategory]: items.map((item, i) =>
         i === index ? { ...item, [key]: value } : item,
       ),
     });
   return (
     <Card
       title={
-        lang === "ar" ? "القوائم السريرية المحلية" : "Clinic clinical catalogs"
+        isolated
+          ? names[activeCategory][lang === "ar" ? 0 : 1]
+          : lang === "ar"
+            ? "القوائم السريرية المحلية"
+            : "Clinic clinical catalogs"
       }
     >
       <p className="callout">
@@ -55,25 +75,32 @@ export function MasterDataSettings({ values }: { values: Row }) {
           ? "اقتراحات أسماء يهيئها الطبيب. تبقى الجرعة والخطة والتشخيص مسؤولية الطبيب وتُدخل يدوياً."
           : "Physician-configured name suggestions. Dose, treatment and diagnosis remain manually entered clinical decisions."}
       </p>
-      <div className="tabs">
-        {Object.keys(names).map((key) => (
-          <button
-            key={key}
-            className={category === key ? "active" : ""}
-            onClick={() => setCategory(key)}
-          >
-            {names[key][lang === "ar" ? 0 : 1]}
-          </button>
-        ))}
-      </div>
+      {!isolated && (
+        <div className="tabs">
+          {Object.keys(names).map((key) => (
+            <button
+              key={key}
+              className={category === key ? "active" : ""}
+              onClick={() => setCategory(key)}
+            >
+              {names[key][lang === "ar" ? 0 : 1]}
+            </button>
+          ))}
+        </div>
+      )}
       <CommandForm
         reset={false}
         onSubmit={() =>
           api("/staff/settings/clinicalMasterData", "PUT", {
             version: values._versions?.clinicalMasterData ?? 0,
-            value: Object.fromEntries(
-              Object.keys(names).map((key) => [key, list(catalog[key])]),
-            ),
+            value: isolated
+              ? {
+                  ...values.clinicalMasterData,
+                  [activeCategory]: list(catalog[activeCategory]),
+                }
+              : Object.fromEntries(
+                  Object.keys(names).map((key) => [key, list(catalog[key])]),
+                ),
           })
         }
       >
@@ -121,7 +148,7 @@ export function MasterDataSettings({ values }: { values: Row }) {
                 onClick={() =>
                   setCatalog({
                     ...catalog,
-                    [category]: items.filter((_, i) => i !== index),
+                    [activeCategory]: items.filter((_, i) => i !== index),
                   })
                 }
               >
@@ -134,7 +161,7 @@ export function MasterDataSettings({ values }: { values: Row }) {
             onClick={() =>
               setCatalog({
                 ...catalog,
-                [category]: [
+                [activeCategory]: [
                   ...items,
                   {
                     id: crypto.randomUUID(),

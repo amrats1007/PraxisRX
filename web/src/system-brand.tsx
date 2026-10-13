@@ -1,8 +1,6 @@
-import type { Lang } from "./i18n";
-
-export function SystemBrand({ lang, dark }: { lang: Lang; dark: boolean }) {
+export function SystemBrand({ dark }: { dark: boolean }) {
   return (
-    <>
+    <span className="system-brand" dir="ltr">
       <span className="brand-symbol-frame" aria-hidden="true">
         <img
           className="brand-symbol"
@@ -17,17 +15,9 @@ export function SystemBrand({ lang, dark }: { lang: Lang; dark: boolean }) {
           draggable={false}
         />
       </span>
-      <b className="brand-name">
-        {lang === "ar" ? (
-          <>
-            براكسيس <span>أر إكس</span>
-          </>
-        ) : (
-          <>
-            Praxis<span>RX</span>
-          </>
-        )}
+      <b className="brand-name" lang="en" dir="ltr">
+        Praxis<span>RX</span>
       </b>
-    </>
+    </span>
   );
 }

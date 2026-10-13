@@ -319,11 +319,92 @@ export function Attachments({
     </details>
   );
 }
-export function Reports() {
-  const { t, lang, notify } = useApp();
+export function Reports({
+  view,
+}: {
+  view?: "visits" | "queue" | "finance" | "clinical" | "stock";
+}) {
+  const { t, lang, notify, actor } = useApp();
   const [from, setFrom] = useState(day());
   const [to, setTo] = useState(day());
-  const r = useResource<Row>("/staff/reports?from=" + from + "&to=" + to);
+  const permitted = actor?.permissions.some(
+    (permission) => permission === "*" || permission === "reports.read",
+  );
+  const r = useResource<Row>(
+    !view || permitted ? "/staff/reports?from=" + from + "&to=" + to : null,
+  );
+  const show = (section: typeof view) => !view || view === section;
+  const metricKeys = [
+    ...(show("visits") ? ["visits", "noShows"] : []),
+    ...(show("queue") ? ["roomMinutes"] : []),
+    ...(show("finance") ? ["receiptsMinor", "refundsMinor", "netMinor"] : []),
+  ];
+  const exportOptions: [string, string][] = !view
+    ? ["appointments", "payments", "charges", "visits"].map((key) => [
+        key,
+        t(key),
+      ])
+    : (
+        {
+          visits: [
+            ["appointments", lang === "ar" ? "المواعيد" : "Appointments"],
+            ["no-shows", lang === "ar" ? "عدم الحضور" : "No shows"],
+            ["visits", lang === "ar" ? "الزيارات" : "Visits"],
+            ["patient-volume", lang === "ar" ? "حجم المرضى" : "Patient volume"],
+          ],
+          queue: [
+            [
+              "queue",
+              lang === "ar"
+                ? "الانتظار واستخدام الغرفة"
+                : "Queue and room occupancy",
+            ],
+          ],
+          finance: [
+            [
+              "financial",
+              lang === "ar" ? "الملخص المالي" : "Financial summary",
+            ],
+            ["payments", lang === "ar" ? "المدفوعات" : "Payments"],
+            ["charges", lang === "ar" ? "الرسوم" : "Charges"],
+            [
+              "refunds",
+              lang === "ar" ? "الاستردادات المنفذة" : "Executed refunds",
+            ],
+            [
+              "outstanding",
+              lang === "ar" ? "المستحقات المتبقية" : "Outstanding charges",
+            ],
+            [
+              "allocations",
+              lang === "ar" ? "تخصيصات المدفوعات" : "Payment allocations",
+            ],
+          ],
+          clinical: [
+            ["diagnoses", lang === "ar" ? "التشخيصات" : "Diagnoses"],
+            ["workload", lang === "ar" ? "عمل الأطباء" : "Physician workload"],
+            ["vaccinations", lang === "ar" ? "التطعيمات" : "Vaccinations"],
+          ],
+          stock: [
+            [
+              "inventory",
+              lang === "ar" ? "المخزون الحالي" : "Current inventory",
+            ],
+            [
+              "stock-movements",
+              lang === "ar" ? "حركة المخزون" : "Inventory movements",
+            ],
+            [
+              "stock-flow",
+              lang === "ar" ? "حركة وحدات المخزون" : "Inventory unit flow",
+            ],
+            [
+              "discrepancies",
+              lang === "ar" ? "فروق المخزون" : "Stock discrepancies",
+            ],
+          ],
+        } satisfies Record<NonNullable<typeof view>, [string, string][]>
+      )[view];
   return (
     <>
       <div className="toolbar">
@@ -345,202 +426,218 @@ export function Reports() {
         </label>
       </div>
       <State resource={r}>
-        <div className="metrics">
-          {[
-            "visits",
-            "noShows",
-            "roomMinutes",
-            "receiptsMinor",
-            "refundsMinor",
-            "netMinor",
-          ].map((k) => (
-            <Card key={k}>
-              <p>
-                {
-                  (
-                    {
-                      visits: lang === "ar" ? "عدد الزيارات" : "Visits",
-                      noShows: lang === "ar" ? "عدم الحضور" : "No shows",
-                      roomMinutes:
-                        lang === "ar" ? "دقائق استخدام الغرفة" : "Room minutes",
-                      receiptsMinor: lang === "ar" ? "المقبوضات" : "Receipts",
-                      refundsMinor: lang === "ar" ? "الاستردادات" : "Refunds",
-                      netMinor:
-                        lang === "ar" ? "صافي المقبوضات" : "Net receipts",
-                    } as Row
-                  )[k]
-                }
-              </p>
-              <strong>
-                {k.endsWith("Minor")
-                  ? money(r.data?.[k], lang)
-                  : (r.data?.[k] ?? "—")}
-              </strong>
-            </Card>
-          ))}
-        </div>
-        <div className="grid two">
-          <Card
-            title={
-              lang === "ar"
-                ? "الانتظار واستخدام الغرفة"
-                : "Queue and room occupancy"
-            }
-          >
-            <dl className="details">
-              {[
-                ["enteredCount", "دخل الغرفة", "Entered"],
-                ["completedCount", "خرج من الغرفة", "Exited"],
-                ["waitingCount", "ينتظر", "Waiting"],
-                [
-                  "averageWaitMinutes",
-                  "متوسط الانتظار بالدقائق",
-                  "Average wait minutes",
-                ],
-                [
-                  "p95WaitMinutes",
-                  "المئين 95 للانتظار",
-                  "95th percentile wait",
-                ],
-                ["invalidIntervals", "فترات غير صحيحة", "Invalid intervals"],
-              ].map(([key, ar, en]) => (
-                <ReactMetric
-                  key={key}
-                  label={lang === "ar" ? ar : en}
-                  value={r.data?.queue?.[key]}
-                />
-              ))}
-            </dl>
-          </Card>
-          <Card
-            title={
-              lang === "ar"
-                ? "الرسوم والرصيد المقدم"
-                : "Charges and advance credits"
-            }
-          >
-            <dl className="details">
-              {[
-                ["netAllocatedMinor", "مخصص للرسوم", "Allocated to charges"],
-                ["unallocatedMinor", "رصيد مقدم", "Advance credit"],
-                ["outstandingMinor", "رسوم غير مسددة", "Outstanding charges"],
-                ["accountBalanceMinor", "رصيد الحساب", "Account balance"],
-              ].map(([key, ar, en]) => (
-                <ReactMetric
-                  key={key}
-                  label={lang === "ar" ? ar : en}
-                  value={
-                    r.data?.financial ? money(r.data.financial[key], lang) : "—"
+        {metricKeys.length > 0 && (
+          <div className="metrics">
+            {metricKeys.map((k) => (
+              <Card key={k}>
+                <p>
+                  {
+                    (
+                      {
+                        visits: lang === "ar" ? "عدد الزيارات" : "Visits",
+                        noShows: lang === "ar" ? "عدم الحضور" : "No shows",
+                        roomMinutes:
+                          lang === "ar"
+                            ? "دقائق استخدام الغرفة"
+                            : "Room minutes",
+                        receiptsMinor: lang === "ar" ? "المقبوضات" : "Receipts",
+                        refundsMinor: lang === "ar" ? "الاستردادات" : "Refunds",
+                        netMinor:
+                          lang === "ar" ? "صافي المقبوضات" : "Net receipts",
+                      } as Row
+                    )[k]
                   }
-                />
-              ))}
-            </dl>
-            <p className="muted">
-              {lang === "ar"
-                ? "الأرصدة لقطة حالية وقت التقرير؛ حركة المقبوضات والاسترداد ضمن الفترة المختارة."
-                : "Balances are a current snapshot; receipts and refunds use the selected period."}{" "}
-              {date(r.data?.asOf, lang)}
-            </p>
-          </Card>
-          <Card
-            title={lang === "ar" ? "التشخيصات الموقعة" : "Signed diagnoses"}
-          >
-            <Rows
-              rows={list(r.data?.diagnoses)}
-              columns={[
-                { key: "label", title: t("diagnosis") },
-                { key: "stage", title: lang === "ar" ? "المرحلة" : "Stage" },
-                {
-                  key: "count",
-                  title: lang === "ar" ? "عدد الزيارات" : "Visit count",
-                },
-              ]}
-            />
-          </Card>
-          <Card title={lang === "ar" ? "عمل الأطباء" : "Physician workload"}>
-            <Rows
-              rows={list(r.data?.doctorWorkload)}
-              columns={[
-                { key: "actorName", title: t("name") },
-                {
-                  key: "finalizedVisits",
-                  title:
-                    lang === "ar"
-                      ? "زيارات منتهية سريرياً"
-                      : "Clinically finalized visits",
-                },
-                {
-                  key: "signedRecords",
-                  title: lang === "ar" ? "سجلات موقعة" : "Signed records",
-                },
-              ]}
-            />
-          </Card>
-          <Card
-            title={
-              lang === "ar"
-                ? "التطعيمات المنفذة في العيادة"
-                : "Clinic vaccinations"
-            }
-          >
-            <Rows
-              rows={list(r.data?.vaccinations?.byProduct)}
-              columns={[
-                { key: "productName", title: t("name") },
-                {
-                  key: "administrations",
-                  title: lang === "ar" ? "مرات التطعيم" : "Administrations",
-                },
-                { key: "units", title: lang === "ar" ? "الوحدات" : "Units" },
-              ]}
-            />
-            <p className="muted">
-              {lang === "ar" ? "توثيقات تاريخية" : "Historical entries"}:{" "}
-              {r.data?.vaccinations?.historyEntries ?? "—"}
-            </p>
-          </Card>
-          <Card
-            title={lang === "ar" ? "حركة وحدات المخزون" : "Inventory unit flow"}
-          >
-            <Rows
-              rows={list(r.data?.stockFlow)}
-              columns={[
-                { key: "productName", title: t("name") },
-                { key: "unit", title: t("unit") },
-                {
-                  key: "receipts",
-                  title: lang === "ar" ? "مستلم" : "Received",
-                },
-                { key: "used", title: lang === "ar" ? "مستخدم" : "Used" },
-                { key: "wasted", title: lang === "ar" ? "هالك" : "Wasted" },
-                {
-                  key: "adjusted",
-                  title: lang === "ar" ? "تسوية" : "Adjusted",
-                },
-              ]}
-            />
-          </Card>
+                </p>
+                <strong>
+                  {k.endsWith("Minor")
+                    ? money(r.data?.[k], lang)
+                    : (r.data?.[k] ?? "—")}
+                </strong>
+              </Card>
+            ))}
+          </div>
+        )}
+        <div className="grid two">
+          {show("queue") && (
+            <Card
+              title={
+                lang === "ar"
+                  ? "الانتظار واستخدام الغرفة"
+                  : "Queue and room occupancy"
+              }
+            >
+              <dl className="details">
+                {[
+                  ["enteredCount", "دخل الغرفة", "Entered"],
+                  ["completedCount", "خرج من الغرفة", "Exited"],
+                  ["waitingCount", "ينتظر", "Waiting"],
+                  [
+                    "averageWaitMinutes",
+                    "متوسط الانتظار بالدقائق",
+                    "Average wait minutes",
+                  ],
+                  [
+                    "p95WaitMinutes",
+                    "المئين 95 للانتظار",
+                    "95th percentile wait",
+                  ],
+                  ["invalidIntervals", "فترات غير صحيحة", "Invalid intervals"],
+                ].map(([key, ar, en]) => (
+                  <ReactMetric
+                    key={key}
+                    label={lang === "ar" ? ar : en}
+                    value={r.data?.queue?.[key]}
+                  />
+                ))}
+              </dl>
+            </Card>
+          )}
+          {show("finance") && (
+            <Card
+              title={
+                lang === "ar"
+                  ? "الرسوم والرصيد المقدم"
+                  : "Charges and advance credits"
+              }
+            >
+              <dl className="details">
+                {[
+                  ["netAllocatedMinor", "مخصص للرسوم", "Allocated to charges"],
+                  ["unallocatedMinor", "رصيد مقدم", "Advance credit"],
+                  ["outstandingMinor", "رسوم غير مسددة", "Outstanding charges"],
+                  ["accountBalanceMinor", "رصيد الحساب", "Account balance"],
+                ].map(([key, ar, en]) => (
+                  <ReactMetric
+                    key={key}
+                    label={lang === "ar" ? ar : en}
+                    value={
+                      r.data?.financial
+                        ? money(r.data.financial[key], lang)
+                        : "—"
+                    }
+                  />
+                ))}
+              </dl>
+              <p className="muted">
+                {lang === "ar"
+                  ? "الأرصدة لقطة حالية وقت التقرير؛ حركة المقبوضات والاسترداد ضمن الفترة المختارة."
+                  : "Balances are a current snapshot; receipts and refunds use the selected period."}{" "}
+                {date(r.data?.asOf, lang)}
+              </p>
+            </Card>
+          )}
+          {show("clinical") && (
+            <Card
+              title={lang === "ar" ? "التشخيصات الموقعة" : "Signed diagnoses"}
+            >
+              <Rows
+                rows={list(r.data?.diagnoses)}
+                columns={[
+                  { key: "label", title: t("diagnosis") },
+                  { key: "stage", title: lang === "ar" ? "المرحلة" : "Stage" },
+                  {
+                    key: "count",
+                    title: lang === "ar" ? "عدد الزيارات" : "Visit count",
+                  },
+                ]}
+              />
+            </Card>
+          )}
+          {show("clinical") && (
+            <Card title={lang === "ar" ? "عمل الأطباء" : "Physician workload"}>
+              <Rows
+                rows={list(r.data?.doctorWorkload)}
+                columns={[
+                  { key: "actorName", title: t("name") },
+                  {
+                    key: "finalizedVisits",
+                    title:
+                      lang === "ar"
+                        ? "زيارات منتهية سريرياً"
+                        : "Clinically finalized visits",
+                  },
+                  {
+                    key: "signedRecords",
+                    title: lang === "ar" ? "سجلات موقعة" : "Signed records",
+                  },
+                ]}
+              />
+            </Card>
+          )}
+          {show("clinical") && (
+            <Card
+              title={
+                lang === "ar"
+                  ? "التطعيمات المنفذة في العيادة"
+                  : "Clinic vaccinations"
+              }
+            >
+              <Rows
+                rows={list(r.data?.vaccinations?.byProduct)}
+                columns={[
+                  { key: "productName", title: t("name") },
+                  {
+                    key: "administrations",
+                    title: lang === "ar" ? "مرات التطعيم" : "Administrations",
+                  },
+                  { key: "units", title: lang === "ar" ? "الوحدات" : "Units" },
+                ]}
+              />
+              <p className="muted">
+                {lang === "ar" ? "توثيقات تاريخية" : "Historical entries"}:{" "}
+                {r.data?.vaccinations?.historyEntries ?? "—"}
+              </p>
+            </Card>
+          )}
+          {show("stock") && (
+            <Card
+              title={
+                lang === "ar" ? "حركة وحدات المخزون" : "Inventory unit flow"
+              }
+            >
+              <Rows
+                rows={list(r.data?.stockFlow)}
+                columns={[
+                  { key: "productName", title: t("name") },
+                  { key: "unit", title: t("unit") },
+                  {
+                    key: "receipts",
+                    title: lang === "ar" ? "مستلم" : "Received",
+                  },
+                  { key: "used", title: lang === "ar" ? "مستخدم" : "Used" },
+                  { key: "wasted", title: lang === "ar" ? "هالك" : "Wasted" },
+                  {
+                    key: "adjusted",
+                    title: lang === "ar" ? "تسوية" : "Adjusted",
+                  },
+                ]}
+              />
+            </Card>
+          )}
         </div>
-        <Card title={lang === "ar" ? "حركة المخزون" : "Inventory movements"}>
-          <Rows
-            rows={list(r.data?.inventory)}
-            columns={[
-              { key: "name", title: t("name") },
-              {
-                key: "totalBalance",
-                title: lang === "ar" ? "الرصيد الفعلي" : "Physical balance",
-              },
-              {
-                key: "balance",
-                title: lang === "ar" ? "متاح للاستخدام" : "Usable balance",
-              },
-              { key: "unit", title: t("unit") },
-            ]}
-          />
-        </Card>
+        {show("stock") && (
+          <Card title={lang === "ar" ? "حركة المخزون" : "Inventory movements"}>
+            <Rows
+              rows={list(r.data?.inventory)}
+              columns={[
+                { key: "name", title: t("name") },
+                {
+                  key: "totalBalance",
+                  title: lang === "ar" ? "الرصيد الفعلي" : "Physical balance",
+                },
+                {
+                  key: "balance",
+                  title: lang === "ar" ? "متاح للاستخدام" : "Usable balance",
+                },
+                { key: "unit", title: t("unit") },
+              ]}
+            />
+          </Card>
+        )}
       </State>
       <Card title={lang === "ar" ? "تصدير التقرير" : "Export report"}>
         <CommandForm
+          key={view || "all"}
           submitLabel={lang === "ar" ? "تنزيل" : "Download"}
           onSubmit={async (v) => {
             await download(
@@ -561,9 +658,7 @@ export function Reports() {
             name="report"
             label={t("reports")}
             required
-            options={["appointments", "payments", "charges", "visits"].map(
-              (k) => ({ value: k, label: t(k) }),
-            )}
+            options={exportOptions.map(([value, label]) => ({ value, label }))}
           />
           <Field
             name="format"

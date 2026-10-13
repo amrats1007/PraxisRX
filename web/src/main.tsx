@@ -17,6 +17,9 @@ import {
   ArrowLeftRight,
   UserRound,
   RefreshCw,
+  Stethoscope,
+  UsersRound,
+  HeartPulse,
 } from "lucide-react";
 import "@fontsource/noto-sans-arabic/arabic-400.css";
 import "@fontsource/noto-sans-arabic/arabic-500.css";
@@ -36,10 +39,17 @@ import { Finance, Stock } from "./finance";
 import { Chat, GuardianChildren, Profile, Reports } from "./communication";
 import { Settings } from "./settings";
 import { SystemBrand } from "./system-brand";
+import { SystemHeader } from "./system-header";
+import {
+  getPWAInstallState,
+  subscribePWAInstallState,
+  takePWAInstallPrompt,
+} from "./pwa-install";
 import Modal from "./modal";
 import { version as systemVersion } from "../package.json";
 import { Landing } from "./landing";
 import { AdministrationHome } from "./administration-home";
+import { AdministrationApplication } from "./administration-application";
 import { StaffHome } from "./staff-home";
 import { GuardianHome } from "./guardian-home";
 import {
@@ -56,10 +66,7 @@ import {
 import "./style.css";
 import "./landing.css";
 import "./workspace-shell.css";
-type InstallEvent = Event & {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: string }>;
-};
+import "./system-header.css";
 function App() {
   const [lang, setLang] = useState<Lang>(() =>
     localStorage.getItem("praxisrx-language") === "en" ? "en" : "ar",
@@ -134,12 +141,8 @@ function App() {
     message: string;
     error: boolean;
   } | null>(null);
-  const [install, setInstall] = useState<InstallEvent | null>(null);
-  const [installed, setInstalled] = useState(
-    () =>
-      window.matchMedia("(display-mode: standalone)").matches ||
-      !!(navigator as Navigator & { standalone?: boolean }).standalone,
-  );
+  const [installState, setInstallState] = useState(getPWAInstallState);
+  const installed = installState.installed;
   const [installBusy, setInstallBusy] = useState(false);
   const [installHelp, setInstallHelp] = useState(false);
   const [mobile, setMobile] = useState(false);
@@ -258,28 +261,23 @@ function App() {
     window.addEventListener("offline", update);
     window.addEventListener("praxisrx-connection", host);
     const reconnect = setInterval(() => api("/setup").catch(() => {}), 15000);
-    const before = (e: Event) => {
-      e.preventDefault();
-      setInstall(e as InstallEvent);
-    };
-    window.addEventListener("beforeinstallprompt", before);
-    const appInstalled = () => {
-      setInstalled(true);
-      setInstall(null);
-      setInstallHelp(false);
-    };
-    window.addEventListener("appinstalled", appInstalled);
     if ("serviceWorker" in navigator && import.meta.env.PROD)
       navigator.serviceWorker.register("/sw.js");
     return () => {
       window.removeEventListener("online", update);
       window.removeEventListener("offline", update);
       window.removeEventListener("praxisrx-connection", host);
-      window.removeEventListener("beforeinstallprompt", before);
-      window.removeEventListener("appinstalled", appInstalled);
       clearInterval(reconnect);
     };
   }, []);
+  useEffect(
+    () =>
+      subscribePWAInstallState((state) => {
+        setInstallState(state);
+        if (state.available || state.installed) setInstallHelp(false);
+      }),
+    [],
+  );
   async function boot() {
     setLoading(true);
     setError("");
@@ -331,6 +329,10 @@ function App() {
   const active = page;
   const pageTitle = workspacePageTitle(active, lang, t);
   const surfaceTitle = workspaceTitle(actor, location.surface, lang);
+  useEffect(() => {
+    if (location.surface === "admin")
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [location.surface, location.page, location.section]);
   useEffect(() => {
     if (!actor) return;
     if (!historyContexts.current.has(history.state?.praxisrxEntry))
@@ -436,12 +438,11 @@ function App() {
         disabled={installed || installBusy}
         onClick={async (event) => {
           event.currentTarget.focus();
-          if (!install) {
+          const prompt = takePWAInstallPrompt();
+          if (!prompt) {
             setInstallHelp(true);
             return;
           }
-          const prompt = install;
-          setInstall(null);
           setInstallBusy(true);
           try {
             await prompt.prompt();
@@ -483,16 +484,161 @@ function App() {
       </button>
     </div>
   );
+  const SurfaceIcon = administrative
+    ? ShieldCheck
+    : actor?.portal === "guardian"
+      ? HeartPulse
+      : staffWorkspaceRole(actor) === "doctor"
+        ? Stethoscope
+        : UsersRound;
+  const header = (
+    <SystemHeader
+      dark={dark}
+      surface={actor ? location.surface : "public"}
+      homeLabel={
+        lang === "ar"
+          ? administrative
+            ? "رئيسية الإدارة"
+            : "الصفحة الرئيسية لمساحة العمل"
+          : administrative
+            ? "Administration home"
+            : "Workspace home"
+      }
+      onHome={
+        actor
+          ? () =>
+              navigate(
+                administrative
+                  ? "administration"
+                  : actor.portal === "guardian"
+                    ? "home"
+                    : "dashboard",
+              )
+          : undefined
+      }
+      marker={
+        actor && (
+          <>
+            <SurfaceIcon size={20} aria-hidden="true" />
+            {surfaceTitle}
+          </>
+        )
+      }
+      menu={
+        actor &&
+        !administrative && (
+          <button
+            className="menu-button"
+            title={lang === "ar" ? "القائمة" : "Menu"}
+            aria-label={lang === "ar" ? "القائمة" : "Menu"}
+            aria-expanded={mobile}
+            aria-controls="workspace-navigation"
+            onClick={() => setMobile(true)}
+          >
+            <Menu size={23} aria-hidden="true" />
+          </button>
+        )
+      }
+    >
+      {actor && (
+        <>
+          <div className={"connection " + (!online ? "disconnected" : "")}>
+            {online ? <Wifi size={15} /> : <WifiOff size={15} />}
+            <span
+              className={live ? "live-indicator" : "live-reconnecting"}
+              title={
+                lang === "ar"
+                  ? live
+                    ? "التحديث المباشر متصل"
+                    : "إعادة اتصال التحديث المباشر"
+                  : live
+                    ? "Live updates connected"
+                    : "Reconnecting live updates"
+              }
+            />
+            <span>{t(online ? "online" : "offline")}</span>
+          </div>
+          {canUseAdministration(actor) &&
+            staffWorkspaceRole(actor) !== "admin" && (
+              <button
+                className="workspace-switch"
+                onClick={switchWorkspace}
+                title={
+                  lang === "ar"
+                    ? administrative
+                      ? "العودة إلى مساحة عملي"
+                      : "فتح مساحة الإدارة"
+                    : administrative
+                      ? "Return to my workspace"
+                      : "Open administration workspace"
+                }
+                aria-label={
+                  lang === "ar"
+                    ? administrative
+                      ? "العودة إلى مساحة عملي"
+                      : "فتح مساحة الإدارة"
+                    : administrative
+                      ? "Return to my workspace"
+                      : "Open administration workspace"
+                }
+              >
+                <ArrowLeftRight size={21} aria-hidden="true" />
+                <span>
+                  {lang === "ar"
+                    ? administrative
+                      ? "العودة إلى مساحة العمل"
+                      : "مساحة الإدارة"
+                    : administrative
+                      ? "Return to my workspace"
+                      : "Administration"}
+                </span>
+              </button>
+            )}
+        </>
+      )}
+      {controls}
+      {actor && (
+        <>
+          <button
+            className="account-button"
+            title={t("changePassword")}
+            aria-label={t("changePassword")}
+            onClick={() => setPassword(!password)}
+          >
+            <UserRound size={20} aria-hidden="true" />
+            <span className="system-account-name">{actor.name}</span>
+          </button>
+          <button
+            className="system-logout"
+            title={t("logout")}
+            aria-label={t("logout")}
+            onClick={logout}
+          >
+            <LogOut size={18} aria-hidden="true" />
+          </button>
+          {administrative && active !== "administration" && (
+            <button
+              className="system-refresh"
+              title={t("refresh")}
+              aria-label={t("refresh")}
+              onClick={() => setRefresh((x) => x + 1)}
+            >
+              <RefreshCw size={17} aria-hidden="true" />
+            </button>
+          )}
+          {!actor.mustChangePassword &&
+            (actor.portal === "staff" || policiesAcknowledged) && (
+              <Notifications />
+            )}
+        </>
+      )}
+    </SystemHeader>
+  );
   return (
     <AppContext.Provider value={context}>
       {!actor ? (
         <>
-          <header className="public-header">
-            <a className="brand" href="/">
-              <SystemBrand lang={lang} dark={dark} />
-            </a>
-            {controls}
-          </header>
+          {header}
           <main className="public-main">
             {development && (
               <p className="development-banner">
@@ -517,201 +663,139 @@ function App() {
               )}
             </State>
           </main>
-          <Attribution publicPage />
+          <Attribution publicPage dark={dark} />
         </>
       ) : (
-        <div className="app-shell" data-workspace={location.surface}>
-          <div
-            className={"mobile-overlay " + (mobile ? "show" : "")}
-            onClick={() => setMobile(false)}
-          />
-          <aside className={"sidebar " + (mobile ? "show" : "")}>
-            <a className="brand" href="/">
-              <SystemBrand lang={lang} dark={dark} />
-              <button
-                className="mobile-close"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setMobile(false);
-                }}
-              >
-                <X size={18} />
-              </button>
-            </a>
-            <div className="clinic-label">
-              <strong>
-                {field(clinic, lang === "ar" ? "nameAr" : "nameEn") ||
-                  t("systemName")}
-              </strong>
-              <span className="workspace-marker">{surfaceTitle}</span>
-            </div>
-            <span className="sidebar-nav-label">
-              {lang === "ar"
-                ? administrative
-                  ? "مهام الإدارة"
-                  : actor.portal === "guardian"
-                    ? "رعاية العائلة"
-                    : "مهام يومك"
-                : administrative
-                  ? "Management tools"
-                  : actor.portal === "guardian"
-                    ? "Family care"
-                    : "Your daily work"}
-            </span>
-            <nav aria-label={surfaceTitle}>
-              {nav.map((n) => (
-                <button
-                  key={n.id}
-                  className={active === n.id ? "active" : ""}
-                  aria-current={active === n.id ? "page" : undefined}
-                  onClick={() => navigate(n.id)}
+        <>
+          {header}
+          <div className="app-shell" data-workspace={location.surface}>
+            {!administrative && (
+              <>
+                <div
+                  className={"mobile-overlay " + (mobile ? "show" : "")}
+                  onClick={() => setMobile(false)}
+                />
+                <aside
+                  id="workspace-navigation"
+                  className={"sidebar " + (mobile ? "show" : "")}
                 >
-                  <n.icon size={20} />
-                  <span>{workspacePageTitle(n.id, lang, t)}</span>
-                  {active === n.id && <ChevronLeft size={15} />}
-                </button>
-              ))}
-            </nav>
-            <div className="sidebar-footer">
-              <div className="avatar">{actor.name?.slice(0, 1)}</div>
-              <div>
-                <strong>{actor.name}</strong>
-                <small>
-                  {actor.portal === "staff"
-                    ? workspaceTitle(actor, location.surface, lang)
-                    : t("guardian")}
-                </small>
-              </div>
-              <button title={t("logout")} onClick={logout}>
-                <LogOut size={18} />
-              </button>
-            </div>
-          </aside>
-          <div className="workspace">
-            <header className="topbar">
-              <button
-                className="menu-button"
-                title={lang === "ar" ? "القائمة" : "Menu"}
-                aria-label={lang === "ar" ? "القائمة" : "Menu"}
-                onClick={() => setMobile(true)}
-              >
-                <Menu size={23} />
-              </button>
-              <div className="breadcrumb">
-                <span>{surfaceTitle}</span>
-                <ChevronLeft size={14} />
-                <strong>{pageTitle}</strong>
-              </div>
-              <div className={"connection " + (!online ? "disconnected" : "")}>
-                {online ? <Wifi size={15} /> : <WifiOff size={15} />}
-                <span
-                  className={live ? "live-indicator" : "live-reconnecting"}
-                  title={
-                    lang === "ar"
-                      ? live
-                        ? "التحديث المباشر متصل"
-                        : "إعادة اتصال التحديث المباشر"
-                      : live
-                        ? "Live updates connected"
-                        : "Reconnecting live updates"
-                  }
-                />
-                <span>{t(online ? "online" : "offline")}</span>
-              </div>
-              {canUseAdministration(actor) &&
-                staffWorkspaceRole(actor) !== "admin" && (
-                  <button
-                    className="workspace-switch"
-                    onClick={switchWorkspace}
-                    title={
-                      lang === "ar"
-                        ? administrative
-                          ? "العودة إلى مساحة عملي"
-                          : "فتح مساحة الإدارة"
-                        : administrative
-                          ? "Return to my workspace"
-                          : "Open administration workspace"
-                    }
-                    aria-label={
-                      lang === "ar"
-                        ? administrative
-                          ? "العودة إلى مساحة عملي"
-                          : "فتح مساحة الإدارة"
-                        : administrative
-                          ? "Return to my workspace"
-                          : "Open administration workspace"
-                    }
-                  >
-                    <ArrowLeftRight size={21} aria-hidden="true" />
-                  </button>
-                )}
-              {controls}
-              <button
-                className="account-button"
-                title={t("changePassword")}
-                aria-label={t("changePassword")}
-                onClick={() => setPassword(!password)}
-              >
-                <UserRound size={20} aria-hidden="true" />
-              </button>
-              {!actor.mustChangePassword &&
-                (actor.portal === "staff" || policiesAcknowledged) && (
-                  <Notifications />
-                )}
-            </header>
-            <main className="workspace-main">
-              {development && (
-                <p className="development-banner">
-                  {lang === "ar"
-                    ? "وضع التطوير — بيانات اختبار معزولة، غير مخصص للمرضى الحقيقيين"
-                    : "Development mode — isolated test data; do not use real patient information"}
-                </p>
-              )}
-              <div className="page-heading">
-                <div>
-                  <p>
-                    {new Intl.DateTimeFormat(
-                      lang === "ar" ? "ar-EG" : "en-GB",
-                      { dateStyle: "full", timeZone: "Africa/Cairo" },
-                    ).format(new Date())}
+                  <div className="sidebar-heading">
+                    <div className="clinic-label">
+                      <strong>
+                        {field(clinic, lang === "ar" ? "nameAr" : "nameEn") ||
+                          t("systemName")}
+                      </strong>
+                      <span className="workspace-marker">{surfaceTitle}</span>
+                    </div>
+                    <button
+                      className="mobile-close"
+                      title={lang === "ar" ? "إغلاق القائمة" : "Close menu"}
+                      aria-label={
+                        lang === "ar" ? "إغلاق القائمة" : "Close menu"
+                      }
+                      onClick={() => setMobile(false)}
+                    >
+                      <X size={18} aria-hidden="true" />
+                    </button>
+                  </div>
+                  <span className="sidebar-nav-label">
+                    {lang === "ar"
+                      ? administrative
+                        ? "مهام الإدارة"
+                        : actor.portal === "guardian"
+                          ? "رعاية العائلة"
+                          : "مهام يومك"
+                      : administrative
+                        ? "Management tools"
+                        : actor.portal === "guardian"
+                          ? "Family care"
+                          : "Your daily work"}
+                  </span>
+                  <nav aria-label={surfaceTitle}>
+                    {nav.map((n) => (
+                      <button
+                        key={n.id}
+                        className={active === n.id ? "active" : ""}
+                        aria-current={active === n.id ? "page" : undefined}
+                        onClick={() => navigate(n.id)}
+                      >
+                        <n.icon size={20} />
+                        <span>{workspacePageTitle(n.id, lang, t)}</span>
+                        {active === n.id && <ChevronLeft size={15} />}
+                      </button>
+                    ))}
+                  </nav>
+                  <div className="sidebar-footer">
+                    <div className="avatar">{actor.name?.slice(0, 1)}</div>
+                    <div>
+                      <strong>{actor.name}</strong>
+                      <small>
+                        {actor.portal === "staff"
+                          ? workspaceTitle(actor, location.surface, lang)
+                          : t("guardian")}
+                      </small>
+                    </div>
+                  </div>
+                </aside>
+              </>
+            )}
+            <div className="workspace">
+              <main className="workspace-main">
+                {development && (
+                  <p className="development-banner">
+                    {lang === "ar"
+                      ? "وضع التطوير — بيانات اختبار معزولة، غير مخصص للمرضى الحقيقيين"
+                      : "Development mode — isolated test data; do not use real patient information"}
                   </p>
-                  <h1>{pageTitle}</h1>
-                </div>
-                <div className="heading-actions">
-                  <button onClick={() => setRefresh((x) => x + 1)}>
-                    <RefreshCw size={16} aria-hidden="true" />
-                    {t("refresh")}
-                  </button>
-                </div>
-              </div>
-              {!online && (
-                <p className="offline-banner" role="alert">
-                  {t("offline")}
-                </p>
-              )}
-              {actor.mustChangePassword || password ? (
-                <PasswordChange
-                  onDone={(result) => {
-                    acceptAuth(result);
-                    setPassword(false);
-                  }}
-                />
-              ) : actor.portal === "guardian" && !policiesAcknowledged ? (
-                <PolicyAcknowledgement onDone={acceptAuth} />
-              ) : (
-                <Content
-                  key={actor.id + "|" + accessRevision}
-                  page={active}
-                  guardian={actor.portal === "guardian"}
-                  clinic={clinic}
-                  administrative={administrative}
-                  section={location.section}
-                />
-              )}
-            </main>
-            <Attribution />
+                )}
+                {(!administrative || active === "administration") && (
+                  <div className="page-heading">
+                    <div>
+                      <p>
+                        {new Intl.DateTimeFormat(
+                          lang === "ar" ? "ar-EG" : "en-GB",
+                          { dateStyle: "full", timeZone: "Africa/Cairo" },
+                        ).format(new Date())}
+                      </p>
+                      <h1>{pageTitle}</h1>
+                    </div>
+                    <div className="heading-actions">
+                      <button onClick={() => setRefresh((x) => x + 1)}>
+                        <RefreshCw size={16} aria-hidden="true" />
+                        {t("refresh")}
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {!online && (
+                  <p className="offline-banner" role="alert">
+                    {t("offline")}
+                  </p>
+                )}
+                {actor.mustChangePassword || password ? (
+                  <PasswordChange
+                    onDone={(result) => {
+                      acceptAuth(result);
+                      setPassword(false);
+                    }}
+                  />
+                ) : actor.portal === "guardian" && !policiesAcknowledged ? (
+                  <PolicyAcknowledgement onDone={acceptAuth} />
+                ) : (
+                  <Content
+                    key={actor.id + "|" + accessRevision}
+                    page={active}
+                    guardian={actor.portal === "guardian"}
+                    clinic={clinic}
+                    administrative={administrative}
+                    section={location.section}
+                  />
+                )}
+              </main>
+              <Attribution dark={dark} />
+            </div>
           </div>
-        </div>
+        </>
       )}
       {installHelp && (
         <Modal
@@ -760,6 +844,10 @@ function Content({
   administrative: boolean;
   section?: string;
 }) {
+  if (administrative && page !== "administration")
+    return (
+      <AdministrationApplication id={page} section={section} clinic={clinic} />
+    );
   switch (page) {
     case "dashboard":
       return <StaffHome clinic={clinic} />;
@@ -804,7 +892,13 @@ function Content({
       return null;
   }
 }
-function Attribution({ publicPage = false }: { publicPage?: boolean }) {
+function Attribution({
+  publicPage = false,
+  dark,
+}: {
+  publicPage?: boolean;
+  dark: boolean;
+}) {
   const { lang, t } = React.useContext(AppContext);
   const [selected, setSelected] = useState<string | null>(null);
   const policies = useResource<Row[]>(selected ? "/public/policies" : null);
@@ -823,16 +917,18 @@ function Attribution({ publicPage = false }: { publicPage?: boolean }) {
     >
       <div className="footer-overview">
         <div className="footer-system">
-          <strong>{t("systemName")}</strong>
+          <div className="brand footer-brand" dir="ltr">
+            <SystemBrand dark={dark} />
+          </div>
           <p>
             {lang === "ar"
               ? "رعاية منظّمة، وسجل آمن."
               : "Organized care, a secure record."}
           </p>
           <div className="footer-metadata">
-            <span>
-              {t("version")} <bdi dir="ltr">{systemVersion}</bdi>
-            </span>
+            <bdi className="footer-release" dir="ltr">
+              v{systemVersion}
+            </bdi>
             <span>
               {lang === "ar"
                 ? "توقيت القاهرة · الجنيه المصري"
@@ -903,7 +999,7 @@ function Attribution({ publicPage = false }: { publicPage?: boolean }) {
       )}
       <p className="footer-copyright">
         {lang === "ar"
-          ? "تم تطوير نظام براكسيس أر إكس بواسطة "
+          ? "تم تطوير نظام PraxisRX بواسطة "
           : "PraxisRX is developed and owned by "}
         <a
           href="https://misktech.vercel.app/"

@@ -16,6 +16,8 @@ type Clinic struct {
 	NameEn          string        `json:"nameEn"`
 	SpecialtyAr     string        `json:"specialtyAr"`
 	SpecialtyEn     string        `json:"specialtyEn"`
+	SloganAr        string        `json:"sloganAr,omitempty"`
+	SloganEn        string        `json:"sloganEn,omitempty"`
 	PhysicianNameAr string        `json:"physicianNameAr,omitempty"`
 	PhysicianNameEn string        `json:"physicianNameEn,omitempty"`
 	Address         string        `json:"address"`
@@ -221,6 +223,9 @@ func (c Clinic) Validate() error {
 	}
 	if len(c.AddressEn) > 1000 {
 		return fmt.Errorf("invalid clinic English address")
+	}
+	if utf8.RuneCountInString(c.SloganAr) > 200 || utf8.RuneCountInString(c.SloganEn) > 200 {
+		return fmt.Errorf("clinic slogan too long")
 	}
 	if len(c.Phones) == 0 {
 		if strings.TrimSpace(c.Phone) == "" || len(c.Phone) > 1000 {

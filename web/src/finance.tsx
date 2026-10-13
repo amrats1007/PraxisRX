@@ -102,10 +102,12 @@ function PaymentAllocations({
 export function Finance({
   guardian = false,
   administrative = false,
+  administrativeView,
   clinic,
 }: {
   guardian?: boolean;
   administrative?: boolean;
+  administrativeView?: "payments" | "charges" | "refunds";
   clinic: Row;
 }) {
   const { t, lang, actor, workflowContext, updateWorkflowContext } = useApp();
@@ -114,7 +116,22 @@ export function Finance({
   const [patientId, setPatient] = useState(
     administrative ? "" : workflowContext?.patientId || "",
   );
-  const [tab, setTab] = useState(administrative ? "refunds" : "payments");
+  const isolated = administrative && !!administrativeView;
+  const canReadFinance =
+    guardian ||
+    [
+      "payments.record",
+      "payments.verify",
+      "refunds.request",
+      "refunds.approve",
+      "refunds.execute",
+    ].some(can);
+  const reads = (view: "payments" | "charges" | "refunds") =>
+    !isolated || (administrativeView === view && canReadFinance);
+  const [selectedTab, setTab] = useState(
+    administrative ? "refunds" : "payments",
+  );
+  const tab = isolated ? administrativeView : selectedTab;
   useEffect(() => {
     setTab(administrative ? "refunds" : "payments");
   }, [administrative]);
@@ -128,23 +145,28 @@ export function Finance({
         : null,
   );
   const charges = useResource<Row[]>(
-    patientId
-      ? prefix + "/charges?patientId=" + patientId
-      : !guardian
-        ? "/staff/charges"
-        : null,
+    !reads("charges")
+      ? null
+      : patientId
+        ? prefix + "/charges?patientId=" + patientId
+        : !guardian
+          ? "/staff/charges"
+          : null,
     "page",
   );
   const payments = useResource<Row[]>(
-    patientId
-      ? prefix + "/payments?patientId=" + patientId
-      : !guardian
-        ? "/staff/payments"
-        : null,
+    !reads("payments")
+      ? null
+      : patientId
+        ? prefix + "/payments?patientId=" + patientId
+        : !guardian
+          ? "/staff/payments"
+          : null,
     "page",
   );
   const transfers = useResource<Row[]>(
-    !guardian && !(can("payments.record") || can("payments.verify"))
+    isolated ||
+      (!guardian && !(can("payments.record") || can("payments.verify")))
       ? null
       : patientId
         ? prefix + "/transfer-reports?patientId=" + patientId
@@ -154,12 +176,13 @@ export function Finance({
     "page",
   );
   const refunds = useResource<Row[]>(
-    !guardian &&
-      !(
-        can("refunds.request") ||
-        can("refunds.approve") ||
-        can("refunds.execute")
-      )
+    !reads("refunds") ||
+      (!guardian &&
+        !(
+          can("refunds.request") ||
+          can("refunds.approve") ||
+          can("refunds.execute")
+        ))
       ? null
       : patientId
         ? prefix + "/refunds?patientId=" + patientId
@@ -174,16 +197,18 @@ export function Finance({
       : null,
   );
   const visits = useResource<Row[]>(
-    !guardian && can("patients.read") && patientId
+    !isolated && !guardian && can("patients.read") && patientId
       ? "/staff/visits?patientId=" + patientId
       : null,
   );
   const settings = useResource<any>(
-    guardian
-      ? "/guardian/payment-channels"
-      : can("patients.read")
-        ? "/staff/workflow-settings"
-        : null,
+    isolated
+      ? null
+      : guardian
+        ? "/guardian/payment-channels"
+        : can("patients.read")
+          ? "/staff/workflow-settings"
+          : null,
   );
   const channels = list(
     guardian
@@ -191,7 +216,9 @@ export function Finance({
       : settings.data?.paymentChannels || clinic.paymentChannels,
   );
   const summary = useResource<Row>(
-    patientId ? prefix + "/financial-summary?patientId=" + patientId : null,
+    patientId && (!isolated || canReadFinance)
+      ? prefix + "/financial-summary?patientId=" + patientId
+      : null,
   );
   const patientOptions = [...children(patients.data)];
   if (
@@ -205,29 +232,33 @@ export function Finance({
     });
   return (
     <>
-      <div className="toolbar">
-        <SelectPatient
-          patients={patientOptions}
-          value={patientId}
-          onChange={(id) => {
-            setPatient(id);
-            if (!administrative)
-              updateWorkflowContext?.({
-                patientId: id,
-                patientName: children(patients.data).find(
-                  (patient) => patient.id === id,
-                )?.name,
-                visitId: "",
-              });
-          }}
-        />
-        {guardian && (
-          <More
-            resource={patients}
-            label={lang === "ar" ? "تحميل أطفال إضافيين" : "Load more children"}
+      {(!administrative || can("patients.read")) && (
+        <div className="toolbar">
+          <SelectPatient
+            patients={patientOptions}
+            value={patientId}
+            onChange={(id) => {
+              setPatient(id);
+              if (!administrative)
+                updateWorkflowContext?.({
+                  patientId: id,
+                  patientName: children(patients.data).find(
+                    (patient) => patient.id === id,
+                  )?.name,
+                  visitId: "",
+                });
+            }}
           />
-        )}
-      </div>
+          {guardian && (
+            <More
+              resource={patients}
+              label={
+                lang === "ar" ? "تحميل أطفال إضافيين" : "Load more children"
+              }
+            />
+          )}
+        </div>
+      )}
       {!administrative &&
         patientId &&
         workflowContext?.patientId === patientId && (
@@ -240,7 +271,7 @@ export function Finance({
               : ""}
           </p>
         )}
-      {administrative && (
+      {administrative && (!isolated || administrativeView === "refunds") && (
         <p className="callout">
           {lang === "ar"
             ? "مراجعة واعتماد وتنفيذ طلبات الاسترداد بحسب صلاحيتك."
@@ -276,43 +307,45 @@ export function Finance({
             </div>
           </State>
         )}
-        <nav className="tabs">
-          {[
-            ...(administrative
-              ? ["refunds", "payments", "charges"]
-              : [
-                  "payments",
-                  ...(guardian ||
-                  can("payments.record") ||
-                  can("payments.verify")
-                    ? ["transfers"]
-                    : []),
-                  "charges",
-                  ...(guardian || can("refunds.request") ? ["refunds"] : []),
-                ]),
-            ...(!guardian && !administrative && can("payments.record")
-              ? ["register"]
-              : []),
-          ].map((k) => (
-            <button
-              key={k}
-              className={tab === k ? "active" : ""}
-              onClick={() => setTab(k)}
-            >
-              {
-                (
-                  {
-                    payments: lang === "ar" ? "المدفوعات" : "Payments",
-                    transfers: lang === "ar" ? "التحويلات" : "Transfers",
-                    charges: lang === "ar" ? "الرسوم" : "Charges",
-                    refunds: lang === "ar" ? "الاسترداد" : "Refunds",
-                    register: lang === "ar" ? "الخزنة" : "Cash register",
-                  } as Row
-                )[k]
-              }
-            </button>
-          ))}
-        </nav>
+        {!isolated && (
+          <nav className="tabs">
+            {[
+              ...(administrative
+                ? ["refunds", "payments", "charges"]
+                : [
+                    "payments",
+                    ...(guardian ||
+                    can("payments.record") ||
+                    can("payments.verify")
+                      ? ["transfers"]
+                      : []),
+                    "charges",
+                    ...(guardian || can("refunds.request") ? ["refunds"] : []),
+                  ]),
+              ...(!guardian && !administrative && can("payments.record")
+                ? ["register"]
+                : []),
+            ].map((k) => (
+              <button
+                key={k}
+                className={tab === k ? "active" : ""}
+                onClick={() => setTab(k)}
+              >
+                {
+                  (
+                    {
+                      payments: lang === "ar" ? "المدفوعات" : "Payments",
+                      transfers: lang === "ar" ? "التحويلات" : "Transfers",
+                      charges: lang === "ar" ? "الرسوم" : "Charges",
+                      refunds: lang === "ar" ? "الاسترداد" : "Refunds",
+                      register: lang === "ar" ? "الخزنة" : "Cash register",
+                    } as Row
+                  )[k]
+                }
+              </button>
+            ))}
+          </nav>
+        )}
         {tab === "payments" && (
           <>
             <Card
@@ -853,175 +886,243 @@ export function Finance({
     </>
   );
 }
-export function Stock() {
+export function Stock({
+  view,
+}: {
+  view?:
+    "products" | "receipts" | "containers" | "reconciliation" | "movements";
+}) {
   const { t, lang } = useApp();
   const r = useResource<Row>("/staff/stock");
+  const movements = useResource<Row[]>(
+    view === "movements" ? "/staff/stock/movements" : null,
+    "page",
+  );
   const [selected, setSelected] = useState<Row | null>(null);
+  useEffect(() => setSelected(null), [view]);
+  const show = (section: typeof view) => !view || view === section;
+  const actions =
+    view === "containers"
+      ? ["open", "quarantine", "release"]
+      : view === "reconciliation"
+        ? ["adjust"]
+        : view === "movements"
+          ? ["waste"]
+          : ["open", "quarantine", "release", "adjust", "waste"];
   return (
     <State resource={r}>
-      <div className="metrics">
-        {list(r.data?.products).map((p) => (
-          <Card key={p.id}>
-            <p>{p.name}</p>
-            <strong>
-              {p.balance} <small>{p.unit}</small>
-            </strong>
-            {p.low && (
-              <Badge>{lang === "ar" ? "مخزون منخفض" : "Low stock"}</Badge>
-            )}
-          </Card>
-        ))}
-      </div>
-      <div className="two-columns">
-        <Card title={lang === "ar" ? "إضافة منتج" : "Add product"}>
-          <CommandForm
-            onSubmit={(v) =>
-              api("/staff/stock/products", "POST", {
-                ...v,
-                unitsPerContainer: Number(v.unitsPerContainer),
-                lowStock: Number(v.lowStock),
-                openHours: Number(v.openHours),
-              })
-            }
-          >
-            <Field name="name" label={t("name")} required />
-            <Field
-              name="unit"
-              label={lang === "ar" ? "وحدة القياس" : "Unit"}
-              required
-            />
-            <Field
-              name="unitsPerContainer"
-              label={
-                lang === "ar" ? "الوحدات في العبوة" : "Units per container"
-              }
-              type="number"
-              min={1}
-              required
-            />
-            <Field
-              name="lowStock"
-              label={lang === "ar" ? "حد تنبيه المخزون" : "Low stock threshold"}
-              type="number"
-              min={0}
-              required
-            />
-            <Field
-              name="openHours"
-              label={
-                lang === "ar"
-                  ? "الصلاحية بعد الفتح بالساعات (0 دون حد إضافي)"
-                  : "Hours after opening (0 for no extra limit)"
-              }
-              type="number"
-              min={0}
-              required
-            />
-          </CommandForm>
+      {show("products") && (
+        <div className="metrics">
+          {list(r.data?.products).map((p) => (
+            <Card key={p.id}>
+              <p>{p.name}</p>
+              <strong>
+                {p.balance} <small>{p.unit}</small>
+              </strong>
+              {p.low && (
+                <Badge>{lang === "ar" ? "مخزون منخفض" : "Low stock"}</Badge>
+              )}
+            </Card>
+          ))}
+        </div>
+      )}
+      {(show("products") || show("receipts")) && (
+        <div className="two-columns">
+          {show("products") && (
+            <Card title={lang === "ar" ? "إضافة منتج" : "Add product"}>
+              <CommandForm
+                onSubmit={(v) =>
+                  api("/staff/stock/products", "POST", {
+                    ...v,
+                    unitsPerContainer: Number(v.unitsPerContainer),
+                    lowStock: Number(v.lowStock),
+                    openHours: Number(v.openHours),
+                  })
+                }
+              >
+                <Field name="name" label={t("name")} required />
+                <Field
+                  name="unit"
+                  label={lang === "ar" ? "وحدة القياس" : "Unit"}
+                  required
+                />
+                <Field
+                  name="unitsPerContainer"
+                  label={
+                    lang === "ar" ? "الوحدات في العبوة" : "Units per container"
+                  }
+                  type="number"
+                  min={1}
+                  required
+                />
+                <Field
+                  name="lowStock"
+                  label={
+                    lang === "ar" ? "حد تنبيه المخزون" : "Low stock threshold"
+                  }
+                  type="number"
+                  min={0}
+                  required
+                />
+                <Field
+                  name="openHours"
+                  label={
+                    lang === "ar"
+                      ? "الصلاحية بعد الفتح بالساعات (0 دون حد إضافي)"
+                      : "Hours after opening (0 for no extra limit)"
+                  }
+                  type="number"
+                  min={0}
+                  required
+                />
+              </CommandForm>
+            </Card>
+          )}
+          {show("receipts") && (
+            <Card title={lang === "ar" ? "استلام توريد" : "Receive stock"}>
+              <CommandForm
+                onSubmit={(v) =>
+                  api("/staff/stock/receive", "POST", {
+                    ...v,
+                    expiresAt: timestamp(v.expiresAt),
+                    containers: Number(v.containers),
+                  })
+                }
+              >
+                <Field
+                  name="productId"
+                  label={lang === "ar" ? "المنتج" : "Product"}
+                  required
+                  options={list(r.data?.products).map((p) => ({
+                    value: p.id,
+                    label: p.name,
+                  }))}
+                />
+                <Field
+                  name="lotNumber"
+                  label={lang === "ar" ? "رقم التشغيلة" : "Lot number"}
+                  required
+                />
+                <Field
+                  name="expiresAt"
+                  label={lang === "ar" ? "انتهاء الصلاحية" : "Expiry"}
+                  type="datetime-local"
+                  required
+                />
+                <Field
+                  name="containers"
+                  label={lang === "ar" ? "عدد العبوات" : "Container count"}
+                  type="number"
+                  min={1}
+                  required
+                />
+              </CommandForm>
+            </Card>
+          )}
+        </div>
+      )}
+      {view === "receipts" && (
+        <Card
+          title={lang === "ar" ? "الدفعات والتوريدات" : "Lots and receipts"}
+        >
+          <Rows
+            rows={list(r.data?.lots)}
+            columns={[
+              {
+                key: "lotNumber",
+                title: lang === "ar" ? "رقم التشغيلة" : "Lot number",
+              },
+              {
+                key: "productId",
+                title: lang === "ar" ? "المنتج" : "Product",
+                render: (lot) =>
+                  list(r.data?.products).find(
+                    (product) => product.id === lot.productId,
+                  )?.name || lot.productId,
+              },
+              {
+                key: "balance",
+                title: lang === "ar" ? "الرصيد الفعلي" : "Physical balance",
+              },
+              {
+                key: "expiresAt",
+                title: lang === "ar" ? "انتهاء الصلاحية" : "Expiry",
+                render: (lot) => date(lot.expiresAt, lang),
+              },
+              {
+                key: "quarantined",
+                title: lang === "ar" ? "العزل" : "Quarantine",
+                render: (lot) =>
+                  lot.quarantined ? <Badge>quarantined</Badge> : "—",
+              },
+            ]}
+          />
         </Card>
-        <Card title={lang === "ar" ? "استلام توريد" : "Receive stock"}>
-          <CommandForm
-            onSubmit={(v) =>
-              api("/staff/stock/receive", "POST", {
-                ...v,
-                expiresAt: timestamp(v.expiresAt),
-                containers: Number(v.containers),
-              })
-            }
-          >
-            <Field
-              name="productId"
-              label={lang === "ar" ? "المنتج" : "Product"}
-              required
-              options={list(r.data?.products).map((p) => ({
-                value: p.id,
-                label: p.name,
-              }))}
-            />
-            <Field
-              name="lotNumber"
-              label={lang === "ar" ? "رقم التشغيلة" : "Lot number"}
-              required
-            />
-            <Field
-              name="expiresAt"
-              label={lang === "ar" ? "انتهاء الصلاحية" : "Expiry"}
-              type="datetime-local"
-              required
-            />
-            <Field
-              name="containers"
-              label={lang === "ar" ? "عدد العبوات" : "Container count"}
-              type="number"
-              min={1}
-              required
-            />
-          </CommandForm>
-        </Card>
-      </div>
-      <Card title={lang === "ar" ? "العبوات" : "Containers"}>
-        <Rows
-          rows={list(r.data?.containers)}
-          onSelect={setSelected}
-          columns={[
-            { key: "id", title: lang === "ar" ? "العبوة" : "Container" },
-            {
-              key: "lotId",
-              title: lang === "ar" ? "التشغيلة" : "Lot",
-              render: (c) =>
-                list(r.data?.lots).find((l) => l.id === field(c, "lotId"))
-                  ?.lotNumber,
-            },
-            { key: "balance", title: lang === "ar" ? "الوحدات" : "Units" },
-            {
-              key: "usableUntil",
-              title: lang === "ar" ? "صالحة حتى" : "Usable until",
-              render: (c) => date(field(c, "usableUntil"), lang),
-            },
-            {
-              key: "status",
-              title: t("status"),
-              render: (c) => (
-                <Badge>
-                  {c.expired
-                    ? "expired"
-                    : c.quarantined
-                      ? "quarantined"
-                      : field(c, "openedAt")
-                        ? "open"
-                        : "closed"}
-                </Badge>
-              ),
-            },
-            {
-              key: "nearExpiry",
-              title: lang === "ar" ? "تنبيه قرب الصلاحية" : "Near-expiry alert",
-              render: (row) =>
-                row.nearExpiry ? <Badge>near_expiry</Badge> : "—",
-            },
-          ]}
-        />
-        {selected && (
-          <CommandForm
-            key={selected.id + "-" + selected.version}
-            onSubmit={(v) =>
-              api(
-                "/staff/stock/containers/" + selected.id + "/" + v.action,
-                "POST",
-                {
-                  version: selected.version,
-                  quantity: Number(v.quantity),
-                  reason: v.reason,
-                },
-              )
-            }
-          >
-            <Field
-              name="action"
-              label={t("actions")}
-              required
-              options={["open", "quarantine", "release", "adjust", "waste"].map(
-                (x) => ({
+      )}
+      {(show("containers") || show("reconciliation") || show("movements")) && (
+        <Card title={lang === "ar" ? "العبوات" : "Containers"}>
+          <Rows
+            rows={list(r.data?.containers)}
+            onSelect={setSelected}
+            columns={[
+              { key: "id", title: lang === "ar" ? "العبوة" : "Container" },
+              {
+                key: "lotId",
+                title: lang === "ar" ? "التشغيلة" : "Lot",
+                render: (c) =>
+                  list(r.data?.lots).find((l) => l.id === field(c, "lotId"))
+                    ?.lotNumber,
+              },
+              { key: "balance", title: lang === "ar" ? "الوحدات" : "Units" },
+              {
+                key: "usableUntil",
+                title: lang === "ar" ? "صالحة حتى" : "Usable until",
+                render: (c) => date(field(c, "usableUntil"), lang),
+              },
+              {
+                key: "status",
+                title: t("status"),
+                render: (c) => (
+                  <Badge>
+                    {c.expired
+                      ? "expired"
+                      : c.quarantined || (view && c.lotQuarantined)
+                        ? "quarantined"
+                        : field(c, "openedAt")
+                          ? "open"
+                          : "closed"}
+                  </Badge>
+                ),
+              },
+              {
+                key: "nearExpiry",
+                title:
+                  lang === "ar" ? "تنبيه قرب الصلاحية" : "Near-expiry alert",
+                render: (row) =>
+                  row.nearExpiry ? <Badge>near_expiry</Badge> : "—",
+              },
+            ]}
+          />
+          {selected && (
+            <CommandForm
+              key={selected.id + "-" + selected.version}
+              onSubmit={(v) =>
+                api(
+                  "/staff/stock/containers/" + selected.id + "/" + v.action,
+                  "POST",
+                  {
+                    version: selected.version,
+                    quantity: Number(v.quantity || 0),
+                    reason: v.reason,
+                  },
+                )
+              }
+            >
+              <Field
+                name="action"
+                label={t("actions")}
+                required
+                options={actions.map((x) => ({
                   value: x,
                   label: (
                     {
@@ -1033,60 +1134,140 @@ export function Stock() {
                       waste: lang === "ar" ? "إتلاف" : "Waste",
                     } as Row
                   )[x],
-                }),
-              )}
-            />
-            <Field
-              name="quantity"
-              label={
-                lang === "ar"
-                  ? "الكمية (فرق موجب/سالب للتسوية)"
-                  : "Quantity (signed difference for adjustment)"
-              }
-              type="number"
-            />
-            <Field name="reason" label={t("reason")} required />
-          </CommandForm>
-        )}
-      </Card>
-      <Card
-        title={
-          lang === "ar" ? "فروق المخزون المسجلة" : "Recorded discrepancies"
-        }
-      >
-        {list(r.data?.discrepancies).map((d) => (
-          <details key={d.id}>
-            <summary>
-              {d.quantity} · {d.reason} · {t(d.status)}
-            </summary>
-            {d.status === "unresolved" && (
-              <CommandForm
-                onSubmit={(v) =>
-                  api(
-                    "/staff/stock/discrepancies/" + d.id + "/resolve",
-                    "POST",
-                    v,
-                  )
-                }
-              >
+                }))}
+              />
+              {view !== "containers" && (
                 <Field
-                  name="containerId"
+                  name="quantity"
                   label={
-                    lang === "ar" ? "عبوة التسوية" : "Reconciliation container"
+                    view === "movements"
+                      ? lang === "ar"
+                        ? "الكمية المراد إتلافها"
+                        : "Quantity to waste"
+                      : lang === "ar"
+                        ? "الكمية (فرق موجب/سالب للتسوية)"
+                        : "Quantity (signed difference for adjustment)"
                   }
-                  required
-                  options={list(r.data?.containers)
-                    .filter(
-                      (c) => !c.expired && !c.quarantined && c.balance > 0,
-                    )
-                    .map((c) => ({ value: c.id, label: c.id }))}
+                  type="number"
+                  min={view === "movements" ? 1 : undefined}
+                  required={view === "movements" || view === "reconciliation"}
                 />
-                <Field name="reason" label={t("reason")} required />
-              </CommandForm>
-            )}
-          </details>
-        ))}
-      </Card>
+              )}
+              <Field name="reason" label={t("reason")} required />
+            </CommandForm>
+          )}
+        </Card>
+      )}
+      {show("reconciliation") && (
+        <Card
+          title={
+            lang === "ar" ? "فروق المخزون المسجلة" : "Recorded discrepancies"
+          }
+        >
+          {list(r.data?.discrepancies).map((d) => (
+            <details key={d.id}>
+              <summary>
+                {d.quantity} · {d.reason} · {t(d.status)}
+              </summary>
+              {d.status === "unresolved" && (
+                <CommandForm
+                  onSubmit={(v) =>
+                    api(
+                      "/staff/stock/discrepancies/" + d.id + "/resolve",
+                      "POST",
+                      v,
+                    )
+                  }
+                >
+                  <Field
+                    name="containerId"
+                    label={
+                      lang === "ar"
+                        ? "عبوة التسوية"
+                        : "Reconciliation container"
+                    }
+                    required
+                    options={list(r.data?.containers)
+                      .filter(
+                        (c) =>
+                          !c.expired &&
+                          !c.quarantined &&
+                          (!view || !c.lotQuarantined) &&
+                          c.balance > 0,
+                      )
+                      .map((c) => ({ value: c.id, label: c.id }))}
+                  />
+                  <Field name="reason" label={t("reason")} required />
+                </CommandForm>
+              )}
+            </details>
+          ))}
+        </Card>
+      )}
+      {view === "movements" && (
+        <Card
+          title={
+            lang === "ar" ? "سجل حركة المخزون" : "Inventory movement ledger"
+          }
+        >
+          <State resource={movements}>
+            <Rows
+              rows={movements.data || []}
+              columns={[
+                {
+                  key: "createdAt",
+                  title: t("date"),
+                  render: (movement) => date(movement.createdAt, lang),
+                },
+                {
+                  key: "productId",
+                  title: lang === "ar" ? "المنتج" : "Product",
+                  render: (movement) =>
+                    list(r.data?.products).find(
+                      (product) => product.id === movement.productId,
+                    )?.name || movement.productId,
+                },
+                {
+                  key: "lotId",
+                  title: lang === "ar" ? "التشغيلة" : "Lot",
+                  render: (movement) =>
+                    list(r.data?.lots).find((lot) => lot.id === movement.lotId)
+                      ?.lotNumber || movement.lotId,
+                },
+                {
+                  key: "containerId",
+                  title: lang === "ar" ? "العبوة" : "Container",
+                },
+                {
+                  key: "kind",
+                  title: t("type"),
+                  render: (movement) =>
+                    (
+                      ({
+                        receipt: lang === "ar" ? "استلام" : "Receipt",
+                        administration: lang === "ar" ? "تطعيم" : "Vaccination",
+                        waste: lang === "ar" ? "هالك" : "Waste",
+                        adjust: lang === "ar" ? "تسوية" : "Adjustment",
+                        reconciliation:
+                          lang === "ar"
+                            ? "مطابقة فرق مسجل"
+                            : "Discrepancy reconciliation",
+                        open: lang === "ar" ? "فتح عبوة" : "Container opened",
+                        control:
+                          lang === "ar" ? "ضبط العزل" : "Quarantine control",
+                      }) as Record<string, string>
+                    )[movement.kind] || movement.kind,
+                },
+                {
+                  key: "quantity",
+                  title: lang === "ar" ? "الكمية" : "Quantity",
+                },
+                { key: "reason", title: t("reason") },
+              ]}
+            />
+          </State>
+        </Card>
+      )}
     </State>
   );
 }

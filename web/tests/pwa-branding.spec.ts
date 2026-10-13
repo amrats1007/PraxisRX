@@ -1,134 +1,305 @@
 import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { resolve } from "node:path";
 
 test.use({ serviceWorkers: "allow" });
 
+async function pwaFixture() {
+  // Real HTTP responses reach worker fetches in every engine. no-store removes
+  // the browser's HTTP cache as a fallback for missing CacheStorage bundles.
+  const index = readFileSync(resolve("index.html"), "utf8").replace(
+    /<script\b[^>]*type="module"[^>]*>[\s\S]*?<\/script>/,
+    '<script type="module" src="/assets/offline-shell.js"></script>' +
+      '<link rel="stylesheet" href="/assets/offline-shell.css">',
+  );
+  const oldWorker = `
+    const CACHE = "praxisrx-shell-v4";
+    self.addEventListener("install", event => event.waitUntil(
+      caches.open(CACHE).then(cache => cache.addAll([
+        "/index.html", "/assets/offline-shell.js", "/assets/offline-shell.css"
+      ]))
+    ));
+    self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
+  `;
+  const publicFiles: Record<string, string> = {
+    "/manifest.webmanifest": "application/manifest+json",
+    "/pwa-install.js": "text/javascript",
+    "/brand/praxisrx-icon-192.png": "image/png",
+    "/brand/praxisrx-icon-512.png": "image/png",
+    "/brand/praxisrx-symbol-light.png": "image/png",
+    "/brand/praxisrx-symbol-dark.png": "image/png",
+    "/THIRD-PARTY-NOTICES.txt": "text/plain",
+  };
+  const requested: string[] = [];
+  const server = createServer((request, response) => {
+    const path = new URL(request.url!, "http://127.0.0.1").pathname;
+    requested.push(path);
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Connection", "close");
+    let type = "text/html";
+    let body: string | Buffer = index;
+    if (path === "/control.html")
+      body = "<!doctype html><title>Worker control</title>";
+    else if (path === "/sw.js" || path === "/app/sw.js") {
+      type = "text/javascript";
+      body = readFileSync(resolve("public/sw.js"));
+    } else if (path === "/app/sw-v4.js") {
+      type = "text/javascript";
+      body = oldWorker;
+    } else if (path === "/assets/offline-shell.js") {
+      type = "text/javascript";
+      body =
+        'document.querySelector("#root").innerHTML = "<h1>Offline clinic shell</h1>";';
+    } else if (path === "/assets/offline-shell.css") {
+      type = "text/css";
+      body = "#root { color: rgb(8, 119, 120); }";
+    } else if (path.startsWith("/api/")) {
+      type = "application/json";
+      body = JSON.stringify({
+        data: path.endsWith("/setup")
+          ? { required: true, development: true }
+          : [],
+      });
+    } else if (publicFiles[path]) {
+      type = publicFiles[path];
+      body = readFileSync(resolve("public", path.slice(1)));
+    } else if (!["/", "/index.html", "/app/"].includes(path)) {
+      response.statusCode = 404;
+      body = "Not found";
+    }
+    response.setHeader("Content-Type", type);
+    response.end(body);
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const address = server.address();
+  if (!address || typeof address === "string")
+    throw new Error("Missing fixture port");
+  let stopped = false;
+  return {
+    origin: `http://127.0.0.1:${address.port}`,
+    requested,
+    stop: async () => {
+      if (stopped) return;
+      stopped = true;
+      await new Promise<void>((done, reject) =>
+        server.close((error) => (error ? reject(error) : done())),
+      );
+    },
+  };
+}
+
 test("install metadata refreshes stale branding and survives offline use", async ({
   page,
-  context,
   baseURL,
 }) => {
   // This fixture registers a worker only on loopback with synthetic API data.
   expect(new URL(baseURL!).hostname).toBe("127.0.0.1");
-  await page.route("**/api/v1/**", (route) =>
-    route.fulfill({
-      json: {
-        data: new URL(route.request().url()).pathname.endsWith("/setup")
-          ? { required: true, development: true }
-          : [],
-      },
-    }),
-  );
-  await page.goto("/");
+  const fixture = await pwaFixture();
+  try {
+    await page.goto(fixture.origin);
 
-  // Vite development mode does not register the production worker automatically.
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.register("/sw.js");
-    await navigator.serviceWorker.ready;
-  });
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-
-  const manifestURL = await page
-    .locator('link[rel="manifest"]')
-    .evaluate((link: HTMLLinkElement) => link.href);
-  const fresh = await page.evaluate(async (url) => {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error("Installation manifest did not load");
-    return response.json();
-  }, manifestURL);
-  expect(fresh.name).toBe("PraxisRX");
-  expect(fresh.short_name).toBe("PraxisRX");
-  expect(fresh.icons).toEqual([
-    {
-      src: "/brand/praxisrx-symbol-light.png",
-      sizes: "1254x1254",
-      type: "image/png",
-      purpose: "any",
-    },
-  ]);
-  const iconSize = await page.evaluate(async (src) => {
-    const icon = new Image();
-    icon.src = src;
-    await icon.decode();
-    return [icon.naturalWidth, icon.naturalHeight];
-  }, fresh.icons[0].src);
-  expect(iconSize).toEqual([1254, 1254]);
-
-  const cacheName = await page.evaluate(async () => {
-    const shellCaches = (await caches.keys()).filter((name) =>
-      name.startsWith("praxisrx-shell-"),
+    // Vite development mode does not register the production worker automatically.
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.ready;
+    });
+    await page.waitForFunction(
+      () => navigator.serviceWorker.controller !== null,
     );
-    if (shellCaches.length !== 1)
-      throw new Error("Expected one active application shell cache");
-    const cache = await caches.open(shellCaches[0]);
-    await cache.put(
-      "/manifest.webmanifest",
-      new Response(
-        JSON.stringify({
-          name: "PraxisRX Pediatrics",
-          short_name: "PraxisRX",
-          icons: [{ src: "/icon.svg", type: "image/svg+xml", sizes: "any" }],
-        }),
-        { headers: { "Content-Type": "application/manifest+json" } },
+
+    const manifestURL = await page
+      .locator('link[rel="manifest"]')
+      .evaluate((link: HTMLLinkElement) => link.href);
+    const fresh = await page.evaluate(async (url) => {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("Installation manifest did not load");
+      return response.json();
+    }, manifestURL);
+    expect(fresh.name).toBe("PraxisRX");
+    expect(fresh.short_name).toBe("PraxisRX");
+    expect(fresh.icons).toEqual([
+      {
+        src: "/brand/praxisrx-icon-192.png",
+        sizes: "192x192",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: "/brand/praxisrx-icon-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "any",
+      },
+    ]);
+    const iconSize = await page.evaluate(async (src) => {
+      const icon = new Image();
+      icon.src = src;
+      await icon.decode();
+      return [icon.naturalWidth, icon.naturalHeight];
+    }, fresh.icons[0].src);
+    expect(iconSize).toEqual([192, 192]);
+
+    const cacheName = await page.evaluate(async () => {
+      const shellCaches = (await caches.keys()).filter((name) =>
+        name.startsWith("praxisrx-shell-"),
+      );
+      if (shellCaches.length !== 1)
+        throw new Error("Expected one active application shell cache");
+      const cache = await caches.open(shellCaches[0]);
+      await cache.put(
+        "/manifest.webmanifest",
+        new Response(
+          JSON.stringify({
+            name: "PraxisRX Pediatrics",
+            short_name: "PraxisRX",
+            icons: [{ src: "/icon.svg", type: "image/svg+xml", sizes: "any" }],
+          }),
+          { headers: { "Content-Type": "application/manifest+json" } },
+        ),
+      );
+      return shellCaches[0];
+    });
+    const refreshed = await page.evaluate(async (url) => {
+      const response = await fetch(url);
+      return response.json();
+    }, manifestURL);
+    expect(
+      refreshed.name,
+      "online metadata must replace stale install branding",
+    ).toBe("PraxisRX");
+    expect(refreshed.short_name).toBe("PraxisRX");
+    expect(refreshed.icons).toEqual(fresh.icons);
+    expect(refreshed.id).toBe("/");
+    expect(refreshed.start_url).toBe("/");
+    expect(refreshed.scope).toBe("/");
+
+    // The cache write may finish after the network response has been returned.
+    await expect
+      .poll(() =>
+        page.evaluate(async (name) => {
+          const response = await (
+            await caches.open(name)
+          ).match("/manifest.webmanifest");
+          return response ? response.json() : null;
+        }, cacheName),
+      )
+      .toEqual(refreshed);
+
+    const onlineSetup = await page.evaluate(async () => {
+      const response = await fetch("/api/v1/setup");
+      return (await response.json()).data.development;
+    });
+    expect(onlineSetup).toBe(true);
+    // Stop the real server: WebKit's setOffline emulation can bypass worker
+    // fallback. no-store means HTTP caching cannot hide a failed fetch here.
+    await fixture.stop();
+    const offline = await page.evaluate(async (url) => {
+      const response = await fetch(url);
+      return response.json();
+    }, manifestURL);
+    expect(offline).toEqual(refreshed);
+    const offlineApiSucceeded = await page.evaluate(() =>
+      fetch("/api/v1/setup").then(
+        (response) => response.ok,
+        () => false,
       ),
     );
-    return shellCaches[0];
-  });
-  const refreshed = await page.evaluate(async (url) => {
-    const response = await fetch(url);
-    return response.json();
-  }, manifestURL);
-  expect(
-    refreshed.name,
-    "online metadata must replace stale install branding",
-  ).toBe("PraxisRX");
-  expect(refreshed.short_name).toBe("PraxisRX");
-  expect(refreshed.icons).toEqual(fresh.icons);
-  expect(refreshed.id).toBe("/");
-  expect(refreshed.start_url).toBe("/");
-  expect(refreshed.scope).toBe("/");
+    expect(offlineApiSucceeded).toBe(false);
+    const cachedApiPaths = await page.evaluate(async () => {
+      const entries = (
+        await Promise.all(
+          (await caches.keys()).map(async (name) =>
+            (await caches.open(name)).keys(),
+          ),
+        )
+      ).flat();
+      return entries
+        .map((entry) => new URL(entry.url).pathname)
+        .filter((path) => path.startsWith("/api/"));
+    });
+    expect(cachedApiPaths).toEqual([]);
+  } finally {
+    await fixture.stop();
+  }
+});
 
-  // The cache write may finish after the network response has been returned.
-  await expect
-    .poll(() =>
-      page.evaluate(async (name) => {
-        const response = await (
-          await caches.open(name)
-        ).match("/manifest.webmanifest");
-        return response ? response.json() : null;
-      }, cacheName),
-    )
-    .toEqual(refreshed);
-
-  const onlineSetup = await page.evaluate(async () => {
-    const response = await fetch("/api/v1/setup");
-    return (await response.json()).data.development;
-  });
-  expect(onlineSetup).toBe(true);
-  await page.unroute("**/api/v1/**");
-  await context.setOffline(true);
-  const offline = await page.evaluate(async (url) => {
-    const response = await fetch(url);
-    return response.json();
-  }, manifestURL);
-  expect(offline).toEqual(refreshed);
-  const offlineApiSucceeded = await page.evaluate(() =>
-    fetch("/api/v1/setup").then(
-      (response) => response.ok,
-      () => false,
-    ),
-  );
-  expect(offlineApiSucceeded).toBe(false);
-  const cachedApiPaths = await page.evaluate(async () => {
-    const entries = (
-      await Promise.all(
-        (await caches.keys()).map(async (name) =>
-          (await caches.open(name)).keys(),
+test("v5 activation retains a working shell without v4 bundles or HTTP cache", async ({
+  page: control,
+  context,
+}) => {
+  const fixture = await pwaFixture();
+  try {
+    // The control page is outside /app/, so it can observe activation without
+    // keeping the old worker alive after its last application client closes.
+    await control.goto(fixture.origin + "/control.html");
+    await control.evaluate(async () => {
+      await navigator.serviceWorker.register("/app/sw-v4.js", {
+        scope: "/app/",
+      });
+    });
+    await expect
+      .poll(() =>
+        control.evaluate(async () =>
+          (
+            await navigator.serviceWorker.getRegistration("/app/")
+          )?.active?.scriptURL.endsWith("/app/sw-v4.js"),
         ),
       )
-    ).flat();
-    return entries
-      .map((entry) => new URL(entry.url).pathname)
-      .filter((path) => path.startsWith("/api/"));
-  });
-  expect(cachedApiPaths).toEqual([]);
+      .toBe(true);
+    const oldClient = await context.newPage();
+    await oldClient.goto(fixture.origin + "/app/");
+    await oldClient.waitForFunction(() =>
+      navigator.serviceWorker.controller?.scriptURL.endsWith("/app/sw-v4.js"),
+    );
+    await control.evaluate(async () => {
+      await navigator.serviceWorker.register("/app/sw.js", { scope: "/app/" });
+    });
+    await expect
+      .poll(() =>
+        control.evaluate(async () =>
+          (
+            await navigator.serviceWorker.getRegistration("/app/")
+          )?.waiting?.scriptURL.endsWith("/app/sw.js"),
+        ),
+      )
+      .toBe(true);
+    await oldClient.close();
+    await expect
+      .poll(() =>
+        control.evaluate(async () =>
+          (
+            await navigator.serviceWorker.getRegistration("/app/")
+          )?.active?.scriptURL.endsWith("/app/sw.js"),
+        ),
+      )
+      .toBe(true);
+    await expect
+      .poll(() => control.evaluate(() => caches.keys()))
+      .toEqual(["praxisrx-shell-v5"]);
+    expect(
+      fixture.requested.filter((path) => path.startsWith("/api/")),
+    ).toEqual([]);
+
+    await fixture.stop();
+    const offline = await context.newPage();
+    await offline.goto(fixture.origin + "/app/");
+    await expect(
+      offline.getByRole("heading", { name: "Offline clinic shell" }),
+    ).toBeVisible();
+    await expect(offline.locator("#root")).toHaveCSS(
+      "color",
+      "rgb(8, 119, 120)",
+    );
+    const cachedPaths = await offline.evaluate(async () =>
+      (await (await caches.open("praxisrx-shell-v5")).keys()).map(
+        (entry) => new URL(entry.url).pathname,
+      ),
+    );
+    expect(cachedPaths).toContain("/assets/offline-shell.js");
+    expect(cachedPaths).toContain("/assets/offline-shell.css");
+    expect(cachedPaths.filter((path) => path.startsWith("/api/"))).toEqual([]);
+  } finally {
+    await fixture.stop();
+  }
 });

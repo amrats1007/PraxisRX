@@ -22,9 +22,11 @@ async function publicShell(
   page: Page,
   data: Record<string, unknown>,
   failed = false,
+  lang: "ar" | "en" = "en",
 ) {
-  await page.addInitScript(() =>
-    localStorage.setItem("praxisrx-language", "en"),
+  await page.addInitScript(
+    (lang) => localStorage.setItem("praxisrx-language", lang),
+    lang,
   );
   await page.route("**/api/v1/setup", (route) =>
     route.fulfill({
@@ -101,7 +103,10 @@ test("public clinic preserves entered lines and shows every typed phone and safe
   await expect(maps).toHaveAttribute("rel", /noopener/);
   await expect(maps).toHaveAttribute("rel", /noreferrer/);
   await expect(page.locator(".clinic-weekly-hours")).toContainText("Sunday");
-  await expect(page.locator(".clinic-weekly-hours")).toContainText("09:00");
+  await expect(page.locator(".clinic-weekly-hours bdi")).toHaveText([
+    "9:00 AM – 1:00 PM",
+    "3:00 PM – 8:00 PM",
+  ]);
   await expect(page.locator(".clinic-weekly-hours")).toContainText("Tuesday");
   await expect(page.locator("iframe")).toHaveCount(0);
 });
@@ -111,16 +116,92 @@ test("legacy contacts and hours still display while unsafe optional links remain
 }) => {
   await publicShell(page, {
     clinic: { ...clinic, phones: undefined, mapsUrl: "javascript:alert(1)" },
-    schedule: { days: [1], opens: "10:00", closes: "18:00" },
+    schedule: { days: [1], opens: "9:00", closes: "18:00" },
   });
   await expect(page.locator('a[href="tel:+201000000001"]')).toBeVisible();
   await expect(
     page.getByRole("link", { name: "View clinic location" }),
   ).toHaveCount(0);
   await expect(page.locator(".clinic-weekly-hours")).toContainText("Monday");
-  await expect(page.locator(".clinic-weekly-hours")).toContainText("10:00");
-  await expect(page.locator(".clinic-weekly-hours")).toContainText("18:00");
+  await expect(page.locator(".clinic-weekly-hours bdi")).toHaveText(
+    "9:00 AM – 6:00 PM",
+  );
 });
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} weekly hours distinguish midnight, noon, and the change to afternoon`, async ({
+    page,
+  }) => {
+    await publicShell(
+      page,
+      {
+        schedule: {
+          days: [1],
+          opens: "08:00",
+          closes: "18:00",
+          weeklyHours: [
+            { day: 0, opens: "00:00", closes: "12:00" },
+            { day: 2, opens: "11:59", closes: "12:01" },
+            { day: 3, opens: "12:01", closes: "23:59" },
+            { day: 4, opens: "06:05", closes: "18:45" },
+            { day: 5, opens: "9:00", closes: "18:00" },
+          ],
+        },
+      },
+      false,
+      lang,
+    );
+    await expect(page.locator(".clinic-weekly-hours bdi")).toHaveText(
+      lang === "ar"
+        ? [
+            "12:00 ص – 12:00 م",
+            "11:59 ص – 12:01 م",
+            "12:01 م – 11:59 م",
+            "06:05 ص – 06:45 م",
+            "09:00 ص – 06:00 م",
+          ]
+        : [
+            "12:00 AM – 12:00 PM",
+            "11:59 AM – 12:01 PM",
+            "12:01 PM – 11:59 PM",
+            "6:05 AM – 6:45 PM",
+            "9:00 AM – 6:00 PM",
+          ],
+    );
+    for (const hours of await page.locator(".clinic-weekly-hours bdi").all()) {
+      const positions = await hours.evaluate((element) => {
+        const positions: number[] = [];
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        let node: Node | null;
+        while ((node = walker.nextNode())) {
+          for (const match of (node.textContent || "").matchAll(
+            /\d{1,2}:\d{2}|[صم]|AM|PM|–/gu,
+          )) {
+            const range = document.createRange();
+            range.setStart(node, match.index);
+            range.setEnd(node, match.index + match[0].length);
+            positions.push(range.getBoundingClientRect().x);
+          }
+        }
+        return positions;
+      });
+      expect(positions).toHaveLength(5);
+      const physicalOrder = lang === "ar" ? [1, 0, 2, 4, 3] : [0, 1, 2, 3, 4];
+      for (let index = 1; index < physicalOrder.length; index++)
+        expect(positions[physicalOrder[index - 1]]).toBeLessThan(
+          positions[physicalOrder[index]],
+        );
+    }
+    const monday = page.locator(".clinic-weekly-hours dl > div").filter({
+      has: page.getByText(lang === "ar" ? "الاثنين" : "Monday", {
+        exact: true,
+      }),
+    });
+    await expect(monday.locator("dd")).toHaveText(
+      lang === "ar" ? "مغلق" : "Closed",
+    );
+  });
+}
 
 test("Arabic phone digits normalize safely while unknown numbers and non-HTTPS maps stay unlinked", async ({
   page,

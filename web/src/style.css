@@ -2,6 +2,8 @@
   box-sizing: border-box;
 }
 html {
+  --public-content-width: 1120px;
+  --public-gutter: clamp(16px, 6vw, 24px);
   --bg: #f4f7fa;
   --surface: #fff;
   --text: #23354a;
@@ -308,10 +310,15 @@ fieldset {
   justify-content: flex-start;
 }
 html[lang="ar"] .brand {
-  font-family: "Noto Sans Arabic", Inter, sans-serif;
   font-size: 22px;
 }
-.brand > b > span {
+.system-brand {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: inherit;
+}
+.brand-name > span {
   color: var(--teal);
 }
 .brand-symbol-frame {
@@ -1698,9 +1705,29 @@ dd {
 .footer-system {
   min-width: 0;
 }
-.footer-system strong {
+.footer-brand,
+html[lang="ar"] .footer-brand {
+  display: inline-flex;
+  max-width: 100%;
+  min-height: 28px;
   font-size: 15px;
-  color: var(--navy);
+}
+.footer-brand .brand-symbol-frame {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+}
+.footer-brand .brand-symbol {
+  width: 24px;
+  height: 24px;
+}
+.footer-release {
+  white-space: nowrap;
+  color: var(--muted);
+  font:
+    400 10px/1.5 Inter,
+    "Noto Sans Arabic",
+    sans-serif;
 }
 .footer-system > p {
   margin-block: 3px 8px;
@@ -1858,8 +1885,22 @@ dd {
 .attribution p {
   margin-bottom: 3px;
 }
+.public-header,
 .public-attribution {
-  padding-inline: 7%;
+  padding-inline: max(
+    var(--public-gutter),
+    calc((100% - var(--public-content-width)) / 2)
+  );
+}
+.public-main {
+  max-width: calc(
+    var(--public-content-width) + var(--public-gutter) + var(--public-gutter)
+  );
+  padding-inline: var(--public-gutter);
+}
+.public-attribution .footer-overview,
+.public-attribution .footer-copyright {
+  max-width: var(--public-content-width);
 }
 .legend-point {
   width: 8px;

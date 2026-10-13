@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, parse, type Row } from "./api";
 import { CredentialReissue } from "./credentials";
 import {
@@ -13,6 +13,7 @@ import {
 } from "./ui";
 
 type WorkspaceRole = "" | "doctor" | "assistant" | "admin";
+type AccountGroup = "team" | "administrators";
 const doctorPermissions = [
   "patients.read",
   "appointments.manage",
@@ -262,11 +263,13 @@ function RoleField({
   onChange,
   legacy = false,
   disabled = false,
+  accountGroup,
 }: {
   value: WorkspaceRole;
   onChange: (role: WorkspaceRole) => void;
   legacy?: boolean;
   disabled?: boolean;
+  accountGroup?: AccountGroup;
 }) {
   const { lang } = useApp();
   const ar = lang === "ar";
@@ -279,9 +282,15 @@ function RoleField({
         onChange={(event) => onChange(event.target.value as WorkspaceRole)}
         disabled={disabled}
       >
-        {(legacy
-          ? ["", "doctor", "assistant", "admin"]
-          : ["doctor", "assistant", "admin"]
+        {(accountGroup === "administrators"
+          ? ["admin"]
+          : accountGroup === "team"
+            ? legacy
+              ? ["", "doctor", "assistant"]
+              : ["doctor", "assistant"]
+            : legacy
+              ? ["", "doctor", "assistant", "admin"]
+              : ["doctor", "assistant", "admin"]
         ).map((role) => (
           <option key={role} value={role}>
             {roleLabel(role as WorkspaceRole, ar)}
@@ -291,19 +300,36 @@ function RoleField({
     </label>
   );
 }
-export function AccountAccess() {
+export function AccountAccess({
+  accountGroup,
+  view,
+}: {
+  accountGroup?: AccountGroup;
+  view?: "accounts" | "new";
+} = {}) {
   const { t, lang, actor, notify } = useApp();
   const ar = lang === "ar";
-  const resource = useResource<Row[]>("/staff/users");
+  const resource = useResource<Row[]>(view === "new" ? null : "/staff/users");
   const catalogResource = useResource<string[]>("/staff/permissions");
   const catalog = catalogResource.data || [];
   const [selected, setSelected] = useState<Row | null>(null);
   const [editRole, setEditRole] = useState<WorkspaceRole>("");
   const [editPermissions, setEditPermissions] = useState<string[]>([]);
-  const [newRole, setNewRole] = useState<WorkspaceRole>("assistant");
-  const [newPermissions, setNewPermissions] =
-    useState<string[]>(assistantPermissions);
+  const [newRole, setNewRole] = useState<WorkspaceRole>(
+    accountGroup === "administrators" ? "admin" : "assistant",
+  );
+  const [newPermissions, setNewPermissions] = useState<string[]>(
+    accountGroup === "administrators" ? [] : assistantPermissions,
+  );
   const [temporary, setTemporary] = useState("");
+  useEffect(() => {
+    setSelected(null);
+    setTemporary("");
+    setNewRole(accountGroup === "administrators" ? "admin" : "assistant");
+    setNewPermissions(
+      accountGroup === "administrators" ? [] : assistantPermissions,
+    );
+  }, [accountGroup, view]);
   const allowed = (p: string) =>
     actor?.permissions.some((own) => own === "*" || own === p);
   const preset = (role: WorkspaceRole | "clinicalAssistant") =>
@@ -380,24 +406,28 @@ export function AccountAccess() {
         : "The workspace selects the operational interface. Administration requires its permissions, and every action follows the access selected below.";
   return (
     <>
-      <Card title={ar ? "فريق العيادة" : "Clinic team"}>
-        <State resource={resource}>
-          <Rows rows={team} onSelect={choose} columns={columns} />
-        </State>
-      </Card>
-      <Card
-        title={ar ? "حسابات إدارة النظام" : "System administrator accounts"}
-      >
-        <p className="muted">
-          {ar
-            ? "حسابات مستقلة لإدارة العيادة والنظام."
-            : "Separate accounts for clinic and system administration."}
-        </p>
-        <State resource={resource}>
-          <Rows rows={administrators} onSelect={choose} columns={columns} />
-        </State>
-      </Card>
-      {selected && (
+      {view !== "new" && accountGroup !== "administrators" && (
+        <Card title={ar ? "فريق العيادة" : "Clinic team"}>
+          <State resource={resource}>
+            <Rows rows={team} onSelect={choose} columns={columns} />
+          </State>
+        </Card>
+      )}
+      {view !== "new" && accountGroup !== "team" && (
+        <Card
+          title={ar ? "حسابات إدارة النظام" : "System administrator accounts"}
+        >
+          <p className="muted">
+            {ar
+              ? "حسابات مستقلة لإدارة العيادة والنظام."
+              : "Separate accounts for clinic and system administration."}
+          </p>
+          <State resource={resource}>
+            <Rows rows={administrators} onSelect={choose} columns={columns} />
+          </State>
+        </Card>
+      )}
+      {view !== "new" && selected && (
         <Card
           title={(ar ? "صلاحيات الحساب: " : "Account access: ") + selected.name}
         >
@@ -419,7 +449,12 @@ export function AccountAccess() {
                 setSelected({ ...selected, ...access });
               }}
             >
-              <RoleField value={editRole} onChange={setEditRole} legacy />
+              <RoleField
+                value={editRole}
+                onChange={setEditRole}
+                legacy
+                accountGroup={accountGroup}
+              />
               <Field
                 name="active"
                 label={t("status")}
@@ -498,103 +533,106 @@ export function AccountAccess() {
           {canEdit && <CredentialReissue key={selected.id} user={selected} />}
         </Card>
       )}
-      <Card title={ar ? "حساب جديد" : "New account"}>
-        <CommandForm
-          onSubmit={async (values) => {
-            if (!catalogResource.data)
-              throw new Error(
-                ar
-                  ? "انتظر تحميل صلاحيات الحساب."
-                  : "Wait for account permissions to load.",
-              );
-            const result = await api("/staff/users", "POST", {
-              portal: "staff",
-              workspaceRole: newRole,
-              username: values.username,
-              name: values.name,
-              phone: values.phone,
-              password: values.password || undefined,
-              temporary: !values.password,
-              permissions: newPermissions.filter(
-                (permission) =>
-                  catalog.includes(permission) && allowed(permission),
-              ),
-            });
-            setTemporary(result.temporaryPassword || "");
-            if (result.temporaryPassword)
-              notify(
-                ar
-                  ? "كلمة المرور المؤقتة تُعرض مرة واحدة"
-                  : "Temporary password is shown once",
-              );
-          }}
-        >
-          <p className="wide callout">
-            {ar
-              ? "أنشئ حساباً منفصلاً لكل فرد. تُنشأ حسابات أولياء الأمر من صفحة المرضى مع بيانات التحقق الفعلية."
-              : "Create a separate account for each person. Guardian accounts are created on the patients page with actual verification details."}
-          </p>
-          <RoleField
-            value={newRole}
-            onChange={(role) => {
-              setNewRole(role);
-              setNewPermissions(preset(role));
+      {view !== "accounts" && (
+        <Card title={ar ? "حساب جديد" : "New account"}>
+          <CommandForm
+            onSubmit={async (values) => {
+              if (!catalogResource.data)
+                throw new Error(
+                  ar
+                    ? "انتظر تحميل صلاحيات الحساب."
+                    : "Wait for account permissions to load.",
+                );
+              const result = await api("/staff/users", "POST", {
+                portal: "staff",
+                workspaceRole: newRole,
+                username: values.username,
+                name: values.name,
+                phone: values.phone,
+                password: values.password || undefined,
+                temporary: !values.password,
+                permissions: newPermissions.filter(
+                  (permission) =>
+                    catalog.includes(permission) && allowed(permission),
+                ),
+              });
+              setTemporary(result.temporaryPassword || "");
+              if (result.temporaryPassword)
+                notify(
+                  ar
+                    ? "كلمة المرور المؤقتة تُعرض مرة واحدة"
+                    : "Temporary password is shown once",
+                );
             }}
-          />
-          <Field name="name" label={t("name")} required />
-          <Field name="username" label={t("username")} required />
-          <Field name="phone" label={t("phone")} />
-          <Field
-            name="password"
-            label={t("password")}
-            type="password"
-            help={
-              ar
-                ? "اتركها فارغة لتوليد كلمة مؤقتة لمدة 24 ساعة"
-                : "Leave empty for a temporary password valid for 24 hours"
-            }
-          />
-          <p className="wide callout">{roleNotice(newRole)}</p>
-          <div className="wide">
-            <button
-              type="button"
-              disabled={!catalog.length}
-              onClick={() => setNewPermissions(preset(newRole))}
-            >
+          >
+            <p className="wide callout">
               {ar
-                ? "تطبيق الصلاحيات المقترحة لهذا الحساب"
-                : "Apply suggested permissions for this account"}
-            </button>
-            {newRole === "assistant" && (
+                ? "أنشئ حساباً منفصلاً لكل فرد. تُنشأ حسابات أولياء الأمر من صفحة المرضى مع بيانات التحقق الفعلية."
+                : "Create a separate account for each person. Guardian accounts are created on the patients page with actual verification details."}
+            </p>
+            <RoleField
+              value={newRole}
+              accountGroup={accountGroup}
+              onChange={(role) => {
+                setNewRole(role);
+                setNewPermissions(preset(role));
+              }}
+            />
+            <Field name="name" label={t("name")} required />
+            <Field name="username" label={t("username")} required />
+            <Field name="phone" label={t("phone")} />
+            <Field
+              name="password"
+              label={t("password")}
+              type="password"
+              help={
+                ar
+                  ? "اتركها فارغة لتوليد كلمة مؤقتة لمدة 24 ساعة"
+                  : "Leave empty for a temporary password valid for 24 hours"
+              }
+            />
+            <p className="wide callout">{roleNotice(newRole)}</p>
+            <div className="wide">
               <button
                 type="button"
                 disabled={!catalog.length}
-                onClick={() => setNewPermissions(preset("clinicalAssistant"))}
+                onClick={() => setNewPermissions(preset(newRole))}
               >
-                {ar ? "مساعد سريري" : "Clinical assistant"}
+                {ar
+                  ? "تطبيق الصلاحيات المقترحة لهذا الحساب"
+                  : "Apply suggested permissions for this account"}
               </button>
-            )}
-          </div>
-          <State resource={catalogResource}>
-            <PermissionFields
-              catalog={catalog}
-              selected={newPermissions}
-              onChange={setNewPermissions}
-            />
-          </State>
-        </CommandForm>
-        {temporary && (
-          <div className="callout">
-            <strong>
-              {ar ? "كلمة المرور المؤقتة" : "Temporary password"}:{" "}
-              <bdi>{temporary}</bdi>
-            </strong>
-            <button onClick={() => setTemporary("")}>
-              {ar ? "إخفاء" : "Dismiss"}
-            </button>
-          </div>
-        )}
-      </Card>
+              {newRole === "assistant" && (
+                <button
+                  type="button"
+                  disabled={!catalog.length}
+                  onClick={() => setNewPermissions(preset("clinicalAssistant"))}
+                >
+                  {ar ? "مساعد سريري" : "Clinical assistant"}
+                </button>
+              )}
+            </div>
+            <State resource={catalogResource}>
+              <PermissionFields
+                catalog={catalog}
+                selected={newPermissions}
+                onChange={setNewPermissions}
+              />
+            </State>
+          </CommandForm>
+          {temporary && (
+            <div className="callout">
+              <strong>
+                {ar ? "كلمة المرور المؤقتة" : "Temporary password"}:{" "}
+                <bdi>{temporary}</bdi>
+              </strong>
+              <button onClick={() => setTemporary("")}>
+                {ar ? "إخفاء" : "Dismiss"}
+              </button>
+            </div>
+          )}
+        </Card>
+      )}
     </>
   );
 }

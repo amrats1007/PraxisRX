@@ -103,30 +103,51 @@ export function ClinicContactDetails({
   clinic,
   lang,
   showMaps = true,
-}: ClinicProps & { showMaps?: boolean }) {
+  mapsBesideAddress = false,
+}: ClinicProps & { showMaps?: boolean; mapsBesideAddress?: boolean }) {
   const maps = showMaps ? mapsTarget(clinic.mapsUrl) : undefined;
   const address =
     lang === "en"
       ? clinic.addressEn || clinic.address
       : clinic.address || clinic.addressEn;
+  const addressDetails = address && (
+    <address className="clinic-address clinic-multiline">{address}</address>
+  );
+  const mapLink = maps && (
+    <a
+      className="clinic-map-link"
+      href={maps}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {lang === "ar" ? "عرض موقع العيادة" : "View clinic location"}
+    </a>
+  );
   return (
     <div className="clinic-contact-details">
-      {address && (
-        <address className="clinic-address clinic-multiline">{address}</address>
-      )}
+      {mapsBesideAddress
+        ? (address || maps) && (
+            <div className="clinic-address-row">
+              {addressDetails}
+              {mapLink}
+            </div>
+          )
+        : addressDetails}
       <ClinicPhones clinic={clinic} lang={lang} />
-      {maps && (
-        <a
-          className="clinic-map-link"
-          href={maps}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {lang === "ar" ? "عرض موقع العيادة" : "View clinic location"}
-        </a>
-      )}
+      {!mapsBesideAddress && mapLink}
     </div>
   );
+}
+
+function clinicTime(value: unknown, lang: Lang): string {
+  if (typeof value !== "string") return "";
+  const time = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(value);
+  if (!time) return value;
+  const hour = Number(time[1]);
+  const period =
+    lang === "ar" ? (hour < 12 ? "ص" : "م") : hour < 12 ? "AM" : "PM";
+  const displayHour = String(hour % 12 || 12);
+  return `${lang === "ar" ? displayHour.padStart(2, "0") : displayHour}:${time[2]} ${period}`;
 }
 
 export function ClinicWeeklyHours({ clinic, lang }: ClinicProps) {
@@ -177,7 +198,13 @@ export function ClinicWeeklyHours({ clinic, lang }: ClinicProps) {
               <dd>
                 {hours ? (
                   <bdi dir="ltr">
-                    {hours.opens} – {hours.closes}
+                    <span dir={lang === "ar" ? "rtl" : "ltr"}>
+                      {clinicTime(hours.opens, lang)}
+                    </span>
+                    {" – "}
+                    <span dir={lang === "ar" ? "rtl" : "ltr"}>
+                      {clinicTime(hours.closes, lang)}
+                    </span>
                   </bdi>
                 ) : lang === "ar" ? (
                   "مغلق"

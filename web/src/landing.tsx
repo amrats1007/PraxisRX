@@ -50,10 +50,7 @@ export function Landing({ clinic }: { clinic: Row }) {
   const { lang, t } = useApp();
   const arabic = lang === "ar";
   const name = field(clinic, arabic ? "nameAr" : "nameEn") || t("systemName");
-  const physician = field(
-    clinic,
-    arabic ? "physicianNameAr" : "physicianNameEn",
-  );
+  const slogan = field(clinic, arabic ? "sloganAr" : "sloganEn").trim();
   const specialty = field(clinic, arabic ? "specialtyAr" : "specialtyEn");
   const services = (clinic.services || []).filter(
     (service: Row) =>
@@ -78,6 +75,10 @@ export function Landing({ clinic }: { clinic: Row }) {
     <div className="landing">
       <section className="landing-hero" aria-labelledby="landing-title">
         <div className="landing-intro">
+          <p className="landing-welcome">
+            {arabic ? "أهلًا بكم في عيادتنا" : "Welcome to our clinic"}
+          </p>
+          {slogan && <p className="landing-slogan">{slogan}</p>}
           <div className="landing-identity">
             <ClinicMark
               key={clinic.logo || "fallback"}
@@ -85,19 +86,22 @@ export function Landing({ clinic }: { clinic: Row }) {
               name={name}
               arabic={arabic}
             />
-            <div>
-              <span className="landing-welcome">
-                {arabic ? "أهلًا بكم في عيادتنا" : "Welcome to our clinic"}
-              </span>
+            <div className="landing-clinic-heading">
+              <h1 id="landing-title">{name}</h1>
               {specialty && <ClinicSpecialty clinic={clinic} lang={lang} />}
             </div>
           </div>
-          <h1 id="landing-title">{name}</h1>
-          {physician && <p className="landing-physician">{physician}</p>}
           <p className="landing-description">
-            {arabic
-              ? "كل ما يخص رعاية طفلك، في مكان واحد. تابع المواعيد والسجلات الطبية وتواصل مع فريق العيادة بأمان."
-              : "Your child’s care, in one place. Manage appointments, view medical records and securely contact the clinic team."}
+            <span>
+              {arabic
+                ? "كل ما يخص رعاية طفلك، في مكان واحد."
+                : "Your child’s care, in one place. Manage appointments,"}
+            </span>
+            <span>
+              {arabic
+                ? "تابع المواعيد والسجلات الطبية وتواصل مع فريق العيادة بأمان."
+                : "view medical records and securely contact the clinic team."}
+            </span>
           </p>
           <div className="hero-actions landing-actions">
             <a className="primary button" href={portalURL(clinic, "guardian")}>
@@ -162,7 +166,11 @@ export function Landing({ clinic }: { clinic: Row }) {
                   </p>
                 </div>
               </div>
-              <ClinicContactDetails clinic={clinic} lang={lang} />
+              <ClinicContactDetails
+                clinic={clinic}
+                lang={lang}
+                mapsBesideAddress
+              />
             </section>
           )}
           {hasHours && (
