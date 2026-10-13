@@ -82,6 +82,7 @@ export async function receptionFixture(
     views: [],
   };
   let conflict = false;
+  let appointmentHasMore = false;
   await page.route("**/api/v1/**", async (route) => {
     const req = route.request(),
       url = new URL(req.url()),
@@ -156,7 +157,11 @@ export async function receptionFixture(
     await route.fulfill({
       json: { data },
       headers: {
-        "X-Has-More": String(path.endsWith("/reception/day") && day.hasMore),
+        "X-Has-More": String(
+          path.endsWith("/appointments")
+            ? appointmentHasMore
+            : path.endsWith("/reception/day") && day.hasMore,
+        ),
         "X-Page-Limit": "200",
       },
     });
@@ -166,6 +171,9 @@ export async function receptionFixture(
   return {
     requests,
     mutations,
+    setAppointmentHasMore: (value: boolean) => {
+      appointmentHasMore = value;
+    },
     pushEvent: (action: string) =>
       socket?.send(JSON.stringify({ action, resource: "queue" })),
     setDay: (value: any) => {

@@ -163,7 +163,9 @@ test("saved views persist filters columns and density without transient search",
   expect(saved.views[0].filters).not.toHaveProperty("search");
   expect(JSON.stringify(saved)).not.toContain("Nour");
   await page.reload();
-  await expect(page.locator(".reception-queue-table")).toHaveClass(/compact/);
+  await expect(
+    page.locator(".reception-queue-panel .reception-queue-table"),
+  ).toHaveClass(/compact/);
   await expect(
     page.getByRole("button", { name: "Waiting children", exact: true }),
   ).toBeVisible();
@@ -197,4 +199,31 @@ test("drag resize remains bounded and collapse restores both panels", async ({
     .getByRole("button", { name: "Restore appointments", exact: true })
     .click();
   await expect(page.locator(".reception-booking-panel")).toBeVisible();
+});
+
+test("mobile single layouts reconcile the opposite tab and saved preferences", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  const f = await receptionFixture(page, {
+    permissions: ["queue.read", "appointments.manage"],
+  });
+  await expect(page.locator(".reception-queue-panel")).toBeVisible();
+  await page
+    .getByRole("combobox", { name: "Layout", exact: true })
+    .selectOption("appointments");
+  await expect(page.locator(".reception-booking-panel")).toBeVisible();
+  await expect(page.locator(".reception-panel:visible")).toHaveCount(1);
+  await page
+    .getByRole("button", { name: "Save workspace view", exact: true })
+    .click();
+  await expect.poll(() => f.mutations.length).toBe(1);
+  await page.reload();
+  await expect(page.locator(".reception-booking-panel")).toBeVisible();
+  await expect(page.locator(".reception-panel:visible")).toHaveCount(1);
+  await page
+    .getByRole("combobox", { name: "Layout", exact: true })
+    .selectOption("queue");
+  await expect(page.locator(".reception-queue-panel")).toBeVisible();
+  await expect(page.locator(".reception-panel:visible")).toHaveCount(1);
 });

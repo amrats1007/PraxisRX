@@ -300,3 +300,132 @@ test("task registry and messaging only accounts default to their real work", asy
     await expect(page).toHaveURL(new RegExp(`/staff/${profile.path}$`));
   }
 });
+
+test("appointment saved views restore server filters and customization without search or date", async ({
+  page,
+}) => {
+  const f = await receptionFixture(page, {
+    permissions: ["queue.read", "appointments.manage"],
+  });
+  await page.getByLabel("Appointment date", { exact: true }).fill("2026-10-14");
+  await page
+    .getByLabel("Search appointments", { exact: true })
+    .fill("Transient");
+  await page
+    .getByRole("combobox", { name: "Appointment priority", exact: true })
+    .selectOption("urgent");
+  await page
+    .getByRole("combobox", { name: "Appointment sort", exact: true })
+    .selectOption("name");
+  await page
+    .getByRole("button", { name: "Customize desk", exact: true })
+    .click();
+  await page
+    .getByRole("combobox", { name: "Appointment status", exact: true })
+    .selectOption("waiting");
+  await page.getByText("More appointment filters", { exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Appointment visit type", exact: true })
+    .selectOption("exam");
+  await page.getByLabel("Appointment source", { exact: true }).fill("phone");
+  await page
+    .getByLabel("Appointments from time", { exact: true })
+    .fill("09:30");
+  await page.getByLabel("Appointments to time", { exact: true }).fill("12:00");
+  const custom = page.locator(".reception-customization");
+  await custom
+    .getByRole("combobox", { name: "Density", exact: true })
+    .selectOption("compact");
+  await custom.getByLabel("Source", { exact: true }).uncheck();
+  await custom
+    .getByRole("combobox", { name: "View panel", exact: true })
+    .selectOption("appointments");
+  await custom.getByLabel("View name", { exact: true }).fill("Urgent bookings");
+  await custom
+    .getByRole("button", { name: "Add saved view", exact: true })
+    .click();
+  await custom
+    .getByRole("button", { name: "Save workspace view", exact: true })
+    .click();
+  await expect.poll(() => f.mutations.length).toBe(1);
+  const saved = f.mutations[0].body.views[0];
+  expect(saved.filters).toMatchObject({
+    priority: "urgent",
+    status: "waiting",
+    visitType: "exam",
+    source: "phone",
+    fromTime: "09:30",
+    toTime: "12:00",
+  });
+  expect(saved.sort).toBe("name");
+  expect(saved.filters).not.toHaveProperty("search");
+  expect(saved.filters).not.toHaveProperty("day");
+  await page
+    .getByRole("combobox", { name: "Appointment priority", exact: true })
+    .selectOption("all");
+  await page
+    .getByRole("button", { name: "Urgent bookings", exact: true })
+    .click();
+  await expect
+    .poll(() =>
+      f.requests.some(
+        (path) =>
+          path.includes("appointments?") &&
+          path.includes("day=2026-10-14") &&
+          path.includes("priority=urgent") &&
+          path.includes("sort=name") &&
+          !path.includes("search=Transient"),
+      ),
+    )
+    .toBe(true);
+  await expect(page.locator(".reception-appointments-table")).toHaveClass(
+    /compact/,
+  );
+  await expect(
+    page
+      .locator(".reception-appointments-table th")
+      .filter({ hasText: "Source" }),
+  ).toHaveCount(0);
+  expect(
+    f.requests.filter((path) =>
+      /appointments.*(payment|preparation)=/.test(path),
+    ),
+  ).toEqual([]);
+});
+
+test("appointment filters reset the server page without a queue mutation", async ({
+  page,
+}) => {
+  const f = await receptionFixture(page, {
+    permissions: ["queue.read", "appointments.manage"],
+  });
+  await expect(
+    page.getByLabel("Appointment date", { exact: true }),
+  ).toBeVisible();
+  f.setAppointmentHasMore(true);
+  f.pushEvent("appointment.book");
+  const next = page
+    .locator(".reception-booking-panel")
+    .getByRole("button", { name: "Next page", exact: true });
+  await expect(next).toBeEnabled();
+  await next.click();
+  await expect
+    .poll(() =>
+      f.requests.some(
+        (path) => path.includes("appointments?") && path.includes("offset=200"),
+      ),
+    )
+    .toBe(true);
+  await page
+    .getByRole("combobox", { name: "Appointment priority", exact: true })
+    .selectOption("urgent");
+  await expect
+    .poll(() => {
+      const last =
+        f.requests.filter((path) => path.includes("appointments?")).at(-1) ||
+        "";
+      return last.includes("priority=urgent") && !last.includes("offset=200");
+    })
+    .toBe(true);
+  expect(f.mutations).toEqual([]);
+});

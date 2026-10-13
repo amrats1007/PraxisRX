@@ -322,6 +322,10 @@ func (s *Service) book(w http.ResponseWriter, r *http.Request) {
 	})
 }
 func (s *Service) appointments(w http.ResponseWriter, r *http.Request) {
+	if core.ActorFrom(r.Context()).Portal == "staff" && receptionAppointmentQuery(r) {
+		s.receptionAppointments(w, r)
+		return
+	}
 	where, args := "1=1", []any{}
 	a := core.ActorFrom(r.Context())
 	if a.Portal == "guardian" {

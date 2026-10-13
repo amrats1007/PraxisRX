@@ -1,0 +1,141 @@
+package operations
+
+import (
+	"github.com/misktech/praxisrx/internal/core"
+	"github.com/misktech/praxisrx/internal/identity"
+	"net/http"
+	"strings"
+	"time"
+)
+
+var receptionAppointmentKeys = []string{"status", "visitType", "priority", "source", "search", "fromTime", "toTime", "payment", "preparation", "sort"}
+
+func receptionAppointmentQuery(r *http.Request) bool {
+	for _, key := range receptionAppointmentKeys {
+		if r.URL.Query().Has(key) {
+			return true
+		}
+	}
+	return false
+}
+
+// Only explicitly filtered staff callers opt into this projection. The existing
+// guardian reader and absent-filter staff ordering remain unchanged.
+func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) {
+	a := core.ActorFrom(r.Context())
+	if !a.Can("appointments.manage") {
+		core.Fail(w, r, core.E("forbidden", 403))
+		return
+	}
+	q := r.URL.Query()
+	f := receptionFilters{q.Get("status"), q.Get("visitType"), q.Get("priority"), q.Get("source"), q.Get("search"), q.Get("fromTime"), q.Get("toTime"), q.Get("payment"), q.Get("preparation"), q.Get("sort")}
+	if q.Has("payment") && !receptionFinancialRead(a) || q.Has("preparation") && !receptionPreparationRead(a) {
+		core.Fail(w, r, core.E("forbidden", 403))
+		return
+	}
+	if err := s.validateReceptionFilters(r.Context(), a, f); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	where, args := " WHERE 1=1", []any{}
+	if patient := q.Get("patientId"); patient != "" {
+		where += " AND a.patient_id IN " + staffPatientFamily
+		args = append(args, patient)
+	}
+	var start, next time.Time
+	if day := q.Get("day"); day != "" {
+		var err error
+		start, err = clinicDay(day)
+		if err == nil {
+			next, err = nextClinicDay(start)
+		}
+		if err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+		where += " AND julianday(a.start_at)>=julianday(?) AND julianday(a.start_at)<julianday(?)"
+		args = append(args, core.Time(start), core.Time(next))
+	}
+	if f.FromTime != "" || f.ToTime != "" {
+		if start.IsZero() {
+			core.Fail(w, r, core.E("invalid_date", 400))
+			return
+		}
+		spans := receptionAppointmentTimeSpans(start, next, f.FromTime, f.ToTime)
+		if len(spans) == 0 {
+			where += " AND 0=1"
+		} else {
+			parts := []string{}
+			for _, span := range spans {
+				parts = append(parts, "(julianday(a.start_at)>=julianday(?) AND julianday(a.start_at)<julianday(?))")
+				args = append(args, core.Time(span[0]), core.Time(span[1]))
+			}
+			where += " AND (" + strings.Join(parts, " OR ") + ")"
+		}
+	}
+	for _, filter := range []struct{ column, value string }{{"visit_type", f.VisitType}, {"priority", f.Priority}, {"source", f.Source}} {
+		if filter.value != "" && filter.value != "all" {
+			where += " AND a." + filter.column + "=?"
+			args = append(args, filter.value)
+		}
+	}
+	switch f.Status {
+	case "expected":
+		where += " AND a.status<>'cancelled' AND v.id IS NULL"
+	case "waiting", "in_room", "post_consultation":
+		where += " AND v.status=?"
+		args = append(args, f.Status)
+	case "previous":
+		loc, err := time.LoadLocation("Africa/Cairo")
+		if err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+		today := s.e.Now().In(loc).Format("2006-01-02")
+		todayStart, err := clinicDay(today)
+		if err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+		where += " AND v.status='waiting' AND ((reg.operating_day IS NOT NULL AND reg.operating_day<?) OR (reg.operating_day IS NULL AND julianday(v.arrived_at)<julianday(?)))"
+		args = append(args, today, core.Time(todayStart))
+	}
+	if f.Search != "" {
+		where += " AND instr(COALESCE(t.normalized_text,''),?)>0"
+		args = append(args, identity.NormalizeSearch(f.Search))
+	}
+	// Missing operational values sort after present values; every tie ends in the
+	// stable appointment ID. No read order issues a queue mutation.
+	ordering := map[string]string{"": "CASE WHEN julianday(a.start_at) IS NULL THEN 1 ELSE 0 END,julianday(a.start_at),a.id", "slot": "CASE WHEN julianday(a.start_at) IS NULL THEN 1 ELSE 0 END,julianday(a.start_at),a.id", "name": "p.name COLLATE NOCASE,a.id", "queue": "CASE WHEN v.queue_order IS NULL THEN 1 ELSE 0 END,v.queue_order,CASE WHEN julianday(a.start_at) IS NULL THEN 1 ELSE 0 END,julianday(a.start_at),a.id", "arrival": "CASE WHEN julianday(COALESCE(v.arrived_at,a.arrived_at)) IS NULL THEN 1 ELSE 0 END,julianday(COALESCE(v.arrived_at,a.arrived_at)),CASE WHEN julianday(a.start_at) IS NULL THEN 1 ELSE 0 END,julianday(a.start_at),a.id"}[f.Sort]
+	const projection = `WITH RECURSIVE family(root_id,id) AS (SELECT id,id FROM patients WHERE canonical_id IS NULL UNION SELECT f.root_id,p.id FROM patients p JOIN family f ON p.canonical_id=f.id)
+ SELECT a.*,p.name AS patient_name,p.dob,f.root_id AS canonical_patient_id,v.id AS visit_id,v.queue_order,COALESCE(v.arrived_at,a.arrived_at) AS reception_arrived_at,
+ CASE WHEN v.id IS NOT NULL THEN v.status WHEN a.status<>'cancelled' THEN 'expected' ELSE a.status END AS operating_status
+ FROM appointments a JOIN patients p ON p.id=a.patient_id LEFT JOIN family f ON f.id=p.id
+ LEFT JOIN visits v ON v.id=(SELECT linked.id FROM visits linked WHERE linked.appointment_id=a.id ORDER BY linked.created_at DESC,linked.id DESC LIMIT 1)
+ LEFT JOIN visit_registration reg ON reg.visit_id=v.id LEFT JOIN patient_search_terms t ON t.patient_id=f.root_id`
+	out, err := pageRows(w, r, s.e.DB, projection+where+" ORDER BY "+ordering, args...)
+	core.Handle(w, r, out, err)
+}
+
+// Scan exactly one validated Cairo civil day, bounded independently of database
+// size. Group its actual UTC minutes; repeated and skipped DST clocks remain
+// correct, including a range that matches two separate repeated-hour intervals.
+func receptionAppointmentTimeSpans(start, next time.Time, from, to string) [][2]time.Time {
+	spans := [][2]time.Time{}
+	var active time.Time
+	for cursor := start; cursor.Before(next); cursor = cursor.Add(time.Minute) {
+		clock := cursor.In(start.Location()).Format("15:04")
+		match := (from == "" || clock >= from) && (to == "" || clock <= to)
+		if match && active.IsZero() {
+			active = cursor
+		}
+		if !match && !active.IsZero() {
+			spans = append(spans, [2]time.Time{active, cursor})
+			active = time.Time{}
+		}
+	}
+	if !active.IsZero() {
+		spans = append(spans, [2]time.Time{active, next})
+	}
+	return spans
+}

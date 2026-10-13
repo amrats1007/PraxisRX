@@ -1,10 +1,7 @@
 import type { MutableRefObject } from "react";
 import type { Actor, Row } from "./api";
 import type { ClinicalDraft } from "./ui";
-import {
-  receptionCapabilities,
-  receptionFinanceAccess,
-} from "./reception-model";
+import { receptionCapabilities } from "./reception-model";
 export type CommandAttempt = {
   idempotencyKey: string;
   path: string;
@@ -13,6 +10,35 @@ export type CommandAttempt = {
   status: "pending" | "uncertain" | "confirmed";
   result?: any;
 };
+export type ReceptionCommandStage =
+  | "patient.create"
+  | "appointment.book"
+  | "visit.arrive"
+  | "visit.intake"
+  | "payment.record"
+  | "payment.verify"
+  | "refund.request"
+  | "result.capture"
+  | "attachment.upload";
+export function receptionCommandPermissions(
+  actor: Actor,
+): Record<ReceptionCommandStage, boolean> {
+  const c = receptionCapabilities(actor);
+  const can = (permission: string) =>
+    actor.portal === "staff" &&
+    actor.permissions.some((value) => value === "*" || value === permission);
+  return {
+    "patient.create": c.registryWrite,
+    "appointment.book": c.booking,
+    "visit.arrive": c.queueManage,
+    "visit.intake": c.intake || can("clinical.write"),
+    "payment.record": c.recordPayment,
+    "payment.verify": c.verifyPayment,
+    "refund.request": can("refunds.request"),
+    "result.capture": c.captureResults,
+    "attachment.upload": c.uploadAttachments,
+  };
+}
 export type ReceptionDraft = {
   key: string;
   context: Row;
@@ -47,30 +73,58 @@ export function sanitizeReceptionDrafts(
   actor: Actor,
 ) {
   const c = receptionCapabilities(actor);
-  const allowed: Record<string, boolean> = {
-    patient: c.registryWrite,
-    registration: c.queueManage || c.booking,
-    booking: c.booking,
-    intake: c.intake,
-    payments: !!receptionFinanceAccess(actor),
-    results: c.captureResults || c.uploadAttachments,
+  const commands = receptionCommandPermissions(actor);
+  const sections: Record<string, boolean> = {
+    patient: commands["patient.create"],
+    booking: commands["appointment.book"],
+    arrival: commands["visit.arrive"],
+    intake: commands["visit.intake"],
+    paymentRecord: commands["payment.record"],
+    paymentVerify: commands["payment.verify"],
+    refundRequest: commands["refund.request"],
+    results: commands["result.capture"],
+    attachments: commands["attachment.upload"],
   };
+  const retainContext =
+    c.registryRead ||
+    c.queueRead ||
+    c.intake ||
+    c.booking ||
+    c.registryWrite ||
+    c.recordPayment ||
+    c.verifyPayment ||
+    commands["refund.request"] ||
+    c.captureResults ||
+    c.uploadAttachments;
   for (const [key, draft] of Object.entries(ref.current)) {
+    if (!retainContext) {
+      delete ref.current[key];
+      continue;
+    }
     if (!c.intake) delete draft.legacyIntake;
     for (const section of Object.keys(draft.sections))
-      if (!allowed[section]) delete draft.sections[section];
-    for (const [stage, attempt] of Object.entries(draft.attempts))
-      if (!allowed[stage] && attempt.status !== "confirmed")
+      if (!Object.hasOwn(sections, section) || !sections[section])
+        delete draft.sections[section];
+    // Unknown/combined stages fail closed; completion never grants payload rights.
+    for (const stage of Object.keys(draft.attempts))
+      if (
+        !Object.hasOwn(commands, stage) ||
+        !commands[stage as ReceptionCommandStage]
+      )
         delete draft.attempts[stage];
-    if (
-      !c.registryRead &&
-      !c.queueRead &&
-      !c.intake &&
-      !c.booking &&
-      !receptionFinanceAccess(actor) &&
-      !c.captureResults
-    )
-      delete ref.current[key];
+    draft.context = Object.fromEntries(
+      Object.entries(draft.context).filter(([name]) =>
+        [
+          "patientId",
+          "canonicalPatientId",
+          "patientName",
+          "visitId",
+          "appointmentId",
+        ].includes(name),
+      ),
+    );
+    // completedStages/versions contain only completion identifiers/version numbers,
+    // not command bodies/results; callers must review authoritative state on regrant.
   }
 }
 // Only the retained legacy intake component sees this ClinicalDraft adapter.

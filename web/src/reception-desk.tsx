@@ -52,6 +52,13 @@ export function ReceptionDesk({
     visitType: "all",
     sort: "queue",
   });
+  const [appointmentFilters, setAppointmentFilters] =
+    useState<ReceptionFilters>({
+      status: "all",
+      priority: "all",
+      visitType: "all",
+      sort: "slot",
+    });
   const preferences = useResource<ReceptionPreferences>(
     receptionPreferencesAccess(actor) && !receptionAccessPending
       ? "/staff/reception/preferences"
@@ -205,7 +212,13 @@ export function ReceptionDesk({
     <div
       className="reception-desk"
       data-layout={layout}
-      data-mobile-panel={mobileTab}
+      data-mobile-panel={
+        layout === "queue"
+          ? "queue"
+          : layout === "appointments"
+            ? "appointments"
+            : mobileTab
+      }
       style={{ "--queue-share": `${prefs.queueShare}%` } as CSSProperties}
     >
       <div className="reception-desk-heading">
@@ -348,7 +361,11 @@ export function ReceptionDesk({
           <button
             disabled={!viewName.trim() || prefs.views.length >= 20}
             onClick={() => {
-              const { search: _search, sort, ...saved } = filters;
+              const {
+                search: _search,
+                sort,
+                ...saved
+              } = viewPanel === "queue" ? filters : appointmentFilters;
               change({
                 views: [
                   ...prefs.views,
@@ -356,17 +373,14 @@ export function ReceptionDesk({
                     id: crypto.randomUUID(),
                     name: viewName.trim(),
                     panel: viewPanel,
-                    filters:
-                      viewPanel === "queue"
-                        ? Object.fromEntries(
-                            Object.entries(saved).filter(
-                              ([key, value]) =>
-                                value !== "" &&
-                                !["payment", "preparation"].includes(key),
-                            ),
-                          )
-                        : {},
-                    sort: viewPanel === "queue" ? sort || "queue" : "slot",
+                    filters: Object.fromEntries(
+                      Object.entries(saved).filter(
+                        ([key, value]) =>
+                          value !== "" &&
+                          !["payment", "preparation"].includes(key),
+                      ),
+                    ),
+                    sort: sort || (viewPanel === "queue" ? "queue" : "slot"),
                   },
                 ],
               });
@@ -422,11 +436,13 @@ export function ReceptionDesk({
             <button
               onClick={() => {
                 setMobileTab(view.panel);
-                if (view.panel === "queue") {
+                {
                   const safe = { ...view.filters };
                   delete safe.payment;
                   delete safe.preparation;
-                  setFilters({ ...safe, search: "", sort: view.sort });
+                  (view.panel === "queue" ? setFilters : setAppointmentFilters)(
+                    { ...safe, search: "", sort: view.sort },
+                  );
                 }
                 change({ layout: view.panel });
               }}
@@ -472,7 +488,10 @@ export function ReceptionDesk({
         {canDay && (
           <button
             role="tab"
-            aria-selected={mobileTab === "queue"}
+            aria-selected={
+              layout === "queue" ||
+              (layout !== "appointments" && mobileTab === "queue")
+            }
             onClick={() => {
               setMobileTab("queue");
               setCollapsed((current) => ({ ...current, queue: false }));
@@ -485,7 +504,10 @@ export function ReceptionDesk({
         {c.booking && (
           <button
             role="tab"
-            aria-selected={mobileTab === "appointments"}
+            aria-selected={
+              layout === "appointments" ||
+              (layout !== "queue" && mobileTab === "appointments")
+            }
             onClick={() => {
               setMobileTab("appointments");
               setCollapsed((current) => ({ ...current, appointments: false }));
@@ -734,7 +756,14 @@ export function ReceptionDesk({
                 −
               </button>
             </header>
-            <AppointmentsPanel clinic={clinic} onSelect={select} />
+            <AppointmentsPanel
+              clinic={clinic}
+              onSelect={select}
+              filters={appointmentFilters}
+              onFiltersChange={setAppointmentFilters}
+              columns={prefs.columns}
+              density={prefs.density}
+            />
             <details
               className="reception-legacy-bookings"
               onToggle={(e) => setLegacyBookings(e.currentTarget.open)}
