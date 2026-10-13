@@ -19,15 +19,16 @@ type Measurement struct {
 	Posture    string  `json:"posture,omitempty"`
 }
 type visitInput struct {
-	PatientID         string                 `json:"patientId"`
-	AppointmentID     string                 `json:"appointmentId"`
-	VisitType         string                 `json:"visitType"`
-	Priority          string                 `json:"priority"`
-	SlotAt            string                 `json:"slotAt"`
-	ChiefComplaint    string                 `json:"chiefComplaint"`
-	Observations      map[string]Measurement `json:"observations"`
-	LateArrivalReason string                 `json:"lateArrivalReason"`
-	CapacityOverride  bool                   `json:"capacityOverride,omitempty"`
+	PatientID          string                 `json:"patientId"`
+	AppointmentID      string                 `json:"appointmentId"`
+	AppointmentVersion *int64                 `json:"appointmentVersion,omitempty"`
+	VisitType          string                 `json:"visitType"`
+	Priority           string                 `json:"priority"`
+	SlotAt             string                 `json:"slotAt"`
+	ChiefComplaint     string                 `json:"chiefComplaint"`
+	Observations       map[string]Measurement `json:"observations"`
+	LateArrivalReason  string                 `json:"lateArrivalReason"`
+	CapacityOverride   bool                   `json:"capacityOverride,omitempty"`
 }
 
 func (s *Service) visits(m *http.ServeMux, mw core.Middleware) {
@@ -201,13 +202,19 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 			end = ap["endAt"].(string)
 		} else {
 			var patient string
+			var appointmentVersion int64
 			var arrived sql.NullString
-			err := tx.QueryRowContext(ctx, "SELECT patient_id,price_minor,start_at,end_at,visit_type,priority,status,arrived_at FROM appointments WHERE id=?", appointment).Scan(&patient, &price, &slot, &end, &kind, &priority, &status, &arrived)
+			err := tx.QueryRowContext(ctx, "SELECT patient_id,price_minor,start_at,end_at,visit_type,priority,status,arrived_at,version FROM appointments WHERE id=?", appointment).Scan(&patient, &price, &slot, &end, &kind, &priority, &status, &arrived, &appointmentVersion)
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil, core.E("not_found", 404)
 			}
 			if err != nil {
 				return nil, err
+			}
+			// Compare only for a fresh mutation: confirmed identical-key replay
+			// must survive the appointment's attendance version increment.
+			if in.AppointmentVersion != nil && *in.AppointmentVersion != appointmentVersion {
+				return nil, core.E("conflict", 409)
 			}
 			appointmentRoot, err := canonicalPatient(ctx, tx, patient)
 			if err != nil {

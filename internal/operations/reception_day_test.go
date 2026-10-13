@@ -382,3 +382,37 @@ func TestArrivalMergedSourceReplayRetainsOriginalAnchors(t *testing.T) {
 		}
 	}
 }
+func TestArrivalAppointmentVersionPinsReviewedSnapshot(t *testing.T) {
+	h := setup(t)
+	id := booking(t, h, "p", "2026-10-06T13:00:00+03:00", "book")
+	code, out := h.call("staff", "PUT", "appointments/"+id, updateBody(1, "2026-10-06T14:00:00+03:00"), "reschedule")
+	if code != 200 {
+		t.Fatal(code, out)
+	}
+	body := fmt.Sprintf(`{"patientId":"p","appointmentId":%q,"appointmentVersion":1}`, id)
+	code, out = h.call("staff", "POST", "visits", body, "reviewed-old")
+	if code != 409 || out["error"].(map[string]any)["code"] != "conflict" {
+		t.Fatal("stale reviewed snapshot accepted or wrong error", code, out)
+	}
+	noAttendance(t, h)
+	body = fmt.Sprintf(`{"patientId":"p","appointmentId":%q,"appointmentVersion":2}`, id)
+	code, out = h.call("staff", "POST", "visits", body, "reviewed-current")
+	if code != 200 {
+		t.Fatal(code, out)
+	}
+	visit := out["data"].(map[string]any)
+	var version int
+	if err := h.db.QueryRow(`SELECT version FROM appointments WHERE id=?`, id).Scan(&version); err != nil || version != 3 {
+		t.Fatal(version, err)
+	}
+	code, out = h.call("staff", "POST", "visits", body, "reviewed-current")
+	if code != 200 || out["data"].(map[string]any)["id"] != visit["id"] {
+		t.Fatal("confirmed replay must survive appointment attendance increment", code, out)
+	}
+	for _, table := range []string{"visits", "charges"} {
+		var n int
+		if err := h.db.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&n); err != nil || n != 1 {
+			t.Fatal(table, n, err)
+		}
+	}
+}
