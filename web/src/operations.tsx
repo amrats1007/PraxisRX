@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { api, field, list, children, parse, type Row } from "./api";
 import { hasPermission, staffWorkspaceRole } from "./workspace-model";
+import { receptionIntakeDrafts } from "./reception-state";
 import {
   Action,
   Badge,
@@ -1254,8 +1255,13 @@ export function Queue({ clinic }: { clinic: Row }) {
     navigate,
     workflowContext,
     updateWorkflowContext,
-    drafts,
+    drafts: clinicalDrafts,
+    receptionDrafts,
   } = useApp();
+  const drafts =
+    actor?.portal === "staff" && staffWorkspaceRole(actor) === "assistant"
+      ? receptionIntakeDrafts(receptionDrafts)
+      : clinicalDrafts;
   const can = (permission: string) => hasPermission(actor, permission);
   const r = useResource<Row>(can("patients.read") ? "/staff/dashboard" : null);
   const patients = useResource<Row[]>(

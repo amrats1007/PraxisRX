@@ -51,6 +51,13 @@ import { Landing } from "./landing";
 import { AdministrationHome } from "./administration-home";
 import { AdministrationApplication } from "./administration-application";
 import { StaffHome } from "./staff-home";
+import { ReceptionShell } from "./reception-shell";
+import { ReceptionDesk } from "./reception-desk";
+import { receptionAliases } from "./reception-model";
+import {
+  sanitizeReceptionDrafts,
+  type ReceptionDraft,
+} from "./reception-state";
 import { GuardianHome } from "./guardian-home";
 import {
   canUseAdministration,
@@ -117,6 +124,8 @@ function App() {
     page: "dashboard",
   });
   const drafts = useRef<Record<string, import("./ui").ClinicalDraft>>({});
+  const receptionDrafts = useRef<Record<string, ReceptionDraft>>({});
+  const [receptionAccessPending, setReceptionAccessPending] = useState(false);
   useEffect(() => {
     const protectDrafts = (event: BeforeUnloadEvent) => {
       const dirty = Object.values(drafts.current).some(
@@ -129,7 +138,17 @@ function App() {
             ),
           ),
       );
-      if (dirty) {
+      if (
+        dirty ||
+        Object.values(receptionDrafts.current).some(
+          (draft) =>
+            !!draft.legacyIntake ||
+            Object.keys(draft.sections).length > 0 ||
+            Object.values(draft.attempts).some(
+              (attempt) => attempt.status !== "confirmed",
+            ),
+        )
+      ) {
         event.preventDefault();
         event.returnValue = "";
       }
@@ -153,17 +172,25 @@ function App() {
   const location = actor ? resolveWorkspaceLocation(actor, view) : view;
   const page = location.page;
   const administrative = location.surface === "admin";
+  const reception =
+    actor?.portal === "staff" &&
+    staffWorkspaceRole(actor) === "assistant" &&
+    !administrative;
   const t = (key: string) => (dictionary[lang] as Row)[key] || key;
   const notify = (message: string, isError = false) =>
     setToast({ message, error: isError });
   const acceptAuth = (result: any) => {
     if (actor && actor.id !== result.actor.id) {
       drafts.current = {};
+      receptionDrafts.current = {};
       setClinicalContext(null);
       setWorkflowContext(null);
       historyContexts.current.clear();
       operationalLocation.current = { surface: "work", page: "dashboard" };
     }
+    if (actor?.id === result.actor.id)
+      sanitizeReceptionDrafts(receptionDrafts, result.actor);
+    setReceptionAccessPending(false);
     setCSRF(result.csrf);
     setActor(result.actor);
     setPoliciesAcknowledged(result.policiesAcknowledged ?? true);
@@ -182,6 +209,8 @@ function App() {
       page: actor?.portal === "guardian" ? "home" : "dashboard",
     });
     drafts.current = {};
+    receptionDrafts.current = {};
+    setReceptionAccessPending(false);
   };
   const live = useLive(
     actor?.portal === "guardian" && !policiesAcknowledged ? null : actor,
@@ -196,7 +225,7 @@ function App() {
       setClinicalContext(context);
       if (
         !administrative &&
-        staffWorkspaceRole(actor) !== "admin" &&
+        staffWorkspaceRole(actor) === "doctor" &&
         (context.newEntry || (page === "clinical" && workflowContext == null))
       ) {
         updateWorkflowContext(context);
@@ -208,6 +237,13 @@ function App() {
     acceptAuth,
     () => {
       setAccessRevision((value) => value + 1);
+      if (
+        actor?.portal === "staff" &&
+        staffWorkspaceRole(actor) === "assistant"
+      ) {
+        setReceptionAccessPending(true);
+        return;
+      }
       drafts.current = {};
       setClinicalContext(null);
       setWorkflowContext(null);
@@ -363,7 +399,11 @@ function App() {
       page: destination,
       section: new URLSearchParams(query).get("section") || undefined,
     });
-    if (next.page !== destination) return;
+    if (
+      next.page !== destination &&
+      !(reception && receptionAliases[destination]?.page === next.page)
+    )
+      return;
     if (selected) {
       setWorkflowContext(selected);
       if (destination === "clinical") setClinicalContext(selected);
@@ -412,6 +452,8 @@ function App() {
     navigate,
     updateWorkflowContext,
     drafts,
+    receptionDrafts,
+    receptionAccessPending,
     notify,
     changed: () => setRefresh((x) => x + 1),
   };
@@ -512,7 +554,9 @@ function App() {
                   ? "administration"
                   : actor.portal === "guardian"
                     ? "home"
-                    : "dashboard",
+                    : reception
+                      ? nav[0]?.id || "reception"
+                      : "dashboard",
               )
           : undefined
       }
@@ -526,7 +570,8 @@ function App() {
       }
       menu={
         actor &&
-        !administrative && (
+        !administrative &&
+        !reception && (
           <button
             className="menu-button"
             title={lang === "ar" ? "القائمة" : "Menu"}
@@ -668,8 +713,12 @@ function App() {
       ) : (
         <>
           {header}
-          <div className="app-shell" data-workspace={location.surface}>
-            {!administrative && (
+          <div
+            className="app-shell"
+            data-workspace={location.surface}
+            data-reception={reception || undefined}
+          >
+            {!administrative && !reception && (
               <>
                 <div
                   className={"mobile-overlay " + (mobile ? "show" : "")}
@@ -748,25 +797,26 @@ function App() {
                       : "Development mode — isolated test data; do not use real patient information"}
                   </p>
                 )}
-                {(!administrative || active === "administration") && (
-                  <div className="page-heading">
-                    <div>
-                      <p>
-                        {new Intl.DateTimeFormat(
-                          lang === "ar" ? "ar-EG" : "en-GB",
-                          { dateStyle: "full", timeZone: "Africa/Cairo" },
-                        ).format(new Date())}
-                      </p>
-                      <h1>{pageTitle}</h1>
+                {!reception &&
+                  (!administrative || active === "administration") && (
+                    <div className="page-heading">
+                      <div>
+                        <p>
+                          {new Intl.DateTimeFormat(
+                            lang === "ar" ? "ar-EG" : "en-GB",
+                            { dateStyle: "full", timeZone: "Africa/Cairo" },
+                          ).format(new Date())}
+                        </p>
+                        <h1>{pageTitle}</h1>
+                      </div>
+                      <div className="heading-actions">
+                        <button onClick={() => setRefresh((x) => x + 1)}>
+                          <RefreshCw size={16} aria-hidden="true" />
+                          {t("refresh")}
+                        </button>
+                      </div>
                     </div>
-                    <div className="heading-actions">
-                      <button onClick={() => setRefresh((x) => x + 1)}>
-                        <RefreshCw size={16} aria-hidden="true" />
-                        {t("refresh")}
-                      </button>
-                    </div>
-                  </div>
-                )}
+                  )}
                 {!online && (
                   <p className="offline-banner" role="alert">
                     {t("offline")}
@@ -781,6 +831,17 @@ function App() {
                   />
                 ) : actor.portal === "guardian" && !policiesAcknowledged ? (
                   <PolicyAcknowledgement onDone={acceptAuth} />
+                ) : reception ? (
+                  <ReceptionShell>
+                    <Content
+                      key={actor.id + "|" + accessRevision}
+                      page={active}
+                      guardian={false}
+                      clinic={clinic}
+                      administrative={false}
+                      section={location.section}
+                    />
+                  </ReceptionShell>
                 ) : (
                   <Content
                     key={actor.id + "|" + accessRevision}
@@ -849,6 +910,20 @@ function Content({
       <AdministrationApplication id={page} section={section} clinic={clinic} />
     );
   switch (page) {
+    case "reception":
+      return (
+        <ReceptionDesk
+          clinic={clinic}
+          section={section as "intake" | "payments" | "results" | undefined}
+        />
+      );
+    case "assistant-tasks":
+      return <Tasks />;
+    case "patient-file":
+    case "patient-merge":
+      return <Patients />;
+    case "family-messages":
+      return <Chat />;
     case "dashboard":
       return <StaffHome clinic={clinic} />;
     case "administration":

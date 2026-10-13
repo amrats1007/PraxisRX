@@ -1,0 +1,179 @@
+import { expect, type Page, type WebSocketRoute } from "@playwright/test";
+export async function receptionFixture(
+  page: Page,
+  {
+    permissions,
+    lang = "en",
+    theme = "light",
+    path = "/staff",
+    role = "assistant",
+    portal = "staff",
+  }: {
+    permissions: string[];
+    lang?: string;
+    theme?: string;
+    path?: string;
+    role?: string;
+    portal?: string;
+  },
+) {
+  await page.addInitScript(
+    ({ lang, theme }) => {
+      localStorage.setItem("praxisrx-language", lang);
+      localStorage.setItem("praxisrx-theme", theme);
+    },
+    { lang, theme },
+  );
+  let socket: WebSocketRoute | undefined;
+  await page.routeWebSocket("**/api/v1/staff/events", (route) => {
+    socket = route;
+  });
+  const requests: string[] = [],
+    mutations: {
+      path: string;
+      method: string;
+      body: any;
+      key: string | undefined;
+    }[] = [];
+  let day: any = {
+    day: "2026-10-13",
+    serverNow: "2026-10-13T09:00:00Z",
+    nextDayAt: "2026-10-13T21:00:00Z",
+    rows: [
+      {
+        id: "appointment:a1",
+        kind: "visit",
+        patientId: "p1",
+        canonicalPatientId: "p1",
+        patientName: "Little Nour",
+        dob: "2023-05-01",
+        appointmentId: "a1",
+        visitId: "v1",
+        version: 1,
+        status: "waiting",
+        slotAt: "2026-10-13T09:00:00Z",
+        arrivedAt: "2026-10-13T08:50:00Z",
+        operatingDay: "2026-10-13",
+        queueOrder: 1,
+        visitType: "exam",
+        priority: "normal",
+        source: "staff",
+        notes: "",
+      },
+    ],
+    counts: { expected: 0, waiting: 1, inRoom: 0, previous: 0 },
+    room: null,
+    hasMore: false,
+  };
+  let prefs = {
+    version: 0,
+    layout: "split",
+    queueShare: 55,
+    density: "comfortable",
+    columns: [
+      "name",
+      "status",
+      "slot",
+      "arrival",
+      "visitType",
+      "priority",
+      "source",
+    ],
+    views: [],
+  };
+  let conflict = false;
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request(),
+      url = new URL(req.url()),
+      path = url.pathname;
+    requests.push(path + url.search);
+    if (req.method() !== "GET")
+      mutations.push({
+        path,
+        method: req.method(),
+        body: req.postDataJSON(),
+        key: req.headers()["idempotency-key"],
+      });
+    let data: any = [];
+    if (path.endsWith("/setup")) data = { required: false, development: true };
+    else if (path.endsWith("/public/clinic"))
+      data = {
+        clinic: {
+          nameEn: "Little Steps Clinic",
+          nameAr: "عيادة الخطوات الصغيرة",
+        },
+        visitTypes: [
+          { id: "exam", nameEn: "Examination", nameAr: "كشف", enabled: true },
+        ],
+        policies: [],
+      };
+    else if (path.endsWith("/auth/me"))
+      data = {
+        actor: {
+          id: "reception-1",
+          name: "Reception colleague",
+          portal,
+          workspaceRole: role,
+          permissions,
+          mustChangePassword: false,
+        },
+        csrf: "fixture",
+      };
+    else if (path.endsWith("/reception/day")) data = day;
+    else if (path.endsWith("/reception/preferences")) {
+      if (req.method() === "PUT") {
+        if (conflict) {
+          await route.fulfill({
+            status: 409,
+            json: {
+              error: {
+                code: "conflict",
+                message: "Preferences changed. Your view is retained.",
+              },
+            },
+          });
+          return;
+        }
+        prefs = { ...req.postDataJSON(), version: prefs.version + 1 };
+      }
+      data = prefs;
+    } else if (path.endsWith("/appointments"))
+      data = [
+        {
+          id: "a2",
+          patientId: "p2",
+          patientName: "Little Adam",
+          startAt: "2026-10-14T09:00:00Z",
+          status: "confirmed",
+          visitType: "exam",
+          version: 1,
+        },
+      ];
+    else if (path.endsWith("/dashboard"))
+      data = { queue: [], tasks: [], room: null, counts: {} };
+    else if (path.endsWith("/register")) data = null;
+    else if (path.endsWith("/financial-summary")) data = {};
+    await route.fulfill({
+      json: { data },
+      headers: {
+        "X-Has-More": String(path.endsWith("/reception/day") && day.hasMore),
+        "X-Page-Limit": "200",
+      },
+    });
+  });
+  await page.goto(path);
+  await expect(page.locator("main")).toBeVisible();
+  return {
+    requests,
+    mutations,
+    pushEvent: (action: string) =>
+      socket?.send(JSON.stringify({ action, resource: "queue" })),
+    setDay: (value: any) => {
+      day = value;
+    },
+    day: () => day,
+    setConflict: (value: boolean) => {
+      conflict = value;
+    },
+  };
+}

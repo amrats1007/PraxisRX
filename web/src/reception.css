@@ -1,0 +1,545 @@
+.app-shell[data-reception="true"] > .workspace {
+  margin-inline-start: 0;
+  width: 100%;
+  min-width: 0;
+}
+.app-shell[data-reception="true"] .workspace-main {
+  padding: 20px clamp(12px, 2.5vw, 34px);
+  max-width: 1600px;
+  width: 100%;
+  margin-inline: auto;
+}
+.reception-access-boundary {
+  display: block;
+  width: 100%;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.reception-app-strip {
+  display: flex;
+  gap: 8px;
+  overflow: auto;
+  padding: 4px 2px 18px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  max-width: 100%;
+}
+.reception-app-strip button {
+  white-space: nowrap;
+  flex-shrink: 0;
+  border-radius: 13px;
+  padding: 11px 18px;
+}
+.reception-app-strip button[aria-current="page"] {
+  background: var(--teal-soft);
+  border-color: var(--teal);
+  color: var(--teal);
+  font-weight: 700;
+}
+.reception-desk {
+  min-width: 0;
+}
+.reception-desk-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 14px 0 20px;
+}
+.reception-desk-heading h1 {
+  font-size: 27px;
+  margin: 2px 0;
+}
+.reception-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--teal);
+  margin: 0;
+  font-size: 12px;
+}
+.reception-operating-day {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 4px 0;
+}
+.reception-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.reception-work-sections {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.reception-work-sections [aria-pressed="true"] {
+  color: var(--teal);
+  background: var(--teal-soft);
+}
+.reception-layout-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.reception-layout-tools label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.reception-layout-tools select {
+  width: auto;
+  max-width: 180px;
+  padding: 8px;
+}
+.reception-layout-tools button {
+  font-size: 12px;
+}
+.reception-saved-view {
+  display: flex;
+  gap: 2px;
+}
+.reception-customization {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 18px;
+  margin-bottom: 18px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.reception-customization > label {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.reception-customization fieldset {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.reception-customization fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.reception-customization input[type="checkbox"] {
+  width: auto;
+}
+.reception-panels {
+  display: flex;
+  align-items: stretch;
+  position: relative;
+  gap: 0;
+  min-width: 0;
+  isolation: isolate;
+}
+.reception-panel {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  padding: 18px;
+  flex: 1;
+}
+.reception-panel[hidden] {
+  display: none;
+}
+.reception-panel > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+  gap: 8px;
+}
+.reception-panel h2 {
+  font-size: 17px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.reception-panel > header > button {
+  width: 34px;
+  padding: 5px;
+}
+.reception-panel h2 svg {
+  color: var(--teal);
+}
+.reception-desk[data-layout="split"] .reception-queue-panel {
+  flex: 0 0 calc(var(--queue-share) - 8px);
+}
+.reception-separator {
+  width: 16px;
+  flex: 0 0 16px;
+  cursor: col-resize;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  border-radius: 8px;
+}
+.reception-separator > span {
+  width: 4px;
+  height: 40px;
+  border-radius: 3px;
+  background: var(--border);
+}
+.reception-separator:focus-visible {
+  outline: 2px solid var(--teal);
+}
+.reception-filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 17px;
+}
+.reception-filters > label {
+  flex: 1 1 100px;
+  min-width: 0;
+}
+.reception-filters > label:first-child {
+  flex: 1 1 100%;
+}
+.reception-filters label,
+.reception-booking-tools label,
+.reception-customization > label {
+  font-size: 11px;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.reception-filters input,
+.reception-filters select,
+.reception-booking-tools input,
+.reception-customization input,
+.reception-customization select {
+  min-width: 0;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--text);
+  background: var(--bg);
+}
+.reception-filters details {
+  width: 100%;
+  font-size: 12px;
+}
+.reception-filters details label {
+  margin-block: 7px;
+}
+.reception-counts {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 15px;
+}
+.reception-counts > span {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: center;
+  background: var(--teal-soft);
+  border-radius: 10px;
+  padding: 9px;
+  font-size: 10px;
+  color: var(--teal);
+}
+.reception-counts b {
+  font-size: 18px;
+}
+.reception-room {
+  padding: 10px;
+  background: var(--teal-soft);
+  border-inline-start: 3px solid var(--teal);
+  border-radius: 10px;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.reception-room span {
+  font-size: 12px;
+}
+.reception-table-scroll {
+  max-width: 100%;
+  overflow: auto;
+}
+.reception-queue-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.reception-queue-table th {
+  font-size: 10px;
+  color: var(--muted);
+  text-align: start;
+  white-space: nowrap;
+  padding: 11px 8px;
+  background: var(--bg);
+}
+.reception-queue-table td {
+  padding: 14px 8px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.reception-queue-table.compact td {
+  padding: 7px 8px;
+}
+.reception-child {
+  border: 0;
+  padding: 0;
+  background: none;
+  min-height: 28px;
+  font-weight: 600;
+  color: var(--text);
+  font-size: 12px;
+}
+.reception-status {
+  padding: 4px 8px;
+  background: var(--bg);
+  border-radius: 15px;
+  font-size: 10px;
+}
+.reception-status.waiting {
+  background: color-mix(in srgb, #e6b96b 22%, var(--surface));
+  color: var(--text);
+}
+.reception-previous {
+  border-top: 1px dashed var(--border);
+  margin-top: 16px;
+}
+.reception-previous h3 {
+  font-size: 12px;
+  color: var(--muted);
+}
+.reception-empty {
+  padding: 25px 10px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 12px;
+}
+.reception-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+.reception-pagination button {
+  font-size: 10px;
+  padding: 5px 8px;
+}
+.reception-booking-tools {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 17px;
+}
+.reception-booking-tools label {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.reception-appointment-list {
+  display: grid;
+  gap: 10px;
+}
+.reception-appointment {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  text-align: start;
+  gap: 14px;
+  border-radius: 13px;
+  padding: 14px;
+}
+.reception-appointment-time {
+  font-size: 12px;
+  color: var(--teal);
+  font-weight: 700;
+  background: var(--teal-soft);
+  padding: 8px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+.reception-appointment strong {
+  font-size: 13px;
+  display: block;
+}
+.reception-appointment small {
+  font-size: 10px;
+  color: var(--muted);
+  display: block;
+}
+.reception-legacy-bookings {
+  margin-top: 20px;
+  min-width: 0;
+  font-size: 12px;
+}
+.reception-legacy-bookings > .two-columns {
+  display: block;
+}
+.reception-legacy-bookings .two-columns {
+  grid-template-columns: 1fr;
+}
+.reception-legacy-bookings summary {
+  cursor: pointer;
+  color: var(--teal);
+}
+.reception-legacy-bookings .card {
+  margin-block: 15px;
+}
+.reception-selection {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 14px 18px;
+  margin-block: 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.reception-stage-note {
+  color: var(--muted);
+  padding: 18px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+}
+.reception-mobile-tabs {
+  display: none;
+}
+.reception-desk[data-layout="bookings-overlay"] .reception-panels,
+.reception-desk[data-layout="queue-overlay"] .reception-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.reception-desk[data-layout="bookings-overlay"] .reception-panel,
+.reception-desk[data-layout="queue-overlay"] .reception-panel {
+  grid-area: 1/1;
+}
+.reception-desk[data-layout="bookings-overlay"] .reception-booking-panel,
+.reception-desk[data-layout="queue-overlay"] .reception-queue-panel {
+  position: relative;
+  align-self: start;
+  justify-self: end;
+  margin-block-start: 56px;
+  width: 45%;
+  max-height: 650px;
+  overflow: auto;
+  z-index: 2;
+  box-shadow: 0 15px 45px #0003;
+  border-color: var(--teal);
+}
+.reception-desk[data-layout="queue-overlay"] .reception-queue-panel {
+  justify-self: start;
+  width: 55%;
+}
+.reception-panels:has(.reception-queue-panel[hidden]) .reception-booking-panel,
+.reception-panels:has(.reception-booking-panel[hidden]) .reception-queue-panel {
+  width: 100%;
+  margin-block-start: 0;
+}
+@media (max-width: 900px) {
+  .reception-panels {
+    gap: 12px;
+    flex-direction: column;
+  }
+  .reception-desk[data-layout="split"] .reception-queue-panel {
+    flex: auto;
+  }
+  .reception-separator {
+    display: none;
+  }
+  .reception-desk[data-layout="bookings-overlay"] .reception-booking-panel,
+  .reception-desk[data-layout="queue-overlay"] .reception-queue-panel {
+    width: 85%;
+    max-height: 650px;
+  }
+  .reception-customization {
+    padding: 12px;
+  }
+  .reception-desk-heading h1 {
+    font-size: 23px;
+  }
+}
+@media (max-width: 420px) {
+  .app-shell[data-reception="true"] .workspace-main {
+    padding: 14px 10px;
+  }
+  .reception-app-strip button {
+    padding: 9px 12px;
+    font-size: 12px;
+  }
+  .reception-desk-heading {
+    gap: 12px;
+  }
+  .reception-desk-heading h1 {
+    font-size: 21px;
+  }
+  .reception-heading-actions > button {
+    font-size: 11px;
+  }
+  .reception-mobile-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .reception-mobile-tabs button {
+    flex: 1;
+  }
+  .reception-mobile-tabs [aria-selected="true"] {
+    background: var(--teal-soft);
+    color: var(--teal);
+    border-color: var(--teal);
+  }
+  .reception-desk[data-mobile-panel="queue"] .reception-booking-panel,
+  .reception-desk[data-mobile-panel="appointments"] .reception-queue-panel {
+    display: none;
+  }
+  .reception-panel {
+    padding: 13px;
+    border-radius: 16px;
+  }
+  .reception-counts > span {
+    padding: 6px;
+    font-size: 9px;
+  }
+  .reception-panel h2 {
+    font-size: 15px;
+  }
+  .reception-panels .reception-panel {
+    position: relative !important;
+    margin-block-start: 0 !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-height: none !important;
+  }
+  .reception-layout-tools {
+    gap: 6px;
+  }
+  .reception-layout-tools label {
+    font-size: 10px;
+  }
+  .reception-layout-tools button {
+    padding: 6px 9px;
+    font-size: 10px;
+  }
+  .reception-booking-tools label {
+    flex-basis: 100%;
+  }
+}

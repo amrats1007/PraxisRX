@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { hasPermission, staffWorkspaceRole } from "./workspace-model";
 import { api, download, field, list, children, type Row } from "./api";
 import {
   Action,
@@ -27,6 +28,10 @@ function ReactMetric({ label, value }: { label: string; value: any }) {
 export function Chat({ guardian = false }: { guardian?: boolean }) {
   const { t, lang, actor, accessRevision } = useApp();
   const prefix = guardian ? "/guardian" : "/staff";
+  const lookup = (permission: string) =>
+    guardian ||
+    staffWorkspaceRole(actor) !== "assistant" ||
+    hasPermission(actor, permission);
   const [selected, setSelected] = useState<Row | null>(null);
   const [newPatient, setNewPatient] = useState("");
   useEffect(() => {
@@ -38,12 +43,18 @@ export function Chat({ guardian = false }: { guardian?: boolean }) {
     selected ? prefix + "/chat/" + selected.id + "/messages" : null,
   );
   const patients = useResource<any>(
-    guardian ? "/guardian/children" : "/staff/patients?search=",
+    guardian
+      ? "/guardian/children"
+      : lookup("patients.read")
+        ? "/staff/patients?search="
+        : null,
   );
   const guardians = useResource<Row[]>(
-    guardian ? null : "/staff/guardians?search=",
+    guardian || !lookup("guardians.manage") ? null : "/staff/guardians?search=",
   );
-  const users = useResource<Row[]>(guardian ? null : "/staff/users");
+  const users = useResource<Row[]>(
+    guardian || !lookup("users.manage") ? null : "/staff/users",
+  );
   const recipients = useResource<Row[]>(
     guardian && newPatient
       ? "/guardian/chat/recipients?patientId=" + newPatient

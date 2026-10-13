@@ -87,6 +87,39 @@ async function workflow(
         },
         csrf: "fixture",
       };
+    else if (url.pathname.endsWith("/reception/day"))
+      data = {
+        day: "2026-10-13",
+        serverNow: "2026-10-13T09:00:00Z",
+        nextDayAt: "2026-10-13T21:00:00Z",
+        rows: [
+          {
+            ...visit,
+            id: "visit:" + visit.id,
+            visitId: visit.id,
+            kind: "visit",
+            canonicalPatientId: patient.id,
+            dob: patient.dob,
+            slotAt: visit.arrivedAt,
+            operatingDay: "2026-10-13",
+            priority: "normal",
+            source: "walk-in",
+            notes: "",
+          },
+        ],
+        counts: { expected: 0, waiting: 1, inRoom: 0, previous: 0 },
+        room: null,
+        hasMore: false,
+      };
+    else if (url.pathname.endsWith("/reception/preferences"))
+      data = {
+        version: 0,
+        layout: "split",
+        queueShare: 55,
+        density: "comfortable",
+        columns: ["name", "status", "slot"],
+        views: [],
+      };
     else if (url.pathname.endsWith("/dashboard"))
       data = {
         counts: { appointmentsToday: 1, waiting: 1, completedToday: 0 },
@@ -124,12 +157,20 @@ async function workflow(
     await route.fulfill({ json: { data } });
   });
   await page.goto(path);
-  await expect(page.locator(".sidebar")).toBeVisible();
+  if (role === "doctor") await expect(page.locator(".sidebar")).toBeVisible();
+  else await expect(page.locator(".reception-app-strip")).toBeVisible();
   return {
     patient,
     requests,
     reads,
     mutations,
+    async updatePermissions(next: string[]) {
+      permissions.splice(0, permissions.length, ...next);
+      await expect.poll(() => !!socket).toBe(true);
+      socket!.send(
+        JSON.stringify({ action: "session.changed", resource: "session" }),
+      );
+    },
     async updateVisit() {
       visit = {
         ...visit,
@@ -155,9 +196,12 @@ test("assistant carries the child and visit from waiting through intake to payme
     "payments.record",
   ]);
   await page
-    .getByRole("button", { name: "Prepare child", exact: true })
+    .getByRole("button", { name: "Workflow child", exact: true })
     .click();
-  await expect(page).toHaveURL(/\/staff\/queue$/);
+  await page
+    .getByRole("button", { name: "Continue preparation", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/staff\/reception\?section=intake$/);
   await expect(
     page.getByRole("heading", { name: "Workflow child", exact: true }),
   ).toBeVisible();
@@ -171,7 +215,7 @@ test("assistant carries the child and visit from waiting through intake to payme
   await page
     .getByRole("button", { name: "Receive visit payment", exact: true })
     .click();
-  await expect(page).toHaveURL(/\/staff\/finance$/);
+  await expect(page).toHaveURL(/\/staff\/reception\?section=payments$/);
   await expect(page.getByLabel("Patient", { exact: true })).toHaveValue(
     "child-1",
   );
@@ -185,8 +229,8 @@ test("assistant carries the child and visit from waiting through intake to payme
     page.getByRole("button", { name: "Approve", exact: true }),
   ).toHaveCount(0);
   await page
-    .locator(".sidebar")
-    .getByRole("button", { name: "Reception & queue", exact: true })
+    .locator(".reception-work-sections")
+    .getByRole("button", { name: "Preparation", exact: true })
     .click();
   await expect(
     intake.getByLabel("Chief complaint", { exact: true }),
@@ -206,7 +250,7 @@ test("live visit refresh retains intake edits and submits the version the staff 
     "/staff/queue",
   );
   await page
-    .locator("tbody")
+    .locator(".card tbody")
     .getByRole("button", { name: fixture.patient.name, exact: true })
     .click();
   const intake = page.locator(".card").filter({
@@ -276,7 +320,7 @@ test("passive live intake refresh uses the latest fields before the first staff 
     "/staff/queue",
   );
   await page
-    .locator("tbody")
+    .locator(".card tbody")
     .getByRole("button", { name: fixture.patient.name, exact: true })
     .click();
   const intake = page.locator(".card").filter({
@@ -392,11 +436,9 @@ test("write-only doctor opens authorized documentation without clinical read req
   await expect(page.locator(".clinical-context")).toContainText(
     fixture.patient.name,
   );
-  const note = page
-    .locator(".card")
-    .filter({
-      has: page.getByRole("heading", { name: "Clinical note", exact: true }),
-    });
+  const note = page.locator(".card").filter({
+    has: page.getByRole("heading", { name: "Clinical note", exact: true }),
+  });
   await note
     .getByLabel("Examination", { exact: true })
     .fill("Write-only authorized examination");
@@ -440,7 +482,7 @@ test("patient reader sees a readable file without unauthorized account or editin
     "/staff/patients",
   );
   await page
-    .locator("tbody")
+    .locator(".card tbody")
     .getByRole("button", { name: fixture.patient.name, exact: true })
     .click();
   await expect(
@@ -518,4 +560,60 @@ test("explicitly clearing the clinical patient does not restore the live room se
   await expect(page.getByLabel("Examination", { exact: true })).toHaveValue(
     "Draft retained after clearing selection",
   );
+});
+
+test("reception intake survives collapse and admin switch then loses only revoked editing", async ({
+  page,
+}) => {
+  const base = [
+    "patients.read",
+    "visits.manage",
+    "visits.intake",
+    "settings.manage",
+  ];
+  const fixture = await workflow(page, "assistant", [...base], "/staff/queue");
+  await page
+    .locator(".card tbody")
+    .getByRole("button", { name: fixture.patient.name, exact: true })
+    .click();
+  const intake = page.locator(".card").filter({
+    has: page.getByRole("heading", {
+      name: fixture.patient.name,
+      exact: true,
+    }),
+  });
+  await intake
+    .getByLabel("Chief complaint", { exact: true })
+    .fill("Reception retained draft");
+  await intake.getByLabel("Weight · kg", { exact: true }).fill("19");
+  await page
+    .getByRole("button", { name: "Collapse queue", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Restore queue", exact: true })
+    .click();
+  await expect(
+    intake.getByLabel("Chief complaint", { exact: true }),
+  ).toHaveValue("Reception retained draft");
+  await page
+    .getByRole("button", { name: "Open administration workspace", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Return to my workspace", exact: true })
+    .click();
+  await expect(
+    intake.getByLabel("Chief complaint", { exact: true }),
+  ).toHaveValue("Reception retained draft");
+  await fixture.updatePermissions(base.filter((p) => p !== "visits.intake"));
+  await expect(
+    page.getByRole("button", { name: "Preparation", exact: true }),
+  ).toHaveCount(0);
+  await fixture.updatePermissions(base);
+  await expect(
+    page.getByRole("button", { name: "Preparation", exact: true }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Preparation", exact: true }).click();
+  await expect(
+    intake.getByLabel("Chief complaint", { exact: true }),
+  ).toHaveValue("Initial complaint");
 });

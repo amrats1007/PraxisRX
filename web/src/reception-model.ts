@@ -1,0 +1,149 @@
+import type { Actor, Row } from "./api";
+export type ReceptionCapabilities = {
+  queueRead: boolean;
+  queueManage: boolean;
+  booking: boolean;
+  review: boolean;
+  registryRead: boolean;
+  registryWrite: boolean;
+  intake: boolean;
+  captureResults: boolean;
+  uploadAttachments: boolean;
+  recordPayment: boolean;
+  verifyPayment: boolean;
+  tasks: boolean;
+  merge: boolean;
+  messaging: boolean;
+  clinicalRead: boolean;
+};
+export function receptionCapabilities(
+  actor: Actor | null,
+): ReceptionCapabilities {
+  const can = (p: string) =>
+    actor?.portal === "staff" &&
+    actor.permissions.some((value) => value === "*" || value === p);
+  return {
+    queueRead: can("queue.read") || can("queue.manage") || can("visits.manage"),
+    queueManage: can("queue.manage") || can("visits.manage"),
+    booking: can("appointments.manage"),
+    review: can("appointments.review") && can("appointments.manage"),
+    registryRead: can("patients.read"),
+    registryWrite: can("patients.register"),
+    intake: can("visits.intake"),
+    captureResults: can("results.capture"),
+    uploadAttachments: can("attachments.upload"),
+    recordPayment: can("payments.record"),
+    verifyPayment: can("payments.verify"),
+    tasks: can("tasks.manage"),
+    merge: can("patients.merge"),
+    messaging: can("chat.use"),
+    clinicalRead: can("clinical.read"),
+  };
+}
+export function receptionFinanceAccess(actor: Actor | null) {
+  return (
+    actor?.portal === "staff" &&
+    ["payments.record", "payments.verify", "refunds.request"].some(
+      (p) => actor.permissions.includes("*") || actor.permissions.includes(p),
+    )
+  );
+}
+export function receptionPreferencesAccess(actor: Actor | null) {
+  const c = receptionCapabilities(actor);
+  return (
+    c.queueRead ||
+    c.booking ||
+    c.intake ||
+    c.captureResults ||
+    c.recordPayment ||
+    c.verifyPayment
+  );
+}
+export type ReceptionRow = {
+  id: string;
+  kind: "expected" | "visit";
+  patientId: string;
+  canonicalPatientId: string;
+  patientName: string;
+  dob: string;
+  appointmentId?: string;
+  visitId?: string;
+  version: number;
+  status: string;
+  slotAt: string;
+  arrivedAt?: string;
+  operatingDay: string;
+  queueOrder?: number;
+  visitType: string;
+  priority: string;
+  source: string;
+  notes: string;
+  readiness?: Row;
+};
+export type ReceptionDay = {
+  day: string;
+  serverNow: string;
+  nextDayAt: string;
+  rows: ReceptionRow[];
+  counts: {
+    expected: number;
+    waiting: number;
+    inRoom: number;
+    previous: number;
+  };
+  room: ReceptionRow | null;
+  hasMore: boolean;
+};
+export type ReceptionFilters = Record<string, string>;
+export type SavedReceptionView = {
+  id: string;
+  name: string;
+  panel: "queue" | "appointments";
+  filters: ReceptionFilters;
+  sort: string;
+};
+export type ReceptionPreferences = {
+  version: number;
+  layout:
+    "split" | "queue" | "appointments" | "bookings-overlay" | "queue-overlay";
+  queueShare: number;
+  density: "comfortable" | "compact";
+  columns: string[];
+  views: SavedReceptionView[];
+};
+export const defaultReceptionPreferences: ReceptionPreferences = {
+  version: 0,
+  layout: "split",
+  queueShare: 55,
+  density: "comfortable",
+  columns: [
+    "name",
+    "status",
+    "slot",
+    "arrival",
+    "visitType",
+    "priority",
+    "source",
+  ],
+  views: [],
+};
+export const receptionAliases: Record<
+  string,
+  { page: string; section?: string }
+> = {
+  dashboard: { page: "reception" },
+  queue: { page: "reception" },
+  appointments: { page: "reception" },
+  patients: { page: "patient-file" },
+  results: { page: "reception", section: "results" },
+  finance: { page: "reception", section: "payments" },
+  tasks: { page: "assistant-tasks" },
+  chat: { page: "family-messages" },
+};
+export const receptionTitles: Record<string, [string, string]> = {
+  reception: ["مكتب الاستقبال", "Reception desk"],
+  "assistant-tasks": ["مهام المساعد", "Assistant tasks"],
+  "patient-file": ["ملفات الأطفال", "Patient files"],
+  "patient-merge": ["دمج ملفات الأطفال", "Merge patient files"],
+  "family-messages": ["رسائل العائلة", "Family messages"],
+};

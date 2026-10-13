@@ -1,5 +1,7 @@
 export function resourceScope(path: string | null) {
   if (!path) return "";
+  if (path.includes("/reception/preferences")) return "reception-preferences";
+  if (path.includes("/reception/day")) return "reception";
   if (path.includes("/notifications")) return "notifications";
   if (path.includes("/dashboard")) return "dashboard";
   if (path.includes("/growth")) return "growth";
@@ -34,6 +36,15 @@ export function resourceScope(path: string | null) {
   return "identity";
 }
 export function eventScopes(action: string) {
+  if (action === "reception.identity.changed")
+    return ["reception", "appointments", "patients", "identity"];
+  if (action === "reception.queue.changed") return ["reception"];
+  if (
+    /^reception\.(readiness|payment|preparation|registration|result)\./.test(
+      action,
+    )
+  )
+    return ["reception"];
   if (action === "binding.revoke")
     return [
       "patients",
@@ -48,6 +59,7 @@ export function eventScopes(action: string) {
   if (action === "session.changed")
     return [
       "identity",
+      "reception",
       "settings",
       "patients",
       "records",
@@ -63,6 +75,7 @@ export function eventScopes(action: string) {
     ];
   if (/^(visit|room|queue|appointment)\./.test(action))
     return [
+      "reception",
       "dashboard",
       "visits",
       "appointments",
@@ -75,7 +88,7 @@ export function eventScopes(action: string) {
     return ["records", "tests", "tasks", "growth", "printing", "dashboard"];
   if (/^task\./.test(action)) return ["tasks", "dashboard", "stock", "records"];
   if (/^(charge|payment|refund|register|transfer)\./.test(action))
-    return ["finance", "dashboard", "reports"];
+    return ["reception", "finance", "dashboard", "reports"];
   if (/^(chat|message)\./.test(action)) return ["chat"];
   if (/^attachment\./.test(action)) return ["attachments", "chat", "tests"];
   if (/^(stock|vaccination)\./.test(action))
@@ -85,7 +98,14 @@ export function eventScopes(action: string) {
       action,
     )
   )
-    return ["settings", "identity", "patients", "appointments", "dashboard"];
+    return [
+      "reception",
+      "settings",
+      "identity",
+      "patients",
+      "appointments",
+      "dashboard",
+    ];
   if (/^(print|template)/.test(action)) return ["printing", "records"];
   if (/^growth\./.test(action)) return ["growth", "settings"];
   if (/^backup\./.test(action)) return ["backup"];

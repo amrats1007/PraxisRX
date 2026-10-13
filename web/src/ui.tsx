@@ -35,6 +35,10 @@ type Context = {
   navigate?: (page: string, context?: Row) => void;
   updateWorkflowContext?: (context: Row | null) => void;
   drafts: MutableRefObject<Record<string, ClinicalDraft>>;
+  receptionDrafts: MutableRefObject<
+    Record<string, import("./reception-state").ReceptionDraft>
+  >;
+  receptionAccessPending: boolean;
   notify: (message: string, error?: boolean) => void;
   changed: () => void;
 };

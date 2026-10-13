@@ -99,7 +99,7 @@ test("unauthorized administrative deep link canonicalizes without administrative
     ["patients.read", "appointments.manage"],
     "/staff/admin/settings",
   );
-  await expect(page).toHaveURL(/\/staff\/dashboard$/);
+  await expect(page).toHaveURL(/\/staff\/reception$/);
   await expect(
     page.getByRole("button", {
       name: "Open administration workspace",
