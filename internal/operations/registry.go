@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/misktech/praxisrx/internal/core"
+	"github.com/misktech/praxisrx/internal/identity"
 	"net/http"
 	"strings"
 	"time"
@@ -81,8 +82,8 @@ func (s *Service) registry(m *http.ServeMux, mw core.Middleware) {
 	})
 }
 func (s *Service) patients(w http.ResponseWriter, r *http.Request) {
-	search := "%" + strings.TrimSpace(r.URL.Query().Get("search")) + "%"
-	out, err := pageRows(w, r, s.e.DB, "SELECT * FROM patients WHERE canonical_id IS NULL AND (name LIKE ? OR phone LIKE ? OR id=?) ORDER BY created_at DESC,id DESC", search, search, r.URL.Query().Get("search"))
+	search := identity.NormalizeSearch(r.URL.Query().Get("search"))
+	out, err := pageRows(w, r, s.e.DB, "SELECT p.* FROM patients p LEFT JOIN patient_search_terms t ON t.patient_id=p.id WHERE p.canonical_id IS NULL AND (?='' OR instr(COALESCE(t.normalized_text,''),?)>0) ORDER BY p.created_at DESC,p.id DESC", search, search)
 	core.Handle(w, r, out, err)
 }
 
@@ -200,6 +201,9 @@ func (s *Service) createPatient(w http.ResponseWriter, r *http.Request) {
 		if err = s.history(r.Context(), tx, id, map[string]any{"action": "create", "duplicateReason": in.DuplicateReason, "snapshot": in}); err != nil {
 			return nil, err
 		}
+		if err := identity.RefreshPatientSearch(r.Context(), tx, id); err != nil {
+			return nil, err
+		}
 		return one(r.Context(), tx, "SELECT * FROM patients WHERE id=?", id)
 	})
 }
@@ -264,6 +268,9 @@ func (s *Service) updatePatient(w http.ResponseWriter, r *http.Request) {
 		}
 		_, err = tx.ExecContext(r.Context(), "UPDATE patients SET name=?,dob=?,gender=?,phone=?,address=?,guardians=?,contacts=?,temporary=?,identity_reason=?,version=version+1 WHERE id=?", in.Name, in.DOB, in.Gender, in.Phone, in.Address, core.JSON(in.Guardians), core.JSON(in.Contacts), in.Temporary, in.IdentityReason, id)
 		if err != nil {
+			return nil, err
+		}
+		if err := identity.RefreshPatientSearch(r.Context(), tx, id); err != nil {
 			return nil, err
 		}
 		return one(r.Context(), tx, "SELECT * FROM patients WHERE id=?", id)
@@ -332,6 +339,9 @@ func (s *Service) merge(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		if _, err = tx.ExecContext(ctx, "INSERT INTO merges(id,source_id,target_id,actor_id,reason,created_at) VALUES(?,?,?,?,?,?)", core.ID(), id, in.TargetID, core.ActorFrom(ctx).ID, in.Reason, s.now()); err != nil {
+			return nil, err
+		}
+		if err := identity.RefreshPatientSearch(ctx, tx, id); err != nil {
 			return nil, err
 		}
 		return map[string]any{"id": id, "targetId": in.TargetID}, nil
@@ -540,6 +550,9 @@ func (s *Service) guardianDemographics(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		if _, err = tx.ExecContext(ctx, "UPDATE patients SET phone=?,address=?,version=version+1 WHERE id=?", in.Phone, in.Address, id); err != nil {
+			return nil, err
+		}
+		if err := identity.RefreshPatientSearch(ctx, tx, id); err != nil {
 			return nil, err
 		}
 		return one(ctx, tx, "SELECT id,name,dob,gender,phone,address,version FROM patients WHERE id=?", id)

@@ -1,0 +1,3 @@
+CREATE TABLE IF NOT EXISTS patient_search_terms(patient_id TEXT PRIMARY KEY REFERENCES patients(id) ON DELETE CASCADE,normalized_text TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS reception_preferences(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,body TEXT NOT NULL,version INTEGER NOT NULL CHECK(version>0));
+CREATE TABLE IF NOT EXISTS visit_registration(visit_id TEXT PRIMARY KEY REFERENCES visits(id) ON DELETE CASCADE,operating_day TEXT NOT NULL,source TEXT NOT NULL,notes TEXT NOT NULL DEFAULT '');

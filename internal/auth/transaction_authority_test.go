@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/misktech/praxisrx/internal/core"
+	"github.com/misktech/praxisrx/internal/operations"
 )
 
 func TestCommandRevalidatesSessionBeforeMutationAndCachedReplay(t *testing.T) {
@@ -122,5 +123,40 @@ func TestCommandRechecksPolicyPublicationBeforeCachedReplay(t *testing.T) {
 	wantStatus(t, out, 403)
 	if !strings.Contains(out.Body.String(), "policy_acknowledgement_required") || strings.Contains(out.Body.String(), "cached clinical payload") {
 		t.Fatal("stale consent released cached clinical payload")
+	}
+}
+
+func TestCommandRevalidatesReceptionPreferencesBeforeCachedReplay(t *testing.T) {
+	f := fixture(t)
+	worker := f.actor("reception-worker", "staff", []string{"queue.read"})
+	var pause atomic.Bool
+	paused, resume := make(chan struct{}), make(chan struct{})
+	operations.New(f.svc.e).Register(f.mux, func(permission string, handler http.HandlerFunc) http.Handler {
+		return f.svc.Middleware(permission, func(w http.ResponseWriter, r *http.Request) {
+			if pause.Load() && r.URL.Path == "/api/v1/staff/reception/preferences" {
+				close(paused)
+				<-resume
+			}
+			handler(w, r)
+		})
+	})
+	body := `{"version":0,"layout":"split","queueShare":55,"density":"compact","columns":["name"],"views":[]}`
+	wantStatus(t, f.request(worker, "PUT", "/api/v1/staff/reception/preferences", "pref-key", body), 200)
+	pause.Store(true)
+	response := make(chan *httptest.ResponseRecorder, 1)
+	go func() { response <- f.request(worker, "PUT", "/api/v1/staff/reception/preferences", "pref-key", body) }()
+	<-paused
+	if _, err := f.svc.e.Exec(t.Context(), `UPDATE users SET permissions='[]' WHERE id='reception-worker'`); err != nil {
+		t.Fatal(err)
+	}
+	close(resume)
+	out := <-response
+	wantStatus(t, out, 403)
+	if !strings.Contains(out.Body.String(), "permissions_changed") || strings.Contains(out.Body.String(), `"queueShare"`) {
+		t.Fatal("revoked permission released cached preferences")
+	}
+	var version int
+	if err := f.db.QueryRow(`SELECT version FROM reception_preferences WHERE user_id='reception-worker'`).Scan(&version); err != nil || version != 1 {
+		t.Fatal("revoked replay mutated preferences", version, err)
 	}
 }

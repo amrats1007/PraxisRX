@@ -150,6 +150,7 @@ func existsPatient(ctx context.Context, q queryer, id string) error {
 }
 func (s *Service) Register(m *http.ServeMux, mw core.Middleware) {
 	s.registry(m, mw)
+	s.receptionRoutes(m, mw)
 	s.scheduling(m, mw)
 	s.visits(m, mw)
 }

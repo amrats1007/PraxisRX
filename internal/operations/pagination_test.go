@@ -2,6 +2,7 @@ package operations
 
 import (
 	"fmt"
+	"github.com/misktech/praxisrx/internal/identity"
 	"testing"
 )
 
@@ -22,6 +23,11 @@ func TestOperationalListsAreBoundedAndDashboardRoomRemainsIndependent(t *testing
 			if _, err = tx.Exec(query, id); err != nil {
 				t.Fatal(err)
 			}
+		}
+	}
+	for i := 0; i < 535; i++ {
+		if err = identity.RefreshPatientSearch(t.Context(), tx, fmt.Sprintf("page%04d", i)); err != nil {
+			t.Fatal(err)
 		}
 	}
 	if _, err = tx.Exec("INSERT INTO room_sessions(id,visit_id,entered_at,entered_by) VALUES('occupied','page0534','2026-10-06T09:00:00Z','s')"); err != nil {

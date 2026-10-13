@@ -23,7 +23,7 @@ import (
 	"unicode/utf8"
 )
 
-var Permissions = []string{"patients.read", "patients.register", "patients.merge", "guardians.manage", "appointments.manage", "visits.manage", "visits.intake", "clinical.read", "clinical.write", "clinical.sign", "clinical.restrict", "results.capture", "vaccinations.administer", "records.read", "records.print", "tasks.manage", "stock.manage", "payments.record", "payments.verify", "refunds.request", "refunds.approve", "refunds.execute", "chat.use", "reports.read", "settings.manage", "users.manage", "attachments.upload", "printing.manage", "backup.manage", "growth.manage"}
+var Permissions = []string{"patients.read", "patients.register", "patients.merge", "guardians.manage", "appointments.manage", "appointments.review", "queue.read", "queue.manage", "visits.manage", "visits.intake", "clinical.read", "clinical.write", "clinical.sign", "clinical.restrict", "results.capture", "vaccinations.administer", "records.read", "records.print", "tasks.manage", "stock.manage", "payments.record", "payments.verify", "refunds.request", "refunds.approve", "refunds.execute", "chat.use", "reports.read", "settings.manage", "users.manage", "attachments.upload", "printing.manage", "backup.manage", "growth.manage"}
 var SecretaryPermissions = []string{"patients.read", "patients.register", "guardians.manage", "appointments.manage", "visits.manage", "visits.intake", "results.capture", "tasks.manage", "payments.record", "payments.verify", "refunds.request", "chat.use", "attachments.upload"}
 
 type Options struct {

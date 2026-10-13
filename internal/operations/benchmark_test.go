@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/misktech/praxisrx/internal/auth"
 	"github.com/misktech/praxisrx/internal/core"
+	"github.com/misktech/praxisrx/internal/identity"
 	"github.com/misktech/praxisrx/internal/store"
 	"io"
 	"math"
@@ -64,6 +65,11 @@ func BenchmarkClinicSearchSave100000Visits10Clients(b *testing.B) {
 		}
 	}
 	patientStmt.Close()
+	for _, id := range patientIDs {
+		if err = identity.RefreshPatientSearch(ctx, tx, id); err != nil {
+			b.Fatal(err)
+		}
+	}
 	visitStmt, err := tx.Prepare("INSERT INTO visits(id,patient_id,visit_type,priority,slot_at,arrived_at,queue_order,status,requirements,observations,chief_complaint,clinical_finalized_at,created_at) VALUES(?,?,'consult','normal',?,?,1,'post_consultation','[\"weight\"]','{}','Benchmark recorded complaint',?,?)")
 	if err != nil {
 		b.Fatal(err)

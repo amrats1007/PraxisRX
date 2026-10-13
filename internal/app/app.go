@@ -472,6 +472,9 @@ type Event struct {
 }
 
 func (a *App) visibleEvent(ctx context.Context, user core.Actor, actor, action, resource string) bool {
+	if _, visible, handled, err := a.receptionEvent(ctx, user, Event{Action: action, Resource: resource}); handled || err != nil {
+		return err == nil && visible
+	}
 	if resource == user.ID && (strings.HasPrefix(action, "user.") || strings.HasPrefix(action, "account.")) {
 		return true
 	}

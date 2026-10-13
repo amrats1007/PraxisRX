@@ -142,3 +142,41 @@ func TestGuardianPolicyReadReturnsPromptlyAfterTemporaryPasswordReplacement(t *t
 		t.Fatalf("missing current policies: %v", want)
 	}
 }
+func TestReceptionEventScopesFollowPanelPermissions(t *testing.T) {
+	a := testApp(t)
+	execFixture(t, a, `INSERT INTO patients(id,name,created_at) VALUES('event-child','Child','now')`)
+	execFixture(t, a, `INSERT INTO visits(id,patient_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,created_at) VALUES('present','event-child','consult','normal','now','now',1,'[]','now'),('cancelled','event-child','consult','normal','now','now',2,'[]','now')`)
+	execFixture(t, a, `UPDATE visits SET status='cancelled' WHERE id='cancelled'`)
+	for _, tc := range []struct {
+		permission, action, resource, wantAction, wantResource string
+		visible                                                bool
+	}{
+		{"queue.read", "visit.arrive", "present", "reception.queue.changed", "queue", true},
+		{"queue.manage", "visit.queue", "present", "reception.queue.changed", "queue", true},
+		{"visits.manage", "room.enter", "present", "reception.queue.changed", "queue", true},
+		{"visits.intake", "visit.observations", "present", "reception.queue.changed", "queue", true},
+		{"visits.intake", "visit.cancel", "cancelled", "reception.queue.changed", "queue", true},
+		{"visits.intake", "appointment.cancel", "private-appointment", "", "", false},
+		{"visits.intake", "payment.cash", "event-child", "reception.queue.changed", "queue", true},
+		{"visits.intake", "record.create", "event-child", "reception.queue.changed", "queue", true},
+		{"visits.intake", "payment.cash", "unrelated", "", "", false},
+		{"visits.intake", "appointment.book", "private-appointment", "", "", false},
+		{"queue.read", "appointment.book", "private-appointment", "", "", false},
+		{"appointments.manage", "appointment.book", "private-appointment", "appointment.book", "private-appointment", true},
+		{"appointments.review", "appointment.book", "private-appointment", "", "", false},
+		{"queue.read", "payment.record", "private-payment", "reception.queue.changed", "queue", true},
+		{"queue.read", "record.sign", "private-record", "reception.queue.changed", "queue", true},
+		{"queue.read", "test.result", "private-order", "reception.queue.changed", "queue", true},
+		{"patients.read", "visit.arrive", "present", "visit.arrive", "present", true},
+		{"payments.record", "payment.record", "private-payment", "payment.record", "private-payment", true},
+		{"clinical.read", "record.sign", "private-record", "record.sign", "private-record", true},
+		{"visits.intake|payments.record", "payment.cash", "event-child", "payment.cash", "event-child", true},
+		{"visits.intake|clinical.read", "record.sign", "private-record", "record.sign", "private-record", true},
+	} {
+		user := core.Actor{ID: "worker", Portal: "staff", Permissions: strings.Split(tc.permission, "|")}
+		got, visible, err := a.projectEvent(t.Context(), user, "another", Event{ID: "event", Action: tc.action, Resource: tc.resource})
+		if err != nil || visible != tc.visible || (visible && (got.Action != tc.wantAction || got.Resource != tc.wantResource)) {
+			t.Errorf("%+v: %+v %v %v", tc, got, visible, err)
+		}
+	}
+}
