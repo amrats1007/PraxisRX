@@ -13,7 +13,7 @@ import (
 // patient-scoped refresh signal when clinical content becomes hidden. The event
 // never includes the protected record/order identifier or its contents.
 func (a *App) projectEvent(ctx context.Context, user core.Actor, actor string, event Event) (Event, bool, error) {
-	if projected, visible, handled, err := a.receptionEvent(ctx, user, event); handled || err != nil {
+	if projected, visible, handled, err := a.receptionEvent(ctx, user, actor, event); handled || err != nil {
 		return projected, visible, err
 	}
 	if user.Portal != "guardian" || (event.Action != "record.restrict" && event.Action != "test.result" && event.Action != "test.attachment") {
@@ -50,7 +50,7 @@ func (a *App) projectEvent(ctx context.Context, user core.Actor, actor string, e
 
 // receptionEvent gives panel subscribers refresh signals without granting
 // detailed clinical, registry, appointment, or financial notification access.
-func (a *App) receptionEvent(ctx context.Context, user core.Actor, event Event) (Event, bool, bool, error) {
+func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string, event Event) (Event, bool, bool, error) {
 	if user.Portal != "staff" {
 		return event, false, false, nil
 	}
@@ -81,7 +81,14 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, event Event) 
 		}
 		if intake {
 			var n int
-			if err := a.Engine.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM visits WHERE id=? AND (status IN ('waiting','in_room','post_consultation') OR (?='visit.cancel' AND status='cancelled'))`, event.Resource, event.Action).Scan(&n); err != nil {
+			var err error
+			if event.Action == "visit.arrive" {
+				// Arrival's command/outbox resource is the original patient ID.
+				err = a.Engine.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM visits WHERE patient_id=? AND status IN ('waiting','in_room','post_consultation')`, event.Resource).Scan(&n)
+			} else {
+				err = a.Engine.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM visits WHERE id=? AND (status IN ('waiting','in_room','post_consultation') OR (?='visit.cancel' AND status='cancelled'))`, event.Resource, event.Action).Scan(&n)
+			}
+			if err != nil {
 				return Event{}, false, true, err
 			}
 			if n > 0 {
@@ -92,6 +99,35 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, event Event) 
 	}
 	if prefix("appointment.") {
 		return event, user.Can("patients.read") || user.Can("appointments.manage"), true, nil
+	}
+	if event.Action == "patient.update" || event.Action == "patient.merge" || event.Action == "patient.guardian_demographics" {
+		if actor == user.ID || user.Can("settings.manage") {
+			return event, false, false, nil
+		}
+		identityChanged := func() (Event, bool, bool, error) {
+			event.Action = "reception.identity.changed"
+			event.Resource = "patients"
+			return event, true, true, nil
+		}
+		if queue || user.Can("appointments.manage") {
+			return identityChanged()
+		}
+		if intake {
+			var present bool
+			// A source identity can now point at the identity displayed in the panel.
+			// Walk only this connected identity family; unrelated patients stay hidden.
+			err := a.Engine.DB.QueryRowContext(ctx, `WITH RECURSIVE affected(id,canonical_id) AS (
+   SELECT id,canonical_id FROM patients WHERE id=?
+   UNION SELECT p.id,p.canonical_id FROM patients p JOIN affected a ON p.id=a.canonical_id OR p.canonical_id=a.id
+  ) SELECT EXISTS(SELECT 1 FROM visits v JOIN affected a ON a.id=v.patient_id WHERE v.status IN ('waiting','in_room','post_consultation'))`, event.Resource).Scan(&present)
+			if err != nil {
+				return Event{}, false, true, err
+			}
+			if present {
+				return identityChanged()
+			}
+			return event, false, true, nil
+		}
 	}
 	financial := prefix("payment.", "transfer.", "refund.", "charge.", "register.")
 	clinical := prefix("record.", "clinical.", "test.")

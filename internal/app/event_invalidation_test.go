@@ -151,7 +151,8 @@ func TestReceptionEventScopesFollowPanelPermissions(t *testing.T) {
 		permission, action, resource, wantAction, wantResource string
 		visible                                                bool
 	}{
-		{"queue.read", "visit.arrive", "present", "reception.queue.changed", "queue", true},
+		{"queue.read", "visit.arrive", "event-child", "reception.queue.changed", "queue", true},
+		{"visits.intake", "visit.arrive", "event-child", "reception.queue.changed", "queue", true},
 		{"queue.manage", "visit.queue", "present", "reception.queue.changed", "queue", true},
 		{"visits.manage", "room.enter", "present", "reception.queue.changed", "queue", true},
 		{"visits.intake", "visit.observations", "present", "reception.queue.changed", "queue", true},
@@ -167,7 +168,7 @@ func TestReceptionEventScopesFollowPanelPermissions(t *testing.T) {
 		{"queue.read", "payment.record", "private-payment", "reception.queue.changed", "queue", true},
 		{"queue.read", "record.sign", "private-record", "reception.queue.changed", "queue", true},
 		{"queue.read", "test.result", "private-order", "reception.queue.changed", "queue", true},
-		{"patients.read", "visit.arrive", "present", "visit.arrive", "present", true},
+		{"patients.read", "visit.arrive", "event-child", "visit.arrive", "event-child", true},
 		{"payments.record", "payment.record", "private-payment", "payment.record", "private-payment", true},
 		{"clinical.read", "record.sign", "private-record", "record.sign", "private-record", true},
 		{"visits.intake|payments.record", "payment.cash", "event-child", "payment.cash", "event-child", true},
@@ -177,6 +178,105 @@ func TestReceptionEventScopesFollowPanelPermissions(t *testing.T) {
 		got, visible, err := a.projectEvent(t.Context(), user, "another", Event{ID: "event", Action: tc.action, Resource: tc.resource})
 		if err != nil || visible != tc.visible || (visible && (got.Action != tc.wantAction || got.Resource != tc.wantResource)) {
 			t.Errorf("%+v: %+v %v %v", tc, got, visible, err)
+		}
+	}
+}
+
+func TestReceptionArrivalProducerRefreshesIntakeOnlySubscriber(t *testing.T) {
+	a := testApp(t)
+	a.Engine.Now = func() time.Time { return time.Date(2026, 10, 6, 9, 0, 0, 0, time.UTC) }
+	doctor := fileActor(t, a, "arrival-doctor", "staff", []string{"*"})
+	execFixture(t, a, `INSERT INTO patients(id,name,dob,phone,created_at) VALUES('arrival-child','Private Name','2024-01-01','01234567890','2026-10-06T08:00:00Z')`)
+	execFixture(t, a, `INSERT INTO settings(key,value,updated_at) VALUES('schedule','{"opens":"09:00","closes":"20:00","days":[0,1,2,3,4,5,6],"visitTypes":[{"id":"consult","nameAr":"كشف","nameEn":"Consult","durationMinutes":20,"urgentDurationMinutes":30,"priceMinor":10000,"urgentPriceMinor":12000,"enabled":true}]}','2026-10-06T08:00:00Z'),('vitals','{"fields":[{"key":"weight","unit":"kg","required":true}]}','2026-10-06T08:00:00Z')`)
+	execFixture(t, a, `INSERT INTO appointments(id,patient_id,start_at,end_at,visit_type,priority,source,price_minor,actor_id,created_at) VALUES('arrival-appointment','arrival-child','2026-10-06T09:00:00Z','2026-10-06T09:20:00Z','consult','normal','phone',10000,'arrival-doctor','2026-10-06T08:00:00Z')`)
+	response := fileJSON(t, a, doctor, "POST", "/api/v1/staff/visits", "real-arrival", `{"patientId":"arrival-child","appointmentId":"arrival-appointment","chiefComplaint":"Private complaint"}`)
+	fileStatus(t, response, 200)
+	var event Event
+	if err := a.Engine.DB.QueryRow(`SELECT id,action,resource FROM outbox WHERE action='visit.arrive'`).Scan(&event.ID, &event.Action, &event.Resource); err != nil {
+		t.Fatal(err)
+	}
+	if event.Resource != "arrival-child" {
+		t.Fatal("arrival producer contract changed", event)
+	}
+	subscriber := core.Actor{ID: "another-worker", Portal: "staff", Permissions: []string{"visits.intake"}}
+	events, _, err := a.eventList(t.Context(), subscriber, 0)
+	if err != nil || len(events) != 1 || events[0].ID != event.ID || events[0].Action != "reception.queue.changed" || events[0].Resource != "queue" {
+		t.Fatalf("real arrival did not invalidate intake: %+v %v", events, err)
+	}
+	encoded := core.JSON(events)
+	for _, private := range []string{"arrival-child", "arrival-appointment", "Private Name", "Private complaint", fileData(t, response)["id"].(string)} {
+		if strings.Contains(encoded, private) {
+			t.Fatal("arrival invalidation leaked identifier/content", encoded)
+		}
+	}
+}
+
+func TestReceptionIdentityChangesRefreshColleaguePanels(t *testing.T) {
+	a := testApp(t)
+	execFixture(t, a, `INSERT INTO patients(id,name,created_at) VALUES('source','Source','now'),('target','Target','now'),('absent','Absent','now'),('not-present','Former','now')`)
+	execFixture(t, a, `UPDATE patients SET canonical_id='target' WHERE id='source'`)
+	execFixture(t, a, `INSERT INTO visits(id,patient_id,visit_type,priority,slot_at,arrived_at,queue_order,status,requirements,created_at) VALUES('target-visit','target','consult','normal','now','now',1,'waiting','[]','now'),('old-visit','not-present','consult','normal','now','now',2,'cancelled','[]','now')`)
+	for _, action := range []string{"patient.update", "patient.merge", "patient.guardian_demographics"} {
+		for _, tc := range []struct {
+			permission, resource string
+			visible              bool
+		}{
+			{"queue.read", "target", true}, {"queue.manage", "absent", true}, {"visits.manage", "source", true},
+			{"visits.intake", "target", true}, {"visits.intake", "source", true}, {"visits.intake", "absent", false}, {"visits.intake", "not-present", false},
+			{"appointments.manage", "target", true}, {"queue.read|appointments.manage", "target", true}, {"appointments.review", "target", false}, {"results.capture", "target", false},
+		} {
+			user := core.Actor{ID: "colleague", Portal: "staff", Permissions: strings.Split(tc.permission, "|")}
+			got, visible, err := a.projectEvent(t.Context(), user, "another-actor", Event{ID: "identity-event", Action: action, Resource: tc.resource})
+			if err != nil || visible != tc.visible || (visible && (got.Action != "reception.identity.changed" || got.Resource != "patients")) {
+				t.Errorf("%s %+v: %+v %v %v", action, tc, got, visible, err)
+			}
+		}
+	}
+}
+
+func TestReceptionIdentityProducerRefreshesAuthorizedPanels(t *testing.T) {
+	a, doctor, guardian := fileFixture(t)
+	execFixture(t, a, `INSERT INTO patients(id,name,dob,created_at) VALUES('identity-target','Other','2020-01-01','2026-10-06T08:00:00Z')`)
+	execFixture(t, a, `INSERT INTO visits(id,patient_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,created_at) VALUES('identity-visit','child','consult','normal','2026-10-06T09:00:00Z','2026-10-06T09:00:00Z',1,'[]','2026-10-06T09:00:00Z')`)
+	cases := []struct {
+		client                                 fileClient
+		method, path, key, body, action, actor string
+	}{
+		{doctor, "PUT", "/api/v1/staff/patients/child", "identity-amend", `{"version":1,"name":"Private changed name","dob":"2020-01-01","gender":"unknown","phone":"01234567890","address":"Private address","reason":"verified"}`, "patient.update", "doctor"},
+		{doctor, "POST", "/api/v1/staff/patients/child/merge", "identity-merge", `{"version":2,"targetId":"identity-target","reason":"verified","bindingResolutions":[{"bindingId":"binding","action":"retain-source","reason":"original binding"}]}`, "patient.merge", "doctor"},
+		{guardian, "PUT", "/api/v1/guardian/children/child/demographics", "identity-family", `{"version":3,"phone":"01012345678","address":"Private family address"}`, "patient.guardian_demographics", "guardian"},
+	}
+	for _, tc := range cases {
+		fileStatus(t, fileJSON(t, a, tc.client, tc.method, tc.path, tc.key, tc.body), 200)
+		var event Event
+		var actor string
+		if err := a.Engine.DB.QueryRow(`SELECT id,action,resource,actor_id FROM outbox WHERE action=?`, tc.action).Scan(&event.ID, &event.Action, &event.Resource, &actor); err != nil {
+			t.Fatal(err)
+		}
+		if event.Resource != "child" || actor != tc.actor {
+			t.Fatal("identity producer resource/actor changed", event, actor)
+		}
+		for _, permissions := range [][]string{{"queue.read"}, {"appointments.manage"}, {"queue.read", "appointments.manage"}, {"visits.intake"}} {
+			subscriber := core.Actor{ID: "colleague", Portal: "staff", Permissions: permissions}
+			got, visible, err := a.projectEvent(t.Context(), subscriber, actor, event)
+			if err != nil || !visible || got.Action != "reception.identity.changed" || got.Resource != "patients" || got.ID != event.ID {
+				t.Fatalf("%s %+v: %+v %v %v", tc.action, permissions, got, visible, err)
+			}
+		}
+		// Projection preserves immutable producer metadata and existing detailed access.
+		detailedSubscribers := []core.Actor{{ID: "auditor", Portal: "staff", Permissions: []string{"queue.read", "settings.manage"}}}
+		if actor == "doctor" {
+			detailedSubscribers = append(detailedSubscribers, core.Actor{ID: actor, Portal: "staff", Permissions: []string{"queue.read"}})
+		}
+		for _, subscriber := range detailedSubscribers {
+			got, visible, err := a.projectEvent(t.Context(), subscriber, actor, event)
+			if err != nil || !visible || got.Action != event.Action || got.Resource != event.Resource {
+				t.Fatal("existing detailed identity notification entitlement changed", got, visible, err)
+			}
+		}
+		var resource string
+		if err := a.Engine.DB.QueryRow(`SELECT resource FROM outbox WHERE id=?`, event.ID).Scan(&resource); err != nil || resource != "child" {
+			t.Fatal("projection changed original outbox", resource, err)
 		}
 	}
 }
