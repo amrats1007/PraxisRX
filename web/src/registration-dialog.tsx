@@ -730,12 +730,56 @@ export function RegistrationDialog({
         <button
           disabled={busy || receptionAccessPending}
           onClick={async () => {
+            const expectedAuthority = reviewAuthority.current;
+            setBusy(true);
             try {
-              const rows = await api<Row[]>(
-                "/staff/appointments?patientId=" +
-                  encodeURIComponent(draft.context.patientId),
-              );
-              const latest = rows.find((row) => row.id === pinned.id);
+              let latest: Row | undefined,
+                more = true,
+                offset = 0;
+              for (let page = 0; page < 20 && more && !latest; page++) {
+                let limit = 200;
+                const path = c.booking
+                  ? "/staff/appointments?patientId=" +
+                    encodeURIComponent(draft.context.patientId)
+                  : "/staff/reception/day?search=" +
+                    encodeURIComponent(draft.context.patientName || "");
+                const data = await api<Row | Row[]>(
+                  path + "&offset=" + offset,
+                  "GET",
+                  undefined,
+                  undefined,
+                  (response) => {
+                    more = response.headers.get("X-Has-More") === "true";
+                    const size = Number(
+                      response.headers.get("X-Page-Limit") || 200,
+                    );
+                    limit = Number.isFinite(size) && size > 0 ? size : 200;
+                  },
+                );
+                const rows = c.booking
+                  ? (data as Row[])
+                  : (data as Row).rows || [];
+                const match = rows.find((row: Row) =>
+                  c.booking
+                    ? row.id === pinned.id
+                    : row.kind === "expected" &&
+                      row.appointmentId === pinned.id,
+                );
+                if (match)
+                  latest = c.booking
+                    ? match
+                    : {
+                        ...match,
+                        id: match.appointmentId,
+                        startAt: match.slotAt,
+                      };
+                offset += limit;
+              }
+              if (
+                reviewAuthority.current !== expectedAuthority ||
+                receptionDrafts.current[key] !== draft
+              )
+                return;
               if (!latest)
                 throw new Error(
                   ar ? "الموعد غير متاح" : "Appointment unavailable",
@@ -743,6 +787,8 @@ export function RegistrationDialog({
               setReview(latest);
             } catch (e) {
               setError((e as Error).message);
+            } finally {
+              setBusy(false);
             }
           }}
         >
@@ -756,8 +802,13 @@ export function RegistrationDialog({
             {types.find((type) => type.id === review.visitType)?.[
               ar ? "nameAr" : "nameEn"
             ] || review.visitType}{" "}
-            · {money(review.priceMinor ?? 0, lang)} ·{" "}
-            {receptionLabel(review.priority, lang)} · {review.notes}
+            ·{" "}
+            {review.priceMinor == null
+              ? ar
+                ? "الرسوم المثبتة في الموعد"
+                : "Fee recorded in the appointment"
+              : money(review.priceMinor, lang)}{" "}
+            · {receptionLabel(review.priority, lang)} · {review.notes}
           </p>
           <button
             onClick={() => {
