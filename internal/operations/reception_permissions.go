@@ -23,18 +23,27 @@ func receptionPreparationRead(a core.Actor) bool {
 	return a.Can("visits.intake") || a.Can("clinical.read")
 }
 
+func receptionStoredActor(ctx context.Context, tx *sql.Tx, id string) (core.Actor, error) {
+	current := core.Actor{ID: id}
+	var raw string
+	var active, restricted int
+	if err := tx.QueryRowContext(ctx, `SELECT portal,permissions,active,must_change FROM users WHERE id=?`, id).Scan(&current.Portal, &raw, &active, &restricted); err != nil {
+		return current, err
+	}
+	current.Restricted = restricted != 0
+	if active != 1 || current.Portal != "staff" || json.Unmarshal([]byte(raw), &current.Permissions) != nil {
+		return current, core.E("forbidden", 403)
+	}
+	return current, nil
+}
+
 // receptionCommandAuthority explicitly checks all required permissions (AND).
 // The middleware pipe contract is OR; this transaction check also runs on replay.
 func receptionCommandAuthority(ctx context.Context, a core.Actor, anyPermissions string, allPermissions ...string) context.Context {
 	return core.WithCommandAuthorization(ctx, func(tx *sql.Tx) error {
-		var portal, raw string
-		var active, restricted int
-		if err := tx.QueryRowContext(ctx, `SELECT portal,permissions,active,must_change FROM users WHERE id=?`, a.ID).Scan(&portal, &raw, &active, &restricted); err != nil {
+		current, err := receptionStoredActor(ctx, tx, a.ID)
+		if err != nil {
 			return err
-		}
-		current := core.Actor{ID: a.ID, Portal: portal, Restricted: restricted != 0}
-		if active != 1 || portal != "staff" || json.Unmarshal([]byte(raw), &current.Permissions) != nil {
-			return core.E("forbidden", 403)
 		}
 		if !canAny(current, anyPermissions) {
 			return core.E("forbidden", 403)

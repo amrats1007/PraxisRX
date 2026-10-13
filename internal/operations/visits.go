@@ -42,7 +42,7 @@ func (s *Service) visits(m *http.ServeMux, mw core.Middleware) {
 			return
 		}
 		v, err := s.RoomEntry(r.Context(), core.ActorFrom(r.Context()), core.Key(r), r.PathValue("id"), in.Version)
-		core.Handle(w, r, v, err)
+		handleOperationCommandResult(w, r, "visit.room_entry", v, err)
 	})
 	s.route(m, mw, "POST", "staff/visits/{id}/room-exit", "queue.manage|visits.manage", func(w http.ResponseWriter, r *http.Request) {
 		var in versionInput
@@ -51,7 +51,7 @@ func (s *Service) visits(m *http.ServeMux, mw core.Middleware) {
 			return
 		}
 		v, err := s.RoomExit(r.Context(), core.ActorFrom(r.Context()), core.Key(r), r.PathValue("id"), in.Version)
-		core.Handle(w, r, v, err)
+		handleOperationCommandResult(w, r, "visit.room_exit", v, err)
 	})
 	s.route(m, mw, "POST", "staff/visits/{id}/queue", "queue.manage|visits.manage", s.queue)
 	s.route(m, mw, "POST", "staff/visits/{id}/cancel", "queue.manage|visits.manage", s.cancelVisit)
@@ -162,6 +162,20 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 	s.command(w, r, "visit.arrive", in.PatientID, in, func(tx *sql.Tx) (any, error) {
 		ctx := r.Context()
 		a := core.ActorFrom(ctx)
+		if len(in.ChiefComplaint) > 0 || len(in.Observations) > 0 {
+			// These are new intake writes, not replay authorization. A confirmed
+			// retry can still receive its projected receipt after losing intake rights.
+			if !canAny(a, "visits.intake|clinical.write") {
+				return nil, core.E("forbidden", 403)
+			}
+			current, err := receptionStoredActor(ctx, tx, a.ID)
+			if err != nil {
+				return nil, err
+			}
+			if !canAny(current, "visits.intake|clinical.write") {
+				return nil, core.E("forbidden", 403)
+			}
+		}
 		root, err := canonicalPatient(ctx, tx, in.PatientID)
 		if err != nil {
 			return nil, err

@@ -49,5 +49,24 @@ func (s *Service) command(w http.ResponseWriter, r *http.Request, action, resour
 		ctx = core.WithCommandAuthorization(ctx, func(tx *sql.Tx) error { return authorizeGuardianCommand(r.Context(), tx, a, action, resource) })
 	}
 	result, err := s.e.Command(ctx, a, core.Key(r), action, resource, payload, fn)
+	handleOperationCommandResult(w, r, action, result, err)
+}
+
+// Apply the current HTTP actor's projection after Engine.Command has retrieved
+// either a new result or an immutable cached response. Never rewrite that cache.
+func handleOperationCommandResult(w http.ResponseWriter, r *http.Request, action string, result any, err error) {
+	if err == nil {
+		switch action {
+		case "visit.arrive", "visit.queue", "visit.cancel", "visit.room_entry", "visit.room_exit":
+			if row, ok := result.(map[string]any); ok {
+				projected := make(map[string]any, len(row))
+				for key, value := range row {
+					projected[key] = value
+				}
+				projectVisits([]map[string]any{projected}, core.ActorFrom(r.Context()))
+				result = projected
+			}
+		}
+	}
 	core.Handle(w, r, result, err)
 }
