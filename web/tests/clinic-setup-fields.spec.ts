@@ -165,7 +165,7 @@ test("map links reject credentials and literal whitespace or controls", () => {
 
 test("the initial mobile contact exposes an optional description", async () => {
   const html = await setupMarkup("en");
-  expect(html).toContain("Phone description (optional)");
+  expect(html).toContain("Description");
 });
 
 for (const lang of ["ar", "en"] as const) {
@@ -197,7 +197,7 @@ for (const lang of ["ar", "en"] as const) {
     );
   });
 
-  test(`${lang} contact fields retain bilingual multiline addresses without requiring a legacy English address`, async () => {
+  test(`${lang} contact fields retain and require bilingual multiline addresses`, async () => {
     const html = await setupMarkup(
       lang,
       createElement(ClinicContactFields, {
@@ -213,7 +213,7 @@ for (const lang of ["ar", "en"] as const) {
     const addressEn = html.match(/<textarea[^>]*name="addressEn"[^>]*>/)?.[0];
     expect(address).toContain("required");
     expect(addressEn).toBeDefined();
-    expect(addressEn).not.toContain("required");
+    expect(addressEn).toContain("required");
     expect(html).toContain("العنوان العربي\nالطابق الأول");
     expect(html).toContain("English address\nFirst floor");
   });

@@ -33,7 +33,7 @@ func sloganSetupBody(t *testing.T, clinic map[string]any) string {
 // and either authenticated or public reads omitting saved changes.
 func TestClinicSlogansRoundTripSetupSettingsAndPublicReads(t *testing.T) {
 	f := fixture(t)
-	clinic := sloganClinic(map[string]any{"sloganAr": "رعاية صغيرة، أحلام كبيرة", "sloganEn": "Small patients, big dreams"})
+	clinic := sloganClinic(map[string]any{"addressEn": "Cairo", "sloganAr": "رعاية صغيرة، أحلام كبيرة", "sloganEn": "Small patients, big dreams"})
 	out := f.request(authClient{}, "POST", "/api/v1/setup", "setup-slogans", sloganSetupBody(t, clinic))
 	wantStatus(t, out, 200)
 	admin := responseClient(t, out)
@@ -71,7 +71,9 @@ func TestClinicSetupWithoutSlogansKeepsPhysicianFields(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := fixture(t)
-			out := f.request(authClient{}, "POST", "/api/v1/setup", "optional-slogans", sloganSetupBody(t, sloganClinic(tc.fields)))
+			clinic := sloganClinic(tc.fields)
+			clinic["addressEn"] = "Cairo"
+			out := f.request(authClient{}, "POST", "/api/v1/setup", "optional-slogans", sloganSetupBody(t, clinic))
 			wantStatus(t, out, 200)
 			wantEn, _ := tc.fields["sloganEn"].(string)
 			assertSloganRoundtrip(t, f, responseClient(t, out), "", wantEn)
@@ -83,7 +85,7 @@ func TestClinicSlogansRejectOversizedSetupAndSettingsWithoutPersisting(t *testin
 	for _, field := range []string{"sloganAr", "sloganEn"} {
 		t.Run(field, func(t *testing.T) {
 			f := fixture(t)
-			clinic := sloganClinic(map[string]any{field: strings.Repeat("ط", 201)})
+			clinic := sloganClinic(map[string]any{"addressEn": "Cairo", field: strings.Repeat("ط", 201)})
 			out := f.request(authClient{}, "POST", "/api/v1/setup", "invalid-setup-slogan", sloganSetupBody(t, clinic))
 			wantStatus(t, out, 400)
 			var users int

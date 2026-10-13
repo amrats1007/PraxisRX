@@ -185,8 +185,9 @@ async function expectHeaderFits(page: Page, width: number, lang: Lang) {
     const control = bar.getByRole("button", { name, exact: true });
     await expect(control).toBeVisible();
     const box = (await control.boundingBox())!;
-    expect(box.width, name).toBeGreaterThanOrEqual(44);
-    expect(box.height, name).toBeGreaterThanOrEqual(44);
+    // Fractional responsive gutters can introduce tiny DOMRect rounding errors.
+    expect(box.width, name).toBeGreaterThanOrEqual(44 - 0.001);
+    expect(box.height, name).toBeGreaterThanOrEqual(44 - 0.001);
   }
   const barBox = (await bar.boundingBox())!;
   expect(barBox.x).toBeGreaterThanOrEqual(-1);

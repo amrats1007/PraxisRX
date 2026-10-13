@@ -1,0 +1,23 @@
+1. Clinic responsibility
+This policy explains how the clinic handles information relating to its services and use of PraxisRX. The clinic is responsible for deciding why patient, guardian, and staff information is used and for managing access permissions. Use the clinic's published contact channels for privacy questions and requests.
+
+2. Information that may be collected
+Depending on the service, information may include names, contact and identification details, guardian relationships, appointments, medical histories, examinations, measurements, treatment and attachments, payments and correspondence, account information, and technical logs needed for security and operation. The clinic requests information relevant to the service and may verify its accuracy and the authority of the person providing it.
+
+3. Purposes and consent
+Information is used to provide care, manage bookings and related communication, maintain records and accounts, process payments, protect the system, and meet legal obligations. The clinic uses the appropriate legal basis for each activity and requests specific, separate consent where required, including for health information, children's information, and guardian or legal representative authorisation under applicable requirements. Reading or acknowledging this policy does not replace those consents or constitute consent to marketing. The clinic does not sell patient information or use it for marketing without the necessary basis and consent.
+
+4. Access and sharing
+Access is limited to authorised people according to their role, relationship to the patient, and work needs. Necessary information may be shared with service providers approved by the clinic for care or operation, or with an authorised body where required by law. The clinic reviews sharing permissions and provider terms. Holding an account alone does not entitle someone to access a patient's information.
+
+5. Storage, backups, and external services
+Information is managed in the clinic's operating environment. Encrypted backups may be stored locally or with a cloud service if enabled by the clinic. The clinic applies appropriate measures to protect devices, accounts, backups, printed records, and exports. When you use an external map, messaging application, or payment service, that service's policy also applies to information sent to it. Do not send sensitive health information through an unsuitable channel.
+
+6. Sessions and browser preferences
+The system may use session files, local storage, and browser caches to support sign-in, language, appearance, and application operation. Someone using your device may access preferences or files saved there. Sign out and protect your device, particularly when sharing it.
+
+7. Retention and information rights
+The clinic retains information as needed for care, legal and accounting obligations, and dispute resolution, then handles it under appropriate retention and disposal procedures. You may request access, corrections, or other rights available under applicable law, and withdraw consent relied on for a particular activity. The clinic verifies identity and authority before responding and explains any limits on fulfilling a request. Medical or financial records may need to be retained despite a deletion request.
+
+8. Reporting and updates
+Tell the clinic if you suspect an information disclosure or unauthorised access, without sending passwords or confidential payment details. The clinic reviews this policy when its practices change, publishes the current version, and requests new consents where required.

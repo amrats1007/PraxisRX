@@ -65,7 +65,7 @@ func fileFixture(t *testing.T) (*App, fileClient, fileClient) {
 	execFixture(t, a, "INSERT INTO patients(id,name,dob,created_at) VALUES('child','Child','2020-01-01',?)", core.Now())
 	execFixture(t, a, "INSERT INTO bindings(id,guardian_id,patient_id,relationship,verified_by,verified_at,evidence_note) VALUES('binding','guardian','child','parent','doctor',?,'verified in person')", core.Now())
 	for _, kind := range []string{"terms", "privacy", "refund"} {
-		execFixture(t, a, "INSERT INTO policies(id,kind,language,title,content,version,published,created_at) VALUES(?,?,'en','Policy','Content',1,1,?)", kind, kind, core.Now())
+		execFixture(t, a, "INSERT INTO policies(id,kind,language,title,content,version,published,created_at) VALUES(?,?,'en','Policy','Content',2,1,?)", kind, kind, core.Now())
 		execFixture(t, a, "INSERT INTO acknowledgements(user_id,policy_id,acknowledged_at) VALUES('guardian',?,?)", kind, core.Now())
 	}
 	execFixture(t, a, "INSERT INTO test_orders(id,patient_id,name,category,created_at) VALUES('order','child','CBC','lab',?)", core.Now())

@@ -117,13 +117,28 @@ func TestGuardianPolicyReadReturnsPromptlyAfterTemporaryPasswordReplacement(t *t
 	var result struct {
 		Data struct {
 			Acknowledged bool
-			Policies     []any
+			Policies     []struct {
+				Kind, Language string
+				Version        int
+				Published      bool
+			}
 		}
 	}
 	if err = json.NewDecoder(response.Body).Decode(&result); err != nil {
 		t.Fatal(err)
 	}
-	if result.Data.Acknowledged || len(result.Data.Policies) != 3 {
+	want := map[string]int{"terms/ar": 1, "terms/en": 2, "privacy/ar": 1, "privacy/en": 2, "refund/ar": 1, "refund/en": 2}
+	if result.Data.Acknowledged || len(result.Data.Policies) != len(want) {
 		t.Fatal("wrong current policy response")
+	}
+	for _, policy := range result.Data.Policies {
+		key := policy.Kind + "/" + policy.Language
+		if policy.Version != want[key] || !policy.Published {
+			t.Fatalf("wrong current published policy: %+v", policy)
+		}
+		delete(want, key)
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing current policies: %v", want)
 	}
 }

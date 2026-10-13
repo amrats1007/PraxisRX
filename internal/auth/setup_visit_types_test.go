@@ -12,7 +12,7 @@ func TestClinicSetupRetainsMultipleVisitTypesAndPublishesEnabledTypes(t *testing
 	f := fixture(t)
 	body := `{
 		"username":"doctor","password":"DoctorPassword123!","doctorName":"Doctor",
-		"clinic":{"nameAr":"عيادة الأطفال","nameEn":"Children's Clinic","specialtyAr":"أطفال","specialtyEn":"Pediatrics","address":"Cairo","phone":"01000000000"},
+		"clinic":{"nameAr":"عيادة الأطفال","nameEn":"Children's Clinic","specialtyAr":"أطفال","specialtyEn":"Pediatrics","address":"Cairo","addressEn":"Cairo","phone":"01000000000"},
 		"schedule":{
 			"opens":"09:00","closes":"18:00","days":[2],
 			"visitTypes":[

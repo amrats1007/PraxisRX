@@ -27,6 +27,7 @@ async function landing(
     lang?: "ar" | "en";
     dark?: boolean;
     logoAvailable?: boolean;
+    logoShape?: "wide" | "tall";
     clinic?: Record<string, unknown>;
     policies?: Record<string, unknown>[];
     staffOrigin?: string;
@@ -78,10 +79,17 @@ async function landing(
   );
   if (options.logoAvailable) {
     await page.route("**/api/v1/public/branding/*", (route) =>
-      route.fulfill({
-        path: "public/brand/praxisrx-symbol-light.png",
-        contentType: "image/png",
-      }),
+      route.fulfill(
+        options.logoShape
+          ? {
+              contentType: "image/svg+xml",
+              body: `<svg xmlns="http://www.w3.org/2000/svg" width="${options.logoShape === "wide" ? 240 : 120}" height="${options.logoShape === "wide" ? 120 : 240}"><rect width="100%" height="100%" fill="#087d7d"/><circle cx="50%" cy="50%" r="30" fill="#ffffff"/></svg>`,
+            }
+          : {
+              path: "public/brand/praxisrx-symbol-light.png",
+              contentType: "image/png",
+            },
+      ),
     );
   }
   await page.goto("/");
@@ -191,13 +199,30 @@ for (const lang of ["ar", "en"] as const) {
     else expect(markBox.x + markBox.width).toBeLessThanOrEqual(titleBox.x);
     const descriptionLines = homepage.locator(".landing-description > span");
     await expect(descriptionLines).toHaveCount(2);
-    for (const line of await descriptionLines.all()) {
-      const lineBox = (await line.boundingBox())!;
-      const lineHeight = await line.evaluate((element) =>
-        parseFloat(getComputedStyle(element).lineHeight),
-      );
-      expect(lineBox.height).toBeLessThanOrEqual(lineHeight + 1);
-    }
+    await expect(descriptionLines.nth(0)).toHaveText(
+      lang === "ar"
+        ? "رعاية المرضى وإدارة العيادة، في مكان واحد."
+        : "Patient care and clinic management, in one place.",
+    );
+    await expect(descriptionLines.nth(1)).toHaveText(
+      lang === "ar"
+        ? "بوابة للمرضى وأولياء الأمور وفريق العيادة لمتابعة المواعيد والسجلات الطبية والتواصل بأمان."
+        : "A portal for patients, guardians and clinic staff to manage appointments, medical records and secure communication.",
+    );
+    await expect(homepage.locator(".landing-account-note")).toHaveText(
+      lang === "ar"
+        ? "اختر البوابة المناسبة للدخول إلى الخدمات المتاحة لحسابك."
+        : "Choose your portal to access the services available to your account.",
+    );
+    const firstSentence = (await descriptionLines.nth(0).boundingBox())!;
+    const secondSentence = (await descriptionLines.nth(1).boundingBox())!;
+    const actions = (await homepage.locator(".landing-actions").boundingBox())!;
+    expect(firstSentence.y + firstSentence.height).toBeLessThanOrEqual(
+      secondSentence.y + 0.5,
+    );
+    expect(secondSentence.y + secondSentence.height).toBeLessThanOrEqual(
+      actions.y + 0.5,
+    );
     if (testInfo.project.name === "chromium")
       await homepage.locator(".landing-hero").screenshot({
         path: `../.local/clinic-slogan-20261013/hero-${lang}.png`,
@@ -396,23 +421,90 @@ test("Arabic mobile homepage keeps contacts and hours readable without horizonta
   }
 });
 
-test("uploaded clinic logo remains legible in its image frame", async ({
+test("uploaded clinic logo fills its rounded frame on desktop and mobile", async ({
   page,
-}) => {
-  await landing(page, { clinic: { logo }, logoAvailable: true });
-  const image = page.getByRole("img", {
-    name: "Synthetic children's clinic logo",
-    exact: true,
-  });
-  await expect(image).toBeVisible();
-  await expect
-    .poll(() =>
-      image.evaluate((element) => (element as HTMLImageElement).naturalWidth),
-    )
-    .toBeGreaterThan(0);
-  expect(
-    await image.evaluate((element) => getComputedStyle(element).objectFit),
-  ).toBe("contain");
+}, testInfo) => {
+  test.setTimeout(90000);
+  for (const lang of ["ar", "en"] as const) {
+    for (const width of [1366, 390]) {
+      for (const logoShape of ["wide", "tall"] as const) {
+        await page.setViewportSize({ width, height: 900 });
+        await landing(page, {
+          lang,
+          clinic: { logo },
+          logoAvailable: true,
+          logoShape,
+        });
+        const image = page.locator(".landing-clinic-mark img");
+        await expect(image).toBeVisible();
+        await expect
+          .poll(() =>
+            image.evaluate(
+              (element) => (element as HTMLImageElement).naturalWidth,
+            ),
+          )
+          .toBeGreaterThan(0);
+        const bounds = await image.evaluate((element) => {
+          const frame = element.parentElement!;
+          const imageBox = element.getBoundingClientRect();
+          const frameBox = frame.getBoundingClientRect();
+          const frameStyle = getComputedStyle(frame);
+          return {
+            objectFit: getComputedStyle(element).objectFit,
+            overflow: frameStyle.overflow,
+            padding: [
+              frameStyle.paddingTop,
+              frameStyle.paddingRight,
+              frameStyle.paddingBottom,
+              frameStyle.paddingLeft,
+            ],
+            left:
+              imageBox.left -
+              frameBox.left -
+              parseFloat(frameStyle.borderLeftWidth),
+            top:
+              imageBox.top -
+              frameBox.top -
+              parseFloat(frameStyle.borderTopWidth),
+            right:
+              frameBox.right -
+              imageBox.right -
+              parseFloat(frameStyle.borderRightWidth),
+            bottom:
+              frameBox.bottom -
+              imageBox.bottom -
+              parseFloat(frameStyle.borderBottomWidth),
+          };
+        });
+        expect(bounds.objectFit).toBe("cover");
+        expect(bounds.overflow).toBe("hidden");
+        expect(bounds.padding).toEqual(["0px", "0px", "0px", "0px"]);
+        for (const edge of [
+          bounds.left,
+          bounds.top,
+          bounds.right,
+          bounds.bottom,
+        ])
+          expect(Math.abs(edge)).toBeLessThan(0.5);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(width);
+        if (
+          testInfo.project.name === "chromium" &&
+          lang === "ar" &&
+          width === 1366 &&
+          logoShape === "wide"
+        ) {
+          await page.evaluate(() => document.fonts.ready.then(() => undefined));
+          await page
+            .locator(".landing-hero")
+            .screenshot({
+              path: "../.local/inclusive-landing-20261013/hero-ar.png",
+            });
+        }
+      }
+    }
+  }
 });
 
 test("broken clinic logo gives way to the decorative clinic fallback", async ({

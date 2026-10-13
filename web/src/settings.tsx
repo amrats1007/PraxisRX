@@ -973,6 +973,8 @@ function EditRow({
 function Policies({ view }: { view?: "versions" | "new" } = {}) {
   const { t, lang } = useApp();
   const r = useResource<Row[]>(view === "new" ? null : "/staff/policies");
+  const [editing, setEditing] = useState<Row | null>(null);
+  useEffect(() => setEditing(null), [view]);
   return (
     <>
       {view !== "new" && (
@@ -982,6 +984,11 @@ function Policies({ view }: { view?: "versions" | "new" } = {}) {
               rows={r.data || []}
               columns={[
                 { key: "title", title: t("title") },
+                {
+                  key: "kind",
+                  title: t("policy"),
+                  render: (row) => t(row.kind),
+                },
                 { key: "language", title: t("language") },
                 { key: "version", title: t("version") },
                 {
@@ -989,33 +996,74 @@ function Policies({ view }: { view?: "versions" | "new" } = {}) {
                   title: t("status"),
                   render: (r) =>
                     r.published ? (
-                      <Badge>published</Badge>
+                      <Badge>{t("published")}</Badge>
                     ) : (
-                      <Badge>draft</Badge>
+                      <Badge>{t("draft")}</Badge>
                     ),
+                },
+                {
+                  key: "actions",
+                  title: t("actions"),
+                  render: (row) => (
+                    <button type="button" onClick={() => setEditing(row)}>
+                      {lang === "ar" ? "تعديل" : "Edit"}
+                    </button>
+                  ),
                 },
               ]}
             />
           </State>
         </Card>
       )}
-      {view !== "versions" && (
-        <Card title={lang === "ar" ? "إصدار سياسة جديد" : "New policy version"}>
+      {(view !== "versions" || editing) && (
+        <Card
+          title={
+            editing
+              ? lang === "ar"
+                ? "تعديل السياسة"
+                : "Edit policy"
+              : lang === "ar"
+                ? "إصدار سياسة جديد"
+                : "New policy version"
+          }
+        >
+          {editing && (
+            <p className="muted">
+              {lang === "ar"
+                ? "تُحفظ التعديلات كإصدار جديد مع الاحتفاظ بالإصدارات السابقة. انشر الإصدار الجديد ليظهر للمستخدمين."
+                : "Changes are saved as a new version, preserving earlier versions. Publish the new version to display it to users."}
+            </p>
+          )}
           <CommandForm
-            onSubmit={(v) =>
-              api("/staff/policies", "POST", {
-                kind: v.kind,
-                language: v.language,
+            key={editing?.id || "new"}
+            reset={!editing}
+            submitLabel={
+              editing
+                ? lang === "ar"
+                  ? "حفظ إصدار جديد"
+                  : "Save new version"
+                : undefined
+            }
+            onCancel={editing ? () => setEditing(null) : undefined}
+            onSubmit={async (v) => {
+              await api("/staff/policies", "POST", {
+                kind: editing?.kind || v.kind,
+                language: editing?.language || v.language,
                 title: v.title,
                 content: v.content,
                 published: v.published === "true",
-              })
-            }
+              });
+              setEditing((current) =>
+                current?.id === editing?.id ? null : current,
+              );
+            }}
           >
             <Field
               name="kind"
               label={t("policy")}
               required
+              defaultValue={editing?.kind}
+              disabled={!!editing}
               options={["privacy", "terms", "refund"].map((x) => ({
                 value: x,
                 label: t(x),
@@ -1025,16 +1073,24 @@ function Policies({ view }: { view?: "versions" | "new" } = {}) {
               name="language"
               label={t("language")}
               required
+              defaultValue={editing?.language}
+              disabled={!!editing}
               options={[
                 { value: "ar", label: "العربية" },
                 { value: "en", label: "English" },
               ]}
             />
-            <Field name="title" label={t("title")} required />
+            <Field
+              name="title"
+              label={t("title")}
+              defaultValue={editing?.title}
+              required
+            />
             <Field
               name="published"
               label={lang === "ar" ? "النشر" : "Publication"}
               required
+              defaultValue={editing ? String(editing.published) : undefined}
               options={[
                 { value: "false", label: t("draft") },
                 {
@@ -1049,6 +1105,7 @@ function Policies({ view }: { view?: "versions" | "new" } = {}) {
               label={t("content")}
               type="textarea"
               required
+              defaultValue={editing?.content}
             />
           </CommandForm>
         </Card>

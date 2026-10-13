@@ -338,7 +338,7 @@ func TestRevokedRestrictedSessionCannotReplaceReissuedCredential(t *testing.T) {
 
 func TestSetupCreatesFinitePermissionCatalog(t *testing.T) {
 	f := fixture(t)
-	out := f.request(authClient{}, "POST", "/api/v1/setup", "setup", `{"username":"doctor","password":"DoctorPassword123!","doctorName":"Doctor","clinic":{"nameAr":"Clinic","nameEn":"Clinic","specialtyAr":"Pediatrics","specialtyEn":"Pediatrics","address":"Cairo","phone":"01000000000"},"schedule":{"opens":"10:00","closes":"18:00","days":[0],"visitTypes":[{"id":"consult","nameAr":"Consultation","nameEn":"Consultation","durationMinutes":15,"priceMinor":10000,"enabled":true}]}}`)
+	out := f.request(authClient{}, "POST", "/api/v1/setup", "setup", `{"username":"doctor","password":"DoctorPassword123!","doctorName":"Doctor","clinic":{"nameAr":"Clinic","nameEn":"Clinic","specialtyAr":"Pediatrics","specialtyEn":"Pediatrics","address":"Cairo","addressEn":"Cairo","phone":"01000000000"},"schedule":{"opens":"10:00","closes":"18:00","days":[0],"visitTypes":[{"id":"consult","nameAr":"Consultation","nameEn":"Consultation","durationMinutes":15,"priceMinor":10000,"enabled":true}]}}`)
 	wantStatus(t, out, 200)
 	var raw string
 	f.db.QueryRow("SELECT permissions FROM users WHERE username='doctor'").Scan(&raw)

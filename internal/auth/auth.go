@@ -312,7 +312,7 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("forbidden", 403))
 		return
 	}
-	if b.Clinic.Validate() != nil || (!s.opt.Development && b.Clinic.Logo == "") || b.Schedule.Validate() != nil || strings.TrimSpace(b.DoctorName) == "" || !validUsername(b.Username) || (len(b.Vitals) > 0 && !validateSetting("vitals", b.Vitals)) {
+	if b.Clinic.Validate() != nil || strings.TrimSpace(b.Clinic.AddressEn) == "" || (!s.opt.Development && b.Clinic.Logo == "") || b.Schedule.Validate() != nil || strings.TrimSpace(b.DoctorName) == "" || !validUsername(b.Username) || (len(b.Vitals) > 0 && !validateSetting("vitals", b.Vitals)) {
 		core.Fail(w, r, core.E("configuration_required", 400))
 		return
 	}

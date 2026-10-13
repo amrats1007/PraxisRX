@@ -1,11 +1,11 @@
-const CACHE = "praxisrx-shell-v5";
+const CACHE = "praxisrx-shell-v6";
 const SHELL = [
   "/",
   "/index.html",
   "/manifest.webmanifest",
   "/pwa-install.js",
-  "/brand/praxisrx-icon-192.png",
-  "/brand/praxisrx-icon-512.png",
+  "/brand/praxisrx-app-icon-192.png",
+  "/brand/praxisrx-app-icon-512.png",
   "/brand/praxisrx-symbol-light.png",
   "/brand/praxisrx-symbol-dark.png",
   "/THIRD-PARTY-NOTICES.txt",

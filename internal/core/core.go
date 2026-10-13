@@ -192,7 +192,7 @@ func Reply(w http.ResponseWriter, status int, v any) {
 }
 
 var messages = map[string][2]string{
-	"forbidden": {"ليس لديك تصريح لتنفيذ هذا الإجراء", "You do not have permission for this action"}, "unauthorized": {"يرجى تسجيل الدخول", "Please sign in"}, "invalid_input": {"راجع البيانات المطلوبة والمحاولة مرة أخرى", "Check the required information and try again"}, "conflict": {"تم تغيير البيانات؛ حدّث الصفحة وحاول مجدداً", "The data changed; refresh and try again"}, "internal": {"تعذر إتمام الطلب؛ احتفظ برقم المرجع واتصل بالمسؤول", "The request could not be completed; contact the administrator with the reference"},
+	"forbidden": {"ليس لديك تصريح لتنفيذ هذا الإجراء", "You do not have permission for this action"}, "unauthorized": {"يرجى تسجيل الدخول", "Please sign in"}, "invalid_input": {"راجع البيانات المطلوبة والمحاولة مرة أخرى", "Check the required information and try again"}, "conflict": {"تم تغيير البيانات؛ حدّث الصفحة وحاول مجدداً", "The data changed; refresh and try again"}, "internal": {"تعذر إتمام الطلب؛ اتصل بالمسؤول", "The request could not be completed; contact the administrator"},
 	"idempotency_required": {"معرّف الطلب مطلوب", "A command identifier is required"}, "idempotency_conflict": {"معرّف الطلب مستخدم لطلب مختلف", "This command identifier was used for a different request"}, "not_found": {"العنصر غير متاح", "The item is unavailable"},
 }
 

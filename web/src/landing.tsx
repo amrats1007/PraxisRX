@@ -94,13 +94,13 @@ export function Landing({ clinic }: { clinic: Row }) {
           <p className="landing-description">
             <span>
               {arabic
-                ? "كل ما يخص رعاية طفلك، في مكان واحد."
-                : "Your child’s care, in one place. Manage appointments,"}
+                ? "رعاية المرضى وإدارة العيادة، في مكان واحد."
+                : "Patient care and clinic management, in one place."}
             </span>
             <span>
               {arabic
-                ? "تابع المواعيد والسجلات الطبية وتواصل مع فريق العيادة بأمان."
-                : "view medical records and securely contact the clinic team."}
+                ? "بوابة للمرضى وأولياء الأمور وفريق العيادة لمتابعة المواعيد والسجلات الطبية والتواصل بأمان."
+                : "A portal for patients, guardians and clinic staff to manage appointments, medical records and secure communication."}
             </span>
           </p>
           <div className="hero-actions landing-actions">
@@ -116,8 +116,8 @@ export function Landing({ clinic }: { clinic: Row }) {
           <p className="landing-account-note">
             <ShieldCheck size={16} aria-hidden="true" />
             {arabic
-              ? "تابع رعاية طفلك من خلال حسابك."
-              : "Follow your child’s care through your account."}
+              ? "اختر البوابة المناسبة للدخول إلى الخدمات المتاحة لحسابك."
+              : "Choose your portal to access the services available to your account."}
           </p>
         </div>
         <div className="landing-illustration" aria-hidden="true">

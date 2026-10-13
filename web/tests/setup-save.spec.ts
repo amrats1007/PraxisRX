@@ -4,7 +4,7 @@ import { test, expect } from "@playwright/test";
 // service worker can bypass page.route and reach the real fixture server.
 test.use({ serviceWorkers: "block" });
 
-test("clinic settings defer replacement-logo upload until save and retain the English address", async ({
+test("clinic identity defers replacement-logo upload until save and retains the English address", async ({
   page,
 }) => {
   await page.addInitScript(() =>
@@ -46,17 +46,13 @@ test("clinic settings defer replacement-logo upload until save and retain the En
     else if (path.endsWith("/branding/logo"))
       data = { url: "/api/v1/public/branding/replacement" };
     else if (path.endsWith("/staff/settings/clinic"))
-      settings = { clinic: req.postDataJSON().value, _versions: { clinic: 2 } };
+      settings = {
+        clinic: req.postDataJSON().value,
+        _versions: { clinic: settings._versions.clinic + 1 },
+      };
     await route.fulfill({ json: { data } });
   });
-  await page.goto("/staff/settings");
-  await page
-    .locator(".tabs")
-    .getByRole("button", { name: "Pediatric clinic", exact: true })
-    .click();
-  await page
-    .locator('[name="addressEn"]')
-    .fill("New English address\nSecond floor");
+  await page.goto("/staff/admin/clinic?section=identity");
   await page
     .locator('input[type="file"]')
     .setInputFiles("public/brand/praxisrx-symbol-light.png");
@@ -69,6 +65,22 @@ test("clinic settings defer replacement-logo upload until save and retain the En
   await expect
     .poll(() => mutations)
     .toEqual(["/api/v1/staff/branding/logo", "/api/v1/staff/settings/clinic"]);
+  expect(settings.clinic).toMatchObject({
+    addressEn: "Old English address",
+    logo: "/api/v1/public/branding/replacement",
+  });
+  await page.goto("/staff/admin/clinic?section=contact");
+  await page
+    .locator('[name="addressEn"]')
+    .fill("New English address\nSecond floor");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect
+    .poll(() => mutations)
+    .toEqual([
+      "/api/v1/staff/branding/logo",
+      "/api/v1/staff/settings/clinic",
+      "/api/v1/staff/settings/clinic",
+    ]);
   expect(settings.clinic).toMatchObject({
     addressEn: "New English address\nSecond floor",
     logo: "/api/v1/public/branding/replacement",
@@ -150,7 +162,7 @@ test("clinic slogans retain saved values on unrelated edits and can be edited or
     }
     await route.fulfill({ json: { data } });
   });
-  await page.goto("/staff/settings");
+  await page.goto("/staff/admin/clinic?section=identity");
   const arabicSlogan = page.getByLabel("Clinic slogan in Arabic", {
     exact: true,
   });
@@ -246,7 +258,6 @@ test("setup previews the selected logo and uploads it only when saving the compl
     specialtyAr: "طب الأطفال",
     specialtyEn: "Pediatrics",
     address: "القاهرة",
-    addressEn: "Cairo",
     doctorName: "طبيب الاختبار",
     physicianNameEn: "Test doctor",
     username: "testdoctor",
@@ -271,6 +282,14 @@ test("setup previews the selected logo and uploads it only when saving the compl
   await page
     .getByLabel("الحد اليومي لحجوزات البوابة لنوع الزيارة كشف", { exact: true })
     .fill("8");
+  await page.locator('button[type="submit"]').click();
+  expect(calls).toEqual([]);
+  expect(
+    await page
+      .locator('[name="addressEn"]')
+      .evaluate((input: HTMLTextAreaElement) => input.validity.valueMissing),
+  ).toBe(true);
+  await page.locator('[name="addressEn"]').fill("Cairo");
   await page.locator('button[type="submit"]').click();
   await expect(page.getByRole("alert")).toContainText(
     "Synthetic save rejected",

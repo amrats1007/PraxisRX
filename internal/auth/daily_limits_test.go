@@ -8,7 +8,7 @@ import (
 func TestSetupAndSettingsRetainDailyVisitLimits(t *testing.T) {
 	f := fixture(t)
 	schedule := `{"opens":"09:00","closes":"20:00","days":[2],"visitTypes":[{"id":"consult","nameAr":"كشف","nameEn":"Consult","durationMinutes":20,"priceMinor":100,"enabled":true}],"dailyLimits":[{"day":2,"normal":10,"urgent":2,"visitTypes":[{"visitType":"consult","normal":0,"urgent":null}]}]}`
-	body := `{"username":"doctor","password":"DoctorPassword123!","doctorName":"Doctor","clinic":{"nameAr":"عيادة","nameEn":"Clinic","specialtyAr":"أطفال","specialtyEn":"Pediatrics","address":"Cairo","phone":"01000000000"},"schedule":` + schedule + `}`
+	body := `{"username":"doctor","password":"DoctorPassword123!","doctorName":"Doctor","clinic":{"nameAr":"عيادة","nameEn":"Clinic","specialtyAr":"أطفال","specialtyEn":"Pediatrics","address":"Cairo","addressEn":"Cairo","phone":"01000000000"},"schedule":` + schedule + `}`
 	out := f.request(authClient{}, "POST", "/api/v1/setup", "setup-limits", body)
 	wantStatus(t, out, 200)
 	admin := responseClient(t, out)

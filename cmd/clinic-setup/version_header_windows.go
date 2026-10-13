@@ -21,21 +21,15 @@ func (t *wizardTheme) textWidth(dc uintptr, text string, font uintptr, rtl bool)
 	return rect.Right - rect.Left
 }
 
-func (w *wizard) drawVersionedBrand(dc uintptr, bounds themeRect, flags uint32) themeRect {
+func (w *wizard) drawBrand(dc uintptr, bounds themeRect, flags uint32) themeRect {
 	t := w.theme
 	base, accent := uiText(w.lang, "brandBase"), uiText(w.lang, "brandAccent")
 	baseWidth := t.textWidth(dc, base, t.BrandTextFont(), false)
 	accentWidth := t.textWidth(dc, accent, t.BrandTextFont(), false)
 	width := baseWidth + accentWidth + t.px(2)
-	version, versionWidth := "", int32(0)
 	groupWidth := t.px(setupBrandBox+setupBrandGap) + width
-	if w.releaseVersion != "" {
-		version = "v" + w.releaseVersion
-		versionWidth = t.textWidth(dc, version, t.LatinFont, false) + t.px(2)
-		groupWidth += t.px(12) + versionWidth
-	}
 	// Position the whole group for the UI language while keeping its contents
-	// in the same left-to-right order: symbol, Latin name, metadata version.
+	// in the same left-to-right order: symbol, Latin name.
 	group := bounds
 	if w.lang == "ar" {
 		group.Left = group.Right - groupWidth
@@ -48,12 +42,6 @@ func (w *wizard) drawVersionedBrand(dc uintptr, bounds themeRect, flags uint32) 
 	nameRect := group
 	nameRect.Left = symbolRect.Right + t.px(setupBrandGap)
 	nameRect.Right = nameRect.Left + width
-	if version != "" {
-		versionRect := group
-		versionRect.Left = nameRect.Right + t.px(12)
-		versionRect.Right = versionRect.Left + versionWidth
-		t.DrawText(dc, version, versionRect, t.LatinFont, t.Colors.Muted, themeDrawTextSingle|themeDrawTextVCenter)
-	}
 	// Match the application's two text spans: Navy base + Teal RX suffix.
 	// The Latin wordmark stays adjacent and left-to-right in either UI language.
 	baseRect, accentRect := nameRect, nameRect
@@ -63,4 +51,29 @@ func (w *wizard) drawVersionedBrand(dc uintptr, bounds themeRect, flags uint32) 
 	t.DrawText(dc, base, baseRect, t.BrandTextFont(), t.Colors.Navy, flags)
 	t.DrawText(dc, accent, accentRect, t.BrandTextFont(), t.Colors.Teal, flags)
 	return nameRect
+}
+
+func (w *wizard) drawVersionedTitle(dc uintptr, title string, bounds themeRect, flags uint32) {
+	t := w.theme
+	titleWidth := t.textWidth(dc, title, t.TitleTextFont(), w.lang == "ar") + t.px(2)
+	titleRect := bounds
+	if w.lang == "ar" {
+		titleRect.Left = titleRect.Right - titleWidth
+	} else {
+		titleRect.Right = titleRect.Left + titleWidth
+	}
+	t.DrawText(dc, title, titleRect, t.TitleTextFont(), t.Colors.Navy, flags)
+	if w.releaseVersion == "" {
+		return
+	}
+	versionWidth := t.textWidth(dc, w.releaseVersion, t.LatinFont, false) + t.px(2)
+	versionRect := bounds
+	if w.lang == "ar" {
+		versionRect.Right = titleRect.Left - t.px(12)
+		versionRect.Left = versionRect.Right - versionWidth
+	} else {
+		versionRect.Left = titleRect.Right + t.px(12)
+		versionRect.Right = versionRect.Left + versionWidth
+	}
+	t.DrawText(dc, w.releaseVersion, versionRect, t.LatinFont, t.Colors.Muted, themeDrawTextSingle|themeDrawTextVCenter)
 }

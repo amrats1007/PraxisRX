@@ -11,13 +11,13 @@
   "theme_color": "#087f80",
   "icons": [
     {
-      "src": "/brand/praxisrx-icon-192.png",
+      "src": "/brand/praxisrx-app-icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/brand/praxisrx-icon-512.png",
+      "src": "/brand/praxisrx-app-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"

@@ -26,6 +26,13 @@ html {
   border-bottom: 2px solid var(--teal);
 }
 
+.system-header.public-header {
+  padding-inline: max(
+    var(--public-gutter),
+    calc((100% - var(--public-content-width)) / 2)
+  );
+}
+
 .system-header .system-header-identity {
   display: flex;
   flex: 1 1 310px;
@@ -217,8 +224,11 @@ html {
 @media (max-width: 850px) {
   .system-header.topbar,
   .system-header.public-header {
-    padding: 12px 16px;
     gap: 10px 12px;
+  }
+
+  .system-header.topbar {
+    padding-inline: 16px;
   }
 
   .system-header .system-header-actions {

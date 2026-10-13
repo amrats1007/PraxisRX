@@ -989,12 +989,8 @@ func (w *wizard) paint(dc uintptr) {
 	label := func(key string, x, y, width, height int, font uintptr, color uint32) {
 		if w.updateSummary != nil {
 			switch key {
-			case "setupTitle":
-				key = "updateTitle"
 			case "setupIntro":
 				key = "updateWizardIntro"
-			case "phrasePending":
-				key = "updateRecoveryHint"
 			case "tokenPending":
 				key = "updateTokenHint"
 			}
@@ -1005,12 +1001,10 @@ func (w *wizard) paint(dc uintptr) {
 	t.PaintBackground(dc, int(t.px(wizardWidth)), int(t.px(w.contentHeight())))
 	header := rect(0, 0, wizardWidth, 88)
 	themeFillRect.Call(dc, uintptr(unsafe.Pointer(&header)), t.surfaceBrush)
-	nameBounds := w.drawVersionedBrand(dc, rect(150, 8, 726, 44), flags)
+	nameBounds := w.drawBrand(dc, rect(150, 8, 726, 44), flags)
 	sloganBounds := rect(150, 52, 726, 30)
 	if w.lang == "ar" {
 		sloganBounds.Right = nameBounds.Right
-	} else {
-		sloganBounds.Left = nameBounds.Left
 	}
 	t.DrawText(dc, uiText(w.lang, "slogan"), sloganBounds, t.TextFont(), c.Muted, flags)
 	badge := uiText(w.lang, "autoBadge")
@@ -1021,7 +1015,11 @@ func (w *wizard) paint(dc uintptr) {
 	}
 	t.rounded(dc, rect(24, 104, 177, 36), 8, c.Soft, c.Soft, 1)
 	t.DrawText(dc, badge, rect(32, 106, 161, 32), t.TextFont(), c.Teal, flags&^themeDrawTextRight|themeDrawTextCenter)
-	label("setupTitle", 24, 104, 852, 34, t.TitleTextFont(), c.Navy)
+	titleKey := "setupTitle"
+	if w.updateSummary != nil {
+		titleKey = "updateTitle"
+	}
+	w.drawVersionedTitle(dc, uiText(w.lang, titleKey), rect(24, 104, 852, 34), flags)
 	label("setupIntro", 24, 140, 852, 27, t.TextFont(), c.Muted)
 	for _, card := range []themeRect{rect(24, 184, 852, 90), rect(464, 292, 412, 250), rect(24, 292, 420, 250)} {
 		t.DrawCard(dc, card)

@@ -123,7 +123,7 @@ func TestSetupBrandHeaderDrawsSelectedSymbol(t *testing.T) {
 					// cache; compare identical post-paint states over repeated draws.
 					for warm := 0; warm < 2; warm++ {
 						themeFillRect.Call(dc, uintptr(unsafe.Pointer(&bounds)), theme.surfaceBrush)
-						w.drawVersionedBrand(dc, bounds, flags)
+						w.drawBrand(dc, bounds, flags)
 						gdi32.NewProc("GdiFlush").Call()
 					}
 					themeGetPixel.Call(dc, 0, 0)
@@ -132,7 +132,7 @@ func TestSetupBrandHeaderDrawsSelectedSymbol(t *testing.T) {
 					before, _, _ := getResources.Call(^uintptr(0), 0)
 					for repeat := 0; repeat < 3; repeat++ {
 						themeFillRect.Call(dc, uintptr(unsafe.Pointer(&bounds)), theme.surfaceBrush)
-						w.drawVersionedBrand(dc, bounds, flags)
+						w.drawBrand(dc, bounds, flags)
 						gdi32.NewProc("GdiFlush").Call()
 						after, _, _ := getResources.Call(^uintptr(0), 0)
 						if before == 0 || before != after {
@@ -243,34 +243,31 @@ func assertSetupBrandSpacing(t *testing.T, dc uintptr, w *wizard, bounds themeRe
 	t.Helper()
 	theme := w.theme
 	// Measure the literal Latin brand independently of the production layout.
-	// Language changes the group anchor, never the physical logo/name/version order.
+	// Language changes the group anchor, never the physical logo/name order.
 	base := setupBrandTestTextWidth(t, dc, "Praxis", theme.BrandFont)
 	accent := setupBrandTestTextWidth(t, dc, "RX", theme.BrandFont)
 	width := base + accent + theme.px(2)
-	versionWidth := setupBrandTestTextWidth(t, dc, "v2.3.4+build.9", theme.LatinFont) + theme.px(2)
-	groupWidth := theme.px(44) + theme.px(4) + width + theme.px(12) + versionWidth
+	groupWidth := theme.px(44) + theme.px(4) + width
 	left := bounds.Left
 	if w.lang == "ar" {
 		left = bounds.Right - groupWidth
 	}
 	symbol := themeRect{left, bounds.Top, left + theme.px(44), bounds.Bottom}
 	name := themeRect{symbol.Right + theme.px(4), bounds.Top, symbol.Right + theme.px(4) + width, bounds.Bottom}
-	version := themeRect{name.Right + theme.px(12), bounds.Top, name.Right + theme.px(12) + versionWidth, bounds.Bottom}
-	if symbol.Left < bounds.Left || version.Right > bounds.Right {
-		t.Fatal("symbol, name and version no longer fit inside the header")
+	if symbol.Left < bounds.Left || name.Right > bounds.Right {
+		t.Fatal("symbol and name no longer fit inside the header")
 	}
 	for _, gap := range []themeRect{
 		{bounds.Left, bounds.Top, symbol.Left, bounds.Bottom},
 		{symbol.Right, bounds.Top, name.Left, bounds.Bottom},
-		{name.Right, bounds.Top, version.Left, bounds.Bottom},
-		{version.Right, bounds.Top, bounds.Right, bounds.Bottom},
+		{name.Right, bounds.Top, bounds.Right, bounds.Bottom},
 	} {
 		if setupBrandInk(dc, gap, theme.Colors.Surface) != 0 {
-			t.Fatalf("logo/name/version group paints outside its expected bounds or spacing: %+v", gap)
+			t.Fatalf("logo/name group paints outside its expected bounds or spacing: %+v", gap)
 		}
 	}
-	if setupBrandInk(dc, name, theme.Colors.Surface) < 10 || setupBrandInk(dc, version, theme.Colors.Surface) < 10 {
-		t.Fatal("header must paint the system name after the logo and the metadata version after the name")
+	if setupBrandInk(dc, name, theme.Colors.Surface) < 10 {
+		t.Fatal("header must paint the system name after the logo")
 	}
 	// Inspect the native paint: the navy Praxis span must precede the teal RX
 	// suffix even while the entire header is positioned for an Arabic layout.

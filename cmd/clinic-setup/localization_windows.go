@@ -24,7 +24,7 @@ var installerTexts = map[string]installerText{
 	"updateAction":                    {"تحديث", "Update"},
 	"updateResumeAction":              {"استكمال التحديث", "Resume update"},
 	"updateBlockedAction":             {"التحديث غير متاح", "Update unavailable"},
-	"updateTitle":                     {"تحديث PraxisRX", "Update PraxisRX"},
+	"updateTitle":                     {"تحديث النظام", "Update PraxisRX"},
 	"updateConfirmHeading":            {"تأكيد تحديث العيادة", "Confirm clinic update"},
 	"updateConfirmDetails":            {"راجع الإصدارين ونقطة الاسترجاع قبل البدء.", "Review versions and checkpoint"},
 	"updateCancel":                    {"إلغاء", "Cancel"},

@@ -305,10 +305,11 @@ export function ClinicContactFields({
           name="addressEn"
           label={
             lang === "ar"
-              ? "عنوان العيادة بالإنجليزية (اختياري)"
-              : "Clinic address in English (optional)"
+              ? "عنوان العيادة بالإنجليزية"
+              : "Clinic address in English"
           }
           type="textarea"
+          required
           defaultValue={current.addressEn}
           help={
             lang === "ar"
@@ -369,7 +370,9 @@ export function ClinicContactFields({
               />
             </label>
             <label className="field">
-              <span>{lang === "ar" ? "نوع الرقم" : "Phone type"}</span>
+              <span>
+                {lang === "ar" ? "نوع وسيلة الإتصال" : "Contact method type"}
+              </span>
               <select
                 value={phone.kind}
                 onChange={(event) =>
@@ -384,15 +387,7 @@ export function ClinicContactFields({
               </select>
             </label>
             <label className="field clinic-phone-custom">
-              <span>
-                {phone.kind === "other"
-                  ? lang === "ar"
-                    ? "وصف نوع الرقم (اختياري)"
-                    : "Custom phone type (optional)"
-                  : lang === "ar"
-                    ? "وصف الرقم (اختياري)"
-                    : "Phone description (optional)"}
-              </span>
+              <span>{lang === "ar" ? "الوصف" : "Description"}</span>
               <input
                 value={phone.label || ""}
                 onChange={(event) => update(i, { label: event.target.value })}
@@ -424,7 +419,7 @@ export function ClinicContactFields({
           }
         >
           <Plus size={16} aria-hidden="true" />
-          {lang === "ar" ? "إضافة رقم اتصال" : "Add contact number"}
+          {lang === "ar" ? "إضافة وسيلة إتصال" : "Add contact method"}
         </button>
       </div>
     </>

@@ -2,6 +2,8 @@
 
 All paths below begin `/api/v1`. Commands use `Idempotency-Key`; updates use JSON `version`. Responses are `{data: entity}` or `{data: []}`. Errors use the shared core error envelope. Money is integer EGP minor units. Timestamps are RFC3339.
 
+Error responses retain structured `code`, localized `message`, and diagnostic `requestId`. The frontend displays the message alone for every error code and request helper; it does not append the diagnostic identifier to notifications, forms, or loading errors. Request headers and audit/log correlation remain available for diagnostics.
+
 Interactive records/test-orders/tasks, charges/payments/transfer-reports/refunds, stock movements, chat threads/messages/recipients and payment allocation history accept `limit` (default200,1..500) and `offset` (default0,0..10,000,000). Invalid bounds return400. Results use stable `createdAt DESC,id DESC`, retaining the existing data array (allocation history remains its nested allocations array). Responses include `X-Has-More: true|false`, `X-Page-Limit` and `X-Page-Offset`; advance offset by the requested limit until false. Aggregated reports and finance summaries use complete ledger data, independent of pages. Offset pages represent current database state; new concurrent rows may move offsets, so reload from offset0 after an event refresh.
 
 ## Clinical
@@ -72,7 +74,7 @@ Interactive records/test-orders/tasks, charges/payments/transfer-reports/refunds
 - `GET /staff/reports?from=YYYY-MM-DD&to=YYYY-MM-DD` → the report object below. Cairo inclusive civil-day range, coherent SQLite read snapshot, actual persisted rows only.
 - `GET /staff/clinic-settings` → configured values for clinic/schedule/vitals/paymentChannels/refundPolicy/taskRules/stock.
 
-Clinic identity in setup and `PUT /staff/settings/clinic` includes `address` for the Arabic address and optional `addressEn` for the English address (up to 1000 UTF-8 bytes each). Existing clinics may omit `addressEn`. Both persist through setup/settings and are returned in public clinic identity; print templates may use either address field.
+Clinic identity includes `address` for the Arabic address and `addressEn` for the English address (up to 1000 UTF-8 bytes each). Initial `POST /setup` requires both addresses; a missing, empty or whitespace-only English address returns `400 configuration_required` before creating the account or clinic settings. `PUT /staff/settings/clinic` remains compatible with existing clinics that omit `addressEn`, including unrelated name or slogan edits. Existing addresses are neither rewritten nor filled automatically. Both addresses persist through setup/settings and are returned in public clinic identity; print templates may use either address field.
 
 Clinic identity also accepts optional `sloganAr` and `sloganEn`, each limited to 200 Unicode code points. Initial setup and clinic settings persist both values and return them in public clinic data. Empty or omitted values are valid for existing clinics. The public homepage shows the selected-language slogan below its welcome message, followed by the logo, clinic name and specialty. Physician account and identity fields remain independent of the homepage slogan.
 

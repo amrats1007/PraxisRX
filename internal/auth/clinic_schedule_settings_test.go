@@ -11,7 +11,7 @@ import (
 
 func TestClinicSetupPersistsMultilineContactsAndWeekdayHours(t *testing.T) {
 	f := fixture(t)
-	clinicJSON := `{"nameAr":"عيادة الأطفال","nameEn":"Children's Clinic","specialtyAr":"طب الأطفال\nحديثو الولادة","specialtyEn":"Pediatrics\nNeonatology","address":"الدور الثاني\nشارع العيادة","phone":"01000000000","mapsUrl":"https://maps.app.goo.gl/AbCd123","phones":[{"number":"01000000000","kind":"mobile"},{"number":"02 12345678","kind":"landline","label":"الاستقبال"}]}`
+	clinicJSON := `{"nameAr":"عيادة الأطفال","nameEn":"Children's Clinic","specialtyAr":"طب الأطفال\nحديثو الولادة","specialtyEn":"Pediatrics\nNeonatology","address":"الدور الثاني\nشارع العيادة","addressEn":"Second floor\nClinic Street","phone":"01000000000","mapsUrl":"https://maps.app.goo.gl/AbCd123","phones":[{"number":"01000000000","kind":"mobile"},{"number":"02 12345678","kind":"landline","label":"الاستقبال"}]}`
 	scheduleJSON := `{"weeklyHours":[{"day":0,"opens":"09:00","closes":"12:00"},{"day":1,"opens":"14:00","closes":"18:00"}],"visitTypes":[{"id":"consult","nameAr":"كشف","nameEn":"Consult","durationMinutes":20,"priceMinor":10000,"enabled":true}]}`
 	setupBody := `{"username":"doctor","password":"DoctorPassword123!","doctorName":"Doctor","clinic":` + clinicJSON + `,"schedule":` + scheduleJSON + `}`
 	out := f.request(authClient{}, "POST", "/api/v1/setup", "setup-contacts", setupBody)
@@ -119,7 +119,7 @@ func TestClinicSetupMirrorsFirstTypedPhoneToLegacyPhone(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := fixture(t)
-			clinicJSON := `{"nameAr":"عيادة","nameEn":"Clinic","specialtyAr":"أطفال","specialtyEn":"Pediatrics","address":"Cairo"` + tc.phoneField + tc.phonesField + `}`
+			clinicJSON := `{"nameAr":"عيادة","nameEn":"Clinic","specialtyAr":"أطفال","specialtyEn":"Pediatrics","address":"Cairo","addressEn":"Cairo"` + tc.phoneField + tc.phonesField + `}`
 			scheduleJSON := `{"opens":"09:00","closes":"18:00","days":[0],"visitTypes":[{"id":"consult","nameAr":"كشف","nameEn":"Consult","durationMinutes":20,"priceMinor":10000,"enabled":true}]}`
 			body := `{"username":"doctor","password":"DoctorPassword123!","doctorName":"Doctor","clinic":` + clinicJSON + `,"schedule":` + scheduleJSON + `}`
 			out := f.request(authClient{}, "POST", "/api/v1/setup", "normalize-setup-phone", body)

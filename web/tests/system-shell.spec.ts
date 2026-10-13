@@ -152,8 +152,14 @@ for (const lang of ["ar", "en"] as const) {
       expect(footerRelease.y).toBeGreaterThanOrEqual(
         footerName.y + footerName.height,
       );
-      await expect(footer.locator(".footer-release")).toHaveText("v1.0.0");
+      await expect(footer.locator(".footer-release")).toHaveText(
+        lang === "ar" ? "إصدار 1.0.0" : "Version 1.0.0",
+      );
       await expect(footer.locator(".footer-release")).toHaveAttribute(
+        "dir",
+        lang === "ar" ? "rtl" : "ltr",
+      );
+      await expect(footer.locator(".footer-release bdi")).toHaveAttribute(
         "dir",
         "ltr",
       );

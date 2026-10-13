@@ -10,7 +10,7 @@ func init() {
 		{[]string{"invalid_page"}, "اختر عدد نتائج من ١ إلى ٥٠٠ وموضع صفحة صالحاً ثم أعد المحاولة", "Use a page size from 1 to 500 and a valid nonnegative offset"},
 		{[]string{"storage_capacity"}, "لا توجد مساحة تخزين كافية؛ لم يُحفظ التغيير. اطلب من مسؤول الجهاز توفير المساحة دون حذف السجلات الطبية", "Storage is full; the change was not saved. Ask the host administrator to free space while preserving clinic records"},
 		{[]string{"storage_busy"}, "التخزين مشغول مؤقتاً؛ انتظر لحظات وأعد الطلب بنفس معرّف العملية", "Storage is temporarily busy; retry shortly with the same command key"},
-		{[]string{"storage_unavailable"}, "تعذر استخدام تخزين العيادة؛ احتفظ برقم المرجع واطلب من مسؤول الجهاز مراجعة التخزين والاسترداد", "Retain the request reference and ask the host administrator to check clinic storage and recovery"},
+		{[]string{"storage_unavailable"}, "تعذر استخدام تخزين العيادة؛ اطلب من مسؤول الجهاز مراجعة التخزين والاسترداد", "Ask the host administrator to check clinic storage and recovery"},
 		{[]string{"pdf_validation_busy"}, "يجري التحقق من ملف آخر؛ انتظر لحظات ثم أعد المحاولة", "Another PDF is being validated; wait briefly and retry"},
 		{[]string{"invalid_pdf", "invalid_or_unsupported_pdf", "pdf_resource_limit", "pdf_stream_limit", "pdf_image_limit", "pdf_active_content"}, "اختر ملف PDF صالحاً وغير مشفّر وخالياً من المحتوى التفاعلي والمرفقات المضمّنة؛ استخدم نسخة ثابتة أقل تعقيداً", "Use a valid, unencrypted PDF without active content or embedded attachments; export a simpler static copy"},
 		{[]string{"offline_recovery_unauthorized", "administrator_required"}, "يتطلب الاسترداد المحلي مسؤول جهاز مخوّلاً وحزمة استرداد هذه العيادة وحساباً بصلاحيات الإدارة", "Offline recovery requires an elevated host administrator, this clinic's recovery package and an existing administrator account"},
@@ -72,7 +72,7 @@ func init() {
 		{[]string{"validated_growth_pack_required", "invalid_growth_pack", "growth_golden_validation_failed"}, "استورد بيانات النمو الرسمية ووثّق مصدرها وتحقق من القياسات المرجعية قبل التفعيل", "Import official growth data with provenance and validate reference fixtures before activation"},
 		{[]string{"date_range_required", "bounded_date_range_required", "invalid_dates", "report_too_large_narrow_dates", "growth_history_too_large"}, "حدد نطاق تواريخ أصغر وصحيحاً للتقرير", "Choose a valid, narrower date range"},
 		{[]string{"invalid_member", "staff_recipient_required"}, "اختر موظفاً مصرحاً له بالمراسلة وعلاقة طفل موثّقة عند الحاجة", "Select an authorized staff recipient and an active child relationship where required"},
-		{[]string{"artifact_integrity_failure", "vault_unavailable"}, "تعذر التحقق من المستند المحفوظ؛ احتفظ برقم المرجع وتواصل مع المسؤول", "Contact the administrator with the reference to verify the retained document"},
+		{[]string{"artifact_integrity_failure", "vault_unavailable"}, "تعذر التحقق من المستند المحفوظ؛ تواصل مع المسؤول", "Contact the administrator to verify the retained document"},
 	}
 	for _, g := range groups {
 		for _, code := range g.codes {

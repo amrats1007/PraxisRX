@@ -21,11 +21,8 @@ export class ApiError extends Error {
     message: string,
     public requestId?: string,
   ) {
-    super(
-      requestId && code !== "password_strength"
-        ? message + " · " + requestId
-        : message,
-    );
+    // Keep diagnostics structured; user-facing messages contain only their text.
+    super(message);
   }
 }
 export async function api<T = any>(

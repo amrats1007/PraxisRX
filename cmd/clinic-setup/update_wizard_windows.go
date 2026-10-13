@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"github.com/misktech/praxisrx/internal/setup"
+	"golang.org/x/sys/windows"
 	"time"
 )
 
@@ -28,6 +29,11 @@ func (w *wizard) refreshUpdateActions() {
 	enabled := !w.busy && (w.complete || canApplyUpdateSummary(*w.updateSummary) || w.updateSummary.Action == setup.UpdateOpen && w.updateCanOpen)
 	enable(w.controls[controlInstall], enabled)
 	enable(w.controls[controlOpen], w.canOpenClinic())
+	showOpen := uintptr(windows.SW_SHOWNA)
+	if key == "openClinic" {
+		showOpen = windows.SW_HIDE
+	}
+	procShowWindow.Call(w.controls[controlOpen], showOpen)
 }
 func (w *wizard) startUpdate() {
 	if w.updateSummary == nil || w.busy || w.preview {

@@ -24,6 +24,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -33,18 +34,20 @@ import (
 const Version = platform.ProductVersion
 
 type App struct {
-	Config     platform.Runtime
-	Engine     *core.Engine
-	Auth       *auth.Service
-	Vault      *platform.Vault
-	Backup     *platform.Backup
-	mux        *http.ServeMux
-	assets     fs.FS
-	active     atomic.Int64
-	lifetime   context.Context
-	cancel     context.CancelFunc
-	instance   io.Closer
-	updateRead func() (*platform.UpdateBarrier, error)
+	Config              platform.Runtime
+	Engine              *core.Engine
+	Auth                *auth.Service
+	Vault               *platform.Vault
+	Backup              *platform.Backup
+	mux                 *http.ServeMux
+	assets              fs.FS
+	active              atomic.Int64
+	lifetime            context.Context
+	cancel              context.CancelFunc
+	instance            io.Closer
+	updateRead          func() (*platform.UpdateBarrier, error)
+	policyDefaultsMu    sync.Mutex
+	policyDefaultsReady bool
 }
 
 func New(ctx context.Context, c platform.Runtime, assets fs.FS) (*App, error) {
@@ -125,6 +128,11 @@ func NewWithConfigDir(ctx context.Context, c platform.Runtime, assets fs.FS, con
 	lifetime, cancel := context.WithCancel(ctx)
 	a := &App{Config: c, Engine: e, Vault: v, Backup: backup, mux: http.NewServeMux(), assets: assets, lifetime: lifetime, cancel: cancel, instance: instance}
 	a.updateRead = platform.NewUpdateBarrierReader(configDir)
+	if err = a.ensureDefaultPolicies(ctx); err != nil && !errors.Is(err, platform.ErrUpdateMaintenance) {
+		cancel()
+		db.Close()
+		return nil, err
+	}
 	a.Auth = auth.New(e, auth.Options{Development: c.Development, BootstrapToken: token, Origins: []string{c.LANOrigin, c.StaffOrigin, c.GuardianOrigin}, BackupDirectory: c.BackupDir, SecretFingerprint: v.Fingerprint})
 	a.Auth.Register(a.mux)
 	operations.New(e).Register(a.mux, a.Auth.Middleware)
@@ -143,6 +151,26 @@ func NewWithConfigDir(ctx context.Context, c platform.Runtime, assets fs.FS, con
 	release = false
 	return a, nil
 }
+
+func (a *App) ensureDefaultPolicies(ctx context.Context) error {
+	a.policyDefaultsMu.Lock()
+	defer a.policyDefaultsMu.Unlock()
+	if a.policyDefaultsReady {
+		return nil
+	}
+	barrier, err := a.updateState()
+	if err != nil || barrier != nil {
+		return platform.ErrUpdateMaintenance
+	}
+	if err := auth.EnsureDefaultPolicies(ctx, a.Engine.DB, a.Engine.Now); err != nil {
+		return err
+	}
+	// Failed or deferred attempts remain eligible for the next normal request.
+	// Successful initialization is remembered only after the transaction commits.
+	a.policyDefaultsReady = true
+	return nil
+}
+
 func (a *App) Close() error {
 	a.cancel()
 	err := a.Engine.DB.Close()
@@ -172,6 +200,15 @@ func (a *App) Handler(mode string) http.Handler {
 			}
 		}()
 		if a.updateRequest(w, r) {
+			return
+		}
+		if err := a.ensureDefaultPolicies(r.Context()); err != nil {
+			if errors.Is(err, platform.ErrUpdateMaintenance) {
+				w.Header().Set("Cache-Control", "no-store")
+				core.Fail(w, r, core.E("update_maintenance", 503))
+			} else {
+				core.Fail(w, r, err)
+			}
 			return
 		}
 		if mode != "lan" && mode != "development" {

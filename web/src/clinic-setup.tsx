@@ -225,8 +225,8 @@ export function Setup({
             title={sections[0][1]}
             help={
               ar
-                ? "الاسم والشعار اللذان يظهران للمراجعين وفي مطبوعات العيادة."
-                : "The name and logo shown to families and on clinic documents."
+                ? "الاسم والشعار اللذان يظهران للمستخدمين وأولياء الأمور وفي مطبوعات العيادة."
+                : "The name and logo shown to users and guardians and on clinic documents."
             }
             icon={<Building2 size={22} />}
           >
@@ -252,8 +252,8 @@ export function Setup({
             title={sections[1][1]}
             help={
               ar
-                ? "ساعد المراجعين على الوصول إلى العيادة والتواصل معها."
-                : "Help families find and contact your clinic."
+                ? "ساعد المرضى وأولياء الأمور على الوصول إلى العيادة والتواصل معها."
+                : "Help patients and guardians find and contact your clinic."
             }
             icon={<MapPin size={22} />}
           >

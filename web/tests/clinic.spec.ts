@@ -43,6 +43,7 @@ test.beforeAll(async ({ request }) => {
         specialtyAr: "طب الأطفال للاختبار",
         specialtyEn: "Pediatrics test",
         address: "Synthetic isolated development address",
+        addressEn: "Synthetic isolated development address in English",
         phone: "01000000000",
       },
       schedule: {
@@ -1309,6 +1310,7 @@ test("clinic settings preserve multiline details, typed phones and different wee
   const specialtyEn =
     "Consultant pediatrician\nMSc Pediatrics\nSynthetic university";
   const address = "12 شارع الاختبار\nالطابق الثاني، عيادة 3\nالقاهرة";
+  const addressEn = "12 Synthetic Street\nSecond floor, Clinic 3\nCairo";
   const mapsUrl = "https://maps.google.com/?q=synthetic-clinic-test";
   const phones = [
     { number: "+201000001234", kind: "mobile" },
@@ -1386,7 +1388,7 @@ test("clinic settings preserve multiline details, typed phones and different wee
       clinic.getByRole("textbox", { name: "رقم الهاتف", exact: true }),
     ).toHaveValue("0212345678");
     await expect(
-      clinic.getByRole("combobox", { name: "نوع الرقم", exact: true }),
+      clinic.getByRole("combobox", { name: "نوع وسيلة الإتصال", exact: true }),
     ).toHaveValue("mobile");
     await expect(
       clinic.getByLabel("عنوان العيادة بالعربية", { exact: true }),
@@ -1419,12 +1421,15 @@ test("clinic settings preserve multiline details, typed phones and different wee
       .getByLabel("عنوان العيادة بالعربية", { exact: true })
       .fill(address);
     await clinic
+      .getByLabel("عنوان العيادة بالإنجليزية", { exact: true })
+      .fill(addressEn);
+    await clinic
       .getByLabel("رابط موقع العيادة على الخرائط (اختياري)", { exact: true })
       .fill(mapsUrl);
     for (const [index, phone] of phones.entries()) {
       if (index)
         await clinic
-          .getByRole("button", { name: "إضافة رقم اتصال", exact: true })
+          .getByRole("button", { name: "إضافة وسيلة إتصال", exact: true })
           .click();
       const contact = clinic.locator(".clinic-phone-row").nth(index);
       await contact
@@ -1435,13 +1440,13 @@ test("clinic settings preserve multiline details, typed phones and different wee
         .fill(phone.number);
       await contact
         .getByRole("combobox", {
-          name: "نوع الرقم",
+          name: "نوع وسيلة الإتصال",
           exact: true,
         })
         .selectOption(phone.kind);
       if (phone.label)
         await contact
-          .getByLabel("وصف نوع الرقم (اختياري)", {
+          .getByLabel("الوصف", {
             exact: true,
           })
           .fill(phone.label);
@@ -1452,6 +1457,7 @@ test("clinic settings preserve multiline details, typed phones and different wee
       specialtyAr,
       specialtyEn,
       address,
+      addressEn,
       mapsUrl,
       phones,
       phone: phones[0].number,
@@ -1469,6 +1475,9 @@ test("clinic settings preserve multiline details, typed phones and different wee
       clinic.getByLabel("عنوان العيادة بالعربية", { exact: true }),
     ).toHaveValue(address);
     await expect(
+      clinic.getByLabel("عنوان العيادة بالإنجليزية", { exact: true }),
+    ).toHaveValue(addressEn);
+    await expect(
       clinic.getByLabel("رابط موقع العيادة على الخرائط (اختياري)", {
         exact: true,
       }),
@@ -1483,13 +1492,13 @@ test("clinic settings preserve multiline details, typed phones and different wee
       ).toHaveValue(phone.number);
       await expect(
         contact.getByRole("combobox", {
-          name: "نوع الرقم",
+          name: "نوع وسيلة الإتصال",
           exact: true,
         }),
       ).toHaveValue(phone.kind);
       if (phone.label)
         await expect(
-          contact.getByLabel("وصف نوع الرقم (اختياري)", {
+          contact.getByLabel("الوصف", {
             exact: true,
           }),
         ).toHaveValue(phone.label);

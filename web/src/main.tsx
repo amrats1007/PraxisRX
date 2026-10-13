@@ -926,8 +926,9 @@ function Attribution({
               : "Organized care, a secure record."}
           </p>
           <div className="footer-metadata">
-            <bdi className="footer-release" dir="ltr">
-              v{systemVersion}
+            <bdi className="footer-release" dir={lang === "ar" ? "rtl" : "ltr"}>
+              {lang === "ar" ? "إصدار" : "Version"}{" "}
+              <bdi dir="ltr">{systemVersion}</bdi>
             </bdi>
             <span>
               {lang === "ar"

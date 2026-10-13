@@ -20865,7 +20865,7 @@
                 "type": "string"
               },
               "addressEn": {
-                "description": "Optional English clinic address, up to 1000 UTF-8 bytes. Existing clinics may omit it.",
+                "description": "Required nonblank English clinic address during initial setup, up to 1000 UTF-8 bytes. Existing clinic settings remain compatible with an omitted addressEn.",
                 "type": "string"
               },
               "email": {
@@ -20950,6 +20950,9 @@
                 "type": "string"
               }
             },
+            "required": [
+              "addressEn"
+            ],
             "type": "object"
           },
           "doctorName": {
