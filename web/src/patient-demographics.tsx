@@ -1,0 +1,182 @@
+import { useState, useEffect } from "react";
+import { field, list, parse, type Row } from "./api";
+import { CommandForm, Field, useApp } from "./ui";
+import { usePatientMatches, PatientIdentity } from "./patient-search";
+export function PatientDemographics({
+  patient,
+  onSubmit,
+  draft,
+  onDraft,
+}: {
+  patient?: Row;
+  draft?: Row;
+  onDraft?: (values: Row) => void;
+  onSubmit: (v: Row) => Promise<any>;
+}) {
+  const { t, lang } = useApp();
+  const [temporary, setTemporary] = useState(
+    (draft?.temporary ?? String(!!patient?.temporary)) === "true",
+  );
+  const [contacts, setContacts] = useState<Row[]>(
+    list(draft?.contacts || parse(patient?.contacts)),
+  );
+  const [input, setInput] = useState<Row>(draft || {});
+  const matches = usePatientMatches(String(input.phone || input.name || ""));
+  useEffect(() => {
+    onDraft?.({ ...input, contacts });
+  }, [contacts]);
+  return (
+    <CommandForm
+      key={patient?.id}
+      reset={false}
+      submitLabel={lang === "ar" ? "حفظ الطفل" : "Save child"}
+      draft={draft}
+      onDraft={(values) => {
+        setInput(values);
+        onDraft?.({ ...values, contacts });
+      }}
+      onSubmit={(v) =>
+        onSubmit({
+          name: v.name,
+          dob: v.dob,
+          gender: v.gender,
+          phone: v.phone,
+          address: v.address,
+          temporary: v.temporary,
+          identityReason: v.identityReason,
+          guardians: list(parse(patient?.guardians)),
+          contacts,
+          ...(patient
+            ? { reason: v.reason }
+            : { duplicateReason: v.duplicateReason }),
+        })
+      }
+    >
+      {matches.rows.length > 0 && (
+        <div className="wide" role="status">
+          {lang === "ar"
+            ? "سجلات مشابهة — راجع هوية كل طفل؛ قد يشترك الإخوة في الهاتف"
+            : "Similar records — review each child; siblings can share a phone"}
+          {matches.rows.map((row) => (
+            <PatientIdentity key={row.id} patient={row} />
+          ))}
+        </div>
+      )}
+      <Field
+        name="name"
+        label={t("name")}
+        required
+        defaultValue={patient?.name}
+      />
+      <Field
+        name="dob"
+        label={t("dob")}
+        type="date"
+        required={!temporary}
+        defaultValue={patient?.dob}
+      />
+      <Field
+        name="gender"
+        label={t("gender")}
+        options={["male", "female", "unknown"].map((k) => ({
+          value: k,
+          label: t(k),
+        }))}
+        defaultValue={patient?.gender || "unknown"}
+      />
+      <Field
+        name="phone"
+        label={t("phone")}
+        required={!temporary}
+        type="tel"
+        defaultValue={patient?.phone}
+      />
+      <Field
+        name="address"
+        label={t("address")}
+        defaultValue={patient?.address}
+      />
+      <Field
+        name="temporary"
+        label={lang === "ar" ? "هوية المريض" : "Identity status"}
+        defaultValue={String(Boolean(patient?.temporary))}
+        onValue={(value) => setTemporary(value === "true")}
+        options={[
+          {
+            value: "false",
+            label: lang === "ar" ? "بيانات مكتملة" : "Complete identity",
+          },
+          {
+            value: "true",
+            label:
+              lang === "ar" ? "مؤقت للطوارئ" : "Temporary emergency identity",
+          },
+        ]}
+      />
+      <Field
+        name="identityReason"
+        label={
+          lang === "ar" ? "سبب الهوية المؤقتة" : "Temporary identity reason"
+        }
+        defaultValue={field(patient || {}, "identityReason")}
+        required={temporary}
+      />
+      <div className="wide">
+        <p>{lang === "ar" ? "جهات الاتصال" : "Contact persons"}</p>
+        {contacts.map((contact, index) => (
+          <div className="clinical-history-row" key={index}>
+            {["name", "phone", "relationship"].map((key) => (
+              <label className="field" key={key}>
+                <span>{t(key)}</span>
+                <input
+                  type={key === "phone" ? "tel" : "text"}
+                  value={contact[key] || ""}
+                  required={key === "name"}
+                  onChange={(event) =>
+                    setContacts(
+                      contacts.map((item, i) =>
+                        i === index
+                          ? { ...item, [key]: event.target.value }
+                          : item,
+                      ),
+                    )
+                  }
+                />
+              </label>
+            ))}
+            <button
+              type="button"
+              onClick={() =>
+                setContacts(contacts.filter((_, i) => i !== index))
+              }
+            >
+              {lang === "ar" ? "حذف" : "Remove"}
+            </button>
+          </div>
+        ))}
+        <button
+          type="button"
+          onClick={() =>
+            setContacts([
+              ...contacts,
+              { name: "", phone: "", relationship: "" },
+            ])
+          }
+        >
+          {lang === "ar" ? "إضافة جهة اتصال" : "Add contact person"}
+        </button>
+      </div>
+      <Field
+        name={patient ? "reason" : "duplicateReason"}
+        label={
+          patient
+            ? t("reason")
+            : lang === "ar"
+              ? "سبب التسجيل إذا ظهرت بيانات مكررة"
+              : "Registration reason if duplicates are detected"
+        }
+        required={!!patient}
+      />
+    </CommandForm>
+  );
+}

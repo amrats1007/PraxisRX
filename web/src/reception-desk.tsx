@@ -5,6 +5,7 @@ import {
   SlidersHorizontal,
   HeartPulse,
 } from "lucide-react";
+import { RegistrationDialog } from "./registration-dialog";
 import { api, list, type Row } from "./api";
 import { useApp, useResource, State } from "./ui";
 import { Queue, Appointments } from "./operations";
@@ -77,7 +78,10 @@ export function ReceptionDesk({
       initialized.current = true;
     }
   }, [preferences.data]);
-  const query = new URLSearchParams(filters); // Financial/preparation keys are never defaults or speculative reads.
+  const query = new URLSearchParams({
+    ...filters,
+    ...(filters.source ? { source: filters.source.trim() } : {}),
+  }); // Financial/preparation keys are never defaults or speculative reads.
   const day = useResource<ReceptionDay>(
     canDay && !receptionAccessPending
       ? "/staff/reception/day?" + query.toString()
@@ -130,6 +134,10 @@ export function ReceptionDesk({
       window.removeEventListener("focus", wake);
     };
   }, [day.data]);
+  const [registration, setRegistration] = useState<{
+    mode: "arrival" | "booking";
+    appointment?: Row;
+  } | null>(null);
   const [legacyBookings, setLegacyBookings] = useState(false);
   const [mobileTab, setMobileTab] = useState<"queue" | "appointments">(
     canDay ? "queue" : "appointments",
@@ -181,13 +189,26 @@ export function ReceptionDesk({
   };
   const setFilter = (key: string, value: string) =>
     setFilters((current) => ({ ...current, [key]: value }));
-  const select = (row: Row) =>
+  const select = (row: Row) => {
     updateWorkflowContext?.({
       patientId: row.patientId,
       patientName: row.patientName,
       visitId: row.visitId || "",
-      appointmentId: row.appointmentId || row.id,
+      appointmentId: row.appointmentId || (row.startAt ? row.id : ""),
     });
+    if (
+      c.queueManage &&
+      (row.kind === "expected" || row.status === "scheduled")
+    )
+      setRegistration({
+        mode: "arrival",
+        appointment: {
+          ...row,
+          id: row.appointmentId || row.id,
+          startAt: row.startAt || row.slotAt,
+        },
+      });
+  };
   const queueShown =
     canDay &&
     !collapsed.queue &&
@@ -235,6 +256,22 @@ export function ReceptionDesk({
           )}
         </div>
         <div className="reception-heading-actions">
+          {c.queueManage && (
+            <button
+              disabled={receptionAccessPending}
+              onClick={() => setRegistration({ mode: "arrival" })}
+            >
+              {ar ? "تسجيل حضور" : "Register arrival"}
+            </button>
+          )}
+          {c.booking && (
+            <button
+              disabled={receptionAccessPending}
+              onClick={() => setRegistration({ mode: "booking" })}
+            >
+              {ar ? "حجز موعد" : "Register booking"}
+            </button>
+          )}
           {receptionPreferencesAccess(actor) && (
             <button
               onClick={() => setCustomizing((value) => !value)}
@@ -630,7 +667,8 @@ export function ReceptionDesk({
                   <input
                     maxLength={100}
                     value={filters.source || ""}
-                    onChange={(e) => setFilter("source", e.target.value.trim())}
+                    onChange={(e) => setFilter("source", e.target.value)}
+                    onBlur={(e) => setFilter("source", e.target.value.trim())}
                   />
                 </label>
                 <label>
@@ -660,6 +698,7 @@ export function ReceptionDesk({
             >
               {day.data && (
                 <QueuePanel
+                  clinic={clinic}
                   day={day.data}
                   columns={prefs.columns}
                   density={prefs.density}
@@ -815,6 +854,19 @@ export function ReceptionDesk({
               : "Authorized present children appear above. Preparation details will be available when the preparation stage is enabled."}
           </p>
         ))}
+      {registration && (
+        <RegistrationDialog
+          clinic={clinic}
+          appointment={registration.appointment}
+          initialMode={registration.mode}
+          onClose={() => setRegistration(null)}
+          onSaved={(context) => {
+            updateWorkflowContext?.(context);
+            setRegistration(null);
+            day.reload();
+          }}
+        />
+      )}
       {!canDay && !c.booking && !section && (
         <p>
           {ar

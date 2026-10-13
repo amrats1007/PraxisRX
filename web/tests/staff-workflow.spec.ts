@@ -617,3 +617,57 @@ test("reception intake survives collapse and admin switch then loses only revoke
     intake.getByLabel("Chief complaint", { exact: true }),
   ).toHaveValue("Initial complaint");
 });
+
+test("registration draft survives Escape and a real administration workspace round trip", async ({
+  page,
+}) => {
+  const f = await workflow(
+    page,
+    "assistant",
+    [
+      "patients.read",
+      "patients.register",
+      "visits.manage",
+      "appointments.manage",
+      "settings.manage",
+    ],
+    "/staff/reception",
+  );
+  await page
+    .getByRole("button", { name: "Register arrival", exact: true })
+    .click();
+  await page
+    .getByRole("combobox", { name: "Search child", exact: true })
+    .fill(f.patient.name);
+  await page
+    .getByRole("listbox")
+    .getByRole("option")
+    .filter({ hasText: f.patient.name })
+    .first()
+    .click();
+  await page.getByLabel("Visit type", { exact: true }).selectOption("exam");
+  await page.getByLabel("Time", { exact: true }).fill("2030-01-14T11:00");
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("button", { name: "Register arrival", exact: true }),
+  ).toBeFocused();
+  await page
+    .getByRole("button", { name: "Open administration workspace", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Return to my workspace", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Register arrival", exact: true })
+    .click();
+  await expect(
+    page.getByText("Selected child: " + f.patient.name, { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Visit type", { exact: true })).toHaveValue(
+    "exam",
+  );
+  await expect(page.getByLabel("Time", { exact: true })).toHaveValue(
+    "2030-01-14T11:00",
+  );
+  expect(f.mutations).toHaveLength(0);
+});

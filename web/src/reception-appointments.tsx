@@ -3,6 +3,7 @@ import type { Row } from "./api";
 import { useApp, useResource, State } from "./ui";
 import {
   receptionCapabilities,
+  receptionLabel,
   type ReceptionFilters,
 } from "./reception-model";
 export function AppointmentsPanel({
@@ -43,10 +44,12 @@ export function AppointmentsPanel({
   const query = new URLSearchParams({
     day,
     ...Object.fromEntries(
-      Object.entries(filters).filter(
-        ([key, value]) =>
-          value !== "" && !["payment", "preparation", "day"].includes(key),
-      ),
+      Object.entries(filters)
+        .filter(
+          ([key, value]) =>
+            value !== "" && !["payment", "preparation", "day"].includes(key),
+        )
+        .map(([key, value]) => [key, key === "source" ? value.trim() : value]),
     ),
   });
   const r = useResource<Row[]>(
@@ -85,13 +88,13 @@ export function AppointmentsPanel({
     ) : column === "arrival" ? (
       time(row.receptionArrivedAt || row.arrivedAt)
     ) : column === "status" ? (
-      t(row.operatingStatus || row.status)
+      receptionLabel(row.operatingStatus || row.status, lang)
     ) : column === "visitType" ? (
       (clinic.visitTypes || []).find(
         (type: Row) => type.id === row.visitType,
       )?.[ar ? "nameAr" : "nameEn"] || row.visitType
     ) : column === "priority" ? (
-      t(row.priority)
+      receptionLabel(row.priority, lang)
     ) : (
       row[column] || "—"
     );
@@ -130,7 +133,7 @@ export function AppointmentsPanel({
               "previous",
             ].map((v) => (
               <option key={v} value={v}>
-                {t(v)}
+                {receptionLabel(v, lang)}
               </option>
             ))}
           </select>
@@ -143,7 +146,7 @@ export function AppointmentsPanel({
           >
             {["all", "normal", "urgent"].map((v) => (
               <option key={v} value={v}>
-                {t(v)}
+                {receptionLabel(v, lang)}
               </option>
             ))}
           </select>
@@ -189,7 +192,8 @@ export function AppointmentsPanel({
             <input
               maxLength={100}
               value={filters.source || ""}
-              onChange={(e) => change("source", e.target.value.trim())}
+              onChange={(e) => change("source", e.target.value)}
+              onBlur={(e) => change("source", e.target.value.trim())}
             />
           </label>
           <label>

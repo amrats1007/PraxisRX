@@ -1,4 +1,9 @@
-import type { ReceptionDay, ReceptionRow } from "./reception-model";
+import {
+  receptionLabel,
+  type ReceptionDay,
+  type ReceptionRow,
+} from "./reception-model";
+import type { Row } from "./api";
 import { useApp } from "./ui";
 const labels: Record<string, [string, string]> = {
   name: ["الطفل", "Child"],
@@ -14,11 +19,13 @@ const labels: Record<string, [string, string]> = {
 };
 export function QueuePanel({
   day,
+  clinic,
   onSelect,
   columns = ["name", "status", "slot", "visitType"],
   density = "comfortable",
 }: {
   day: ReceptionDay;
+  clinic?: Row;
   onSelect: (row: ReceptionRow) => void;
   columns?: string[];
   density?: string;
@@ -42,7 +49,9 @@ export function QueuePanel({
     ) : column === "arrival" ? (
       time(row.arrivedAt)
     ) : column === "status" ? (
-      <span className={`reception-status ${row.status}`}>{t(row.status)}</span>
+      <span className={`reception-status ${row.status}`}>
+        {receptionLabel(row.status, lang)}
+      </span>
     ) : column === "identity" ? (
       row.canonicalPatientId
     ) : column === "age" ? (
@@ -51,7 +60,13 @@ export function QueuePanel({
         month: "short",
       }).format(new Date(row.dob))
     ) : column === "priority" ? (
-      t(row.priority)
+      receptionLabel(row.priority, lang)
+    ) : column === "source" ? (
+      receptionLabel(row.source, lang)
+    ) : column === "visitType" ? (
+      (clinic?.visitTypes || []).find(
+        (type: Row) => type.id === row.visitType,
+      )?.[lang === "ar" ? "nameAr" : "nameEn"] || row.visitType
     ) : (
       (row as any)[column] || "—"
     );

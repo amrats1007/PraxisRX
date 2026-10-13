@@ -147,3 +147,26 @@ export const receptionTitles: Record<string, [string, string]> = {
   "patient-merge": ["دمج ملفات الأطفال", "Merge patient files"],
   "family-messages": ["رسائل العائلة", "Family messages"],
 };
+export function receptionLabel(value: string, lang: string) {
+  const labels: Record<string, [string, string]> = {
+    all: ["الكل", "All"],
+    expected: ["متوقع", "Expected"],
+    scheduled: ["محجوز", "Scheduled"],
+    waiting: ["منتظر", "Waiting"],
+    in_room: ["بالغرفة", "In room"],
+    post_consultation: ["بعد الكشف", "After consultation"],
+    previous: ["سابق", "Previous"],
+    normal: ["عادية", "Normal"],
+    urgent: ["عاجلة", "Urgent"],
+    staff: ["الاستقبال", "Reception"],
+    phone: ["الهاتف", "Phone"],
+    guardian: ["ولي الأمر", "Guardian"],
+    "walk-in": ["حضور بدون موعد", "Walk-in"],
+    portal: ["البوابة", "Portal"],
+    confirmed: ["مؤكد", "Confirmed"],
+    completed: ["مكتمل", "Completed"],
+    cancelled: ["ملغي", "Cancelled"],
+    no_show: ["لم يحضر", "No show"],
+  };
+  return labels[value]?.[lang === "ar" ? 0 : 1] || value || "—";
+}

@@ -227,3 +227,34 @@ test("mobile single layouts reconcile the opposite tab and saved preferences", a
   await expect(page.locator(".reception-queue-panel")).toBeVisible();
   await expect(page.locator(".reception-panel:visible")).toHaveCount(1);
 });
+
+test("appointment source preserves multiword editing and normalizes requests", async ({
+  page,
+}) => {
+  const f = await receptionFixture(page, {
+    permissions: ["appointments.manage"],
+  });
+  await page.getByText("More appointment filters", { exact: true }).click();
+  const source = page.getByLabel("Appointment source", { exact: true });
+  await source.pressSequentially("phone call");
+  await expect(source).toHaveValue("phone call");
+  await expect
+    .poll(() =>
+      f.requests.filter((path) => path.includes("/appointments?")).at(-1),
+    )
+    .toContain("source=phone+call");
+});
+
+test("Arabic desk rows localize built-ins and use configured visit types", async ({
+  page,
+}) => {
+  await receptionFixture(page, {
+    permissions: ["queue.read", "appointments.manage"],
+    lang: "ar",
+  });
+  const queue = page.locator(".reception-queue-panel tbody");
+  await expect(queue).toContainText("كشف");
+  await expect(queue).toContainText("عادية");
+  await expect(queue).toContainText("الاستقبال");
+  await expect(queue).not.toContainText("exam");
+});

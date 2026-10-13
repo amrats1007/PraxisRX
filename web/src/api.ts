@@ -20,6 +20,7 @@ export class ApiError extends Error {
     public code: string,
     message: string,
     public requestId?: string,
+    public httpStatus?: number,
   ) {
     // Keep diagnostics structured; user-facing messages contain only their text.
     super(message);
@@ -31,6 +32,7 @@ export async function api<T = any>(
   body?: unknown,
   extraHeaders?: Record<string, string>,
   observeResponse?: (response: Response) => void,
+  requestOptions?: { signal?: AbortSignal },
 ): Promise<T> {
   if (!navigator.onLine)
     throw new ApiError(
@@ -44,6 +46,7 @@ export async function api<T = any>(
   try {
     response = await fetch("/api/v1" + path, {
       method,
+      signal: requestOptions?.signal,
       credentials: "include",
       cache: "no-store",
       headers: {
@@ -66,7 +69,12 @@ export async function api<T = any>(
     window.dispatchEvent(
       new CustomEvent("praxisrx-connection", { detail: true }),
     );
-  } catch {
+  } catch (error) {
+    if (
+      requestOptions?.signal?.aborted ||
+      (error instanceof DOMException && error.name === "AbortError")
+    )
+      throw error;
     window.dispatchEvent(
       new CustomEvent("praxisrx-connection", { detail: false }),
     );
@@ -98,6 +106,7 @@ export async function api<T = any>(
       result.error?.code || "request_failed",
       result.error?.message || "Request failed",
       result.error?.requestId,
+      response.status,
     );
   }
   return result.data;

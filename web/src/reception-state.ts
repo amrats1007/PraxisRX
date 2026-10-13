@@ -110,8 +110,12 @@ export function sanitizeReceptionDrafts(
       if (
         !Object.hasOwn(commands, stage) ||
         !commands[stage as ReceptionCommandStage]
-      )
+      ) {
+        // Keep only a payload-free review marker; regrant cannot safely infer the outcome.
+        if (Object.hasOwn(commands, stage))
+          draft.versions["reviewRequired:" + stage] = 1;
         delete draft.attempts[stage];
+      }
     draft.context = Object.fromEntries(
       Object.entries(draft.context).filter(([name]) =>
         [
