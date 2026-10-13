@@ -12,6 +12,7 @@ export type CommandAttempt = {
 };
 export type ReceptionCommandStage =
   | "patient.create"
+  | "patient.update"
   | "appointment.book"
   | "visit.arrive"
   | "visit.intake"
@@ -29,6 +30,7 @@ export function receptionCommandPermissions(
     actor.permissions.some((value) => value === "*" || value === permission);
   return {
     "patient.create": c.registryWrite,
+    "patient.update": c.registryWrite && c.registryRead,
     "appointment.book": c.booking,
     "visit.arrive": c.queueManage,
     "visit.intake": c.intake || can("clinical.write"),
@@ -76,6 +78,7 @@ export function sanitizeReceptionDrafts(
   const commands = receptionCommandPermissions(actor);
   const sections: Record<string, boolean> = {
     patient: commands["patient.create"],
+    patientEdit: commands["patient.update"],
     booking: commands["appointment.book"],
     arrival: commands["visit.arrive"],
     intake: commands["visit.intake"],

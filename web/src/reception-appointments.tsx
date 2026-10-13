@@ -95,6 +95,8 @@ export function AppointmentsPanel({
       )?.[ar ? "nameAr" : "nameEn"] || row.visitType
     ) : column === "priority" ? (
       receptionLabel(row.priority, lang)
+    ) : column === "source" ? (
+      receptionLabel(row.source, lang)
     ) : (
       row[column] || "—"
     );

@@ -77,3 +77,76 @@ test("revoked attempts lose all status payloads while authorized stages and comp
     expect(regranted).toEqual(sanitized);
   }
 });
+
+test("patient.update has explicit read and write authority and sanitizes its dedicated section and all attempt outcomes", async ({
+  page,
+}) => {
+  await page.goto("about:blank");
+  await page.addScriptTag({ content: bundle.outputFiles[0].text });
+  const values = await page.evaluate(() =>
+    ["pending", "uncertain", "confirmed"].map((status) => {
+      const draft = {
+        key: "edit",
+        context: {
+          patientId: "child",
+          appointmentId: "appt",
+          visitId: "visit",
+        },
+        completedStages: ["patient.update"],
+        versions: { patientEdit: 7 },
+        sections: {
+          patientEdit: { fields: { phone: "secret" } },
+          booking: { visitType: "exam" },
+          patient: { fields: { name: "Manually entered synthetic identity" } },
+        },
+        attempts: {
+          "patient.create": {
+            path: "/staff/patients",
+            method: "POST",
+            body: { name: "Manual synthetic identity" },
+            idempotencyKey: "manual-key",
+            status,
+          },
+          "patient.update": {
+            idempotencyKey: "private-key",
+            path: "/staff/patients/child",
+            method: "PUT",
+            body: { private: "secret" },
+            result: { private: "secret" },
+            status,
+          },
+        },
+      };
+      const ref = { current: { edit: draft } };
+      (window as any).sanitizeReceptionDrafts(ref, {
+        portal: "staff",
+        permissions: [
+          "patients.read",
+          "patients.register",
+          "appointments.manage",
+        ],
+      });
+      const authorized = structuredClone(ref.current);
+      (window as any).sanitizeReceptionDrafts(ref, {
+        portal: "staff",
+        permissions: ["patients.register", "appointments.manage"],
+      });
+      const revoked = structuredClone(ref.current);
+      (window as any).sanitizeReceptionDrafts(ref, {
+        portal: "staff",
+        permissions: ["*"],
+      });
+      return { authorized, revoked, regranted: ref.current };
+    }),
+  );
+  for (const v of values) {
+    expect(v.authorized.edit.sections).toHaveProperty("patientEdit");
+    expect(v.authorized.edit.attempts).toHaveProperty(["patient.update"]);
+    expect(v.revoked.edit.sections).not.toHaveProperty("patientEdit");
+    expect(v.revoked.edit.sections).toHaveProperty("patient");
+    expect(v.revoked.edit.attempts).toHaveProperty(["patient.create"]);
+    expect(v.revoked.edit.attempts).not.toHaveProperty(["patient.update"]);
+    expect(v.revoked.edit.versions["reviewRequired:patient.update"]).toBe(1);
+    expect(v.regranted).toEqual(v.revoked);
+  }
+});

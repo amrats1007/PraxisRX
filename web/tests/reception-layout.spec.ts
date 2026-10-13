@@ -258,3 +258,41 @@ test("Arabic desk rows localize built-ins and use configured visit types", async
   await expect(queue).toContainText("الاستقبال");
   await expect(queue).not.toContainText("exam");
 });
+
+test("Arabic appointment source localizes built-ins and preserves configured custom text", async ({
+  page,
+}) => {
+  await receptionFixture(page, {
+    permissions: ["appointments.manage"],
+    lang: "ar",
+  });
+  await page.route("**/api/v1/staff/appointments?**", async (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            id: "one",
+            patientName: "Synthetic One",
+            source: "staff",
+            startAt: "2030-01-14T09:00:00Z",
+            status: "scheduled",
+            visitType: "exam",
+          },
+          {
+            id: "two",
+            patientName: "Synthetic Two",
+            source: "phone call",
+            startAt: "2030-01-14T09:15:00Z",
+            status: "scheduled",
+            visitType: "exam",
+          },
+        ],
+      },
+    }),
+  );
+  await page.reload();
+  const rows = page.locator(".reception-appointments-table tbody");
+  await expect(rows).toContainText("الاستقبال");
+  await expect(rows).toContainText("phone call");
+  await expect(rows).not.toContainText("staff");
+});

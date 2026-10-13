@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, ApiError, list, type Row } from "./api";
+import { api, ApiError, list, parse, type Row } from "./api";
 import { useApp, useResource, day, date, money, timestamp } from "./ui";
 import Modal from "./modal";
 import { PatientSearch, PatientIdentity } from "./patient-search";
@@ -88,6 +88,8 @@ export function RegistrationDialog({
   const [mode, setMode] = useState(initialMode),
     [selected, setSelected] = useState<Row | null>(patient || null),
     [creating, setCreating] = useState(false),
+    [editing, setEditing] = useState<Row | null>(null),
+    [editReview, setEditReview] = useState<Row | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [revision, setRevision] = useState(0),
@@ -97,6 +99,28 @@ export function RegistrationDialog({
     ),
     [recoveryRows, setRecoveryRows] = useState<Row[] | null>(null),
     [recoveryHasMore, setRecoveryHasMore] = useState(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const live = useRef({ actor, receptionAccessPending });
+  live.current = { actor, receptionAccessPending };
+  const ownsStage = (stage: ReceptionCommandStage) =>
+    mounted.current &&
+    live.current.actor?.id === owner &&
+    !live.current.receptionAccessPending &&
+    receptionDrafts.current[key] === draft &&
+    !!live.current.actor &&
+    receptionCommandPermissions(live.current.actor)[stage];
+  useEffect(() => {
+    if (!c.registryRead || !c.registryWrite) {
+      setEditing(null);
+      setEditReview(null);
+    }
+  }, [c.registryRead, c.registryWrite]);
   const recoveryCursor = useRef({ offset: 0, limit: 200 });
   const reviewAuthority = useRef("");
   reviewAuthority.current = JSON.stringify([
@@ -154,6 +178,71 @@ export function RegistrationDialog({
       ? `/staff/appointments/slots?day=${bookingDay}&visitType=${encodeURIComponent(visitType)}&priority=${priority}`
       : null,
   );
+  const configuredType = types.find((type) => type.id === visitType);
+  const configuredPrice =
+    priority === "urgent"
+      ? (configuredType?.urgentPriceMinor ?? configuredType?.priceMinor ?? 0)
+      : (configuredType?.priceMinor ?? 0);
+  const effectivePrice =
+    mode === "booking"
+      ? (slots.data?.find((slot) => slot.startAt === fields.startAt)
+          ?.priceMinor ?? configuredPrice)
+      : configuredPrice;
+  const loadEdit = async () => {
+    if (!c.registryRead) {
+      setError(
+        ar
+          ? "يلزم إذن قراءة المرضى لتحرير الهوية الحالية كاملة"
+          : "Patient-read access is required to edit the complete current identity",
+      );
+      return;
+    }
+    if (!ownsStage("patient.update") || busy || uncertain) return;
+    setBusy(true);
+    setError("");
+    try {
+      const current = await api<Row>(
+        "/staff/patients/" + encodeURIComponent(draft.context.patientId),
+      );
+      if (!ownsStage("patient.update")) return;
+      const snapshot = Object.fromEntries(
+        Object.entries(current).filter(([key]) =>
+          [
+            "id",
+            "version",
+            "name",
+            "dob",
+            "gender",
+            "phone",
+            "address",
+            "guardians",
+            "contacts",
+            "temporary",
+            "identityReason",
+          ].includes(key),
+        ),
+      );
+      const stored = draft.sections.patientEdit;
+      if (
+        stored?.snapshot?.id === current.id &&
+        stored.fields &&
+        Object.keys(stored.fields).length
+      ) {
+        setEditing(stored.snapshot);
+        if (stored.snapshot.version !== current.version)
+          setEditReview(snapshot);
+      } else {
+        draft.sections.patientEdit = { snapshot, fields: {} };
+        draft.versions.patientEdit = current.version;
+        setEditing(snapshot);
+      }
+      setCreating(false);
+    } catch (e) {
+      if (ownsStage("patient.update")) setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const uncertain = Object.entries(draft.attempts).find(
     ([, a]) => a.status === "uncertain" || isReceptionAttemptRunning(a),
   );
@@ -173,6 +262,7 @@ export function RegistrationDialog({
   const recoveryNeeded = (
     [
       "patient.create",
+      "patient.update",
       "appointment.book",
       "visit.arrive",
     ] as ReceptionCommandStage[]
@@ -181,6 +271,7 @@ export function RegistrationDialog({
       !draft.attempts[stage] &&
       (draft.versions["reviewRequired:" + stage] ||
         (draft.completedStages.includes(stage) &&
+          stage !== "patient.update" &&
           (stage !== "patient.create" || !draft.context.patientId))),
   );
   const reviewRecords = async (more = false) => {
@@ -222,6 +313,18 @@ export function RegistrationDialog({
           "/staff/patients?search=" +
             encodeURIComponent(draft.context.patientName || ""),
         );
+      } else if (stage === "patient.update") {
+        if (!ownsStage("patient.update"))
+          throw new Error(
+            ar
+              ? "يلزم إذنا قراءة وتسجيل المرضى للمراجعة"
+              : "Patient-read and registration access are required to review this edit",
+          );
+        rows = [
+          await api<Row>(
+            "/staff/patients/" + encodeURIComponent(draft.context.patientId),
+          ),
+        ];
       } else if (stage === "appointment.book")
         rows = await read<Row[]>(
           "/staff/appointments?patientId=" +
@@ -294,6 +397,24 @@ export function RegistrationDialog({
     } else finish(recoveryStage, row);
   };
   const finish = (stage: ReceptionCommandStage, result: Row) => {
+    if (stage === "patient.update") {
+      if (
+        draft.attempts[stage]?.status === "confirmed" &&
+        !draft.completedStages.includes(stage)
+      )
+        draft.completedStages.push(stage);
+      draft.context = {
+        ...draft.context,
+        patientName: result.name || draft.context.patientName,
+      };
+      setSelected(result);
+      setEditing(null);
+      setEditReview(null);
+      delete draft.sections.patientEdit;
+      draft.versions.patientEdit = result.version;
+      changed();
+      return;
+    }
     if (!draft.completedStages.includes(stage))
       draft.completedStages.push(stage);
     if (stage === "patient.create") {
@@ -321,14 +442,9 @@ export function RegistrationDialog({
     path: string,
     body: Row,
     exact = false,
+    method = "POST",
   ) => {
-    if (
-      busy ||
-      !actor ||
-      receptionAccessPending ||
-      !receptionCommandPermissions(actor)[stage]
-    )
-      return;
+    if (busy || !ownsStage(stage)) return;
     if (uncertain && !exact) {
       setError(
         ar
@@ -340,7 +456,7 @@ export function RegistrationDialog({
     if (
       !exact &&
       !draft.attempts[stage] &&
-      (draft.completedStages.includes(stage) ||
+      ((stage !== "patient.update" && draft.completedStages.includes(stage)) ||
         draft.versions["reviewRequired:" + stage])
     ) {
       setError(
@@ -354,8 +470,10 @@ export function RegistrationDialog({
     setError("");
     let attempt = exact
       ? draft.attempts[stage]
-      : commandAttempt(draft.attempts[stage], path, "POST", body);
+      : commandAttempt(draft.attempts[stage], path, method, body);
     draft.attempts[stage] = attempt;
+    const canContinue = (expected: typeof attempt) =>
+      ownsStage(stage) && draft.attempts[stage] === expected;
     try {
       let result: Row;
       try {
@@ -364,31 +482,34 @@ export function RegistrationDialog({
         if (
           e instanceof ApiError &&
           e.code === "daily_visit_limit" &&
-          stage !== "patient.create" &&
-          window.confirm(
+          (stage === "visit.arrive" || stage === "appointment.book")
+        ) {
+          if (!canContinue(attempt)) return;
+          const confirmed = await window.confirm(
             ar
               ? "تم بلوغ الحد الأقصى. هل تؤكد الحجز مع تجاوز العدد المحدد؟ سيُسجّل التجاوز باسمك."
               : "The daily or visit-type booking limit has been reached. Confirm booking above the configured count? The override will be recorded under your account.",
-          )
-        ) {
-          attempt = commandAttempt(undefined, path, "POST", {
-            ...attempt.body,
+          );
+          if (!canContinue(attempt)) return;
+          if (!confirmed) throw e;
+          const original = attempt;
+          if (!canContinue(original)) return;
+          attempt = commandAttempt(undefined, path, method, {
+            ...original.body,
             capacityOverride: true,
           });
+          if (!canContinue(original)) return;
           draft.attempts[stage] = attempt;
+          if (!canContinue(attempt)) return;
           result = await runReceptionAttempt<Row>(attempt);
         } else throw e;
       }
-      // A permission refresh can sanitize the attempt while its response is in flight.
-      if (
-        receptionDrafts.current[key] !== draft ||
-        draft.attempts[stage] !== attempt
-      )
-        return;
+      if (!canContinue(attempt)) return;
       finish(stage, result);
     } catch (e) {
       if (draft.attempts[stage] === attempt) setError((e as Error).message);
-      if (stage === "patient.create" && !exact) throw e;
+      if ((stage === "patient.create" || stage === "patient.update") && !exact)
+        throw e;
     } finally {
       setBusy(false);
       setRevision((r) => r + 1);
@@ -558,7 +679,7 @@ export function RegistrationDialog({
       <fieldset
         disabled={busy || !!uncertain || receptionAccessPending || !online}
       >
-        {!pinned && !creating && (
+        {!pinned && !creating && !editing && (
           <PatientSearch
             value=""
             onSelect={choose}
@@ -579,6 +700,72 @@ export function RegistrationDialog({
             }
           />
         )}
+        {editing && c.registryWrite && c.registryRead && (
+          <PatientDemographics
+            key={editing.id + "|" + editing.version}
+            patient={editing}
+            draft={draft.sections.patientEdit?.fields}
+            onDraft={(fields) => {
+              if (ownsStage("patient.update"))
+                draft.sections.patientEdit = { snapshot: editing, fields };
+            }}
+            onSubmit={(values) =>
+              execute(
+                "patient.update",
+                "/staff/patients/" +
+                  encodeURIComponent(draft.context.patientId),
+                {
+                  ...values,
+                  temporary: values.temporary === "true",
+                  version: editing.version,
+                },
+                false,
+                "PUT",
+              )
+            }
+          />
+        )}
+        {editReview && c.registryRead && c.registryWrite && (
+          <section>
+            <p>
+              {ar
+                ? "تغيرت الهوية. راجع النسخة الحالية قبل حفظ إدخالك"
+                : "Identity changed. Review the current version before saving your input"}
+            </p>
+            <PatientIdentity patient={editReview} />
+            <p>
+              {t("gender")}: {t(editReview.gender)} · {t("dob")}:{" "}
+              {editReview.dob}
+            </p>
+            {list(parse(editReview.contacts)).map((contact, index) => (
+              <p key={"contact-" + index}>
+                {contact.name} · <bdi dir="ltr">{contact.phone}</bdi> ·{" "}
+                {contact.relationship}
+              </p>
+            ))}
+            {list(parse(editReview.guardians)).map((guardian, index) => (
+              <p key={"guardian-" + index}>
+                {guardian.name} · <bdi dir="ltr">{guardian.phone}</bdi> ·{" "}
+                {guardian.relationship}
+              </p>
+            ))}
+            <button
+              onClick={() => {
+                draft.sections.patientEdit = {
+                  snapshot: editReview,
+                  fields: draft.sections.patientEdit?.fields || {},
+                };
+                draft.versions.patientEdit = editReview.version;
+                setEditing(editReview);
+                setEditReview(null);
+              }}
+            >
+              {ar
+                ? "راجعت الهوية الحالية — الاحتفاظ بإدخالي"
+                : "Use reviewed identity version — keep my input"}
+            </button>
+          </section>
+        )}
         {draft.context.patientId && (
           <>
             <p>
@@ -588,9 +775,23 @@ export function RegistrationDialog({
             {identity && c.registryRead && (
               <PatientIdentity patient={identity} />
             )}
+            {c.registryWrite && (
+              <>
+                <button type="button" onClick={() => void loadEdit()}>
+                  {ar ? "تعديل هوية الطفل" : "Edit child identity"}
+                </button>
+                {!c.registryRead && (
+                  <p>
+                    {ar
+                      ? "يلزم إذن قراءة المرضى لتحرير الهوية الحالية كاملة"
+                      : "Patient-read access is required to edit the complete current identity"}
+                  </p>
+                )}
+              </>
+            )}
           </>
         )}
-        {allowed && !creating && (
+        {allowed && !creating && !editing && (
           <div className="form-grid">
             <label>
               {t("visitType")}
@@ -699,8 +900,7 @@ export function RegistrationDialog({
                 : money(
                     pinned
                       ? (pinned.priceMinor ?? pinned.price_minor)
-                      : types.find((type) => type.id === visitType)
-                          ?.priceMinor || 0,
+                      : effectivePrice,
                     lang,
                   )}
             </p>
