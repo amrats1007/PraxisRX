@@ -89,7 +89,7 @@ export function PreparationForm({
     allowed &&
     version !== undefined &&
     !draft.versions["dirty:" + section] &&
-    !draft.attempts[stage]
+    (!draft.attempts[stage] || draft.attempts[stage].status === "confirmed")
   ) {
     draft.versions[section] = version;
     draft.sections[section] = { ...initial };
@@ -103,7 +103,9 @@ export function PreparationForm({
       (attempt.status === "uncertain" || isReceptionAttemptRunning(attempt));
   const recovery = !!draft.versions["reviewRequired:" + stage],
     stale =
-      !!draft.versions["dirty:" + section] &&
+      (!!draft.versions["dirty:" + section] ||
+        (attempt?.status === "pending" &&
+          !isReceptionAttemptRunning(attempt))) &&
       version !== undefined &&
       draft.versions[section] !== version;
   const form = useRef<HTMLFormElement>(null);

@@ -105,6 +105,26 @@ test("external upload lost response reuses file and key and reloads version", as
     ["results.capture", "attachments.upload"],
     true,
   );
+  await page.evaluate(() => {
+    const nativeFetch = window.fetch.bind(window);
+    (window as any).observedUploadFiles = [];
+    window.fetch = async (input, init) => {
+      if (
+        String(input).endsWith("/staff/attachments") &&
+        init?.body instanceof FormData
+      ) {
+        const file = init.body.get("file");
+        (window as any).observedUploadFiles.push({
+          key: new Headers(init.headers).get("Idempotency-Key"),
+          patientId: init.body.get("patientId"),
+          externalResultId: init.body.get("externalResultId"),
+          name: file instanceof File ? file.name : "",
+          bytes: file instanceof File ? await file.text() : "",
+        });
+      }
+      return nativeFetch(input, init);
+    };
+  });
   let count = 0;
   const uploads: any[] = [];
   await page.route("**/api/v1/staff/external-results**", (route) =>
@@ -141,7 +161,18 @@ test("external upload lost response reuses file and key and reloads version", as
   expect(uploads[1].key).toBe(uploads[0].key);
   expect(uploads[1].body).toContain("external-a");
   expect(uploads[1].body).toContain("source-child");
-  expect(uploads[1].body).toContain("%PDF-1.4 synthetic");
+  const observed = await page.evaluate(
+    () => (window as any).observedUploadFiles,
+  );
+  expect(observed).toHaveLength(2);
+  expect(observed[1]).toEqual(observed[0]);
+  expect(observed[1]).toMatchObject({
+    patientId: "source-child",
+    externalResultId: "external-a",
+    name: "synthetic.pdf",
+    bytes: "%PDF-1.4 synthetic",
+  });
+  expect(observed[1].key).toBe(uploads[1].key);
 });
 test("existing doctor clinical records route uses external review instead of generic sign or print", async ({
   page,

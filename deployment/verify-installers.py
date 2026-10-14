@@ -141,6 +141,29 @@ def embedded_archives(raw):
         found.append((blob, set(zipped.namelist())))
 
 
+
+# Exact Go 1.27.1 lib/time/zoneinfo.zip bytes from the pinned local toolchain.
+# time/tzdata embeds this standard library archive for offline Cairo/DST use.
+PINNED_GO_ZONEINFO_SHA256 = "b2d18a7c8fa8142097a48c99609fb3c92db5ee98bc740294e57eab8ae9f94779"
+
+def verified_payload_archives(raw):
+    payload_names = (
+        {"clinic-server.exe", "release.json", "third-party-notices.txt"},
+        {"client-executables.json", "PraxisRX-Client-Setup-windows-x86.exe", "PraxisRX-Client-Setup-windows-x64.exe"},
+    )
+    payloads, timezone_count = [], 0
+    for blob, names in embedded_archives(raw):
+        if digest(blob) == PINNED_GO_ZONEINFO_SHA256:
+            timezone_count += 1
+        else:
+            assert names in payload_names, "Unexpected embedded ZIP archive"
+            payloads.append((blob, names))
+    assert timezone_count == 1, "Missing or duplicate pinned Go timezone archive"
+    assert len(payloads) == 2, "Exactly two release payload archives required"
+    assert all(sum(names == expected for _, names in payloads) == 1 for expected in payload_names)
+    return payloads
+
+
 def sidecar(path, sha):
     fields = path.with_suffix(".exe.sha256").read_text(encoding="ascii").split()
     assert len(fields) == 2 and fields[0].lower() == sha and fields[1] == path.name
@@ -220,7 +243,7 @@ def main():
         assert machine == (0x14C if label == "x86" else 0x8664) and subsystem == 2
         assert resource == (ROOT / "deployment/setup.manifest").read_bytes()
         manifest(resource, "MiskTech.PraxisRX.Setup", "asInvoker")
-        embedded = embedded_archives(raw)
+        embedded = verified_payload_archives(raw)
         assert len(embedded) == 2
         assert [blob for blob, names in embedded if names == client_members] == [client_blob]
         server_blobs = [blob for blob, names in embedded if names == server_members]

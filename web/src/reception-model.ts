@@ -295,3 +295,40 @@ export function patientFileAccess(actor: Actor | null) {
     )
   );
 }
+
+export function receptionAge(
+  dob: string | undefined,
+  day: string,
+  lang: string,
+) {
+  const ar = lang === "ar";
+  if (!dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob))
+    return ar ? "تاريخ الميلاد غير مسجل" : "Birth date not recorded";
+  const [year, month, date] = dob.split("-").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, date));
+  if (
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() !== month - 1 ||
+    parsed.getUTCDate() !== date ||
+    dob > day
+  )
+    return ar ? "راجع تاريخ الميلاد" : "Review birth date";
+  const [todayYear, todayMonth, todayDate] = day.split("-").map(Number);
+  const total =
+    (todayYear - year) * 12 + todayMonth - month - (todayDate < date ? 1 : 0);
+  if (total === 0) {
+    const days = Math.floor(
+      (Date.UTC(todayYear, todayMonth - 1, todayDate) - parsed.getTime()) /
+        86400000,
+    );
+    return `${days} ${ar ? "أيام" : "days"}`;
+  }
+  const years = Math.floor(total / 12),
+    months = total % 12;
+  return [
+    years ? `${years} ${ar ? "سنوات" : "years"}` : "",
+    months ? `${months} ${ar ? "أشهر" : "months"}` : "",
+  ]
+    .filter(Boolean)
+    .join(ar ? " و" : " ");
+}

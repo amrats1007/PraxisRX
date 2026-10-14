@@ -235,6 +235,8 @@ export function ReceptionDesk({
     priority: ["الأولوية", "Priority"],
     source: ["المصدر", "Source"],
     queueOrder: ["الدور", "Queue"],
+    age: ["العمر", "Age"],
+    identity: ["الملف", "Identity"],
   };
   return (
     <div
@@ -266,7 +268,10 @@ export function ReceptionDesk({
           {c.queueManage && (
             <button
               disabled={receptionAccessPending}
-              onClick={() => setRegistration({ mode: "arrival" })}
+              onClick={(event) => {
+                event.currentTarget.focus();
+                setRegistration({ mode: "arrival" });
+              }}
             >
               {ar ? "تسجيل حضور" : "Register arrival"}
             </button>
@@ -274,7 +279,10 @@ export function ReceptionDesk({
           {c.booking && (
             <button
               disabled={receptionAccessPending}
-              onClick={() => setRegistration({ mode: "booking" })}
+              onClick={(event) => {
+                event.currentTarget.focus();
+                setRegistration({ mode: "booking" });
+              }}
             >
               {ar ? "حجز موعد" : "Register booking"}
             </button>
@@ -833,9 +841,21 @@ export function ReceptionDesk({
           {c.intake && workflowContext.visitId && (
             <button
               onClick={() => {
-                const row=day.data?.rows.find(row=>row.visitId===workflowContext.visitId) || (day.data?.room?.visitId===workflowContext.visitId ? day.data?.room : undefined);
-                if(row) setPreparation(row);
-                else notify(ar?"اختر الزيارة من قائمة الحاضرين الحالية":"Select the visit from the current present list",true);
+                const row =
+                  day.data?.rows.find(
+                    (row) => row.visitId === workflowContext.visitId,
+                  ) ||
+                  (day.data?.room?.visitId === workflowContext.visitId
+                    ? day.data?.room
+                    : undefined);
+                if (row) setPreparation(row);
+                else
+                  notify(
+                    ar
+                      ? "اختر الزيارة من قائمة الحاضرين الحالية"
+                      : "Select the visit from the current present list",
+                    true,
+                  );
               }}
             >
               {ar ? "استكمال التجهيز" : "Continue preparation"}

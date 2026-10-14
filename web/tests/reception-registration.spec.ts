@@ -334,7 +334,8 @@ test("uncertain arrival response replays same key after closing and reopening", 
   page,
 }) => {
   const posts = await fixture(page, { uncertain: true });
-  await page.getByText("Register arrival", { exact: true }).click();
+  await page.getByText("Register arrival", { exact: true }).focus();
+  await page.keyboard.press("Enter");
   await select(page);
   await visitFields(page);
   await page.getByRole("button", { name: "Save arrival", exact: true }).click();

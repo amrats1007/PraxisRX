@@ -1,3 +1,4 @@
+import { buildSync as buildTaskLabelFixture } from "esbuild";
 import { readFileSync, readdirSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { test, expect } from "@playwright/test";
@@ -1847,4 +1848,136 @@ test("fix3 unresolved funding replacement retains receipt until a new deliberate
   );
   expect(archived.attempts["payment.record"]).toEqual(prior.receipt);
   expect(archived.attempts["payment.allocate"]).toEqual(prior.hold);
+});
+
+test("known room-exit version rejection requires explicit reviewed retry without editable fields", async ({
+  page,
+}) => {
+  await preparationFixture(page);
+  let version = 4;
+  const exits: { key: string; body: any }[] = [];
+  await page.route(
+    "**/api/v1/staff/reception/visits/visit-a/preparation",
+    (route) =>
+      route.fulfill({
+        json: { data: { visit: { ...row, status: "in_room", version } } },
+      }),
+  );
+  await page.route("**/api/v1/staff/visits/visit-a/room-exit", (route) => {
+    exits.push({
+      key: route.request().headers()["idempotency-key"],
+      body: route.request().postDataJSON(),
+    });
+    if (exits.length === 1) {
+      version = 5;
+      return route.fulfill({
+        status: 409,
+        json: {
+          error: { code: "conflict", message: "Record version changed" },
+        },
+      });
+    }
+    return route.fulfill({
+      json: {
+        data: { id: "visit-a", status: "post_consultation", version: 6 },
+      },
+    });
+  });
+  await page
+    .getByRole("button", { name: "Maya Synthetic", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Exit room", exact: true }).click();
+  await expect.poll(() => exits.length).toBe(1);
+  await page.evaluate(() => (window as any).preparationRefresh());
+  const review = page.getByRole("button", {
+    name: "Use reviewed current version",
+    exact: true,
+  });
+  await expect(review).toBeVisible();
+  expect(exits).toHaveLength(1);
+  await review.click();
+  await page.getByRole("button", { name: "Exit room", exact: true }).click();
+  await expect.poll(() => exits.length).toBe(2);
+  expect(exits[0].body).toEqual({ version: 4 });
+  expect(exits[1].body).toEqual({ version: 5 });
+  expect(exits[1].key).not.toBe(exits[0].key);
+});
+
+test("confirmed intake shows saved measurements after an asynchronous current-version refresh", async ({
+  page,
+}) => {
+  await preparationFixture(page);
+  let version = 3,
+    complaint = "";
+  let observations: any = {};
+  await page.route(
+    "**/api/v1/staff/reception/visits/visit-a/preparation",
+    async (route) => {
+      if (version === 4)
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      return route.fulfill({
+        json: {
+          data: {
+            visit: { ...row, version },
+            intake: {
+              patientId: "source-child",
+              version,
+              chiefComplaint: complaint,
+              observations,
+              requirements: ["chiefComplaint", "weight"],
+              fields: [
+                {
+                  key: "weight",
+                  nameAr: "الوزن",
+                  nameEn: "Weight",
+                  unit: "kg",
+                },
+              ],
+            },
+          },
+        },
+      });
+    },
+  );
+  await page.route("**/api/v1/staff/visits/visit-a/observations", (route) => {
+    const body = route.request().postDataJSON();
+    observations = body.observations;
+    complaint = body.chiefComplaint;
+    version = 4;
+    return route.fulfill({ json: { data: { ...row, version } } });
+  });
+  await page
+    .getByRole("button", { name: "Maya Synthetic", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Visit preparation" });
+  await dialog
+    .getByLabel("Chief complaint", { exact: true })
+    .fill("Reviewed synthetic cough");
+  await dialog.getByLabel("Weight · kg", { exact: true }).fill("17.5");
+  await dialog
+    .getByRole("button", { name: "Save intake", exact: true })
+    .click();
+  await expect.poll(() => version).toBe(4);
+  await expect(dialog.getByLabel("Weight · kg", { exact: true })).toHaveValue(
+    "17.5",
+  );
+  await expect(
+    dialog.getByLabel("Chief complaint", { exact: true }),
+  ).toHaveValue("Reviewed synthetic cough");
+});
+
+
+test("shared task completion has readable Arabic and English labels for general and vaccine work", async ({ page }) => {
+  for (const lang of ["ar", "en"]) {
+    await page.setContent(`<html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><body><div id="root"></div></body></html>`);
+    const code = buildTaskLabelFixture({ stdin: {
+      contents: `import React from 'react';import {createRoot} from 'react-dom/client';import {TaskCompletion} from './src/clinical';import {AppContext} from './src/ui';import {dictionary} from './src/i18n';const lang=${JSON.stringify(lang)};createRoot(document.getElementById('root')).render(<AppContext.Provider value={{lang,t:key=>dictionary[lang][key]||key,actor:{id:'synthetic',portal:'staff',permissions:['tasks.manage']},online:true,refresh:0,changed:()=>{},notify:()=>{}}}><TaskCompletion task={{id:'synthetic-general',kind:'check',version:1}} stock={{}}/><TaskCompletion task={{id:'synthetic-vaccine',kind:'vaccination',version:1,body:{doseAmount:0,doseUnit:'ml',quantity:0}}} stock={{containers:[]}}/></AppContext.Provider>);`,
+      loader: "tsx", resolveDir: process.cwd(),
+    }, bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic", loader: { ".css": "empty" } }).outputFiles[0].text;
+    await page.addScriptTag({ content: code });
+    await expect(page.getByLabel(lang === "ar" ? "توثيق التنفيذ" : "Completion record", { exact: true })).toHaveCount(2);
+    for (const label of lang === "ar" ? ["العبوة", "موضع الإعطاء", "طريقة الإعطاء", "كمية الجرعة المعطاة", "وحدة الجرعة المعطاة"] : ["Container", "Site", "Route", "Administered dose amount", "Administered dose unit"]) await expect(page.getByLabel(label, { exact: true })).toBeVisible();
+    await expect(page.locator("body")).not.toContainText("ï؟½");
+    await expect(page.locator("body")).not.toContainText("�");
+  }
 });

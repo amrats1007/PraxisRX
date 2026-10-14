@@ -115,9 +115,33 @@ test.beforeAll(async ({ request }) => {
       );
   const settingsResponse = await request.get("/api/v1/staff/settings");
   const settings = (await settingsResponse.json()).data;
-  if (
-    !settings.schedule.visitTypes.some((type: any) => type.id === "e2e-journey")
-  )
+  const requiredTypes = [
+    {
+      id: "e2e-examination",
+      nameAr: "كشف اختباري",
+      nameEn: "Test examination",
+      durationMinutes: 15,
+      priceMinor: 10000,
+      urgentPriceMinor: 15000,
+      enabled: true,
+    },
+    {
+      id: "e2e-journey",
+      nameAr: "كشف المسار الاختباري",
+      nameEn: "Clinical journey test",
+      durationMinutes: 5,
+      priceMinor: 20000,
+      urgentPriceMinor: 20000,
+      enabled: true,
+    },
+  ];
+  const missingTypes = requiredTypes.filter(
+    (type) =>
+      !settings.schedule.visitTypes.some(
+        (existing: any) => existing.id === type.id,
+      ),
+  );
+  if (missingTypes.length)
     await command(
       request,
       "/staff/settings/schedule",
@@ -125,19 +149,7 @@ test.beforeAll(async ({ request }) => {
         version: settings._versions.schedule,
         value: {
           ...settings.schedule,
-          visitTypes: [
-            ...settings.schedule.visitTypes,
-            {
-              id: "e2e-journey",
-              nameAr: "كشف المسار الاختباري",
-              nameEn: "Clinical journey test",
-              durationMinutes: 5,
-              urgentDurationMinutes: 5,
-              priceMinor: 20000,
-              urgentPriceMinor: 20000,
-              enabled: true,
-            },
-          ],
+          visitTypes: [...settings.schedule.visitTypes, ...missingTypes],
         },
       },
       fixtureAuth.csrf,
@@ -147,8 +159,10 @@ test.beforeAll(async ({ request }) => {
   for (const visit of (await fixtureVisitsResponse.json()).data || []) {
     if (
       visit.status === "waiting" &&
-      visit.patientName?.startsWith("طفل الخصوصية ") &&
-      visit.chiefComplaint === "Synthetic attended fixture"
+      ((visit.patientName?.startsWith("طفل الخصوصية ") &&
+        visit.chiefComplaint === "Synthetic attended fixture") ||
+        (visit.patientName?.startsWith("طفل رحلة العيادة ") &&
+          visit.visitType === "e2e-journey"))
     )
       await command(
         request,
@@ -311,56 +325,57 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
     .getByRole("button", { name: "تسجيل الدخول", exact: true })
     .click();
   await expect(
-    secretary.getByRole("heading", { name: "يوم العمل", level: 1 }),
+    secretary.getByRole("heading", { name: "مكتب الاستقبال", level: 1 }),
   ).toBeVisible();
+  await expect(secretary.locator(".sidebar")).toHaveCount(0);
+  const todayResponse = await page.request.get("/api/v1/staff/reception/day");
+  const today = (await todayResponse.json()).data.day;
   await secretary
-    .locator(".sidebar")
-    .getByRole("button", { name: "المواعيد", exact: true })
+    .getByRole("button", { name: "حجز موعد", exact: true })
     .click();
-  const booking = secretary.locator(".card").filter({
-    has: secretary.getByRole("heading", { name: "حجز موعد", exact: true }),
+  const booking = secretary.getByRole("dialog", {
+    name: "تسجيل الطفل والحضور والحجز",
   });
-  await booking.getByLabel("المريض", { exact: true }).selectOption(patient.id);
-  await secretary.locator(".toolbar input[type=date]").fill(tomorrow());
+  await booking
+    .getByRole("combobox", { name: "البحث عن الطفل", exact: true })
+    .fill(patient.name);
+  await booking.getByRole("option").filter({ hasText: patient.name }).click();
   await booking
     .getByLabel("نوع الزيارة", { exact: true })
     .selectOption("e2e-journey");
+  await booking.locator("input[type=date]").fill(today);
   await booking.locator(".slots button").first().click();
-  await booking.getByLabel("مصدر الحجز", { exact: true }).selectOption("staff");
-  await booking.getByRole("button", { name: "حفظ", exact: true }).click();
-  const appointmentRow = secretary
-    .locator("tbody tr")
+  await booking.getByRole("button", { name: "حفظ الحجز", exact: true }).click();
+  await expect(booking).toHaveCount(0);
+  const expectedRow = secretary
+    .locator(".reception-queue-panel .reception-queue-table tbody tr")
     .filter({ hasText: patient.name });
-  await Promise.all([
+  await expectedRow
+    .getByRole("button", { name: patient.name, exact: true })
+    .click();
+  const attendance = secretary.getByRole("dialog", {
+    name: "تسجيل الطفل والحضور والحجز",
+  });
+  const [arrivalResponse] = await Promise.all([
     secretary.waitForResponse(
       (response) =>
         response.url().endsWith("/staff/visits") &&
         response.request().method() === "POST" &&
         response.ok(),
     ),
-    appointmentRow
-      .getByRole("button", { name: "تسجيل الحضور", exact: true })
-      .click(),
+    attendance.getByRole("button", { name: "حفظ الحضور", exact: true }).click(),
   ]);
-  const visitsResponse = await page.request.get(
-    "/api/v1/staff/visits?patientId=" + patient.id,
-  );
-  const visit = (await visitsResponse.json()).data[0];
-  expect(visit).toBeTruthy();
+  const visit = (await arrivalResponse.json()).data;
+  expect(visit.patientId).toBe(patient.id);
+  await expect(attendance).toHaveCount(0);
   await page.goto("/staff/clinical");
   await expect(page.locator(".live-indicator")).toBeVisible();
-  await secretary
-    .locator(".sidebar")
-    .getByRole("button", { name: "الاستقبال والانتظار", exact: true })
-    .click();
   const selectQueuedChild = secretary
-    .locator("tbody")
+    .locator(".reception-queue-panel .reception-queue-table tbody")
     .getByRole("button", { name: patient.name, exact: true });
   await selectQueuedChild.focus();
   await secretary.keyboard.press("Enter");
-  const intake = secretary.locator(".card").filter({
-    has: secretary.getByRole("heading", { name: patient.name, exact: true }),
-  });
+  const intake = secretary.getByRole("dialog", { name: "استكمال قبل الكشف" });
   await intake
     .getByLabel("الشكوى الرئيسية", { exact: true })
     .fill("Synthetic journey complaint");
@@ -373,7 +388,38 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
         response.request().method() === "POST" &&
         response.ok(),
     ),
-    intake.getByRole("button", { name: "حفظ", exact: true }).click(),
+    intake.getByRole("button", { name: "حفظ التجهيز", exact: true }).click(),
+  ]);
+  const registerBeforeEntry = await page.request.get("/api/v1/staff/register");
+  if (!(await registerBeforeEntry.json()).data) {
+    await intake.getByLabel("رصيد الافتتاح", { exact: true }).fill("0");
+    await intake
+      .getByRole("button", { name: "فتح الخزنة", exact: true })
+      .click();
+    await expect(
+      intake.getByText("الخزنة مفتوحة", { exact: false }),
+    ).toBeVisible();
+  }
+  const receiptForm = intake.locator("form").filter({
+    has: secretary.getByRole("button", {
+      name: "تسجيل إيصال نقدي",
+      exact: true,
+    }),
+  });
+  await receiptForm.getByLabel("المبلغ بالجنيه", { exact: true }).fill("200");
+  await receiptForm
+    .getByLabel("مرجع الإيصال", { exact: true })
+    .fill("E2E-cash-" + nonce);
+  await Promise.all([
+    secretary.waitForResponse(
+      (response) =>
+        response.url().endsWith("/payments/cash") &&
+        response.request().method() === "POST" &&
+        response.ok(),
+    ),
+    receiptForm
+      .getByRole("button", { name: "تسجيل إيصال نقدي", exact: true })
+      .click(),
   ]);
   await Promise.all([
     secretary.waitForResponse(
@@ -536,7 +582,7 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
     .getByLabel("الخطة العلاجية", { exact: true })
     .fill("Synthetic follow-up instruction");
   await note.getByRole("checkbox", { name: "طلب مهمة من المساعد" }).check();
-  await note.getByLabel("نوع المهمة", { exact: true }).selectOption("followup");
+  await note.getByLabel("نوع المهمة", { exact: true }).selectOption("check");
   const taskTitle = "متابعة رحلة " + nonce;
   await note.getByLabel("العنوان", { exact: true }).fill(taskTitle);
   await note
@@ -564,20 +610,42 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
   await prescription
     .getByLabel("المدة", { exact: true })
     .fill("Physician-entered 3 days");
-  await prescription.getByRole("button", { name: "حفظ", exact: true }).click();
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/staff/records") &&
+        response.request().method() === "POST" &&
+        response.ok(),
+    ),
+    prescription.getByRole("button", { name: "حفظ", exact: true }).click(),
+  ]);
+  await expect(
+    page
+      .getByRole("alert")
+      .filter({ hasText: "احفظ التوثيق والوصفة والمتابعة قبل الإنهاء" }),
+  ).toHaveCount(0);
   const finalizedRefresh = secretary.waitForResponse(
     async (response) => {
       if (
-        !response.url().endsWith("/api/v1/staff/dashboard") ||
+        !response
+          .url()
+          .endsWith(`/staff/reception/visits/${visit.id}/preparation`) ||
         response.request().method() !== "GET" ||
         !response.ok()
       )
         return false;
-      return (await response.json()).data.queue.some(
-        (row: any) => row.id === visit.id && row.clinicalFinalizedAt,
+      const currentResponse = await page.request.get(
+        "/api/v1/staff/visits?id=" + visit.id,
+      );
+      const current = (await currentResponse.json()).data.find(
+        (row: any) => row.id === visit.id,
+      );
+      return (
+        !!current?.clinicalFinalizedAt &&
+        (await response.json()).data.visit.version === current.version
       );
     },
-    { timeout: 5000 },
+    { timeout: 10000 },
   );
   await page
     .getByRole("button", { name: "إنهاء الزيارة سريرياً", exact: true })
@@ -644,7 +712,7 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
         response.request().method() === "POST" &&
         response.ok(),
     ),
-    intake.getByRole("button", { name: "خروج الغرفة", exact: true }).click(),
+    intake.getByRole("button", { name: "خروج من الغرفة", exact: true }).click(),
   ]);
   try {
     await expect(
@@ -662,7 +730,7 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
   }
   await assistant.close();
   await secretary
-    .locator(".sidebar")
+    .locator(".reception-app-strip")
     .getByRole("button", { name: "مهام المساعد", exact: true })
     .click();
   const task = secretary.locator(".card").filter({
@@ -707,57 +775,12 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
       (item: any) => item.id === completedTask.id,
     ),
   ).toMatchObject({ status: "completed", version: 2 });
-  await secretary
-    .getByRole("button", { name: "سجل جميع المهام", exact: true })
-    .click();
-  await expect(task.getByText("مكتمل", { exact: true })).toBeVisible();
-  await secretary
-    .locator(".sidebar")
-    .getByRole("button", { name: "الحسابات", exact: true })
-    .click();
+  await secretary.getByLabel("حالة المهمة", { exact: true }).selectOption("");
+  await expect(task.getByText("تم التنفيذ", { exact: true })).toBeVisible();
+  await secretary.goto("/staff/reception?section=payments");
   await secretary
     .getByLabel("المريض", { exact: true })
     .selectOption(patient.id);
-  await secretary
-    .locator(".tabs")
-    .getByRole("button", { name: "الخزنة", exact: true })
-    .click();
-  const registerResponse = await page.request.get("/api/v1/staff/register");
-  if (!(await registerResponse.json()).data) {
-    await secretary
-      .getByLabel("رصيد الافتتاح بالجنيه", { exact: true })
-      .fill("0");
-    await Promise.all([
-      secretary.waitForResponse(
-        (response) =>
-          response.url().endsWith("/register/open") &&
-          response.request().method() === "POST" &&
-          response.ok(),
-      ),
-      secretary.getByRole("button", { name: "حفظ", exact: true }).click(),
-    ]);
-  }
-  await secretary
-    .locator(".tabs")
-    .getByRole("button", { name: "المدفوعات", exact: true })
-    .click();
-  const cash = secretary.locator(".card").filter({
-    has: secretary.getByRole("heading", { name: "إيصال نقدي", exact: true }),
-  });
-  await cash.getByLabel("الزيارة", { exact: true }).selectOption(visit.id);
-  await cash.getByLabel("المبلغ بالجنيه", { exact: true }).fill("200");
-  await cash
-    .getByLabel("مرجع الإيصال", { exact: true })
-    .fill("E2E-cash-" + nonce);
-  await Promise.all([
-    secretary.waitForResponse(
-      (response) =>
-        response.url().endsWith("/payments/cash") &&
-        response.request().method() === "POST" &&
-        response.ok(),
-    ),
-    cash.getByRole("button", { name: "حفظ", exact: true }).click(),
-  ]);
   const paymentsResponse = await page.request.get(
     "/api/v1/staff/payments?patientId=" + patient.id,
   );
@@ -787,12 +810,11 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
     ),
     refundForm.getByRole("button", { name: "حفظ", exact: true }).click(),
   ]);
-  await page.goto("/staff/admin/finance");
+  await page.goto("/staff/admin/refunds");
+  await expect(
+    page.getByRole("heading", { name: "اعتماد وتنفيذ الاسترداد", exact: true }),
+  ).toBeVisible();
   await page.getByLabel("المريض", { exact: true }).selectOption(patient.id);
-  await page
-    .locator(".tabs")
-    .getByRole("button", { name: "الاسترداد", exact: true })
-    .click();
   const refund = page
     .locator(".transfer-row")
     .filter({ hasText: refundReason });
@@ -831,8 +853,11 @@ test("Arabic, language and dark preferences are independent and only preferences
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  const currentClinic = (
+    await (await page.request.get("/api/v1/public/clinic")).json()
+  ).data.clinic;
   await expect(
-    page.getByRole("heading", { name: "عيادة اختبار اصطناعية" }),
+    page.getByRole("heading", { name: currentClinic.nameAr, exact: true }),
   ).toBeVisible();
   await page.screenshot({
     path: "test-results/screenshots/public.png",
@@ -880,7 +905,7 @@ test("staff register actual patient and offline form does not submit", async ({
   await form
     .getByLabel("الهاتف", { exact: true })
     .fill("010" + String(Date.now()).slice(-8));
-  await form.getByRole("button", { name: "حفظ", exact: true }).click();
+  await form.getByRole("button", { name: "حفظ الطفل", exact: true }).click();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   const response = await page.request.get(
     "/api/v1/staff/patients?search=" + encodeURIComponent(name),
@@ -892,7 +917,7 @@ test("staff register actual patient and offline form does not submit", async ({
   await expect(
     page.locator(".offline-banner").filter({ hasText: "الحفظ معطل" }),
   ).toBeVisible();
-  const saveButtons = page.getByRole("button", { name: "حفظ", exact: true });
+  const saveButtons = page.getByRole("button", { name: /^حفظ(?: الطفل)?$/ });
   expect(await saveButtons.count()).toBeGreaterThan(0);
   for (const save of await saveButtons.all()) await expect(save).toBeDisabled();
   await page.context().setOffline(false);
@@ -954,12 +979,9 @@ test("actual signed record appears to verified guardian and restricted record st
     },
     csrf,
   );
-  const civilDay = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Cairo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date(Date.now() + 86400000));
+  const civilDay = (
+    await (await page.request.get("/api/v1/staff/reception/day")).json()
+  ).data.day;
   const slotsResponse = await page.request.get(
     "/api/v1/staff/appointments/slots?day=" +
       civilDay +
@@ -976,7 +998,7 @@ test("actual signed record appears to verified guardian and restricted record st
       visitType: "e2e-examination",
       priority: "normal",
       source: "staff",
-      notes: "Synthetic early attendance privacy fixture",
+      notes: "Synthetic same-day attended privacy fixture",
     },
     csrf,
   );
@@ -1144,12 +1166,15 @@ test("actual signed record appears to verified guardian and restricted record st
   await page.goto("/staff/queue");
   await expect(
     page.getByRole("heading", {
-      name: "الاستقبال والانتظار",
+      name: "مكتب الاستقبال",
       exact: true,
       level: 1,
     }),
   ).toBeVisible();
-  await page.locator("tbody").getByText(patient.name, { exact: true }).click();
+  await page
+    .locator(".reception-queue-panel tbody")
+    .getByText(patient.name, { exact: true })
+    .click();
   await expect(
     page.getByRole("textbox", { name: "الشكوى الرئيسية", exact: true }),
   ).toHaveValue("Synthetic attended fixture");

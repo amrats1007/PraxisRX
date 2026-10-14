@@ -181,7 +181,9 @@ test("drag resize remains bounded and collapse restores both panels", async ({
   const box = (await separator.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + 30);
   await page.mouse.down();
-  await page.mouse.move(1500, box.y + 30);
+  await page.mouse.move(page.viewportSize()!.width - 8, box.y + 30, {
+    steps: 12,
+  });
   await page.mouse.up();
   await expect(separator).toHaveAttribute("aria-valuenow", "65");
   await page
@@ -295,4 +297,31 @@ test("Arabic appointment source localizes built-ins and preserves configured cus
   await expect(rows).toContainText("الاستقبال");
   await expect(rows).toContainText("phone call");
   await expect(rows).not.toContainText("staff");
+});
+
+test("queue age displays elapsed age and survives missing birth dates", async ({
+  page,
+}) => {
+  const fixture = await receptionFixture(page, {
+    permissions: ["queue.read", "appointments.manage"],
+  });
+  await page
+    .getByRole("button", { name: "Customize desk", exact: true })
+    .click();
+  await page
+    .locator(".reception-customization")
+    .getByLabel("Age", { exact: true })
+    .check();
+  const queue = page.locator(".reception-queue-panel");
+  await expect(
+    queue.getByRole("cell", { name: "3 years 5 months", exact: true }),
+  ).toBeVisible();
+  fixture.setDay({
+    ...fixture.day(),
+    rows: fixture.day().rows.map((row: any) => ({ ...row, dob: "" })),
+  });
+  fixture.pushEvent("reception.queue.changed");
+  await expect(
+    queue.getByRole("cell", { name: "Birth date not recorded", exact: true }),
+  ).toBeVisible();
 });

@@ -1,5 +1,6 @@
 import {
   receptionLabel,
+  receptionAge,
   type ReceptionDay,
   type ReceptionRow,
 } from "./reception-model";
@@ -41,9 +42,19 @@ export function QueuePanel({
       : "—";
   const value = (row: ReceptionRow, column: string) =>
     column === "name" ? (
-      <button className="reception-child" onClick={() => onSelect(row)}>
+      <button
+        className="reception-child"
+        onClick={(event) => {
+          event.currentTarget.focus();
+          onSelect(row);
+        }}
+      >
         {row.patientName}
-        {row.priority === "urgent" && <small className="reception-status urgent">{lang === "ar" ? "عاجل" : "Urgent"}</small>}
+        {row.priority === "urgent" && (
+          <small className="reception-status urgent">
+            {lang === "ar" ? "عاجل" : "Urgent"}
+          </small>
+        )}
       </button>
     ) : column === "slot" ? (
       time(row.slotAt)
@@ -56,10 +67,7 @@ export function QueuePanel({
     ) : column === "identity" ? (
       row.canonicalPatientId
     ) : column === "age" ? (
-      new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", {
-        year: "numeric",
-        month: "short",
-      }).format(new Date(row.dob))
+      receptionAge(row.dob, day.day, lang)
     ) : column === "priority" ? (
       receptionLabel(row.priority, lang)
     ) : column === "source" ? (

@@ -45,7 +45,7 @@ export function Results() {
     });
   return (
     <>
-      {hasPermission(actor,"clinical.write") && <ClinicalDatalists />}
+      {hasPermission(actor, "clinical.write") && <ClinicalDatalists />}
       <div className="toolbar">
         <SelectPatient
           patients={patientOptions}
@@ -1061,7 +1061,11 @@ function Record({
   const body = parse(r.body) || {};
   if (r.kind === "external_test_result")
     return body.externalResultId ? (
-      <ExternalResultCard id={body.externalResultId} guardian={guardian} record={r} />
+      <ExternalResultCard
+        id={body.externalResultId}
+        guardian={guardian}
+        record={r}
+      />
     ) : (
       <p role="alert">
         {lang === "ar" ? "النتيجة غير متاحة" : "External result unavailable"}
@@ -1628,7 +1632,7 @@ export function TaskCompletion({
       />
       <Field
         name="text"
-        label={lang === "ar" ? "ï؟½ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½" : "Completion record"}
+        label={lang === "ar" ? "توثيق التنفيذ" : "Completion record"}
         type="textarea"
         required
       />
@@ -1637,10 +1641,10 @@ export function TaskCompletion({
           <>
             <Field
               name="containerId"
-              label={lang === "ar" ? "ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½" : "Container"}
+              label={lang === "ar" ? "العبوة" : "Container"}
               help={
                 lang === "ar"
-                  ? "ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ة، ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½"
+                  ? "اختر العبوة الفعلية، أو سجّل سبب فرق المخزون"
                   : "Select actual container, or record a stock discrepancy reason"
               }
               options={list(stock.containers)
@@ -1655,19 +1659,19 @@ export function TaskCompletion({
             />
             <Field
               name="site"
-              label={lang === "ar" ? "ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½" : "Site"}
+              label={lang === "ar" ? "موضع الإعطاء" : "Site"}
               required
             />
             <Field
               name="route"
-              label={lang === "ar" ? "ï؟½ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½" : "Route"}
+              label={lang === "ar" ? "طريقة الإعطاء" : "Route"}
               required
             />
             <Field
               name="doseAmount"
               label={
                 lang === "ar"
-                  ? "ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½"
+                  ? "كمية الجرعة المعطاة"
                   : "Administered dose amount"
               }
               type="number"
@@ -1678,13 +1682,13 @@ export function TaskCompletion({
             <Field
               name="doseUnit"
               label={
-                lang === "ar" ? "ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½" : "Administered dose unit"
+                lang === "ar" ? "وحدة الجرعة المعطاة" : "Administered dose unit"
               }
               required
             />
             <p className="wide callout">
-              {lang === "ar" ? "ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½" : "Doctor order"}:{" "}
-              {parse(task.body)?.doseAmount} {parse(task.body)?.doseUnit} ï؟½{" "}
+              {lang === "ar" ? "أمر الطبيب" : "Doctor order"}:{" "}
+              {parse(task.body)?.doseAmount} {parse(task.body)?.doseUnit} ·{" "}
               {t("quantity")}: {parse(task.body)?.quantity}
             </p>
           </>

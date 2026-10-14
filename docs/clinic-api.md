@@ -106,3 +106,12 @@ Staff patient-filtered clinical/task/finance histories include preserved merge-s
 - `discrepancies`: unresolved persisted discrepancy rows at `asOf`; `stockMovements` is the period ledger. These current snapshots remain current when viewing historical flow periods.
 
 Superseded unreviewed test-result history does not suppress a freshly reviewed signed current result. Restriction ancestry still applies; correction requires the dedicated result-capture/review workflow rather than generic clinical amendment.
+
+
+## Reception preparation, files and family messages
+
+External results have dedicated capture/correct/review operations. results.capture records unsigned original evidence; clinical.sign reviews a current version. Original patient/visit/source/record/file identity and restricted flags remain authoritative. Guardian release requires signed unrestricted current provenance and an active verified exact original binding; capture or attachment upload alone never releases records. Staff clinical.sign-only file access is restricted to eligible external-result evidence, not general attachment lists. Correction retains prior versions/files; optional results do not gate room entry.
+
+Patient files lazily load independently authorized tabs. Staff family histories retain original IDs, page authorized rows before LIMIT and keep original visit anchors for evidence and scoped actions. A clinical-only reader does not gain registry access. The narrow attended-visits binding projection proves actual original in-person nonfuture attendance and does not expose clinical or financial details.
+
+`GET /staff/chat/recipients?patientId=` returns only id/name/relationship/patientId for current verified active exact-original guardian bindings. It needs patients.read or current membership in an owned original thread. `GET /staff/chat/{id}` and its guardian counterpart authorize current original ownership/binding before limited member projection. Message receipts preserve original patient/guardian anchors; current stored chat authority, membership and verified binding are rechecked before cached replay. Retargeted or legacy unanchored receipts require explicit current-outcome review. Creating or sending a thread never writes a clinical record; save-clinical requires clinical.write separately. Attachment threadId filtering uses the exact original patient/thread before authorized pagination. No external SMS/WhatsApp delivery is part of this workspace.
