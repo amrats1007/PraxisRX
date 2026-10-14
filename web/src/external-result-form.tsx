@@ -1,12 +1,17 @@
 import { useState, useRef, useEffect } from "react";
-import { api, download, parse, type Row } from "./api";
+import { api, download, field, parse, type Row } from "./api";
 import { Field, State, useApp, useResource } from "./ui";
 import { commandAttempt, receptionCommandPermissions } from "./reception-state";
 import {
   runReceptionAttempt,
   isReceptionAttemptRunning,
 } from "./reception-command";
-import { PreparationForm, usePreparationDraft } from "./visit-preparation-form";
+import {
+  PreparationForm,
+  usePreparationDraft,
+  ExistingRecordRecovery,
+  existingScopedRecord,
+} from "./visit-preparation-form";
 export type ExternalResult = {
   id: string;
   patientId: string;
@@ -22,6 +27,7 @@ export type ExternalResult = {
   result: Row;
   version: number;
   restricted: boolean;
+  recordVersion: number;
   attachmentIds: string[];
 };
 export function ExternalResultForm({
@@ -42,6 +48,18 @@ export function ExternalResultForm({
       draftKey={"external:" + (result?.id || patientId + ":" + (visitId || ""))}
       stage={result ? "result.correct" : "result.capture"}
       section="results"
+      recoveryReview={{
+        scope: [patientId, visitId, result?.id].join("|"),
+        read: async (id) => {
+          const x = await checkedExternalResult(id, patientId, visitId);
+          if (result && x.sourceId !== result.id)
+            throw new Error(
+              "Correction must be the child of this original result",
+            );
+          return x;
+        },
+        onAdopt: () => onSaved(),
+      }}
       version={result?.version}
       initial={{
         name: result?.name || "",
@@ -77,7 +95,7 @@ export function ExternalResultForm({
         provider: v.provider || undefined,
         result: {
           ...(parse(result?.result) || {}),
-          ...(v.text ? { text: v.text } : {}),
+          text: v.text ?? "",
         },
       })}
     >
@@ -86,7 +104,14 @@ export function ExternalResultForm({
         name="category"
         label={ar ? "الفئة" : "Category"}
         required
-        options={["laboratory", "imaging", "other"].map((value) => ({
+        options={Array.from(
+          new Set([
+            ...(result?.category?.trim() ? [result.category] : []),
+            "laboratory",
+            "imaging",
+            "other",
+          ]),
+        ).map((value) => ({
           value,
           label: ar
             ? { laboratory: "معمل", imaging: "أشعة", other: "أخرى" }[value] ||
@@ -129,7 +154,8 @@ export function ExternalResultCard({
   guardian?: boolean;
   record?: Row;
 }) {
-  const { actor, lang, receptionAccessPending, notify } = useApp(),
+  const { actor, lang, receptionAccessPending, notify, receptionDrafts } =
+      useApp(),
     ar = lang === "ar",
     can = (p: string) =>
       !receptionAccessPending &&
@@ -149,6 +175,28 @@ export function ExternalResultCard({
     [correct, setCorrect] = useState(false);
   if (!allowed) return null;
   const x = r.data;
+  const reviewDraft = receptionDrafts.current["external-review:" + id];
+  const reviewStage = reviewDraft?.versions["reviewRequired:result.review"]
+    ? "result.review"
+    : reviewDraft?.versions["reviewRequired:result.review.visibility"]
+      ? "result.review.visibility"
+      : can("clinical.restrict")
+        ? "result.review.visibility"
+        : "result.review";
+  const correctionRecovery =
+    !!receptionDrafts.current["external:" + id]?.versions[
+      "reviewRequired:result.correct"
+    ];
+  const uploadRecovery =
+    !!receptionDrafts.current["external-upload:" + id]?.versions[
+      "reviewRequired:external.upload"
+    ];
+  const restrictionRecovery =
+    !!receptionDrafts.current["external-restrict:" + id]?.versions[
+      "reviewRequired:result.restrict"
+    ];
+  const reviewRecovery =
+    !!reviewDraft?.versions["reviewRequired:" + reviewStage];
   return (
     <State resource={r}>
       {x && (
@@ -204,108 +252,150 @@ export function ExternalResultCard({
               {ar ? "تصحيح النتيجة" : "Correct external result"}
             </button>
           )}
-          {correct && !guardian && can("results.capture") && (
-            <ExternalResultForm
-              patientId={x.patientId}
-              visitId={x.visitId}
-              result={x}
-              onSaved={() => {
-                setCorrect(false);
-                r.reload();
-              }}
-            />
-          )}
-          {!guardian && can("clinical.sign") && x.status === "captured" && (
-            <PreparationForm
-              draftKey={"external-review:" + x.id}
-              stage={
-                can("clinical.restrict")
-                  ? "result.review.visibility"
-                  : "result.review"
-              }
-              section={
-                can("clinical.restrict")
-                  ? "resultReviewVisibility"
-                  : "resultReview"
-              }
-              version={x.version}
-              initial={{ restricted: String(x.restricted) }}
-              path={"/staff/external-results/" + x.id + "/review"}
-              label={
-                ar ? "مراجعة واعتماد النتيجة" : "Review and approve result"
-              }
-              body={(v) => ({
-                version: v.__version,
-                restricted: can("clinical.restrict")
-                  ? v.restricted === "true"
-                  : x.restricted,
-              })}
-              onSaved={() => r.reload()}
-            >
-              {can("clinical.restrict") ? (
-                <Field
-                  name="restricted"
-                  label={ar ? "رؤية ولي الأمر" : "Guardian visibility"}
-                  options={[
-                    {
-                      value: "false",
-                      label: ar ? "متاحة بعد الاعتماد" : "Visible after review",
-                    },
-                    { value: "true", label: ar ? "مقيدة" : "Restricted" },
-                  ]}
-                />
-              ) : (
-                <p>
-                  {x.restricted
-                    ? ar
-                      ? "تظل النتيجة مقيدة"
-                      : "Result remains restricted"
-                    : ar
-                      ? "الرؤية الحالية محفوظة"
-                      : "Current visibility retained"}
-                </p>
-              )}
-            </PreparationForm>
-          )}
-          {!guardian && record && can("clinical.restrict") && (
-            <details>
-              <summary>
-                {ar ? "إدارة رؤية ولي الأمر" : "Guardian visibility"}
-              </summary>
+          {(correct || correctionRecovery) &&
+            !guardian &&
+            can("results.capture") && (
+              <ExternalResultForm
+                patientId={x.patientId}
+                visitId={x.visitId}
+                result={x}
+                onSaved={() => {
+                  setCorrect(false);
+                  r.reload();
+                }}
+              />
+            )}
+          {!guardian &&
+            can("clinical.sign") &&
+            (x.status === "captured" || reviewRecovery) && (
               <PreparationForm
-                draftKey={"external-restrict:" + x.id}
-                stage="result.restrict"
-                section="resultRestriction"
-                version={record.version}
+                draftKey={"external-review:" + x.id}
+                stage={reviewStage}
+                section={
+                  reviewStage === "result.review.visibility"
+                    ? "resultReviewVisibility"
+                    : "resultReview"
+                }
+                recoveryReview={{
+                  scope: [x.patientId, x.visitId, x.id, x.recordId].join("|"),
+                  read: async (checkedId) => {
+                    if (checkedId !== x.id)
+                      throw new Error(
+                        "Review must retain the exact original result",
+                      );
+                    return checkedExternalResult(
+                      checkedId,
+                      x.patientId,
+                      x.visitId,
+                    );
+                  },
+                  onAdopt: () => r.reload(),
+                }}
+                version={x.version}
                 initial={{ restricted: String(x.restricted) }}
-                path={"/staff/records/" + record.id + "/restrict"}
-                label={ar ? "حفظ الرؤية" : "Save visibility"}
+                path={"/staff/external-results/" + x.id + "/review"}
+                label={
+                  ar ? "مراجعة واعتماد النتيجة" : "Review and approve result"
+                }
                 body={(v) => ({
                   version: v.__version,
-                  restricted: v.restricted === "true",
-                  reason: v.reason,
+                  restricted: can("clinical.restrict")
+                    ? v.restricted === "true"
+                    : x.restricted,
                 })}
                 onSaved={() => r.reload()}
               >
-                <Field
-                  name="restricted"
-                  label={ar ? "الرؤية" : "Visibility"}
-                  options={[
-                    { value: "true", label: ar ? "مقيدة" : "Restricted" },
-                    { value: "false", label: ar ? "متاحة" : "Visible" },
-                  ]}
-                  required
-                />
-                <Field name="reason" label={ar ? "السبب" : "Reason"} required />
+                {can("clinical.restrict") ? (
+                  <Field
+                    name="restricted"
+                    label={ar ? "رؤية ولي الأمر" : "Guardian visibility"}
+                    options={[
+                      {
+                        value: "false",
+                        label: ar
+                          ? "متاحة بعد الاعتماد"
+                          : "Visible after review",
+                      },
+                      { value: "true", label: ar ? "مقيدة" : "Restricted" },
+                    ]}
+                  />
+                ) : (
+                  <p>
+                    {x.restricted
+                      ? ar
+                        ? "تظل النتيجة مقيدة"
+                        : "Result remains restricted"
+                      : ar
+                        ? "الرؤية الحالية محفوظة"
+                        : "Current visibility retained"}
+                  </p>
+                )}
               </PreparationForm>
-            </details>
-          )}
+            )}
+          {!guardian &&
+            (record || restrictionRecovery) &&
+            can("clinical.restrict") && (
+              <details>
+                <summary>
+                  {ar ? "إدارة رؤية ولي الأمر" : "Guardian visibility"}
+                </summary>
+                <PreparationForm
+                  draftKey={"external-restrict:" + x.id}
+                  stage="result.restrict"
+                  recoveryReview={{
+                    scope: [x.patientId, x.visitId, x.id, x.recordId].join("|"),
+                    read: async (checkedId) => {
+                      if (checkedId !== x.id)
+                        throw new Error(
+                          "Visibility must retain the exact original result",
+                        );
+                      const current = await checkedExternalResult(
+                        checkedId,
+                        x.patientId,
+                        x.visitId,
+                      );
+                      if (current.recordId !== x.recordId)
+                        throw new Error("Linked record identity changed");
+                      return current;
+                    },
+                    onAdopt: () => r.reload(),
+                  }}
+                  section="resultRestriction"
+                  version={x.recordVersion ?? record?.version}
+                  initial={{ restricted: String(x.restricted) }}
+                  path={"/staff/records/" + x.recordId + "/restrict"}
+                  label={ar ? "حفظ الرؤية" : "Save visibility"}
+                  body={(v) => ({
+                    version: v.__version,
+                    restricted: v.restricted === "true",
+                    reason: v.reason,
+                  })}
+                  onSaved={() => r.reload()}
+                >
+                  <Field
+                    name="restricted"
+                    label={ar ? "الرؤية" : "Visibility"}
+                    options={[
+                      { value: "true", label: ar ? "مقيدة" : "Restricted" },
+                      { value: "false", label: ar ? "متاحة" : "Visible" },
+                    ]}
+                    required
+                  />
+                  <Field
+                    name="reason"
+                    label={ar ? "السبب" : "Reason"}
+                    required
+                  />
+                </PreparationForm>
+              </details>
+            )}
           {!guardian &&
             can("attachments.upload") &&
             can("results.capture") &&
-            x.status === "captured" && (
+            (x.status === "captured" || uploadRecovery) && (
               <ResultUpload
                 patientId={x.patientId}
+                visitId={x.visitId}
                 externalResultId={x.id}
                 onSaved={() => r.reload()}
               />
@@ -319,11 +409,13 @@ export function ResultUpload({
   patientId,
   externalResultId,
   testOrderId,
+  visitId,
   onSaved,
 }: {
   patientId: string;
   externalResultId?: string;
   testOrderId?: string;
+  visitId?: string;
   onSaved: () => void;
 }) {
   const app = useApp(),
@@ -403,13 +495,63 @@ export function ResultUpload({
       if (mounted.current) setBusy(false);
     }
   };
+  if (
+    !actor ||
+    receptionAccessPending ||
+    !receptionCommandPermissions(actor)[stage]
+  )
+    return null;
   if (draft.versions["reviewRequired:" + stage])
     return (
-      <p role="alert">
-        {ar
-          ? "راجع المستند الموجود قبل محاولة رفع أخرى"
-          : "Review the existing document before another upload attempt"}
-      </p>
+      <div role="alert">
+        <p>
+          {ar
+            ? "راجع المستند الموجود قبل محاولة رفع أخرى"
+            : "Review the existing document before another upload attempt"}
+        </p>
+        <ExistingRecordRecovery
+          key={key + ":" + stage + ":" + patientId + ":" + (visitId || "")}
+          draft={draft}
+          stage={stage}
+          section="externalUpload"
+          owns={owns}
+          onResolved={() => render((x) => x + 1)}
+          review={{
+            read: async (id) => {
+              const result = externalResultId
+                ? await checkedExternalResult(
+                    externalResultId,
+                    patientId,
+                    visitId,
+                  )
+                : await api<Row>(
+                    "/staff/test-orders/" + encodeURIComponent(testOrderId!),
+                  );
+              if (
+                field(result, "patientId") !== patientId ||
+                result.id !== (externalResultId || testOrderId) ||
+                (field(result, "visitId") || "") !== (visitId || "") ||
+                !(Number(result.version) > 0)
+              )
+                throw new Error("Result identity/version mismatch");
+              const file = await existingScopedRecord(
+                "/staff/attachments?patientId=" + encodeURIComponent(patientId),
+                id,
+                (f) =>
+                  f.patientId === patientId &&
+                  f.uploadedBy === owner &&
+                  !f.recordId &&
+                  !f.threadId &&
+                  (externalResultId
+                    ? !f.testOrderId && result.attachmentIds.includes(f.id)
+                    : f.testOrderId === testOrderId),
+              );
+              return { id: file.id, result, file };
+            },
+            onAdopt: () => onSaved(),
+          }}
+        />
+      </div>
     );
   return (
     <div>
@@ -460,4 +602,26 @@ export function ResultUpload({
       {error && <p role="alert">{error}</p>}
     </div>
   );
+}
+
+export async function checkedExternalResult(
+  id: string,
+  patientId: string,
+  visitId?: string,
+): Promise<ExternalResult> {
+  const x = await api<ExternalResult>(
+    "/staff/external-results/" + encodeURIComponent(id),
+  );
+  if (
+    x.id !== id ||
+    x.patientId !== patientId ||
+    (x.visitId || "") !== (visitId || "") ||
+    !(x.version > 0) ||
+    !(x.recordVersion > 0) ||
+    !x.recordId
+  )
+    throw new Error(
+      "Existing result does not match the exact original patient, visit and linked record version",
+    );
+  return x;
 }

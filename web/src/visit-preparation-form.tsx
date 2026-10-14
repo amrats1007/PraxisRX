@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { type Row } from "./api";
+import { api, type Row } from "./api";
 import { useApp } from "./ui";
 import {
   commandAttempt,
@@ -37,6 +37,7 @@ export function PreparationForm({
   children,
   label,
   adopt,
+  recoveryReview,
 }: {
   draftKey: string;
   stage: ReceptionCommandStage;
@@ -50,6 +51,7 @@ export function PreparationForm({
   children: ReactNode;
   label: string;
   adopt?: { id: string; version: number; onAdopt: () => void };
+  recoveryReview?: ExistingRecordReview;
 }) {
   const app = useApp(),
     { actor, receptionDrafts, receptionAccessPending, online, lang, changed } =
@@ -163,6 +165,17 @@ export function PreparationForm({
               ? "يلزم تبني سجل موجود بعد مراجعة النتيجة السابقة؛ غياب السجل من الصفحة لا يثبت عدم التنفيذ."
               : "Review and adopt an existing record to resolve the previous command. Absence from this page does not prove it failed."}
           </p>
+          {recoveryReview && (
+            <ExistingRecordRecovery
+              key={draftKey + ":" + stage + ":" + (recoveryReview.scope || "")}
+              draft={draft}
+              stage={stage}
+              section={section}
+              owns={owns}
+              review={recoveryReview}
+              onResolved={() => render((x) => x + 1)}
+            />
+          )}
           {adopt && (
             <button
               onClick={() => {
@@ -247,6 +260,150 @@ export function PreparationForm({
               </button>
             </div>
           )}
+        </>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </div>
+  );
+}
+
+export type ExistingRecordReview = {
+  scope?: string;
+  read: (id: string) => Promise<Row>;
+  onAdopt?: (record: Row) => void;
+};
+// Positive records only. This bounded page read never treats list absence as proof.
+export async function existingScopedRecord(
+  path: string,
+  id: string,
+  matches: (record: Row) => boolean,
+): Promise<Row> {
+  const rows = await api<Row[]>(
+    path + (path.includes("?") ? "&" : "?") + "limit=500",
+  );
+  const record = rows.find((x) => x.id === id);
+  if (!record || !matches(record))
+    throw new Error(
+      "Existing record does not match the original operation context. Continue operational review; absence does not prove failure.",
+    );
+  return record;
+}
+export function ExistingRecordRecovery({
+  draft,
+  stage,
+  section,
+  owns,
+  review,
+  onResolved,
+}: {
+  draft: ReceptionDraft;
+  stage: ReceptionCommandStage;
+  section: string;
+  owns: () => boolean;
+  review: ExistingRecordReview;
+  onResolved: () => void;
+}) {
+  const app = useApp(),
+    live = useRef(app),
+    mounted = useRef(true);
+  live.current = app;
+  const [id, setId] = useState(""),
+    [checked, setChecked] = useState<Row>(),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const ar = app.lang === "ar";
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
+  );
+  const check = async (adopt = false) => {
+    if (!owns() || busy || !draft.versions["reviewRequired:" + stage]) return;
+    const authority = live.current.actor,
+      access = live.current.accessRevision;
+    setBusy(true);
+    setError("");
+    try {
+      const current = await review.read(id.trim());
+      if (
+        !mounted.current ||
+        !owns() ||
+        live.current.actor !== authority ||
+        live.current.accessRevision !== access ||
+        !draft.versions["reviewRequired:" + stage]
+      )
+        return;
+      if (
+        !adopt ||
+        !checked ||
+        JSON.stringify(current) !== JSON.stringify(checked)
+      ) {
+        setChecked(current);
+        if (adopt)
+          setError(
+            ar
+              ? "تغير السجل؛ راجع النتيجة الحالية ثم اعتمدها."
+              : "Record changed; review its current audited outcome before adopting.",
+          );
+        return;
+      }
+      delete draft.sections[section];
+      delete draft.versions[section];
+      delete draft.versions["dirty:" + section];
+      delete draft.versions["reviewRequired:" + stage];
+      if (!draft.completedStages.includes(stage))
+        draft.completedStages.push(stage);
+      setChecked(undefined);
+      setId("");
+      review.onAdopt?.(current);
+      onResolved();
+      live.current.changed();
+    } catch (e) {
+      if (mounted.current && owns() && live.current.actor === authority) {
+        setChecked(undefined);
+        setError((e as Error).message);
+      }
+    } finally {
+      if (mounted.current) setBusy(false);
+    }
+  };
+  return (
+    <div>
+      <p>
+        {ar
+          ? "اختر السجل الموجود الذي يخص العملية السابقة. راجع هويته وحالته الحالية؛ الاعتماد لا يعيد إرسال الطلب السابق."
+          : "Identify the existing record for the previous operation. Review its exact identity and current audited outcome before adopting."}
+      </p>
+      <label>
+        {ar ? "معرف السجل الموجود" : "Existing record ID"}
+        <input
+          aria-label={ar ? "معرف السجل الموجود" : "Existing record ID"}
+          value={id}
+          disabled={busy}
+          onChange={(e) => {
+            setId(e.target.value);
+            setChecked(undefined);
+          }}
+        />
+      </label>
+      <button
+        disabled={busy || !id.trim() || !app.online}
+        onClick={() => void check()}
+      >
+        {ar ? "فحص السجل الموجود" : "Check existing record"}
+      </button>
+      {checked && (
+        <>
+          <pre>{JSON.stringify(checked, null, 2)}</pre>
+          <button
+            disabled={busy || !app.online}
+            onClick={() => void check(true)}
+          >
+            {ar
+              ? "اعتماد السجل الموجود بعد الفحص"
+              : "Adopt checked existing record"}
+          </button>
         </>
       )}
       {error && <p role="alert">{error}</p>}

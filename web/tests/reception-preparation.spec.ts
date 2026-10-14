@@ -573,4 +573,845 @@ test("preparation retains explicit manual queue and room-exit commands", async (
     4,
   );
 });
-test('registration priority and carry-forward refresh preserve dirty intake and never auto-reorder',async({page})=>{const calls=await preparationFixture(page);let current:any={...row,operatingDay:'2030-01-13',queueOrder:2};await page.route('**/api/v1/staff/reception/visits/visit-a/preparation',route=>route.fulfill({json:{data:{visit:current,intake:{version:current.version,chiefComplaint:'',observations:{},requirements:['chiefComplaint'],fields:[],observationHistory:[]}}}}));await page.route('**/api/v1/staff/visits/visit-a/registration',route=>{const body=route.request().postDataJSON();calls.push({path:new URL(route.request().url()).pathname,method:'POST',body,key:route.request().headers()['idempotency-key']});current={...current,priority:body.priority,version:4};return route.fulfill({json:{data:current}})});await page.route('**/api/v1/staff/visits/visit-a/carry-forward',route=>{calls.push({path:new URL(route.request().url()).pathname,method:'POST',body:route.request().postDataJSON(),key:route.request().headers()['idempotency-key']});current={...current,version:5,operatingDay:'2030-01-14',queueOrder:3};return route.fulfill({json:{data:current}})});await page.getByRole('button',{name:'Maya Synthetic',exact:true}).click();await page.getByLabel('Chief complaint',{exact:true}).fill('Keep original intake');await page.getByText('Edit visit registration',{exact:true}).click();await page.getByRole('dialog').getByLabel('Priority',{exact:true}).selectOption('urgent');await page.getByLabel('Registration change reason').fill('Clinical urgency');await page.getByRole('button',{name:'Save registration',exact:true}).click();await expect(page.getByText('Urgent — queue order retained',{exact:true})).toBeVisible();await expect(page.getByLabel('Chief complaint',{exact:true})).toHaveValue('Keep original intake');await page.getByLabel('Carry-forward reason').fill('Returned today');await page.getByRole('button',{name:'Carry waiting visit to today'}).click();await expect.poll(()=>calls.filter(c=>c.path.endsWith('/carry-forward')).length).toBe(1);expect(calls.find(c=>c.path.endsWith('/carry-forward'))?.body.version).toBe(4);expect(await page.evaluate(()=>(window as any).preparationDrafts.current['preparation:visit-a'].versions.intake)).toBe(3);await page.keyboard.press('Escape');await page.getByLabel('Queue sort').selectOption('arrival');expect(calls.filter(c=>c.path.endsWith('/queue')&&c.method==='POST')).toHaveLength(0);});
+test("registration priority and carry-forward refresh preserve dirty intake and never auto-reorder", async ({
+  page,
+}) => {
+  const calls = await preparationFixture(page);
+  let current: any = { ...row, operatingDay: "2030-01-13", queueOrder: 2 };
+  await page.route(
+    "**/api/v1/staff/reception/visits/visit-a/preparation",
+    (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            visit: current,
+            intake: {
+              version: current.version,
+              chiefComplaint: "",
+              observations: {},
+              requirements: ["chiefComplaint"],
+              fields: [],
+              observationHistory: [],
+            },
+          },
+        },
+      }),
+  );
+  await page.route("**/api/v1/staff/visits/visit-a/registration", (route) => {
+    const body = route.request().postDataJSON();
+    calls.push({
+      path: new URL(route.request().url()).pathname,
+      method: "POST",
+      body,
+      key: route.request().headers()["idempotency-key"],
+    });
+    current = { ...current, priority: body.priority, version: 4 };
+    return route.fulfill({ json: { data: current } });
+  });
+  await page.route("**/api/v1/staff/visits/visit-a/carry-forward", (route) => {
+    calls.push({
+      path: new URL(route.request().url()).pathname,
+      method: "POST",
+      body: route.request().postDataJSON(),
+      key: route.request().headers()["idempotency-key"],
+    });
+    current = {
+      ...current,
+      version: 5,
+      operatingDay: "2030-01-14",
+      queueOrder: 3,
+    };
+    return route.fulfill({ json: { data: current } });
+  });
+  await page
+    .getByRole("button", { name: "Maya Synthetic", exact: true })
+    .click();
+  await page
+    .getByLabel("Chief complaint", { exact: true })
+    .fill("Keep original intake");
+  await page.getByText("Edit visit registration", { exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByLabel("Priority", { exact: true })
+    .selectOption("urgent");
+  await page.getByLabel("Registration change reason").fill("Clinical urgency");
+  await page
+    .getByRole("button", { name: "Save registration", exact: true })
+    .click();
+  await expect(
+    page.getByText("Urgent — queue order retained", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Chief complaint", { exact: true })).toHaveValue(
+    "Keep original intake",
+  );
+  await page.getByLabel("Carry-forward reason").fill("Returned today");
+  await page
+    .getByRole("button", { name: "Carry waiting visit to today" })
+    .click();
+  await expect
+    .poll(() => calls.filter((c) => c.path.endsWith("/carry-forward")).length)
+    .toBe(1);
+  expect(
+    calls.find((c) => c.path.endsWith("/carry-forward"))?.body.version,
+  ).toBe(4);
+  expect(
+    await page.evaluate(
+      () =>
+        (window as any).preparationDrafts.current["preparation:visit-a"]
+          .versions.intake,
+    ),
+  ).toBe(3);
+  await page.keyboard.press("Escape");
+  await page.getByLabel("Queue sort").selectOption("arrival");
+  expect(
+    calls.filter((c) => c.path.endsWith("/queue") && c.method === "POST"),
+  ).toHaveLength(0);
+});
+
+test("fix1 partial booking receipts continue only after exact successful hold", async ({
+  page,
+}) => {
+  await preparationFixture(
+    page,
+    ["payments.record", "appointments.manage"],
+    "payments",
+  );
+  const cash: any[] = [],
+    holds: any[] = [];
+  let held = 0;
+  await page.route("**/api/v1/staff/appointments?*", (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            id: "appointment-a",
+            patientId: "source-child",
+            appointmentFunding: {
+              status: held === 2500 ? "covered" : held ? "partial" : "unfunded",
+              outstandingMinor: 2500 - held,
+            },
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/v1/staff/payments/cash", (route) => {
+    cash.push({
+      key: route.request().headers()["idempotency-key"],
+      body: route.request().postDataJSON(),
+    });
+    return route.fulfill({ json: { data: { id: "receipt-" + cash.length } } });
+  });
+  await page.route("**/api/v1/staff/payments/*/allocations", (route) =>
+    route.fulfill({
+      json: { data: { unallocatedMinor: 2500, allocations: [] } },
+    }),
+  );
+  await page.route(
+    "**/api/v1/staff/appointments/appointment-a/advance-payments",
+    (route) => {
+      const body = route.request().postDataJSON();
+      holds.push({ key: route.request().headers()["idempotency-key"], body });
+      if (holds.length === 1) return route.abort("failed");
+      held += body.amountMinor;
+      return route.fulfill({
+        json: {
+          data: {
+            id: "hold-" + holds.length,
+            appointmentId: "appointment-a",
+            paymentId: body.paymentId,
+            amountMinor: body.amountMinor,
+            state: "held",
+            version: 1,
+          },
+        },
+      });
+    },
+  );
+  await page.route(
+    "**/api/v1/staff/appointments/appointment-a/advance-payments?*",
+    (route) => {
+      const h = holds.at(-1)!;
+      return route.fulfill({
+        json: {
+          data: [
+            {
+              id: "hold-" + holds.length,
+              patientId: "source-child",
+              paymentPatientId: "source-child",
+              paymentVisitId: "",
+              visitId: "",
+              appointmentId: "appointment-a",
+              paymentId: h.body.paymentId,
+              amountMinor: h.body.amountMinor,
+              state: "held",
+              version: 1,
+              appointmentStatus: "scheduled",
+              appointmentVersion: 1,
+            },
+          ],
+        },
+      });
+    },
+  );
+  for (const [index, amount] of ["10", "15"].entries()) {
+    const form = page.locator("form").filter({
+      has: page.getByRole("button", {
+        name: "Record cash receipt",
+        exact: true,
+      }),
+    });
+    await form.getByLabel("Amount (EGP)").fill(amount);
+    await form.getByLabel("Receipt reference").fill("booking part " + index);
+    await form
+      .getByRole("button", { name: "Record cash receipt", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Reserve booking advance", exact: true })
+      .click();
+    if (index === 0) {
+      await expect(
+        page.getByRole("button", {
+          name: "Start another cash receipt",
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      await page
+        .getByRole("button", { name: "Retry same request", exact: true })
+        .click();
+      await expect(
+        page.getByText("Partial booking advance reserved", { exact: true }),
+      ).toBeVisible();
+      await page
+        .getByRole("button", {
+          name: "Start another cash receipt",
+          exact: true,
+        })
+        .click();
+    }
+  }
+  await expect(
+    page.getByText("Advance covers this booking", { exact: true }),
+  ).toBeVisible();
+  expect(cash).toHaveLength(2);
+  expect(holds).toHaveLength(3);
+  expect(holds[1]).toEqual(holds[0]);
+  expect(cash[0].key).not.toBe(cash[1].key);
+  expect(holds.map((h) => h.body.paymentId)).toEqual([
+    "receipt-1",
+    "receipt-1",
+    "receipt-2",
+  ]);
+  expect(cash.map((c) => c.body.visitId)).toEqual([undefined, undefined]);
+  expect(holds.map((h) => h.body.amountMinor)).toEqual([1000, 1000, 1500]);
+  await expect(
+    page.getByRole("button", {
+      name: "Start another cash receipt",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  const drafts = await page.evaluate(
+    () => (window as any).preparationDrafts.current,
+  );
+  expect(
+    drafts["booking-pay:receipt:receipt-1"].attempts["payment.record"].result
+      .id,
+  ).toBe("receipt-1");
+});
+
+for (const status of ["pending", "uncertain", "confirmed"]) {
+  test(`fix1 cash recovery explicitly adopts exact existing receipt after ${status} sanitation`, async ({
+    page,
+  }) => {
+    await preparationFixture(
+      page,
+      ["payments.record", "appointments.manage"],
+      "payments",
+    );
+    let original = true;
+    await page.route("**/api/v1/staff/payments?*", (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              id: "known",
+              patientId: original ? "source-child" : "canonical-child",
+              visitId: null,
+              method: "cash",
+              amountMinor: 1000,
+              reference: "audited",
+            },
+          ],
+        },
+      }),
+    );
+    await page.route("**/api/v1/staff/payments/known/allocations", (route) =>
+      route.fulfill({
+        json: {
+          data: { paymentId: "known", unallocatedMinor: 1000, allocations: [] },
+        },
+      }),
+    );
+    await page.evaluate((status) => {
+      const d = (window as any).preparationDrafts.current["booking-pay"];
+      d.attempts["payment.record"] = {
+        path: "/staff/payments/cash",
+        method: "POST",
+        body: { reference: "revoked-secret" },
+        result: { id: "known" },
+        status,
+        idempotencyKey: "revoked-key",
+      };
+      (window as any).preparationPermissions(["appointments.manage"]);
+    }, status);
+    expect(
+      await page.evaluate(() =>
+        JSON.stringify((window as any).preparationDrafts.current),
+      ),
+    ).not.toMatch(/revoked-secret|revoked-key/);
+    await page.evaluate(() =>
+      (window as any).preparationPermissions([
+        "payments.record",
+        "appointments.manage",
+      ]),
+    );
+    await expect(
+      page.getByRole("button", { name: "Record cash receipt", exact: true }),
+    ).toHaveCount(0);
+    await page.getByLabel("Existing record ID", { exact: true }).fill("known");
+    original = false;
+    await page
+      .getByRole("button", { name: "Check existing record", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", {
+        name: "Adopt checked existing record",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    original = true;
+    await page
+      .getByRole("button", { name: "Check existing record", exact: true })
+      .click();
+    await page
+      .getByRole("button", {
+        name: "Adopt checked existing record",
+        exact: true,
+      })
+      .click();
+    await expect(
+      page.getByLabel("Existing record ID", { exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", {
+        name: "Reserve booking advance",
+        exact: true,
+      }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(
+        () =>
+          (window as any).preparationDrafts.current["booking-pay"].versions[
+            "reviewRequired:payment.record"
+          ],
+      ),
+    ).toBeUndefined();
+    await page.getByLabel("Allocation amount", { exact: true }).fill("5");
+    await expect(
+      page.getByRole("button", {
+        name: "Adopt checked existing record",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByLabel("Allocation amount", { exact: true }),
+    ).toHaveValue("5");
+  });
+}
+
+for (const [stage, key, id] of [
+  ["register.manage", "booking-pay:register", "register-a"],
+  ["transfer.report", "booking-pay", "report-a"],
+  ["payment.verify", "booking-pay:verify:report-a", "report-a"],
+  ["refund.request", "booking-pay", "refund-a"],
+  ["payment.allocate", "booking-pay:allocate:known", "held-a"],
+]) {
+  test(`fix1 financial ${stage} adopts exact existing operation`, async ({
+    page,
+  }) => {
+    const perms = [
+      "payments.record",
+      "payments.verify",
+      "refunds.request",
+      "appointments.manage",
+    ];
+    await preparationFixture(page, perms, "payments");
+    await page.route("**/api/v1/staff/payments?*", (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              id: "known",
+              patientId: "source-child",
+              visitId: null,
+              method: "cash",
+              amountMinor: 1000,
+            },
+          ],
+        },
+      }),
+    );
+    await page.route("**/api/v1/staff/payments/known/allocations", (route) =>
+      route.fulfill({
+        json: {
+          data: { paymentId: "known", unallocatedMinor: 1000, allocations: [] },
+        },
+      }),
+    );
+    await page.route("**/api/v1/staff/transfer-reports?*", (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              id: "report-a",
+              patientId: "source-child",
+              appointmentId: "appointment-a",
+              visitId: null,
+              reference: "linked",
+              status: "verified",
+              paymentId: "known",
+              version: 2,
+            },
+          ],
+        },
+      }),
+    );
+    await page.route("**/api/v1/staff/refunds?*", (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              id: "refund-a",
+              patientId: "source-child",
+              paymentId: "known",
+              status: "requested",
+              version: 1,
+            },
+          ],
+        },
+      }),
+    );
+    await page.route("**/api/v1/staff/register/register-a", (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            id: "register-a",
+            openedBy: "synthetic",
+            openedAt: "2030-01-01T08:00:00Z",
+            closedBy: "synthetic",
+            closedAt: "2030-01-01T18:00:00Z",
+            countedMinor: 1000,
+            reason: "shift",
+          },
+        },
+      }),
+    );
+    await page.route(
+      "**/api/v1/staff/appointments/appointment-a/advance-payments?*",
+      (route) =>
+        route.fulfill({
+          json: {
+            data: [
+              {
+                id: "held-a",
+                patientId: "source-child",
+                paymentPatientId: "source-child",
+                paymentVisitId: "",
+                visitId: "",
+                appointmentId: "appointment-a",
+                paymentId: "known",
+                amountMinor: 1000,
+                state: "held",
+                version: 1,
+              },
+            ],
+          },
+        }),
+    );
+    await page.evaluate(() => (window as any).preparationRefresh());
+    if (stage === "payment.allocate")
+      await page
+        .getByRole("button", { name: "Select for allocation", exact: true })
+        .click();
+    await page.evaluate(
+      ({ stage, key }) => {
+        const drafts = (window as any).preparationDrafts.current;
+        drafts[key] ||= {
+          key,
+          context: {
+            patientId: "source-child",
+            appointmentId: "appointment-a",
+          },
+          sections: {},
+          attempts: {},
+          versions: {},
+          completedStages: [],
+        };
+        drafts[key].attempts[stage] = {
+          status: "confirmed",
+          path: "/private",
+          method: "POST",
+          body: { reference: "revoked-finance" },
+          result: { id: "lost" },
+          idempotencyKey: "revoked-key",
+        };
+        (window as any).preparationPermissions(["appointments.manage"]);
+      },
+      { stage, key },
+    );
+    await page.evaluate(
+      (perms) => (window as any).preparationPermissions(perms),
+      perms,
+    );
+    if (stage === "transfer.report")
+      await page.getByText("Report transfer", { exact: true }).click();
+    if (stage === "refund.request")
+      await page.getByText("Request refund", { exact: true }).click();
+    await page.getByLabel("Existing record ID", { exact: true }).fill(id);
+    await page
+      .getByRole("button", { name: "Check existing record", exact: true })
+      .click();
+    await page
+      .getByRole("button", {
+        name: "Adopt checked existing record",
+        exact: true,
+      })
+      .click();
+    await expect(
+      page.getByLabel("Existing record ID", { exact: true }),
+    ).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        ({ stage, key }) =>
+          (window as any).preparationDrafts.current[key].versions[
+            "reviewRequired:" + stage
+          ],
+        { stage, key },
+      ),
+    ).toBeUndefined();
+  });
+}
+
+test("fix1 delayed receipt recovery cannot publish checked data after authority replacement", async ({
+  page,
+}) => {
+  await preparationFixture(
+    page,
+    ["payments.record", "appointments.manage"],
+    "payments",
+  );
+  await page.evaluate(() => {
+    const d = (window as any).preparationDrafts.current["booking-pay"];
+    d.attempts["payment.record"] = {
+      status: "uncertain",
+      path: "/private",
+      method: "POST",
+      body: {},
+      idempotencyKey: "revoked-key",
+    };
+    (window as any).preparationPermissions(["appointments.manage"]);
+  });
+  await page.evaluate(() =>
+    (window as any).preparationPermissions([
+      "payments.record",
+      "appointments.manage",
+    ]),
+  );
+  let release!: () => void, started!: () => void;
+  const entered = new Promise<void>((r) => (started = r)),
+    resume = new Promise<void>((r) => (release = r));
+  await page.route("**/api/v1/staff/payments?*", async (route) => {
+    started();
+    await resume;
+    return route.fulfill({
+      json: {
+        data: [
+          {
+            id: "known",
+            patientId: "source-child",
+            visitId: null,
+            method: "cash",
+            amountMinor: 1000,
+            reference: "private-checked-row",
+          },
+        ],
+      },
+    });
+  });
+  await page.getByLabel("Existing record ID", { exact: true }).fill("known");
+  await page
+    .getByRole("button", { name: "Check existing record", exact: true })
+    .click();
+  await entered;
+  await page.evaluate(() =>
+    (window as any).preparationPermissions(["appointments.manage"]),
+  );
+  await page.evaluate(() =>
+    (window as any).preparationPermissions([
+      "payments.record",
+      "appointments.manage",
+    ]),
+  );
+  release();
+  await expect(
+    page.getByLabel("Existing record ID", { exact: true }),
+  ).toHaveValue("");
+  await expect(
+    page.getByRole("button", {
+      name: "Adopt checked existing record",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(
+    page.locator("pre").filter({ hasText: "private-checked-row" }),
+  ).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () =>
+        (window as any).preparationDrafts.current["booking-pay"].versions[
+          "reviewRequired:payment.record"
+        ],
+    ),
+  ).toBe(1);
+});
+
+test("fix1 current visit cash remains available when both original booking and visit IDs are supplied", async ({
+  page,
+}) => {
+  await preparationFixture(
+    page,
+    ["payments.record", "appointments.manage"],
+    "payments",
+    "visit-a",
+  );
+  const posts: any[] = [];
+  await page.route("**/api/v1/staff/payments/cash", (route) => {
+    posts.push(route.request().postDataJSON());
+    return route.fulfill({ json: { data: { id: "visit-receipt" } } });
+  });
+  const form = page.locator("form").filter({
+    has: page.getByRole("button", {
+      name: "Record cash receipt",
+      exact: true,
+    }),
+  });
+  await form.getByLabel("Amount (EGP)").fill("10");
+  await form
+    .getByRole("button", { name: "Record cash receipt", exact: true })
+    .click();
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0].visitId).toBe("visit-a");
+  await expect(
+    page.getByRole("button", { name: "Record cash receipt", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Reserve booking advance", exact: true }),
+  ).toHaveCount(0);
+});
+
+for (const change of ["none", "proof", "authority", "context"]) {
+  test(`fix1 writer-only deliberate next receipt rechecks owned current hold ${change}`, async ({
+    page,
+  }) => {
+    const calls = await preparationFixture(
+      page,
+      ["payments.record"],
+      "payments",
+    );
+    const cash: any[] = [],
+      holds: any[] = [];
+    let proofVersion = 1;
+    let paused = false,
+      release!: () => void,
+      entered!: () => void;
+    const pending = new Promise<void>((r) => (entered = r)),
+      resume = new Promise<void>((r) => (release = r));
+    await page.route("**/api/v1/staff/payments/cash", (route) => {
+      cash.push({
+        key: route.request().headers()["idempotency-key"],
+        body: route.request().postDataJSON(),
+      });
+      return route.fulfill({ json: { data: { id: "owned-" + cash.length } } });
+    });
+    await page.route("**/api/v1/staff/payments/*/allocations", (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            paymentId: "owned-1",
+            unallocatedMinor: 1000,
+            allocations: [],
+          },
+        },
+      }),
+    );
+    await page.route(
+      "**/api/v1/staff/appointments/appointment-a/advance-payments",
+      (route) => {
+        holds.push({
+          key: route.request().headers()["idempotency-key"],
+          body: route.request().postDataJSON(),
+        });
+        if (holds.length === 1) return route.abort("failed");
+        return route.fulfill({
+          json: {
+            data: {
+              id: "owned-hold",
+              appointmentId: "appointment-a",
+              paymentId: "owned-1",
+              amountMinor: 1000,
+              state: "held",
+              version: 1,
+            },
+          },
+        });
+      },
+    );
+    await page.route(
+      "**/api/v1/staff/appointments/appointment-a/advance-payments?*",
+      async (route) => {
+        if (paused) {
+          entered();
+          await resume;
+        }
+        return route.fulfill({
+          json: {
+            data: [
+              {
+                id: "owned-hold",
+                patientId: "source-child",
+                paymentPatientId: "source-child",
+                paymentVisitId: "",
+                visitId: "",
+                appointmentId: "appointment-a",
+                paymentId: "owned-1",
+                amountMinor: 1000,
+                state: "held",
+                version: proofVersion,
+                appointmentStatus: "scheduled",
+                appointmentVersion: proofVersion,
+              },
+            ],
+          },
+        });
+      },
+    );
+    const form = page.locator("form").filter({
+      has: page.getByRole("button", {
+        name: "Record cash receipt",
+        exact: true,
+      }),
+    });
+    await form.getByLabel("Amount (EGP)").fill("10");
+    await form
+      .getByRole("button", { name: "Record cash receipt", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Reserve booking advance", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", {
+        name: "Start another cash receipt",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await page
+      .getByRole("button", { name: "Retry same request", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", {
+        name: "Start another cash receipt",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        "Remaining booking coverage is unavailable with your current access. Record only money actually received; authorized staff must review coverage.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    if (change === "proof") proofVersion = 2;
+    if (change === "authority" || change === "context") paused = true;
+    await page
+      .getByRole("button", { name: "Start another cash receipt", exact: true })
+      .click();
+    if (change === "authority") {
+      await pending;
+      await page.evaluate(() =>
+        (window as any).preparationPermissions(["queue.read"]),
+      );
+      release();
+      await page.evaluate(() =>
+        (window as any).preparationPermissions(["payments.record"]),
+      );
+      await expect(
+        page.getByRole("button", { name: "Record cash receipt", exact: true }),
+      ).toHaveCount(0);
+    } else if (change === "context") {
+      await pending;
+      await page.evaluate(() =>
+        (window as any).preparationPaymentContext({
+          patientId: "source-child",
+          appointmentId: "appointment-b",
+          visitId: "",
+        }),
+      );
+      release();
+      await expect(
+        page.getByRole("button", { name: "Record cash receipt", exact: true }),
+      ).toHaveCount(0);
+      expect(
+        await page.evaluate(
+          () =>
+            (window as any).preparationDrafts.current[
+              "booking-pay:receipt:owned-1"
+            ],
+        ),
+      ).toBeUndefined();
+    } else if (change === "proof") {
+      await expect(
+        page.getByText(
+          "Advance changed; review the current audited operation before another receipt.",
+          { exact: true },
+        ),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Record cash receipt", exact: true }),
+      ).toHaveCount(0);
+    } else {
+      await expect(
+        page.getByRole("button", { name: "Record cash receipt", exact: true }),
+      ).toBeVisible();
+      await form.getByLabel("Amount (EGP)").fill("5");
+      await form
+        .getByRole("button", { name: "Record cash receipt", exact: true })
+        .click();
+      await expect.poll(() => cash.length).toBe(2);
+      expect(cash[1].key).not.toBe(cash[0].key);
+      expect(
+        await page.evaluate(
+          () =>
+            (window as any).preparationDrafts.current[
+              "booking-pay:receipt:owned-1"
+            ].attempts["payment.record"].result.id,
+        ),
+      ).toBe("owned-1");
+    }
+    expect(holds[1]).toEqual(holds[0]);
+    expect(
+      calls.some((c) => c.path === "/api/v1/staff/appointments"),
+    ).toBeFalsy();
+    await expect(
+      page.getByText("Advance covers this booking", { exact: true }),
+    ).toHaveCount(0);
+  });
+}

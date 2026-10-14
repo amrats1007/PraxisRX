@@ -189,3 +189,72 @@ test("fetched intake drops on clinical read loss despite retained clinical write
     expect(result.fetched.versions["reviewRequired:visit.intake"]).toBe(1);
   }
 });
+
+test("fix1 every introduced money result and file stage sanitizes all attempt outcomes", async ({
+  page,
+}) => {
+  await page.goto("about:blank");
+  await page.addScriptTag({ content: bundle.outputFiles[0].text });
+  const stages = [
+    "register.manage",
+    "payment.record",
+    "payment.allocate",
+    "transfer.report",
+    "payment.verify",
+    "refund.request",
+    "result.capture",
+    "result.correct",
+    "result.review",
+    "result.review.visibility",
+    "result.restrict",
+    "result.upload",
+    "external.upload",
+  ];
+  const output = await page.evaluate(
+    (stages) =>
+      stages.flatMap((stage) =>
+        ["pending", "uncertain", "confirmed"].map((status) => {
+          const draft = {
+            key: "d",
+            context: {
+              patientId: "original",
+              visitId: "v",
+              appointmentId: "a",
+            },
+            completedStages: [stage],
+            versions: {},
+            sections: {
+              paymentRecord: { private: "secret-section" },
+              results: { private: "secret-section" },
+              externalUpload: { private: "secret-section" },
+              allocation: { private: "secret-section" },
+            },
+            attempts: {
+              [stage]: {
+                status,
+                path: "/private",
+                method: "POST",
+                body: { private: "secret-body" },
+                result: { private: "secret-result" },
+                idempotencyKey: "secret-key",
+              },
+            },
+          };
+          const ref = { current: { d: draft } };
+          (window as any).sanitizeReceptionDrafts(ref, {
+            id: "same",
+            portal: "staff",
+            permissions: ["queue.read"],
+          });
+          return { stage, status, draft: ref.current.d };
+        }),
+      ),
+    stages,
+  );
+  for (const { stage, draft } of output) {
+    expect(JSON.stringify(draft)).not.toMatch(/secret-|\/private/);
+    expect(draft.versions["reviewRequired:" + stage]).toBe(1);
+    expect(draft.attempts).toEqual({});
+    expect(draft.context.patientId).toBe("original");
+  }
+});

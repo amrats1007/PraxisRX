@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { parse, type Row } from "./api";
+import { api, field, parse, type Row } from "./api";
 import { Field, State, More, useApp, useResource } from "./ui";
 import { PreparationForm } from "./visit-preparation-form";
 import {
@@ -61,6 +61,37 @@ export function VisitResults({
               <PreparationForm
                 draftKey={draftKey + ":test:" + test.id}
                 stage="result.capture"
+                recoveryReview={{
+                  scope: [
+                    patientId,
+                    visitId,
+                    test.id,
+                    test.patientId,
+                    test.visitId,
+                  ].join("|"),
+                  read: async (id) => {
+                    if (id !== test.id)
+                      throw new Error(
+                        "Result must retain its exact original order",
+                      );
+                    const current = await api<Row>(
+                      "/staff/test-orders/" + encodeURIComponent(id),
+                    );
+                    if (
+                      current.id !== test.id ||
+                      field(current, "patientId") !==
+                        (test.patientId || patientId) ||
+                      (field(current, "visitId") || "") !==
+                        (field(test, "visitId") || visitId || "") ||
+                      !(Number(current.version) > 0)
+                    )
+                      throw new Error(
+                        "Original order context/version mismatch",
+                      );
+                    return current;
+                  },
+                  onAdopt: () => tests.reload(),
+                }}
                 section="results"
                 version={test.version}
                 initial={{ text: parse(test.result)?.text || "" }}
@@ -93,6 +124,7 @@ export function VisitResults({
             {can("attachments.upload") && can("results.capture") && (
               <ResultUpload
                 patientId={test.patientId || patientId}
+                visitId={field(test, "visitId") || visitId}
                 testOrderId={test.id}
                 onSaved={() => tests.reload()}
               />

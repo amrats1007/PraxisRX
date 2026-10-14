@@ -275,13 +275,11 @@ test("ordered result upload uses its exact order and shared retry attempt", asyn
       : route.fulfill({ json: { data: { id: "ordered-file" } } });
   });
   await page.evaluate(() => (window as any).preparationRefresh());
-  await page
-    .getByLabel("Result document", { exact: true })
-    .setInputFiles({
-      name: "ordered.pdf",
-      mimeType: "application/pdf",
-      buffer: Buffer.from("%PDF-1.4 ordered"),
-    });
+  await page.getByLabel("Result document", { exact: true }).setInputFiles({
+    name: "ordered.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4 ordered"),
+  });
   await page
     .getByRole("button", { name: "Upload result document", exact: true })
     .click();
@@ -292,3 +290,258 @@ test("ordered result upload uses its exact order and shared retry attempt", asyn
   expect(posts[1].body).toContain("order-a");
   expect(posts[1].body).not.toContain('name="externalResultId"');
 });
+
+for (const category of ["laboratory", "lab"]) {
+  test(`fix1 correction clears text and preserves valid category ${category}`, async ({
+    page,
+  }) => {
+    await preparationFixture(page, ["results.capture", "clinical.sign"], true);
+    const ancestor = {
+      ...external,
+      category,
+      result: { text: "Wrong text", extra: "preserve" },
+    };
+    let current: any = structuredClone(ancestor);
+    const posts: any[] = [];
+    await page.route("**/api/v1/staff/external-results**", (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (route.request().method() === "POST") {
+        const body = route.request().postDataJSON();
+        posts.push({ path, body });
+        if (path.endsWith("/correct"))
+          current = {
+            ...current,
+            id: "child",
+            sourceId: ancestor.id,
+            status: "captured",
+            version: 1,
+            result: body.result,
+          };
+        if (path.endsWith("/review"))
+          current = { ...current, status: "reviewed_signed", version: 2 };
+      }
+      return route.fulfill({
+        json: {
+          data: path.endsWith("/external-results") ? [current] : current,
+        },
+      });
+    });
+    await page.evaluate(() => (window as any).preparationRefresh());
+    await page
+      .getByRole("button", { name: "Correct external result", exact: true })
+      .click();
+    await expect(page.getByLabel("Category", { exact: true })).toHaveValue(
+      category,
+    );
+    await page.getByLabel("Result text (optional for document)").fill("");
+    await page
+      .getByLabel("Correction reason", { exact: true })
+      .fill("Remove incorrect transcription");
+    await page
+      .getByRole("button", { name: "Save correction for review" })
+      .click();
+    await expect
+      .poll(() => posts.filter((p) => p.path.endsWith("/correct")).length)
+      .toBe(1);
+    expect(posts[0].body.result).toEqual({ extra: "preserve", text: "" });
+    expect(posts[0].body.category).toBe(category);
+    await page
+      .getByRole("button", { name: "Review and approve result", exact: true })
+      .click();
+    await expect.poll(() => current.status).toBe("reviewed_signed");
+    expect(current.result).toEqual({ extra: "preserve", text: "" });
+    expect(ancestor.result).toEqual({ text: "Wrong text", extra: "preserve" });
+    await expect(page.getByText("Wrong text", { exact: true })).toHaveCount(0);
+  });
+}
+
+const recoveryCases = [
+  ["result.capture", "external:source-child:visit-a", "external-a"],
+  ["result.correct", "external:external-a", "child"],
+  ["result.review", "external-review:external-a", "external-a"],
+  ["result.review.visibility", "external-review:external-a", "external-a"],
+  ["result.restrict", "external-restrict:external-a", "external-a"],
+  ["external.upload", "external-upload:external-a", "file-a"],
+  ["result.upload", "test-upload:order-a", "ordered-file"],
+  ["result.capture", "results:source-child:test:order-a", "order-a"],
+];
+for (const [stage, key, id] of recoveryCases) {
+  test(`fix1 ${stage} ${key} restores checked existing outcome only`, async ({
+    page,
+  }) => {
+    const perms = [
+      "results.capture",
+      "attachments.upload",
+      "clinical.sign",
+      "clinical.restrict",
+    ];
+    if (stage === "result.review")
+      perms.splice(perms.indexOf("clinical.restrict"), 1);
+    await preparationFixture(page, perms, true);
+    let current: any = { ...external, recordVersion: 2 };
+    let fileOwner = "other-operator";
+    const order = {
+      id: "order-a",
+      patientId: "source-child",
+      visitId: "visit-a",
+      name: "Ordered CBC",
+      status: "result_received",
+      version: 3,
+      result: { text: "existing" },
+    };
+    await page.route("**/api/v1/staff/test-orders**", (route) =>
+      route.fulfill({
+        json: {
+          data: new URL(route.request().url()).pathname.endsWith("/test-orders")
+            ? [order]
+            : order,
+        },
+      }),
+    );
+    await page.route("**/api/v1/staff/external-results**", (route) =>
+      route.fulfill({
+        json: {
+          data: new URL(route.request().url()).pathname.endsWith(
+            "/external-results",
+          )
+            ? [current]
+            : new URL(route.request().url()).pathname.endsWith("/child")
+              ? { ...current, id: "child", sourceId: "external-a", version: 1 }
+              : current,
+        },
+      }),
+    );
+    await page.route("**/api/v1/staff/attachments?*", (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              id: "file-a",
+              patientId: "source-child",
+              recordId: null,
+              testOrderId: null,
+              threadId: null,
+              uploadedBy: fileOwner,
+              name: "lab.pdf",
+            },
+            {
+              id: "ordered-file",
+              patientId: "source-child",
+              recordId: null,
+              testOrderId: "order-a",
+              threadId: null,
+              uploadedBy: fileOwner,
+              name: "ordered.pdf",
+            },
+          ],
+        },
+      }),
+    );
+    await page.evaluate(() => (window as any).preparationRefresh());
+    await expect(
+      page.getByText("Original result", { exact: true }),
+    ).toBeVisible();
+    await page.evaluate(
+      ({ stage, key }) => {
+        const drafts = (window as any).preparationDrafts.current;
+        drafts[key] ||= {
+          key,
+          context: { patientId: "source-child", visitId: "visit-a" },
+          sections: {},
+          attempts: {},
+          versions: {},
+          completedStages: [],
+        };
+        drafts[key].attempts[stage] = {
+          status: "uncertain",
+          path: "/private",
+          method: "POST",
+          body: { text: "revoked-body" },
+          result: { private: "revoked-result" },
+          idempotencyKey: "revoked-nonce",
+        };
+        (window as any).preparationPermissions(["queue.read"]);
+      },
+      { stage, key },
+    );
+    expect(
+      await page.evaluate(() =>
+        JSON.stringify((window as any).preparationDrafts.current),
+      ),
+    ).not.toMatch(/revoked-body|revoked-result|revoked-nonce/);
+    await page.evaluate(
+      (perms) => (window as any).preparationPermissions(perms),
+      perms,
+    );
+    if (key.startsWith("external:source"))
+      await page
+        .getByRole("button", { name: "Capture external result", exact: true })
+        .click();
+    if (stage === "result.restrict")
+      await page
+        .locator("summary")
+        .filter({ hasText: "Guardian visibility" })
+        .click();
+    await page.getByLabel("Existing record ID", { exact: true }).fill(id);
+    await page
+      .getByRole("button", { name: "Check existing record", exact: true })
+      .click();
+    if (stage.endsWith("upload")) {
+      await expect(
+        page.getByText(/Existing record does not match/),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", {
+          name: "Adopt checked existing record",
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      fileOwner = "synthetic";
+      await page
+        .getByRole("button", { name: "Check existing record", exact: true })
+        .click();
+    }
+    if (stage === "result.review") {
+      current = { ...current, version: 5, status: "reviewed_signed" };
+      await page
+        .getByRole("button", {
+          name: "Adopt checked existing record",
+          exact: true,
+        })
+        .click();
+      await expect(
+        page.getByText(
+          "Record changed; review its current audited outcome before adopting.",
+          { exact: true },
+        ),
+      ).toBeVisible();
+      expect(
+        await page.evaluate(
+          ({ key, stage }) =>
+            (window as any).preparationDrafts.current[key].versions[
+              "reviewRequired:" + stage
+            ],
+          { key, stage },
+        ),
+      ).toBe(1);
+    }
+    await page
+      .getByRole("button", {
+        name: "Adopt checked existing record",
+        exact: true,
+      })
+      .click();
+    await expect(
+      page.getByLabel("Existing record ID", { exact: true }),
+    ).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        ({ key, stage }) =>
+          (window as any).preparationDrafts.current[key].versions[
+            "reviewRequired:" + stage
+          ],
+        { key, stage },
+      ),
+    ).toBeUndefined();
+  });
+}

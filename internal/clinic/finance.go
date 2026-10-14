@@ -11,6 +11,8 @@ import (
 
 func (s *Service) registerFinance(mux *http.ServeMux, mw core.Middleware) {
 	s.route(mux, mw, "POST", "staff/appointments/{id}/advance-payments", "payments.record", false, s.advancePayment)
+	s.route(mux, mw, "GET", "staff/appointments/{id}/advance-payments", paymentProofRead, false, s.advanceProof)
+	s.route(mux, mw, "GET", "staff/register/{id}", "payments.record|refunds.execute", false, s.registerProof)
 	const financeRead = "payments.record|payments.verify|refunds.request|refunds.approve|refunds.execute"
 	for _, portal := range []string{"staff", "guardian"} {
 		guardian := portal == "guardian"
@@ -79,6 +81,10 @@ func (s *Service) registerFinance(mux *http.ServeMux, mw core.Middleware) {
 	s.route(mux, mw, "POST", "staff/register/{id}/close", "payments.record", false, s.closeRegister)
 }
 func (s *Service) financeList(w http.ResponseWriter, r *http.Request, table string, guardian bool) {
+	if !guardian && table == "payment_reports" && r.URL.Query().Get("appointmentId") != "" {
+		s.bookingReportProof(w, r)
+		return
+	}
 	where, args := "1=1", []any{}
 	p := r.URL.Query().Get("patientId")
 	if guardian {
@@ -106,7 +112,11 @@ func (s *Service) financeList(w http.ResponseWriter, r *http.Request, table stri
 		where += " AND visit_id=?"
 		args = append(args, visit)
 	}
-	out, err := pageRows(w, r, s.E.DB, "SELECT * FROM "+table+" WHERE "+where+" ORDER BY created_at DESC,id DESC", args...)
+	columns := "*"
+	if !guardian && table == "payment_reports" {
+		columns = "payment_reports.*,(SELECT l.appointment_id FROM appointment_transfer_reports l WHERE l.report_id=payment_reports.id) AS appointment_id"
+	}
+	out, err := pageRows(w, r, s.E.DB, "SELECT "+columns+" FROM "+table+" WHERE "+where+" ORDER BY created_at DESC,id DESC", args...)
 	if err == nil {
 		for _, item := range out {
 			if table == "payments" {
@@ -127,6 +137,13 @@ func (s *Service) financeList(w http.ResponseWriter, r *http.Request, table stri
 				item["adjustedMinor"] = state.AdjustedMinor
 				item["allocatedMinor"] = state.AllocatedMinor
 				item["outstandingMinor"] = state.OutstandingMinor
+			}
+		}
+	}
+	if !guardian && table == "payment_reports" && err == nil {
+		for _, x := range out {
+			if x["appointmentId"] == nil {
+				delete(x, "appointmentId")
 			}
 		}
 	}
