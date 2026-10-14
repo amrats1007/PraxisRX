@@ -19,6 +19,8 @@ import { QueuePanel } from "./reception-queue";
 import { commandAttempt, type CommandAttempt } from "./reception-state";
 import {
   defaultReceptionPreferences,
+  projectReceptionFilters,
+  projectReceptionPreferences,
   receptionCapabilities,
   receptionFinanceAccess,
   receptionPreferencesAccess,
@@ -47,7 +49,7 @@ export function ReceptionDesk({
   const c = receptionCapabilities(actor),
     ar = lang === "ar";
   const canDay = c.queueRead || c.intake;
-  const canFilterPayment = actor?.permissions.some((permission) =>
+  const canFilterPayment = !!actor?.permissions.some((permission) =>
     [
       "*",
       "payments.record",
@@ -59,6 +61,26 @@ export function ReceptionDesk({
     ].includes(permission),
   );
   const canFilterPreparation = c.intake || c.clinicalRead;
+  const readinessRights = useRef({
+    payment: canFilterPayment,
+    preparation: canFilterPreparation,
+  });
+  readinessRights.current = {
+    payment: canFilterPayment,
+    preparation: canFilterPreparation,
+  };
+  const safeFilters = (value: ReceptionFilters) =>
+    projectReceptionFilters(
+      value,
+      readinessRights.current.payment,
+      readinessRights.current.preparation,
+    );
+  const safePreferences = (value: ReceptionPreferences) =>
+    projectReceptionPreferences(
+      value,
+      readinessRights.current.payment,
+      readinessRights.current.preparation,
+    );
 
   const [prefs, setPrefs] = useState<ReceptionPreferences>(
     defaultReceptionPreferences,
@@ -87,16 +109,21 @@ export function ReceptionDesk({
     if (preferences.data && !initialized.current) {
       const loaded = preferences.data;
       setPrefs((current) =>
-        localPrefsChanged.current
-          ? { ...current, version: loaded.version }
-          : loaded,
+        safePreferences(
+          localPrefsChanged.current
+            ? { ...current, version: loaded.version }
+            : loaded,
+        ),
       );
       initialized.current = true;
     }
   }, [preferences.data]);
-  const authorizedFilters = { ...filters };
-  if (!canFilterPayment) delete authorizedFilters.payment;
-  if (!canFilterPreparation) delete authorizedFilters.preparation;
+  useEffect(() => {
+    setPrefs((current) => safePreferences(current));
+    setFilters((current) => safeFilters(current));
+    setAppointmentFilters((current) => safeFilters(current));
+  }, [canFilterPayment, canFilterPreparation]);
+  const authorizedFilters = safeFilters(filters);
   const query = new URLSearchParams({
     ...authorizedFilters,
     ...(filters.source ? { source: filters.source.trim() } : {}),
@@ -176,7 +203,7 @@ export function ReceptionDesk({
   const split = useRef<HTMLDivElement>(null);
   const change = (patch: Partial<ReceptionPreferences>) => {
     localPrefsChanged.current = true;
-    setPrefs((current) => ({ ...current, ...patch }));
+    setPrefs((current) => safePreferences({ ...current, ...patch }));
   };
   const save = async () => {
     if (saving || receptionAccessPending) return;
@@ -186,7 +213,7 @@ export function ReceptionDesk({
       attempt.current,
       "/staff/reception/preferences",
       "PUT",
-      prefs,
+      safePreferences(prefs),
     );
     attempt.current = pending;
     pending.status = "pending";
@@ -199,7 +226,9 @@ export function ReceptionDesk({
       );
       pending.status = "confirmed";
       pending.result = data;
-      setPrefs((current) => ({ ...current, version: data.version }));
+      setPrefs((current) =>
+        safePreferences({ ...current, version: data.version }),
+      );
       notify(ar ? "تم حفظ العرض" : "Workspace view saved");
     } catch (error) {
       pending.status = "uncertain";
@@ -449,11 +478,11 @@ export function ReceptionDesk({
                     id: crypto.randomUUID(),
                     name: viewName.trim(),
                     panel: viewPanel,
-                    filters: Object.fromEntries(
-                      Object.entries(saved).filter(
-                        ([key, value]) =>
-                          value !== "" &&
-                          !["payment", "preparation"].includes(key),
+                    filters: safeFilters(
+                      Object.fromEntries(
+                        Object.entries(saved).filter(
+                          ([, value]) => value !== "",
+                        ),
                       ),
                     ),
                     sort: sort || (viewPanel === "queue" ? "queue" : "slot"),
@@ -513,9 +542,7 @@ export function ReceptionDesk({
               onClick={() => {
                 setMobileTab(view.panel);
                 {
-                  const safe = { ...view.filters };
-                  delete safe.payment;
-                  delete safe.preparation;
+                  const safe = safeFilters(view.filters);
                   (view.panel === "queue" ? setFilters : setAppointmentFilters)(
                     { ...safe, search: "", sort: view.sort },
                   );

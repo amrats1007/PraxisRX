@@ -332,3 +332,32 @@ export function receptionAge(
     .filter(Boolean)
     .join(ar ? " و" : " ");
 }
+
+export function projectReceptionFilters(
+  filters: ReceptionFilters,
+  payment: boolean,
+  preparation: boolean,
+): ReceptionFilters {
+  const safe = { ...filters };
+  if (!payment) delete safe.payment;
+  if (!preparation) delete safe.preparation;
+  return safe;
+}
+export function projectReceptionPreferences(
+  prefs: ReceptionPreferences,
+  payment: boolean,
+  preparation: boolean,
+): ReceptionPreferences {
+  return {
+    ...prefs,
+    columns: prefs.columns.filter(
+      (key) =>
+        (key !== "payment" || payment) &&
+        (key !== "preparation" || preparation),
+    ),
+    views: prefs.views.map((view) => ({
+      ...view,
+      filters: projectReceptionFilters(view.filters, payment, preparation),
+    })),
+  };
+}

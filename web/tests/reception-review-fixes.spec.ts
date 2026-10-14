@@ -219,3 +219,111 @@ for (const permission of ["none", "payments.record", "visits.intake"])
       page.getByRole("checkbox", { name: "Preparation", exact: true }),
     ).toHaveCount(permission === "visits.intake" ? 1 : 0);
   });
+
+test("review fix authorized named readiness view retains its filters when saved and reopened", async ({
+  page,
+}) => {
+  const f = await receptionFixture(page, {
+    permissions: ["queue.read", "payments.record", "visits.intake"],
+  });
+  await page.getByText("More filters", { exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Visit fee status", exact: true })
+    .selectOption("outstanding");
+  await page
+    .getByRole("combobox", { name: "Preparation status", exact: true })
+    .selectOption("incomplete");
+  await page
+    .getByRole("button", { name: "Customize desk", exact: true })
+    .click();
+  await page
+    .getByLabel("View name", { exact: true })
+    .fill("Financial readiness");
+  await page
+    .getByRole("button", { name: "Add saved view", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Save workspace view", exact: true })
+    .first()
+    .click();
+  await expect.poll(() => f.mutations.length).toBe(1);
+  expect(f.mutations[0].body.views[0].filters).toMatchObject({
+    payment: "outstanding",
+    preparation: "incomplete",
+  });
+  await page
+    .getByRole("combobox", { name: "Visit fee status", exact: true })
+    .selectOption("all");
+  await page
+    .getByRole("combobox", { name: "Preparation status", exact: true })
+    .selectOption("all");
+  await page
+    .getByRole("button", { name: "Financial readiness", exact: true })
+    .click();
+  await expect(
+    page.getByRole("combobox", { name: "Visit fee status", exact: true }),
+  ).toHaveValue("outstanding");
+  await expect(
+    page.getByRole("combobox", { name: "Preparation status", exact: true }),
+  ).toHaveValue("incomplete");
+  await expect
+    .poll(() =>
+      f.requests.some((path) => {
+        const q = new URL(path, "http://fixture.invalid").searchParams;
+        return (
+          q.get("payment") === "outstanding" &&
+          q.get("preparation") === "incomplete"
+        );
+      }),
+    )
+    .toBe(true);
+});
+test("review fix saved protected preferences remain editable after rights are revoked", async ({
+  page,
+}) => {
+  const f = await receptionFixture(page, { permissions: ["queue.read"] });
+  f.setPreferences({
+    version: 5,
+    layout: "queue",
+    queueShare: 55,
+    density: "comfortable",
+    columns: ["name", "payment", "preparation"],
+    views: [
+      {
+        id: "old-ready",
+        name: "Preserved view",
+        panel: "queue",
+        sort: "queue",
+        filters: {
+          priority: "urgent",
+          payment: "outstanding",
+          preparation: "incomplete",
+        },
+      },
+    ],
+  });
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Preserved view", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Preserved view", exact: true })
+    .click();
+  await expect(
+    page.getByRole("combobox", { name: "Queue priority", exact: true }),
+  ).toHaveValue("urgent");
+  await page
+    .getByRole("button", { name: "Save workspace view", exact: true })
+    .first()
+    .click();
+  await expect.poll(() => f.mutations.length).toBe(1);
+  expect(f.mutations[0].body.columns).toEqual(["name"]);
+  expect(f.mutations[0].body.views[0].filters).toEqual({ priority: "urgent" });
+  expect(f.mutations[0].body.version).toBe(5);
+  expect(
+    f.requests.some((path) => {
+      const q = new URL(path, "http://fixture.invalid").searchParams;
+      return q.has("payment") || q.has("preparation");
+    }),
+  ).toBe(false);
+});

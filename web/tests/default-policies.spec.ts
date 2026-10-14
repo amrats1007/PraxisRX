@@ -21,7 +21,9 @@ const defaults = kinds.flatMap((kind) =>
         import.meta.url,
       ),
       "utf8",
-    ).trim(),
+    )
+      .replace(/\r\n/g, "\n")
+      .trim(),
     version: 1,
     published: true,
   })),

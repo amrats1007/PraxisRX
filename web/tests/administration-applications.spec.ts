@@ -567,8 +567,8 @@ test("a work-only assistant cannot open a new administration application", async
     permissions: ["patients.read", "appointments.manage"],
     path: "/staff/admin/clinic?section=contact",
   });
-  await expect(page).toHaveURL(/\/staff\/dashboard$/);
-  await expect(page.locator(".sidebar")).toBeVisible();
+  await expect(page).toHaveURL(/\/staff\/reception$/);
+  await expect(page.locator(".sidebar")).toHaveCount(0);
   await expect(page.locator(".administration-header")).toHaveCount(0);
   expect(protectedRequests(requests)).toEqual([]);
 });

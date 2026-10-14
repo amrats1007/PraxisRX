@@ -654,6 +654,9 @@ func (s *Service) cancelVisit(w http.ResponseWriter, r *http.Request) {
 			if _, err := tx.ExecContext(ctx, "UPDATE appointments SET status='cancelled',cancelled_reason=?,version=version+1 WHERE id=?", in.Reason, appointment.String); err != nil {
 				return nil, err
 			}
+			if err := clinic.New(s.e).ReopenBookingTaskTx(ctx, tx, appointment.String, in.Reason); err != nil {
+				return nil, err
+			}
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE tasks SET status='cancelled',reason=?,completed_by=?,completed_at=?,version=version+1 WHERE visit_id=? AND status='pending'", in.Reason, core.ActorFrom(ctx).ID, s.now(), id); err != nil {
 			return nil, err
