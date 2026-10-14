@@ -47,6 +47,19 @@ export function ReceptionDesk({
   const c = receptionCapabilities(actor),
     ar = lang === "ar";
   const canDay = c.queueRead || c.intake;
+  const canFilterPayment = actor?.permissions.some((permission) =>
+    [
+      "*",
+      "payments.record",
+      "payments.verify",
+      "refunds.request",
+      "refunds.approve",
+      "refunds.execute",
+      "reports.read",
+    ].includes(permission),
+  );
+  const canFilterPreparation = c.intake || c.clinicalRead;
+
   const [prefs, setPrefs] = useState<ReceptionPreferences>(
     defaultReceptionPreferences,
   );
@@ -81,8 +94,11 @@ export function ReceptionDesk({
       initialized.current = true;
     }
   }, [preferences.data]);
+  const authorizedFilters = { ...filters };
+  if (!canFilterPayment) delete authorizedFilters.payment;
+  if (!canFilterPreparation) delete authorizedFilters.preparation;
   const query = new URLSearchParams({
-    ...filters,
+    ...authorizedFilters,
     ...(filters.source ? { source: filters.source.trim() } : {}),
   }); // Financial/preparation keys are never defaults or speculative reads.
   const day = useResource<ReceptionDay>(
@@ -237,6 +253,8 @@ export function ReceptionDesk({
     queueOrder: ["الدور", "Queue"],
     age: ["العمر", "Age"],
     identity: ["الملف", "Identity"],
+    payment: ["رسوم الزيارة", "Visit fee"],
+    preparation: ["التجهيز", "Preparation"],
   };
   return (
     <div
@@ -370,23 +388,29 @@ export function ReceptionDesk({
           </label>
           <fieldset>
             <legend>{ar ? "الأعمدة" : "Columns"}</legend>
-            {Object.entries(columnLabels).map(([key, label]) => (
-              <label key={key}>
-                <input
-                  type="checkbox"
-                  checked={prefs.columns.includes(key)}
-                  disabled={key === "name"}
-                  onChange={(e) =>
-                    change({
-                      columns: e.target.checked
-                        ? [...prefs.columns, key]
-                        : prefs.columns.filter((column) => column !== key),
-                    })
-                  }
-                />
-                {label[ar ? 0 : 1]}
-              </label>
-            ))}
+            {Object.entries(columnLabels)
+              .filter(
+                ([key]) =>
+                  (key !== "payment" || canFilterPayment) &&
+                  (key !== "preparation" || canFilterPreparation),
+              )
+              .map(([key, label]) => (
+                <label key={key}>
+                  <input
+                    type="checkbox"
+                    checked={prefs.columns.includes(key)}
+                    disabled={key === "name"}
+                    onChange={(e) =>
+                      change({
+                        columns: e.target.checked
+                          ? [...prefs.columns, key]
+                          : prefs.columns.filter((column) => column !== key),
+                      })
+                    }
+                  />
+                  {label[ar ? 0 : 1]}
+                </label>
+              ))}
           </fieldset>
           <label>
             {ar ? "اسم العرض" : "View name"}
@@ -663,6 +687,55 @@ export function ReceptionDesk({
               </label>
               <details>
                 <summary>{ar ? "مزيد من الفلاتر" : "More filters"}</summary>
+                {canFilterPayment && (
+                  <label>
+                    <span>{ar ? "حالة رسوم الزيارة" : "Visit fee status"}</span>
+                    <select
+                      aria-label={ar ? "حالة رسوم الزيارة" : "Visit fee status"}
+                      value={filters.payment || "all"}
+                      onChange={(event) =>
+                        setFilter("payment", event.target.value)
+                      }
+                    >
+                      <option value="all">{t("all")}</option>
+                      <option value="settled">
+                        {ar ? "مسددة" : "Settled"}
+                      </option>
+                      <option value="outstanding">
+                        {ar ? "غير مكتملة" : "Outstanding"}
+                      </option>
+                      <option value="transfer_pending">
+                        {ar
+                          ? "تحويل بنكي قيد المراجعة"
+                          : "Transfer pending review"}
+                      </option>
+                    </select>
+                  </label>
+                )}
+                {canFilterPreparation && (
+                  <label>
+                    <span>{ar ? "حالة التجهيز" : "Preparation status"}</span>
+                    <select
+                      aria-label={ar ? "حالة التجهيز" : "Preparation status"}
+                      value={filters.preparation || "all"}
+                      onChange={(event) =>
+                        setFilter("preparation", event.target.value)
+                      }
+                    >
+                      <option value="all">{t("all")}</option>
+                      <option value="not_started">
+                        {ar ? "لم يبدأ" : "Not started"}
+                      </option>
+                      <option value="incomplete">
+                        {ar ? "ناقص" : "Incomplete"}
+                      </option>
+                      <option value="complete">
+                        {ar ? "مكتمل" : "Complete"}
+                      </option>
+                    </select>
+                  </label>
+                )}
+
                 <label>
                   {t("visitType")}
                   <select

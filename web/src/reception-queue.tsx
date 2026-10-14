@@ -17,6 +17,8 @@ const labels: Record<string, [string, string]> = {
   queueOrder: ["الدور", "Queue"],
   age: ["العمر", "Age"],
   identity: ["الملف", "Identity"],
+  payment: ["رسوم الزيارة", "Visit fee"],
+  preparation: ["التجهيز", "Preparation"],
 };
 export function QueuePanel({
   day,
@@ -40,22 +42,56 @@ export function QueuePanel({
           timeZone: "Africa/Cairo",
         }).format(new Date(v))
       : "—";
+  const readiness = (row: ReceptionRow, kind: "payment" | "preparation") => {
+    const status =
+      kind === "payment"
+        ? row.readiness?.paymentStatus
+        : row.readiness?.preparationStatus;
+    if (!status) return null;
+    const text: Record<string, [string, string]> =
+      kind === "payment"
+        ? {
+            settled: ["رسوم الزيارة مسددة", "Fees settled"],
+            outstanding: ["رسوم الزيارة غير مكتملة", "Outstanding fee"],
+            unavailable: ["راجع رسوم الزيارة", "Review visit fee"],
+          }
+        : {
+            not_started: ["لم يبدأ التجهيز", "Preparation not started"],
+            incomplete: ["التجهيز ناقص", "Preparation incomplete"],
+            complete: ["التجهيز مكتمل", "Preparation complete"],
+          };
+    return (
+      <small className={`reception-status ${status}`}>
+        {text[status]?.[lang === "ar" ? 0 : 1] || "—"}
+      </small>
+    );
+  };
   const value = (row: ReceptionRow, column: string) =>
     column === "name" ? (
-      <button
-        className="reception-child"
-        onClick={(event) => {
-          event.currentTarget.focus();
-          onSelect(row);
-        }}
-      >
-        {row.patientName}
-        {row.priority === "urgent" && (
-          <small className="reception-status urgent">
-            {lang === "ar" ? "عاجل" : "Urgent"}
-          </small>
+      <>
+        <button
+          className="reception-child"
+          onClick={(event) => {
+            event.currentTarget.focus();
+            onSelect(row);
+          }}
+        >
+          {row.patientName}
+          {row.priority === "urgent" && (
+            <small className="reception-status urgent">
+              {lang === "ar" ? "عاجل" : "Urgent"}
+            </small>
+          )}
+        </button>
+        {row.kind === "visit" && row.readiness && (
+          <div className="reception-readiness-badges">
+            {!columns.includes("payment") && readiness(row, "payment")}
+            {!columns.includes("preparation") && readiness(row, "preparation")}
+          </div>
         )}
-      </button>
+      </>
+    ) : column === "payment" || column === "preparation" ? (
+      readiness(row, column) || "—"
     ) : column === "slot" ? (
       time(row.slotAt)
     ) : column === "arrival" ? (

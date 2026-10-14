@@ -600,4 +600,30 @@
   }
 }
 
-.assistant-tasks .task-source,.task-source {display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-block:.75rem}.task-source span{color:var(--muted);font-size:.875rem}.task-history-row{padding-block:.75rem;border-block-end:1px solid var(--border)}.task-history-row>span{margin-inline-start:1rem;color:var(--muted)}
+.assistant-tasks .task-source,
+.task-source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  margin-block: 0.75rem;
+}
+.task-source span {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.task-history-row {
+  padding-block: 0.75rem;
+  border-block-end: 1px solid var(--border);
+}
+.task-history-row > span {
+  margin-inline-start: 1rem;
+  color: var(--muted);
+}
+
+.reception-readiness-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.35rem;
+}

@@ -228,7 +228,10 @@ export function ExternalResultCard({
               ? "المستند المرفوع هو تقرير النتيجة"
               : "The uploaded document is the result report"}
           </p>
-          {(guardian || can("clinical.read") || can("results.capture")) &&
+          {(guardian ||
+            can("clinical.read") ||
+            can("clinical.sign") ||
+            can("results.capture")) &&
             x.attachmentIds.map((file) => (
               <button
                 key={file}

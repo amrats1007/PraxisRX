@@ -568,6 +568,7 @@ function RegularRegistrationDialog({
       });
     else
       Object.assign(body, {
+        ...(fields.lateArrivalReason?.trim() ? { lateArrivalReason: fields.lateArrivalReason.trim() } : {}),
         slotAt: pinned
           ? pinned.startAt || pinned.slotAt
           : timestamp(fields.slotAt),
@@ -928,6 +929,28 @@ function RegularRegistrationDialog({
                   value={fields.slotAt || ""}
                   onChange={(e) => edited({ slotAt: e.target.value })}
                 />
+              </label>
+            )}
+            {mode === "arrival" && (
+              <label>
+                <span>
+                  {ar ? "سبب التأخر عن الموعد" : "Late arrival reason"}
+                </span>
+                <textarea
+                  aria-label={
+                    ar ? "سبب التأخر عن الموعد" : "Late arrival reason"
+                  }
+                  value={fields.lateArrivalReason || ""}
+                  onChange={(event) =>
+                    edited({ lateArrivalReason: event.target.value })
+                  }
+                  maxLength={1000}
+                />
+                <small>
+                  {ar
+                    ? "يلزم عند الحضور بعد نهاية الموعد أو بعد تسجيل عدم الحضور."
+                    : "Required after the appointment end or a recorded no-show."}
+                </small>
               </label>
             )}
             <p>

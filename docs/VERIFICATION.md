@@ -12,6 +12,8 @@ At the owner's request, interim fresh-install 1.0.0 x64/x86 packages are availab
 
 See [Arabic operational guide](RECEPTION-WORKSPACE-AR.md) and [all decisions and evidence](RECEPTION-IMPLEMENTATION-REPORT-AR.md). Local civil-day/DST tests do not claim real overnight observation. Final source delivery stops on concurrent raw-byte/file/parent-identity changes and retains CREATE_NEW evidence; it is not atomic across paths. Independent review and source delivery are pending in this snapshot.
 
+Final review follow-up: three P2s are addressed (late arrival reason, signing-only exact report attachment, queue payment/preparation badges and protected customization). The 228-case affected-suite run passed on all three engines. Additional protected filter/column regressions and rebuilt preview/package acceptance are recorded in Task16 evidence. Native delivery uses only effective-disabled LFS command configuration, refuses all other helpers and source transforms, and preserves global/user Git configuration. The first preview remains immutable; final source delivery still awaits the reviewed exact manifest.
+
 ## Current 1.0.0 public shell, Arabic periods and Chrome installation
 
 Arabic clinic times now have two-digit 12-hour hours and an isolated RTL endpoint: the Arabic `ص`/`م` marker sits physically to the left of the readable numeric time. The enclosing interval retains chronological left-to-right order. English AM/PM, legacy input parsing, closed days, stored schedule values and timezone behavior are preserved. Footer release text is exactly `v1.0.0` below the logo/name and slogan. Public header, main content and footer use a shared 1120px content width with responsive gutters.

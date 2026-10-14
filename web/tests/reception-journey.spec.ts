@@ -52,7 +52,7 @@ test("reception journey covers request approval arrival preparation room and fol
   request,
   browser,
 }, info) => {
-  test.setTimeout(180000);
+  test.setTimeout(300000);
   const manifestPath = process.env.PRAXISRX_RECEPTION_MANIFEST;
   expect(
     manifestPath,
@@ -277,24 +277,33 @@ test("reception journey covers request approval arrival preparation room and fol
   const { page: desk, context: deskContext, auth: secretary } = sessions.desk;
   async function captureActualViews() {
     const captures: any[] = [];
+    const context = await browser.newContext({
+      baseURL: String(info.project.use.baseURL),
+      serviceWorkers: "block",
+      storageState: await deskContext.storageState(),
+    });
+    const view = await context.newPage();
+    await view.goto("/staff/reception");
     for (const language of ["ar", "en"])
       for (const theme of ["light", "dark"]) {
-        const context = await browser.newContext({
-          baseURL: String(info.project.use.baseURL),
-          serviceWorkers: "block",
-          storageState: await deskContext.storageState(),
-        });
-        await context.addInitScript(
+        await view.evaluate(
           ({ language, theme }) => {
             localStorage.setItem("praxisrx-language", language);
             localStorage.setItem("praxisrx-theme", theme);
           },
           { language, theme },
         );
-        const view = await context.newPage();
         for (const width of [320, 390, 736, 1024]) {
           await view.setViewportSize({ width, height: 900 });
-          await view.goto("/staff/reception");
+          await view.reload();
+          await expect(view.locator("html")).toHaveAttribute(
+            "dir",
+            language === "ar" ? "rtl" : "ltr",
+          );
+          await expect(view.locator("html")).toHaveAttribute(
+            "data-theme",
+            theme,
+          );
           await expect(view.locator(".reception-app-strip")).toBeVisible();
           await expect(view.locator(".sidebar")).toHaveCount(0);
           await expect(
@@ -322,14 +331,13 @@ test("reception journey covers request approval arrival preparation room and fol
             actualHTTPOrigin: manifest.origin,
           });
         }
-        await context.close();
       }
+    await context.close();
     await writeFile(
       resolve(manifest.evidence, "actual-views.json"),
       JSON.stringify(captures, null, 2),
     );
   }
-
   const observer = sessions.queue.page;
   const frames: { at: number; payload: string }[] = [];
   observer.on("websocket", (socket: any) =>

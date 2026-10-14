@@ -1,0 +1,221 @@
+import { test, expect } from "@playwright/test";
+import { buildSync } from "esbuild";
+import { receptionFixture } from "./helpers/reception-fixture";
+// Synthetic routes require the same worker isolation as reception-layout tests.
+test.use({ serviceWorkers: "block" });
+const code = buildSync({
+  stdin: {
+    contents: `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{RegistrationDialog}from'./src/registration-dialog';import{ExternalResultCard}from'./src/external-result-form';import{QueuePanel}from'./src/reception-queue';import{AppContext}from'./src/ui';import{dictionary}from'./src/i18n';const which=document.body.dataset.case;const actor={id:'synthetic',portal:'staff',permissions:which==='external'?['clinical.sign']:['*']};function Fixture(){const[ready,setReady]=useState(false);window.reviewReady=()=>setReady(true);const context={lang:'en',t:k=>dictionary.en[k]||k,actor,online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:{current:{}},receptionDrafts:{current:{}},changed:()=>{},notify:()=>{}};const patient={id:'original-child',name:'Synthetic Child',dob:'2022-01-01',phone:'01000000000'};const appointment={id:'original-appointment',patientId:patient.id,patientName:patient.name,version:3,visitType:'exam',priority:'normal',status:'no_show',startAt:'2020-01-14T09:00:00Z',endAt:'2020-01-14T09:05:00Z',priceMinor:2500};const row={id:'visit:visit-a',kind:'visit',patientId:patient.id,canonicalPatientId:patient.id,patientName:patient.name,dob:patient.dob,visitId:'visit-a',version:1,status:'waiting',operatingDay:'2026-10-14',visitType:'exam',priority:'normal',source:'staff',readiness:{paymentStatus:ready?'settled':'outstanding',preparationStatus:ready?'complete':'incomplete',settled:ready,hasPendingTransfer:false}};return <AppContext.Provider value={context}>{which==='external'?<ExternalResultCard id='external-a'/>:which==='queue'?<QueuePanel day={{day:'2026-10-14',rows:[row],counts:{expected:0,waiting:1,inRoom:0,previous:0},room:null}} columns={['name'] } onSelect={()=>{}}/>:<RegistrationDialog clinic={{visitTypes:[{id:'exam',nameEn:'Examination',enabled:true,priceMinor:2500}]}} patient={patient} appointment={appointment} initialMode='arrival' onClose={()=>{}} onSaved={c=>{window.reviewSaved=c;}}/>}</AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
+    resolveDir: process.cwd(),
+    loader: "tsx",
+  },
+  bundle: true,
+  format: "iife",
+  platform: "browser",
+  jsx: "automatic",
+  loader: { ".css": "empty" },
+  write: false,
+}).outputFiles[0].text;
+async function fixture(page: any, kind: string) {
+  const calls: any[] = [];
+  await page.addInitScript(() => {
+    let counter = 0;
+    window.crypto.randomUUID ||= () =>
+      `synthetic-review-key-${++counter}` as any;
+  });
+  await page.route("http://review.praxisrx.invalid/**", async (route: any) => {
+    const request = route.request(),
+      path = new URL(request.url()).pathname;
+    if (!path.startsWith("/api/"))
+      return route.fulfill({
+        contentType: "text/html",
+        body: `<html><body data-case="${kind}"><div id="root"></div></body></html>`,
+      });
+    calls.push({
+      path,
+      method: request.method(),
+      body: request.method() === "POST" ? request.postDataJSON() : null,
+    });
+    if (path.includes("/attachments/"))
+      return route.fulfill({
+        contentType: "application/pdf",
+        body: Buffer.from("%PDF-1.4 Synthetic report"),
+      });
+    let data: any = [];
+    if (path.includes("/external-results/"))
+      data = {
+        id: "external-a",
+        patientId: "original-child",
+        name: "Synthetic external report",
+        category: "laboratory",
+        status: "captured",
+        version: 2,
+        attachmentIds: ["original-file"],
+        result: {},
+        recordId: "record-a",
+        source: "patient",
+        sourceId: "",
+        restricted: false,
+      };
+    if (path.includes("/patients/"))
+      data = {
+        id: "original-child",
+        name: "Synthetic Child",
+        dob: "2022-01-01",
+        phone: "01000000000",
+      };
+    if (request.method() === "POST")
+      data = {
+        id: "arrived-visit",
+        patientId: "original-child",
+        appointmentId: "original-appointment",
+      };
+    return route.fulfill({ json: { data } });
+  });
+  await page.goto("http://review.praxisrx.invalid");
+  await page.addScriptTag({ content: code });
+  return calls;
+}
+test("review fix late arrival preserves explicit reason on the original appointment", async ({
+  page,
+}) => {
+  const calls = await fixture(page, "late");
+  await page
+    .getByLabel("Late arrival reason", { exact: true })
+    .fill("Reception reviewed the actual late arrival");
+  await page.getByRole("button", { name: "Save arrival", exact: true }).click();
+  await expect
+    .poll(
+      () =>
+        calls.filter((x) => x.path.endsWith("/visits") && x.method === "POST")
+          .length,
+    )
+    .toBe(1);
+  expect(
+    calls.find((x) => x.path.endsWith("/visits") && x.method === "POST").body,
+  ).toMatchObject({
+    patientId: "original-child",
+    appointmentId: "original-appointment",
+    appointmentVersion: 3,
+    lateArrivalReason: "Reception reviewed the actual late arrival",
+  });
+});
+test("review fix signing-only staff can inspect the exact uploaded report", async ({
+  page,
+}) => {
+  const calls = await fixture(page, "external");
+  await page
+    .getByRole("button", {
+      name: "View / download original document",
+      exact: false,
+    })
+    .click();
+  await expect
+    .poll(
+      () =>
+        calls.filter(
+          (x) => x.path === "/api/v1/staff/attachments/original-file",
+        ).length,
+    )
+    .toBe(1);
+  await expect(
+    page.getByRole("button", {
+      name: "Review and approve result",
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect(
+    calls.some(
+      (x) =>
+        x.path === "/api/v1/staff/attachments" || x.path.includes("/patients"),
+    ),
+  ).toBe(false);
+});
+test("review fix queue readiness remains visible with old saved columns and live changes", async ({
+  page,
+}) => {
+  await fixture(page, "queue");
+  await expect(
+    page.getByText("Outstanding fee", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Preparation incomplete", { exact: true }),
+  ).toBeVisible();
+  await page.evaluate(() => (window as any).reviewReady());
+  await expect(page.getByText("Fees settled", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Preparation complete", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Outstanding fee", { exact: true })).toHaveCount(
+    0,
+  );
+});
+
+for (const permission of ["none", "payments.record", "visits.intake"])
+  test(`review fix protected filters and columns follow ${permission} authority`, async ({
+    page,
+  }) => {
+    const f = await receptionFixture(page, {
+      permissions: [
+        "queue.read",
+        ...(permission === "none" ? [] : [permission]),
+      ],
+    });
+    await page.getByText("More filters", { exact: true }).click();
+    const payment = page.getByRole("combobox", {
+      name: "Visit fee status",
+      exact: true,
+    });
+    const preparation = page.getByRole("combobox", {
+      name: "Preparation status",
+      exact: true,
+    });
+    await expect(payment).toHaveCount(permission === "payments.record" ? 1 : 0);
+    await expect(preparation).toHaveCount(
+      permission === "visits.intake" ? 1 : 0,
+    );
+    if (permission === "payments.record") {
+      await payment.selectOption("transfer_pending");
+      await expect
+        .poll(() =>
+          f.requests.some(
+            (path) =>
+              path.includes("/reception/day?") &&
+              new URL(path, "http://fixture.invalid").searchParams.get(
+                "payment",
+              ) === "transfer_pending",
+          ),
+        )
+        .toBe(true);
+    }
+    if (permission === "visits.intake") {
+      await preparation.selectOption("incomplete");
+      await expect
+        .poll(() =>
+          f.requests.some(
+            (path) =>
+              path.includes("/reception/day?") &&
+              new URL(path, "http://fixture.invalid").searchParams.get(
+                "preparation",
+              ) === "incomplete",
+          ),
+        )
+        .toBe(true);
+    }
+    expect(
+      f.requests.some((path) =>
+        new URL(path, "http://fixture.invalid").searchParams.has(
+          permission === "visits.intake" ? "payment" : "preparation",
+        ),
+      ),
+    ).toBe(false);
+    await page
+      .getByRole("button", { name: "Customize desk", exact: true })
+      .click();
+    await expect(
+      page.getByRole("checkbox", { name: "Visit fee", exact: true }),
+    ).toHaveCount(permission === "payments.record" ? 1 : 0);
+    await expect(
+      page.getByRole("checkbox", { name: "Preparation", exact: true }),
+    ).toHaveCount(permission === "visits.intake" ? 1 : 0);
+  });
