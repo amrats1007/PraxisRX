@@ -25,7 +25,23 @@ export function runReceptionAttempt<T>(attempt: CommandAttempt): Promise<T> {
   const request = (async () => {
     attempt.status = "pending";
     try {
-      const result = await api<T>(attempt.path, attempt.method, attempt.body, {
+      let body: unknown = attempt.body;
+      if (
+        attempt.path === "/staff/attachments" &&
+        attempt.body.uploadFile instanceof File
+      ) {
+        const form = new FormData();
+        form.append("file", attempt.body.uploadFile);
+        for (const key of [
+          "patientId",
+          "externalResultId",
+          "testOrderId",
+          "reason",
+        ])
+          if (attempt.body[key]) form.append(key, attempt.body[key]);
+        body = form;
+      }
+      const result = await api<T>(attempt.path, attempt.method, body, {
         "Idempotency-Key": attempt.idempotencyKey,
       });
       attempt.status = "confirmed";

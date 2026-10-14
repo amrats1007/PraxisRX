@@ -239,12 +239,14 @@ export function Attachments({
   testOrderId,
   threadId,
   guardian = false,
+  readOnly = false,
 }: {
   patientId: string;
   recordId?: string;
   testOrderId?: string;
   threadId?: string;
   guardian?: boolean;
+  readOnly?: boolean;
 }) {
   const { t, lang } = useApp();
   const prefix = guardian ? "/guardian" : "/staff";
@@ -288,7 +290,7 @@ export function Attachments({
           ]}
         />
       </State>
-      <CommandForm
+      {!readOnly && <CommandForm
         submitLabel={t("upload")}
         onSubmit={async (v, form) => {
           const input = form.elements.namedItem("file") as HTMLInputElement;
@@ -326,7 +328,7 @@ export function Attachments({
             }
           />
         )}
-      </CommandForm>
+      </CommandForm>}
     </details>
   );
 }

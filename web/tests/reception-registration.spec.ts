@@ -921,6 +921,25 @@ test("read revocation with register retained destroys uncertain edit payload and
     .click();
   expect(posts).toHaveLength(1);
   await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: "Use existing record child-a",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Edit child identity", exact: true })
+    .click();
+  await page.locator('input[name="name"]').fill("Later edited identity");
+  await expect(
+    page.getByRole("button", {
+      name: "Use existing record child-a",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(page.locator('input[name="name"]')).toHaveValue(
+    "Later edited identity",
+  );
 });
 
 test("authorized capacity override keeps the original child and creates a distinct confirmed override command", async ({

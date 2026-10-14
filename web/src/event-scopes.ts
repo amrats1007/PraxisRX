@@ -1,6 +1,8 @@
 export function resourceScope(path: string | null) {
   if (!path) return "";
   if (path.includes("/reception/preferences")) return "reception-preferences";
+  if (path.includes("/reception/visits/")) return "reception";
+  if (path.includes("/external-results")) return "external-results";
   if (path.includes("/reception/day")) return "reception";
   if (path.includes("/notifications")) return "notifications";
   if (path.includes("/dashboard")) return "dashboard";
@@ -36,6 +38,15 @@ export function resourceScope(path: string | null) {
   return "identity";
 }
 export function eventScopes(action: string) {
+  if (/^external\./.test(action))
+    return [
+      "external-results",
+      "records",
+      "tests",
+      "attachments",
+      "printing",
+      "reception",
+    ];
   if (action === "reception.identity.changed")
     return ["reception", "appointments", "patients", "identity"];
   if (action === "reception.queue.changed") return ["reception"];
@@ -48,6 +59,7 @@ export function eventScopes(action: string) {
   if (action === "binding.revoke")
     return [
       "patients",
+      "external-results",
       "records",
       "tests",
       "finance",
@@ -62,6 +74,7 @@ export function eventScopes(action: string) {
       "reception",
       "settings",
       "patients",
+      "external-results",
       "records",
       "tests",
       "finance",
@@ -85,7 +98,15 @@ export function eventScopes(action: string) {
       "growth",
     ];
   if (/^(record|clinical|test)\./.test(action))
-    return ["records", "tests", "tasks", "growth", "printing", "dashboard"];
+    return [
+      "external-results",
+      "records",
+      "tests",
+      "tasks",
+      "growth",
+      "printing",
+      "dashboard",
+    ];
   if (/^task\./.test(action)) return ["tasks", "dashboard", "stock", "records"];
   if (/^(charge|payment|refund|register|transfer)\./.test(action))
     return ["reception", "finance", "dashboard", "reports"];

@@ -5,6 +5,9 @@ import {
   SlidersHorizontal,
   HeartPulse,
 } from "lucide-react";
+import { VisitPreparation } from "./visit-preparation";
+import { VisitPayments } from "./visit-payments";
+import Modal from "./modal";
 import { RegistrationDialog } from "./registration-dialog";
 import { api, list, type Row } from "./api";
 import { useApp, useResource, State } from "./ui";
@@ -138,6 +141,8 @@ export function ReceptionDesk({
     mode: "arrival" | "booking";
     appointment?: Row;
   } | null>(null);
+  const [preparation, setPreparation] = useState<ReceptionRow | null>(null);
+  const [advance, setAdvance] = useState<Row | null>(null);
   const [legacyBookings, setLegacyBookings] = useState(false);
   const [mobileTab, setMobileTab] = useState<"queue" | "appointments">(
     canDay ? "queue" : "appointments",
@@ -190,6 +195,8 @@ export function ReceptionDesk({
   const setFilter = (key: string, value: string) =>
     setFilters((current) => ({ ...current, [key]: value }));
   const select = (row: Row) => {
+    if (row.visitId && ["waiting", "in_room"].includes(row.status))
+      setPreparation(row as ReceptionRow);
     updateWorkflowContext?.({
       patientId: row.patientId,
       patientName: row.patientName,
@@ -825,9 +832,11 @@ export function ReceptionDesk({
           )}
           {c.intake && workflowContext.visitId && (
             <button
-              onClick={() =>
-                navigate?.("reception?section=intake", workflowContext)
-              }
+              onClick={() => {
+                const row=day.data?.rows.find(row=>row.visitId===workflowContext.visitId) || (day.data?.room?.visitId===workflowContext.visitId ? day.data?.room : undefined);
+                if(row) setPreparation(row);
+                else notify(ar?"اختر الزيارة من قائمة الحاضرين الحالية":"Select the visit from the current present list",true);
+              }}
             >
               {ar ? "استكمال التجهيز" : "Continue preparation"}
             </button>
@@ -843,17 +852,37 @@ export function ReceptionDesk({
         <Finance clinic={clinic} />
       )}
       {section === "results" && c.captureResults && <Results />}
-      {section === "intake" &&
-        c.intake &&
-        (c.registryRead ? (
-          <Queue clinic={clinic} />
-        ) : (
-          <p className="reception-stage-note">
-            {ar
-              ? "تظهر قائمة الحاضرين المصرح بها أعلاه. تفاصيل التجهيز متاحة بعد تفعيل مرحلة التجهيز."
-              : "Authorized present children appear above. Preparation details will be available when the preparation stage is enabled."}
-          </p>
-        ))}
+      {preparation && (
+        <VisitPreparation
+          clinic={clinic}
+          visit={preparation}
+          onClose={() => {
+            setPreparation(null);
+            day.reload();
+          }}
+        />
+      )}
+      {advance && (
+        <Modal
+          title={ar ? "مقدم الموعد" : "Booking advance"}
+          closeLabel={t("close")}
+          onClose={() => setAdvance(null)}
+        >
+          <VisitPayments
+            patientId={advance.patientId}
+            appointmentId={advance.appointmentId}
+            clinic={clinic}
+            draftKey={"appointment-payment:" + advance.appointmentId}
+          />
+        </Modal>
+      )}
+      {workflowContext?.appointmentId &&
+        !workflowContext.visitId &&
+        receptionFinanceAccess(actor) && (
+          <button onClick={() => setAdvance(workflowContext)}>
+            {ar ? "تحصيل مقدم الموعد" : "Collect booking advance"}
+          </button>
+        )}
       {registration && (
         <RegistrationDialog
           clinic={clinic}

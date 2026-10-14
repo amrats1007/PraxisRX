@@ -153,6 +153,7 @@ export async function receptionFixture(
     else if (path.endsWith("/dashboard"))
       data = { queue: [], tasks: [], room: null, counts: {} };
     else if (path.endsWith("/register")) data = null;
+    else if (path.endsWith("/preparation")) data = { visit:day.rows[0] };
     else if (path.endsWith("/financial-summary")) data = {};
     await route.fulfill({
       json: { data },

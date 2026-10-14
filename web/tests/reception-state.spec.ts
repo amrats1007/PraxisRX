@@ -150,3 +150,42 @@ test("patient.update has explicit read and write authority and sanitizes its ded
     expect(v.regranted).toEqual(v.revoked);
   }
 });
+test("fetched intake drops on clinical read loss despite retained clinical writer", async ({
+  page,
+}) => {
+  await page.goto("about:blank");
+  await page.addScriptTag({ content: bundle.outputFiles[0].text });
+  const results = await page.evaluate(() =>
+    ["pending", "uncertain", "confirmed"].map((status) => {
+      const draft = {
+        key: "fetched",
+        context: { patientId: "p" },
+        completedStages: ["visit.intake"],
+        versions: { intake: 3 },
+        sections: { intake: { chiefComplaint: "fetched private complaint" } },
+        attempts: {
+          "visit.intake": {
+            path: "/staff/visits/v/observations",
+            method: "POST",
+            body: { chiefComplaint: "fetched private complaint" },
+            result: { observations: "private" },
+            idempotencyKey: "secret-key",
+            status,
+          },
+        },
+      };
+      const ref = { current: { fetched: draft } };
+      (window as any).sanitizeReceptionDrafts(ref, {
+        id: "same",
+        portal: "staff",
+        permissions: ["clinical.write", "queue.read"],
+      });
+      return ref.current;
+    }),
+  );
+  for (const result of results) {
+    expect(JSON.stringify(result)).not.toContain("private");
+    expect(JSON.stringify(result)).not.toContain("secret-key");
+    expect(result.fetched.versions["reviewRequired:visit.intake"]).toBe(1);
+  }
+});

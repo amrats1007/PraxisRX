@@ -109,3 +109,18 @@ func TestExternalResultCorruptAnchorsAndUnsignedHistoryStayHidden(t *testing.T) 
 		}
 	}
 }
+func TestExternalResultProjectsCurrentRestrictionForDedicatedReviewer(t *testing.T) {
+	h := setup(t)
+	id := h.create("external-results", `{"patientId":"p","visitId":"v","name":"CBC","category":"lab","result":{}}`, "capture")
+	_, out := h.call("staff", "GET", "external-results/"+id, "", "")
+	rec := out["data"].(map[string]any)["recordId"].(string)
+	h.expect("staff", "records/"+rec+"/restrict", `{"version":1,"restricted":true,"reason":"sensitive"}`, "restrict", 200)
+	code, out := h.call("staff", "GET", "external-results/"+id, "", "")
+	if code != 200 || out["data"].(map[string]any)["restricted"] != true {
+		t.Fatal(code, out)
+	}
+	code, out = h.actorCall([]string{"clinical.sign"}, "external-results/"+id+"/review", `{"version":1,"restricted":true}`, "review-unchanged")
+	if code != 200 {
+		t.Fatal(code, out)
+	}
+}

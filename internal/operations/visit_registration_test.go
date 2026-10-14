@@ -152,3 +152,37 @@ func TestRegistrationNegativeDifferenceUsesSignedAdjustment(t *testing.T) {
 		t.Fatal(originals, adjustments, total)
 	}
 }
+func TestPreparationProjectsOnlyAuthorizedMeasurementDefinitions(t *testing.T) {
+	h := setup(t)
+	seedReceptionVisit(t, h, "v", "p", "waiting", "2026-10-06T09:00:00Z", 1)
+	seedConsultation(t, h, "v", 10000, false)
+	_, err := h.db.Exec(`UPDATE settings SET value='{"fields":[{"key":"weight","nameAr":"الوزن","nameEn":"Weight","unit":"kg","required":true,"secret":"do not project"},{"key":"custom","nameAr":"مخصص","nameEn":"Custom","unit":"units","required":false}],"private":"hidden"}' WHERE key='vitals'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, permission := range []string{"visits.intake", "clinical.read", "queue.read", "clinical.write", "payments.record"} {
+		code, out := registrationCall(t, h, "GET", "reception/visits/v/preparation", "", "", permission)
+		if code != 200 {
+			t.Fatal(permission, code, out)
+		}
+		data := out["data"].(map[string]any)
+		if permission == "visits.intake" || permission == "clinical.read" {
+			intake := data["intake"].(map[string]any)
+			defs, ok := intake["fields"].([]any)
+			if !ok || len(defs) != 2 {
+				t.Fatalf("missing configured fields: %v", intake)
+			}
+			field := defs[0].(map[string]any)
+			if field["unit"] != "kg" || field["nameEn"] != "Weight" || field["secret"] != nil {
+				t.Fatal(field)
+			}
+		} else if data["intake"] != nil {
+			t.Fatal(permission, data)
+		}
+	}
+	h.db.Exec(`UPDATE users SET permissions='["queue.read"]' WHERE id='s'`)
+	code, out := registrationCall(t, h, "GET", "reception/visits/v/preparation", "", "", "visits.intake", "queue.read")
+	if code != 200 || out["data"].(map[string]any)["intake"] != nil {
+		t.Fatal(code, out)
+	}
+}

@@ -1,3 +1,5 @@
+import { VisitResults } from "./visit-results";
+import { ExternalResultCard } from "./external-result-form";
 import { useState, useEffect } from "react";
 import { GrowthPlot } from "./growth";
 import { ClinicalDatalists } from "./clinical-master";
@@ -31,9 +33,6 @@ export function Results() {
   const patients = useResource<Row[]>(
     hasPermission(actor, "patients.read") ? "/staff/patients?search=" : null,
   );
-  const tests = useResource<Row[]>(
-    patientId ? "/staff/test-orders?patientId=" + patientId : null,
-  );
   const patientOptions = [...(patients.data || [])];
   if (
     workflowContext?.patientId &&
@@ -45,7 +44,7 @@ export function Results() {
     });
   return (
     <>
-      <ClinicalDatalists />
+      {hasPermission(actor,"clinical.write") && <ClinicalDatalists />}
       <div className="toolbar">
         <SelectPatient
           patients={patientOptions}
@@ -62,11 +61,14 @@ export function Results() {
         />
       </div>
       {patientId ? (
-        <Tests
-          guardian={false}
+        <VisitResults
           patientId={patientId}
-          visitId=""
-          resource={tests}
+          visitId={
+            workflowContext?.patientId === patientId
+              ? workflowContext?.visitId
+              : undefined
+          }
+          draftKey={"results:" + patientId}
         />
       ) : (
         <Card title={t("results")}>
@@ -1056,6 +1058,14 @@ function Record({
   const [print, setPrint] = useState(false);
   const templates = useResource<Row[]>(print ? "/staff/print-templates" : null);
   const body = parse(r.body) || {};
+  if (r.kind === "external_test_result")
+    return body.externalResultId ? (
+      <ExternalResultCard id={body.externalResultId} guardian={guardian} record={r} />
+    ) : (
+      <p role="alert">
+        {lang === "ar" ? "النتيجة غير متاحة" : "External result unavailable"}
+      </p>
+    );
   return (
     <Card
       title={t(r.kind === "note" ? "clinicalNote" : r.kind)}

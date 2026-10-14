@@ -95,6 +95,8 @@ test("legacy assistant links preserve child context", async ({ page }) => {
     path: "/staff/queue",
   });
   await page.getByText("Little Nour", { exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
   await page
     .locator(".reception-app-strip")
     .getByRole("button", { name: "Patient files", exact: true })

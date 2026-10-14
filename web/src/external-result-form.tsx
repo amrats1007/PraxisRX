@@ -1,0 +1,463 @@
+import { useState, useRef, useEffect } from "react";
+import { api, download, parse, type Row } from "./api";
+import { Field, State, useApp, useResource } from "./ui";
+import { commandAttempt, receptionCommandPermissions } from "./reception-state";
+import {
+  runReceptionAttempt,
+  isReceptionAttemptRunning,
+} from "./reception-command";
+import { PreparationForm, usePreparationDraft } from "./visit-preparation-form";
+export type ExternalResult = {
+  id: string;
+  patientId: string;
+  visitId?: string;
+  name: string;
+  category: string;
+  testDate?: string;
+  source?: string;
+  provider?: string;
+  status: string;
+  recordId: string;
+  sourceId?: string;
+  result: Row;
+  version: number;
+  restricted: boolean;
+  attachmentIds: string[];
+};
+export function ExternalResultForm({
+  patientId,
+  visitId,
+  result,
+  onSaved,
+}: {
+  patientId: string;
+  visitId?: string;
+  result?: ExternalResult;
+  onSaved: () => void;
+}) {
+  const { lang } = useApp(),
+    ar = lang === "ar";
+  return (
+    <PreparationForm
+      draftKey={"external:" + (result?.id || patientId + ":" + (visitId || ""))}
+      stage={result ? "result.correct" : "result.capture"}
+      section="results"
+      version={result?.version}
+      initial={{
+        name: result?.name || "",
+        category: result?.category || "laboratory",
+        testDate: result?.testDate || "",
+        source: result?.source || "",
+        provider: result?.provider || "",
+        text: parse(result?.result)?.text || "",
+      }}
+      path={
+        result
+          ? "/staff/external-results/" + result.id + "/correct"
+          : "/staff/external-results"
+      }
+      label={
+        result
+          ? ar
+            ? "حفظ التصحيح للمراجعة"
+            : "Save correction for review"
+          : ar
+            ? "حفظ نتيجة خارجية"
+            : "Save external result"
+      }
+      onSaved={onSaved}
+      body={(v) => ({
+        ...(!result
+          ? { patientId, visitId: visitId || undefined }
+          : { version: v.__version, reason: v.reason }),
+        name: v.name,
+        category: v.category,
+        testDate: v.testDate || undefined,
+        source: v.source || undefined,
+        provider: v.provider || undefined,
+        result: {
+          ...(parse(result?.result) || {}),
+          ...(v.text ? { text: v.text } : {}),
+        },
+      })}
+    >
+      <Field name="name" label={ar ? "اسم الفحص" : "Test name"} required />
+      <Field
+        name="category"
+        label={ar ? "الفئة" : "Category"}
+        required
+        options={["laboratory", "imaging", "other"].map((value) => ({
+          value,
+          label: ar
+            ? { laboratory: "معمل", imaging: "أشعة", other: "أخرى" }[value] ||
+              value
+            : value,
+        }))}
+      />
+      <Field
+        name="testDate"
+        label={ar ? "تاريخ الفحص" : "Test date"}
+        type="date"
+      />
+      <Field name="source" label={ar ? "مصدر النتيجة" : "Result source"} />
+      <Field name="provider" label={ar ? "جهة الفحص" : "Provider"} />
+      <Field
+        name="text"
+        label={
+          ar
+            ? "نص النتيجة (اختياري للمستند)"
+            : "Result text (optional for document)"
+        }
+        type="textarea"
+      />
+      {result && (
+        <Field
+          name="reason"
+          label={ar ? "سبب التصحيح" : "Correction reason"}
+          required
+        />
+      )}
+    </PreparationForm>
+  );
+}
+export function ExternalResultCard({
+  id,
+  guardian = false,
+  record,
+}: {
+  id: string;
+  guardian?: boolean;
+  record?: Row;
+}) {
+  const { actor, lang, receptionAccessPending, notify } = useApp(),
+    ar = lang === "ar",
+    can = (p: string) =>
+      !receptionAccessPending &&
+      actor?.permissions.some((x) => x === "*" || x === p);
+  const allowed =
+    guardian ||
+    can("clinical.read") ||
+    can("clinical.sign") ||
+    can("results.capture");
+  const r = useResource<ExternalResult>(
+      allowed
+        ? (guardian ? "/guardian" : "/staff") +
+            "/external-results/" +
+            encodeURIComponent(id)
+        : null,
+    ),
+    [correct, setCorrect] = useState(false);
+  if (!allowed) return null;
+  const x = r.data;
+  return (
+    <State resource={r}>
+      {x && (
+        <article className="card">
+          <h4>{x.name}</h4>
+          <p>
+            {ar
+              ? (
+                  {
+                    captured: "بانتظار مراجعة الطبيب",
+                    reviewed_signed: "معتمدة من الطبيب",
+                    superseded: "نتيجة سابقة لها تصحيح",
+                  } as Record<string, string>
+                )[x.status] || x.status
+              : x.status}{" "}
+            · {x.testDate} · {x.source} · {x.provider}
+          </p>
+          <p>
+            {ar ? "هوية المصدر الأصلية" : "Original source identity"}:{" "}
+            {x.patientId} {x.sourceId && " · " + x.sourceId}
+          </p>
+          <pre className="preserve-lines">
+            {typeof x.result?.text === "string"
+              ? x.result.text
+              : JSON.stringify(x.result, null, 2)}
+          </pre>
+          <p>
+            {ar
+              ? "المستند المرفوع هو تقرير النتيجة"
+              : "The uploaded document is the result report"}
+          </p>
+          {(guardian || can("clinical.read") || can("results.capture")) &&
+            x.attachmentIds.map((file) => (
+              <button
+                key={file}
+                onClick={() =>
+                  download(
+                    (guardian ? "/guardian" : "/staff") +
+                      "/attachments/" +
+                      file,
+                    "PraxisRX-result-" + file,
+                  ).catch((e) => notify(e.message, true))
+                }
+              >
+                {ar
+                  ? "عرض / تنزيل المستند الأصلي"
+                  : "View / download original document"}{" "}
+                · {file}
+              </button>
+            ))}
+          {!guardian && can("results.capture") && x.status !== "superseded" && (
+            <button onClick={() => setCorrect((v) => !v)}>
+              {ar ? "تصحيح النتيجة" : "Correct external result"}
+            </button>
+          )}
+          {correct && !guardian && can("results.capture") && (
+            <ExternalResultForm
+              patientId={x.patientId}
+              visitId={x.visitId}
+              result={x}
+              onSaved={() => {
+                setCorrect(false);
+                r.reload();
+              }}
+            />
+          )}
+          {!guardian && can("clinical.sign") && x.status === "captured" && (
+            <PreparationForm
+              draftKey={"external-review:" + x.id}
+              stage={
+                can("clinical.restrict")
+                  ? "result.review.visibility"
+                  : "result.review"
+              }
+              section={
+                can("clinical.restrict")
+                  ? "resultReviewVisibility"
+                  : "resultReview"
+              }
+              version={x.version}
+              initial={{ restricted: String(x.restricted) }}
+              path={"/staff/external-results/" + x.id + "/review"}
+              label={
+                ar ? "مراجعة واعتماد النتيجة" : "Review and approve result"
+              }
+              body={(v) => ({
+                version: v.__version,
+                restricted: can("clinical.restrict")
+                  ? v.restricted === "true"
+                  : x.restricted,
+              })}
+              onSaved={() => r.reload()}
+            >
+              {can("clinical.restrict") ? (
+                <Field
+                  name="restricted"
+                  label={ar ? "رؤية ولي الأمر" : "Guardian visibility"}
+                  options={[
+                    {
+                      value: "false",
+                      label: ar ? "متاحة بعد الاعتماد" : "Visible after review",
+                    },
+                    { value: "true", label: ar ? "مقيدة" : "Restricted" },
+                  ]}
+                />
+              ) : (
+                <p>
+                  {x.restricted
+                    ? ar
+                      ? "تظل النتيجة مقيدة"
+                      : "Result remains restricted"
+                    : ar
+                      ? "الرؤية الحالية محفوظة"
+                      : "Current visibility retained"}
+                </p>
+              )}
+            </PreparationForm>
+          )}
+          {!guardian && record && can("clinical.restrict") && (
+            <details>
+              <summary>
+                {ar ? "إدارة رؤية ولي الأمر" : "Guardian visibility"}
+              </summary>
+              <PreparationForm
+                draftKey={"external-restrict:" + x.id}
+                stage="result.restrict"
+                section="resultRestriction"
+                version={record.version}
+                initial={{ restricted: String(x.restricted) }}
+                path={"/staff/records/" + record.id + "/restrict"}
+                label={ar ? "حفظ الرؤية" : "Save visibility"}
+                body={(v) => ({
+                  version: v.__version,
+                  restricted: v.restricted === "true",
+                  reason: v.reason,
+                })}
+                onSaved={() => r.reload()}
+              >
+                <Field
+                  name="restricted"
+                  label={ar ? "الرؤية" : "Visibility"}
+                  options={[
+                    { value: "true", label: ar ? "مقيدة" : "Restricted" },
+                    { value: "false", label: ar ? "متاحة" : "Visible" },
+                  ]}
+                  required
+                />
+                <Field name="reason" label={ar ? "السبب" : "Reason"} required />
+              </PreparationForm>
+            </details>
+          )}
+          {!guardian &&
+            can("attachments.upload") &&
+            can("results.capture") &&
+            x.status === "captured" && (
+              <ResultUpload
+                patientId={x.patientId}
+                externalResultId={x.id}
+                onSaved={() => r.reload()}
+              />
+            )}
+        </article>
+      )}
+    </State>
+  );
+}
+export function ResultUpload({
+  patientId,
+  externalResultId,
+  testOrderId,
+  onSaved,
+}: {
+  patientId: string;
+  externalResultId?: string;
+  testOrderId?: string;
+  onSaved: () => void;
+}) {
+  const app = useApp(),
+    { lang, actor, receptionAccessPending, receptionDrafts, changed } = app,
+    ar = lang === "ar",
+    key =
+      (externalResultId ? "external-upload:" : "test-upload:") +
+      (externalResultId || testOrderId);
+  const draft = usePreparationDraft(key, {
+      patientId,
+    }),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [, render] = useState(0),
+    owner = useRef(actor?.id).current,
+    live = useRef(app),
+    mounted = useRef(true);
+  live.current = app;
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
+  );
+  const owns = () =>
+    mounted.current &&
+    live.current.actor?.id === owner &&
+    !live.current.receptionAccessPending &&
+    receptionDrafts.current[key] === draft &&
+    !!live.current.actor &&
+    receptionCommandPermissions(live.current.actor)[
+      externalResultId ? "external.upload" : "result.upload"
+    ];
+  const stage = externalResultId ? "external.upload" : "result.upload",
+    attempt = draft.attempts[stage],
+    unresolved =
+      attempt &&
+      (attempt.status === "uncertain" || isReceptionAttemptRunning(attempt));
+  const submit = async (file?: File, reason?: string) => {
+    if (!owns() || busy || draft.versions["reviewRequired:" + stage]) return;
+    setBusy(true);
+    setError("");
+    try {
+      let pending = unresolved ? attempt : undefined;
+      if (!pending) {
+        if (!file) throw new Error(ar ? "اختر ملفًا" : "Select a file");
+        const bytes = await file.arrayBuffer();
+        if (!owns()) return;
+        const fingerprint = Array.from(new Uint8Array(bytes)).join(",");
+        pending = commandAttempt(
+          draft.attempts[stage],
+          "/staff/attachments",
+          "POST",
+          {
+            patientId,
+            externalResultId,
+            testOrderId,
+            reason: reason || undefined,
+            uploadFile: file,
+            fileName: file.name,
+            fileType: file.type,
+            fingerprint,
+          },
+        );
+        draft.attempts[stage] = pending;
+      }
+      render((x) => x + 1);
+      await runReceptionAttempt(pending);
+      if (!owns() || draft.attempts[stage] !== pending) return;
+      delete draft.sections.externalUpload;
+      onSaved();
+      changed();
+      render((x) => x + 1);
+    } catch (e) {
+      if (owns()) setError((e as Error).message);
+    } finally {
+      if (mounted.current) setBusy(false);
+    }
+  };
+  if (draft.versions["reviewRequired:" + stage])
+    return (
+      <p role="alert">
+        {ar
+          ? "راجع المستند الموجود قبل محاولة رفع أخرى"
+          : "Review the existing document before another upload attempt"}
+      </p>
+    );
+  return (
+    <div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const file = (
+            e.currentTarget.elements.namedItem("file") as HTMLInputElement
+          ).files?.[0];
+          const reason = (
+            e.currentTarget.elements.namedItem(
+              "reason",
+            ) as HTMLInputElement | null
+          )?.value;
+          void submit(file, reason);
+        }}
+      >
+        <fieldset disabled={busy || !!unresolved || receptionAccessPending}>
+          <Field
+            name="file"
+            type="file"
+            label={ar ? "ملف النتيجة" : "Result document"}
+            required
+          />
+          {testOrderId && (
+            <Field
+              name="reason"
+              label={
+                ar
+                  ? "سبب إضافة أو تصحيح المستند"
+                  : "Additional/revised document reason"
+              }
+            />
+          )}
+          <button
+            disabled={busy || !!unresolved || receptionAccessPending}
+            type="submit"
+          >
+            {ar ? "رفع المستند" : "Upload result document"}
+          </button>
+        </fieldset>
+      </form>
+      {unresolved && (
+        <button disabled={busy} onClick={() => void submit()}>
+          {ar ? "إعادة رفع نفس المستند" : "Retry same upload"}
+        </button>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </div>
+  );
+}

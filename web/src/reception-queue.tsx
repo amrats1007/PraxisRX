@@ -43,6 +43,7 @@ export function QueuePanel({
     column === "name" ? (
       <button className="reception-child" onClick={() => onSelect(row)}>
         {row.patientName}
+        {row.priority === "urgent" && <small className="reception-status urgent">{lang === "ar" ? "عاجل" : "Urgent"}</small>}
       </button>
     ) : column === "slot" ? (
       time(row.slotAt)

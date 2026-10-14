@@ -48,11 +48,13 @@ export function RegistrationDialog({
     ar = lang === "ar",
     c = receptionCapabilities(actor);
   const key = useRef(
-    appointment
-      ? `registration:appointment:${appointment.id}`
-      : patient
-        ? `registration:patient:${patient.id}`
-        : "registration:new",
+    visit
+      ? `registration:visit:${visit.visitId}`
+      : appointment
+        ? `registration:appointment:${appointment.id}`
+        : patient
+          ? `registration:patient:${patient.id}`
+          : "registration:new",
   ).current;
   const owner = useRef(actor?.id).current;
   const [draft] = useState<ReceptionDraft>(() => {
@@ -410,6 +412,9 @@ export function RegistrationDialog({
       setSelected(result);
       setEditing(null);
       setEditReview(null);
+      setRecoveryStage(null);
+      setRecoveryRows(null);
+      setRecoveryHasMore(false);
       delete draft.sections.patientEdit;
       draft.versions.patientEdit = result.version;
       changed();
@@ -559,7 +564,7 @@ export function RegistrationDialog({
       onClose={onClose}
     >
       <div className="row-actions">
-        {c.queueManage && (
+        {!visit && c.queueManage && (
           <button
             disabled={!!uncertain || busy}
             aria-pressed={mode === "arrival"}
@@ -568,7 +573,7 @@ export function RegistrationDialog({
             {ar ? "الحضور" : "Arrival"}
           </button>
         )}
-        {c.booking && (
+        {!visit && c.booking && (
           <button
             disabled={!!uncertain || busy}
             aria-pressed={mode === "booking"}
@@ -679,7 +684,7 @@ export function RegistrationDialog({
       <fieldset
         disabled={busy || !!uncertain || receptionAccessPending || !online}
       >
-        {!pinned && !creating && !editing && (
+        {!visit && !pinned && !creating && !editing && (
           <PatientSearch
             value=""
             onSelect={choose}
@@ -791,7 +796,7 @@ export function RegistrationDialog({
             )}
           </>
         )}
-        {allowed && !creating && !editing && (
+        {!visit && allowed && !creating && !editing && (
           <div className="form-grid">
             <label>
               {t("visitType")}

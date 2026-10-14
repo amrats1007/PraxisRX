@@ -11,6 +11,7 @@ import (
 )
 
 type ExternalResult struct {
+	Restricted    bool            `json:"restricted"`
 	ID            string          `json:"id"`
 	PatientID     string          `json:"patientId"`
 	VisitID       string          `json:"visitId"`
@@ -40,12 +41,12 @@ type externalInput struct {
 	Restricted bool            `json:"restricted"`
 }
 
-const externalCols = `x.id,x.patient_id,COALESCE(x.visit_id,''),x.name,x.category,x.test_date,x.source,x.provider,x.status,x.record_id,COALESCE(x.source_id,''),x.result,x.version`
+const externalCols = `x.id,x.patient_id,COALESCE(x.visit_id,''),x.name,x.category,x.test_date,x.source,x.provider,x.status,x.record_id,COALESCE(x.source_id,''),x.result,x.version,r.restricted`
 
 func externalGet(ctx context.Context, q queryer, id string) (ExternalResult, error) {
 	var x ExternalResult
 	var raw string
-	err := q.QueryRowContext(ctx, "SELECT "+externalCols+" FROM external_results x JOIN records r ON r.id=x.record_id WHERE x.id=? AND r.kind='external_test_result' AND "+core.ExternalRecordIntegrity, id).Scan(&x.ID, &x.PatientID, &x.VisitID, &x.Name, &x.Category, &x.TestDate, &x.Source, &x.Provider, &x.Status, &x.RecordID, &x.SourceID, &raw, &x.Version)
+	err := q.QueryRowContext(ctx, "SELECT "+externalCols+" FROM external_results x JOIN records r ON r.id=x.record_id WHERE x.id=? AND r.kind='external_test_result' AND "+core.ExternalRecordIntegrity, id).Scan(&x.ID, &x.PatientID, &x.VisitID, &x.Name, &x.Category, &x.TestDate, &x.Source, &x.Provider, &x.Status, &x.RecordID, &x.SourceID, &raw, &x.Version, &x.Restricted)
 	if err == sql.ErrNoRows {
 		return x, core.E("not_found", 404)
 	}

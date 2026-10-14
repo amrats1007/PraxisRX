@@ -111,6 +111,37 @@ async function workflow(
         room: null,
         hasMore: false,
       };
+    else if (url.pathname.endsWith("/preparation"))
+      data = {
+        visit: {
+          ...visit,
+          visitId: visit.id,
+          kind: "visit",
+          canonicalPatientId: patient.id,
+          dob: patient.dob,
+          slotAt: visit.arrivedAt,
+          operatingDay: "2026-10-13",
+          priority: "normal",
+          source: "walk-in",
+          notes: "",
+          readiness: {
+            paymentStatus: "outstanding",
+            settled: false,
+            hasPendingTransfer: false,
+            preparationStatus: "incomplete",
+          },
+        },
+        intake: {
+          version: visit.version,
+          chiefComplaint: visit.chiefComplaint,
+          observations: visit.observations,
+          requirements: visit.requirements,
+          observationHistory: [],
+          fields: [
+            { key: "weight", nameEn: "Weight", nameAr: "الوزن", unit: "kg" },
+          ],
+        },
+      };
     else if (url.pathname.endsWith("/reception/preferences"))
       data = {
         version: 0,
@@ -198,22 +229,18 @@ test("assistant carries the child and visit from waiting through intake to payme
   await page
     .getByRole("button", { name: "Workflow child", exact: true })
     .click();
-  await page
-    .getByRole("button", { name: "Continue preparation", exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/staff\/reception\?section=intake$/);
   await expect(
     page.getByRole("heading", { name: "Workflow child", exact: true }),
   ).toBeVisible();
-  const intake = page.locator(".card").filter({
-    has: page.getByRole("heading", { name: "Workflow child", exact: true }),
-  });
+  const intake = page.getByRole("dialog");
   await intake
     .getByLabel("Chief complaint", { exact: true })
     .fill("Intake retained across sections");
   await intake.getByLabel("Weight · kg", { exact: true }).fill("19");
+  await page.keyboard.press("Escape");
   await page
-    .getByRole("button", { name: "Receive visit payment", exact: true })
+    .locator(".reception-work-sections")
+    .getByRole("button", { name: "Payments", exact: true })
     .click();
   await expect(page).toHaveURL(/\/staff\/reception\?section=payments$/);
   await expect(page.getByLabel("Patient", { exact: true })).toHaveValue(
@@ -231,6 +258,9 @@ test("assistant carries the child and visit from waiting through intake to payme
   await page
     .locator(".reception-work-sections")
     .getByRole("button", { name: "Preparation", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Continue preparation", exact: true })
     .click();
   await expect(
     intake.getByLabel("Chief complaint", { exact: true }),
@@ -250,22 +280,17 @@ test("live visit refresh retains intake edits and submits the version the staff 
     "/staff/queue",
   );
   await page
-    .locator(".card tbody")
+    .locator(".reception-queue-table")
     .getByRole("button", { name: fixture.patient.name, exact: true })
     .click();
-  const intake = page.locator(".card").filter({
-    has: page.getByRole("heading", {
-      name: fixture.patient.name,
-      exact: true,
-    }),
-  });
+  const intake = page.getByRole("dialog");
   await intake
     .getByLabel("Chief complaint", { exact: true })
     .fill("Unsaved staff complaint");
   await intake.getByLabel("Weight · kg", { exact: true }).fill("18.5");
   const refresh = page.waitForResponse(
     (response) =>
-      response.url().includes("/staff/dashboard") &&
+      response.url().includes("/preparation") &&
       response.request().method() === "GET",
   );
   await fixture.updateVisit();
@@ -276,7 +301,12 @@ test("live visit refresh retains intake edits and submits the version the staff 
   await expect(intake.getByLabel("Weight · kg", { exact: true })).toHaveValue(
     "18.5",
   );
-  await intake.getByRole("button", { name: "Save", exact: true }).click();
+  await intake
+    .getByLabel("Correction reason", { exact: true })
+    .fill("Reviewed intake correction");
+  await intake
+    .getByRole("button", { name: "Save intake", exact: true })
+    .click();
   await expect(
     page.getByRole("alert").filter({ hasText: "Visit changed" }),
   ).toBeVisible();
@@ -289,7 +319,7 @@ test("live visit refresh retains intake edits and submits the version the staff 
   );
   await intake
     .getByRole("button", {
-      name: "Reviewed update — keep my input for saving",
+      name: "Use reviewed current version",
       exact: true,
     })
     .click();
@@ -299,7 +329,12 @@ test("live visit refresh retains intake edits and submits the version the staff 
   await expect(intake.getByLabel("Weight · kg", { exact: true })).toHaveValue(
     "18.5",
   );
-  await intake.getByRole("button", { name: "Save", exact: true }).click();
+  await intake
+    .getByLabel("Correction reason", { exact: true })
+    .fill("Reviewed intake correction");
+  await intake
+    .getByRole("button", { name: "Save intake", exact: true })
+    .click();
   await expect
     .poll(
       () =>
@@ -320,15 +355,10 @@ test("passive live intake refresh uses the latest fields before the first staff 
     "/staff/queue",
   );
   await page
-    .locator(".card tbody")
+    .locator(".reception-queue-table")
     .getByRole("button", { name: fixture.patient.name, exact: true })
     .click();
-  const intake = page.locator(".card").filter({
-    has: page.getByRole("heading", {
-      name: fixture.patient.name,
-      exact: true,
-    }),
-  });
+  const intake = page.getByRole("dialog");
   await expect(
     intake.getByLabel("Chief complaint", { exact: true }),
   ).toHaveValue("Initial complaint");
@@ -345,7 +375,12 @@ test("passive live intake refresh uses the latest fields before the first staff 
   await intake
     .getByLabel("Chief complaint", { exact: true })
     .fill("Staff edit after refresh");
-  await intake.getByRole("button", { name: "Save", exact: true }).click();
+  await intake
+    .getByLabel("Correction reason", { exact: true })
+    .fill("Reviewed intake correction");
+  await intake
+    .getByRole("button", { name: "Save intake", exact: true })
+    .click();
   await expect
     .poll(
       () =>
@@ -573,33 +608,36 @@ test("reception intake survives collapse and admin switch then loses only revoke
   ];
   const fixture = await workflow(page, "assistant", [...base], "/staff/queue");
   await page
-    .locator(".card tbody")
+    .locator(".reception-queue-table")
     .getByRole("button", { name: fixture.patient.name, exact: true })
     .click();
-  const intake = page.locator(".card").filter({
-    has: page.getByRole("heading", {
-      name: fixture.patient.name,
-      exact: true,
-    }),
-  });
+  const intake = page.getByRole("dialog");
   await intake
     .getByLabel("Chief complaint", { exact: true })
     .fill("Reception retained draft");
   await intake.getByLabel("Weight · kg", { exact: true }).fill("19");
+  await page.keyboard.press("Escape");
   await page
     .getByRole("button", { name: "Collapse queue", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Restore queue", exact: true })
     .click();
+  await page
+    .getByRole("button", { name: "Continue preparation", exact: true })
+    .click();
   await expect(
     intake.getByLabel("Chief complaint", { exact: true }),
   ).toHaveValue("Reception retained draft");
+  await page.keyboard.press("Escape");
   await page
     .getByRole("button", { name: "Open administration workspace", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Return to my workspace", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Continue preparation", exact: true })
     .click();
   await expect(
     intake.getByLabel("Chief complaint", { exact: true }),
@@ -612,7 +650,7 @@ test("reception intake survives collapse and admin switch then loses only revoke
   await expect(
     page.getByRole("button", { name: "Preparation", exact: true }),
   ).toBeEnabled();
-  await page.getByRole("button", { name: "Preparation", exact: true }).click();
+  await page.getByRole("button",{name:"Continue preparation",exact:true}).click();
   await expect(
     intake.getByLabel("Chief complaint", { exact: true }),
   ).toHaveValue("Initial complaint");

@@ -15,6 +15,23 @@ export type ReceptionCommandStage =
   | "patient.update"
   | "appointment.book"
   | "visit.arrive"
+  | "visit.registration.financial"
+  | "visit.registration"
+  | "visit.carry"
+  | "visit.exit"
+  | "visit.queue"
+  | "visit.cancel"
+  | "visit.room"
+  | "register.manage"
+  | "payment.allocate"
+  | "transfer.report"
+  | "result.restrict"
+  | "result.review.visibility"
+  | "result.review"
+  | "result.correct"
+  | "result.upload"
+  | "external.upload"
+  | "visit.intake.manual"
   | "visit.intake"
   | "payment.record"
   | "payment.verify"
@@ -33,7 +50,29 @@ export function receptionCommandPermissions(
     "patient.update": c.registryWrite && c.registryRead,
     "appointment.book": c.booking,
     "visit.arrive": c.queueManage,
-    "visit.intake": c.intake || can("clinical.write"),
+    "visit.registration.financial": c.queueManage && c.recordPayment,
+    "visit.registration": c.queueManage,
+    "visit.carry": c.queueManage,
+    "visit.room": c.queueManage,
+    "visit.exit": c.queueManage,
+    "visit.queue": c.queueManage,
+    "visit.cancel": c.queueManage,
+    "register.manage": c.recordPayment,
+    "payment.allocate": c.recordPayment,
+    "transfer.report": c.recordPayment,
+    "result.restrict":
+      can("clinical.restrict") &&
+      (can("clinical.read") || can("clinical.sign") || c.captureResults),
+    "result.review.visibility":
+      can("clinical.sign") && can("clinical.restrict"),
+    "result.review": can("clinical.sign"),
+    "result.correct": c.captureResults,
+    "result.upload":
+      c.uploadAttachments && (c.captureResults || can("clinical.write")),
+    "external.upload": c.captureResults && c.uploadAttachments,
+    "visit.intake":
+      (c.intake || can("clinical.read")) && (c.intake || can("clinical.write")),
+    "visit.intake.manual": c.intake || can("clinical.write"),
     "payment.record": c.recordPayment,
     "payment.verify": c.verifyPayment,
     "refund.request": can("refunds.request"),
@@ -81,7 +120,22 @@ export function sanitizeReceptionDrafts(
     patientEdit: commands["patient.update"],
     booking: commands["appointment.book"],
     arrival: commands["visit.arrive"],
+    registrationFinancial: commands["visit.registration.financial"],
+    registration: commands["visit.registration"],
+    carry: commands["visit.carry"],
+    room: commands["visit.room"],
+    exit: commands["visit.exit"],
+    queue: commands["visit.queue"],
+    cancel: commands["visit.cancel"],
+    register: commands["register.manage"],
+    allocation: commands["payment.allocate"],
+    transferReport: commands["transfer.report"],
+    resultRestriction: commands["result.restrict"],
+    resultReviewVisibility: commands["result.review.visibility"],
+    resultReview: commands["result.review"],
+    externalUpload: commands["external.upload"],
     intake: commands["visit.intake"],
+    intakeManual: commands["visit.intake.manual"],
     paymentRecord: commands["payment.record"],
     paymentVerify: commands["payment.verify"],
     refundRequest: commands["refund.request"],
@@ -89,6 +143,7 @@ export function sanitizeReceptionDrafts(
     attachments: commands["attachment.upload"],
   };
   const retainContext =
+    canRetainClinical(actor) ||
     c.registryRead ||
     c.queueRead ||
     c.intake ||
@@ -112,7 +167,22 @@ export function sanitizeReceptionDrafts(
     for (const stage of Object.keys(draft.attempts))
       if (
         !Object.hasOwn(commands, stage) ||
-        !commands[stage as ReceptionCommandStage]
+        !commands[stage as ReceptionCommandStage] ||
+        (!(c.intake || c.clinicalRead) &&
+          stage !== "visit.intake.manual" &&
+          /^visit\./.test(stage) &&
+          [draft.attempts[stage].body, draft.attempts[stage].result].some(
+            (payload) =>
+              payload &&
+              [
+                "chiefComplaint",
+                "chief_complaint",
+                "observations",
+                "observationHistory",
+                "observation_history",
+                "requirements",
+              ].some((field) => Object.hasOwn(payload, field)),
+          ))
       ) {
         // Keep only a payload-free review marker; regrant cannot safely infer the outcome.
         if (Object.hasOwn(commands, stage))
@@ -161,4 +231,13 @@ export function receptionIntakeDrafts(
     },
   });
   return { current: adapter };
+}
+
+function canRetainClinical(actor: Actor) {
+  return (
+    actor.portal === "staff" &&
+    ["clinical.sign", "clinical.read", "clinical.write"].some(
+      (p) => actor.permissions.includes(p) || actor.permissions.includes("*"),
+    )
+  );
 }

@@ -313,7 +313,26 @@ func (s *Service) preparation(w http.ResponseWriter, r *http.Request) {
 			core.Fail(w, r, err)
 			return
 		}
-		out["intake"] = map[string]any{"version": v["version"], "chiefComplaint": v["chiefComplaint"], "observations": v["observations"], "observationHistory": v["observationHistory"], "requirements": v["requirements"]}
+		// Only the actual measurement definition needed to render intake is exposed.
+		// Decode into a closed projection so unrelated settings cannot escape.
+		var definitions struct {
+			Fields []struct {
+				Key    string `json:"key"`
+				NameAr string `json:"nameAr"`
+				NameEn string `json:"nameEn"`
+				Unit   string `json:"unit"`
+			} `json:"fields"`
+		}
+		var raw string
+		if err = tx.QueryRowContext(ctx, "SELECT value FROM settings WHERE key='vitals'").Scan(&raw); err != nil && err != sql.ErrNoRows {
+			core.Fail(w, r, err)
+			return
+		}
+		if raw != "" && json.Unmarshal([]byte(raw), &definitions) != nil {
+			core.Fail(w, r, core.E("invalid_vitals", 409))
+			return
+		}
+		out["intake"] = map[string]any{"version": v["version"], "chiefComplaint": v["chiefComplaint"], "observations": v["observations"], "observationHistory": v["observationHistory"], "requirements": v["requirements"], "fields": definitions.Fields}
 	}
 	if row.Readiness.Payment != nil {
 		out["payment"] = row.Readiness.Payment
