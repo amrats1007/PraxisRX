@@ -87,6 +87,12 @@ export function VisitPayments({
   const funding = appointments.data?.find(
     (a) => (a.appointmentId || a.id) === appointmentId,
   )?.appointmentFunding;
+  const fundingMode = can("appointments.manage") ? "readable" : "unreadable";
+  const fundingAllowsContinuation =
+    fundingMode === "unreadable" ||
+    (!appointments.loading &&
+      !appointments.error &&
+      Number(funding?.outstandingMinor) > 0);
   const allocations = useResource<Row>(
     read && selected ? "/staff/payments/" + selected + "/allocations" : null,
   );
@@ -156,10 +162,10 @@ export function VisitPayments({
     confirmedReceipt,
     hold?.id,
   ].join("|");
-  const live = useRef({ app, scope }),
+  const live = useRef({ app, scope, fundingMode, fundingAllowsContinuation }),
     mounted = useRef(true),
     owner = useRef(actor?.id).current;
-  live.current = { app, scope };
+  live.current = { app, scope, fundingMode, fundingAllowsContinuation };
   useEffect(
     () => () => {
       mounted.current = false;
@@ -186,11 +192,13 @@ export function VisitPayments({
       !proofPath ||
       !checkedHold ||
       !validCurrentHold ||
+      !live.current.fundingAllowsContinuation ||
       (!receiptAttempt && !adoptedReceipt)
     )
       return;
     const authority = live.current.app.actor,
-      access = live.current.app.accessRevision;
+      access = live.current.app.accessRevision,
+      intentFundingMode = live.current.fundingMode;
     setContinuationBusy(true);
     setContinuationError("");
     try {
@@ -216,6 +224,19 @@ export function VisitPayments({
           ar
             ? "تغير المقدم؛ راجع العملية الحالية المسجلة قبل إيصال آخر."
             : "Advance changed; review the current audited operation before another receipt.",
+        );
+        return;
+      }
+      // The exact hold can stay unchanged while other receipts cover the booking.
+      // Commit only against the current funding snapshot and the user's original mode.
+      if (
+        live.current.fundingMode !== intentFundingMode ||
+        !live.current.fundingAllowsContinuation
+      ) {
+        setContinuationError(
+          ar
+            ? "تغيرت تغطية الموعد أو تعذرت قراءتها؛ راجع التغطية الحالية قبل إيصال آخر."
+            : "Booking coverage changed or is unavailable; review current coverage before another receipt.",
         );
         return;
       }
@@ -479,8 +500,7 @@ export function VisitPayments({
         !allocationRecovery &&
         !draft.versions["reviewRequired:payment.record"] &&
         validCurrentHold &&
-        (!can("appointments.manage") ||
-          Number(funding?.outstandingMinor) > 0) && (
+        fundingAllowsContinuation && (
           <div>
             {!can("appointments.manage") && (
               <p>
