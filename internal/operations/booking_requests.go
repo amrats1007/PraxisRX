@@ -151,6 +151,12 @@ func (s *Service) bookingRequests(w http.ResponseWriter, r *http.Request) {
 			}
 			where += " AND r.patient_id=?"
 		} else {
+			root, err := canonicalPatient(r.Context(), tx, patient)
+			if err != nil {
+				core.Fail(w, r, err)
+				return
+			}
+			patient = root
 			where += " AND r.patient_id IN " + staffPatientFamily
 		}
 		args = append(args, patient)

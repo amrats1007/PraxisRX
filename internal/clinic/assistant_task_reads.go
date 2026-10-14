@@ -43,6 +43,12 @@ func (s *Service) listAssistantTasks(w http.ResponseWriter, r *http.Request) {
 	for _, field := range []string{"patientId", "visitId"} {
 		if value := r.URL.Query().Get(field); value != "" {
 			if field == "patientId" {
+				root, err := staffFamilyRoot(r.Context(), s.E.DB, value)
+				if err != nil {
+					core.Fail(w, r, err)
+					return
+				}
+				value = root
 				where += " AND t.patient_id IN " + staffPatientFamily
 			} else {
 				where += " AND t.visit_id=?"

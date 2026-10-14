@@ -152,6 +152,15 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 		return event, false, true, nil
 	}
 	if event.Action == "patient.update" || event.Action == "patient.merge" || event.Action == "patient.guardian_demographics" {
+		if event.Action == "patient.merge" && !queue && !intake && !user.Can("patients.read") && actor != user.ID && !user.Can("settings.manage") {
+			for _, permission := range []string{"clinical.read", "clinical.sign", "results.capture", "attachments.upload", "tasks.manage", "payments.record", "payments.verify", "refunds.request", "refunds.approve", "refunds.execute", "chat.use", "guardians.manage"} {
+				if user.Can(permission) {
+					event.Action = "patient.family.changed"
+					event.Resource = "patients"
+					return event, true, true, nil
+				}
+			}
+		}
 		if actor == user.ID || user.Can("settings.manage") {
 			return event, false, false, nil
 		}

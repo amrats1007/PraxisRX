@@ -1,0 +1,56 @@
+import { type Row } from "./api";
+import { Card, useApp, useResource } from "./ui";
+import { hasPermission } from "./workspace-model";
+import {
+  BindingReview,
+  VerifyBinding,
+  ChildRequestReview,
+  ProvisionGuardian,
+  GuardianCredentialRecovery,
+} from "./operations";
+export function PatientGuardianLinks({
+  patient,
+  visitId,
+}: {
+  patient: Row;
+  visitId?: string;
+}) {
+  const { actor, lang } = useApp(),
+    ar = lang === "ar",
+    allowed = hasPermission(actor, "guardians.manage");
+  const guardians = useResource<Row[]>(
+    allowed ? "/staff/guardians?search=&limit=25" : null,
+  );
+  if (!allowed) return null;
+  return (
+    <>
+      <Card
+        title={
+          ar
+            ? "روابط الأسرة والتحقق الحضوري"
+            : "Family links and in-person verification"
+        }
+      >
+        <p className="callout">
+          {ar
+            ? "التحقق من العلاقة يحتاج حضور الطفل فعليًا ومراجعة الهوية في العيادة. طلب الحجز أو الموعد المستقبلي وحده لا يُثبت العلاقة."
+            : "Relationship verification requires actual attendance and identity review in the clinic. A booking request or future appointment alone is insufficient."}
+        </p>
+        {visitId && (
+          <p>
+            {ar ? "الزيارة المحددة: " : "Selected visit: "}
+            {visitId}
+          </p>
+        )}
+        <BindingReview patientId={patient.id} />
+        <VerifyBinding
+          patientId={patient.id}
+          guardians={guardians.data || []}
+        />
+      </Card>
+      <ChildRequestReview patientId={patient.id} />
+      <ProvisionGuardian />
+      <GuardianCredentialRecovery guardians={guardians.data || []} />
+    </>
+  );
+}

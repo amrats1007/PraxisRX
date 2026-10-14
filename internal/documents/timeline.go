@@ -1,8 +1,11 @@
 package documents
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"github.com/misktech/praxisrx/internal/core"
+	"github.com/misktech/praxisrx/internal/identity"
 	"net/http"
 	"sort"
 	"strings"
@@ -34,6 +37,17 @@ func (s *Service) artifacts(w http.ResponseWriter, r *http.Request) {
 		if guardian {
 			query += " AND a.patient_id=?"
 		} else {
+			root, err := identity.CanonicalPatient(r.Context(), s.e.DB, patient)
+			if err != nil {
+				if errors.Is(err, sql.ErrNoRows) {
+					err = core.E("not_found", 404)
+				} else if errors.Is(err, identity.ErrIdentityCycle) {
+					err = core.E("invalid_patient_identity", 409)
+				}
+				core.Fail(w, r, err)
+				return
+			}
+			patient = root
 			query += " AND a.patient_id IN (WITH RECURSIVE family(id) AS (SELECT id FROM patients WHERE id=? UNION SELECT p.id FROM patients p JOIN family f ON p.canonical_id=f.id) SELECT id FROM family)"
 		}
 		args = append(args, patient)
@@ -42,7 +56,13 @@ func (s *Service) artifacts(w http.ResponseWriter, r *http.Request) {
 		query += " AND " + guardianRecordVisibility + " AND EXISTS(SELECT 1 FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.guardian_id=? AND b.patient_id=r.patient_id AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1)"
 		args = append(args, actor.ID)
 	}
-	rows, err := s.e.DB.QueryContext(r.Context(), query+" ORDER BY a.created_at,a.id LIMIT 10001", args...)
+	limit, offset, err := core.ParsePage(r)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	args = append(args, limit+1, offset)
+	rows, err := s.e.DB.QueryContext(r.Context(), query+" ORDER BY a.created_at DESC,a.id DESC LIMIT ? OFFSET ?", args...)
 	if err != nil {
 		core.Fail(w, r, err)
 		return
@@ -61,11 +81,7 @@ func (s *Service) artifacts(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	if len(out) > 10000 {
-		core.Fail(w, r, core.E("too_many_artifacts_filter_record", 422))
-		return
-	}
-	core.Reply(w, 200, out)
+	core.ReplyPage(w, limit, offset, out)
 }
 
 func (s *Service) recordsExport(w http.ResponseWriter, r *http.Request) {

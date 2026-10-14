@@ -50,8 +50,13 @@ func (s *Service) registerFinance(mux *http.ServeMux, mw core.Middleware) {
 			args = append(args, p)
 		}
 		if p := r.URL.Query().Get("patientId"); p != "" {
+			root, err := staffFamilyRoot(r.Context(), s.E.DB, p)
+			if err != nil {
+				core.Fail(w, r, err)
+				return
+			}
 			where += " AND p.patient_id IN " + staffPatientFamily
-			args = append(args, p)
+			args = append(args, root)
 		}
 		out, err := pageRows(w, r, s.E.DB, "SELECT r.*,p.patient_id FROM refunds r JOIN payments p ON p.id=r.payment_id WHERE "+where+" ORDER BY r.created_at DESC,r.id DESC", args...)
 		core.Handle(w, r, out, err)
@@ -105,8 +110,13 @@ func (s *Service) financeList(w http.ResponseWriter, r *http.Request, table stri
 			args = append(args, a.ID)
 		}
 	} else if p != "" {
+		root, err := staffFamilyRoot(r.Context(), s.E.DB, p)
+		if err != nil {
+			core.Fail(w, r, err)
+			return
+		}
 		where = "patient_id IN " + staffPatientFamily
-		args = append(args, p)
+		args = append(args, root)
 	}
 	if visit := r.URL.Query().Get("visitId"); visit != "" {
 		where += " AND visit_id=?"

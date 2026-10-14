@@ -92,6 +92,12 @@ func (s *Service) externalRead(w http.ResponseWriter, r *http.Request) {
 		if a.Portal == "guardian" {
 			where += " AND x.patient_id=?"
 		} else {
+			root, err := staffFamilyRoot(r.Context(), s.E.DB, p)
+			if err != nil {
+				core.Fail(w, r, err)
+				return
+			}
+			p = root
 			where += " AND x.patient_id IN " + staffPatientFamily
 		}
 		args = append(args, p)
@@ -104,7 +110,17 @@ func (s *Service) externalRead(w http.ResponseWriter, r *http.Request) {
 		where += " AND x.id=?"
 		args = append(args, id)
 	}
-	list, err := rows(r.Context(), s.E.DB, "SELECT x.id FROM external_results x JOIN records r ON r.id=x.record_id WHERE "+where+" ORDER BY x.created_at DESC,x.id DESC LIMIT 201", args...)
+	limit, offset := 1, 0
+	if r.PathValue("id") == "" {
+		var err error
+		limit, offset, err = core.ParsePage(r)
+		if err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+	}
+	args = append(args, limit+1, offset)
+	list, err := rows(r.Context(), s.E.DB, "SELECT x.id FROM external_results x JOIN records r ON r.id=x.record_id WHERE "+where+" ORDER BY x.created_at DESC,x.id DESC LIMIT ? OFFSET ?", args...)
 	if err != nil {
 		core.Fail(w, r, err)
 		return
@@ -126,7 +142,7 @@ func (s *Service) externalRead(w http.ResponseWriter, r *http.Request) {
 		core.Reply(w, 200, out[0])
 		return
 	}
-	core.Reply(w, 200, out)
+	core.ReplyPage(w, limit, offset, out)
 }
 func validExternal(in externalInput) bool {
 	if strings.TrimSpace(in.Name) == "" || len(in.Name) > 200 || strings.TrimSpace(in.Category) == "" || len(in.Category) > 80 || len(in.Source) > 500 || len(in.Provider) > 500 || !validObject(in.Result) {

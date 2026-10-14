@@ -517,8 +517,12 @@ test("patient reader sees a readable file without unauthorized account or editin
     "/staff/patients",
   );
   await page
-    .locator(".card tbody")
-    .getByRole("button", { name: fixture.patient.name, exact: true })
+    .getByRole("combobox", { name: "Search child", exact: true })
+    .fill(fixture.patient.name);
+  await page
+    .getByRole("option")
+    .filter({ hasText: fixture.patient.name })
+    .first()
     .click();
   await expect(
     page.getByRole("heading", { name: fixture.patient.name, exact: true }),
@@ -650,7 +654,9 @@ test("reception intake survives collapse and admin switch then loses only revoke
   await expect(
     page.getByRole("button", { name: "Preparation", exact: true }),
   ).toBeEnabled();
-  await page.getByRole("button",{name:"Continue preparation",exact:true}).click();
+  await page
+    .getByRole("button", { name: "Continue preparation", exact: true })
+    .click();
   await expect(
     intake.getByLabel("Chief complaint", { exact: true }),
   ).toHaveValue("Initial complaint");

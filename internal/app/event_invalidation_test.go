@@ -315,6 +315,12 @@ func TestReceptionIdentityChangesRefreshColleaguePanels(t *testing.T) {
 		} {
 			user := core.Actor{ID: "colleague", Portal: "staff", Permissions: strings.Split(tc.permission, "|")}
 			got, visible, err := a.projectEvent(t.Context(), user, "another-actor", Event{ID: "identity-event", Action: action, Resource: tc.resource})
+			if action == "patient.merge" && tc.permission == "results.capture" {
+				if err != nil || !visible || got.Action != "patient.family.changed" || got.Resource != "patients" {
+					t.Fatal("authorized file-result family refresh", got, visible, err)
+				}
+				continue
+			}
 			if err != nil || visible != tc.visible || (visible && (got.Action != "reception.identity.changed" || got.Resource != "patients")) {
 				t.Errorf("%s %+v: %+v %v %v", action, tc, got, visible, err)
 			}

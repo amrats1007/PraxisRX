@@ -1,0 +1,84 @@
+.patient-file {
+  display: grid;
+  gap: 1rem;
+}
+.patient-file-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+.patient-file-search > .patient-search {
+  flex: 1;
+  min-width: 240px;
+}
+.patient-file-identity {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.patient-file-identity h2 {
+  margin-block-start: 0;
+}
+.patient-file-tabs {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-block: 0.5rem;
+}
+.patient-file-tabs > [aria-selected="true"] {
+  background: var(--teal-soft);
+  color: var(--teal);
+  border-color: var(--teal);
+}
+.patient-file-tabs > button {
+  white-space: nowrap;
+}
+.patient-file-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1rem;
+}
+.patient-file-facts dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.patient-file-facts dd {
+  margin-inline: 0;
+  margin-block: 0.35rem;
+  overflow-wrap: anywhere;
+}
+.patient-file-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+}
+.patient-file [role="tabpanel"] {
+  display: grid;
+  gap: 1rem;
+}
+.patient-result-read pre,
+.patient-file pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.patient-file .record-body {
+  min-width: 0;
+}
+.patient-file .record-body table {
+  min-width: 400px;
+}
+@media (max-width: 390px) {
+  .patient-file-search > .patient-search {
+    min-width: 0;
+    flex-basis: 100%;
+  }
+  .patient-file-identity {
+    gap: 0.75rem;
+  }
+  .patient-file-facts {
+    grid-template-columns: 1fr;
+  }
+}

@@ -40,8 +40,13 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 	}
 	where, args := " WHERE 1=1", []any{}
 	if patient := q.Get("patientId"); patient != "" {
+		root, err := canonicalPatient(r.Context(), s.e.DB, patient)
+		if err != nil {
+			core.Fail(w, r, err)
+			return
+		}
 		where += " AND a.patient_id IN " + staffPatientFamily
-		args = append(args, patient)
+		args = append(args, root)
 	}
 	var start, next time.Time
 	if day := q.Get("day"); day != "" {

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"github.com/misktech/praxisrx/internal/core"
 	"github.com/misktech/praxisrx/internal/documents"
+	"github.com/misktech/praxisrx/internal/identity"
 	_ "golang.org/x/image/webp"
 	"image"
 	"image/jpeg"
@@ -38,7 +39,11 @@ func (a *App) registerFiles() {
 	for _, p := range []string{"staff", "guardian"} {
 		a.mux.Handle("GET /api/v1/"+p+"/attachments", a.Auth.Middleware("attachments.upload|clinical.read|results.capture|chat.use|payments.verify", a.attachments))
 		a.mux.Handle("POST /api/v1/"+p+"/attachments", a.Auth.Middleware("attachments.upload", a.upload))
-		a.mux.Handle("GET /api/v1/"+p+"/attachments/{id}", a.Auth.Middleware("attachments.upload|clinical.read|results.capture|chat.use|payments.verify", a.download))
+		downloadPermission := "attachments.upload|clinical.read|results.capture|chat.use|payments.verify"
+		if p == "staff" {
+			downloadPermission += "|clinical.sign"
+		}
+		a.mux.Handle("GET /api/v1/"+p+"/attachments/{id}", a.Auth.Middleware(downloadPermission, a.download))
 	}
 }
 
@@ -177,37 +182,94 @@ func (a *App) attachments(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("invalid_input", 400))
 		return
 	}
-	if err := a.fileScope(r.Context(), a.Engine.DB, user, patient, "", "", "", user.ID, false); err != nil {
+	limit, offset, err := core.ParsePage(r)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	tx, err := a.Engine.DB.BeginTx(r.Context(), &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	defer tx.Rollback()
+	// Validate the requested original identity first. Staff grouping changes only
+	// the query seed, never a returned file's immutable patient/source identity.
+	if err = a.fileScope(r.Context(), tx, user, patient, "", "", "", user.ID, false); err != nil {
 		core.Fail(w, r, err)
 		return
 	}
 	where := "patient_id=?"
 	if user.Portal == "staff" {
+		patient, err = identity.CanonicalPatient(r.Context(), tx, patient)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				err = core.E("not_found", 404)
+			} else if errors.Is(err, identity.ErrIdentityCycle) {
+				err = core.E("invalid_patient_identity", 409)
+			}
+			core.Fail(w, r, err)
+			return
+		}
 		where = "patient_id IN (WITH RECURSIVE family(id) AS (SELECT id FROM patients WHERE id=? UNION SELECT p.id FROM patients p JOIN family f ON p.canonical_id=f.id) SELECT id FROM family)"
 	}
-	rows, err := a.Engine.DB.Query("SELECT id,patient_id,record_id,test_order_id,thread_id,uploaded_by,name,media_type,size,blob_key,created_at FROM attachments WHERE "+where+" ORDER BY created_at DESC LIMIT 200", patient)
-	if err != nil {
-		core.Fail(w, r, err)
-		return
-	}
-	all := []Attachment{}
-	for rows.Next() {
-		var v Attachment
-		rows.Scan(&v.ID, &v.PatientID, &v.RecordID, &v.TestOrderID, &v.ThreadID, &v.UploadedBy, &v.Name, &v.MediaType, &v.Size, &v.BlobKey, &v.CreatedAt)
-		all = append(all, v)
-	}
-	rows.Close()
 	out := []Attachment{}
-	for _, v := range all {
-		if err := a.fileScope(r.Context(), a.Engine.DB, user, v.PatientID, str(v.RecordID), str(v.TestOrderID), str(v.ThreadID), v.UploadedBy, false, v.ID); err == nil {
+	eligible := 0
+	rawOffset := 0
+	for len(out) <= limit {
+		rs, readErr := tx.QueryContext(r.Context(), "SELECT id,patient_id,record_id,test_order_id,thread_id,uploaded_by,name,media_type,size,blob_key,created_at FROM attachments WHERE "+where+" ORDER BY created_at DESC,id DESC LIMIT 200 OFFSET ?", patient, rawOffset)
+		if readErr != nil {
+			core.Fail(w, r, readErr)
+			return
+		}
+		batch := []Attachment{}
+		for rs.Next() {
+			var v Attachment
+			if readErr = rs.Scan(&v.ID, &v.PatientID, &v.RecordID, &v.TestOrderID, &v.ThreadID, &v.UploadedBy, &v.Name, &v.MediaType, &v.Size, &v.BlobKey, &v.CreatedAt); readErr != nil {
+				rs.Close()
+				core.Fail(w, r, readErr)
+				return
+			}
+			batch = append(batch, v)
+		}
+		readErr = rs.Err()
+		rs.Close()
+		if readErr != nil {
+			core.Fail(w, r, readErr)
+			return
+		}
+		// Close each bounded candidate batch before nested scope queries. Apply
+		// original file/order/thread/financial/external authority before page offsets.
+		for _, v := range batch {
+			scopeErr := a.fileScope(r.Context(), tx, user, v.PatientID, str(v.RecordID), str(v.TestOrderID), str(v.ThreadID), v.UploadedBy, false, v.ID)
+			if scopeErr != nil {
+				var domain *core.Error
+				if errors.As(scopeErr, &domain) && (domain.Status == 403 || domain.Status == 404) {
+					continue
+				}
+				core.Fail(w, r, scopeErr)
+				return
+			}
+			eligible++
+			if eligible <= offset {
+				continue
+			}
 			if user.Portal == "guardian" {
 				v.UploadedBy = ""
 			}
 			out = append(out, v)
+			if len(out) > limit {
+				break
+			}
 		}
+		if len(batch) < 200 || len(out) > limit {
+			break
+		}
+		rawOffset += len(batch)
 	}
-	core.Reply(w, 200, out)
+	core.ReplyPage(w, limit, offset, out)
 }
+
 func str(p *string) string {
 	if p == nil {
 		return ""
@@ -379,7 +441,21 @@ func (a *App) download(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("not_found", 404))
 		return
 	}
-	if err = a.fileScope(r.Context(), a.Engine.DB, core.ActorFrom(r.Context()), v.PatientID, str(v.RecordID), str(v.TestOrderID), str(v.ThreadID), v.UploadedBy, false, v.ID); err != nil {
+	user := core.ActorFrom(r.Context())
+	// The extra sign-only route grant is ONLY for the external review workflow.
+	// In particular, it cannot reactivate a prior uploader's general-file rights.
+	if user.Portal == "staff" && user.Can("clinical.sign") && !user.Can("attachments.upload") && !user.Can("clinical.read") && !user.Can("results.capture") && !user.Can("chat.use") && !user.Can("payments.verify") {
+		var linked int
+		if err = a.Engine.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM external_result_files WHERE attachment_id=?", v.ID).Scan(&linked); err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+		if linked != 1 {
+			core.Fail(w, r, core.E("forbidden", 403))
+			return
+		}
+	}
+	if err = a.fileScope(r.Context(), a.Engine.DB, user, v.PatientID, str(v.RecordID), str(v.TestOrderID), str(v.ThreadID), v.UploadedBy, false, v.ID); err != nil {
 		core.Fail(w, r, err)
 		return
 	}

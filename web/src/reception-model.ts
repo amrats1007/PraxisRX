@@ -269,3 +269,29 @@ export type AssistantTask = Row & {
     version?: number;
   };
 };
+
+export type PatientFileContext = {
+  patientId: string;
+  canonicalPatientId: string;
+  visitId?: string;
+};
+
+export function patientFileAccess(actor: Actor | null) {
+  const c = receptionCapabilities(actor);
+  return (
+    c.registryRead ||
+    c.clinicalRead ||
+    c.booking ||
+    c.tasks ||
+    c.captureResults ||
+    c.uploadAttachments ||
+    c.messaging ||
+    receptionFinanceAccess(actor) ||
+    !!(
+      actor?.portal === "staff" &&
+      actor.permissions.some((p) =>
+        ["*", "guardians.manage", "clinical.sign"].includes(p),
+      )
+    )
+  );
+}

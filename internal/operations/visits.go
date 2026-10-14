@@ -36,7 +36,7 @@ func (s *Service) visits(m *http.ServeMux, mw core.Middleware) {
 	s.route(m, mw, "POST", "staff/visits/{id}/carry-forward", "queue.manage|visits.manage", s.carryForward)
 	s.route(m, mw, "GET", "staff/reception/visits/{id}/preparation", preparationPermission, s.preparation)
 
-	s.route(m, mw, "GET", "staff/visits", "patients.read", s.visitList)
+	s.route(m, mw, "GET", "staff/visits", "patients.read|clinical.read", s.visitList)
 	s.route(m, mw, "POST", "staff/visits", "queue.manage|visits.manage", s.arrive)
 	s.route(m, mw, "POST", "staff/visits/{id}/observations", "visits.intake|clinical.write", s.observations)
 	s.route(m, mw, "POST", "staff/visits/{id}/room-entry", "queue.manage|visits.manage", func(w http.ResponseWriter, r *http.Request) {
@@ -146,6 +146,12 @@ func (s *Service) visitList(w http.ResponseWriter, r *http.Request) {
 	for field, col := range map[string]string{"patientId": "v.patient_id", "id": "v.id"} {
 		if v := r.URL.Query().Get(field); v != "" {
 			if field == "patientId" {
+				root, err := canonicalPatient(r.Context(), s.e.DB, v)
+				if err != nil {
+					core.Fail(w, r, err)
+					return
+				}
+				v = root
 				where += " AND " + col + " IN " + staffPatientFamily
 			} else {
 				where += " AND " + col + "=?"

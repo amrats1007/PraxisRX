@@ -92,7 +92,27 @@ func (s *Service) threads(w http.ResponseWriter, r *http.Request) {
 		where += " AND EXISTS(SELECT 1 FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.guardian_id=? AND b.patient_id=t.patient_id AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1)"
 		args = append(args, a.ID)
 	}
-	out, err := pageRows(w, r, s.E.DB, "SELECT t.* FROM chat_threads t JOIN chat_members m ON m.thread_id=t.id WHERE "+where+" ORDER BY t.created_at DESC,t.id DESC", args...)
+	if patient := r.URL.Query().Get("patientId"); patient != "" {
+		if a.Portal == "guardian" {
+			where += " AND t.patient_id=?"
+		} else {
+			root, err := staffFamilyRoot(r.Context(), s.E.DB, patient)
+			if err != nil {
+				core.Fail(w, r, err)
+				return
+			}
+			patient = root
+			where += " AND t.patient_id IN " + staffPatientFamily
+		}
+		args = append(args, patient)
+	}
+	// No chat_threads visit column exists. Do not advertise a silently ignored
+	// visit filter; patient-scoped authorized correspondence covers the child.
+	if r.URL.Query().Get("visitId") != "" {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
+	out, err := pageRows(w, r, s.E.DB, "SELECT t.* FROM chat_threads t JOIN chat_members m ON m.thread_id=t.id JOIN users own ON own.id=m.user_id AND own.active=1 WHERE "+where+" ORDER BY t.created_at DESC,t.id DESC", args...)
 	if err != nil {
 		core.Fail(w, r, err)
 		return

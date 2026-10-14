@@ -345,6 +345,12 @@ func (s *Service) appointments(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if a.Portal == "staff" {
+			root, err := canonicalPatient(r.Context(), s.e.DB, patient)
+			if err != nil {
+				core.Fail(w, r, err)
+				return
+			}
+			patient = root
 			where += " AND a.patient_id IN " + staffPatientFamily
 		} else {
 			where += " AND a.patient_id=?"

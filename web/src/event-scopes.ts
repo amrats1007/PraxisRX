@@ -39,6 +39,23 @@ export function resourceScope(path: string | null) {
   return "identity";
 }
 export function eventScopes(action: string) {
+  if (action === "patient.merge" || action === "patient.family.changed")
+    return [
+      "patients",
+      "identity",
+      "reception",
+      "appointments",
+      "visits",
+      "records",
+      "tests",
+      "external-results",
+      "tasks",
+      "finance",
+      "attachments",
+      "printing",
+      "chat",
+      "dashboard",
+    ];
   if (action.startsWith("booking_request."))
     return ["booking-requests", "appointments", "reception", "dashboard"];
   if (/^external\./.test(action))
@@ -51,7 +68,21 @@ export function eventScopes(action: string) {
       "reception",
     ];
   if (action === "reception.identity.changed")
-    return ["reception", "appointments", "patients", "identity"];
+    return [
+      "reception",
+      "appointments",
+      "patients",
+      "identity",
+      "visits",
+      "records",
+      "tests",
+      "external-results",
+      "tasks",
+      "finance",
+      "attachments",
+      "printing",
+      "chat",
+    ];
   if (action === "reception.queue.changed") return ["reception"];
   if (
     /^reception\.(readiness|payment|preparation|registration|result)\./.test(

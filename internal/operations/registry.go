@@ -16,6 +16,7 @@ func (s *Service) registry(m *http.ServeMux, mw core.Middleware) {
 	s.route(m, mw, "GET", "staff/patients", "patients.read", s.patients)
 	s.route(m, mw, "POST", "staff/patients", "patients.register", s.createPatient)
 	s.route(m, mw, "GET", "staff/patients/{id}", "patients.read", s.patient)
+	s.route(m, mw, "GET", "staff/patients/{id}/attended-visits", "guardians.manage", s.attendedBindingVisits)
 	s.route(m, mw, "GET", "staff/patients/{id}/history", "patients.read", func(w http.ResponseWriter, r *http.Request) {
 		if _, err := one(r.Context(), s.e.DB, "SELECT id FROM patients WHERE id=?", r.PathValue("id")); err != nil {
 			core.Fail(w, r, err)

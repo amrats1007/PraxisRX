@@ -192,8 +192,13 @@ func (s *Service) registerClinical(mux *http.ServeMux, mw core.Middleware) {
 				}
 				where += " AND " + visibleRecord
 			} else if patient != "" {
+				root, err := staffFamilyRoot(r.Context(), s.E.DB, patient)
+				if err != nil {
+					core.Fail(w, r, err)
+					return
+				}
 				where = "patient_id IN " + staffPatientFamily
-				args = append(args, patient)
+				args = append(args, root)
 			}
 			if visit := r.URL.Query().Get("visitId"); visit != "" {
 				where += " AND visit_id=?"
@@ -228,8 +233,13 @@ func (s *Service) registerClinical(mux *http.ServeMux, mw core.Middleware) {
 				}
 				where += " AND " + visibleOrder
 			} else if p != "" {
+				root, err := staffFamilyRoot(r.Context(), s.E.DB, p)
+				if err != nil {
+					core.Fail(w, r, err)
+					return
+				}
 				where = "patient_id IN " + staffPatientFamily
-				args = append(args, p)
+				args = append(args, root)
 			}
 			if visit := r.URL.Query().Get("visitId"); visit != "" {
 				where += " AND visit_id=?"

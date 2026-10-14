@@ -17,6 +17,7 @@ import {
   receptionCapabilities,
   receptionFinanceAccess,
   receptionTitles,
+  patientFileAccess,
 } from "./reception-model";
 import {
   administrationApplication,
@@ -104,11 +105,11 @@ function receptionNavigation(actor: Actor | null): WorkspaceItem[] {
     ...(desk ? [{ id: "reception", icon: LayoutDashboard }] : []),
     ...(c.review ? [{ id: "booking-review", icon: CalendarDays }] : []),
     ...(c.tasks ? [{ id: "assistant-tasks", icon: Activity }] : []),
-    ...(c.registryRead ? [{ id: "patient-file", icon: Users }] : []),
+    ...(c.messaging ? [{ id: "family-messages", icon: MessageCircle }] : []),
+    ...(patientFileAccess(actor) ? [{ id: "patient-file", icon: Users }] : []),
     ...(c.registryRead && c.merge
       ? [{ id: "patient-merge", icon: Users }]
       : []),
-    ...(c.messaging ? [{ id: "family-messages", icon: MessageCircle }] : []),
   ];
   return items.length ? items : [{ id: "reception", icon: LayoutDashboard }];
 }

@@ -1,3 +1,4 @@
+import { PatientRecordBody } from "./patient-record-card";
 import { VisitResults } from "./visit-results";
 import { ExternalResultCard } from "./external-result-form";
 import { useState, useEffect } from "react";
@@ -1095,44 +1096,7 @@ function Record({
           ))}
         </div>
       )}
-      <div className="record-body">
-        {Object.entries(body)
-          .filter(([k]) => !["tasks", "amendment", "provenance"].includes(k))
-          .map(([key, value]) => (
-            <div key={key}>
-              <strong>
-                {t(key === "profile" ? "longitudinal_history" : key)}
-              </strong>
-              {key === "profile" ? (
-                <ProfileSummary profile={value as Row} />
-              ) : Array.isArray(value) ? (
-                <Rows
-                  rows={value}
-                  columns={Object.keys(value[0] || {}).map((k) => ({
-                    key: k,
-                    title:
-                      key === "medicines" && k === "amount"
-                        ? lang === "ar"
-                          ? "مقدار الجرعة"
-                          : "Dose amount"
-                        : t(k),
-                  }))}
-                />
-              ) : typeof value === "object" ? (
-                <dl>
-                  {Object.entries((value as Row) || {}).map(([k, v]) => (
-                    <div key={k}>
-                      <dt>{t(k)}</dt>
-                      <dd>{String(v)}</dd>
-                    </div>
-                  ))}
-                </dl>
-              ) : (
-                <p>{String(value || "—")}</p>
-              )}
-            </div>
-          ))}
-      </div>
+      <PatientRecordBody record={r} legacy />
       {!guardian && (
         <div className="row-actions">
           {r.status === "draft" && (

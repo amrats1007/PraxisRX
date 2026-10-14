@@ -1,7 +1,7 @@
 import type { MutableRefObject } from "react";
 import type { Actor, Row } from "./api";
 import type { ClinicalDraft } from "./ui";
-import { receptionCapabilities } from "./reception-model";
+import { receptionCapabilities, patientFileAccess } from "./reception-model";
 export type CommandAttempt = {
   idempotencyKey: string;
   path: string;
@@ -131,6 +131,7 @@ export function sanitizeReceptionDrafts(
     taskReview: c.tasks,
     taskFilters: c.tasks,
     taskCompletion: c.tasks,
+    fileContext: patientFileAccess(actor),
     taskBooking: commands["task.book"],
     requestApproval: commands["booking_request.approve"],
     requestDisposition: c.review,
@@ -158,6 +159,7 @@ export function sanitizeReceptionDrafts(
     attachments: commands["attachment.upload"],
   };
   const retainContext =
+    patientFileAccess(actor) ||
     canRetainClinical(actor) ||
     c.registryRead ||
     c.queueRead ||

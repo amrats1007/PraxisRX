@@ -112,6 +112,13 @@ func (s *Service) registerTypedClinical(mux *http.ServeMux, mw core.Middleware) 
 					return
 				}
 				where = "patient_id=? AND " + visibleRecord
+			} else {
+				root, err := staffFamilyRoot(r.Context(), s.E.DB, patient)
+				if err != nil {
+					core.Fail(w, r, err)
+					return
+				}
+				patient = root
 			}
 			out, err := rows(r.Context(), s.E.DB, "SELECT "+recordCols+" FROM records WHERE "+where+" AND kind='longitudinal_history' AND status='signed' ORDER BY rowid DESC LIMIT 1", patient)
 			if err != nil {

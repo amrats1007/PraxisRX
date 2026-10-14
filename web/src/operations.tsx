@@ -32,7 +32,7 @@ import {
   useApp,
   useResource,
 } from "./ui";
-function BindingReview({ patientId }: { patientId: string }) {
+export function BindingReview({ patientId }: { patientId: string }) {
   const { t, lang } = useApp();
   const r = useResource<Row[]>("/staff/bindings?patientId=" + patientId);
   return (
@@ -64,7 +64,7 @@ function BindingReview({ patientId }: { patientId: string }) {
     </details>
   );
 }
-function GuardianCredentialRecovery({ guardians }: { guardians: Row[] }) {
+export function GuardianCredentialRecovery({ guardians }: { guardians: Row[] }) {
   const { t, lang } = useApp();
   const [id, setId] = useState("");
   const selected = guardians.find((user) => user.id === id);
@@ -89,7 +89,7 @@ function GuardianCredentialRecovery({ guardians }: { guardians: Row[] }) {
     </Card>
   );
 }
-function VerifyBinding({
+export function VerifyBinding({
   patientId,
   guardianId,
   requestId,
@@ -109,8 +109,8 @@ function VerifyBinding({
     patientId || !canReadPatients ? null : "/staff/patients?search=",
   );
   const visits = useResource<Row[]>(
-    selectedPatient && canReadPatients
-      ? "/staff/visits?patientId=" + selectedPatient
+    selectedPatient && (canReadPatients || hasPermission(actor,"guardians.manage"))
+      ? canReadPatients ? "/staff/visits?patientId=" + encodeURIComponent(selectedPatient) : "/staff/patients/" + encodeURIComponent(selectedPatient) + "/attended-visits?limit=25"
       : null,
   );
   return (
@@ -206,7 +206,7 @@ function VerifyBinding({
     </CommandForm>
   );
 }
-function ProvisionGuardian() {
+export function ProvisionGuardian() {
   const { t, lang, actor } = useApp();
   const [credentials, setCredentials] = useState<Row | null>(null);
   if (!actor?.permissions.some((p) => p === "*" || p === "guardians.manage"))
@@ -297,7 +297,7 @@ function ProvisionGuardian() {
     </Card>
   );
 }
-function ChildRequestReview() {
+export function ChildRequestReview({patientId}:{patientId?:string} = {}) {
   const { t, lang, actor } = useApp();
   const allowed =
     actor?.permissions.includes("*") ||
@@ -329,6 +329,7 @@ function ChildRequestReview() {
                   : "Match the child to the actual patient registry, or register the patient first, then record verification evidence."}
               </p>
               <VerifyBinding
+                patientId={patientId}
                 guardianId={field(q, "guardianId")}
                 requestId={q.id}
                 relationship={q.relationship}

@@ -26,7 +26,8 @@ func (s *Service) financialSummary(w http.ResponseWriter, r *http.Request) {
 		}
 		where = "patient_id=?"
 	} else {
-		if err = visitPatient(r.Context(), tx, patient, ""); err != nil {
+		patient, err = staffFamilyRoot(r.Context(), tx, patient)
+		if err != nil {
 			core.Fail(w, r, err)
 			return
 		}
