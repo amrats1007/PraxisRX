@@ -10,7 +10,7 @@ import (
 	"unicode"
 )
 
-const guardianRecordVisibility = `r.status='signed' AND r.signed_at IS NOT NULL AND r.restricted=0 AND NOT EXISTS(WITH RECURSIVE ancestors(id,source_id,restricted) AS (SELECT p.id,p.source_id,p.restricted FROM records p WHERE p.id=r.source_id UNION SELECT p.id,p.source_id,p.restricted FROM records p JOIN ancestors x ON p.id=x.source_id) SELECT 1 FROM ancestors WHERE restricted=1) AND (r.kind<>'test_result' OR EXISTS(SELECT 1 FROM test_orders t WHERE t.id=json_extract(r.body,'$.testOrderId') AND t.patient_id=r.patient_id AND t.status='reviewed' AND t.restricted=0))`
+const guardianRecordVisibility = `r.status='signed' AND r.signed_at IS NOT NULL AND r.restricted=0 AND NOT EXISTS(WITH RECURSIVE ancestors(id,source_id,restricted) AS (SELECT p.id,p.source_id,p.restricted FROM records p WHERE p.id=r.source_id UNION SELECT p.id,p.source_id,p.restricted FROM records p JOIN ancestors x ON p.id=x.source_id) SELECT 1 FROM ancestors WHERE restricted=1) AND (r.kind<>'test_result' OR EXISTS(SELECT 1 FROM test_orders t WHERE t.id=json_extract(r.body,'$.testOrderId') AND t.patient_id=r.patient_id AND t.status='reviewed' AND t.restricted=0))` + " AND " + core.ExternalGuardianRecord
 
 func (s *Service) artifacts(w http.ResponseWriter, r *http.Request) {
 	actor := core.ActorFrom(r.Context())
@@ -24,7 +24,7 @@ func (s *Service) artifacts(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("record_or_patient_required", 400))
 		return
 	}
-	query := "SELECT a.id,a.patient_id,a.record_id,a.template_id,a.template_version,a.record_version,a.hash,a.created_at FROM print_artifacts a JOIN records r ON r.id=a.record_id WHERE 1=1"
+	query := "SELECT a.id,a.patient_id,a.record_id,a.template_id,a.template_version,a.record_version,a.hash,a.created_at FROM print_artifacts a JOIN records r ON r.id=a.record_id WHERE a.patient_id=r.patient_id AND " + core.ExternalSignedRecord
 	args := []any{}
 	if record != "" {
 		query += " AND a.record_id=?"
@@ -110,6 +110,7 @@ func (s *Service) recordsExport(w http.ResponseWriter, r *http.Request) {
 	} else {
 		query = "WITH RECURSIVE family(id) AS (SELECT id FROM patients WHERE id=? UNION SELECT p.id FROM patients p JOIN family f ON p.canonical_id=f.id) SELECT r.kind,r.status,r.created_at,r.body FROM records r WHERE r.patient_id IN (SELECT id FROM family)"
 	}
+	query += " AND " + core.ExternalRecordIntegrity
 	query += " AND substr(r.created_at,1,19)>=substr(?,1,19) AND substr(r.created_at,1,19)<substr(?,1,19) ORDER BY r.created_at,r.id LIMIT 10001"
 	args = append(args, core.Time(from), core.Time(to.AddDate(0, 0, 1)))
 	rows, err := s.e.DB.QueryContext(r.Context(), query, args...)

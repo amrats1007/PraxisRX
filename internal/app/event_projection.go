@@ -16,12 +16,48 @@ func (a *App) projectEvent(ctx context.Context, user core.Actor, actor string, e
 	if projected, visible, handled, err := a.receptionEvent(ctx, user, actor, event); handled || err != nil {
 		return projected, visible, err
 	}
+	if user.Portal == "guardian" && (event.Action == "external.correct" || event.Action == "external.attachment") {
+		var patient string
+		err := a.Engine.DB.QueryRowContext(ctx, `WITH RECURSIVE chain(id,source_id,patient_id,record_id) AS (
+ SELECT id,source_id,patient_id,record_id FROM external_results WHERE id=?
+ UNION SELECT x.id,x.source_id,x.patient_id,x.record_id FROM external_results x JOIN chain c ON x.id=c.source_id OR x.source_id=c.id
+ ) SELECT c.patient_id FROM chain c JOIN records r ON r.id=c.record_id AND r.patient_id=c.patient_id JOIN bindings b ON b.patient_id=c.patient_id JOIN users u ON u.id=b.guardian_id
+ WHERE r.status='signed' AND b.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1 LIMIT 1`, event.Resource, user.ID).Scan(&patient)
+		if errors.Is(err, sql.ErrNoRows) {
+			return Event{}, false, nil
+		}
+		if err != nil {
+			return Event{}, false, err
+		}
+		event.Action = "external.visibility.changed"
+		event.Resource = patient
+		return event, true, nil
+	}
 	if user.Portal != "guardian" || (event.Action != "record.restrict" && event.Action != "test.result" && event.Action != "test.attachment") {
 		return event, a.visibleEvent(ctx, user, actor, event.Action, event.Resource), nil
 	}
 	var patient string
 	var err error
 	if event.Action == "record.restrict" {
+		var external int
+		if err := a.Engine.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM records WHERE id=? AND kind='external_test_result'", event.Resource).Scan(&external); err != nil {
+			return Event{}, false, err
+		}
+		if external == 1 {
+			err := a.Engine.DB.QueryRowContext(ctx, `WITH RECURSIVE chain(id,source_id,patient_id,record_id) AS (
+   SELECT id,source_id,patient_id,record_id FROM external_results WHERE record_id=?
+   UNION SELECT x.id,x.source_id,x.patient_id,x.record_id FROM external_results x JOIN chain c ON x.source_id=c.id OR c.source_id=x.id
+   ) SELECT c.patient_id FROM chain c JOIN records r ON r.id=c.record_id AND r.patient_id=c.patient_id JOIN bindings b ON b.patient_id=c.patient_id JOIN users u ON u.id=b.guardian_id WHERE r.status='signed' AND b.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1 LIMIT 1`, event.Resource, user.ID).Scan(&patient)
+			if errors.Is(err, sql.ErrNoRows) {
+				return Event{}, false, nil
+			}
+			if err != nil {
+				return Event{}, false, err
+			}
+			event.Action = "record.visibility.changed"
+			event.Resource = patient
+			return event, true, nil
+		}
 		// Restricting an ancestor also hides any signed descendant, even if that
 		// ancestor is now superseded and no longer directly visible.
 		err = a.Engine.DB.QueryRowContext(ctx, `WITH RECURSIVE affected(id,patient_id,status) AS (
@@ -136,9 +172,9 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 		}
 	}
 	financial := prefix("payment.", "transfer.", "refund.", "charge.", "register.")
-	clinical := prefix("record.", "clinical.", "test.")
+	clinical := prefix("record.", "clinical.", "test.", "external.")
 	financialAllowed := user.Can("payments.record") || user.Can("payments.verify") || user.Can("refunds.approve") || user.Can("refunds.execute")
-	clinicalAllowed := user.Can("clinical.read") || (prefix("test.") && user.Can("results.capture"))
+	clinicalAllowed := user.Can("clinical.read") || ((prefix("test.", "external.")) && user.Can("results.capture")) || (prefix("external.") && user.Can("clinical.sign"))
 	limitedRefresh := (financial && !financialAllowed) || (clinical && !clinicalAllowed)
 	if limitedRefresh && queue {
 		return changed()
@@ -148,11 +184,11 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 		// Every resource lookup is fixed SQL. The selected patient identifiers stay
 		// inside the server; only the generic queue refresh reaches this subscriber.
 		err := a.Engine.DB.QueryRowContext(ctx, `WITH affected(patient_id) AS (
- SELECT id FROM patients WHERE id=? UNION SELECT patient_id FROM records WHERE id=? UNION SELECT patient_id FROM test_orders WHERE id=?
+ SELECT id FROM patients WHERE id=? UNION SELECT patient_id FROM records WHERE id=? UNION SELECT patient_id FROM test_orders WHERE id=? UNION SELECT patient_id FROM external_results WHERE id=?
  UNION SELECT patient_id FROM payments WHERE id=? UNION SELECT patient_id FROM charges WHERE id=? UNION SELECT patient_id FROM payment_reports WHERE id=?
  UNION SELECT p.patient_id FROM refunds r JOIN payments p ON p.id=r.payment_id WHERE r.id=?
  ) SELECT EXISTS(SELECT 1 FROM visits v JOIN affected a ON a.patient_id=v.patient_id WHERE v.status IN ('waiting','in_room','post_consultation'))`,
-			event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Resource).Scan(&present)
+			event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Resource).Scan(&present)
 		if err != nil {
 			return Event{}, false, true, err
 		}

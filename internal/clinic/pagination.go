@@ -35,7 +35,7 @@ func (s *Service) recordDetail(w http.ResponseWriter, r *http.Request) {
 		where += " AND " + visibleRecord + " AND patient_id IN(SELECT b.patient_id FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1)"
 		args = append(args, a.ID)
 	}
-	out, err := one(r.Context(), s.E.DB, "SELECT "+recordCols+" FROM records WHERE "+where, args...)
+	out, err := one(r.Context(), s.E.DB, "SELECT "+recordCols+" FROM records WHERE "+where+" AND "+externalRecordIntegrity, args...)
 	if err == nil && a.Portal == "guardian" {
 		projectGuardianRecord(out)
 	}

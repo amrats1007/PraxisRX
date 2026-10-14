@@ -475,6 +475,19 @@ func (a *App) visibleEvent(ctx context.Context, user core.Actor, actor, action, 
 	if _, visible, handled, err := a.receptionEvent(ctx, user, actor, Event{Action: action, Resource: resource}); handled || err != nil {
 		return err == nil && visible
 	}
+	if strings.HasPrefix(action, "external.") {
+		if user.Portal == "staff" {
+			return user.Can("results.capture") || user.Can("clinical.read") || user.Can("clinical.sign")
+		}
+		if action != "external.review" {
+			return false
+		}
+		var patient string
+		if a.Engine.DB.QueryRowContext(ctx, "SELECT patient_id FROM external_results WHERE id=?", resource).Scan(&patient) != nil {
+			return false
+		}
+		return a.externalFileScope(ctx, a.Engine.DB, user, patient, resource, false) == nil
+	}
 	if resource == user.ID && (strings.HasPrefix(action, "user.") || strings.HasPrefix(action, "account.")) {
 		return true
 	}

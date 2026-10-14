@@ -231,7 +231,7 @@ func (s *Service) transferReport(w http.ResponseWriter, r *http.Request) {
 			}
 			if in.ProofID != "" {
 				var n int
-				if err := tx.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM attachments WHERE id=? AND patient_id=? AND uploaded_by=? AND record_id IS NULL AND test_order_id IS NULL AND thread_id IS NULL`, in.ProofID, in.PatientID, core.ActorFrom(r.Context()).ID).Scan(&n); err != nil {
+				if err := tx.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM attachments WHERE id=? AND patient_id=? AND uploaded_by=? AND record_id IS NULL AND test_order_id IS NULL AND thread_id IS NULL AND NOT EXISTS(SELECT 1 FROM external_result_files ef WHERE ef.attachment_id=attachments.id)`, in.ProofID, in.PatientID, core.ActorFrom(r.Context()).ID).Scan(&n); err != nil {
 					return err
 				}
 				if n != 1 {
@@ -241,6 +241,18 @@ func (s *Service) transferReport(w http.ResponseWriter, r *http.Request) {
 			return nil
 		})
 		r = r.WithContext(ctx)
+	}
+	if in.ProofID != "" {
+		r = r.WithContext(core.WithCommandAuthorization(r.Context(), func(tx *sql.Tx) error {
+			var n int
+			if err := tx.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM attachments WHERE id=? AND patient_id=? AND uploaded_by=? AND record_id IS NULL AND test_order_id IS NULL AND thread_id IS NULL AND NOT EXISTS(SELECT 1 FROM external_result_files ef WHERE ef.attachment_id=attachments.id)`, in.ProofID, in.PatientID, core.ActorFrom(r.Context()).ID).Scan(&n); err != nil {
+				return err
+			}
+			if n != 1 {
+				return core.E("invalid_proof", 400)
+			}
+			return nil
+		}))
 	}
 	s.command(w, r, "transfer.report", in.PatientID, in, func(tx *sql.Tx) (any, error) {
 		ctx := r.Context()
@@ -275,7 +287,7 @@ func (s *Service) transferReport(w http.ResponseWriter, r *http.Request) {
 			return nil, core.E("duplicate_transfer_reference", 409)
 		}
 		if in.ProofID != "" {
-			if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM attachments WHERE id=? AND patient_id=? AND uploaded_by=? AND record_id IS NULL AND test_order_id IS NULL AND thread_id IS NULL", in.ProofID, in.PatientID, a.ID).Scan(&n); err != nil {
+			if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM attachments WHERE id=? AND patient_id=? AND uploaded_by=? AND record_id IS NULL AND test_order_id IS NULL AND thread_id IS NULL AND NOT EXISTS(SELECT 1 FROM external_result_files ef WHERE ef.attachment_id=attachments.id)", in.ProofID, in.PatientID, a.ID).Scan(&n); err != nil {
 				return nil, err
 			}
 			if n != 1 {

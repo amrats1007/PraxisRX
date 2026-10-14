@@ -154,6 +154,7 @@ func nullable(v string) any {
 }
 func (s *Service) Register(mux *http.ServeMux, mw core.Middleware) {
 	s.registerClinical(mux, mw)
+	s.registerExternalResults(mux, mw)
 	s.registerTypedClinical(mux, mw)
 	s.registerStock(mux, mw)
 	s.registerFinance(mux, mw)
@@ -161,11 +162,12 @@ func (s *Service) Register(mux *http.ServeMux, mw core.Middleware) {
 }
 
 const recordCols = "id,patient_id,visit_id,kind,body,status,restricted,restriction_reason,signed_by,signed_at,source_id,version,created_by,created_at"
+const externalRecordIntegrity = "EXISTS(SELECT 1 FROM records r WHERE r.id=records.id AND " + core.ExternalRecordIntegrity + ")"
 const staffPatientFamily = "(WITH RECURSIVE family(id) AS (SELECT id FROM patients WHERE id=? UNION SELECT p.id FROM patients p JOIN family f ON p.canonical_id=f.id) SELECT id FROM family)"
 
 // A binding to a merge target never grants access to a different source identity.
 // Every ancestor must remain unrestricted, regardless of later amendments.
-const visibleRecord = "status='signed' AND restricted=0 AND NOT EXISTS(WITH RECURSIVE ancestors(id,source_id,restricted) AS (SELECT p.id,p.source_id,p.restricted FROM records p WHERE p.id=records.source_id UNION SELECT p.id,p.source_id,p.restricted FROM records p JOIN ancestors a ON p.id=a.source_id) SELECT 1 FROM ancestors WHERE restricted=1) AND (kind<>'test_result' OR EXISTS(SELECT 1 FROM test_orders t WHERE t.id=json_extract(records.body,'$.testOrderId') AND t.status='reviewed' AND t.restricted=0 AND t.patient_id=records.patient_id))"
+const visibleRecord = "status='signed' AND restricted=0 AND NOT EXISTS(WITH RECURSIVE ancestors(id,source_id,restricted) AS (SELECT p.id,p.source_id,p.restricted FROM records p WHERE p.id=records.source_id UNION SELECT p.id,p.source_id,p.restricted FROM records p JOIN ancestors a ON p.id=a.source_id) SELECT 1 FROM ancestors WHERE restricted=1) AND (kind<>'test_result' OR EXISTS(SELECT 1 FROM test_orders t WHERE t.id=json_extract(records.body,'$.testOrderId') AND t.status='reviewed' AND t.restricted=0 AND t.patient_id=records.patient_id))" + " AND " + "EXISTS(SELECT 1 FROM records r WHERE r.id=records.id AND " + core.ExternalGuardianRecord + ")"
 
 func (s *Service) registerClinical(mux *http.ServeMux, mw core.Middleware) {
 	for _, portal := range []string{"staff", "guardian"} {
@@ -197,7 +199,7 @@ func (s *Service) registerClinical(mux *http.ServeMux, mw core.Middleware) {
 				where += " AND visit_id=?"
 				args = append(args, visit)
 			}
-			out, err := pageRows(w, r, s.E.DB, "SELECT "+recordCols+" FROM records WHERE "+where+" ORDER BY created_at DESC,id DESC", args...)
+			out, err := pageRows(w, r, s.E.DB, "SELECT "+recordCols+" FROM records WHERE "+where+" AND "+externalRecordIntegrity+" ORDER BY created_at DESC,id DESC", args...)
 			if guardian {
 				for _, x := range out {
 					delete(x, "restricted")
@@ -320,7 +322,7 @@ func (s *Service) createRecord(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	if in.Kind == "test_result" || in.Kind == "vaccination" {
+	if in.Kind == "external_test_result" || in.Kind == "test_result" || in.Kind == "vaccination" {
 		core.Fail(w, r, core.E("use_dedicated_workflow", 400))
 		return
 	}
@@ -353,6 +355,9 @@ func (s *Service) signRecord(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := validateClinical(kind, body); err != nil {
 			return nil, err
+		}
+		if kind == "external_test_result" {
+			return nil, core.E("use_result_revision_workflow", 409)
 		}
 		if kind == "test_result" {
 			var b map[string]any
@@ -431,6 +436,9 @@ func (s *Service) amendRecord(w http.ResponseWriter, r *http.Request) {
 		if status != "signed" {
 			return nil, core.E("signed_source_required", 409)
 		}
+		if kind == "external_test_result" {
+			return nil, core.E("use_result_revision_workflow", 409)
+		}
 		if kind == "test_result" {
 			return nil, core.E("use_result_revision_workflow", 409)
 		}
@@ -464,7 +472,7 @@ func (s *Service) finalize(w http.ResponseWriter, r *http.Request) {
 		if finalized.Valid || status == "cancelled" {
 			return nil, core.E("conflict", 409)
 		}
-		drafts, err := rows(r.Context(), tx, "SELECT id,kind,body FROM records WHERE visit_id=? AND status='draft' AND kind<>'test_result'", id)
+		drafts, err := rows(r.Context(), tx, "SELECT id,kind,body FROM records WHERE visit_id=? AND status='draft' AND kind NOT IN ('test_result','external_test_result')", id)
 		if err != nil {
 			return nil, err
 		}
@@ -474,7 +482,7 @@ func (s *Service) finalize(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		stamp := s.stamp()
-		if _, err := tx.ExecContext(r.Context(), "UPDATE records SET status='signed',signed_by=?,signed_at=?,version=version+1 WHERE visit_id=? AND status='draft' AND kind<>'test_result'", core.ActorFrom(r.Context()).ID, stamp, id); err != nil {
+		if _, err := tx.ExecContext(r.Context(), "UPDATE records SET status='signed',signed_by=?,signed_at=?,version=version+1 WHERE visit_id=? AND status='draft' AND kind NOT IN ('test_result','external_test_result')", core.ActorFrom(r.Context()).ID, stamp, id); err != nil {
 			return nil, err
 		}
 		if _, err := tx.ExecContext(r.Context(), "UPDATE visits SET clinical_finalized_at=?,version=version+1 WHERE id=?", stamp, id); err != nil {

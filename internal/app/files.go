@@ -47,6 +47,37 @@ type sqlQuery interface {
 }
 
 func (a *App) fileScope(ctx context.Context, q sqlQuery, user core.Actor, patient, record, order, thread, owner string, write bool, attachmentIDs ...string) error {
+	if len(attachmentIDs) == 1 {
+		var external string
+		err := q.QueryRowContext(ctx, "SELECT external_result_id FROM external_result_files WHERE attachment_id=?", attachmentIDs[0]).Scan(&external)
+		if err != nil && err != sql.ErrNoRows {
+			return err
+		}
+		if err == nil {
+			if record != "" || order != "" || thread != "" {
+				return core.E("not_found", 404)
+			}
+			return a.externalFileScope(ctx, q, user, patient, external, write)
+		}
+	}
+	if record != "" {
+		var kind string
+		if err := q.QueryRowContext(ctx, "SELECT kind FROM records WHERE id=?", record).Scan(&kind); err != nil {
+			return core.E("not_found", 404)
+		}
+		if kind == "external_test_result" {
+			if write {
+				return core.E("use_dedicated_workflow", 409)
+			}
+			var external string
+			if err := q.QueryRowContext(ctx, "SELECT id FROM external_results WHERE record_id=?", record).Scan(&external); err != nil {
+				return core.E("not_found", 404)
+			}
+			if err := a.externalFileScope(ctx, q, user, patient, external, false); err != nil {
+				return err
+			}
+		}
+	}
 	var n int
 	if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM patients WHERE id=?", patient).Scan(&n); err != nil {
 		return err
@@ -65,7 +96,7 @@ func (a *App) fileScope(ctx context.Context, q sqlQuery, user core.Actor, patien
 		if len(attachmentIDs) != 1 || !user.Can("payments.verify") || record != "" || order != "" || thread != "" {
 			return core.E("forbidden", 403)
 		}
-		if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM payment_reports p JOIN attachments f ON f.id=p.proof_id AND f.patient_id=p.patient_id WHERE f.id=? AND f.patient_id=? AND f.record_id IS NULL AND f.test_order_id IS NULL AND f.thread_id IS NULL", attachmentIDs[0], patient).Scan(&n); err != nil {
+		if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM payment_reports p JOIN attachments f ON f.id=p.proof_id AND f.patient_id=p.patient_id WHERE f.id=? AND f.patient_id=? AND f.record_id IS NULL AND f.test_order_id IS NULL AND f.thread_id IS NULL AND NOT EXISTS(SELECT 1 FROM external_result_files ef WHERE ef.attachment_id=f.id)", attachmentIDs[0], patient).Scan(&n); err != nil {
 			return err
 		}
 		if n == 0 {
@@ -246,12 +277,23 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	patient, record, order, thread := r.FormValue("patientId"), r.FormValue("recordId"), r.FormValue("testOrderId"), r.FormValue("threadId")
+	external := r.FormValue("externalResultId")
+	if external != "" && (record != "" || order != "" || thread != "") {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
 	reason := strings.TrimSpace(r.FormValue("reason"))
 	if len(reason) > 2000 {
 		core.Fail(w, r, core.E("invalid_input", 400))
 		return
 	}
 	user := core.ActorFrom(r.Context())
+	if external != "" {
+		if err := a.externalFileScope(r.Context(), a.Engine.DB, user, patient, external, true); err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+	}
 	if err := a.fileScope(r.Context(), a.Engine.DB, user, patient, record, order, thread, user.ID, true); err != nil {
 		core.Fail(w, r, err)
 		return
@@ -273,10 +315,28 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 	if order != "" {
 		action, resource = "test.attachment", order
 	}
+	if external != "" {
+		action, resource = "external.attachment", external
+	}
 	ctx := core.WithCommandAuthorization(r.Context(), func(tx *sql.Tx) error {
+		var previous, externalPatient, externalID string
+		err := tx.QueryRowContext(r.Context(), `SELECT json_extract(c.response,'$.id'),f.patient_id,ef.external_result_id FROM commands c JOIN attachments f ON f.id=json_extract(c.response,'$.id') JOIN external_result_files ef ON ef.attachment_id=f.id WHERE c.actor_id=? AND c.command_key=?`, user.ID, core.Key(r)).Scan(&previous, &externalPatient, &externalID)
+		if err != nil && err != sql.ErrNoRows {
+			return err
+		}
+		if err == nil {
+			if err = a.externalFileScope(r.Context(), tx, user, externalPatient, externalID, false); err != nil {
+				return err
+			}
+		}
+		if external != "" {
+			if err := a.externalFileScope(r.Context(), tx, user, patient, external, true); err != nil {
+				return err
+			}
+		}
 		return a.fileScope(r.Context(), tx, user, patient, record, order, thread, user.ID, true)
 	})
-	result, err := a.Engine.Command(ctx, user, core.Key(r), action, resource, map[string]any{"patientId": patient, "recordId": record, "testOrderId": order, "threadId": thread, "hash": hash, "name": name, "reason": reason}, func(tx *sql.Tx) (any, error) {
+	result, err := a.Engine.Command(ctx, user, core.Key(r), action, resource, map[string]any{"patientId": patient, "recordId": record, "testOrderId": order, "threadId": thread, "externalResultId": external, "hash": hash, "name": name, "reason": reason}, func(tx *sql.Tx) (any, error) {
 		if err := a.fileScope(r.Context(), tx, user, patient, record, order, thread, user.ID, true); err != nil {
 			return nil, err
 		}
@@ -300,6 +360,11 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 		}
 		if order != "" {
 			if err = a.attachOrderResult(r.Context(), tx, user, patient, order, reason); err != nil {
+				return nil, err
+			}
+		}
+		if external != "" {
+			if err = a.linkExternalFile(r.Context(), tx, user, patient, external, id); err != nil {
 				return nil, err
 			}
 		}

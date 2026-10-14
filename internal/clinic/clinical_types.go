@@ -250,7 +250,7 @@ func (s *Service) reviseDraft(w http.ResponseWriter, r *http.Request) {
 		if e := tx.QueryRowContext(r.Context(), "SELECT patient_id,COALESCE(visit_id,''),kind,status FROM records WHERE id=?", id).Scan(&patient, &visit, &kind, &status); e != nil {
 			return nil, e
 		}
-		if status != "draft" || kind == "test_result" {
+		if status != "draft" || kind == "external_test_result" || kind == "test_result" {
 			return nil, core.E("draft_revision_not_allowed", 409)
 		}
 		var b map[string]any

@@ -10,3 +10,15 @@ CREATE INDEX IF NOT EXISTS appointment_transfer_reports_appointment ON appointme
 CREATE TABLE IF NOT EXISTS appointment_transfer_history(id TEXT PRIMARY KEY,report_id TEXT NOT NULL REFERENCES appointment_transfer_reports(report_id),version INTEGER NOT NULL,state TEXT NOT NULL,actor_id TEXT NOT NULL REFERENCES users(id),created_at TEXT NOT NULL,reason TEXT NOT NULL,UNIQUE(report_id,version));
 
 CREATE INDEX IF NOT EXISTS reception_pending_report_visit ON payment_reports(visit_id) WHERE status='pending';
+
+CREATE TABLE IF NOT EXISTS external_results(
+ id TEXT PRIMARY KEY,patient_id TEXT NOT NULL REFERENCES patients(id),visit_id TEXT REFERENCES visits(id),
+ name TEXT NOT NULL,category TEXT NOT NULL,test_date TEXT NOT NULL DEFAULT '',source TEXT NOT NULL DEFAULT '',provider TEXT NOT NULL DEFAULT '',
+ result TEXT NOT NULL CHECK(json_valid(result)),status TEXT NOT NULL DEFAULT 'captured' CHECK(status IN ('captured','reviewed_signed','superseded')),
+ record_id TEXT NOT NULL UNIQUE REFERENCES records(id),source_id TEXT UNIQUE REFERENCES external_results(id),reason TEXT NOT NULL DEFAULT '',
+ version INTEGER NOT NULL DEFAULT 1 CHECK(version>0),created_by TEXT NOT NULL REFERENCES users(id),created_at TEXT NOT NULL,
+ CHECK(source_id IS NULL OR (source_id<>id AND length(trim(reason))>0))
+);
+CREATE INDEX IF NOT EXISTS external_results_patient ON external_results(patient_id,created_at,id);
+CREATE TABLE IF NOT EXISTS external_result_files(attachment_id TEXT PRIMARY KEY REFERENCES attachments(id),external_result_id TEXT NOT NULL REFERENCES external_results(id));
+CREATE INDEX IF NOT EXISTS external_result_files_result ON external_result_files(external_result_id);
