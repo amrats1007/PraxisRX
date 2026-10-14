@@ -69,6 +69,7 @@ export type VisitPaymentReadiness = {
 export type ReceptionReadiness =
   | {
       paymentStatus: "settled" | "outstanding";
+      preparationStatus: "not_started" | "incomplete" | "complete";
       settled: boolean;
       hasPendingTransfer: boolean;
       payment?: VisitPaymentReadiness;
@@ -76,6 +77,7 @@ export type ReceptionReadiness =
     }
   | {
       paymentStatus: "unavailable";
+      preparationStatus: "not_started" | "incomplete" | "complete";
       hasPendingTransfer: boolean;
       reason: "consultation_charge_missing";
       settled?: never;

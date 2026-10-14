@@ -223,7 +223,7 @@ func TestAdvanceFundingFiltersBeforePaginationAndRedactsMoney(t *testing.T) {
 			}
 		}
 	}
-	fileStatus(t, fileJSON(t, a, w, "GET", "/api/v1/staff/reception/day?preparation=complete", "", ""), 409)
+	fileStatus(t, fileJSON(t, a, w, "GET", "/api/v1/staff/reception/day?preparation=complete", "", ""), 200)
 }
 func TestAdvanceLinkedTransferCancelledBookingKeepsRealUnallocatedCredit(t *testing.T) {
 	a, w := financeAppFixture(t)

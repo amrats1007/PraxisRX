@@ -50,6 +50,9 @@ func receptionMutationFixture(t *testing.T, action string, includeArrivalIntake 
 			t.Fatal(err)
 		}
 	}
+	if action == "room-entry" {
+		seedConsultation(t, h, "v", 10000, true)
+	}
 	body := `{"version":1}`
 	if action == "queue" {
 		body = `{"version":1,"queueOrder":1,"reason":"same-position review"}`

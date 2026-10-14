@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"database/sql"
+	"github.com/misktech/praxisrx/internal/core"
 	"sort"
 	"time"
 )
@@ -27,10 +28,17 @@ func (s *Service) autoOrderWaiting(ctx context.Context, tx *sql.Tx) error {
 	if err != nil || override > 0 {
 		return err
 	}
-	list, err := rows(ctx, tx, "SELECT id,slot_at,arrived_at,queue_order FROM visits WHERE status='waiting'")
+	list, err := s.currentQueue(ctx, tx)
 	if err != nil {
 		return err
 	}
+	waiting := list[:0]
+	for _, v := range list {
+		if v["status"] == "waiting" {
+			waiting = append(waiting, v)
+		}
+	}
+	list = waiting
 	sort.SliceStable(list, func(i, j int) bool {
 		for _, key := range []string{"slotAt", "arrivedAt"} {
 			a, _ := time.Parse(time.RFC3339Nano, list[i][key].(string))
@@ -60,13 +68,32 @@ func (s *Service) recordQueueOverride(ctx context.Context, tx *sql.Tx, id string
 	if err != nil {
 		return err
 	}
-	list, err := rows(ctx, tx, "SELECT id FROM visits WHERE status='waiting' ORDER BY queue_order,id")
+	list, err := s.currentQueue(ctx, tx)
 	if err != nil {
 		return err
 	}
 	ids := []string{}
 	for _, visit := range list {
-		ids = append(ids, visit["id"].(string))
+		if visit["status"] == "waiting" {
+			ids = append(ids, visit["id"].(string))
+		}
 	}
 	return s.history(ctx, tx, patient, map[string]any{"action": "queue_override", "visitId": id, "oldQueueOrder": old, "queueOrder": next, "reason": reason, "cohortDate": day, "cohortVisitIds": ids})
+}
+
+// Current operating cohort includes legacy rows by Cairo arrival day, without backfilling on reads.
+func (s *Service) currentQueue(ctx context.Context, q queryer) ([]map[string]any, error) {
+	day, err := s.queueDay()
+	if err != nil {
+		return nil, err
+	}
+	start, err := clinicDay(day)
+	if err != nil {
+		return nil, err
+	}
+	next, err := nextClinicDay(start)
+	if err != nil {
+		return nil, err
+	}
+	return rows(ctx, q, `SELECT v.id,v.status,v.slot_at,v.arrived_at,v.queue_order FROM visits v LEFT JOIN visit_registration r ON r.visit_id=v.id WHERE v.status IN ('waiting','in_room') AND (r.operating_day=? OR (r.visit_id IS NULL AND julianday(v.arrived_at)>=julianday(?) AND julianday(v.arrived_at)<julianday(?))) ORDER BY v.queue_order,julianday(v.slot_at),julianday(v.arrived_at),v.id`, day, core.Time(start), core.Time(next))
 }

@@ -1,0 +1,326 @@
+package operations
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"github.com/misktech/praxisrx/internal/clinic"
+	"github.com/misktech/praxisrx/internal/core"
+	"net/http"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+type VisitRegistrationInput struct {
+	Version              int64  `json:"version"`
+	VisitType            string `json:"visitType"`
+	Priority             string `json:"priority"`
+	Source               string `json:"source"`
+	Notes                string `json:"notes"`
+	Reason               string `json:"reason"`
+	PriceAdjustmentMinor *int64 `json:"priceAdjustmentMinor,omitempty"`
+}
+
+func visitOperatingDay(ctx context.Context, q queryer, id string) (string, error) {
+	var day, at string
+	if err := q.QueryRowContext(ctx, `SELECT COALESCE(r.operating_day,''),v.arrived_at FROM visits v LEFT JOIN visit_registration r ON r.visit_id=v.id WHERE v.id=?`, id).Scan(&day, &at); err != nil {
+		return "", err
+	}
+	if day != "" {
+		return day, nil
+	}
+	parsed, err := timeValue(at)
+	if err != nil {
+		return "", err
+	}
+	loc, err := time.LoadLocation("Africa/Cairo")
+	if err != nil {
+		return "", err
+	}
+	return parsed.In(loc).Format("2006-01-02"), nil
+}
+
+// Registration is a sidecar; legacy reads derive the day without creating rows.
+func registeredVisitRow(ctx context.Context, q queryer, id string) (map[string]any, error) {
+	v, err := visitRow(ctx, q, id)
+	if err != nil {
+		return nil, err
+	}
+	reg, err := one(ctx, q, `SELECT COALESCE(r.source,a.source,'walk-in') AS source,COALESCE(r.notes,a.notes,'') AS notes FROM visits v LEFT JOIN visit_registration r ON r.visit_id=v.id LEFT JOIN appointments a ON a.id=v.appointment_id WHERE v.id=?`, id)
+	if err != nil {
+		return nil, err
+	}
+	day, err := visitOperatingDay(ctx, q, id)
+	if err != nil {
+		return nil, err
+	}
+	reg["operatingDay"] = day
+	v["registration"] = reg
+	return v, nil
+}
+func (s *Service) registration(w http.ResponseWriter, r *http.Request) {
+	var in VisitRegistrationInput
+	if err := core.Decode(r, &in); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	a := core.ActorFrom(r.Context())
+	id := r.PathValue("id")
+	if in.PriceAdjustmentMinor != nil && !a.Can("payments.record") {
+		core.Fail(w, r, core.E("forbidden", 403))
+		return
+	}
+	ctx := receptionCommandAuthority(r.Context(), a, "queue.manage|visits.manage")
+	if in.PriceAdjustmentMinor != nil {
+		ctx = receptionCommandAuthority(ctx, a, "queue.manage|visits.manage", "payments.record")
+	}
+	result, err := s.e.Command(ctx, a, core.Key(r), "visit.registration", id, in, func(tx *sql.Tx) (any, error) {
+		if err := core.Version(tx, ctx, "visits", id, in.Version); err != nil {
+			return nil, err
+		}
+		if !req(in.Reason) {
+			return nil, core.E("reason_required", 400)
+		}
+		if strings.TrimSpace(in.Source) != in.Source || !req(in.Source) || utf8.RuneCountInString(in.Source) > 100 || len(in.Notes) > 10000 || len(in.Reason) > 10000 {
+			return nil, core.E("invalid_input", 400)
+		}
+		old, err := registeredVisitRow(ctx, tx, id)
+		if err != nil {
+			return nil, err
+		}
+		var entered int
+		if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM room_sessions WHERE visit_id=?`, id).Scan(&entered); err != nil {
+			return nil, err
+		}
+		if old["status"] != "waiting" || entered > 0 {
+			return nil, core.E("visit_not_waiting", 409)
+		}
+		c, err := schedule(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		_, _, price, err := visitPrice(c, in.VisitType, in.Priority)
+		if err != nil {
+			return nil, err
+		}
+		required := old["requirements"]
+		changed := old["visitType"] != in.VisitType || old["priority"] != in.Priority
+		if old["visitType"] != in.VisitType {
+			required, err = s.requiredFields(ctx, tx, in.VisitType)
+			if err != nil {
+				return nil, err
+			}
+		}
+		var difference int64
+		if changed {
+			payment, err := clinic.New(s.e).VisitPaymentReadinessTx(ctx, tx, id)
+			if err != nil {
+				return nil, err
+			}
+			difference = price - payment.AdjustedMinor
+		}
+		if difference != 0 {
+			current, err := receptionStoredActor(ctx, tx, a.ID)
+			if err != nil {
+				return nil, err
+			}
+			if !a.Can("payments.record") || !current.Can("payments.record") {
+				return nil, core.E("forbidden", 403)
+			}
+			if in.PriceAdjustmentMinor == nil || *in.PriceAdjustmentMinor != difference {
+				return nil, core.E("visit_price_confirmation_required", 409)
+			}
+			if _, err = clinic.New(s.e).AdjustConsultationTx(ctx, tx, id, difference, in.Reason); err != nil {
+				return nil, err
+			}
+		} else if in.PriceAdjustmentMinor != nil && *in.PriceAdjustmentMinor != 0 {
+			return nil, core.E("visit_price_confirmation_required", 409)
+		}
+		reg := old["registration"].(map[string]any)
+		if err = s.history(ctx, tx, old["patientId"].(string), map[string]any{"action": "visit_registration", "visitId": id, "reason": in.Reason, "before": map[string]any{"visitType": old["visitType"], "priority": old["priority"], "requirements": old["requirements"], "registration": reg}, "after": map[string]any{"visitType": in.VisitType, "priority": in.Priority, "requirements": required, "source": in.Source, "notes": in.Notes}, "priceAdjustmentMinor": difference}); err != nil {
+			return nil, err
+		}
+		if _, err = tx.ExecContext(ctx, `INSERT INTO visit_registration(visit_id,operating_day,source,notes) VALUES(?,?,?,?) ON CONFLICT(visit_id) DO UPDATE SET source=excluded.source,notes=excluded.notes`, id, reg["operatingDay"], in.Source, in.Notes); err != nil {
+			return nil, err
+		}
+		if _, err = tx.ExecContext(ctx, `UPDATE visits SET visit_type=?,priority=?,requirements=?,version=version+1 WHERE id=?`, in.VisitType, in.Priority, core.JSON(required), id); err != nil {
+			return nil, err
+		}
+		return registeredVisitRow(ctx, tx, id)
+	})
+	handleOperationCommandResult(w, r, "visit.registration", result, err)
+}
+func (s *Service) carryForward(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Version int64  `json:"version"`
+		Reason  string `json:"reason"`
+	}
+	if err := core.Decode(r, &in); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	id := r.PathValue("id")
+	s.command(w, r, "visit.carry_forward", id, in, func(tx *sql.Tx) (any, error) {
+		ctx := r.Context()
+		if err := core.Version(tx, ctx, "visits", id, in.Version); err != nil {
+			return nil, err
+		}
+		if !req(in.Reason) || len(in.Reason) > 10000 {
+			return nil, core.E("reason_required", 400)
+		}
+		old, err := registeredVisitRow(ctx, tx, id)
+		if err != nil {
+			return nil, err
+		}
+		if old["status"] != "waiting" {
+			return nil, core.E("visit_not_waiting", 409)
+		}
+		day, err := s.queueDay()
+		if err != nil {
+			return nil, err
+		}
+		reg := old["registration"].(map[string]any)
+		if reg["operatingDay"].(string) >= day {
+			return nil, core.E("visit_operating_day_mismatch", 409)
+		}
+		cohort, err := s.currentQueue(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		var order int64 = 1
+		for _, v := range cohort {
+			if n := v["queueOrder"].(int64) + 1; n > order {
+				order = n
+			}
+		}
+		if _, err = tx.ExecContext(ctx, `INSERT INTO visit_registration(visit_id,operating_day,source,notes) VALUES(?,?,?,?) ON CONFLICT(visit_id) DO UPDATE SET operating_day=excluded.operating_day`, id, day, reg["source"], reg["notes"]); err != nil {
+			return nil, err
+		}
+		if _, err = tx.ExecContext(ctx, `UPDATE visits SET queue_order=?,version=version+1 WHERE id=?`, order, id); err != nil {
+			return nil, err
+		}
+		if err = s.history(ctx, tx, old["patientId"].(string), map[string]any{"action": "visit_carry_forward", "visitId": id, "oldOperatingDay": reg["operatingDay"], "operatingDay": day, "reason": in.Reason}); err != nil {
+			return nil, err
+		}
+		if err = s.recordQueueOverride(ctx, tx, id, old["queueOrder"].(int64), order, in.Reason); err != nil {
+			return nil, err
+		}
+		return registeredVisitRow(ctx, tx, id)
+	})
+}
+
+// The status derives exclusively from the visit's saved requirements and actual intake.
+func (s *Service) preparationStatus(ctx context.Context, q queryer, id string) (string, error) {
+	var required, body, complaint string
+	if err := q.QueryRowContext(ctx, `SELECT requirements,observations,chief_complaint FROM visits WHERE id=?`, id).Scan(&required, &body, &complaint); err != nil {
+		return "", err
+	}
+	var keys []string
+	var values map[string]Measurement
+	if json.Unmarshal([]byte(required), &keys) != nil || json.Unmarshal([]byte(body), &values) != nil {
+		return "", core.E("invalid_intake", 409)
+	}
+	complete := s.validateMeasurements(values) == nil
+	for _, key := range keys {
+		if key == "chiefComplaint" {
+			complete = complete && req(complaint)
+		} else {
+			_, ok := values[key]
+			complete = complete && ok
+		}
+	}
+	if complete {
+		return "complete", nil
+	}
+	if !req(complaint) && len(values) == 0 {
+		return "not_started", nil
+	}
+	return "incomplete", nil
+}
+
+const preparationPermission = "queue.read|queue.manage|visits.manage|visits.intake|results.capture|payments.record|payments.verify|refunds.request|refunds.approve|refunds.execute|reports.read|clinical.read|clinical.write"
+
+func (s *Service) preparation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	a := core.ActorFrom(ctx)
+	tx, err := s.e.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	defer tx.Rollback()
+	current, err := receptionStoredActor(ctx, tx, a.ID)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	// Intersect claimed and stored rights, including per-field projection rights.
+	perms := []string{}
+	for _, p := range strings.Split(preparationPermission, "|") {
+		if a.Can(p) && current.Can(p) {
+			perms = append(perms, p)
+		}
+	}
+	a.Permissions = perms
+	if !canAny(a, preparationPermission) {
+		core.Fail(w, r, core.E("forbidden", 403))
+		return
+	}
+	day, err := s.queueDay()
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	start, err := clinicDay(day)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	next, err := nextClinicDay(start)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	loc := start.Location()
+	rs, err := tx.QueryContext(ctx, receptionCandidates+` WHERE c.visit_id=? AND c.status IN ('waiting','in_room')`, day, core.Time(start), core.Time(next), day, core.Time(start), core.Time(next), r.PathValue("id"))
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	var row ReceptionRow
+	if rs.Next() {
+		row, _, err = scanReceptionRow(rs, loc)
+	} else {
+		err = rs.Err()
+		if err == nil {
+			err = core.E("not_found", 404)
+		}
+	}
+	rs.Close()
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	if err = s.receptionFinanceTx(ctx, tx, a, &row); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	out := map[string]any{"visit": row}
+	if receptionPreparationRead(a) {
+		v, err := visitRow(ctx, tx, row.VisitID)
+		if err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+		out["intake"] = map[string]any{"version": v["version"], "chiefComplaint": v["chiefComplaint"], "observations": v["observations"], "observationHistory": v["observationHistory"], "requirements": v["requirements"]}
+	}
+	if row.Readiness.Payment != nil {
+		out["payment"] = row.Readiness.Payment
+	}
+	if err = tx.Commit(); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	core.Reply(w, 200, out)
+}

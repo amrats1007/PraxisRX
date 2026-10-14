@@ -173,7 +173,7 @@ func TestReceptionDayHidesExpectedFromIntakeOnly(t *testing.T) {
 	}
 	for _, query := range []string{"?preparation=complete"} {
 		code, _ := receptionGET(t, h, query, "*")
-		if code != 409 {
+		if code != 200 {
 			t.Fatal(query, code)
 		}
 	}
@@ -349,6 +349,7 @@ func TestReceptionDayQueueManageAndReplayRecheckStoredAuthority(t *testing.T) {
 	json.Unmarshal(w.Body.Bytes(), &out)
 	visit := out["data"].(map[string]any)
 	// Required intake and single-room behavior remains in force for queue managers.
+	settleConsultation(t, h, visit["id"].(string))
 	_, err := New(h.e).RoomEntry(context.Background(), core.Actor{ID: "s", Portal: "staff", Permissions: []string{"queue.manage"}}, "entry", visit["id"].(string), 1)
 	if e, ok := err.(*core.Error); !ok || e.Code != "intake_incomplete" {
 		t.Fatal(err)

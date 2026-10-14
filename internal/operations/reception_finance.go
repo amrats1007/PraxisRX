@@ -9,6 +9,7 @@ import (
 )
 
 type ReceptionReadiness struct {
+	PreparationStatus  string                        `json:"preparationStatus"`
 	PaymentStatus      string                        `json:"paymentStatus"`
 	Settled            *bool                         `json:"settled,omitempty"`
 	Reason             string                        `json:"reason,omitempty"`
@@ -26,6 +27,10 @@ func (s *Service) receptionFinanceTx(ctx context.Context, tx *sql.Tx, a core.Act
 		row.AppointmentFunding = &funding
 		return nil
 	}
+	preparation, err := s.preparationStatus(ctx, tx, row.VisitID)
+	if err != nil {
+		return err
+	}
 	payment, paymentErr := c.VisitPaymentReadinessTx(ctx, tx, row.VisitID)
 	pending, err := c.PendingVisitTransferTx(ctx, tx, row.VisitID)
 	if err != nil {
@@ -34,12 +39,12 @@ func (s *Service) receptionFinanceTx(ctx context.Context, tx *sql.Tx, a core.Act
 	if paymentErr != nil {
 		var domain *core.Error
 		if errors.As(paymentErr, &domain) && domain.Code == "consultation_charge_missing" {
-			row.Readiness = &ReceptionReadiness{PaymentStatus: "unavailable", HasPendingTransfer: pending, Reason: domain.Code}
+			row.Readiness = &ReceptionReadiness{PreparationStatus: preparation, PaymentStatus: "unavailable", HasPendingTransfer: pending, Reason: domain.Code}
 			return nil
 		}
 		return paymentErr
 	}
-	readiness := &ReceptionReadiness{PaymentStatus: "outstanding", Settled: &payment.Settled, HasPendingTransfer: pending}
+	readiness := &ReceptionReadiness{PreparationStatus: preparation, PaymentStatus: "outstanding", Settled: &payment.Settled, HasPendingTransfer: pending}
 	if payment.Settled {
 		readiness.PaymentStatus = "settled"
 	}

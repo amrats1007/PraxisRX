@@ -93,9 +93,6 @@ func (s *Service) validateReceptionFilters(ctx context.Context, a core.Actor, f 
 	if !receptionChoice(f.Payment, "", "all", "settled", "outstanding", "transfer_pending") || !receptionChoice(f.Preparation, "", "all", "not_started", "incomplete", "complete") {
 		return invalid
 	}
-	if f.Preparation != "" && f.Preparation != "all" {
-		return core.E("readiness_unavailable", 409)
-	}
 	if f.Source != "" && (strings.TrimSpace(f.Source) != f.Source || utf8.RuneCountInString(f.Source) > 100) {
 		return invalid
 	}
@@ -249,7 +246,7 @@ func (s *Service) readReceptionDay(ctx context.Context, a core.Actor, day string
 		return out, err
 	}
 
-	filterMoney := f.Payment != "" && f.Payment != "all"
+	filterMoney := (f.Payment != "" && f.Payment != "all") || (f.Preparation != "" && f.Preparation != "all")
 	candidates := []ReceptionRow{}
 	matched := 0
 	collect := func(row ReceptionRow) {
@@ -301,7 +298,7 @@ func (s *Service) readReceptionDay(ctx context.Context, a core.Actor, day string
 			if err = s.receptionFinanceTx(ctx, tx, a, &row); err != nil {
 				return out, err
 			}
-			if receptionPaymentMatches(row, f.Payment) {
+			if receptionPaymentMatches(row, f.Payment) && (f.Preparation == "" || f.Preparation == "all" || (row.Readiness != nil && row.Readiness.PreparationStatus == f.Preparation)) {
 				collect(row)
 			}
 		}

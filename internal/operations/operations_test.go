@@ -27,10 +27,11 @@ func TestRoomEntryRequiresVitalsAndDoesNotFinalizeAtExit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = db.Exec("INSERT INTO visits(id,patient_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,created_at) VALUES('v','p','examination','normal',?,?,1,'[\"chiefComplaint\",\"weight\",\"temperature\"]',?)", core.Now(), core.Now(), core.Now())
+	_, err = db.Exec("INSERT INTO visits(id,patient_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,created_at) VALUES('v','p','examination','normal',?,?,1,'[\"chiefComplaint\",\"weight\",\"temperature\"]',?)", core.Time(e.Now()), core.Time(e.Now()), core.Time(e.Now()))
 	if err != nil {
 		t.Fatal(err)
 	}
+	seedConsultation(t, &harness{t: t, db: db, e: e}, "v", 10000, true)
 	s := New(e)
 	if _, err = s.RoomEntry(ctx, a, "a", "v", 1); err == nil {
 		t.Fatal("missing intake admitted")

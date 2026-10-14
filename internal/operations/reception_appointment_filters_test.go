@@ -103,7 +103,7 @@ func TestReceptionAppointmentValidationAndGuardianScope(t *testing.T) {
 		query string
 		perms []string
 		want  int
-	}{{"?status=absent", []string{"appointments.manage"}, 400}, {"?sort=unsafe", []string{"appointments.manage"}, 400}, {"?visitType=absent", []string{"appointments.manage"}, 400}, {"?fromTime=25:01&day=2026-10-06", []string{"appointments.manage"}, 400}, {"?fromTime=10:00", []string{"appointments.manage"}, 400}, {"?payment=all", []string{"appointments.manage"}, 403}, {"?preparation=all", []string{"appointments.manage"}, 403}, {"?payment=settled", []string{"*"}, 200}, {"?preparation=complete", []string{"*"}, 409}} {
+	}{{"?status=absent", []string{"appointments.manage"}, 400}, {"?sort=unsafe", []string{"appointments.manage"}, 400}, {"?visitType=absent", []string{"appointments.manage"}, 400}, {"?fromTime=25:01&day=2026-10-06", []string{"appointments.manage"}, 400}, {"?fromTime=10:00", []string{"appointments.manage"}, 400}, {"?payment=all", []string{"appointments.manage"}, 403}, {"?preparation=all", []string{"appointments.manage"}, 403}, {"?payment=settled", []string{"*"}, 200}, {"?preparation=complete", []string{"*"}, 200}} {
 		code, _ := appointmentFilterGET(t, h, tc.query, tc.perms...)
 		if code != tc.want {
 			t.Fatal(tc.query, code, tc.want)

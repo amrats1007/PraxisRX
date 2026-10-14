@@ -126,7 +126,7 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	defer tx.Rollback()
-	filterMoney := f.Payment != "" && f.Payment != "all"
+	filterMoney := (f.Payment != "" && f.Payment != "all") || (f.Preparation != "" && f.Preparation != "all")
 	var candidates []map[string]any
 	if filterMoney {
 		candidates, err = rows(r.Context(), tx, familyProjection+" SELECT a.id,v.id AS visit_id"+joinProjection+where+" ORDER BY "+ordering, args...)
@@ -147,7 +147,7 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 			core.Fail(w, r, err)
 			return
 		}
-		if !receptionPaymentMatches(row, f.Payment) {
+		if !receptionPaymentMatches(row, f.Payment) || (f.Preparation != "" && f.Preparation != "all" && (row.Readiness == nil || row.Readiness.PreparationStatus != f.Preparation)) {
 			continue
 		}
 

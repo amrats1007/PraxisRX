@@ -32,6 +32,10 @@ type visitInput struct {
 }
 
 func (s *Service) visits(m *http.ServeMux, mw core.Middleware) {
+	s.route(m, mw, "POST", "staff/visits/{id}/registration", "queue.manage|visits.manage", s.registration)
+	s.route(m, mw, "POST", "staff/visits/{id}/carry-forward", "queue.manage|visits.manage", s.carryForward)
+	s.route(m, mw, "GET", "staff/reception/visits/{id}/preparation", preparationPermission, s.preparation)
+
 	s.route(m, mw, "GET", "staff/visits", "patients.read", s.visitList)
 	s.route(m, mw, "POST", "staff/visits", "queue.manage|visits.manage", s.arrive)
 	s.route(m, mw, "POST", "staff/visits/{id}/observations", "visits.intake|clinical.write", s.observations)
@@ -273,9 +277,15 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		var order int64
-		if err = tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(queue_order),0)+1 FROM visits WHERE status IN ('waiting','in_room')").Scan(&order); err != nil {
+		cohort, err := s.currentQueue(ctx, tx)
+		if err != nil {
 			return nil, err
+		}
+		var order int64 = 1
+		for _, v := range cohort {
+			if next := v["queueOrder"].(int64) + 1; next > order {
+				order = next
+			}
 		}
 		id := core.ID()
 		stamp := s.now()
@@ -409,6 +419,38 @@ func (s *Service) RoomEntry(ctx context.Context, a core.Actor, key, id string, v
 		if status != "waiting" {
 			return nil, core.E("visit_not_waiting", 409)
 		}
+		day, err := s.queueDay()
+		if err != nil {
+			return nil, err
+		}
+		operatingDay, err := visitOperatingDay(ctx, tx, id)
+		if err != nil {
+			return nil, err
+		}
+		if operatingDay != day {
+			return nil, core.E("visit_operating_day_mismatch", 409)
+		}
+		cohort, err := s.currentQueue(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		head := ""
+		for _, v := range cohort {
+			if v["status"] == "waiting" {
+				head = v["id"].(string)
+				break
+			}
+		}
+		if head != id {
+			return nil, core.E("visit_not_next", 409)
+		}
+		payment, err := clinic.New(s.e).VisitPaymentReadinessTx(ctx, tx, id)
+		if err != nil {
+			return nil, err
+		}
+		if !payment.Settled {
+			return nil, core.E("visit_payment_incomplete", 409)
+		}
 		var keys []string
 		var values map[string]Measurement
 		if json.Unmarshal([]byte(required), &keys) != nil || json.Unmarshal([]byte(body), &values) != nil {
@@ -506,13 +548,37 @@ func (s *Service) queue(w http.ResponseWriter, r *http.Request) {
 		if status != "waiting" {
 			return nil, core.E("visit_not_waiting", 409)
 		}
-		if in.QueueOrder < old {
-			if _, err := tx.ExecContext(ctx, "UPDATE visits SET queue_order=queue_order+1,version=version+1 WHERE status='waiting' AND id<>? AND queue_order>=? AND queue_order<?", id, in.QueueOrder, old); err != nil {
-				return nil, err
+		day, err := s.queueDay()
+		if err != nil {
+			return nil, err
+		}
+		operatingDay, err := visitOperatingDay(ctx, tx, id)
+		if err != nil {
+			return nil, err
+		}
+		if operatingDay != day {
+			return nil, core.E("visit_operating_day_mismatch", 409)
+		}
+		cohort, err := s.currentQueue(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		for _, v := range cohort {
+			if v["id"] == id || v["status"] != "waiting" {
+				continue
 			}
-		} else if in.QueueOrder > old {
-			if _, err := tx.ExecContext(ctx, "UPDATE visits SET queue_order=queue_order-1,version=version+1 WHERE status='waiting' AND id<>? AND queue_order>? AND queue_order<=?", id, old, in.QueueOrder); err != nil {
-				return nil, err
+			rank := v["queueOrder"].(int64)
+			next := rank
+			if in.QueueOrder < old && rank >= in.QueueOrder && rank < old {
+				next++
+			}
+			if in.QueueOrder > old && rank > old && rank <= in.QueueOrder {
+				next--
+			}
+			if next != rank {
+				if _, err := tx.ExecContext(ctx, "UPDATE visits SET queue_order=?,version=version+1 WHERE id=?", next, v["id"]); err != nil {
+					return nil, err
+				}
 			}
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE visits SET queue_order=?,version=version+1 WHERE id=?", in.QueueOrder, id); err != nil {

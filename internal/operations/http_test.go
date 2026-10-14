@@ -137,6 +137,7 @@ func TestAttendanceChargesOnceAndExitGeneratesTaskWithoutSigning(t *testing.T) {
 		t.Fatal(charges)
 	}
 	h.db.Exec(`INSERT INTO records(id,patient_id,visit_id,kind,body,created_by,created_at) VALUES('r','p',?,'vaccine_plan','{"postTask":{"kind":"vaccine","title":"Administer","productId":"product","quantity":1}}','s','2026-10-06T09:00:00Z')`, visit)
+	settleConsultation(t, h, visit)
 	h.post("visits/"+visit+"/room-entry", `{"version":1}`, "enter", 200)
 	h.post("visits/"+visit+"/room-exit", `{"version":2}`, "exit", 200)
 	var tasks, signed int
@@ -174,6 +175,8 @@ func TestSingleRoomAndSecretaryCannotCorrectEnteredIntake(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	seedConsultation(t, h, "v1", 10000, true)
+	seedConsultation(t, h, "v2", 10000, true)
 	h.post("visits/v1/room-entry", `{"version":1}`, "enter", 200)
 	h.post("visits/v2/room-entry", `{"version":1}`, "occupied", 409)
 	a := core.Actor{ID: "s", Portal: "staff", Permissions: []string{"visits.intake", "visits.manage"}}

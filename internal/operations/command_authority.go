@@ -35,7 +35,7 @@ func (s *Service) command(w http.ResponseWriter, r *http.Request, action, resour
 	a := core.ActorFrom(ctx)
 	if a.Portal == "staff" {
 		switch action {
-		case "visit.arrive", "visit.queue", "visit.cancel":
+		case "visit.arrive", "visit.queue", "visit.cancel", "visit.carry_forward":
 			ctx = receptionCommandAuthority(ctx, a, "queue.manage|visits.manage")
 		case "appointment.update":
 			ctx = receptionCommandAuthority(ctx, a, "appointments.manage")
@@ -57,7 +57,7 @@ func (s *Service) command(w http.ResponseWriter, r *http.Request, action, resour
 func handleOperationCommandResult(w http.ResponseWriter, r *http.Request, action string, result any, err error) {
 	if err == nil {
 		switch action {
-		case "visit.arrive", "visit.queue", "visit.cancel", "visit.room_entry", "visit.room_exit":
+		case "visit.arrive", "visit.queue", "visit.cancel", "visit.room_entry", "visit.room_exit", "visit.registration", "visit.carry_forward":
 			if row, ok := result.(map[string]any); ok {
 				projected := make(map[string]any, len(row))
 				for key, value := range row {
