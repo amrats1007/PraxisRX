@@ -160,7 +160,7 @@ func TestReceptionDayHidesExpectedFromIntakeOnly(t *testing.T) {
 		t.Fatal(data)
 	}
 	row := data["rows"].([]any)[0].(map[string]any)
-	for _, key := range []string{"chiefComplaint", "observations", "priceMinor", "amountMinor", "readiness", "requirements"} {
+	for _, key := range []string{"chiefComplaint", "observations", "priceMinor", "amountMinor", "requirements"} {
 		if _, ok := row[key]; ok {
 			t.Fatal(key, row)
 		}
@@ -171,7 +171,7 @@ func TestReceptionDayHidesExpectedFromIntakeOnly(t *testing.T) {
 			t.Fatal(query, code)
 		}
 	}
-	for _, query := range []string{"?payment=settled", "?preparation=complete"} {
+	for _, query := range []string{"?preparation=complete"} {
 		code, _ := receptionGET(t, h, query, "*")
 		if code != 409 {
 			t.Fatal(query, code)

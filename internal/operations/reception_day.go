@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"database/sql"
+	"github.com/misktech/praxisrx/internal/clinic"
 	"github.com/misktech/praxisrx/internal/core"
 	"github.com/misktech/praxisrx/internal/identity"
 	"net/http"
@@ -12,24 +13,26 @@ import (
 )
 
 type ReceptionRow struct {
-	ID                 string `json:"id"`
-	Kind               string `json:"kind"`
-	PatientID          string `json:"patientId"`
-	CanonicalPatientID string `json:"canonicalPatientId"`
-	PatientName        string `json:"patientName"`
-	DOB                string `json:"dob"`
-	AppointmentID      string `json:"appointmentId,omitempty"`
-	VisitID            string `json:"visitId,omitempty"`
-	Version            int64  `json:"version"`
-	Status             string `json:"status"`
-	SlotAt             string `json:"slotAt"`
-	ArrivedAt          string `json:"arrivedAt,omitempty"`
-	OperatingDay       string `json:"operatingDay"`
-	QueueOrder         *int64 `json:"queueOrder,omitempty"`
-	VisitType          string `json:"visitType"`
-	Priority           string `json:"priority"`
-	Source             string `json:"source"`
-	Notes              string `json:"notes"`
+	Readiness          *ReceptionReadiness        `json:"readiness,omitempty"`
+	AppointmentFunding *clinic.AppointmentFunding `json:"appointmentFunding,omitempty"`
+	ID                 string                     `json:"id"`
+	Kind               string                     `json:"kind"`
+	PatientID          string                     `json:"patientId"`
+	CanonicalPatientID string                     `json:"canonicalPatientId"`
+	PatientName        string                     `json:"patientName"`
+	DOB                string                     `json:"dob"`
+	AppointmentID      string                     `json:"appointmentId,omitempty"`
+	VisitID            string                     `json:"visitId,omitempty"`
+	Version            int64                      `json:"version"`
+	Status             string                     `json:"status"`
+	SlotAt             string                     `json:"slotAt"`
+	ArrivedAt          string                     `json:"arrivedAt,omitempty"`
+	OperatingDay       string                     `json:"operatingDay"`
+	QueueOrder         *int64                     `json:"queueOrder,omitempty"`
+	VisitType          string                     `json:"visitType"`
+	Priority           string                     `json:"priority"`
+	Source             string                     `json:"source"`
+	Notes              string                     `json:"notes"`
 }
 type ReceptionCounts struct {
 	Expected int `json:"expected"`
@@ -90,7 +93,7 @@ func (s *Service) validateReceptionFilters(ctx context.Context, a core.Actor, f 
 	if !receptionChoice(f.Payment, "", "all", "settled", "outstanding", "transfer_pending") || !receptionChoice(f.Preparation, "", "all", "not_started", "incomplete", "complete") {
 		return invalid
 	}
-	if f.Payment != "" && f.Payment != "all" || f.Preparation != "" && f.Preparation != "all" {
+	if f.Preparation != "" && f.Preparation != "all" {
 		return core.E("readiness_unavailable", 409)
 	}
 	if f.Source != "" && (strings.TrimSpace(f.Source) != f.Source || utf8.RuneCountInString(f.Source) > 100) {
@@ -245,21 +248,11 @@ func (s *Service) readReceptionDay(ctx context.Context, a core.Actor, day string
 	if err != nil {
 		return out, err
 	}
+
+	filterMoney := f.Payment != "" && f.Payment != "all"
+	candidates := []ReceptionRow{}
 	matched := 0
-	for rs.Next() {
-		row, _, err := scanReceptionRow(rs, loc)
-		if err != nil {
-			rs.Close()
-			return out, err
-		}
-		ok, err := receptionMatches(row, out.Day, loc, f)
-		if err != nil {
-			rs.Close()
-			return out, err
-		}
-		if !ok {
-			continue
-		}
+	collect := func(row ReceptionRow) {
 		if row.Kind == "expected" {
 			out.Counts.Expected++
 		}
@@ -277,10 +270,48 @@ func (s *Service) readReceptionDay(ctx context.Context, a core.Actor, day string
 		}
 		matched++
 	}
+	for rs.Next() {
+		row, _, scanErr := scanReceptionRow(rs, loc)
+		if scanErr != nil {
+			rs.Close()
+			return out, scanErr
+		}
+		ok, matchErr := receptionMatches(row, out.Day, loc, f)
+		if matchErr != nil {
+			rs.Close()
+			return out, matchErr
+		}
+		if !ok {
+			continue
+		}
+		if filterMoney {
+			candidates = append(candidates, row)
+		} else {
+			collect(row)
+		}
+	}
 	err = rs.Err()
 	rs.Close()
 	if err != nil {
 		return out, err
+	}
+	if filterMoney {
+		// Close the candidate cursor before transaction-owned finance queries.
+		for _, row := range candidates {
+			if err = s.receptionFinanceTx(ctx, tx, a, &row); err != nil {
+				return out, err
+			}
+			if receptionPaymentMatches(row, f.Payment) {
+				collect(row)
+			}
+		}
+	} else {
+		// Counts still cover all operational matches; finance work covers only this page.
+		for i := range out.Rows {
+			if err = s.receptionFinanceTx(ctx, tx, a, &out.Rows[i]); err != nil {
+				return out, err
+			}
+		}
 	}
 	out.HasMore = matched > offset+len(out.Rows)
 	// Occupied room is independent from pagination, status/search filters, and booking day.
@@ -300,6 +331,11 @@ func (s *Service) readReceptionDay(ctx context.Context, a core.Actor, day string
 	rs.Close()
 	if err != nil {
 		return out, err
+	}
+	if out.Room != nil {
+		if err = s.receptionFinanceTx(ctx, tx, a, out.Room); err != nil {
+			return out, err
+		}
 	}
 	if err = tx.Commit(); err != nil {
 		return out, err

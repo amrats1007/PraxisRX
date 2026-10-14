@@ -302,6 +302,9 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 		if _, err = tx.ExecContext(ctx, "INSERT INTO charges(id,patient_id,visit_id,appointment_id,description,amount_minor,actor_id,created_at) VALUES(?,?,?,?,'consultation',?,?,?)", core.ID(), in.PatientID, id, appointment, price, a.ID, stamp); err != nil {
 			return nil, err
 		}
+		if err = clinic.New(s.e).ApplyAppointmentAdvancesTx(ctx, tx, appointment, id); err != nil {
+			return nil, err
+		}
 		return visitRow(ctx, tx, id)
 	})
 }
@@ -555,6 +558,9 @@ func (s *Service) cancelVisit(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		if appointment.Valid {
+			if err := clinic.New(s.e).ReleaseAppointmentAdvancesTx(ctx, tx, appointment.String, in.Reason); err != nil {
+				return nil, err
+			}
 			if _, err := tx.ExecContext(ctx, "UPDATE appointments SET status='cancelled',cancelled_reason=?,version=version+1 WHERE id=?", in.Reason, appointment.String); err != nil {
 				return nil, err
 			}

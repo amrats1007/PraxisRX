@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"database/sql"
 	"github.com/misktech/praxisrx/internal/core"
 	"github.com/misktech/praxisrx/internal/identity"
 	"net/http"
@@ -107,14 +108,79 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 	// Missing operational values sort after present values; every tie ends in the
 	// stable appointment ID. No read order issues a queue mutation.
 	ordering := map[string]string{"": "CASE WHEN julianday(a.start_at) IS NULL THEN 1 ELSE 0 END,julianday(a.start_at),a.id", "slot": "CASE WHEN julianday(a.start_at) IS NULL THEN 1 ELSE 0 END,julianday(a.start_at),a.id", "name": "p.name COLLATE NOCASE,a.id", "queue": "CASE WHEN v.queue_order IS NULL THEN 1 ELSE 0 END,v.queue_order,CASE WHEN julianday(a.start_at) IS NULL THEN 1 ELSE 0 END,julianday(a.start_at),a.id", "arrival": "CASE WHEN julianday(COALESCE(v.arrived_at,a.arrived_at)) IS NULL THEN 1 ELSE 0 END,julianday(COALESCE(v.arrived_at,a.arrived_at)),CASE WHEN julianday(a.start_at) IS NULL THEN 1 ELSE 0 END,julianday(a.start_at),a.id"}[f.Sort]
-	const projection = `WITH RECURSIVE family(root_id,id) AS (SELECT id,id FROM patients WHERE canonical_id IS NULL UNION SELECT f.root_id,p.id FROM patients p JOIN family f ON p.canonical_id=f.id)
- SELECT a.*,p.name AS patient_name,p.dob,f.root_id AS canonical_patient_id,v.id AS visit_id,v.queue_order,COALESCE(v.arrived_at,a.arrived_at) AS reception_arrived_at,
- CASE WHEN v.id IS NOT NULL THEN v.status WHEN a.status<>'cancelled' THEN 'expected' ELSE a.status END AS operating_status
- FROM appointments a JOIN patients p ON p.id=a.patient_id LEFT JOIN family f ON f.id=p.id
+	const familyProjection = `WITH RECURSIVE family(root_id,id) AS (SELECT id,id FROM patients WHERE canonical_id IS NULL UNION SELECT f.root_id,p.id FROM patients p JOIN family f ON p.canonical_id=f.id)`
+	const detailsProjection = `SELECT a.*,p.name AS patient_name,p.dob,f.root_id AS canonical_patient_id,v.id AS visit_id,v.queue_order,COALESCE(v.arrived_at,a.arrived_at) AS reception_arrived_at,
+ CASE WHEN v.id IS NOT NULL THEN v.status WHEN a.status<>'cancelled' THEN 'expected' ELSE a.status END AS operating_status`
+	const joinProjection = ` FROM appointments a JOIN patients p ON p.id=a.patient_id LEFT JOIN family f ON f.id=p.id
  LEFT JOIN visits v ON v.id=(SELECT linked.id FROM visits linked WHERE linked.appointment_id=a.id ORDER BY linked.created_at DESC,linked.id DESC LIMIT 1)
  LEFT JOIN visit_registration reg ON reg.visit_id=v.id LEFT JOIN patient_search_terms t ON t.patient_id=f.root_id`
-	out, err := pageRows(w, r, s.e.DB, projection+where+" ORDER BY "+ordering, args...)
-	core.Handle(w, r, out, err)
+	const projection = familyProjection + " " + detailsProjection + joinProjection
+	limit, offset, err := core.ParsePage(r)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	tx, err := s.e.DB.BeginTx(r.Context(), &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	defer tx.Rollback()
+	filterMoney := f.Payment != "" && f.Payment != "all"
+	var candidates []map[string]any
+	if filterMoney {
+		candidates, err = rows(r.Context(), tx, familyProjection+" SELECT a.id,v.id AS visit_id"+joinProjection+where+" ORDER BY "+ordering, args...)
+	} else {
+		// Preserve SQL paging for ordinary views; enrich only the returned page.
+		candidates, err = pageRows(w, r, tx, projection+where+" ORDER BY "+ordering, args...)
+	}
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	out := []map[string]any{}
+	matched := 0
+	for _, item := range candidates {
+		row := ReceptionRow{AppointmentID: item["id"].(string)}
+		row.VisitID, _ = item["visitId"].(string)
+		if err = s.receptionFinanceTx(r.Context(), tx, a, &row); err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+		if !receptionPaymentMatches(row, f.Payment) {
+			continue
+		}
+
+		if !filterMoney || (matched >= offset && len(out) < limit) {
+			if filterMoney {
+				item, err = one(r.Context(), tx, projection+" WHERE a.id=?", row.AppointmentID)
+				if err != nil {
+					core.Fail(w, r, err)
+					return
+				}
+			}
+			if !receptionFinancialRead(a) {
+				delete(item, "priceMinor")
+			}
+			if row.Readiness != nil {
+				item["readiness"] = row.Readiness
+			}
+			if row.AppointmentFunding != nil {
+				item["appointmentFunding"] = row.AppointmentFunding
+			}
+			out = append(out, item)
+		}
+
+		matched++
+	}
+	if err = tx.Commit(); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	if filterMoney {
+		core.SetPageHeaders(w, limit, offset, matched > offset+len(out))
+	}
+	core.Reply(w, 200, out)
 }
 
 // Scan exactly one validated Cairo civil day, bounded independently of database

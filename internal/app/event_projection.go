@@ -104,7 +104,7 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 		}
 		if queue {
 			switch event.Action {
-			case "appointment.book", "appointment.update", "appointment.cancel", "appointment.no_show":
+			case "appointment.book", "appointment.update", "appointment.cancel", "appointment.no_show", "appointment.funding":
 				// Coarse invalidation also covers removal when today's appointment
 				// moves to a future date, without exposing any appointment metadata.
 				return changed()

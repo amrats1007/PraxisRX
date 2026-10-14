@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/misktech/praxisrx/internal/clinic"
 	"github.com/misktech/praxisrx/internal/config"
 	"github.com/misktech/praxisrx/internal/core"
 	"github.com/misktech/praxisrx/internal/identity"
@@ -492,6 +493,9 @@ func (s *Service) cancelAppointment(w http.ResponseWriter, r *http.Request) {
 			return nil, core.E("attendance_cancel_required", 409)
 		}
 		if _, err = tx.ExecContext(ctx, "UPDATE appointments SET status='cancelled',cancelled_reason=?,version=version+1 WHERE id=?", in.Reason, id); err != nil {
+			return nil, err
+		}
+		if err = clinic.New(s.e).ReleaseAppointmentAdvancesTx(ctx, tx, id, in.Reason); err != nil {
 			return nil, err
 		}
 		return one(ctx, tx, "SELECT * FROM appointments WHERE id=?", id)

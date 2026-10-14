@@ -59,6 +59,35 @@ export function receptionPreferencesAccess(actor: Actor | null) {
     c.verifyPayment
   );
 }
+export type VisitPaymentReadiness = {
+  chargeId: string;
+  adjustedMinor: number;
+  allocatedMinor: number;
+  outstandingMinor: number;
+  settled: boolean;
+};
+export type ReceptionReadiness =
+  | {
+      paymentStatus: "settled" | "outstanding";
+      settled: boolean;
+      hasPendingTransfer: boolean;
+      payment?: VisitPaymentReadiness;
+      reason?: never;
+    }
+  | {
+      paymentStatus: "unavailable";
+      hasPendingTransfer: boolean;
+      reason: "consultation_charge_missing";
+      settled?: never;
+      payment?: never;
+    };
+export type AppointmentFunding = {
+  status: "no_fee" | "unfunded" | "partial" | "covered";
+  hasPendingTransfer: boolean;
+  quotedMinor?: number;
+  heldMinor?: number;
+  outstandingMinor?: number;
+};
 export type ReceptionRow = {
   id: string;
   kind: "expected" | "visit";
@@ -78,7 +107,8 @@ export type ReceptionRow = {
   priority: string;
   source: string;
   notes: string;
-  readiness?: Row;
+  readiness?: ReceptionReadiness;
+  appointmentFunding?: AppointmentFunding;
 };
 export type ReceptionDay = {
   day: string;

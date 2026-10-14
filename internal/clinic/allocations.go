@@ -80,6 +80,11 @@ func (s *Service) allocatePayment(w http.ResponseWriter, r *http.Request) {
 	})
 }
 func (s *Service) allocation(ctx context.Context, tx *sql.Tx, payment, charge string, amount int64, reason string) (map[string]any, error) {
+	return s.allocationWithAdvance(ctx, tx, payment, charge, amount, reason, "")
+}
+
+// advanceID is an owned existing reservation, validated against the original charge.
+func (s *Service) allocationWithAdvance(ctx context.Context, tx *sql.Tx, payment, charge string, amount int64, reason, advanceID string) (map[string]any, error) {
 	if amount == 0 || amount < -1000000000000 || amount > 1000000000000 || !required(reason) {
 		return nil, core.E("invalid_input", 400)
 	}
@@ -110,7 +115,29 @@ func (s *Service) allocation(ctx context.Context, tx *sql.Tx, payment, charge st
 		return nil, core.E("allocation_patient_mismatch", 400)
 	}
 	if amount > 0 {
-		if amount > balance.UnallocatedMinor {
+		held, err := heldCredit(ctx, tx, payment)
+		if err != nil {
+			return nil, err
+		}
+		available := balance.UnallocatedMinor - held
+		if advanceID != "" {
+			var pledged int64
+			err = tx.QueryRowContext(ctx, `SELECT a.amount_minor FROM appointment_advances a JOIN charges c ON c.appointment_id=a.appointment_id JOIN visits v ON v.id=c.visit_id AND v.appointment_id=a.appointment_id WHERE a.id=? AND a.payment_id=? AND a.state='held' AND c.id=? AND c.original_id IS NULL AND c.description='consultation'`, advanceID, payment, charge).Scan(&pledged)
+			if err != nil {
+				return nil, err
+			}
+			if amount > pledged {
+				return nil, core.E("allocation_exceeds_payment_credit", 409)
+			}
+			available += pledged
+		} else {
+			reserved, err := pendingRefundCredit(ctx, tx, payment)
+			if err != nil {
+				return nil, err
+			}
+			available -= reserved
+		}
+		if amount > available {
 			return nil, core.E("allocation_exceeds_payment_credit", 409)
 		}
 		if amount > chargeState.OutstandingMinor {
@@ -128,6 +155,20 @@ func (s *Service) allocation(ctx context.Context, tx *sql.Tx, payment, charge st
 	id := core.ID()
 	if _, err = tx.ExecContext(ctx, "INSERT INTO payment_allocations(id,payment_id,charge_id,amount_minor,reason,actor_id,created_at) VALUES(?,?,?,?,?,?,?)", id, payment, charge, amount, reason, core.ActorFrom(ctx).ID, s.stamp()); err != nil {
 		return nil, err
+	}
+	if amount < 0 {
+		if err = s.reconcileAllocatedAdvancesTx(ctx, tx, payment, charge, reason); err != nil {
+			return nil, err
+		}
+	}
+	var appointment string
+	if err = tx.QueryRowContext(ctx, `SELECT COALESCE(appointment_id,'') FROM charges WHERE id=?`, charge).Scan(&appointment); err != nil {
+		return nil, err
+	}
+	if appointment != "" {
+		if err = s.advanceEventTx(ctx, tx, appointment); err != nil {
+			return nil, err
+		}
 	}
 	return one(ctx, tx, "SELECT * FROM payment_allocations WHERE id=?", id)
 }
@@ -151,7 +192,11 @@ func (s *Service) autoAllocateVisit(ctx context.Context, tx *sql.Tx, payment, vi
 	if err != nil {
 		return err
 	}
-	amount := p.UnallocatedMinor
+	held, err := heldCredit(ctx, tx, payment)
+	if err != nil {
+		return err
+	}
+	amount := p.UnallocatedMinor - held
 	if amount > c.OutstandingMinor {
 		amount = c.OutstandingMinor
 	}
