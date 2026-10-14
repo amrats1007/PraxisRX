@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { GuardianBookingRequests } from "./guardian-booking-requests";
 import { PatientDemographics as PatientForm } from "./patient-demographics";
 import { CredentialReissue } from "./credentials";
 import { bookWithCapacityConfirmation } from "./booking-capacity";
@@ -775,6 +776,19 @@ export function Patients() {
   );
 }
 export function Appointments({
+  guardian = false,
+  clinic,
+}: {
+  guardian?: boolean;
+  clinic: Row;
+}) {
+  return guardian ? (
+    <GuardianBookingRequests clinic={clinic} />
+  ) : (
+    <LegacyAppointments clinic={clinic} />
+  );
+}
+function LegacyAppointments({
   guardian = false,
   clinic,
 }: {

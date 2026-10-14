@@ -102,6 +102,7 @@ function receptionNavigation(actor: Actor | null): WorkspaceItem[] {
     receptionFinanceAccess(actor);
   const items: WorkspaceItem[] = [
     ...(desk ? [{ id: "reception", icon: LayoutDashboard }] : []),
+    ...(c.review ? [{ id: "booking-review", icon: CalendarDays }] : []),
     ...(c.tasks ? [{ id: "assistant-tasks", icon: Activity }] : []),
     ...(c.registryRead ? [{ id: "patient-file", icon: Users }] : []),
     ...(c.registryRead && c.merge

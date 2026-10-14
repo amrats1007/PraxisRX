@@ -134,6 +134,25 @@ async function portal(
         },
       });
       return;
+    } else if (path === "/guardian/booking-requests") {
+      data = options.empty
+        ? []
+        : [
+            {
+              id: "synthetic-booking-request",
+              patientId: child.id,
+              patientName: child.name,
+              guardianId: "synthetic-guardian",
+              startAt: "2026-10-13T10:00:00Z",
+              visitType: "consultation",
+              priority: "normal",
+              chiefComplaint: "",
+              notes: "",
+              status: "pending",
+              effectiveStatus: "pending",
+              version: 1,
+            },
+          ];
     } else if (path === "/guardian/appointments") {
       data =
         options.empty || url.searchParams.get("day") !== "2026-10-12"
@@ -175,6 +194,17 @@ test("guardian home shows verified children, pending verification and actual Cai
 }, testInfo) => {
   await portal(page);
   const home = page.locator(".guardian-home");
+  await expect(
+    home.getByRole("heading", {
+      name: "Booking requests awaiting review",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    home.getByText(
+      /Unconfirmed requests; reception approval confirms the time/,
+    ),
+  ).toBeVisible();
   await expect(
     home.getByText("Synthetic Guardian", { exact: false }),
   ).toBeVisible();

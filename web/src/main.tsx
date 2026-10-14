@@ -34,6 +34,7 @@ import { dictionary, type Lang } from "./i18n";
 import { AppContext, State, useResource } from "./ui";
 import { Login, PasswordChange, Setup, PolicyAcknowledgement } from "./auth";
 import { Appointments, Patients, Queue } from "./operations";
+import { BookingReview } from "./booking-review";
 import { Clinical, Tasks, Results } from "./clinical";
 import { Finance, Stock } from "./finance";
 import { Chat, GuardianChildren, Profile, Reports } from "./communication";
@@ -917,6 +918,8 @@ function Content({
           section={section as "intake" | "payments" | "results" | undefined}
         />
       );
+    case "booking-review":
+      return <BookingReview clinic={clinic} />;
     case "assistant-tasks":
       return <Tasks />;
     case "patient-file":

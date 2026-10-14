@@ -24,6 +24,9 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
   const appointments = useResource<Row[]>(
     "/guardian/appointments?day=" + day() + "&limit=25",
   );
+  const bookingRequests = useResource<Row[]>(
+    "/guardian/booking-requests?status=pending&limit=25",
+  );
   const linked = children(childResource.data);
   const requests = list(childResource.data?.requests);
   const today = list(appointments.data)
@@ -286,6 +289,34 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
         </Card>
       </div>
 
+      <Card
+        title={
+          arabic
+            ? "طلبات حجز بانتظار المراجعة"
+            : "Booking requests awaiting review"
+        }
+      >
+        <State resource={bookingRequests}>
+          {bookingRequests.data?.length ? (
+            <p>
+              {bookingRequests.data.length}
+              {bookingRequests.hasMore ? "+" : ""} ·{" "}
+              {arabic
+                ? "طلبات غير مؤكدة؛ يتأكد الوقت عند موافقة الاستقبال"
+                : "Unconfirmed requests; reception approval confirms the time"}
+            </p>
+          ) : (
+            <p>
+              {arabic
+                ? "لا توجد طلبات حجز معلقة"
+                : "No pending booking requests"}
+            </p>
+          )}
+          <button onClick={() => go("appointments")}>
+            {arabic ? "مراجعة طلبات المواعيد" : "Review appointment requests"}
+          </button>
+        </State>
+      </Card>
       <section
         className="guardian-shortcuts"
         aria-label={arabic ? "خدمات حسابك" : "Your account services"}

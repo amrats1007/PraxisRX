@@ -26,7 +26,7 @@ export function receptionCapabilities(
     queueRead: can("queue.read") || can("queue.manage") || can("visits.manage"),
     queueManage: can("queue.manage") || can("visits.manage"),
     booking: can("appointments.manage"),
-    review: can("appointments.review") && can("appointments.manage"),
+    review: can("appointments.review"),
     registryRead: can("patients.read"),
     registryWrite: can("patients.register"),
     intake: can("visits.intake"),
@@ -174,6 +174,7 @@ export const receptionAliases: Record<
 };
 export const receptionTitles: Record<string, [string, string]> = {
   reception: ["مكتب الاستقبال", "Reception desk"],
+  "booking-review": ["مراجعة طلبات الحجز", "Booking request review"],
   "assistant-tasks": ["مهام المساعد", "Assistant tasks"],
   "patient-file": ["ملفات الأطفال", "Patient files"],
   "patient-merge": ["دمج ملفات الأطفال", "Merge patient files"],
@@ -197,8 +198,45 @@ export function receptionLabel(value: string, lang: string) {
     portal: ["البوابة", "Portal"],
     confirmed: ["مؤكد", "Confirmed"],
     completed: ["مكتمل", "Completed"],
+    pending: ["بانتظار المراجعة", "Awaiting review"],
+    approved: ["موافقة مسجلة", "Approval recorded"],
+    rejected: ["مرفوض", "Rejected"],
+    expired: ["منتهي", "Expired"],
     cancelled: ["ملغي", "Cancelled"],
     no_show: ["لم يحضر", "No show"],
   };
   return labels[value]?.[lang === "ar" ? 0 : 1] || value || "—";
+}
+
+export type BookingRequest = {
+  id: string;
+  patientId: string;
+  guardianId: string;
+  patientName: string;
+  guardianName: string;
+  startAt: string;
+  visitType: string;
+  priority: string;
+  chiefComplaint: string;
+  notes: string;
+  status: string;
+  effectiveStatus: string;
+  version: number;
+  reason?: string;
+  appointmentId?: string;
+  appointmentStatus?: string;
+  appointmentStartAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+};
+export function requestBookingDay(value: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(value));
+  const find = (key: string) =>
+    parts.find((part) => part.type === key)?.value || "";
+  return `${find("year")}-${find("month")}-${find("day")}`;
 }

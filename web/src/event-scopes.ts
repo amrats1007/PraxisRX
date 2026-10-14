@@ -3,6 +3,7 @@ export function resourceScope(path: string | null) {
   if (path.includes("/reception/preferences")) return "reception-preferences";
   if (path.includes("/reception/visits/")) return "reception";
   if (path.includes("/external-results")) return "external-results";
+  if (path.includes("/booking-requests")) return "booking-requests";
   if (path.includes("/reception/day")) return "reception";
   if (path.includes("/notifications")) return "notifications";
   if (path.includes("/dashboard")) return "dashboard";
@@ -38,6 +39,8 @@ export function resourceScope(path: string | null) {
   return "identity";
 }
 export function eventScopes(action: string) {
+  if (action.startsWith("booking_request."))
+    return ["booking-requests", "appointments", "reception", "dashboard"];
   if (/^external\./.test(action))
     return [
       "external-results",
@@ -64,6 +67,7 @@ export function eventScopes(action: string) {
       "tests",
       "finance",
       "appointments",
+      "booking-requests",
       "chat",
       "attachments",
       "growth",
@@ -79,6 +83,7 @@ export function eventScopes(action: string) {
       "tests",
       "finance",
       "appointments",
+      "booking-requests",
       "chat",
       "attachments",
       "dashboard",
@@ -92,6 +97,7 @@ export function eventScopes(action: string) {
       "dashboard",
       "visits",
       "appointments",
+      "booking-requests",
       "patients",
       "tasks",
       "finance",

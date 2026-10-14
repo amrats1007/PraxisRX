@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { BookingRequestDialog } from "./booking-request-dialog";
+import type { BookingRequest } from "./reception-model";
 import { api, ApiError, list, parse, type Row } from "./api";
 import { useApp, useResource, day, date, money, timestamp } from "./ui";
 import Modal from "./modal";
@@ -19,7 +21,29 @@ import {
   receptionLabel,
   type ReceptionRow,
 } from "./reception-model";
-export function RegistrationDialog({
+type RegistrationDialogProps = {
+  clinic: Row;
+  patient?: Row;
+  appointment?: Row;
+  visit?: ReceptionRow;
+  bookingRequest?: BookingRequest;
+  initialMode: "arrival" | "booking";
+  onClose: () => void;
+  onSaved: (context: Row) => void;
+};
+export function RegistrationDialog(props: RegistrationDialogProps) {
+  return props.bookingRequest ? (
+    <BookingRequestDialog
+      clinic={props.clinic}
+      request={props.bookingRequest}
+      onClose={props.onClose}
+      onSaved={props.onSaved}
+    />
+  ) : (
+    <RegularRegistrationDialog {...props} />
+  );
+}
+function RegularRegistrationDialog({
   clinic,
   patient,
   appointment,

@@ -23,6 +23,8 @@ async function bookingFixture(
   { guardian = false, walkin = false, error = "daily_visit_limit" } = {},
 ) {
   const attempts: Record<string, unknown>[] = [];
+  const paths: string[] = [];
+  const pendingRequests: Record<string, unknown>[] = [];
   await page.route("http://booking.praxisrx.invalid/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -36,6 +38,20 @@ async function bookingFixture(
     if (request.method() === "POST") {
       const body = request.postDataJSON();
       attempts.push(body);
+      paths.push(path);
+      if (guardian && path.endsWith("/booking-requests")) {
+        const pending = {
+          ...body,
+          id: "pending-request",
+          patientName: "Synthetic child",
+          guardianName: "Synthetic guardian",
+          status: "pending",
+          effectiveStatus: "pending",
+          version: 1,
+        };
+        pendingRequests.push(pending);
+        return route.fulfill({ json: { data: pending } });
+      }
       await route.fulfill(
         body.capacityOverride
           ? { json: { data: { id: "confirmed-booking" } } }
@@ -50,7 +66,8 @@ async function bookingFixture(
     }
     const patient = { id: "child", name: "Synthetic child", verified: true };
     let data: unknown = [];
-    if (path.endsWith("/patients")) data = [patient];
+    if (path.endsWith("/booking-requests")) data = pendingRequests;
+    else if (path.endsWith("/patients")) data = [patient];
     else if (path.endsWith("/children"))
       data = { patients: [patient], requests: [] };
     else if (path.endsWith("/workflow-settings"))
@@ -107,13 +124,13 @@ async function bookingFixture(
     if (!guardian)
       await page.locator('select[name="source"]').selectOption("staff");
   }
-  return attempts;
+  return { attempts, paths };
 }
 
 test("staff confirms a full day before booking above its capacity", async ({
   page,
 }) => {
-  const attempts = await bookingFixture(page);
+  const { attempts, paths } = await bookingFixture(page);
   let confirmations = 0;
   page.on("dialog", async (dialog) => {
     confirmations++;
@@ -139,7 +156,7 @@ test("staff confirms a full day before booking above its capacity", async ({
 test("declining capacity confirmation keeps the booking unsaved", async ({
   page,
 }) => {
-  const attempts = await bookingFixture(page);
+  const { attempts, paths } = await bookingFixture(page);
   let confirmations = 0;
   page.on("dialog", async (dialog) => {
     confirmations++;
@@ -155,10 +172,10 @@ test("declining capacity confirmation keeps the booking unsaved", async ({
   );
 });
 
-test("a guardian cannot confirm or retry above the booking capacity", async ({
+test("a guardian submits an unconfirmed request without a capacity override", async ({
   page,
 }) => {
-  const attempts = await bookingFixture(page, { guardian: true });
+  const { attempts, paths } = await bookingFixture(page, { guardian: true });
   let confirmations = 0;
   page.on("dialog", async (dialog) => {
     confirmations++;
@@ -169,12 +186,26 @@ test("a guardian cannot confirm or retry above the booking capacity", async ({
   expect(confirmations).toBe(0);
   expect(attempts).toHaveLength(1);
   expect(attempts[0]).not.toHaveProperty("capacityOverride");
+  expect(paths).toEqual(["/api/v1/guardian/booking-requests"]);
+  await expect(
+    page.getByText(
+      "Booking request awaiting clinic review; the time is unconfirmed",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(
+    page
+      .locator(".guardian-confirmed-bookings")
+      .getByText("Synthetic child", { exact: true }),
+  ).toHaveCount(0);
 });
 
 test("an unavailable interval cannot be bypassed as a capacity override", async ({
   page,
 }) => {
-  const attempts = await bookingFixture(page, { error: "slot_unavailable" });
+  const { attempts, paths } = await bookingFixture(page, {
+    error: "slot_unavailable",
+  });
   let confirmations = 0;
   page.on("dialog", async (dialog) => {
     confirmations++;
@@ -189,7 +220,7 @@ test("an unavailable interval cannot be bypassed as a capacity override", async 
 test("walk-in attendance requires the same explicit capacity confirmation", async ({
   page,
 }) => {
-  const attempts = await bookingFixture(page, { walkin: true });
+  const { attempts, paths } = await bookingFixture(page, { walkin: true });
   let confirmations = 0;
   page.on("dialog", async (dialog) => {
     confirmations++;
