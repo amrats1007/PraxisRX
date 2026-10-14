@@ -1422,6 +1422,7 @@ for (const change of [
   "failure",
   "read-lost",
   "read-gained",
+  "read-path",
 ]) {
   test(`fix2 pending next receipt retains prior cash when current funding changes ${change}`, async ({
     page,
@@ -1549,9 +1550,21 @@ for (const change of [
         ? null
         : page.waitForResponse(
             (response) =>
-              new URL(response.url()).pathname === "/api/v1/staff/appointments",
+              new URL(response.url()).pathname ===
+                "/api/v1/staff/appointments" &&
+              (change !== "read-path" ||
+                new URL(response.url()).searchParams.get("patientId") ===
+                  "other-source"),
           );
-    if (change === "read-lost")
+    if (change === "read-path")
+      await page.evaluate(() =>
+        (window as any).preparationPaymentContext({
+          patientId: "other-source",
+          appointmentId: "appointment-a",
+          visitId: "",
+        }),
+      );
+    else if (change === "read-lost")
       await page.evaluate(() =>
         (window as any).preparationPermissions(["payments.record"]),
       );
@@ -1588,9 +1601,27 @@ for (const change of [
           { exact: true },
         ),
       ).toBeVisible();
+    const originalProofResponse =
+      change === "read-path"
+        ? page.waitForResponse(
+            (response) =>
+              new URL(response.url()).pathname.endsWith("/advance-payments") &&
+              new URL(response.url()).searchParams.get("patientId") ===
+                "source-child",
+          )
+        : null;
     release();
     // Wait for a terminal handler outcome, then assert the cash and draft behavior.
-    if (change === "read-lost" || change === "read-gained")
+    if (originalProofResponse) {
+      await originalProofResponse;
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
+      await expect(next).toHaveCount(0);
+    } else if (change === "read-lost" || change === "read-gained")
       await expect(next).toBeEnabled();
     else
       await expect
@@ -1627,3 +1658,193 @@ for (const change of [
     expect(cashCount).toBe(1);
   });
 }
+
+test("fix3 unresolved funding replacement retains receipt until a new deliberate click", async ({
+  page,
+}) => {
+  await preparationFixture(
+    page,
+    ["payments.record", "appointments.manage"],
+    "payments",
+  );
+  let pauseProof = false,
+    pauseFunding = false,
+    fundingResolved = true;
+  let proofEntered!: () => void,
+    proofRelease!: () => void,
+    fundingEntered!: () => void,
+    fundingRelease!: () => void;
+  const proofPending = new Promise<void>((resolve) => (proofEntered = resolve)),
+    proofResume = new Promise<void>((resolve) => (proofRelease = resolve));
+  const fundingPending = new Promise<void>(
+      (resolve) => (fundingEntered = resolve),
+    ),
+    fundingResume = new Promise<void>((resolve) => (fundingRelease = resolve));
+  const cash: any[] = [];
+  await page.route("**/api/v1/staff/appointments?*", async (route) => {
+    if (pauseFunding) {
+      fundingResolved = false;
+      fundingEntered();
+      await fundingResume;
+      fundingResolved = true;
+    }
+    return route.fulfill({
+      json: {
+        data: [
+          {
+            id: "appointment-a",
+            patientId: "source-child",
+            appointmentFunding: { status: "partial", outstandingMinor: 1500 },
+          },
+        ],
+      },
+    });
+  });
+  await page.route("**/api/v1/staff/payments/cash", (route) => {
+    cash.push({
+      key: route.request().headers()["idempotency-key"],
+      body: route.request().postDataJSON(),
+    });
+    return route.fulfill({
+      json: { data: { id: "pending-receipt-" + cash.length } },
+    });
+  });
+  await page.route("**/api/v1/staff/payments/*/allocations", (route) =>
+    route.fulfill({
+      json: { data: { unallocatedMinor: 1000, allocations: [] } },
+    }),
+  );
+  const hold = {
+    id: "pending-hold",
+    appointmentId: "appointment-a",
+    paymentId: "pending-receipt-1",
+    amountMinor: 1000,
+    state: "held",
+    version: 1,
+  };
+  await page.route(
+    "**/api/v1/staff/appointments/appointment-a/advance-payments",
+    (route) => route.fulfill({ json: { data: hold } }),
+  );
+  await page.route(
+    "**/api/v1/staff/appointments/appointment-a/advance-payments?*",
+    async (route) => {
+      if (pauseProof) {
+        proofEntered();
+        await proofResume;
+      }
+      return route.fulfill({
+        json: {
+          data: [
+            {
+              ...hold,
+              patientId: "source-child",
+              paymentPatientId: "source-child",
+              paymentVisitId: "",
+              visitId: "",
+              appointmentStatus: "scheduled",
+              appointmentVersion: 1,
+            },
+          ],
+        },
+      });
+    },
+  );
+  const record = page.getByRole("button", {
+    name: "Record cash receipt",
+    exact: true,
+  });
+  const form = page.locator("form").filter({ has: record });
+  await form.getByLabel("Amount (EGP)").fill("10");
+  await record.click();
+  await page
+    .getByRole("button", { name: "Reserve booking advance", exact: true })
+    .click();
+  const next = page.getByRole("button", {
+    name: "Start another cash receipt",
+    exact: true,
+  });
+  await expect(next).toBeVisible();
+  const prior = await page.evaluate(() => ({
+    receipt: (window as any).preparationDrafts.current["booking-pay"].attempts[
+      "payment.record"
+    ],
+    hold: (window as any).preparationDrafts.current[
+      "booking-pay:allocate:pending-receipt-1"
+    ].attempts["payment.allocate"],
+  }));
+  pauseProof = true;
+  await next.click();
+  await proofPending;
+  pauseProof = false;
+  pauseFunding = true;
+  await page.evaluate(() => (window as any).preparationRefresh());
+  await fundingPending;
+  // Keep the prior funding displayed while the relevant replacement is unresolved.
+  await expect(
+    page.getByText("Partial booking advance reserved", { exact: true }),
+  ).toBeVisible();
+  proofRelease();
+  await expect
+    .poll(
+      async () =>
+        (await record.count()) > 0 ||
+        (await page
+          .getByText(
+            "Booking coverage changed or is unavailable; review current coverage before another receipt.",
+            { exact: true },
+          )
+          .count()) > 0,
+    )
+    .toBeTruthy();
+  expect(fundingResolved).toBeFalsy();
+  await expect(record).toHaveCount(0);
+  await expect(next).toHaveCount(0);
+  const retained = await page.evaluate(() => ({
+    receipt: (window as any).preparationDrafts.current["booking-pay"].attempts[
+      "payment.record"
+    ],
+    hold: (window as any).preparationDrafts.current[
+      "booking-pay:allocate:pending-receipt-1"
+    ].attempts["payment.allocate"],
+    archive: (window as any).preparationDrafts.current[
+      "booking-pay:receipt:pending-receipt-1"
+    ],
+  }));
+  expect(retained.receipt).toEqual(prior.receipt);
+  expect(retained.hold).toEqual(prior.hold);
+  expect(retained.archive).toBeUndefined();
+  expect(cash).toHaveLength(1);
+  const refreshed = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/v1/staff/appointments",
+  );
+  pauseFunding = false;
+  fundingRelease();
+  await refreshed;
+  await expect(next).toBeVisible();
+  await expect(next).toBeEnabled();
+  await expect(record).toHaveCount(0); // No queued continuation after positive funding resolves.
+  expect(
+    await page.evaluate(
+      () =>
+        (window as any).preparationDrafts.current[
+          "booking-pay:receipt:pending-receipt-1"
+        ],
+    ),
+  ).toBeUndefined();
+  await next.click();
+  await expect(record).toBeVisible();
+  await form.getByLabel("Amount (EGP)").fill("5");
+  await record.click();
+  await expect.poll(() => cash.length).toBe(2);
+  expect(cash[1].key).not.toBe(cash[0].key);
+  const archived = await page.evaluate(
+    () =>
+      (window as any).preparationDrafts.current[
+        "booking-pay:receipt:pending-receipt-1"
+      ],
+  );
+  expect(archived.attempts["payment.record"]).toEqual(prior.receipt);
+  expect(archived.attempts["payment.allocate"]).toEqual(prior.hold);
+});

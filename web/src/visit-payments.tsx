@@ -91,6 +91,7 @@ export function VisitPayments({
   const fundingAllowsContinuation =
     fundingMode === "unreadable" ||
     (!appointments.loading &&
+      !appointments.fetching &&
       !appointments.error &&
       Number(funding?.outstandingMinor) > 0);
   const allocations = useResource<Row>(

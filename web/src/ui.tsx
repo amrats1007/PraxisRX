@@ -110,6 +110,16 @@ export function useResource<T = any>(
       ? pageRequest.count
       : 1;
   const epoch = epochs[resourceScope(path)] || 0;
+  const requestKey = JSON.stringify([
+    path,
+    refresh,
+    reload,
+    epoch,
+    accessRevision,
+    pages,
+    mode,
+  ]);
+  const [settledRequest, setSettledRequest] = useState<string | null>(null);
   const [loadedPage, setLoadedPage] = useState(1);
   const pageLimit = useRef(200);
   useEffect(() => {
@@ -122,6 +132,7 @@ export function useResource<T = any>(
     previous.current = path;
     setError("");
     if (!path) return;
+    setSettledRequest(null);
     setLoadingMore(pages > 1);
     const read = async (url: string) => {
       let more = false;
@@ -182,6 +193,7 @@ export function useResource<T = any>(
       .catch((error) => active && setError(error.message))
       .finally(() => {
         if (active) {
+          setSettledRequest(requestKey);
           setLoading(false);
           setLoadingMore(false);
         }
@@ -198,6 +210,8 @@ export function useResource<T = any>(
     data: current ? data : null,
     error,
     loading: loading || !!(path && !current && !error),
+    // Opt-in request freshness; prior data and default loading/display are preserved.
+    fetching: !!path && settledRequest !== requestKey,
     reload: () => setReload((value) => value + 1),
     hasMore: current && hasMore,
     loadingMore,
