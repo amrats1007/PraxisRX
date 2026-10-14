@@ -8,3 +8,5 @@ CREATE TABLE IF NOT EXISTS appointment_advance_history(id TEXT PRIMARY KEY,advan
 CREATE TABLE IF NOT EXISTS appointment_transfer_reports(report_id TEXT PRIMARY KEY REFERENCES payment_reports(id),appointment_id TEXT NOT NULL REFERENCES appointments(id),state TEXT NOT NULL CHECK(state IN ('linked','released')),version INTEGER NOT NULL DEFAULT 1,actor_id TEXT NOT NULL REFERENCES users(id),created_at TEXT NOT NULL,updated_at TEXT NOT NULL,reason TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS appointment_transfer_reports_appointment ON appointment_transfer_reports(appointment_id);
 CREATE TABLE IF NOT EXISTS appointment_transfer_history(id TEXT PRIMARY KEY,report_id TEXT NOT NULL REFERENCES appointment_transfer_reports(report_id),version INTEGER NOT NULL,state TEXT NOT NULL,actor_id TEXT NOT NULL REFERENCES users(id),created_at TEXT NOT NULL,reason TEXT NOT NULL,UNIQUE(report_id,version));
+
+CREATE INDEX IF NOT EXISTS reception_pending_report_visit ON payment_reports(visit_id) WHERE status='pending';

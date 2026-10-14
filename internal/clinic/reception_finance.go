@@ -421,9 +421,20 @@ func (s *Service) PendingAppointmentTransferTx(ctx context.Context, tx *sql.Tx, 
 	err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM appointment_transfer_reports l JOIN payment_reports r ON r.id=l.report_id WHERE l.appointment_id=? AND l.state='linked' AND r.status='pending')`, appointment).Scan(&pending)
 	return pending, err
 }
+
+// Kept once so query-plan tests exercise the exact production statement.
+const pendingVisitTransferQuery = `SELECT EXISTS(
+ SELECT 1 FROM payment_reports r WHERE r.visit_id=? AND r.status='pending'
+) OR EXISTS(
+ SELECT 1 FROM visits v
+ JOIN appointment_transfer_reports l ON l.appointment_id=v.appointment_id
+ JOIN payment_reports r ON r.id=l.report_id
+ WHERE v.id=? AND l.state='linked' AND r.status='pending'
+)`
+
 func (s *Service) PendingVisitTransferTx(ctx context.Context, tx *sql.Tx, visit string) (bool, error) {
 	var pending bool
-	err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM payment_reports r WHERE r.status='pending' AND (r.visit_id=? OR EXISTS(SELECT 1 FROM appointment_transfer_reports l JOIN visits v ON v.appointment_id=l.appointment_id WHERE l.report_id=r.id AND l.state='linked' AND v.id=?)))`, visit, visit).Scan(&pending)
+	err := tx.QueryRowContext(ctx, pendingVisitTransferQuery, visit, visit).Scan(&pending)
 	return pending, err
 }
 

@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"github.com/misktech/praxisrx/internal/core"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -202,5 +203,37 @@ func TestVisitReadinessMissingOriginalAndAdjustmentAreTransactional(t *testing.T
 	var count int
 	if err = h.db.QueryRow(`SELECT COUNT(*) FROM charges`).Scan(&count); err != nil || count != 1 {
 		t.Fatal(count, err)
+	}
+}
+
+// Regression: a no-match visit must not walk unrelated transfer-report history.
+// EXPLAIN uses the exact statement executed by PendingVisitTransferTx.
+func TestReadinessPendingVisitQueryUsesExactIndexedProbes(t *testing.T) {
+	h := setup(t)
+	rs, err := h.db.Query("EXPLAIN QUERY PLAN "+pendingVisitTransferQuery, "v", "v")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rs.Close()
+	var direct, links, visit bool
+	for rs.Next() {
+		var id, parent, unused int
+		var detail string
+		if err = rs.Scan(&id, &parent, &unused, &detail); err != nil {
+			t.Fatal(err)
+		}
+		t.Log(detail)
+		if strings.Contains(detail, "SCAN r") || strings.Contains(detail, "SCAN l") {
+			t.Error("pending lookup scans global report/link history:", detail)
+		}
+		direct = direct || (strings.Contains(detail, "SEARCH r") && strings.Contains(detail, "visit_id=?"))
+		links = links || (strings.Contains(detail, "SEARCH l") && strings.Contains(detail, "appointment_id=?"))
+		visit = visit || (strings.Contains(detail, "SEARCH v") && strings.Contains(detail, "id=?"))
+	}
+	if err = rs.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if !direct || !links || !visit {
+		t.Errorf("exact indexed probes missing: direct=%v links=%v visit=%v", direct, links, visit)
 	}
 }
