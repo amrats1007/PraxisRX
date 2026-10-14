@@ -15,6 +15,12 @@ func (s *Service) GuardianPoliciesAcknowledged(ctx context.Context, id string) (
 	return guardianPoliciesAcknowledged(ctx, s.e.DB, id)
 }
 
+// GuardianPoliciesAcknowledgedTx uses exactly the current published-policy
+// rules inside the caller's transaction, including staff-origin approvals.
+func (s *Service) GuardianPoliciesAcknowledgedTx(ctx context.Context, tx *sql.Tx, id string) (bool, error) {
+	return guardianPoliciesAcknowledged(ctx, tx, id)
+}
+
 type policyQueryer interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }

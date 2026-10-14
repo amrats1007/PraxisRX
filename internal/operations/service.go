@@ -12,12 +12,22 @@ import (
 	_ "time/tzdata"
 )
 
-type Service struct{ e *core.Engine }
+type Service struct {
+	e                   *core.Engine
+	guardianPolicyCheck func(context.Context, *sql.Tx, string) (bool, error)
+}
 
 const staffPatientFamily = "(WITH RECURSIVE family(id) AS (SELECT id FROM patients WHERE id=? UNION SELECT p.id FROM patients p JOIN family f ON p.canonical_id=f.id) SELECT id FROM family)"
 
-func New(e *core.Engine) *Service { return &Service{e} }
-func (s *Service) now() string    { return core.Time(s.e.Now()) }
+func New(e *core.Engine) *Service { return &Service{e: e} }
+
+// SetGuardianPolicyCheck installs the existing auth policy reader. The reader
+// receives the command transaction; no DB write or nested command is allowed.
+func (s *Service) SetGuardianPolicyCheck(check func(context.Context, *sql.Tx, string) (bool, error)) {
+	s.guardianPolicyCheck = check
+}
+
+func (s *Service) now() string { return core.Time(s.e.Now()) }
 
 type queryer interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
@@ -152,6 +162,7 @@ func (s *Service) Register(m *http.ServeMux, mw core.Middleware) {
 	s.registry(m, mw)
 	s.receptionRoutes(m, mw)
 	s.scheduling(m, mw)
+	s.bookingRequestRoutes(m, mw)
 	s.visits(m, mw)
 }
 

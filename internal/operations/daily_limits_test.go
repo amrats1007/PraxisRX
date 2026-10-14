@@ -199,9 +199,9 @@ func TestDailyLimitsGuardianCannotOverride(t *testing.T) {
 	for _, limits := range []string{"", `[{"day":2,"normal":0}]`} {
 		h := setup(t)
 		setDailyLimits(t, h, limits)
-		expectCapacityResponse(t, h, "guardian", "appointments", capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", "normal", true), "override", 403, "forbidden")
+		expectPortalApprovalResponse(t, h, capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", "normal", true), "override", 400, "invalid_input")
 		if limits != "" {
-			expectCapacityResponse(t, h, "guardian", "appointments", capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", "normal", false), "standard", 409, "daily_visit_limit")
+			expectPortalApprovalResponse(t, h, capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", "normal", false), "standard", 409, "daily_visit_limit")
 		}
 	}
 }

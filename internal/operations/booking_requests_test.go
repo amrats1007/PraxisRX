@@ -1,0 +1,435 @@
+package operations
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"github.com/misktech/praxisrx/internal/core"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+// These fixtures exercise actual operations HTTP/transactions, with synthetic
+// actors. Actual session/policy authorization is covered separately in app.
+func bookingRequestHarness(t *testing.T) *harness {
+	return bookingRequestHarnessWithPolicy(t, func(context.Context, *sql.Tx, string) (bool, error) { return true, nil })
+}
+func registerBookingRequestService(h *harness, check func(context.Context, *sql.Tx, string) (bool, error)) {
+	service := New(h.e)
+	service.SetGuardianPolicyCheck(check)
+	h.mux = http.NewServeMux()
+	service.Register(h.mux, func(_ string, handler http.HandlerFunc) http.Handler { return handler })
+}
+func bookingRequestHarnessWithPolicy(t *testing.T, check func(context.Context, *sql.Tx, string) (bool, error)) *harness {
+	h := setup(t)
+	registerBookingRequestService(h, check)
+	return h
+}
+func bookingCallAs(h *harness, actor core.Actor, method, path, body, key string) (int, map[string]any) {
+	h.t.Helper()
+	request := httptest.NewRequest(method, "/api/v1/staff/"+path, strings.NewReader(body))
+	request = request.WithContext(core.WithActor(request.Context(), actor))
+	request.Header.Set("Idempotency-Key", key)
+	response := httptest.NewRecorder()
+	h.mux.ServeHTTP(response, request)
+	var result map[string]any
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		h.t.Fatal(err)
+	}
+	return response.Code, result
+}
+
+func createBookingRequest(t *testing.T, h *harness, patient, start, key string) map[string]any {
+	t.Helper()
+	status, out := h.call("guardian", "POST", "booking-requests", `{"patientId":"`+patient+`","startAt":"`+start+`","visitType":"consult","priority":"normal","chiefComplaint":"Cough for two days","notes":"Parent supplied"}`, key)
+	if status != 200 {
+		t.Fatalf("create request: %d %v", status, out)
+	}
+	request := out["data"].(map[string]any)
+	if request["status"] != "pending" {
+		t.Fatalf("request confirmed prematurely: %v", request)
+	}
+	return request
+}
+
+func TestBookingRequestPendingDoesNotReserveSlotOrCapacity(t *testing.T) {
+	h := bookingRequestHarness(t)
+	setPortalLimits(t, h, `{"daily":1,"total":1}`)
+	code, before := h.call("guardian", "GET", "appointments/slots?day=2026-10-06&visitType=consult&priority=normal", "", "")
+	if code != 200 || len(before["data"].([]any)) == 0 {
+		t.Fatalf("initial slots: %d %v", code, before)
+	}
+	first := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "request-one")
+	second := createBookingRequest(t, h, "q", "2026-10-06T13:00:00+03:00", "request-two")
+	if first["id"] == second["id"] {
+		t.Fatal("two deliberate requests reused an identity")
+	}
+	var appointments, requests int
+	if err := h.db.QueryRow("SELECT COUNT(*) FROM appointments").Scan(&appointments); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.db.QueryRow("SELECT COUNT(*) FROM booking_requests").Scan(&requests); err != nil {
+		t.Fatal(err)
+	}
+	if appointments != 0 || requests != 2 {
+		t.Fatalf("pending requests reserved: appointments=%d requests=%d", appointments, requests)
+	}
+	code, after := h.call("guardian", "GET", "appointments/slots?day=2026-10-06&visitType=consult&priority=normal", "", "")
+	if code != 200 || len(after["data"].([]any)) != len(before["data"].([]any)) {
+		t.Fatalf("pending requests changed slot capacity: %d %v", code, after)
+	}
+}
+
+func TestBookingRequestApprovalKeepsGuardianQuotaOrigin(t *testing.T) {
+	h := bookingRequestHarness(t)
+	setPortalLimits(t, h, `{"daily":1,"total":1}`)
+	first := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "request-one")
+	second := createBookingRequest(t, h, "q", "2026-10-07T14:00:00+03:00", "request-two")
+	id := first["id"].(string)
+	approved := h.post("booking-requests/"+id+"/approve", `{"version":1}`, "approve", 200)["data"].(map[string]any)
+	ap := approved["appointment"].(map[string]any)
+	if approved["outcome"] != "approved" || ap["patientId"] != "p" || ap["source"] != "guardian" || ap["actorId"] != "g" {
+		t.Fatalf("lost original guardian: %v", approved)
+	}
+	var audited, visits int
+	if err := h.db.QueryRow("SELECT COUNT(*) FROM audit WHERE actor_id='s' AND action='booking_request.approve' AND resource=?", id).Scan(&audited); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.db.QueryRow("SELECT COUNT(*) FROM visits").Scan(&visits); err != nil {
+		t.Fatal(err)
+	}
+	if audited != 1 || visits != 0 {
+		t.Fatalf("approval audit/arrival: audit=%d visits=%d", audited, visits)
+	}
+	code, out := h.call("staff", "POST", "booking-requests/"+second["id"].(string)+"/approve", `{"version":1}`, "over-quota")
+	if code != 409 || out["error"].(map[string]any)["code"] != "portal_booking_limit" {
+		t.Fatalf("staff approval bypassed guardian quota: %d %v", code, out)
+	}
+	var state string
+	if err := h.db.QueryRow("SELECT status FROM booking_requests WHERE id=?", second["id"]).Scan(&state); err != nil {
+		t.Fatal(err)
+	}
+	if state != "pending" {
+		t.Fatalf("failed approval changed request: %s", state)
+	}
+}
+
+func TestBookingRequestConcurrentApprovalOneReservation(t *testing.T) {
+	h := bookingRequestHarness(t)
+	request := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "request")
+	id := request["id"].(string)
+	results := make(chan int, 2)
+	var wg sync.WaitGroup
+	for _, key := range []string{"approve-one", "approve-two"} {
+		wg.Add(1)
+		go func(key string) {
+			defer wg.Done()
+			code, _ := h.call("staff", "POST", "booking-requests/"+id+"/approve", `{"version":1}`, key)
+			results <- code
+		}(key)
+	}
+	wg.Wait()
+	close(results)
+	wins, conflicts := 0, 0
+	for code := range results {
+		if code == 200 {
+			wins++
+		}
+		if code == 409 {
+			conflicts++
+		}
+	}
+	var appointments int
+	if err := h.db.QueryRow("SELECT COUNT(*) FROM appointments").Scan(&appointments); err != nil {
+		t.Fatal(err)
+	}
+	if wins != 1 || conflicts != 1 || appointments != 1 {
+		t.Fatalf("approval race: wins=%d conflicts=%d appointments=%d", wins, conflicts, appointments)
+	}
+}
+
+func TestLegacyGuardianBookingCannotBypassReview(t *testing.T) {
+	h := setup(t)
+	code, out := h.call("guardian", "POST", "appointments", `{"patientId":"p","startAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal"}`, "legacy-create")
+	if code != 409 {
+		t.Fatalf("legacy direct booking created a reservation: %d %v", code, out)
+	}
+	if out["error"].(map[string]any)["code"] != "booking_review_required" {
+		t.Fatalf("wrong legacy closure: %v", out)
+	}
+	var count int
+	if err := h.db.QueryRow("SELECT COUNT(*) FROM appointments").Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("legacy closure wrote %d appointments", count)
+	}
+}
+
+func TestBookingRequestRechecksBindingPolicyBeforeReplay(t *testing.T) {
+	for _, change := range []string{"binding revoked", "binding unverified", "guardian disabled", "guardian portal changed", "policy changed", "target binding cannot replace source"} {
+		t.Run(change, func(t *testing.T) {
+			policy := true
+			h := bookingRequestHarnessWithPolicy(t, func(context.Context, *sql.Tx, string) (bool, error) { return policy, nil })
+			request := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "request")
+			id := request["id"].(string)
+			path := "booking-requests/" + id + "/approve"
+			h.post(path, `{"version":1}`, "approve", 200)
+			h.post(path, `{"version":1}`, "approve", 200) // own version increment must permit replay
+			query := ""
+			switch change {
+			case "binding revoked":
+				query = "UPDATE bindings SET revoked_at='2026-10-06T09:05:00Z' WHERE id='b'"
+			case "binding unverified":
+				query = "UPDATE bindings SET verified_at='' WHERE id='b'"
+			case "guardian disabled":
+				query = "UPDATE users SET active=0 WHERE id='g'"
+			case "guardian portal changed":
+				query = "UPDATE users SET portal='staff' WHERE id='g'"
+			case "policy changed":
+				policy = false
+			case "target binding cannot replace source":
+				for _, statement := range []string{"UPDATE patients SET canonical_id='q' WHERE id='p'", "UPDATE bindings SET revoked_at='2026-10-06T09:05:00Z' WHERE id='b'", "INSERT INTO bindings(id,guardian_id,patient_id,relationship,verified_by,verified_at,evidence_note) VALUES('target','g','q','parent','s','2026-10-06T09:00:00Z','target verified')"} {
+					if _, err := h.db.Exec(statement); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			if query != "" {
+				if _, err := h.db.Exec(query); err != nil {
+					t.Fatal(err)
+				}
+			}
+			code, out := h.call("staff", "POST", path, `{"version":1}`, "approve")
+			if code != 403 && code != 404 {
+				t.Fatalf("lost original authority returned receipt: %d %v", code, out)
+			}
+			var count int
+			if err := h.db.QueryRow("SELECT COUNT(*) FROM appointments").Scan(&count); err != nil {
+				t.Fatal(err)
+			}
+			if count != 1 {
+				t.Fatalf("replay changed booking count: %d", count)
+			}
+		})
+	}
+}
+
+func TestBookingRequestApprovalNeedsClaimedAndStoredAND(t *testing.T) {
+	for _, replay := range []bool{false, true} {
+		for _, side := range []string{"claimed", "stored"} {
+			for _, grant := range []string{"appointments.review", "appointments.manage"} {
+				t.Run(fmt.Sprintf("replay=%t/%s/%s", replay, side, grant), func(t *testing.T) {
+					h := bookingRequestHarness(t)
+					request := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "request")
+					path := "booking-requests/" + request["id"].(string) + "/approve"
+					if replay {
+						h.post(path, `{"version":1}`, "approve", 200)
+					}
+					actor := core.Actor{ID: "s", Portal: "staff", Permissions: []string{"*"}}
+					if side == "claimed" {
+						actor.Permissions = []string{grant}
+					} else {
+						if _, err := h.db.Exec("UPDATE users SET permissions=? WHERE id='s'", core.JSON([]string{grant})); err != nil {
+							t.Fatal(err)
+						}
+					}
+					code, out := bookingCallAs(h, actor, "POST", path, `{"version":1}`, "approve")
+					if code != 403 {
+						t.Fatalf("missing AND operand succeeded: %d %v", code, out)
+					}
+					var count int
+					h.db.QueryRow("SELECT COUNT(*) FROM appointments").Scan(&count)
+					want := 0
+					if replay {
+						want = 1
+					}
+					if count != want {
+						t.Fatalf("unauthorized count=%d want=%d", count, want)
+					}
+				})
+			}
+		}
+	}
+}
+
+func TestBookingRequestApprovalPolicyCheckerFailsClosed(t *testing.T) {
+	for _, kind := range []string{"nil", "false", "error"} {
+		t.Run(kind, func(t *testing.T) {
+			h := bookingRequestHarness(t)
+			request := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "request")
+			var check func(context.Context, *sql.Tx, string) (bool, error)
+			if kind == "false" {
+				check = func(context.Context, *sql.Tx, string) (bool, error) { return false, nil }
+			}
+			if kind == "error" {
+				check = func(context.Context, *sql.Tx, string) (bool, error) { return false, fmt.Errorf("checker unavailable") }
+			}
+			registerBookingRequestService(h, check)
+			code, out := h.call("staff", "POST", "booking-requests/"+request["id"].(string)+"/approve", `{"version":1}`, "approve")
+			want := 403
+			if kind == "error" {
+				want = 500
+			}
+			if code != want {
+				t.Fatalf("checker %s: %d %v", kind, code, out)
+			}
+			var count int
+			h.db.QueryRow("SELECT COUNT(*) FROM appointments").Scan(&count)
+			if count != 0 {
+				t.Fatalf("failed checker reserved %d", count)
+			}
+		})
+	}
+}
+
+func TestExpiredBookingRequestCannotCreateAppointment(t *testing.T) {
+	h := bookingRequestHarness(t)
+	request := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "request")
+	id := request["id"].(string)
+	start := time.Date(2026, 10, 6, 10, 0, 0, 0, time.UTC)
+	h.e.Now = func() time.Time { return start }
+	code, out := h.call("staff", "GET", "booking-requests/"+id, "", "")
+	if code != 200 || out["data"].(map[string]any)["effectiveStatus"] != "pending" {
+		t.Fatalf("exact start expired too soon: %d %v", code, out)
+	}
+	h.e.Now = func() time.Time { return start.Add(time.Nanosecond) }
+	var commands, audit, events int
+	if err := h.db.QueryRow("SELECT (SELECT COUNT(*) FROM commands),(SELECT COUNT(*) FROM audit),(SELECT COUNT(*) FROM outbox)").Scan(&commands, &audit, &events); err != nil {
+		t.Fatal(err)
+	}
+	code, out = h.call("staff", "GET", "booking-requests?status=expired&limit=1", "", "")
+	if code != 200 {
+		t.Fatal(code, out)
+	}
+	list := out["data"].([]any)
+	if len(list) != 1 || list[0].(map[string]any)["effectiveStatus"] != "expired" {
+		t.Fatalf("expired filter lost pending row: %v", list)
+	}
+	var c, a, e int
+	h.db.QueryRow("SELECT (SELECT COUNT(*) FROM commands),(SELECT COUNT(*) FROM audit),(SELECT COUNT(*) FROM outbox)").Scan(&c, &a, &e)
+	if c != commands || a != audit || e != events {
+		t.Fatal("GET wrote expiry/audit/outbox")
+	}
+	var status string
+	var version int
+	h.db.QueryRow("SELECT status,version FROM booking_requests WHERE id=?", id).Scan(&status, &version)
+	if status != "pending" || version != 1 {
+		t.Fatalf("GET persisted expiry: %s %d", status, version)
+	}
+	body := `{"version":1,"startAt":"2026-10-07T13:00:00+03:00","reason":"Agreed alternative"}`
+	result := h.post("booking-requests/"+id+"/approve", body, "expire", 200)["data"].(map[string]any)
+	if result["outcome"] != "expired" || result["appointment"] != nil || result["request"].(map[string]any)["status"] != "expired" {
+		t.Fatalf("expired request revived: %v", result)
+	}
+	h.post("booking-requests/"+id+"/approve", body, "expire", 200)
+	var count int
+	h.db.QueryRow("SELECT COUNT(*) FROM appointments").Scan(&count)
+	if count != 0 {
+		t.Fatalf("expiry created %d appointments", count)
+	}
+}
+
+func TestApprovedRequestCancellationReleasesAppointment(t *testing.T) {
+	h := bookingRequestHarness(t)
+	request := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "request")
+	path := "booking-requests/" + request["id"].(string)
+	receipt := h.post(path+"/approve", `{"version":1}`, "approve", 200)["data"].(map[string]any)
+	ap := receipt["appointment"].(map[string]any)
+	code, out := h.call("guardian", "POST", "appointments/"+ap["id"].(string)+"/cancel", `{"version":1,"reason":"Parent cancelled"}`, "cancel")
+	if code != 200 {
+		t.Fatal(code, out)
+	}
+	code, out = h.call("guardian", "GET", path, "", "")
+	if code != 200 {
+		t.Fatal(code, out)
+	}
+	current := out["data"].(map[string]any)
+	if current["status"] != "approved" || current["appointmentStatus"] != "cancelled" {
+		t.Fatalf("historical approval hid current cancellation: %v", current)
+	}
+	h.post(path+"/approve", `{"version":1}`, "approve", 200)
+	var count int
+	h.db.QueryRow("SELECT COUNT(*) FROM appointments").Scan(&count)
+	if count != 1 {
+		t.Fatalf("approval replay rebooked: %d", count)
+	}
+}
+
+func TestBookingRequestConflictKeepsPending(t *testing.T) {
+	h := bookingRequestHarness(t)
+	request := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "request")
+	h.post("appointments", `{"patientId":"q","startAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "other-booking", 200)
+	code, out := h.call("staff", "POST", "booking-requests/"+request["id"].(string)+"/approve", `{"version":1}`, "approve")
+	if code != 409 || out["error"].(map[string]any)["code"] != "slot_unavailable" {
+		t.Fatal(code, out)
+	}
+	var state string
+	var version int
+	h.db.QueryRow("SELECT status,version FROM booking_requests WHERE id=?", request["id"]).Scan(&state, &version)
+	if state != "pending" || version != 1 {
+		t.Fatalf("conflict changed request: %s %d", state, version)
+	}
+}
+
+func TestBookingRequestAlternativeTimeNeedsAgreementReason(t *testing.T) {
+	h := bookingRequestHarness(t)
+	request := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "request")
+	path := "booking-requests/" + request["id"].(string) + "/approve"
+	code, out := h.call("staff", "POST", path, `{"version":1,"startAt":"2026-10-06T14:00:00+03:00"}`, "silent-move")
+	if code != 400 || out["error"].(map[string]any)["code"] != "reason_required" {
+		t.Fatalf("silent alternative accepted: %d %v", code, out)
+	}
+	result := h.post(path, `{"version":1,"startAt":"2026-10-06T14:00:00+03:00","reason":"Agreed with parent"}`, "agreed", 200)["data"].(map[string]any)
+	if result["appointment"].(map[string]any)["startAt"] != "2026-10-06T11:00:00Z" || result["request"].(map[string]any)["startAt"] != "2026-10-06T10:00:00Z" {
+		t.Fatalf("lost requested/confirmed distinction: %v", result)
+	}
+}
+
+func TestGuardianSourceComplaintSurvivesIntakeEdit(t *testing.T) {
+	for _, override := range []bool{false, true} {
+		t.Run(fmt.Sprintf("staffOverride=%t", override), func(t *testing.T) {
+			h := bookingRequestHarness(t)
+			request := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "request")
+			result := h.post("booking-requests/"+request["id"].(string)+"/approve", `{"version":1}`, "approve", 200)["data"].(map[string]any)
+			ap := result["appointment"].(map[string]any)
+			body := map[string]any{"patientId": "p", "appointmentId": ap["id"]}
+			want := "Cough for two days"
+			if override {
+				body["chiefComplaint"] = "Staff reviewed complaint"
+				want = "Staff reviewed complaint"
+			}
+			visit := h.post("visits", core.JSON(body), "arrive", 200)["data"].(map[string]any)
+			id := visit["id"].(string)
+			if visit["chiefComplaint"] != want {
+				t.Fatalf("guardian/newer complaint not loaded: %v", visit)
+			}
+			var original, guardian, source string
+			if err := h.db.QueryRow("SELECT original_complaint,guardian_id,request_id FROM visit_intake_sources WHERE visit_id=?", id).Scan(&original, &guardian, &source); err != nil {
+				t.Fatal(err)
+			}
+			if original != "Cough for two days" || guardian != "g" || source != request["id"] {
+				t.Fatalf("wrong original source: %s %s %s", original, guardian, source)
+			}
+			h.post("visits/"+id+"/observations", `{"version":1,"chiefComplaint":"Reviewed new complaint","observations":{},"reason":"Reviewed with parent"}`, "intake", 200)
+			var history string
+			h.db.QueryRow("SELECT observation_history FROM visits WHERE id=?", id).Scan(&history)
+			var snapshots []map[string]any
+			if err := json.Unmarshal([]byte(history), &snapshots); err != nil {
+				t.Fatal(err)
+			}
+			if len(snapshots) != 1 || snapshots[0]["chiefComplaint"] != want {
+				t.Fatalf("complaint edit lost history: %s", history)
+			}
+			h.db.QueryRow("SELECT original_complaint FROM visit_intake_sources WHERE visit_id=?", id).Scan(&original)
+			if original != "Cough for two days" {
+				t.Fatalf("staff edit rewrote submitted original: %s", original)
+			}
+		})
+	}
+}

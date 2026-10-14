@@ -40,12 +40,12 @@ func TestPortalLimitsCombineDailyTypeAndFutureAcrossPriorities(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h := setup(t)
 			setPortalLimits(t, h, tc.limits)
-			expectCapacityResponse(t, h, "guardian", "appointments", capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", "normal", false), "first", 200, "")
+			expectPortalApprovalResponse(t, h, capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", "normal", false), "first", 200, "")
 			code := ""
 			if tc.want == 409 {
 				code = "portal_booking_limit"
 			}
-			expectCapacityResponse(t, h, "guardian", "appointments", capacityBooking("q", tc.start, tc.kind, tc.priority, false), "second", tc.want, code)
+			expectPortalApprovalResponse(t, h, capacityBooking("q", tc.start, tc.kind, tc.priority, false), "second", tc.want, code)
 		})
 	}
 }
@@ -54,8 +54,8 @@ func TestPortalLimitsZeroBlocksOnlyGuardianAndCannotBeOverridden(t *testing.T) {
 	for _, limits := range []string{`{"daily":0}`, `{"total":0}`, `{"visitTypes":[{"visitType":"consult","daily":0}]}`} {
 		h := setup(t)
 		setPortalLimits(t, h, limits)
-		expectCapacityResponse(t, h, "guardian", "appointments", capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", "normal", false), "blocked", 409, "portal_booking_limit")
-		expectCapacityResponse(t, h, "guardian", "appointments", capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", "normal", true), "override", 403, "forbidden")
+		expectPortalApprovalResponse(t, h, capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", "normal", false), "blocked", 409, "portal_booking_limit")
+		expectPortalApprovalResponse(t, h, capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", "normal", true), "override", 400, "invalid_input")
 		expectCapacityResponse(t, h, "staff", "appointments", capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", "normal", false), "staff", 200, "")
 	}
 }
@@ -64,7 +64,7 @@ func TestPortalLimitsStaffSourceTextDoesNotConsumePortalQuota(t *testing.T) {
 	h := setup(t)
 	setPortalLimits(t, h, `{"daily":1,"total":1,"visitTypes":[{"visitType":"consult","daily":1}]}`)
 	seedPortalAppointment(t, h, "staff-booking", "2026-10-06T10:00:00Z", "2026-10-06T10:20:00Z", "scheduled", "consult", "normal", "guardian", "s")
-	expectCapacityResponse(t, h, "guardian", "appointments", capacityBooking("q", "2026-10-06T14:00:00+03:00", "consult", "normal", false), "portal", 200, "")
+	expectPortalApprovalResponse(t, h, capacityBooking("q", "2026-10-06T14:00:00+03:00", "consult", "normal", false), "portal", 200, "")
 }
 
 func TestPortalLimitsAggregateAcrossGuardianAccountsAndHideFullSlots(t *testing.T) {
@@ -74,7 +74,7 @@ func TestPortalLimitsAggregateAcrossGuardianAccountsAndHideFullSlots(t *testing.
 		t.Fatal(err)
 	}
 	seedPortalAppointment(t, h, "other-guardian-booking", "2026-10-06T10:00:00Z", "2026-10-06T10:20:00Z", "scheduled", "consult", "normal", "guardian", "g2")
-	expectCapacityResponse(t, h, "guardian", "appointments", capacityBooking("q", "2026-10-06T14:00:00+03:00", "consult", "urgent", false), "portal", 409, "portal_booking_limit")
+	expectPortalApprovalResponse(t, h, capacityBooking("q", "2026-10-06T14:00:00+03:00", "consult", "urgent", false), "portal", 409, "portal_booking_limit")
 	status, out := h.call("guardian", "GET", "appointments/slots?day=2026-10-06&visitType=consult&priority=urgent", "", "")
 	if status != 200 || len(out["data"].([]any)) != 0 {
 		t.Fatalf("full clinic portal quota offered slots: %d %v", status, out)
@@ -85,16 +85,16 @@ func TestPortalLimitsCancellationReleasesQuotaAndReplayDoesNotRecount(t *testing
 	h := setup(t)
 	setPortalLimits(t, h, `{"daily":1,"total":1,"visitTypes":[{"visitType":"consult","daily":1}]}`)
 	body := capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", "urgent", false)
-	out := expectCapacityResponse(t, h, "guardian", "appointments", body, "first", 200, "")
+	out := expectPortalApprovalResponse(t, h, body, "first", 200, "")
 	id := out["data"].(map[string]any)["id"].(string)
-	replay := expectCapacityResponse(t, h, "guardian", "appointments", body, "first", 200, "")
+	replay := expectPortalApprovalResponse(t, h, body, "first", 200, "")
 	if replay["data"].(map[string]any)["id"] != id {
 		t.Fatal(replay)
 	}
 	body = capacityBooking("q", "2026-10-06T14:00:00+03:00", "consult", "normal", false)
-	expectCapacityResponse(t, h, "guardian", "appointments", body, "second", 409, "portal_booking_limit")
+	expectPortalApprovalResponse(t, h, body, "second", 409, "portal_booking_limit")
 	expectCapacityResponse(t, h, "guardian", "appointments/"+id+"/cancel", `{"version":1,"reason":"Changed plans"}`, "cancel", 200, "")
-	expectCapacityResponse(t, h, "guardian", "appointments", body, "second", 200, "")
+	expectPortalApprovalResponse(t, h, body, "second", 200, "")
 	var n int
 	if err := h.db.QueryRow("SELECT COUNT(*) FROM appointments").Scan(&n); err != nil || n != 2 {
 		t.Fatalf("appointments=%d err=%v", n, err)
@@ -111,7 +111,7 @@ func TestPortalDailyLimitsCountElapsedArrivedAndNoShow(t *testing.T) {
 			if status == "cancelled" {
 				want, code = 200, ""
 			}
-			expectCapacityResponse(t, h, "guardian", "appointments", capacityBooking("q", "2026-10-06T14:00:00+03:00", "consult", "urgent", false), "new", want, code)
+			expectPortalApprovalResponse(t, h, capacityBooking("q", "2026-10-06T14:00:00+03:00", "consult", "urgent", false), "new", want, code)
 		})
 	}
 }
@@ -135,7 +135,7 @@ func TestPortalTotalLimitReleasesAtScheduledEnd(t *testing.T) {
 			if tc.want == 409 {
 				code = "portal_booking_limit"
 			}
-			expectCapacityResponse(t, h, "guardian", "appointments", capacityBooking("q", "2026-10-07T14:00:00+03:00", "consult", "normal", false), "new", tc.want, code)
+			expectPortalApprovalResponse(t, h, capacityBooking("q", "2026-10-07T14:00:00+03:00", "consult", "normal", false), "new", tc.want, code)
 		})
 	}
 }
@@ -158,7 +158,7 @@ func TestPortalDailyLimitsUseCairoDateBoundaries(t *testing.T) {
 			if tc.want == 409 {
 				code = "portal_booking_limit"
 			}
-			expectCapacityResponse(t, h, "guardian", "appointments", capacityBooking("q", "2026-10-06T14:00:00+03:00", "consult", "urgent", false), "new", tc.want, code)
+			expectPortalApprovalResponse(t, h, capacityBooking("q", "2026-10-06T14:00:00+03:00", "consult", "urgent", false), "new", tc.want, code)
 		})
 	}
 }
@@ -192,7 +192,7 @@ func TestPortalLimitsConcurrentDifferentDaysHaveOneWinner(t *testing.T) {
 		wg.Add(1)
 		go func(i int, patient string) {
 			defer wg.Done()
-			status, _ := h.call("guardian", "POST", "appointments", capacityBooking(patient, fmt.Sprintf("2026-10-%02dT14:00:00+03:00", 6+i), "consult", "normal", false), patient)
+			status, _ := portalRequestReservation(h, capacityBooking(patient, fmt.Sprintf("2026-10-%02dT14:00:00+03:00", 6+i), "consult", "normal", false), patient)
 			statuses <- status
 		}(i, patient)
 	}

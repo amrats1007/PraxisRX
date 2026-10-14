@@ -287,10 +287,28 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 				order = next
 			}
 		}
+		// Carry only the immutable, originally linked guardian submission.
+		// This is trusted historical input, not a new queue-only intake write.
+		var sourceRequest, originalComplaint, sourceGuardian, submittedAt string
+		sourceErr := tx.QueryRowContext(ctx, `SELECT r.id,r.chief_complaint,r.guardian_id,r.created_at
+         FROM booking_requests r JOIN booking_request_history origin ON origin.request_id=r.id AND origin.version=1 AND origin.patient_id=r.patient_id AND origin.guardian_id=r.guardian_id
+         JOIN appointments a ON a.id=r.appointment_id AND a.patient_id=r.patient_id AND a.actor_id=r.guardian_id AND a.source='guardian'
+         WHERE r.appointment_id=? AND r.patient_id=? AND r.status='approved'`, appointment, in.PatientID).Scan(&sourceRequest, &originalComplaint, &sourceGuardian, &submittedAt)
+		if sourceErr != nil && !errors.Is(sourceErr, sql.ErrNoRows) {
+			return nil, sourceErr
+		}
+		if sourceErr == nil && in.ChiefComplaint == "" {
+			in.ChiefComplaint = originalComplaint
+		}
 		id := core.ID()
 		stamp := s.now()
 		if _, err = tx.ExecContext(ctx, "INSERT INTO visits(id,patient_id,appointment_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,observations,chief_complaint,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", id, in.PatientID, appointment, kind, priority, slot, stamp, order, core.JSON(required), core.JSON(in.Observations), in.ChiefComplaint, stamp); err != nil {
 			return nil, err
+		}
+		if sourceRequest != "" {
+			if _, err = tx.ExecContext(ctx, "INSERT INTO visit_intake_sources(visit_id,request_id,original_complaint,guardian_id,submitted_at) VALUES(?,?,?,?,?)", id, sourceRequest, originalComplaint, sourceGuardian, submittedAt); err != nil {
+				return nil, err
+			}
 		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO visit_registration(visit_id,operating_day,source,notes) SELECT ?,?,source,notes FROM appointments WHERE id=?`, id, s.e.Now().In(loc).Format("2006-01-02"), appointment); err != nil {
 			return nil, err

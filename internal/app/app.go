@@ -135,7 +135,9 @@ func NewWithConfigDir(ctx context.Context, c platform.Runtime, assets fs.FS, con
 	}
 	a.Auth = auth.New(e, auth.Options{Development: c.Development, BootstrapToken: token, Origins: []string{c.LANOrigin, c.StaffOrigin, c.GuardianOrigin}, BackupDirectory: c.BackupDir, SecretFingerprint: v.Fingerprint})
 	a.Auth.Register(a.mux)
-	operations.New(e).Register(a.mux, a.Auth.Middleware)
+	operationsService := operations.New(e)
+	operationsService.SetGuardianPolicyCheck(a.Auth.GuardianPoliciesAcknowledgedTx)
+	operationsService.Register(a.mux, a.Auth.Middleware)
 	clinic.New(e).Register(a.mux, a.Auth.Middleware)
 	documents.New(e, v).Register(a.mux, a.Auth.Middleware)
 	a.registerFiles()

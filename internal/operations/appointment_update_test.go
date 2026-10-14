@@ -13,7 +13,7 @@ func updateBody(version int, start string) string {
 func TestAppointmentUpdateRechecksCapacityAndKeepsOrigin(t *testing.T) {
 	h := setup(t)
 	setDailyLimits(t, h, `[{"day":2,"normal":1}]`)
-	code, out := h.call("guardian", "POST", "appointments", `{"patientId":"p","startAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "guardian-book")
+	code, out := portalRequestReservation(h, `{"patientId":"p","startAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "guardian-book")
 	if code != 200 {
 		t.Fatal(code, out)
 	}
@@ -49,7 +49,7 @@ func TestAppointmentUpdateMergedSourceAndPortalQuota(t *testing.T) {
 	if _, err := h.db.Exec(`UPDATE settings SET value=json_set(value,'$.portalLimits',json('{"daily":1,"total":1}')) WHERE key='schedule'`); err != nil {
 		t.Fatal(err)
 	}
-	code, out := h.call("guardian", "POST", "appointments", `{"patientId":"p","startAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "guardian")
+	code, out := portalRequestReservation(h, `{"patientId":"p","startAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "guardian")
 	if code != 200 {
 		t.Fatal(code, out)
 	}
@@ -70,7 +70,7 @@ func TestAppointmentUpdateMergedSourceAndPortalQuota(t *testing.T) {
 	if code != 200 || out["data"].(map[string]any)["version"] != float64(2) {
 		t.Fatal("replay", code, out)
 	}
-	code, out = h.call("guardian", "POST", "appointments", `{"patientId":"p","startAt":"2026-10-07T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "full")
+	code, out = portalRequestReservation(h, `{"patientId":"p","startAt":"2026-10-07T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "full")
 	if code != 409 || out["error"].(map[string]any)["code"] != "portal_booking_limit" {
 		t.Fatal(code, out)
 	}
@@ -96,11 +96,11 @@ func TestMultipleFutureMergedStaffAndGuardianKeepIdentityScopes(t *testing.T) {
 	if patient != "q" {
 		t.Fatal(patient)
 	}
-	code, out := h.call("guardian", "POST", "appointments", `{"patientId":"p","startAt":"2026-10-07T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "bound-source")
+	code, out := portalRequestReservation(h, `{"patientId":"p","startAt":"2026-10-07T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "bound-source")
 	if code != 200 || out["data"].(map[string]any)["patientId"] != "p" {
 		t.Fatal(code, out)
 	}
-	code, _ = h.call("guardian", "POST", "appointments", `{"patientId":"q","startAt":"2026-10-08T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "unbound-root")
+	code, _ = portalRequestReservation(h, `{"patientId":"q","startAt":"2026-10-08T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "unbound-root")
 	if code != 404 {
 		t.Fatal("guardian root scope expanded", code)
 	}
@@ -124,7 +124,7 @@ func TestAppointmentUpdateStaffOverrideRetainsGuardianPortalQuota(t *testing.T) 
 	if _, err := h.db.Exec(`UPDATE settings SET value=json_set(value,'$.portalLimits',json('{"daily":1,"total":1}')) WHERE key='schedule'`); err != nil {
 		t.Fatal(err)
 	}
-	code, out := h.call("guardian", "POST", "appointments", `{"patientId":"p","startAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "guardian")
+	code, out := portalRequestReservation(h, `{"patientId":"p","startAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "guardian")
 	if code != 200 {
 		t.Fatal(code, out)
 	}
@@ -148,9 +148,9 @@ func TestAppointmentUpdateStaffOverrideRetainsGuardianPortalQuota(t *testing.T) 
 	if code != 409 || out["error"].(map[string]any)["code"] != "portal_booking_limit" {
 		t.Fatal("general override bypassed portal origin", code, out)
 	}
-	code, out = h.call("guardian", "POST", "appointments", `{"patientId":"p","startAt":"2026-10-07T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone","capacityOverride":true}`, "guardian-override")
-	if code != 403 {
-		t.Fatal("guardian override permitted", code, out)
+	code, out = portalRequestReservation(h, `{"patientId":"p","startAt":"2026-10-07T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone","capacityOverride":true}`, "guardian-override")
+	if code != 400 || out["error"].(map[string]any)["code"] != "invalid_input" {
+		t.Fatal("guardian override accepted by request contract", code, out)
 	}
 }
 func TestAppointmentUpdateConcurrentOneWinner(t *testing.T) {

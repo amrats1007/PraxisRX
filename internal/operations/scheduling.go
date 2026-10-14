@@ -313,6 +313,10 @@ func minTime(a, b time.Time) time.Time {
 	return b
 }
 func (s *Service) book(w http.ResponseWriter, r *http.Request) {
+	if core.ActorFrom(r.Context()).Portal == "guardian" {
+		core.Fail(w, r, core.E("booking_review_required", 409))
+		return
+	}
 	var in appointmentInput
 	if err := core.Decode(r, &in); err != nil {
 		core.Fail(w, r, err)

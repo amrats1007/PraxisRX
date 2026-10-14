@@ -12,7 +12,13 @@ import (
 func authorizeGuardianCommand(ctx context.Context, q queryer, a core.Actor, action, resource string) error {
 	patient := resource
 	switch action {
-	case "appointment.book", "patient.guardian_demographics":
+	case "appointment.book", "patient.guardian_demographics", "booking_request.create":
+	case "booking_request.cancel":
+		if err := q.QueryRowContext(ctx, "SELECT patient_id FROM booking_requests WHERE id=? AND guardian_id=?", resource, a.ID).Scan(&patient); errors.Is(err, sql.ErrNoRows) {
+			return core.E("not_found", 404)
+		} else if err != nil {
+			return err
+		}
 	case "appointment.cancel":
 		if err := q.QueryRowContext(ctx, "SELECT patient_id FROM appointments WHERE id=?", resource).Scan(&patient); errors.Is(err, sql.ErrNoRows) {
 			return core.E("not_found", 404)

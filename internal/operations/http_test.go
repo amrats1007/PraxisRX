@@ -37,7 +37,11 @@ func setup(t *testing.T) *harness {
 	e := core.New(db)
 	e.Now = func() time.Time { return time.Date(2026, 10, 6, 9, 0, 0, 0, time.UTC) }
 	mux := http.NewServeMux()
-	New(e).Register(mux, func(_ string, h http.HandlerFunc) http.Handler { return h })
+	// Operations fixtures deliberately inject policy consent; actual sessions
+	// and published-policy authority are exercised by the app HTTP tests.
+	service := New(e)
+	service.SetGuardianPolicyCheck(func(context.Context, *sql.Tx, string) (bool, error) { return true, nil })
+	service.Register(mux, func(_ string, h http.HandlerFunc) http.Handler { return h })
 	return &harness{t, db, e, mux}
 }
 func (h *harness) call(portal, method, path, body, key string) (int, map[string]any) {
@@ -112,7 +116,7 @@ func TestGuardianChildRequestDoesNotCreateRegistryAndBindingIsolation(t *testing
 	if n != 2 {
 		t.Fatal(n)
 	}
-	code, _ = h.call("guardian", "POST", "appointments", `{"patientId":"q","startAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal"}`, "unauthorized")
+	code, _ = h.call("guardian", "POST", "booking-requests", `{"patientId":"q","startAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal"}`, "unauthorized")
 	if code != 404 {
 		t.Fatal(code)
 	}
@@ -209,12 +213,12 @@ func TestPatientMergeRequiresBindingResolutionAndRetainsOriginalRecords(t *testi
 func TestGuardianIdempotentReplayRechecksBinding(t *testing.T) {
 	h := setup(t)
 	body := `{"patientId":"p","startAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal"}`
-	code, out := h.call("guardian", "POST", "appointments", body, "book")
+	code, out := h.call("guardian", "POST", "booking-requests", body, "book")
 	if code != 200 {
 		t.Fatal(code, out)
 	}
 	h.db.Exec(`UPDATE bindings SET revoked_at='2026-10-06T09:00:00Z' WHERE id='b'`)
-	code, out = h.call("guardian", "POST", "appointments", body, "book")
+	code, out = h.call("guardian", "POST", "booking-requests", body, "book")
 	if code != 404 {
 		t.Fatal("cached command bypassed revoked binding", code, out)
 	}

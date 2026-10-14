@@ -13,6 +13,9 @@ import (
 // patient-scoped refresh signal when clinical content becomes hidden. The event
 // never includes the protected record/order identifier or its contents.
 func (a *App) projectEvent(ctx context.Context, user core.Actor, actor string, event Event) (Event, bool, error) {
+	if strings.HasPrefix(event.Action, "booking_request.") {
+		return a.bookingRequestEvent(ctx, user, actor, event)
+	}
 	if projected, visible, handled, err := a.receptionEvent(ctx, user, actor, event); handled || err != nil {
 		return projected, visible, err
 	}
@@ -209,4 +212,77 @@ func (a *App) receptionFamilyPresent(ctx context.Context, patient string) (bool,
  UNION SELECT p.id,p.canonical_id FROM patients p JOIN affected a ON p.id=a.canonical_id OR p.canonical_id=a.id
  ) SELECT EXISTS(SELECT 1 FROM visits v JOIN affected a ON a.id=v.patient_id WHERE v.status IN ('waiting','in_room','post_consultation'))`, patient).Scan(&present)
 	return present, err
+}
+
+// Creation's immutable Command resource is the originally selected patient,
+// because the request ID is generated only inside the fresh callback. Emit a
+// collection refresh, never interpret that patient ID as a request identity.
+// Decision events use the actual request ID. Approval also refreshes desk
+// subscribers through projections within their existing appointment/queue scope.
+func (a *App) bookingRequestEvent(ctx context.Context, user core.Actor, actor string, event Event) (Event, bool, error) {
+	if user.Portal == "staff" {
+		if user.Can("appointments.review") {
+			if event.Action == "booking_request.create" {
+				event.Action = "booking_request.changed"
+				event.Resource = "requests"
+			}
+			return event, true, nil
+		}
+		if event.Action != "booking_request.approve" {
+			return Event{}, false, nil
+		}
+		var appointment string
+		err := a.Engine.DB.QueryRowContext(ctx, `SELECT r.appointment_id FROM booking_requests r
+         JOIN booking_request_history origin ON origin.request_id=r.id AND origin.version=1 AND origin.patient_id=r.patient_id AND origin.guardian_id=r.guardian_id
+         JOIN appointments ap ON ap.id=r.appointment_id AND ap.patient_id=r.patient_id AND ap.actor_id=r.guardian_id AND ap.source='guardian'
+         WHERE r.id=? AND r.status='approved'`, event.Resource).Scan(&appointment)
+		if errors.Is(err, sql.ErrNoRows) {
+			return Event{}, false, nil
+		}
+		if err != nil {
+			return Event{}, false, err
+		}
+		if user.Can("appointments.manage") || user.Can("patients.read") {
+			event.Action = "appointment.book"
+			event.Resource = appointment
+			return event, true, nil
+		}
+		if user.Can("queue.read") || user.Can("queue.manage") || user.Can("visits.manage") {
+			event.Action = "reception.queue.changed"
+			event.Resource = "queue"
+			return event, true, nil
+		}
+		return Event{}, false, nil
+	}
+	if user.Portal != "guardian" {
+		return Event{}, false, nil
+	}
+	var bound int
+	if event.Action == "booking_request.create" {
+		if actor != user.ID {
+			return Event{}, false, nil
+		}
+		err := a.Engine.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM bindings b JOIN users u ON u.id=b.guardian_id
+         WHERE b.patient_id=? AND b.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1 AND u.portal='guardian'`, event.Resource, user.ID).Scan(&bound)
+		if err != nil {
+			return Event{}, false, err
+		}
+		event.Action = "booking_request.changed"
+	} else {
+		err := a.Engine.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM booking_requests r
+         JOIN booking_request_history origin ON origin.request_id=r.id AND origin.version=1 AND origin.patient_id=r.patient_id AND origin.guardian_id=r.guardian_id
+         JOIN bindings b ON b.patient_id=r.patient_id AND b.guardian_id=r.guardian_id JOIN users u ON u.id=r.guardian_id
+         WHERE r.id=? AND r.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1 AND u.portal='guardian'`, event.Resource, user.ID).Scan(&bound)
+		if err != nil {
+			return Event{}, false, err
+		}
+	}
+	if bound != 1 {
+		return Event{}, false, nil
+	}
+	acknowledged, err := a.Auth.GuardianPoliciesAcknowledged(ctx, user.ID)
+	if err != nil || !acknowledged {
+		return Event{}, false, err
+	}
+	return event, true, nil
 }
