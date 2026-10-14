@@ -39,7 +39,7 @@ func (s *Service) artifacts(w http.ResponseWriter, r *http.Request) {
 		args = append(args, patient)
 	}
 	if guardian {
-		query += " AND " + guardianRecordVisibility + " AND EXISTS(SELECT 1 FROM bindings b WHERE b.guardian_id=? AND b.patient_id=r.patient_id AND b.revoked_at IS NULL)"
+		query += " AND " + guardianRecordVisibility + " AND EXISTS(SELECT 1 FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.guardian_id=? AND b.patient_id=r.patient_id AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1)"
 		args = append(args, actor.ID)
 	}
 	rows, err := s.e.DB.QueryContext(r.Context(), query+" ORDER BY a.created_at,a.id LIMIT 10001", args...)
@@ -95,7 +95,7 @@ func (s *Service) recordsExport(w http.ResponseWriter, r *http.Request) {
 	query := "SELECT name,dob FROM patients WHERE id=?"
 	args := []any{patient}
 	if guardian {
-		query += " AND EXISTS(SELECT 1 FROM bindings b WHERE b.patient_id=patients.id AND b.guardian_id=? AND b.revoked_at IS NULL)"
+		query += " AND EXISTS(SELECT 1 FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.patient_id=patients.id AND b.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1)"
 		args = append(args, actor.ID)
 	}
 	if err = s.e.DB.QueryRowContext(r.Context(), query, args...).Scan(&name, &dob); err != nil {
@@ -105,7 +105,7 @@ func (s *Service) recordsExport(w http.ResponseWriter, r *http.Request) {
 	query = "SELECT r.kind,r.status,r.created_at,r.body FROM records r WHERE r.patient_id=?"
 	args = []any{patient}
 	if guardian {
-		query += " AND " + guardianRecordVisibility + " AND EXISTS(SELECT 1 FROM bindings b WHERE b.patient_id=r.patient_id AND b.guardian_id=? AND b.revoked_at IS NULL)"
+		query += " AND " + guardianRecordVisibility + " AND EXISTS(SELECT 1 FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.patient_id=r.patient_id AND b.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1)"
 		args = append(args, actor.ID)
 	} else {
 		query = "WITH RECURSIVE family(id) AS (SELECT id FROM patients WHERE id=? UNION SELECT p.id FROM patients p JOIN family f ON p.canonical_id=f.id) SELECT r.kind,r.status,r.created_at,r.body FROM records r WHERE r.patient_id IN (SELECT id FROM family)"

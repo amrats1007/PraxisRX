@@ -2,14 +2,15 @@ package core
 
 // These fixed predicates use the records alias r. A canonical merge never grants
 // authority over an external result's original patient or visit.
-const ExternalRecordIntegrity = `(r.kind<>'external_test_result' OR EXISTS(SELECT 1 FROM external_results x WHERE x.record_id=r.id AND x.patient_id=r.patient_id AND COALESCE(x.visit_id,'')=COALESCE(r.visit_id,'') AND json_extract(r.body,'$.externalResultId')=x.id AND ((x.source_id IS NULL AND r.source_id IS NULL) OR EXISTS(SELECT 1 FROM external_results p WHERE p.id=x.source_id AND p.record_id=r.source_id AND p.patient_id=x.patient_id AND COALESCE(p.visit_id,'')=COALESCE(x.visit_id,''))) AND (x.visit_id IS NULL OR EXISTS(SELECT 1 FROM visits v WHERE v.id=x.visit_id AND v.patient_id=x.patient_id))))`
+// Ordinary records are exempt only when no external result actually links them.
+const ExternalRecordIntegrity = `((r.kind<>'external_test_result' AND NOT EXISTS(SELECT 1 FROM external_results linked WHERE linked.record_id=r.id)) OR EXISTS(SELECT 1 FROM external_results x WHERE r.kind='external_test_result' AND x.record_id=r.id AND x.patient_id=r.patient_id AND COALESCE(x.visit_id,'')=COALESCE(r.visit_id,'') AND json_extract(r.body,'$.externalResultId')=x.id AND ((x.source_id IS NULL AND r.source_id IS NULL) OR EXISTS(SELECT 1 FROM external_results p WHERE p.id=x.source_id AND p.record_id=r.source_id AND p.patient_id=x.patient_id AND COALESCE(p.visit_id,'')=COALESCE(x.visit_id,''))) AND (x.visit_id IS NULL OR EXISTS(SELECT 1 FROM visits v WHERE v.id=x.visit_id AND v.patient_id=x.patient_id))))`
 
 // Staff retain signed historical originals while a correction awaits review.
-const ExternalSignedRecord = ExternalRecordIntegrity + ` AND (r.kind<>'external_test_result' OR (r.status='signed' AND COALESCE(r.signed_by,'')<>'' AND COALESCE(r.signed_at,'')<>'' AND EXISTS(SELECT 1 FROM external_results x WHERE x.record_id=r.id AND x.status IN ('reviewed_signed','superseded'))))`
+const ExternalSignedRecord = ExternalRecordIntegrity + ` AND ((r.kind<>'external_test_result' AND NOT EXISTS(SELECT 1 FROM external_results linked WHERE linked.record_id=r.id)) OR (r.status='signed' AND COALESCE(r.signed_by,'')<>'' AND COALESCE(r.signed_at,'')<>'' AND EXISTS(SELECT 1 FROM external_results x WHERE r.kind='external_test_result' AND x.record_id=r.id AND x.status IN ('reviewed_signed','superseded'))))`
 
 // A single successor is enforced by the unique source link. Walk only the exact
 // chain; a reviewed result elsewhere cannot qualify a draft or another branch.
-const ExternalGuardianRecord = ExternalSignedRecord + ` AND (r.kind<>'external_test_result' OR EXISTS(
+const ExternalGuardianRecord = ExternalSignedRecord + ` AND ((r.kind<>'external_test_result' AND NOT EXISTS(SELECT 1 FROM external_results linked WHERE linked.record_id=r.id)) OR EXISTS(
  WITH RECURSIVE chain(id,source_id,patient_id,visit_id,record_id,status) AS (
  SELECT id,source_id,patient_id,visit_id,record_id,status FROM external_results WHERE record_id=r.id
  UNION SELECT x.id,x.source_id,x.patient_id,x.visit_id,x.record_id,x.status FROM external_results x JOIN chain c ON x.source_id=c.id OR c.source_id=x.id

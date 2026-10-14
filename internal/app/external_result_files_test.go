@@ -1,9 +1,12 @@
 package app
 
 import (
+	"archive/zip"
 	"bytes"
+	"encoding/json"
 	"github.com/misktech/praxisrx/internal/core"
 	"github.com/misktech/praxisrx/internal/documents"
+	"io"
 	"strings"
 	"testing"
 )
@@ -205,4 +208,158 @@ func TestExternalResultFinancialProofReplayAndOwnedLink(t *testing.T) {
 	}
 	execFixture(t, a, "UPDATE users SET permissions='[\"results.capture\"]' WHERE id='doctor'")
 	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results/"+ext+"/review", "review", `{"version":1,"restricted":false}`), 403)
+}
+
+// These exercise the real HTTP guards and vault rather than the shared SQL
+// predicate in isolation: changing kind must not erase an existing external link.
+func TestExternalResultWrongKindLinkFailsClosedAcrossReads(t *testing.T) {
+	for _, signed := range []bool{false, true} {
+		name := "captured draft"
+		if signed {
+			name = "signed history with captured correction"
+		}
+		t.Run(name, func(t *testing.T) {
+			a, doctor, guardian := fileFixture(t)
+			out := fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results", "capture", `{"patientId":"child","name":"CBC","category":"lab","result":{"text":"external-private-sentinel"}}`)
+			fileStatus(t, out, 200)
+			ext, record := fileData(t, out)["id"].(string), fileData(t, out)["recordId"].(string)
+			out = filePNG(t, a, doctor, "upload", map[string]string{"externalResultId": ext})
+			fileStatus(t, out, 200)
+			attachment := fileData(t, out)["id"].(string)
+			pdf := ""
+			if signed {
+				fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results/"+ext+"/review", "review", `{"version":2,"restricted":false}`), 200)
+				execFixture(t, a, "INSERT INTO print_templates(id,name,body,status,version,created_at) VALUES('external-template','Result',?,'published',1,?)", core.JSON(documents.DefaultLayout()), core.Now())
+				out = fileJSON(t, a, doctor, "POST", "/api/v1/staff/records/"+record+"/print", "print", `{"templateId":"external-template"}`)
+				fileStatus(t, out, 200)
+				pdf = fileData(t, out)["id"].(string)
+				fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results/"+ext+"/correct", "correct", `{"version":3,"result":{"text":"child-only"},"reason":"correction"}`), 200)
+			}
+			execFixture(t, a, "UPDATE records SET kind='note' WHERE id=?", record)
+			for _, client := range []fileClient{guardian, doctor} {
+				prefix := "/api/v1/" + client.portal
+				for _, path := range []string{"/external-results/" + ext, "/records/" + record, "/attachments/" + attachment} {
+					got := fileJSON(t, a, client, "GET", prefix+path, "", "")
+					if got.Code != 404 {
+						t.Errorf("%s %s wrong kind read: got %d", name, prefix+path, got.Code)
+					}
+				}
+				for _, list := range []struct{ path, id string }{{"/external-results?patientId=child", ext}, {"/records?patientId=child", record}, {"/attachments?patientId=child", attachment}} {
+					got := fileJSON(t, a, client, "GET", prefix+list.path, "", "")
+					fileStatus(t, got, 200)
+					var body struct {
+						Data []struct {
+							ID string `json:"id"`
+						}
+					}
+					if err := json.Unmarshal(got.Body.Bytes(), &body); err != nil {
+						t.Fatal(err)
+					}
+					for _, row := range body.Data {
+						if row.ID == list.id {
+							t.Errorf("wrong kind row in %s", prefix+list.path)
+						}
+					}
+				}
+				export := "/records/export?patientId=child&from=" + a.Engine.Now().AddDate(0, 0, -1).Format("2006-01-02") + "&to=" + a.Engine.Now().AddDate(0, 0, 1).Format("2006-01-02") + "&format=docx"
+				got := fileJSON(t, a, client, "GET", prefix+export, "", "")
+				fileStatus(t, got, 200)
+				if strings.Contains(externalExportText(t, got.Body.Bytes()), "external-private-sentinel") {
+					t.Errorf("wrong kind content exported to %s", client.portal)
+				}
+				if signed {
+					got = fileJSON(t, a, client, "GET", prefix+"/print-artifacts/"+pdf, "", "")
+					if got.Code != 404 {
+						t.Errorf("wrong kind issued PDF to %s: %d", client.portal, got.Code)
+					}
+					got = fileJSON(t, a, client, "GET", prefix+"/print-artifacts?patientId=child", "", "")
+					fileStatus(t, got, 200)
+					if strings.Contains(got.Body.String(), pdf) {
+						t.Errorf("wrong kind issued PDF listed to %s", client.portal)
+					}
+				}
+			}
+			if signed {
+				for _, key := range []string{"print", "new-print"} {
+					got := fileJSON(t, a, doctor, "POST", "/api/v1/staff/records/"+record+"/print", key, `{"templateId":"external-template"}`)
+					if got.Code != 404 {
+						t.Errorf("wrong kind print/replay %s returned %d", key, got.Code)
+					}
+				}
+				// Ordinary unlinked notes keep their existing read and print behavior.
+				execFixture(t, a, "INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('ordinary','child','note','{}','signed','doctor',?,'doctor',?)", core.Now(), core.Now())
+				fileStatus(t, fileJSON(t, a, guardian, "GET", "/api/v1/guardian/records/ordinary", "", ""), 200)
+				fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/records/ordinary/print", "ordinary-print", `{"templateId":"external-template"}`), 200)
+			}
+		})
+	}
+}
+
+func TestExternalResultDocumentsRecheckVerifiedOriginalBinding(t *testing.T) {
+	a, doctor, guardian := fileFixture(t)
+	out := fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results", "capture", `{"patientId":"child","name":"CBC","category":"lab","result":{"text":"verification-private-sentinel"}}`)
+	fileStatus(t, out, 200)
+	ext, record := fileData(t, out)["id"].(string), fileData(t, out)["recordId"].(string)
+	out = filePNG(t, a, doctor, "upload", map[string]string{"externalResultId": ext})
+	fileStatus(t, out, 200)
+	attachment := fileData(t, out)["id"].(string)
+	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results/"+ext+"/review", "review", `{"version":2,"restricted":false}`), 200)
+	execFixture(t, a, "INSERT INTO print_templates(id,name,body,status,version,created_at) VALUES('external-template','Result',?,'published',1,?)", core.JSON(documents.DefaultLayout()), core.Now())
+	out = fileJSON(t, a, doctor, "POST", "/api/v1/staff/records/"+record+"/print", "print", `{"templateId":"external-template"}`)
+	fileStatus(t, out, 200)
+	pdf := fileData(t, out)["id"].(string)
+	original := fileJSON(t, a, guardian, "GET", "/api/v1/guardian/print-artifacts/"+pdf, "", "")
+	fileStatus(t, original, 200)
+	export := "/api/v1/guardian/records/export?patientId=child&from=" + a.Engine.Now().AddDate(0, 0, -1).Format("2006-01-02") + "&to=" + a.Engine.Now().AddDate(0, 0, 1).Format("2006-01-02") + "&format=docx"
+	baseline := fileJSON(t, a, guardian, "GET", export, "", "")
+	fileStatus(t, baseline, 200)
+	if !strings.Contains(externalExportText(t, baseline.Body.Bytes()), "verification-private-sentinel") {
+		t.Fatal("baseline export missing result")
+	}
+	for _, clear := range []string{"UPDATE bindings SET verified_at='' WHERE id='binding'"} {
+		execFixture(t, a, clear)
+		for _, path := range []string{"/api/v1/guardian/external-results/" + ext, "/api/v1/guardian/records/" + record, "/api/v1/guardian/attachments/" + attachment, "/api/v1/guardian/print-artifacts/" + pdf, export} {
+			got := fileJSON(t, a, guardian, "GET", path, "", "")
+			if got.Code != 404 {
+				t.Errorf("unverified binding: %s returned %d", path, got.Code)
+			}
+		}
+		for _, filter := range []string{"patientId=child", "recordId=" + record} {
+			got := fileJSON(t, a, guardian, "GET", "/api/v1/guardian/print-artifacts?"+filter, "", "")
+			fileStatus(t, got, 200)
+			if strings.Contains(got.Body.String(), pdf) {
+				t.Errorf("unverified PDF listed by %s", filter)
+			}
+		}
+		execFixture(t, a, "UPDATE bindings SET verified_by='doctor',verified_at=? WHERE id='binding'", core.Now())
+	}
+	restored := fileJSON(t, a, guardian, "GET", "/api/v1/guardian/print-artifacts/"+pdf, "", "")
+	fileStatus(t, restored, 200)
+	if !bytes.Equal(original.Body.Bytes(), restored.Body.Bytes()) {
+		t.Fatal("binding checks changed issued PDF bytes")
+	}
+}
+
+func externalExportText(t *testing.T, content []byte) string {
+	t.Helper()
+	z, err := zip.NewReader(bytes.NewReader(content), int64(len(content)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range z.File {
+		if f.Name == "word/document.xml" {
+			r, err := f.Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			b, err := io.ReadAll(r)
+			r.Close()
+			if err != nil {
+				t.Fatal(err)
+			}
+			return string(b)
+		}
+	}
+	t.Fatal("missing exported document XML")
+	return ""
 }

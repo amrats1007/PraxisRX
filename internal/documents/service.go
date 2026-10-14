@@ -463,7 +463,7 @@ func (s *Service) artifact(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var visible int
-		err = s.e.DB.QueryRowContext(r.Context(), "SELECT count(*) FROM print_artifacts a JOIN records r ON r.id=a.record_id WHERE a.id=? AND a.patient_id=r.patient_id AND "+guardianRecordVisibility+" AND EXISTS(SELECT 1 FROM bindings b WHERE b.guardian_id=? AND b.patient_id=r.patient_id AND b.revoked_at IS NULL)", r.PathValue("id"), a.ID).Scan(&visible)
+		err = s.e.DB.QueryRowContext(r.Context(), "SELECT count(*) FROM print_artifacts a JOIN records r ON r.id=a.record_id WHERE a.id=? AND a.patient_id=r.patient_id AND "+guardianRecordVisibility+" AND EXISTS(SELECT 1 FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.guardian_id=? AND b.patient_id=r.patient_id AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1)", r.PathValue("id"), a.ID).Scan(&visible)
 		if err != nil {
 			core.Fail(w, r, err)
 			return

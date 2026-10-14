@@ -45,7 +45,7 @@ const externalCols = `x.id,x.patient_id,COALESCE(x.visit_id,''),x.name,x.categor
 func externalGet(ctx context.Context, q queryer, id string) (ExternalResult, error) {
 	var x ExternalResult
 	var raw string
-	err := q.QueryRowContext(ctx, "SELECT "+externalCols+" FROM external_results x JOIN records r ON r.id=x.record_id WHERE x.id=? AND "+core.ExternalRecordIntegrity, id).Scan(&x.ID, &x.PatientID, &x.VisitID, &x.Name, &x.Category, &x.TestDate, &x.Source, &x.Provider, &x.Status, &x.RecordID, &x.SourceID, &raw, &x.Version)
+	err := q.QueryRowContext(ctx, "SELECT "+externalCols+" FROM external_results x JOIN records r ON r.id=x.record_id WHERE x.id=? AND r.kind='external_test_result' AND "+core.ExternalRecordIntegrity, id).Scan(&x.ID, &x.PatientID, &x.VisitID, &x.Name, &x.Category, &x.TestDate, &x.Source, &x.Provider, &x.Status, &x.RecordID, &x.SourceID, &raw, &x.Version)
 	if err == sql.ErrNoRows {
 		return x, core.E("not_found", 404)
 	}
@@ -80,7 +80,7 @@ func (s *Service) registerExternalResults(mux *http.ServeMux, mw core.Middleware
 }
 func (s *Service) externalRead(w http.ResponseWriter, r *http.Request) {
 	a := core.ActorFrom(r.Context())
-	where := core.ExternalRecordIntegrity
+	where := "r.kind='external_test_result' AND " + core.ExternalRecordIntegrity
 	args := []any{}
 	if a.Portal == "guardian" {
 		where += " AND " + core.ExternalGuardianRecord + " AND EXISTS(SELECT 1 FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.patient_id=x.patient_id AND b.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1)"

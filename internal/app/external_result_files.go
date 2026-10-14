@@ -16,7 +16,7 @@ func (a *App) externalFileScope(ctx context.Context, q sqlQuery, user core.Actor
 	} else if write {
 		return core.E("forbidden", 403)
 	}
-	query := `SELECT COUNT(*) FROM external_results x JOIN records r ON r.id=x.record_id WHERE x.id=? AND x.patient_id=? AND ` + core.ExternalRecordIntegrity
+	query := `SELECT COUNT(*) FROM external_results x JOIN records r ON r.id=x.record_id WHERE x.id=? AND x.patient_id=? AND r.kind='external_test_result' AND ` + core.ExternalRecordIntegrity
 	args := []any{id, patient}
 	if user.Portal == "guardian" {
 		query += " AND " + core.ExternalGuardianRecord + ` AND EXISTS(SELECT 1 FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.guardian_id=? AND b.patient_id=x.patient_id AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1)`
