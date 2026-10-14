@@ -43,6 +43,8 @@ func (s *Service) command(w http.ResponseWriter, r *http.Request, action, resour
 		switch action {
 		case "visit.arrive", "visit.queue", "visit.cancel", "visit.carry_forward":
 			ctx = receptionCommandAuthority(ctx, a, "queue.manage|visits.manage")
+		case "patient.merge":
+			ctx = receptionCommandAuthority(ctx, a, "patients.merge", "patients.read")
 		case "appointment.update":
 			ctx = receptionCommandAuthority(ctx, a, "appointments.manage")
 		}

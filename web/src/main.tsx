@@ -37,6 +37,7 @@ import { Appointments, Patients, Queue } from "./operations";
 import { BookingReview } from "./booking-review";
 import { AssistantTasks } from "./assistant-tasks";
 import { PatientFile } from "./patient-file";
+import { PatientMerge } from "./patient-merge";
 import { Clinical, Tasks, Results } from "./clinical";
 import { Finance, Stock } from "./finance";
 import { Chat, GuardianChildren, Profile, Reports } from "./communication";
@@ -927,7 +928,7 @@ function Content({
     case "patient-file":
       return <PatientFile clinic={clinic} />;
     case "patient-merge":
-      return <Patients />;
+      return <PatientMerge />;
     case "family-messages":
       return <Chat />;
     case "dashboard":

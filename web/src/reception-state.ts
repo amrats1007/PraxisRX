@@ -9,10 +9,12 @@ export type CommandAttempt = {
   body: Row;
   status: "pending" | "uncertain" | "confirmed";
   result?: any;
+  headers?: Record<string, string>;
 };
 export type ReceptionCommandStage =
   | "patient.create"
   | "patient.update"
+  | "patient.merge"
   | "appointment.book"
   | "task.book"
   | "booking_request.approve"
@@ -52,6 +54,7 @@ export function receptionCommandPermissions(
   return {
     "patient.create": c.registryWrite,
     "patient.update": c.registryWrite && c.registryRead,
+    "patient.merge": c.merge && c.registryRead,
     "appointment.book": c.booking,
     "task.book": c.tasks && c.booking,
     "booking_request.approve": c.review && c.booking,
@@ -102,18 +105,21 @@ export function commandAttempt(
   path: string,
   method: string,
   body: Row,
+  headers?: Record<string, string>,
 ): CommandAttempt {
   const frozen = structuredClone(body);
   return previous &&
     previous.path === path &&
     previous.method === method &&
-    JSON.stringify(previous.body) === JSON.stringify(frozen)
+    JSON.stringify(previous.body) === JSON.stringify(frozen) &&
+    JSON.stringify(previous.headers) === JSON.stringify(headers)
     ? previous
     : {
         idempotencyKey: crypto.randomUUID(),
         path,
         method,
         body: frozen,
+        ...(headers ? { headers: structuredClone(headers) } : {}),
         status: "pending",
       };
 }
@@ -132,6 +138,9 @@ export function sanitizeReceptionDrafts(
     taskFilters: c.tasks,
     taskCompletion: c.tasks,
     fileContext: patientFileAccess(actor),
+    mergeSelection: commands["patient.merge"],
+    mergeFields: commands["patient.merge"],
+    mergeReview: commands["patient.merge"],
     taskBooking: commands["task.book"],
     requestApproval: commands["booking_request.approve"],
     requestDisposition: c.review,

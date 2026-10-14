@@ -28,6 +28,7 @@ func (s *Service) registry(m *http.ServeMux, mw core.Middleware) {
 	s.route(m, mw, "PUT", "staff/patients/{id}", "patients.register", s.updatePatient)
 	s.route(m, mw, "GET", "staff/patients/{id}/duplicates", "patients.read", s.duplicates)
 	s.route(m, mw, "POST", "staff/patients/{id}/merge", "patients.merge", s.merge)
+	s.route(m, mw, "GET", "staff/patients/{id}/merge-preview", "patients.merge", s.mergePreview)
 	s.route(m, mw, "GET", "staff/guardians", "guardians.manage", func(w http.ResponseWriter, r *http.Request) {
 		search := "%" + r.URL.Query().Get("search") + "%"
 		out, err := pageRows(w, r, s.e.DB, "SELECT id,name,username,phone,address,identity,active,created_at FROM users WHERE portal='guardian' AND (name LIKE ? OR phone LIKE ? OR username LIKE ?) ORDER BY created_at DESC,id DESC", search, search, search)
@@ -278,6 +279,10 @@ func (s *Service) updatePatient(w http.ResponseWriter, r *http.Request) {
 	})
 }
 func (s *Service) merge(w http.ResponseWriter, r *http.Request) {
+	if !mergeClaimed(core.ActorFrom(r.Context())) {
+		core.Fail(w, r, core.E("forbidden", 403))
+		return
+	}
 	var in struct {
 		TargetID           string `json:"targetId"`
 		Version            int64  `json:"version"`
@@ -293,7 +298,15 @@ func (s *Service) merge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	s.command(w, r, "patient.merge", id, in, func(tx *sql.Tx) (any, error) {
+	reviewToken := r.Header.Get("X-Merge-Review")
+	var payload any = in
+	if reviewToken != "" {
+		payload = struct {
+			Input       any    `json:"input"`
+			ReviewToken string `json:"reviewToken"`
+		}{in, reviewToken}
+	}
+	s.command(w, r, "patient.merge", id, payload, func(tx *sql.Tx) (any, error) {
 		ctx := r.Context()
 		if id == in.TargetID || !req(in.Reason) {
 			return nil, core.E("invalid_input", 400)
@@ -306,6 +319,21 @@ func (s *Service) merge(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := existsPatient(ctx, tx, in.TargetID); err != nil {
 			return nil, err
+		}
+		if err := mergeOpenCheck(ctx, tx, id, in.TargetID); err != nil {
+			return nil, err
+		}
+		if reviewToken != "" {
+			review, err := mergeReview(ctx, tx, id, in.TargetID)
+			if err != nil {
+				return nil, err
+			}
+			if review["reviewToken"] != reviewToken {
+				return nil, core.E("merge_review_changed", 409)
+			}
+			if len(review["conflicts"].([]string)) > 0 {
+				return nil, core.E("merge_review_conflict", 409)
+			}
 		}
 		bindings, err := rows(ctx, tx, "SELECT id FROM bindings WHERE patient_id=? AND revoked_at IS NULL", id)
 		if err != nil {

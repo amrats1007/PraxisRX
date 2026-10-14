@@ -42,6 +42,7 @@ export function runReceptionAttempt<T>(attempt: CommandAttempt): Promise<T> {
         body = form;
       }
       const result = await api<T>(attempt.path, attempt.method, body, {
+        ...attempt.headers,
         "Idempotency-Key": attempt.idempotencyKey,
       });
       attempt.status = "confirmed";
