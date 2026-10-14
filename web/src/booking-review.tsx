@@ -1,12 +1,13 @@
 import { useState } from "react";
 import type { Row } from "./api";
-import { Card, State, Rows, date, useApp, useResource } from "./ui";
+import { Badge, State, date, useApp, useResource } from "./ui";
 import {
   receptionCapabilities,
   receptionLabel,
   type BookingRequest,
 } from "./reception-model";
 import { RegistrationDialog } from "./registration-dialog";
+import "./reception-apps.css";
 export function BookingReview({ clinic }: { clinic: Row }) {
   const { actor, lang, receptionAccessPending } = useApp(),
     ar = lang === "ar",
@@ -29,7 +30,7 @@ export function BookingReview({ clinic }: { clinic: Row }) {
       </p>
     );
   return (
-    <div className="booking-review">
+    <section className="booking-review reception-app-panel">
       <div className="toolbar">
         <label className="field">
           <span>{ar ? "حالة الطلب" : "Request status"}</span>
@@ -66,49 +67,60 @@ export function BookingReview({ clinic }: { clinic: Row }) {
         </button>
       </div>
       {notice && <p role="status">{notice}</p>}
-      <Card
-        title={ar ? "طلبات بوابة أولياء الأمور" : "Guardian portal requests"}
-      >
-        <p className="callout">
-          {ar
-            ? "الطلب المنتظر لا يحجز الوقت أو السعة. يتأكد الموعد عند موافقة الاستقبال فقط."
-            : "Pending requests reserve neither time nor capacity. Reception approval confirms the appointment."}
-        </p>
-        <State resource={requests}>
-          <Rows
-            rows={requests.data || []}
-            columns={[
-              { key: "patientName", title: ar ? "الطفل" : "Child" },
-              { key: "guardianName", title: ar ? "ولي الأمر" : "Guardian" },
-              {
-                key: "startAt",
-                title: ar ? "الوقت المطلوب" : "Requested time",
-                render: (r) => date(r.startAt, lang),
-              },
-              {
-                key: "effectiveStatus",
-                title: ar ? "الحالة" : "Status",
-                render: (r) => receptionLabel(r.effectiveStatus, lang),
-              },
-              {
-                key: "actions",
-                title: ar ? "المراجعة" : "Review",
-                render: (r) => (
-                  <button
-                    disabled={receptionAccessPending}
-                    onClick={() => {
-                      setNotice("");
-                      setSelected(r as BookingRequest);
-                    }}
-                  >
-                    {ar ? "مراجعة الطلب" : "Review request"}
-                  </button>
-                ),
-              },
-            ]}
-          />
-        </State>
-      </Card>
+      <p className="callout">
+        {ar
+          ? "الطلب المنتظر لا يحجز الوقت أو السعة. يتأكد الموعد عند موافقة الاستقبال فقط."
+          : "Pending requests reserve neither time nor capacity. Reception approval confirms the appointment."}
+      </p>
+      <State resource={requests}>
+        <div className="reception-app-rows">
+          {(requests.data || []).map((request) => (
+            <article className="reception-app-row" key={request.id}>
+              <strong>
+                {request.patientName} · {ar ? "طلب حجز" : "Booking request"}
+              </strong>
+              <small>
+                {date(request.startAt, lang)} ·{" "}
+                {(clinic.visitTypes || []).find(
+                  (type: Row) => type.id === request.visitType,
+                )?.[ar ? "nameAr" : "nameEn"] || request.visitType}
+              </small>
+              <small>
+                {ar ? "ولي الأمر: " : "Guardian: "}
+                {request.guardianName}
+              </small>
+              <div
+                className="reception-app-status"
+                data-status={request.effectiveStatus}
+              >
+                <Badge>{receptionLabel(request.effectiveStatus, lang)}</Badge>
+              </div>
+              <div className="row-actions">
+                <button
+                  disabled={receptionAccessPending}
+                  onClick={() => {
+                    setNotice("");
+                    setSelected(request);
+                  }}
+                >
+                  {ar
+                    ? c.booking
+                      ? "مراجعة واعتماد الحجز"
+                      : "مراجعة الطلب"
+                    : "Review request"}
+                </button>
+              </div>
+            </article>
+          ))}
+          {requests.data?.length === 0 && (
+            <p className="reception-app-empty">
+              {ar
+                ? "لا توجد طلبات تطابق الفلاتر"
+                : "No requests match these filters"}
+            </p>
+          )}
+        </div>
+      </State>
       {selected && !receptionAccessPending && (
         <RegistrationDialog
           clinic={clinic}
@@ -122,6 +134,6 @@ export function BookingReview({ clinic }: { clinic: Row }) {
           }}
         />
       )}
-    </div>
+    </section>
   );
 }

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, type ReactNode } from "react";
 import { api, field, list, type Row } from "./api";
 import { receptionCommandPermissions } from "./reception-state";
 import {
@@ -21,12 +21,18 @@ export function VisitPayments({
   appointmentId,
   clinic,
   draftKey,
+  preferredMethod,
+  feeMinor,
+  collapseAdministration = false,
 }: {
   patientId: string;
   visitId?: string;
   appointmentId?: string;
   clinic: Row;
   draftKey: string;
+  preferredMethod?: "cash" | "transfer";
+  feeMinor?: number;
+  collapseAdministration?: boolean;
 }) {
   const app = useApp(),
     { actor, lang, receptionAccessPending, receptionDrafts } = app,
@@ -64,6 +70,11 @@ export function VisitPayments({
   const receiptAttempt = can("payments.record")
     ? draft.attempts["payment.record"]
     : undefined;
+  const registerDraft = receptionDrafts.current[draftKey + ":register"];
+  const registerRecovery =
+    !!registerDraft?.versions["reviewRequired:register.manage"] ||
+    (registerDraft?.attempts["register.manage"] &&
+      registerDraft.attempts["register.manage"].status !== "confirmed");
   const adoptedReceipt = can("payments.record")
     ? draft.sections.paymentRecord?.__adopted
     : undefined;
@@ -341,8 +352,23 @@ export function VisitPayments({
     appointments.reload();
   };
   return (
-    <section>
+    <section className="reception-visit-payments">
       <h3>{ar ? "التحصيل والتسوية" : "Payments and settlement"}</h3>
+      {feeMinor !== undefined && (
+        <div className="registration-price">
+          <small>{ar ? "رسوم الكشف" : "Visit fee"}</small>
+          <strong>{money(feeMinor, lang)}</strong>
+          <span>
+            {preferredMethod === "transfer"
+              ? ar
+                ? "تحويل بانتظار التحقق"
+                : "Transfer awaiting verification"
+              : ar
+                ? "دفع نقدي"
+                : "Cash payment"}
+          </span>
+        </div>
+      )}
       <p>
         {ar
           ? "التحويل المبلغ عنه لا يسوي رسوم الزيارة حتى التحقق والتخصيص."
@@ -380,7 +406,16 @@ export function VisitPayments({
         </p>
       )}
       {can("payments.record") && (
-        <details open>
+        <details
+          open={
+            preferredMethod === "cash" ||
+            (!collapseAdministration && preferredMethod !== "transfer") ||
+            !!receiptAttempt ||
+            !!adoptedReceipt ||
+            !!registerRecovery ||
+            !!draft.versions["reviewRequired:payment.record"]
+          }
+        >
           <summary>
             {ar ? "الخزنة والإيصال النقدي" : "Register and cash receipt"}
           </summary>
@@ -390,32 +425,38 @@ export function VisitPayments({
                 <p>
                   {ar ? "الخزنة مفتوحة" : "Register open"} · {register.data.id}
                 </p>
-                <PreparationForm
-                  draftKey={draftKey + ":register"}
-                  stage="register.manage"
-                  recoveryReview={registerReview}
-                  section="register"
-                  path={"/staff/register/" + register.data.id + "/close"}
-                  label={ar ? "إغلاق الخزنة" : "Close register"}
-                  body={(v) => ({
-                    countedMinor: Math.round(Number(v.amount) * 100),
-                    reason: v.reason,
-                  })}
-                  onSaved={reload}
+                <CashRegisterAdministration
+                  collapsed={collapseAdministration}
+                  ar={ar}
+                  recovery={!!registerRecovery}
                 >
-                  <Field
-                    name="amount"
-                    label={ar ? "المبلغ المعدود" : "Counted cash"}
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    required
-                  />
-                  <Field
-                    name="reason"
-                    label={ar ? "ملاحظة الإغلاق" : "Closing note"}
-                  />
-                </PreparationForm>
+                  <PreparationForm
+                    draftKey={draftKey + ":register"}
+                    stage="register.manage"
+                    recoveryReview={registerReview}
+                    section="register"
+                    path={"/staff/register/" + register.data.id + "/close"}
+                    label={ar ? "إغلاق الخزنة" : "Close register"}
+                    body={(v) => ({
+                      countedMinor: Math.round(Number(v.amount) * 100),
+                      reason: v.reason,
+                    })}
+                    onSaved={reload}
+                  >
+                    <Field
+                      name="amount"
+                      label={ar ? "المبلغ المعدود" : "Counted cash"}
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      required
+                    />
+                    <Field
+                      name="reason"
+                      label={ar ? "ملاحظة الإغلاق" : "Closing note"}
+                    />
+                  </PreparationForm>
+                </CashRegisterAdministration>
               </>
             ) : (
               <PreparationForm
@@ -477,6 +518,7 @@ export function VisitPayments({
                 },
               }}
               section="paymentRecord"
+              initial={feeMinor ? { amount: String(feeMinor / 100) } : {}}
               path="/staff/payments/cash"
               label={ar ? "تسجيل إيصال نقدي" : "Record cash receipt"}
               body={(v) => ({
@@ -718,13 +760,14 @@ export function VisitPayments({
           </State>
         )}
       {can("payments.record") && (
-        <details>
+        <details open={preferredMethod === "transfer"}>
           <summary>{ar ? "تسجيل تحويل" : "Report transfer"}</summary>
           <PreparationForm
             draftKey={draftKey}
             stage="transfer.report"
             recoveryReview={reportReview()}
             section="transferReport"
+            initial={feeMinor ? { amount: String(feeMinor / 100) } : {}}
             path="/staff/transfer-reports"
             label={ar ? "إرسال للتحقق" : "Submit for verification"}
             body={(v) => ({
@@ -860,5 +903,28 @@ export function VisitPayments({
         </details>
       )}
     </section>
+  );
+}
+
+function CashRegisterAdministration({
+  collapsed,
+  ar,
+  recovery,
+  children,
+}: {
+  collapsed: boolean;
+  ar: boolean;
+  recovery: boolean;
+  children: ReactNode;
+}) {
+  return collapsed ? (
+    <details open={recovery}>
+      <summary>
+        {ar ? "إدارة وإغلاق الخزنة" : "Manage and close register"}
+      </summary>
+      {children}
+    </details>
+  ) : (
+    <>{children}</>
   );
 }

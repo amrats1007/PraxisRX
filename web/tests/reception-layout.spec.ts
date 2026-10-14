@@ -23,8 +23,8 @@ for (const lang of ["en", "ar"])
           ),
         ).toBe(true);
         if (width === 320) {
-          await expect(page.locator(".reception-mobile-tabs")).toBeVisible();
-          await expect(page.locator(".reception-panel:visible")).toHaveCount(1);
+          await expect(page.locator(".reception-view-buttons")).toBeVisible();
+          await expect(page.locator(".reception-panel:visible")).toHaveCount(2);
         }
         await page.screenshot({
           path: `../.local/reception-evidence/desk-${lang}-${theme}-${width}.png`,
@@ -44,6 +44,9 @@ test("layout keyboard resize saves preferences and conflict keeps selected view"
   await expect(separator).toHaveAttribute("aria-valuenow", "55");
   await separator.press("ArrowRight");
   await expect(separator).toHaveAttribute("aria-valuenow", "56");
+  await page
+    .getByRole("button", { name: "Customize desk", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "Save workspace view", exact: true })
     .click();
@@ -75,6 +78,7 @@ test("RTL keyboard resize and both overlays restore panels", async ({
   const separator = page.getByRole("separator");
   await separator.press("ArrowLeft");
   await expect(separator).toHaveAttribute("aria-valuenow", "56");
+  await page.getByRole("button", { name: "تخصيص المكتب", exact: true }).click();
   for (const layout of [
     "bookings-overlay",
     "queue-overlay",
@@ -134,6 +138,7 @@ test("saved views persist filters columns and density without transient search",
     permissions: ["queue.read", "appointments.manage"],
   });
   await expect(page.getByText("Little Nour", { exact: true })).toBeVisible();
+  await page.getByText("Search, status and priority", { exact: true }).click();
   await page.getByLabel("Search queue", { exact: true }).fill("Nour");
   await page
     .getByRole("combobox", { name: "Queue status", exact: true })
@@ -212,6 +217,9 @@ test("mobile single layouts reconcile the opposite tab and saved preferences", a
   });
   await expect(page.locator(".reception-queue-panel")).toBeVisible();
   await page
+    .getByRole("button", { name: "Customize desk", exact: true })
+    .click();
+  await page
     .getByRole("combobox", { name: "Layout", exact: true })
     .selectOption("appointments");
   await expect(page.locator(".reception-booking-panel")).toBeVisible();
@@ -223,6 +231,9 @@ test("mobile single layouts reconcile the opposite tab and saved preferences", a
   await page.reload();
   await expect(page.locator(".reception-booking-panel")).toBeVisible();
   await expect(page.locator(".reception-panel:visible")).toHaveCount(1);
+  await page
+    .getByRole("button", { name: "Customize desk", exact: true })
+    .click();
   await page
     .getByRole("combobox", { name: "Layout", exact: true })
     .selectOption("queue");

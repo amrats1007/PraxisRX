@@ -444,20 +444,34 @@ test("general task completion draft survives administration and refresh", async 
   page,
 }) => {
   await fixture(page);
-  const card = page
-    .locator(".card")
-    .filter({
-      has: page.getByRole("heading", { name: "Call family", exact: true }),
-    });
+  const card = page.locator(".card").filter({
+    has: page.getByRole("heading", { name: "Call family", exact: true }),
+  });
   await card
+    .getByRole("button", { name: "Complete task", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Complete task",
+    exact: true,
+  });
+  await dialog
     .getByLabel("Completion record", { exact: true })
     .fill("Family will bring the report tomorrow");
+  await dialog
+    .getByRole("button", { name: "Back to tasks", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "Refresh tasks", exact: true })
     .click();
+  await card
+    .getByRole("button", { name: "Complete task", exact: true })
+    .click();
   await expect(
-    card.getByLabel("Completion record", { exact: true }),
+    dialog.getByLabel("Completion record", { exact: true }),
   ).toHaveValue("Family will bring the report tomorrow");
+  await dialog
+    .getByRole("button", { name: "Back to tasks", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "Open administration workspace", exact: true })
     .click();
@@ -467,7 +481,10 @@ test("general task completion draft survives administration and refresh", async 
   await page
     .getByRole("button", { name: "Assistant tasks", exact: true })
     .click();
+  await card
+    .getByRole("button", { name: "Complete task", exact: true })
+    .click();
   await expect(
-    card.getByLabel("Completion record", { exact: true }),
+    dialog.getByLabel("Completion record", { exact: true }),
   ).toHaveValue("Family will bring the report tomorrow");
 });

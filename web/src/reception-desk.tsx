@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   CalendarDays,
+  CircleCheck,
   ClipboardList,
   SlidersHorizontal,
   HeartPulse,
+  UserPlus,
 } from "lucide-react";
+import { PatientSearch } from "./patient-search";
 import { VisitPreparation } from "./visit-preparation";
 import { VisitPayments } from "./visit-payments";
 import Modal from "./modal";
@@ -22,6 +25,7 @@ import {
   projectReceptionFilters,
   projectReceptionPreferences,
   receptionCapabilities,
+  receptionLabel,
   receptionFinanceAccess,
   receptionPreferencesAccess,
   type ReceptionDay,
@@ -183,10 +187,13 @@ export function ReceptionDesk({
   const [registration, setRegistration] = useState<{
     mode: "arrival" | "booking";
     appointment?: Row;
+    patient?: Row;
+    newPatient?: boolean;
   } | null>(null);
   const [preparation, setPreparation] = useState<ReceptionRow | null>(null);
   const [advance, setAdvance] = useState<Row | null>(null);
   const [legacyBookings, setLegacyBookings] = useState(false);
+  const [bookingCount, setBookingCount] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<"queue" | "appointments">(
     canDay ? "queue" : "appointments",
   );
@@ -304,14 +311,39 @@ export function ReceptionDesk({
             <HeartPulse size={16} />
             {ar ? "خطوة مطمئنة لكل طفل" : "A calm step for every child"}
           </p>
-          <h1>{ar ? "مكتب الاستقبال" : "Reception desk"}</h1>
+          <h1>
+            {ar ? "مكتب الحجز والتسجيل" : "Booking and registration desk"}
+          </h1>
           {day.data && (
-            <p className="reception-operating-day">
-              {ar ? "يوم العمل" : "Operating day"} <bdi>{day.data.day}</bdi>
+            <p className="reception-operating-day" data-day={day.data.day}>
+              {new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+                timeZone: "Africa/Cairo",
+              }).format(new Date(`${day.data.day}T12:00:00Z`))}
+              {" · "}
+              {ar ? "اليوم" : "Today"}
             </p>
           )}
         </div>
         <div className="reception-heading-actions">
+          {c.registryWrite && (c.queueManage || c.booking) && (
+            <button
+              className="primary"
+              disabled={receptionAccessPending}
+              onClick={() =>
+                setRegistration({
+                  mode: c.queueManage ? "arrival" : "booking",
+                  newPatient: true,
+                })
+              }
+            >
+              <UserPlus size={17} aria-hidden="true" />
+              {ar ? "مريض جديد" : "New patient"}
+            </button>
+          )}
           {c.queueManage && (
             <button
               disabled={receptionAccessPending}
@@ -334,45 +366,39 @@ export function ReceptionDesk({
               {ar ? "حجز موعد" : "Register booking"}
             </button>
           )}
-          {receptionPreferencesAccess(actor) && (
-            <button
-              onClick={() => setCustomizing((value) => !value)}
-              aria-expanded={customizing}
-            >
-              <SlidersHorizontal size={17} />
-              {ar ? "تخصيص المكتب" : "Customize desk"}
-            </button>
-          )}
-          {(c.intake || receptionFinanceAccess(actor) || c.captureResults) && (
-            <div className="reception-work-sections">
-              {c.intake && (
-                <button
-                  aria-pressed={section === "intake"}
-                  onClick={() => navigate?.("reception?section=intake")}
-                >
-                  {ar ? "التجهيز" : "Preparation"}
-                </button>
-              )}
-              {receptionFinanceAccess(actor) && (
-                <button
-                  aria-pressed={section === "payments"}
-                  onClick={() => navigate?.("reception?section=payments")}
-                >
-                  {ar ? "التحصيل" : "Payments"}
-                </button>
-              )}
-              {c.captureResults && (
-                <button
-                  aria-pressed={section === "results"}
-                  onClick={() => navigate?.("reception?section=results")}
-                >
-                  {ar ? "النتائج" : "Results"}
-                </button>
-              )}
-            </div>
-          )}
         </div>
       </div>
+      {c.registryRead && (c.queueManage || c.booking) && (
+        <section className="reception-patient-search">
+          <PatientSearch
+            value=""
+            label={ar ? "ابحث عن المريض أولًا" : "Find the patient first"}
+            placeholder={
+              ar
+                ? "اسم الطفل، رقم المريض، الهاتف أو العنوان"
+                : "Child name, patient number, phone or address"
+            }
+            newAfterSearch
+            newLabel={
+              ar
+                ? "تسجيل مريض جديد بعد مراجعة البحث"
+                : "Register a new patient after reviewing matches"
+            }
+            onNew={() =>
+              setRegistration({
+                mode: c.queueManage ? "arrival" : "booking",
+                newPatient: true,
+              })
+            }
+            onSelect={(patient) =>
+              setRegistration({
+                patient,
+                mode: c.queueManage ? "arrival" : "booking",
+              })
+            }
+          />
+        </section>
+      )}
       {customizing && (
         <section
           className="reception-customization"
@@ -504,36 +530,69 @@ export function ReceptionDesk({
         </section>
       )}
       <div className="reception-layout-tools">
-        <label>
-          {ar ? "التخطيط" : "Layout"}
-          <select
-            value={prefs.layout}
-            onChange={(e) =>
-              change({
-                layout: e.target.value as ReceptionPreferences["layout"],
-              })
-            }
-          >
-            <option value="split">{ar ? "اللوحتان" : "Both panels"}</option>
-            <option value="queue">{ar ? "الدور" : "Queue"}</option>
-            <option value="appointments">
-              {ar ? "المواعيد" : "Appointments"}
-            </option>
-            <option value="bookings-overlay">
-              {ar ? "المواعيد عائمة" : "Bookings overlay"}
-            </option>
-            <option value="queue-overlay">
-              {ar ? "الدور عائم" : "Queue overlay"}
-            </option>
-          </select>
-        </label>
         {receptionPreferencesAccess(actor) && (
           <button
-            onClick={() => void save()}
-            disabled={saving || preferences.loading || !!preferences.error}
+            onClick={() => setCustomizing((value) => !value)}
+            aria-expanded={customizing}
           >
-            {ar ? "حفظ عرض المكتب" : "Save workspace view"}
+            <SlidersHorizontal size={17} />
+            {ar ? "تخصيص المكتب" : "Customize desk"}
           </button>
+        )}
+        {(c.intake || receptionFinanceAccess(actor) || c.captureResults) && (
+          <div className="reception-work-sections">
+            {c.intake && (
+              <button
+                aria-pressed={section === "intake"}
+                onClick={() => navigate?.("reception?section=intake")}
+              >
+                {ar ? "التجهيز" : "Preparation"}
+              </button>
+            )}
+            {receptionFinanceAccess(actor) && (
+              <button
+                aria-pressed={section === "payments"}
+                onClick={() => navigate?.("reception?section=payments")}
+              >
+                {ar ? "التحصيل" : "Payments"}
+              </button>
+            )}
+            {c.captureResults && (
+              <button
+                aria-pressed={section === "results"}
+                onClick={() => navigate?.("reception?section=results")}
+              >
+                {ar ? "النتائج" : "Results"}
+              </button>
+            )}
+          </div>
+        )}
+        {canDay && c.booking && (
+          <div
+            className="reception-view-buttons"
+            aria-label={ar ? "عرض المكتب" : "Desk view"}
+          >
+            {(
+              [
+                ["split", "القائمتان", "Both lists"],
+                ["queue", "الانتظار فقط", "Queue only"],
+                ["appointments", "الحجوزات فقط", "Bookings only"],
+                [
+                  "bookings-overlay",
+                  "الحجوزات فوق الانتظار",
+                  "Bookings over queue",
+                ],
+              ] as const
+            ).map(([value, arabic, english]) => (
+              <button
+                key={value}
+                aria-pressed={prefs.layout === value}
+                onClick={() => change({ layout: value })}
+              >
+                {ar ? arabic : english}
+              </button>
+            ))}
+          </div>
         )}
         {!customizing && saveError && <p role="alert">{saveError}</p>}
         {prefs.views.map((view) => (
@@ -598,7 +657,7 @@ export function ReceptionDesk({
             onClick={() => {
               setMobileTab("queue");
               setCollapsed((current) => ({ ...current, queue: false }));
-              change({ layout: "split" });
+              change({ layout: "queue" });
             }}
           >
             {ar ? "الدور" : "Queue"}
@@ -614,7 +673,7 @@ export function ReceptionDesk({
             onClick={() => {
               setMobileTab("appointments");
               setCollapsed((current) => ({ ...current, appointments: false }));
-              change({ layout: "split" });
+              change({ layout: "appointments" });
             }}
           >
             {ar ? "المواعيد" : "Appointments"}
@@ -631,7 +690,13 @@ export function ReceptionDesk({
             <header>
               <h2>
                 <ClipboardList size={20} />
-                {ar ? "دور اليوم" : "Today's queue"}
+                {ar ? "انتظار اليوم" : "Today's queue"}
+                {day.data && (
+                  <span className="reception-panel-count" aria-hidden="true">
+                    {day.data.rows.length}
+                    {day.data.hasMore || day.hasMore ? "+" : ""}
+                  </span>
+                )}
               </h2>
               <button
                 onClick={() =>
@@ -644,56 +709,116 @@ export function ReceptionDesk({
             </header>
             <div className="reception-filters">
               <label>
-                {ar ? "البحث في الدور" : "Search queue"}
-                <input
-                  type="search"
-                  maxLength={200}
-                  value={filters.search || ""}
-                  onChange={(e) => setFilter("search", e.target.value)}
-                />
-              </label>
-              <label>
-                {ar ? "حالة الدور" : "Queue status"}
+                {ar ? "فلتر حضور المرضى" : "Patient arrival filter"}
                 <select
-                  value={filters.status || "all"}
-                  onChange={(e) => setFilter("status", e.target.value)}
+                  value={
+                    filters.preparation === "needs_preparation"
+                      ? "incomplete"
+                      : filters.status === "arrived"
+                        ? "arrived"
+                        : filters.status === "expected"
+                          ? "expected"
+                          : !filters.status || filters.status === "all"
+                            ? "all"
+                            : "custom"
+                  }
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setFilters((current) => {
+                      const next: ReceptionFilters = {
+                        ...current,
+                        status:
+                          value === "arrived"
+                            ? "arrived"
+                            : value === "expected"
+                              ? "expected"
+                              : "all",
+                      };
+                      if (canFilterPreparation)
+                        next.preparation =
+                          value === "incomplete" ? "needs_preparation" : "all";
+                      return safeFilters(next);
+                    });
+                  }}
                 >
-                  {(c.queueRead
-                    ? [
-                        "all",
-                        "expected",
-                        "waiting",
-                        "in_room",
-                        "post_consultation",
-                        "previous",
-                      ]
-                    : [
-                        "all",
-                        "waiting",
-                        "in_room",
-                        "post_consultation",
-                        "previous",
-                      ]
-                  ).map((value) => (
-                    <option key={value} value={value}>
-                      {t(value)}
+                  <option value="all">
+                    {ar ? "كل المرضى" : "All patients"}
+                  </option>
+                  <option value="arrived">{ar ? "حضروا" : "Arrived"}</option>
+                  {c.queueRead && (
+                    <option value="expected">
+                      {ar ? "لم يحضروا بعد" : "Not yet arrived"}
                     </option>
-                  ))}
+                  )}
+                  {canFilterPreparation && (
+                    <option value="incomplete">
+                      {ar ? "ينقصهم تجهيز" : "Incomplete preparation"}
+                    </option>
+                  )}
+                  <option value="custom" disabled>
+                    {ar ? "عرض مخصص" : "Custom view"}
+                  </option>
                 </select>
               </label>
-              <label>
-                {ar ? "أولوية الدور" : "Queue priority"}
-                <select
-                  value={filters.priority || "all"}
-                  onChange={(e) => setFilter("priority", e.target.value)}
-                >
-                  {["all", "normal", "urgent"].map((value) => (
-                    <option key={value} value={value}>
-                      {t(value)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <details className="reception-queue-search-filters">
+                <summary>
+                  {ar
+                    ? "البحث والحالة والأولوية"
+                    : "Search, status and priority"}
+                </summary>
+                <label>
+                  {ar ? "البحث في الدور" : "Search queue"}
+                  <input
+                    type="search"
+                    maxLength={200}
+                    value={filters.search || ""}
+                    onChange={(e) => setFilter("search", e.target.value)}
+                  />
+                </label>
+                <label>
+                  {ar ? "حالة الدور" : "Queue status"}
+                  <select
+                    value={filters.status || "all"}
+                    onChange={(e) => setFilter("status", e.target.value)}
+                  >
+                    {(c.queueRead
+                      ? [
+                          "all",
+                          "expected",
+                          "arrived",
+                          "waiting",
+                          "in_room",
+                          "post_consultation",
+                          "previous",
+                        ]
+                      : [
+                          "all",
+                          "waiting",
+                          "in_room",
+                          "post_consultation",
+                          "previous",
+                        ]
+                    ).map((value) => (
+                      <option key={value} value={value}>
+                        {receptionLabel(value, lang)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {ar ? "أولوية الدور" : "Queue priority"}
+                  <select
+                    value={filters.priority || "all"}
+                    onChange={(e) => setFilter("priority", e.target.value)}
+                  >
+                    {["all", "normal", "urgent"].map((value) => (
+                      <option key={value} value={value}>
+                        {receptionLabel(value, lang)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </details>
               <label>
                 {ar ? "ترتيب عرض الدور" : "Queue sort"}
                 <select
@@ -752,6 +877,9 @@ export function ReceptionDesk({
                       <option value="all">{t("all")}</option>
                       <option value="not_started">
                         {ar ? "لم يبدأ" : "Not started"}
+                      </option>
+                      <option value="needs_preparation">
+                        {ar ? "ينقصهم تجهيز" : "Needs preparation"}
                       </option>
                       <option value="incomplete">
                         {ar ? "ناقص" : "Incomplete"}
@@ -818,6 +946,15 @@ export function ReceptionDesk({
                   columns={prefs.columns}
                   density={prefs.density}
                   onSelect={(row: ReceptionRow) => select(row)}
+                  onOpenFile={
+                    c.registryRead
+                      ? (row) =>
+                          navigate?.("patient-file", {
+                            patientId: row.patientId,
+                            patientName: row.patientName,
+                          })
+                      : undefined
+                  }
                 />
               )}
             </State>
@@ -896,7 +1033,12 @@ export function ReceptionDesk({
             <header>
               <h2>
                 <CalendarDays size={20} />
-                {ar ? "المواعيد" : "Appointments"}
+                {ar ? "الحجوزات" : "Appointments"}
+                {bookingCount !== null && (
+                  <span className="reception-panel-count" aria-hidden="true">
+                    {bookingCount}
+                  </span>
+                )}
               </h2>
               <button
                 onClick={() =>
@@ -912,7 +1054,16 @@ export function ReceptionDesk({
             </header>
             <AppointmentsPanel
               clinic={clinic}
-              onSelect={select}
+              onCountChange={setBookingCount}
+              onSelect={(appointment) => {
+                updateWorkflowContext?.({
+                  patientId: appointment.patientId,
+                  patientName: appointment.patientName,
+                  appointmentId: appointment.id,
+                  visitId: "",
+                });
+                setRegistration({ mode: "booking", appointment });
+              }}
               filters={appointmentFilters}
               onFiltersChange={setAppointmentFilters}
               columns={prefs.columns}
@@ -930,6 +1081,12 @@ export function ReceptionDesk({
           </section>
         )}
       </div>
+      <p className="reception-desk-footer">
+        <CircleCheck size={16} aria-hidden="true" />
+        {ar
+          ? "الحجوزات تظهر في يومها تلقائيًا · الدور يبدأ بعد إثبات الحضور"
+          : "Bookings appear automatically on their day · Queue order starts after arrival is confirmed"}
+      </p>
       {workflowContext?.patientId && (
         <div className="reception-selection">
           <strong>{workflowContext.patientName || t("patient")}</strong>
@@ -1005,6 +1162,8 @@ export function ReceptionDesk({
         )}
       {registration && (
         <RegistrationDialog
+          patient={registration.patient}
+          newPatient={registration.newPatient}
           clinic={clinic}
           appointment={registration.appointment}
           initialMode={registration.mode}

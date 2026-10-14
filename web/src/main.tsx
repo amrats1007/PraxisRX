@@ -16,7 +16,6 @@ import {
   Globe,
   ArrowLeftRight,
   UserRound,
-  RefreshCw,
   Stethoscope,
   UsersRound,
   HeartPulse,
@@ -560,7 +559,10 @@ function App() {
                   : actor.portal === "guardian"
                     ? "home"
                     : reception
-                      ? nav[0]?.id || "reception"
+                      ? resolveWorkspaceLocation(actor, {
+                          surface: "work",
+                          page: "dashboard",
+                        }).page
                       : "dashboard",
               )
           : undefined
@@ -666,16 +668,6 @@ function App() {
           >
             <LogOut size={18} aria-hidden="true" />
           </button>
-          {administrative && active !== "administration" && (
-            <button
-              className="system-refresh"
-              title={t("refresh")}
-              aria-label={t("refresh")}
-              onClick={() => setRefresh((x) => x + 1)}
-            >
-              <RefreshCw size={17} aria-hidden="true" />
-            </button>
-          )}
           {!actor.mustChangePassword &&
             (actor.portal === "staff" || policiesAcknowledged) && (
               <Notifications />
@@ -813,12 +805,6 @@ function App() {
                           ).format(new Date())}
                         </p>
                         <h1>{pageTitle}</h1>
-                      </div>
-                      <div className="heading-actions">
-                        <button onClick={() => setRefresh((x) => x + 1)}>
-                          <RefreshCw size={16} aria-hidden="true" />
-                          {t("refresh")}
-                        </button>
                       </div>
                     </div>
                   )}

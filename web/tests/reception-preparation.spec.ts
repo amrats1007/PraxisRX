@@ -10,8 +10,31 @@ test("row preparation allows partial save then completion", async ({
   await page
     .getByRole("button", { name: "Maya Synthetic", exact: true })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Visit preparation" });
+  const dialog = page.getByRole("dialog", {
+    name: "Complete pre-visit details",
+  });
   await expect(dialog).toBeVisible();
+  await expect(
+    dialog.locator(".reception-preparation-registration"),
+  ).toHaveAttribute("open", "");
+  await expect(dialog.getByLabel("Visit type", { exact: true })).toBeVisible();
+  await expect(
+    dialog.getByLabel("Queue position", { exact: true }),
+  ).toBeVisible();
+  const footer = dialog.locator(".reception-preparation-footer");
+  await expect(
+    footer.getByRole("button", { name: "Save intake", exact: true }),
+  ).toHaveAttribute("form", "reception-intake-visit-a");
+  await expect(
+    dialog
+      .locator(".registration-intake-details")
+      .getByRole("button", { name: "Save intake", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    dialog.locator("details").filter({
+      has: page.locator("summary", { hasText: "Register and cash receipt" }),
+    }),
+  ).not.toHaveAttribute("open", "");
   await dialog
     .getByLabel("Chief complaint", { exact: true })
     .fill("Synthetic cough");
@@ -37,6 +60,66 @@ test("row preparation allows partial save then completion", async ({
   ).toBeVisible();
   await expect(dialog).toBeVisible();
 });
+test("preparation footer preserves pending-command and revoked-access guards", async ({
+  page,
+}) => {
+  await preparationFixture(page);
+  let finish: (() => Promise<void>) | undefined;
+  let submissions = 0;
+  await page.route("**/api/v1/staff/visits/visit-a/observations", (route) => {
+    submissions++;
+    finish = () => route.fulfill({ json: { data: { ...row, version: 4 } } });
+  });
+  await page
+    .getByRole("button", { name: "Maya Synthetic", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .getByLabel("Chief complaint", { exact: true })
+    .fill("Owned partial intake");
+  const save = dialog
+    .locator(".reception-preparation-footer")
+    .getByRole("button", { name: "Save intake", exact: true });
+  await save.click();
+  await expect.poll(() => submissions).toBe(1);
+  await expect(save).toBeDisabled();
+  await page.evaluate(() =>
+    (window as any).preparationPermissions(["queue.read"]),
+  );
+  await expect(
+    dialog.getByRole("button", { name: "Save intake", exact: true }),
+  ).toHaveCount(0);
+  await finish!();
+  await page.evaluate(() =>
+    (window as any).preparationPermissions(["queue.read", "visits.intake"]),
+  );
+  await expect(
+    dialog.getByText(
+      "Review and adopt an existing record to resolve the previous command. Absence from this page does not prove it failed.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Save intake", exact: true }),
+  ).toHaveCount(0);
+  expect(submissions).toBe(1);
+});
+
+test("read-only preparation has no footer write action", async ({ page }) => {
+  await preparationFixture(page, ["queue.read", "clinical.read"]);
+  await page
+    .getByRole("button", { name: "Maya Synthetic", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.locator(".reception-preparation-footer button"),
+  ).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "Save intake", exact: true }),
+  ).toHaveCount(0);
+});
+
 test("unverified transfer is not paid", async ({ page }) => {
   await preparationFixture(page);
   await page
@@ -47,7 +130,9 @@ test("unverified transfer is not paid", async ({ page }) => {
     dialog.getByText("Payment outstanding", { exact: true }),
   ).toBeVisible();
   await expect(
-    dialog.getByText("Transfer awaiting verification", { exact: true }),
+    dialog
+      .locator(".reception-counts")
+      .getByText("Transfer awaiting verification", { exact: true }),
   ).toBeVisible();
 });
 
@@ -62,6 +147,7 @@ test("live intake keeps edited version and other section drafts", async ({
   await dialog
     .getByLabel("Chief complaint", { exact: true })
     .fill("Local draft");
+  await dialog.getByText("Register and cash receipt", { exact: true }).click();
   await dialog
     .getByLabel("Receipt reference", { exact: true })
     .fill("Keep financial draft");
@@ -130,6 +216,7 @@ test("cash request lost replays identical key body after reopening", async ({
     .getByRole("button", { name: "Maya Synthetic", exact: true })
     .click();
   const dialog = page.getByRole("dialog");
+  await dialog.getByText("Register and cash receipt", { exact: true }).click();
   const cashForm = dialog.locator("form").filter({
     has: page.getByRole("button", {
       name: "Record cash receipt",
@@ -160,6 +247,10 @@ test("permission revocation purges confirmed financial bodies and keeps recovery
   await preparationFixture(page);
   await page
     .getByRole("button", { name: "Maya Synthetic", exact: true })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByText("Register and cash receipt", { exact: true })
     .click();
   const form = page
     .getByRole("dialog")
@@ -330,7 +421,9 @@ test("optional external result never blocks server room entry and unavailable fe
     page.getByText("Visit fee settled", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText("Transfer awaiting verification", { exact: true }),
+    page
+      .locator(".reception-counts")
+      .getByText("Transfer awaiting verification", { exact: true }),
   ).toBeVisible();
   await page.route("**/api/v1/staff/visits/visit-a/room-entry", (route) => {
     calls.push({
@@ -343,7 +436,10 @@ test("optional external result never blocks server room entry and unavailable fe
       json: { data: { ...row, status: "in_room", version: 4 } },
     });
   });
-  await page.getByRole("button", { name: "Enter room", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Enter room", exact: true })
+    .click();
   await expect
     .poll(() => calls.filter((c) => c.path.endsWith("/room-entry")).length)
     .toBe(1);
@@ -407,6 +503,7 @@ test("queue urgency and display sorting never submit queue mutations", async ({
   await page.evaluate(() => (window as any).preparationRefresh());
   await expect(page.locator("tbody tr").last()).toContainText("Later arrival");
   await page.getByLabel("Queue sort").selectOption("name");
+  await page.locator(".reception-queue-search-filters > summary").click();
   await page.getByLabel("Queue priority").selectOption("urgent");
   expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
 });
@@ -542,8 +639,13 @@ test("preparation retains explicit manual queue and room-exit commands", async (
   await page
     .getByRole("button", { name: "Maya Synthetic", exact: true })
     .click();
-  await page.getByText("Manual queue order", { exact: true }).click();
-  await page.getByLabel("Queue position", { exact: true }).fill("2");
+  await expect(
+    page.getByRole("dialog").locator(".reception-preparation-queue"),
+  ).toHaveAttribute("open", "");
+  await page
+    .getByRole("dialog")
+    .getByLabel("Queue position", { exact: true })
+    .fill("2");
   await page
     .getByLabel("Queue change reason", { exact: true })
     .fill("Keep family sequence");
@@ -578,7 +680,12 @@ test("registration priority and carry-forward refresh preserve dirty intake and 
   page,
 }) => {
   const calls = await preparationFixture(page);
-  let current: any = { ...row, operatingDay: "2030-01-13", queueOrder: 2 };
+  let current: any = {
+    ...row,
+    operatingDay: "2030-01-13",
+    queueOrder: 2,
+    source: "Legacy clinic source",
+  };
   await page.route(
     "**/api/v1/staff/reception/visits/visit-a/preparation",
     (route) =>
@@ -630,7 +737,15 @@ test("registration priority and carry-forward refresh preserve dirty intake and 
   await page
     .getByLabel("Chief complaint", { exact: true })
     .fill("Keep original intake");
-  await page.getByText("Edit visit registration", { exact: true }).click();
+  await expect(
+    page.getByRole("dialog").locator(".reception-preparation-registration"),
+  ).toHaveAttribute("open", "");
+  const source = page.getByRole("dialog").getByRole("combobox", {
+    name: "Source",
+    exact: true,
+  });
+  await expect(source).toHaveValue("Legacy clinic source");
+  await expect(source.locator('option[value="staff"]')).toHaveText("Reception");
   await page
     .getByRole("dialog")
     .getByLabel("Priority", { exact: true })
@@ -642,9 +757,16 @@ test("registration priority and carry-forward refresh preserve dirty intake and 
   await expect(
     page.getByText("Urgent — queue order retained", { exact: true }),
   ).toBeVisible();
+  expect(calls.find((c) => c.path.endsWith("/registration"))?.body.source).toBe(
+    "Legacy clinic source",
+  );
+  await expect(source).toHaveValue("Legacy clinic source");
   await expect(page.getByLabel("Chief complaint", { exact: true })).toHaveValue(
     "Keep original intake",
   );
+  await page
+    .getByText("Carry forward a waiting visit", { exact: true })
+    .click();
   await page.getByLabel("Carry-forward reason").fill("Returned today");
   await page
     .getByRole("button", { name: "Carry waiting visit to today" })
@@ -1949,7 +2071,9 @@ test("confirmed intake shows saved measurements after an asynchronous current-ve
   await page
     .getByRole("button", { name: "Maya Synthetic", exact: true })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Visit preparation" });
+  const dialog = page.getByRole("dialog", {
+    name: "Complete pre-visit details",
+  });
   await dialog
     .getByLabel("Chief complaint", { exact: true })
     .fill("Reviewed synthetic cough");
@@ -1966,17 +2090,48 @@ test("confirmed intake shows saved measurements after an asynchronous current-ve
   ).toHaveValue("Reviewed synthetic cough");
 });
 
-
-test("shared task completion has readable Arabic and English labels for general and vaccine work", async ({ page }) => {
+test("shared task completion has readable Arabic and English labels for general and vaccine work", async ({
+  page,
+}) => {
   for (const lang of ["ar", "en"]) {
-    await page.setContent(`<html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><body><div id="root"></div></body></html>`);
-    const code = buildTaskLabelFixture({ stdin: {
-      contents: `import React from 'react';import {createRoot} from 'react-dom/client';import {TaskCompletion} from './src/clinical';import {AppContext} from './src/ui';import {dictionary} from './src/i18n';const lang=${JSON.stringify(lang)};createRoot(document.getElementById('root')).render(<AppContext.Provider value={{lang,t:key=>dictionary[lang][key]||key,actor:{id:'synthetic',portal:'staff',permissions:['tasks.manage']},online:true,refresh:0,changed:()=>{},notify:()=>{}}}><TaskCompletion task={{id:'synthetic-general',kind:'check',version:1}} stock={{}}/><TaskCompletion task={{id:'synthetic-vaccine',kind:'vaccination',version:1,body:{doseAmount:0,doseUnit:'ml',quantity:0}}} stock={{containers:[]}}/></AppContext.Provider>);`,
-      loader: "tsx", resolveDir: process.cwd(),
-    }, bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic", loader: { ".css": "empty" } }).outputFiles[0].text;
+    await page.setContent(
+      `<html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><body><div id="root"></div></body></html>`,
+    );
+    const code = buildTaskLabelFixture({
+      stdin: {
+        contents: `import React from 'react';import {createRoot} from 'react-dom/client';import {TaskCompletion} from './src/clinical';import {AppContext} from './src/ui';import {dictionary} from './src/i18n';const lang=${JSON.stringify(lang)};createRoot(document.getElementById('root')).render(<AppContext.Provider value={{lang,t:key=>dictionary[lang][key]||key,actor:{id:'synthetic',portal:'staff',permissions:['tasks.manage']},online:true,refresh:0,changed:()=>{},notify:()=>{}}}><TaskCompletion task={{id:'synthetic-general',kind:'check',version:1}} stock={{}}/><TaskCompletion task={{id:'synthetic-vaccine',kind:'vaccination',version:1,body:{doseAmount:0,doseUnit:'ml',quantity:0}}} stock={{containers:[]}}/></AppContext.Provider>);`,
+        loader: "tsx",
+        resolveDir: process.cwd(),
+      },
+      bundle: true,
+      write: false,
+      platform: "browser",
+      format: "iife",
+      jsx: "automatic",
+      loader: { ".css": "empty" },
+    }).outputFiles[0].text;
     await page.addScriptTag({ content: code });
-    await expect(page.getByLabel(lang === "ar" ? "توثيق التنفيذ" : "Completion record", { exact: true })).toHaveCount(2);
-    for (const label of lang === "ar" ? ["العبوة", "موضع الإعطاء", "طريقة الإعطاء", "كمية الجرعة المعطاة", "وحدة الجرعة المعطاة"] : ["Container", "Site", "Route", "Administered dose amount", "Administered dose unit"]) await expect(page.getByLabel(label, { exact: true })).toBeVisible();
+    await expect(
+      page.getByLabel(lang === "ar" ? "توثيق التنفيذ" : "Completion record", {
+        exact: true,
+      }),
+    ).toHaveCount(2);
+    for (const label of lang === "ar"
+      ? [
+          "العبوة",
+          "موضع الإعطاء",
+          "طريقة الإعطاء",
+          "كمية الجرعة المعطاة",
+          "وحدة الجرعة المعطاة",
+        ]
+      : [
+          "Container",
+          "Site",
+          "Route",
+          "Administered dose amount",
+          "Administered dose unit",
+        ])
+      await expect(page.getByLabel(label, { exact: true })).toBeVisible();
     await expect(page.locator("body")).not.toContainText("ï؟½");
     await expect(page.locator("body")).not.toContainText("�");
   }

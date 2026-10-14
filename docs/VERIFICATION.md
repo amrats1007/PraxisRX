@@ -1155,3 +1155,44 @@ Latest canonical identities, superseding the preceding administration build:
 | `web/dist/assets/index-M38gm2RN.css` | — | `A0D0E607014F066E182B71D003655515FC029B46D39F56950F896F16FFBACCC6` |
 
 Visual evidence is under `.local/shared-header-review`; broad and targeted browser artifacts are under `.local/shared-header-regressions` and `.local/shared-header-targeted`. Build, staged/canonical reports, plan outputs and the immediate prior installer snapshot remain under `.local/shared-header-installer-build-20261013`. Earlier installer snapshots remain retained. The fixed 1.0.0 fresh-install-only boundary and separate physical clinic-host acceptance described above still apply.
+
+## Reception redesign and portal adjustments: installer refresh — 2026-10-14
+
+Both canonical installers now contain the current reception booking/registration desk redesign, matching clinic-identity sizes on the portal entry pages, and removal of the shared refresh controls. The rebuilt frontend references `index-DxUoSvp8.js` and `index-7c2LFQzn.css`.
+
+The canonical packaging procedure was copied into an evidence-local runner with only four deployment-path substitutions and two native-test reuse substitutions. All 522 native/build inputs matched the prior final input snapshot, with no missing or new native files; both architecture-specific `go vet` calls were retained and passed. Prior amd64 evidence consists of retained passing cases across runs and the successful eight-case ACL-sensitive rerun, not one clean full-suite invocation. The prior complete 386 suite passed. The frontend production build and all native packaging steps ran afresh. The tracked canonical builder was not changed.
+
+Staged verification passed and was independently repeated. All 18 generated files were then copied with per-file SHA256 equality checks; canonical verification passed after publication. Both embedded servers match the exact current frontend/PWA bytes and default policies, with correct PE/UAC, ZIP allowlists, release metadata, notices and checksums. Version remains 1.0.0; schema and update protocol remain 1.
+
+| Canonical installer | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 40,287,744 | `bc79b286758d5f157eb7679377509b14a102eb31cc11fca1ea6d197708f70e39` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 39,207,936 | `1be0eeb16ed1b20990c39e3fda1838a51cb55bbd33fa00111f8201bc8cbc7358` |
+
+Build provenance, logs, native input equality, staged/independent/canonical verifier reports, copied-file hashes and the preceding installer snapshot are retained in `.local/reception-redesign-installer-build-20261014`. Verification was file-only; packaging queried server version/release descriptors but did not perform host installation or update. Physical clinic-host acceptance remains unperformed. These different-byte 1.0.0 installers are for fresh installation; the existing same-version replacement guard remains intact.
+
+## Complete reception applications and dialogs — 2026-10-14
+
+The current implementation and canonical installers cover all six approved reception applications, real pending request/task counters and the complete registration/booking/preparation/review/followup/edit/cancellation dialog workflows. The clinic identity sizing and shared refresh-control removals remain included. The default mobile desk stacks both panels; the four view buttons retain explicit single-panel/overlay selection. The exact selected interactive HTML source and all rendered comparisons are recorded in `design-qa.md`.
+
+Local verification:
+
+- Production TypeScript/Vite build passed; formatting of changed frontend files passed with existing Windows line endings preserved (`--end-of-line auto`), and `git diff --check` passed.
+- Forty-one desk/layout cases and 37 other-tab cases have passing scoped evidence across runs and corrected targeted reruns. The dialog ledger records 95 distinct registration/preparation/results/state cases across retained checkpoints; two additional doctor-result regressions passed, proving capture-once across unresolved upload resumption and unrelated-patient rejection while preserving authorized pre-merge/previous-visit provenance. Ten affected preparation cases passed after the footer change, including pending/revoked command and read-only guards; existing custom source preservation also passed. These are coverage statements across retained runs, not a claim that one final 95-case suite ran cleanly.
+- All 16 new concept behavior cases and 56 screenshot cases have passing evidence across coordinated waves. The 56 comparisons cover six tabs and eight dialog states at 1024 × 900 / 390 × 900, light/dark, with full-frame, focused and internal-scroll bottom evidence. Final focused repairs passed 21/21 and source localization 5/5. All reported P2 findings were closed; no captured page error or horizontal overflow remains. The 16 concept behaviors passed in Firefox and WebKit (32 executions); final preparation hierarchy passed in all three engines.
+- Both complete affected Go packages, `internal/operations` and `internal/app`, passed on Windows/amd64 and Windows/386 with pinned Go 1.27.1, CGO disabled and serial compilation. Four new aggregate-filter tests verify arrived and needs-preparation semantics, permissions and filtering before pagination. The packaging guard matched all 523 fresh native inputs and 520 unchanged inputs against retained prior native evidence, allowing only the two operations changes and new test. Unaffected amd64 evidence comprises retained passing cases across runs plus eight compatible-temp ACL reruns; unaffected 386 evidence is a retained complete suite. Both architecture-specific `go vet` calls ran afresh and passed.
+- The unchanged canonical packaging script was copied into an evidence-local runner with four deployment-path substitutions and two explicitly guarded native-test reuse substitutions. Every frontend, native client/server, resource/manifest, payload ZIP and bundled installer packaging step ran afresh. The original 18-file installer directory was copied and hash-verified once before rebuilding. An initial completed packaging pass preceded the final source localization and was superseded by the subsequent complete build; its logs are retained in `before-source-localization`.
+- Final staged payload verification passed and was independently repeated after the second build completed. All 18 files were published with per-file SHA256 equality checks, then canonical verification passed. It confirms both PE architectures/UAC manifests, exact payload allowlists, current frontend/PWA/public assets, metadata, notices, default policies and checksum sidecars. The result is `frontendMatchesCurrentBuild: true`, `defaultPoliciesMatchSource: true`, `executablesLaunched: false`, version 1.0.0 and schema/update protocol 1. The 99 frozen frontend source/public/config inputs remained identical after packaging and publication.
+
+Latest canonical identities, superseding the earlier desk-only reception packages:
+
+| Canonical installer | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 40,303,104 | `4adc3d1e85b2d342fde6c36267c8aa4bb423577256d71225ce5a9eb64d7a8ecb` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 39,228,416 | `a63f90b0f1f4d0a35b4861d5ed25be5f1b045c6ac5132014bb500360db63e691` |
+
+Embedded current frontend: `index-DjJ8Mb6e.js` and `index-DHjC2z8W.css`. The built synthetic desk and registration window were also inspected in the in-app browser; this is a local demonstration with isolated records. No host installer was executed for installation/update, no completed installation was replaced, and no product version was changed.
+
+The exact source/actual matrix, final findings and actual six-tab overview are under `.local/reception-complete-visual-qa`. Browser coverage and rerun ledgers are retained in the corresponding `.local/reception-*` directories. Native architecture logs/input snapshots are in `.local/reception-complete-native-tests`. The final build/provenance, source freeze, staged/independent/canonical reports, copied-file hashes and previous installers are in `.local/reception-complete-installer-build-20261014`.
+
+These different-byte 1.0.0 installers are for fresh installation. The supported update path still rejects a completed older 1.0.0 installation with different bytes at the same version. Physical clinic-host installation, data-retention and LAN-client acceptance remain unperformed.

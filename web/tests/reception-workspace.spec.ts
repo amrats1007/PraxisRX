@@ -1,6 +1,171 @@
 import { test, expect } from "@playwright/test";
 import { receptionFixture } from "./helpers/reception-fixture";
 test.use({ serviceWorkers: "block" });
+test("approved desk presents patient rows and guards room review", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 1187 });
+  const fixture = await receptionFixture(page, {
+    permissions: ["*"],
+    lang: "ar",
+  });
+  const people = ["سليم أحمد", "مريم خالد", "ليلى عمر", "آدم محمود"];
+  const snapshot = fixture.day();
+  const rows = people.map((patientName, index) => ({
+    ...snapshot.rows[0],
+    id: `appointment:preview-${index}`,
+    appointmentId: `preview-${index}`,
+    patientId: `RX-001${index}`,
+    canonicalPatientId: `RX-001${index}`,
+    patientName,
+    kind: index < 2 ? "visit" : "expected",
+    status: index < 2 ? "waiting" : "expected",
+    visitId: index < 2 ? `visit-${index}` : undefined,
+    queueOrder: index < 2 ? index + 1 : undefined,
+    slotAt: `2026-10-13T0${index + 6}:30:00Z`,
+    readiness:
+      index < 2
+        ? {
+            paymentStatus: index === 0 ? "outstanding" : "settled",
+            preparationStatus: index === 0 ? "incomplete" : "complete",
+          }
+        : undefined,
+  }));
+  fixture.setDay({
+    ...snapshot,
+    rows,
+    counts: { expected: 2, waiting: 2, inRoom: 0, previous: 0 },
+  });
+  await page.route("**/api/v1/staff/appointments?**", (route) =>
+    route.fulfill({
+      json: {
+        data: people.slice(1).map((patientName, index) => ({
+          id: `booking-${index}`,
+          patientId: `RX-001${index + 1}`,
+          patientName,
+          startAt: `2026-10-14T0${index + 6}:30:00Z`,
+          status: "scheduled",
+          visitType: "exam",
+          source: "phone",
+          version: 1,
+        })),
+      },
+    }),
+  );
+  fixture.pushEvent("reception.queue.changed");
+  const queue = page.locator(".reception-queue-panel");
+  await expect(
+    queue.getByRole("button", { name: "إثبات حضور ومراجعة", exact: true }),
+  ).toHaveCount(2);
+  const enter = queue.getByRole("button", { name: "دخول الغرفة", exact: true });
+  await expect(enter.nth(0)).toBeDisabled();
+  await expect(enter.nth(1)).toBeEnabled();
+  await expect(
+    page.getByRole("combobox", { name: "ابحث عن المريض أولًا", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".sidebar")).toHaveCount(0);
+  await page.screenshot({
+    path: "../.local/reception-redesign/desktop.png",
+    fullPage: true,
+  });
+  await enter.nth(1).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(fixture.mutations).toHaveLength(0);
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "إغلاق", exact: true })
+    .click();
+  await page.setViewportSize({ width: 390, height: 1000 });
+  await expect(page.locator(".reception-panel:visible")).toHaveCount(2);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.screenshot({
+    path: "../.local/reception-redesign/mobile.png",
+    fullPage: true,
+  });
+});
+test("desk search opens the existing registration dialog without writing", async ({
+  page,
+}) => {
+  const fixture = await receptionFixture(page, {
+    permissions: [
+      "queue.read",
+      "queue.manage",
+      "appointments.manage",
+      "patients.read",
+    ],
+  });
+  await page.route("**/api/v1/staff/patients?search=**", (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            id: "p1",
+            name: "Little Nour",
+            dob: "2023-05-01",
+            phone: "01000000001",
+            address: "Synthetic street",
+          },
+        ],
+      },
+    }),
+  );
+  await page
+    .getByRole("combobox", { name: "Find the patient first", exact: true })
+    .fill("Nour");
+  await page.getByRole("option").filter({ hasText: "Little Nour" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByText("Selected child: Little Nour", { exact: true }),
+  ).toBeVisible();
+  expect(fixture.mutations).toHaveLength(0);
+});
+test("new patient opens demographics directly from the desk", async ({
+  page,
+}) => {
+  const fixture = await receptionFixture(page, {
+    permissions: [
+      "queue.read",
+      "queue.manage",
+      "patients.read",
+      "patients.register",
+    ],
+  });
+  await page.route("**/api/v1/staff/patients?search=**", (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            id: "p1",
+            name: "Little Nour",
+            dob: "2023-05-01",
+            phone: "01000000001",
+            address: "Synthetic street",
+          },
+        ],
+      },
+    }),
+  );
+  await page
+    .getByRole("button", { name: "Register arrival", exact: true })
+    .click();
+  const previous = page.getByRole("dialog");
+  await previous
+    .getByRole("combobox", { name: "Search child", exact: true })
+    .fill("Nour");
+  await previous.getByRole("option").filter({ hasText: "Little Nour" }).click();
+  await expect(
+    previous.getByText("Selected child: Little Nour", { exact: true }),
+  ).toBeVisible();
+  await previous.press("Escape");
+  await page.getByRole("button", { name: "New patient", exact: true }).click();
+  await expect(
+    page.getByRole("dialog").locator('input[name="name"]'),
+  ).toBeVisible();
+  expect(fixture.mutations).toHaveLength(0);
+});
 test("assistant has one header and app strip without sidebar", async ({
   page,
 }) => {
@@ -146,6 +311,7 @@ test("booking browser date and operating day survive live room refresh", async (
     permissions: ["queue.read", "appointments.manage", "clinical.read"],
   });
   await page.getByLabel("Appointment date", { exact: true }).fill("2026-10-14");
+  await page.getByText("More appointment filters", { exact: true }).click();
   await expect
     .poll(() =>
       f.requests.some((path) => path.includes("appointments?day=2026-10-14")),
@@ -169,7 +335,8 @@ test("booking browser date and operating day survive live room refresh", async (
     page.getByLabel("Appointment date", { exact: true }),
   ).toHaveValue("2026-10-14");
   await expect(page).toHaveURL(/\/staff\/reception$/);
-  await expect(page.locator(".reception-operating-day")).toContainText(
+  await expect(page.locator(".reception-operating-day")).toHaveAttribute(
+    "data-day",
     "2026-10-13",
   );
 });
@@ -222,7 +389,8 @@ test("server midnight refreshes once and retains occupied room", async ({
       () => f.requests.filter((path) => path.includes("reception/day")).length,
     )
     .toBe(initial + 1);
-  await expect(page.locator(".reception-operating-day")).toContainText(
+  await expect(page.locator(".reception-operating-day")).toHaveAttribute(
+    "data-day",
     "2026-10-13",
   );
   f.setDay({
@@ -233,7 +401,8 @@ test("server midnight refreshes once and retains occupied room", async ({
     room: { ...near.rows[0], patientName: "Room child", status: "in_room" },
   });
   await page.clock.runFor(1100);
-  await expect(page.locator(".reception-operating-day")).toContainText(
+  await expect(page.locator(".reception-operating-day")).toHaveAttribute(
+    "data-day",
     "2026-10-14",
   );
   expect(
@@ -310,6 +479,7 @@ test("appointment saved views restore server filters and customization without s
     permissions: ["queue.read", "appointments.manage"],
   });
   await page.getByLabel("Appointment date", { exact: true }).fill("2026-10-14");
+  await page.getByText("More appointment filters", { exact: true }).click();
   await page
     .getByLabel("Search appointments", { exact: true })
     .fill("Transient");
@@ -325,7 +495,6 @@ test("appointment saved views restore server filters and customization without s
   await page
     .getByRole("combobox", { name: "Appointment status", exact: true })
     .selectOption("waiting");
-  await page.getByText("More appointment filters", { exact: true }).click();
   await page
     .getByRole("combobox", { name: "Appointment visit type", exact: true })
     .selectOption("exam");
@@ -418,6 +587,7 @@ test("appointment filters reset the server page without a queue mutation", async
       ),
     )
     .toBe(true);
+  await page.getByText("More appointment filters", { exact: true }).click();
   await page
     .getByRole("combobox", { name: "Appointment priority", exact: true })
     .selectOption("urgent");

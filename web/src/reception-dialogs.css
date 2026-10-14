@@ -1,0 +1,345 @@
+.app-modal[id^="reception-"],
+.app-modal:has(.reception-visit-payments) {
+  width: min(700px, calc(100% - 32px));
+  max-height: calc(100dvh - 48px);
+  margin-block: 24px auto;
+  border-radius: 14px;
+  font-size: 14px;
+  box-shadow: 0 20px 60px #203a4044;
+}
+.app-modal[id^="reception-"]::backdrop,
+.app-modal:has(.reception-visit-payments)::backdrop {
+  background: #203a405c;
+}
+html[data-theme="dark"] .app-modal[id^="reception-"]::backdrop,
+html[data-theme="dark"] .app-modal:has(.reception-visit-payments)::backdrop {
+  background: #0009;
+}
+.app-modal[id^="reception-"] .modal-heading,
+.app-modal:has(.reception-visit-payments) .modal-heading {
+  padding: 15px 19px;
+  gap: 12px;
+}
+.app-modal[id^="reception-"] .modal-heading h2,
+.app-modal:has(.reception-visit-payments) .modal-heading h2 {
+  font-size: 17px;
+  font-weight: 500;
+}
+.app-modal[id^="reception-"] .modal-subtitle {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.app-modal[id^="reception-"] .modal-content,
+.app-modal:has(.reception-visit-payments) .modal-content {
+  padding: 18px;
+}
+.app-modal[id^="reception-"] :is(button, input, select, textarea),
+.app-modal:has(.reception-visit-payments) :is(button, input, select, textarea) {
+  font-size: 14px;
+  border-radius: 8px;
+  min-height: 38px;
+}
+.app-modal[id^="reception-"] :is(input, select, textarea),
+.app-modal:has(.reception-visit-payments) :is(input, select, textarea) {
+  width: 100%;
+  padding: 9px 11px;
+}
+.app-modal[id^="reception-"] .modal-close {
+  min-height: 34px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+.app-modal[id^="reception-"] .field,
+.app-modal[id^="reception-"] .registration-visit-fields > label,
+.app-modal:has(.reception-visit-payments) .field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 4px;
+  margin: 0;
+  font-size: 12px;
+}
+.reception-dialog-subtitle {
+  margin: -5px 0 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.app-modal[id^="reception-"]
+  :is(
+    .reception-registration-identity,
+    .booking-request-identity,
+    .task-source,
+    .reception-dialog-identity
+  ) {
+  display: flex;
+  align-items: center;
+  gap: 10px 22px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  padding: 12px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--teal-soft);
+}
+.reception-registration-identity .registration-selected-name {
+  margin: 0;
+  width: 100%;
+  font-weight: 600;
+}
+.reception-registration-identity > button {
+  font-size: 12px;
+  min-height: 30px;
+  padding: 4px 8px;
+}
+.registration-new-fields {
+  display: block;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.registration-new-fields > legend {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.reception-dialog-fields,
+.app-modal[id^="reception-"] .registration-visit-fields,
+.app-modal[id^="reception-"] .form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.reception-dialog-fields .wide,
+.app-modal[id^="reception-"]
+  :is(
+    .form-grid .wide,
+    .form-grid > p,
+    .form-grid > button,
+    .form-grid .form-actions
+  ) {
+  grid-column: 1 / -1;
+}
+.app-modal[id^="reception-"] .form-grid > fieldset {
+  display: contents;
+}
+#reception-followup-dialog .modal-content > fieldset {
+  display: block;
+}
+.booking-request-controls
+  > :is(.registration-price, .reception-dialog-footer, .callout, .check) {
+  grid-column: 1 / -1;
+}
+.registration-post-fields {
+  display: block;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.app-modal[id^="reception-"] .registration-content-fields {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.app-modal[id^="reception-"] .registration-mode-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 13px 0;
+}
+.registration-mode-choice button {
+  flex: 1;
+}
+.registration-mode-choice button[aria-pressed="true"] {
+  border-color: var(--teal);
+  color: var(--teal);
+  background: var(--teal-soft);
+}
+.app-modal[id^="reception-"] .registration-price {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  grid-column: 1 / -1;
+  margin: 2px 0;
+  padding: 12px;
+  border-radius: 9px;
+  border: 0;
+  background: var(--bg);
+}
+.registration-price > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.registration-price strong {
+  font-size: 16px;
+  color: var(--teal);
+}
+.registration-price select {
+  max-width: 235px;
+}
+.app-modal[id^="reception-"] details,
+.reception-visit-payments details {
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  padding: 11px 0;
+  margin: 0;
+  min-width: 0;
+}
+.app-modal[id^="reception-"] summary,
+.reception-visit-payments summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+}
+.app-modal[id^="reception-"] details[open] > :not(summary) {
+  margin-top: 12px;
+}
+.app-modal[id^="reception-"]
+  :is(.registration-arrival-time, .registration-late-arrival) {
+  margin: 0;
+}
+.reception-dialog-pill {
+  display: inline-flex;
+  padding: 2px 7px;
+  margin-inline-start: 8px;
+  border-radius: 5px;
+  background: var(--bg);
+  font-size: 11px;
+  color: var(--muted);
+}
+.reception-dialog-pill.pending {
+  background: #fff2d8;
+  color: #946724;
+}
+.reception-dialog-note,
+.app-modal[id^="reception-"] small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.reception-dialog-note {
+  margin: 12px 0;
+}
+.app-modal[id^="reception-"] .reception-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 14px -18px -18px;
+  padding: 14px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.reception-dialog-footer > small {
+  margin-inline-end: auto;
+}
+.reception-preparation-footer > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.reception-preparation-footer:not(:has(button)) {
+  display: none;
+}
+.registration-saved-state {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 9px;
+  padding: 12px;
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.registration-duplicates {
+  padding: 12px;
+  margin: 12px 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.registration-duplicates > button {
+  width: 100%;
+  justify-content: flex-start;
+  margin-top: 8px;
+  text-align: start;
+}
+.app-modal[id^="reception-"] .booking-request-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.reception-visit-payments > h3,
+.app-modal[id^="reception-"] .visit-preparation h3 {
+  font-size: 15px;
+}
+.reception-visit-payments .form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.reception-visit-payments .form-grid > fieldset {
+  display: contents;
+}
+.reception-visit-payments .form-grid button[type="submit"] {
+  grid-column: 1 / -1;
+}
+.reception-visit-payments .registration-price {
+  background: var(--bg);
+  border-radius: 9px;
+  padding: 12px;
+}
+[data-theme="dark"] .reception-dialog-pill.pending {
+  background: #49381d;
+  color: #edc783;
+}
+@media (max-width: 430px) {
+  .app-modal[id^="reception-"],
+  .app-modal:has(.reception-visit-payments) {
+    width: calc(100% - 20px);
+    max-height: calc(100dvh - 20px);
+    margin-block: 10px auto;
+  }
+  .app-modal[id^="reception-"] .modal-content {
+    padding: 14px;
+  }
+  .reception-dialog-fields,
+  .app-modal[id^="reception-"] .registration-visit-fields,
+  .app-modal[id^="reception-"] .form-grid,
+  .reception-visit-payments .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-modal[id^="reception-"] .registration-price {
+    flex-wrap: wrap;
+  }
+  .registration-price select {
+    max-width: none;
+  }
+  .app-modal[id^="reception-"] :is(input, select, textarea),
+  .app-modal:has(.reception-visit-payments) :is(input, select, textarea) {
+    font-size: 16px;
+  }
+  .app-modal[id^="reception-"] .reception-dialog-footer {
+    margin-inline: -14px;
+    margin-bottom: -14px;
+    padding: 14px;
+  }
+  .reception-dialog-footer > small {
+    width: 100%;
+  }
+}
+@media (pointer: coarse) {
+  .app-modal[id^="reception-"] button,
+  .app-modal:has(.reception-visit-payments) button {
+    min-height: 44px;
+  }
+}

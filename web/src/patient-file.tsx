@@ -29,6 +29,7 @@ import {
 } from "./reception-model";
 import type { ReceptionDraft } from "./reception-state";
 import "./patient-file.css";
+import "./reception-apps.css";
 export function PatientFile({ clinic }: { clinic: Row }) {
   const {
       actor,
@@ -69,12 +70,27 @@ export function PatientFile({ clinic }: { clinic: Row }) {
             }) ||
             null,
     ),
-    [selectedTab, setTab] = useState(initial.tab || "details"),
+    [selectedTab, setTab] = useState(initial.tab || "overview"),
     [knownId, setKnownId] = useState(""),
     [editOpen, setEdit] = useState(false),
     [showId, setShowId] = useState(false),
     [refresh, setRefresh] = useState(0);
   const tabs = [
+      {
+        id: "overview",
+        label: ar ? "نظرة عامة" : "Overview",
+        allowed:
+          c.registryRead ||
+          c.clinicalRead ||
+          c.booking ||
+          c.captureResults ||
+          c.uploadAttachments ||
+          can("clinical.sign") ||
+          c.tasks ||
+          receptionFinanceAccess(actor) ||
+          c.messaging ||
+          can("guardians.manage"),
+      },
       {
         id: "details",
         label: ar ? "بيانات الطفل" : "Patient details",
@@ -189,13 +205,15 @@ export function PatientFile({ clinic }: { clinic: Row }) {
       </p>
     );
   return (
-    <div className="patient-file">
+    <section className="patient-file reception-app-panel">
       <div className="patient-file-search">
         {c.registryRead ? (
           <PatientSearch
             value={selection?.patientName || ""}
             onSelect={choose}
             onNew={() => navigate?.("reception")}
+            label={ar ? "ابحث عن ملف المريض" : "Find a patient file"}
+            showNew={false}
           />
         ) : (
           <form
@@ -238,7 +256,7 @@ export function PatientFile({ clinic }: { clinic: Row }) {
       </div>
       {selection ? (
         <>
-          <Card className="patient-file-header">
+          <Card className="patient-file-header reception-file-identity">
             <div className="patient-file-identity">
               <div>
                 <h2>
@@ -253,6 +271,13 @@ export function PatientFile({ clinic }: { clinic: Row }) {
                     {patient.data.phone || "—"}
                   </p>
                 )}
+                <p className="reception-file-number">
+                  {ar ? "رقم المريض: " : "Patient number: "}
+                  <bdi dir="ltr">{selection.patientId}</bdi>
+                  {c.registryRead && patient.data?.address && (
+                    <span>{patient.data.address}</span>
+                  )}
+                </p>
                 <button onClick={() => setShowId(!showId)}>
                   {ar ? "معرّف المريض الحالي" : "Current patient identifier"}
                 </button>
@@ -362,6 +387,113 @@ export function PatientFile({ clinic }: { clinic: Row }) {
             aria-labelledby={`patient-tab-${active}`}
             key={`${selection.patientId}|${refresh}|${active}`}
           >
+            {active === "overview" && (
+              <div className="reception-file-overview">
+                {c.registryRead && (
+                  <article className="reception-app-row">
+                    <strong>
+                      {ar
+                        ? "البيانات الأساسية والأسرة"
+                        : "Basic details and family"}
+                    </strong>
+                    <small>
+                      {patient.data?.guardianName ||
+                        patient.data?.phone ||
+                        (ar
+                          ? "أرقام التواصل · العلاقة بولي الأمر · سجل تعديلات الهوية"
+                          : "Contact details · Family relationships · Identity amendment history")}
+                    </small>
+                    <div className="row-actions">
+                      <button onClick={() => setTab("details")}>
+                        {ar ? "البيانات الأساسية" : "Basic details"}
+                      </button>
+                      {can("guardians.manage") && (
+                        <button onClick={() => setTab("family")}>
+                          {ar ? "روابط الأسرة" : "Family links"}
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                )}
+                {(c.clinicalRead || c.booking) && (
+                  <article className="reception-app-row">
+                    <strong>
+                      {ar ? "الزيارات والمواعيد" : "Visits and appointments"}
+                    </strong>
+                    <small>
+                      {ar
+                        ? "زيارة اليوم · الزيارات السابقة · المواعيد المرتبطة بالطفل"
+                        : "Today's visit · Previous visits · Appointments linked to the child"}
+                    </small>
+                    <div className="row-actions">
+                      {c.clinicalRead && (
+                        <button onClick={() => setTab("visits")}>
+                          {ar ? "عرض الزيارات" : "View visits"}
+                        </button>
+                      )}
+                      {c.booking && (
+                        <button onClick={() => setTab("appointments")}>
+                          {ar ? "عرض المواعيد" : "View appointments"}
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                )}
+                {(c.clinicalRead ||
+                  c.captureResults ||
+                  c.uploadAttachments ||
+                  can("clinical.sign")) && (
+                  <article className="reception-app-row">
+                    <strong>
+                      {ar
+                        ? "ملف سريري حسب صلاحية الحساب"
+                        : "Clinical file according to account access"}
+                    </strong>
+                    <small>
+                      {ar
+                        ? "البيانات والنتائج والمرفقات المسموح بعرضها"
+                        : "Authorized clinical data, results and attachments"}
+                    </small>
+                    <button onClick={() => setTab("results")}>
+                      {ar
+                        ? "عرض النتائج والمرفقات"
+                        : "View results and attachments"}
+                    </button>
+                  </article>
+                )}
+                {receptionFinanceAccess(actor) && (
+                  <article className="reception-app-row">
+                    <strong>
+                      {ar ? "الحساب المالي" : "Financial account"}
+                    </strong>
+                    <small>
+                      {ar
+                        ? "الرسوم والمدفوعات والإيصالات حسب الصلاحية"
+                        : "Charges, payments and receipts according to account access"}
+                    </small>
+                    <button onClick={() => setTab("account")}>
+                      {ar ? "عرض حساب الطفل" : "View patient account"}
+                    </button>
+                  </article>
+                )}
+                {c.tasks && (
+                  <article className="reception-app-row">
+                    <strong>{ar ? "مهام الطفل" : "Patient tasks"}</strong>
+                    <button onClick={() => setTab("tasks")}>
+                      {ar ? "عرض المهام" : "View tasks"}
+                    </button>
+                  </article>
+                )}
+                {c.messaging && (
+                  <article className="reception-app-row">
+                    <strong>{ar ? "مراسلات الأسرة" : "Family messages"}</strong>
+                    <button onClick={() => setTab("messages")}>
+                      {ar ? "عرض المحادثات" : "View conversations"}
+                    </button>
+                  </article>
+                )}
+              </div>
+            )}
             {active === "details" && (
               <State resource={patient}>
                 {patient.data && <PatientDetails patient={patient.data} />}
@@ -434,7 +566,7 @@ export function PatientFile({ clinic }: { clinic: Row }) {
             : "Select a child to view the sections authorized for your account"}
         </p>
       )}
-    </div>
+    </section>
   );
 }
 function PatientDetails({ patient }: { patient: Row }) {

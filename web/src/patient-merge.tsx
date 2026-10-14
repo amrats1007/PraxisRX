@@ -8,6 +8,7 @@ import {
   runReceptionAttempt,
   isReceptionAttemptRunning,
 } from "./reception-command";
+import "./reception-apps.css";
 export function PatientMerge() {
   const {
       actor,
@@ -234,16 +235,13 @@ export function PatientMerge() {
     setNotice("");
   };
   return (
-    <div className="patient-file">
-      <header>
-        <h1>{ar ? "دمج ملفات الطفل" : "Patient merge"}</h1>
-        <p>
-          {ar
-            ? "اختر الملف المكرر والملف المرجعي بعد التحقق من أنهما لنفس الطفل. يحتفظ الدمج بأصل الزيارات والمدفوعات وروابط الأسرة."
-            : "Choose the duplicate and reference file after verifying the same child. Merge preserves original visits, payments and family links."}
-        </p>
-      </header>
-      <div className="form-grid">
+    <section className="patient-file patient-merge reception-app-panel">
+      <p>
+        {ar
+          ? "اختر الملف المكرر والملف المرجعي بعد التحقق من أنهما لنفس الطفل. يحتفظ الدمج بأصل الزيارات والمدفوعات وروابط الأسرة."
+          : "Choose the duplicate and reference file after verifying the same child. Merge preserves original visits, payments and family links."}
+      </p>
+      <div className="form-grid reception-merge-files">
         <fieldset
           disabled={busy || unresolved}
           aria-label={ar ? "الملف المصدر" : "Source file"}
@@ -253,6 +251,8 @@ export function PatientMerge() {
             value={source?.name || ""}
             onSelect={(p) => pick("source", p)}
             onNew={() => {}}
+            showNew={false}
+            label={ar ? "ابحث عن الملف المصدر" : "Find source file"}
           />
           {source && <PatientIdentity patient={source} />}
         </fieldset>
@@ -265,9 +265,48 @@ export function PatientMerge() {
             value={target?.name || ""}
             onSelect={(p) => pick("target", p)}
             onNew={() => {}}
+            showNew={false}
+            label={ar ? "ابحث عن الملف المرجعي" : "Find reference file"}
+            placeholder={
+              ar
+                ? "ابحث واختر الملف الذي سيبقى مرجعيًا"
+                : "Find the file that will remain the reference"
+            }
           />
           {target && <PatientIdentity patient={target} />}
         </fieldset>
+      </div>
+      <label className="reception-merge-reason">
+        {ar ? "سبب الدمج" : "Merge reason"}
+        <textarea
+          aria-label={ar ? "سبب الدمج" : "Merge reason"}
+          required
+          disabled={
+            !pair ||
+            busy ||
+            unresolved ||
+            draft.completedStages.includes("patient.merge")
+          }
+          value={fields.reason || ""}
+          placeholder={
+            ar
+              ? "سبب موثق بعد مراجعة بيانات الطفل وروابط أولياء الأمور"
+              : "Document the reason after reviewing the child's identity and guardian links"
+          }
+          onChange={(e) => update("reason", e.target.value)}
+        />
+      </label>
+      <div className="reception-app-row reception-merge-note">
+        <strong>
+          {ar
+            ? "مراجعة الهوية وروابط أولياء الأمور قبل الدمج"
+            : "Review identity and guardian links before merging"}
+        </strong>
+        <small>
+          {ar
+            ? "أرقام الملفات القديمة والتاريخ تظل محفوظة"
+            : "Previous file numbers and history remain preserved"}
+        </small>
       </div>
       {source && !target && !!duplicates.data?.length && (
         <Card title={ar ? "ملفات محتمل تكرارها" : "Possible duplicates"}>
@@ -308,6 +347,7 @@ export function PatientMerge() {
         <>
           <Card
             title={ar ? "المقارنة التي تمت مراجعتها" : "Reviewed comparison"}
+            className="reception-merge-review"
           >
             <div className="form-grid">
               {[reviewed.source, reviewed.target].map((p: Row, i: number) => (
@@ -379,15 +419,6 @@ export function PatientMerge() {
                 draft.completedStages.includes("patient.merge")
               }
             >
-              <label>
-                {ar ? "سبب الدمج" : "Merge reason"}
-                <textarea
-                  aria-label={ar ? "سبب الدمج" : "Merge reason"}
-                  required
-                  value={fields.reason || ""}
-                  onChange={(e) => update("reason", e.target.value)}
-                />
-              </label>
               {bindings.map((b) => (
                 <Card key={b.bindingId} title={b.contactName}>
                   <p>{b.relationship}</p>
@@ -476,6 +507,6 @@ export function PatientMerge() {
       )}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
-    </div>
+    </section>
   );
 }

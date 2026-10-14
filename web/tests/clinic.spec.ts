@@ -737,6 +737,13 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
     has: secretary.getByRole("heading", { name: taskTitle, exact: true }),
   });
   await task
+    .getByRole("button", { name: "استكمال المهمة", exact: true })
+    .click();
+  const taskCompletion = secretary.getByRole("dialog", {
+    name: "استكمال المهمة",
+    exact: true,
+  });
+  await taskCompletion
     .getByLabel("توثيق التنفيذ", { exact: true })
     .fill("Synthetic follow-up completed separately after room exit");
   const [completionResponse] = await Promise.all([
@@ -747,7 +754,7 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
         response.request().method() === "POST" &&
         response.ok(),
     ),
-    task.getByRole("button", { name: "حفظ", exact: true }).click(),
+    taskCompletion.getByRole("button", { name: "حفظ", exact: true }).click(),
   ]);
   const completedTask = (await completionResponse.json()).data;
   expect(completedTask).toMatchObject({

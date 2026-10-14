@@ -3,6 +3,7 @@ import { api, ApiError, type Row } from "./api";
 import { date, money, State, useApp, useResource } from "./ui";
 import Modal from "./modal";
 import { PatientIdentity } from "./patient-search";
+import { VisitPayments } from "./visit-payments";
 import {
   receptionCapabilities,
   receptionLabel,
@@ -67,6 +68,7 @@ export function BookingRequestDialog({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
+    [savedBooking, setSavedBooking] = useState<Row | null>(null),
     [, render] = useState(0);
   const mounted = useRef(false),
     live = useRef({ actor, receptionAccessPending });
@@ -226,12 +228,15 @@ export function BookingRequestDialog({
           fresh.appointmentStatus === "scheduled" &&
           fresh.appointmentId === result.appointment?.id
         ) {
-          onSaved({
+          const context = {
             patientId: fresh.patientId,
             patientName: fresh.patientName,
             appointmentId: fresh.appointmentId,
             status: fresh.appointmentStatus,
-          });
+          };
+          if (fields.paymentMode && fields.paymentMode !== "later")
+            setSavedBooking(context);
+          else onSaved(context);
           return;
         }
         setNotice(
@@ -277,7 +282,13 @@ export function BookingRequestDialog({
   );
   return (
     <Modal
-      title={ar ? "مراجعة طلب الحجز" : "Review booking request"}
+      id="reception-booking-request-dialog"
+      title={ar ? "مراجعة طلب ولي الأمر" : "Review booking request"}
+      subtitle={
+        ar
+          ? "مراجعة المريض والموعد المطلوب واعتماد الحجز"
+          : "Review the patient and requested appointment before approval"
+      }
       onClose={onClose}
       closeLabel={t("close")}
     >
@@ -305,6 +316,14 @@ export function BookingRequestDialog({
           {snapshot.guardianName}
         </p>
         <p>{ar ? "مصدر الطلب: بوابة ولي الأمر" : "Source: Guardian portal"}</p>
+      </div>
+      <div className="registration-mode-choice">
+        <button type="button" disabled aria-pressed="false">
+          {ar ? "زيارة اليوم" : "Today visit"}
+        </button>
+        <button type="button" disabled aria-pressed="true">
+          {ar ? "حجز موعد" : "Book appointment"}
+        </button>
       </div>
       <dl className="booking-request-summary">
         <div>
@@ -340,7 +359,7 @@ export function BookingRequestDialog({
       )}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
-      {reviewRequired && (
+      {reviewRequired && !savedBooking && (
         <section className="callout">
           <p>
             {ar
@@ -453,18 +472,6 @@ export function BookingRequestDialog({
                       : "The requested time is unavailable; choose an alternative with the guardian's agreement"}
                   </p>
                 )}
-              {slots.data?.find((slot) => slot.startAt === selectedStart) && (
-                <p>
-                  {ar
-                    ? "سعر الزيارة عند التأكيد: "
-                    : "Visit price at confirmation: "}
-                  {money(
-                    slots.data.find((slot) => slot.startAt === selectedStart)
-                      ?.priceMinor || 0,
-                    lang,
-                  )}
-                </p>
-              )}
               {alternative && (
                 <label className="check">
                   <input
@@ -499,7 +506,45 @@ export function BookingRequestDialog({
               }
             />
           </label>
-          <div className="row-actions">
+          <div className="registration-price">
+            <div>
+              <small>{ar ? "رسوم الكشف" : "Visit fee"}</small>
+              <strong>
+                {money(
+                  slots.data?.find((slot) => slot.startAt === selectedStart)
+                    ?.priceMinor ??
+                    type?.priceMinor ??
+                    0,
+                  lang,
+                )}
+              </strong>
+            </div>
+            <select
+              aria-label={ar ? "تسجيل الدفع" : "Payment treatment"}
+              disabled={!c.recordPayment}
+              value={fields.paymentMode || "later"}
+              onChange={(e) =>
+                patch("requestApproval", { paymentMode: e.target.value })
+              }
+            >
+              <option value="later">
+                {ar ? "تسجيل الدفع لاحقًا" : "Record payment later"}
+              </option>
+              {c.recordPayment && (
+                <>
+                  <option value="cash">
+                    {ar ? "دفع نقدي الآن" : "Cash payment now"}
+                  </option>
+                  <option value="transfer">
+                    {ar
+                      ? "تحويل بانتظار التحقق"
+                      : "Transfer awaiting verification"}
+                  </option>
+                </>
+              )}
+            </select>
+          </div>
+          <div className="row-actions reception-dialog-footer">
             {c.booking && (
               <button
                 className="primary"
@@ -514,7 +559,7 @@ export function BookingRequestDialog({
                 }
                 onClick={() => void execute("approve")}
               >
-                {ar ? "تأكيد الموعد" : "Confirm appointment"}
+                {ar ? "اعتماد الحجز" : "Confirm appointment"}
               </button>
             )}
             <button
@@ -535,6 +580,23 @@ export function BookingRequestDialog({
             </button>
           </div>
         </fieldset>
+      )}
+      {savedBooking && (
+        <>
+          <VisitPayments
+            patientId={savedBooking.patientId}
+            appointmentId={savedBooking.appointmentId}
+            clinic={clinic}
+            draftKey={key + ":payment"}
+            preferredMethod={fields.paymentMode}
+          />
+          <div className="reception-dialog-footer">
+            <small>{ar ? "تم اعتماد الحجز" : "Booking approved"}</small>
+            <button className="primary" onClick={() => onSaved(savedBooking)}>
+              {ar ? "تم" : "Done"}
+            </button>
+          </div>
+        </>
       )}
     </Modal>
   );

@@ -98,7 +98,7 @@ export function PortalEntry({
                   onError={() => setLogoFailed(true)}
                 />
               ) : (
-                <Stethoscope size={28} aria-hidden="true" />
+                <Stethoscope size={34} aria-hidden="true" />
               )}
             </span>
             <div>

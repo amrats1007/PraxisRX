@@ -88,6 +88,8 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 	switch f.Status {
 	case "expected":
 		where += " AND a.status<>'cancelled' AND v.id IS NULL"
+	case "arrived":
+		where += " AND v.status IN ('waiting','in_room','post_consultation')"
 	case "waiting", "in_room", "post_consultation":
 		where += " AND v.status=?"
 		args = append(args, f.Status)
@@ -152,7 +154,7 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 			core.Fail(w, r, err)
 			return
 		}
-		if !receptionPaymentMatches(row, f.Payment) || (f.Preparation != "" && f.Preparation != "all" && (row.Readiness == nil || row.Readiness.PreparationStatus != f.Preparation)) {
+		if !receptionPaymentMatches(row, f.Payment) || !receptionPreparationMatches(row, f.Preparation) {
 			continue
 		}
 

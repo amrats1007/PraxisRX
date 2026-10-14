@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { api, type Row } from "./api";
 import { useApp } from "./ui";
 import {
@@ -38,6 +39,9 @@ export function PreparationForm({
   label,
   adopt,
   recoveryReview,
+  formId,
+  submitTarget,
+  submitClassName,
 }: {
   draftKey: string;
   stage: ReceptionCommandStage;
@@ -52,6 +56,9 @@ export function PreparationForm({
   label: string;
   adopt?: { id: string; version: number; onAdopt: () => void };
   recoveryReview?: ExistingRecordReview;
+  formId?: string;
+  submitTarget?: HTMLElement | null;
+  submitClassName?: string;
 }) {
   const app = useApp(),
     { actor, receptionDrafts, receptionAccessPending, online, lang, changed } =
@@ -197,6 +204,7 @@ export function PreparationForm({
         <>
           <form
             ref={form}
+            id={formId}
             className="form-grid"
             onChange={(e) => {
               if (!owns() || unresolved) return;
@@ -213,7 +221,21 @@ export function PreparationForm({
           >
             <fieldset disabled={busy || !online || !!unresolved}>
               {children}
-              <button type="submit">{label}</button>
+              {submitTarget && formId ? (
+                createPortal(
+                  <button
+                    type="submit"
+                    form={formId}
+                    className={submitClassName}
+                    disabled={busy || !online || !!unresolved}
+                  >
+                    {label}
+                  </button>,
+                  submitTarget,
+                )
+              ) : (
+                <button type="submit">{label}</button>
+              )}
             </fieldset>
           </form>
           {unresolved && (

@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Row } from "./api";
 import { useApp, useResource, State } from "./ui";
+import { ReceptionAppointmentCancel } from "./reception-appointment-cancel";
 import {
   receptionCapabilities,
   receptionLabel,
@@ -13,6 +14,7 @@ export function AppointmentsPanel({
   onFiltersChange,
   columns = ["name", "status", "slot", "visitType"],
   density = "comfortable",
+  onCountChange,
 }: {
   clinic: Row;
   onSelect: (appointment: Row) => void;
@@ -20,10 +22,12 @@ export function AppointmentsPanel({
   onFiltersChange?: (filters: ReceptionFilters) => void;
   columns?: string[];
   density?: string;
+  onCountChange?: (count: string | null) => void;
 }) {
   const { actor, lang, t, receptionAccessPending } = useApp();
   const c = receptionCapabilities(actor);
   const ar = lang === "ar";
+  const [cancelling, setCancelling] = useState<Row | null>(null);
   const [day, setDay] = useState(() =>
     new Intl.DateTimeFormat("en-CA", {
       year: "numeric",
@@ -58,6 +62,11 @@ export function AppointmentsPanel({
       : null,
     "page",
   );
+  useEffect(() => {
+    onCountChange?.(
+      r.data && !r.error ? `${r.data.length}${r.hasMore ? "+" : ""}` : null,
+    );
+  }, [r.data, r.error, r.hasMore, onCountChange]);
   const labels: Record<string, [string, string]> = {
     name: ["الطفل", "Child"],
     status: ["الحالة", "Status"],
@@ -80,15 +89,30 @@ export function AppointmentsPanel({
       : "—";
   const value = (row: Row, column: string) =>
     column === "name" ? (
-      <button className="reception-child" onClick={() => onSelect(row)}>
-        {row.patientName || t("patient")}
-      </button>
+      <>
+        <button className="reception-child" onClick={() => onSelect(row)}>
+          {row.patientName || t("patient")}
+        </button>
+        {(row.canonicalPatientId || row.patientId) && (
+          <small className="reception-row-identity">
+            <bdi>{row.canonicalPatientId || row.patientId}</bdi>
+          </small>
+        )}
+      </>
     ) : column === "slot" ? (
       time(row.startAt)
     ) : column === "arrival" ? (
       time(row.receptionArrivedAt || row.arrivedAt)
     ) : column === "status" ? (
-      receptionLabel(row.operatingStatus || row.status, lang)
+      <span
+        className={`reception-status ${!row.visitId && ["scheduled", "confirmed"].includes(row.status) ? "settled" : row.operatingStatus || row.status}`}
+      >
+        {!row.visitId && ["scheduled", "confirmed"].includes(row.status)
+          ? ar
+            ? "حجز مؤكد"
+            : "Confirmed booking"
+          : receptionLabel(row.operatingStatus || row.status, lang)}
+      </span>
     ) : column === "visitType" ? (
       (clinic.visitTypes || []).find(
         (type: Row) => type.id === row.visitType,
@@ -112,69 +136,99 @@ export function AppointmentsPanel({
           />
         </label>
         <label>
-          {ar ? "بحث المواعيد" : "Search appointments"}
-          <input
-            type="search"
-            maxLength={200}
-            value={filters.search || ""}
-            onChange={(e) => change("search", e.target.value)}
-          />
-        </label>
-        <label>
-          {ar ? "حالة الموعد" : "Appointment status"}
+          {ar ? "مصدر الحجز" : "Booking source"}
           <select
-            value={filters.status || "all"}
-            onChange={(e) => change("status", e.target.value)}
+            value={filters.source || "all"}
+            onChange={(event) =>
+              change(
+                "source",
+                event.target.value === "all" ? "" : event.target.value,
+              )
+            }
           >
-            {[
-              "all",
-              "expected",
-              "waiting",
-              "in_room",
-              "post_consultation",
-              "previous",
-            ].map((v) => (
-              <option key={v} value={v}>
-                {receptionLabel(v, lang)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {ar ? "أولوية الموعد" : "Appointment priority"}
-          <select
-            value={filters.priority || "all"}
-            onChange={(e) => change("priority", e.target.value)}
-          >
-            {["all", "normal", "urgent"].map((v) => (
-              <option key={v} value={v}>
-                {receptionLabel(v, lang)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {ar ? "ترتيب المواعيد" : "Appointment sort"}
-          <select
-            value={filters.sort || "slot"}
-            onChange={(e) => change("sort", e.target.value)}
-          >
-            {[
-              ["queue", "الدور", "Queue order"],
-              ["slot", "الموعد", "Slot time"],
-              ["arrival", "الحضور", "Arrival time"],
-              ["name", "الاسم", "Name"],
-            ].map(([v, a, en]) => (
-              <option key={v} value={v}>
-                {ar ? a : en}
-              </option>
-            ))}
+            <option value="all">{ar ? "كل المصادر" : "All sources"}</option>
+            <option value="phone">{ar ? "الهاتف" : "Phone"}</option>
+            <option value="guardian">
+              {ar ? "بوابة العائلة" : "Family portal"}
+            </option>
+            <option value="doctor-followup">
+              {ar ? "إعادة الطبيب" : "Doctor follow-up"}
+            </option>
+            <option value="staff">{ar ? "الاستقبال" : "Reception"}</option>
+            {filters.source &&
+              !["phone", "guardian", "doctor-followup", "staff"].includes(
+                filters.source,
+              ) && (
+                <option value={filters.source}>
+                  {receptionLabel(filters.source, lang)}
+                </option>
+              )}
           </select>
         </label>
         <details>
           <summary>
             {ar ? "مزيد من فلاتر المواعيد" : "More appointment filters"}
           </summary>
+          <label>
+            {ar ? "بحث المواعيد" : "Search appointments"}
+            <input
+              type="search"
+              maxLength={200}
+              value={filters.search || ""}
+              onChange={(e) => change("search", e.target.value)}
+            />
+          </label>
+          <label>
+            {ar ? "حالة الموعد" : "Appointment status"}
+            <select
+              value={filters.status || "all"}
+              onChange={(e) => change("status", e.target.value)}
+            >
+              {[
+                "all",
+                "expected",
+                "waiting",
+                "in_room",
+                "post_consultation",
+                "previous",
+              ].map((v) => (
+                <option key={v} value={v}>
+                  {receptionLabel(v, lang)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {ar ? "أولوية الموعد" : "Appointment priority"}
+            <select
+              value={filters.priority || "all"}
+              onChange={(e) => change("priority", e.target.value)}
+            >
+              {["all", "normal", "urgent"].map((v) => (
+                <option key={v} value={v}>
+                  {receptionLabel(v, lang)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {ar ? "ترتيب المواعيد" : "Appointment sort"}
+            <select
+              value={filters.sort || "slot"}
+              onChange={(e) => change("sort", e.target.value)}
+            >
+              {[
+                ["queue", "الدور", "Queue order"],
+                ["slot", "الموعد", "Slot time"],
+                ["arrival", "الحضور", "Arrival time"],
+                ["name", "الاسم", "Name"],
+              ].map(([v, a, en]) => (
+                <option key={v} value={v}>
+                  {ar ? a : en}
+                </option>
+              ))}
+            </select>
+          </label>
           <label>
             {ar ? "نوع الموعد" : "Appointment visit type"}
             <select
@@ -232,8 +286,35 @@ export function AppointmentsPanel({
               {(r.data || []).map((row) => (
                 <tr key={row.id}>
                   {visible.map((column) => (
-                    <td key={column}>{value(row, column)}</td>
+                    <td
+                      key={column}
+                      data-column={column}
+                      data-label={labels[column][ar ? 0 : 1]}
+                    >
+                      {value(row, column)}
+                    </td>
                   ))}
+                  <td
+                    data-column="actions"
+                    className="reception-actions-cell"
+                    data-label={ar ? "الإجراءات" : "Actions"}
+                    colSpan={visible.length}
+                  >
+                    <div className="reception-row-actions">
+                      <button onClick={() => onSelect(row)}>
+                        {ar ? "مراجعة / تعديل" : "Review booking"}
+                      </button>
+                      {!row.visitId &&
+                        !["cancelled", "no_show"].includes(row.status) && (
+                          <button
+                            className="link-button"
+                            onClick={() => setCancelling(row)}
+                          >
+                            {ar ? "إلغاء الموعد" : "Cancel appointment"}
+                          </button>
+                        )}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -247,6 +328,16 @@ export function AppointmentsPanel({
           </p>
         )}
       </State>
+      {cancelling && c.booking && !receptionAccessPending && (
+        <ReceptionAppointmentCancel
+          appointment={cancelling}
+          onClose={() => setCancelling(null)}
+          onSaved={() => {
+            setCancelling(null);
+            r.reload();
+          }}
+        />
+      )}
     </>
   );
 }

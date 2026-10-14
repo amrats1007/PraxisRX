@@ -18,6 +18,8 @@ export type ReceptionCommandStage =
   | "chat.create"
   | "chat.message"
   | "appointment.book"
+  | "appointment.update"
+  | "appointment.cancel"
   | "task.book"
   | "booking_request.approve"
   | "booking_request.reject"
@@ -60,6 +62,8 @@ export function receptionCommandPermissions(
     "chat.create": c.messaging && c.registryRead,
     "chat.message": c.messaging,
     "appointment.book": c.booking,
+    "appointment.update": c.booking,
+    "appointment.cancel": c.booking,
     "task.book": c.tasks && c.booking,
     "booking_request.approve": c.review && c.booking,
     "booking_request.reject": c.review,
@@ -137,6 +141,7 @@ export function sanitizeReceptionDrafts(
     patient: commands["patient.create"],
     patientEdit: commands["patient.update"],
     booking: commands["appointment.book"],
+    appointmentCancel: commands["appointment.cancel"],
     requestReview: c.review,
     taskReview: c.tasks,
     taskFilters: c.tasks,

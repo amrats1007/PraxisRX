@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { api, type Row } from "./api";
 import { useApp } from "./ui";
-import { receptionCapabilities } from "./reception-model";
+import { receptionAge, receptionCapabilities } from "./reception-model";
 export function usePatientMatches(query: string) {
   const { actor, receptionAccessPending } = useApp();
   const c = receptionCapabilities(actor);
@@ -41,11 +41,7 @@ export function usePatientMatches(query: string) {
 }
 export function PatientIdentity({ patient }: { patient: Row }) {
   const { lang } = useApp();
-  const born = Date.parse(patient.dob),
-    today = new Date();
-  const age = Number.isFinite(born)
-    ? Math.max(0, Math.floor((today.getTime() - born) / 31557600000))
-    : null;
+  const today = new Date().toISOString().slice(0, 10);
   return (
     <span
       className="patient-match-identity"
@@ -55,13 +51,7 @@ export function PatientIdentity({ patient }: { patient: Row }) {
       <bdi dir="ltr">
         {patient.canonicalId || patient.canonical_id || patient.id}
       </bdi>
-      <span>
-        {age === null
-          ? lang === "ar"
-            ? "عمر غير مسجل"
-            : "Age not recorded"
-          : `${age} ${lang === "ar" ? "سنوات" : "years"}`}
-      </span>
+      <span>{receptionAge(patient.dob, today, lang)}</span>
       <bdi dir="ltr">{patient.phone}</bdi>
       <span>{patient.address}</span>
     </span>
@@ -71,10 +61,20 @@ export function PatientSearch({
   value,
   onSelect,
   onNew,
+  label,
+  placeholder,
+  showNew = true,
+  newLabel,
+  newAfterSearch = false,
 }: {
   value: string;
   onSelect: (patient: Row) => void;
   onNew: () => void;
+  label?: string;
+  placeholder?: string;
+  showNew?: boolean;
+  newLabel?: string;
+  newAfterSearch?: boolean;
 }) {
   const { lang, actor } = useApp(),
     ar = lang === "ar",
@@ -94,11 +94,12 @@ export function PatientSearch({
   return (
     <div className="patient-search">
       <label>
-        {ar ? "البحث عن الطفل" : "Search child"}
+        {label || (ar ? "البحث عن الطفل" : "Search child")}
         <input
           role="combobox"
           type="search"
           autoComplete="off"
+          placeholder={placeholder}
           value={query}
           disabled={!c.registryRead}
           aria-autocomplete="list"
@@ -154,11 +155,13 @@ export function PatientSearch({
           ))}
         </div>
       )}
-      {c.registryWrite && (
-        <button type="button" onClick={onNew}>
-          {ar ? "طفل جديد" : "New child"}
-        </button>
-      )}
+      {c.registryWrite &&
+        showNew &&
+        (!newAfterSearch || (open && !!query.trim())) && (
+          <button type="button" onClick={onNew}>
+            {newLabel || (ar ? "طفل جديد" : "New child")}
+          </button>
+        )}
     </div>
   );
 }

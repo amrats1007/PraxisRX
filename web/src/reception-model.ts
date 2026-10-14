@@ -173,17 +173,18 @@ export const receptionAliases: Record<
   chat: { page: "family-messages" },
 };
 export const receptionTitles: Record<string, [string, string]> = {
-  reception: ["مكتب الاستقبال", "Reception desk"],
-  "booking-review": ["مراجعة طلبات الحجز", "Booking request review"],
-  "assistant-tasks": ["مهام المساعد", "Assistant tasks"],
-  "patient-file": ["ملفات الأطفال", "Patient files"],
-  "patient-merge": ["دمج ملفات الأطفال", "Merge patient files"],
-  "family-messages": ["رسائل العائلة", "Family messages"],
+  reception: ["مكتب الحجز والتسجيل", "Booking and registration desk"],
+  "booking-review": ["طلبات أولياء الأمور", "Booking request review"],
+  "assistant-tasks": ["مهام المساعدة", "Assistant tasks"],
+  "patient-file": ["ملفات المرضى", "Patient files"],
+  "patient-merge": ["دمج المرضى", "Merge patient files"],
+  "family-messages": ["رسائل العائلات", "Family messages"],
 };
 export function receptionLabel(value: string, lang: string) {
   const labels: Record<string, [string, string]> = {
     all: ["الكل", "All"],
     expected: ["متوقع", "Expected"],
+    arrived: ["حضروا", "Arrived"],
     scheduled: ["محجوز", "Scheduled"],
     waiting: ["منتظر", "Waiting"],
     in_room: ["بالغرفة", "In room"],
@@ -193,6 +194,7 @@ export function receptionLabel(value: string, lang: string) {
     urgent: ["عاجلة", "Urgent"],
     staff: ["الاستقبال", "Reception"],
     phone: ["الهاتف", "Phone"],
+    "doctor-followup": ["إعادة الطبيب", "Doctor follow-up"],
     guardian: ["ولي الأمر", "Guardian"],
     "walk-in": ["حضور بدون موعد", "Walk-in"],
     portal: ["البوابة", "Portal"],

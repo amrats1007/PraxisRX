@@ -7,12 +7,14 @@ import {
   receptionCapabilities,
   receptionLabel,
   receptionFinanceAccess,
+  receptionAge,
 } from "./reception-model";
 import { RegistrationDialog } from "./registration-dialog";
 import { PreparationForm } from "./visit-preparation-form";
 import { VisitIntake } from "./visit-intake";
 import { VisitPayments } from "./visit-payments";
 import { VisitResults } from "./visit-results";
+import { PatientIdentity } from "./patient-search";
 export function VisitPreparation({
   clinic,
   visit,
@@ -22,11 +24,16 @@ export function VisitPreparation({
   visit: ReceptionRow;
   onClose: () => void;
 }) {
-  const { actor, lang, receptionAccessPending } = useApp(),
+  const { actor, lang, receptionAccessPending, receptionDrafts } = useApp(),
     ar = lang === "ar",
     c = receptionCapabilities(actor),
     can = (p: string) => !!actor?.permissions.some((x) => x === "*" || x === p),
-    [identity, setIdentity] = useState(false);
+    [identity, setIdentity] = useState(false),
+    [paymentMode, setPaymentMode] = useState<"cash" | "transfer" | "later">(
+      "later",
+    ),
+    [saveTarget, setSaveTarget] = useState<HTMLElement | null>(null),
+    [roomTarget, setRoomTarget] = useState<HTMLElement | null>(null);
   const eligible = [
     "queue.read",
     "queue.manage",
@@ -52,10 +59,37 @@ export function VisitPreparation({
   const current = (r.data?.visit || visit) as ReceptionRow,
     key = "preparation:" + visit.visitId,
     ready = r.data?.visit.readiness;
+  const sources = Array.from(
+    new Set(
+      [
+        "walk-in",
+        "phone",
+        "guardian",
+        "staff",
+        "doctor-followup",
+        current.source,
+        receptionDrafts.current[key]?.sections.registrationFinancial?.source,
+        receptionDrafts.current[key]?.sections.registration?.source,
+      ].filter(
+        (value): value is string => typeof value === "string" && !!value,
+      ),
+    ),
+  );
+  const patient = useResource<Row>(
+    c.registryRead && !receptionAccessPending
+      ? "/staff/patients/" + encodeURIComponent(current.patientId)
+      : null,
+  );
   if (receptionAccessPending || !eligible) return null;
   return (
     <Modal
-      title={ar ? "استكمال قبل الكشف" : "Visit preparation"}
+      id="reception-preparation-dialog"
+      title={ar ? "استكمال بيانات قبل الكشف" : "Complete pre-visit details"}
+      subtitle={
+        ar
+          ? "مراجعة المريض والتسجيل والتجهيز في نافذة واحدة"
+          : "Review the patient, registration and preparation in one window"
+      }
       closeLabel={ar ? "إغلاق" : "Close"}
       onClose={onClose}
     >
@@ -63,7 +97,19 @@ export function VisitPreparation({
         className="visit-preparation"
         key={actor?.id + ":" + actor?.permissions.join(",")}
       >
-        <h3>{current.patientName}</h3>
+        <div className="reception-dialog-identity">
+          {patient.data ? (
+            <PatientIdentity patient={patient.data} />
+          ) : (
+            <>
+              <strong>{current.patientName}</strong>
+              <bdi dir="ltr">{current.patientId}</bdi>
+              <span>
+                {receptionAge(current.dob, current.operatingDay, lang)}
+              </span>
+            </>
+          )}
+        </div>
         {current.patientId !== current.canonicalPatientId && (
           <p>
             {ar
@@ -102,7 +148,7 @@ export function VisitPreparation({
         {r.error && <p role="alert">{r.error}</p>}
         {ready && (
           <div className="reception-counts">
-            <span>
+            <span data-readiness={ready.paymentStatus}>
               {ready.paymentStatus === "unavailable"
                 ? ar
                   ? "تحتاج الرسوم إلى مراجعة مالية"
@@ -115,7 +161,7 @@ export function VisitPreparation({
                     ? "رسوم الزيارة غير مكتملة"
                     : "Payment outstanding"}
             </span>
-            <span>
+            <span data-readiness={ready.preparationStatus}>
               {ready.preparationStatus === "complete"
                 ? ar
                   ? "التجهيز مكتمل"
@@ -129,7 +175,7 @@ export function VisitPreparation({
                     : "Preparation incomplete"}
             </span>
             {ready.hasPendingTransfer && (
-              <span>
+              <span data-readiness="transfer_pending">
                 {ar ? "تحويل ينتظر التحقق" : "Transfer awaiting verification"}
               </span>
             )}
@@ -141,7 +187,7 @@ export function VisitPreparation({
           </button>
         )}
         {c.queueManage && current.status === "waiting" && r.data && (
-          <details>
+          <details className="reception-preparation-registration" open>
             <summary>
               {ar ? "تعديل تسجيل الزيارة" : "Edit visit registration"}
             </summary>
@@ -197,7 +243,15 @@ export function VisitPreparation({
                   { value: "urgent", label: ar ? "عاجل" : "Urgent" },
                 ]}
               />
-              <Field name="source" label={ar ? "المصدر" : "Source"} required />
+              <Field
+                name="source"
+                label={ar ? "المصدر" : "Source"}
+                options={sources.map((value) => ({
+                  value,
+                  label: receptionLabel(value, lang),
+                }))}
+                required
+              />
               <Field
                 name="notes"
                 label={ar ? "ملاحظات التسجيل" : "Registration notes"}
@@ -209,7 +263,12 @@ export function VisitPreparation({
                 required
               />
               {can("payments.record") && (
-                <>
+                <details className="wide">
+                  <summary>
+                    {ar
+                      ? "مراجعة فرق رسوم الزيارة"
+                      : "Review visit fee difference"}
+                  </summary>
                   <p>
                     {ar
                       ? "قيمة الرسوم الحالية بعد التعديلات"
@@ -229,31 +288,38 @@ export function VisitPreparation({
                     type="number"
                     step="1"
                   />
-                </>
+                </details>
               )}
             </PreparationForm>
-            <PreparationForm
-              draftKey={key}
-              stage="visit.carry"
-              section="carry"
-              version={current.version}
-              path={"/staff/visits/" + current.visitId + "/carry-forward"}
-              label={
-                ar ? "ترحيل المنتظر إلى اليوم" : "Carry waiting visit to today"
-              }
-              body={(v) => ({ version: v.__version, reason: v.reason })}
-              onSaved={() => r.reload()}
-            >
-              <Field
-                name="reason"
-                label={ar ? "سبب الترحيل" : "Carry-forward reason"}
-                required
-              />
-            </PreparationForm>
+            <details>
+              <summary>
+                {ar ? "ترحيل زيارة منتظرة" : "Carry forward a waiting visit"}
+              </summary>
+              <PreparationForm
+                draftKey={key}
+                stage="visit.carry"
+                section="carry"
+                version={current.version}
+                path={"/staff/visits/" + current.visitId + "/carry-forward"}
+                label={
+                  ar
+                    ? "ترحيل المنتظر إلى اليوم"
+                    : "Carry waiting visit to today"
+                }
+                body={(v) => ({ version: v.__version, reason: v.reason })}
+                onSaved={() => r.reload()}
+              >
+                <Field
+                  name="reason"
+                  label={ar ? "سبب الترحيل" : "Carry-forward reason"}
+                  required
+                />
+              </PreparationForm>
+            </details>
           </details>
         )}
         {c.queueManage && current.status === "waiting" && r.data && (
-          <details>
+          <details className="reception-preparation-queue" open>
             <summary>
               {ar ? "ترتيب الانتظار يدويًا" : "Manual queue order"}
             </summary>
@@ -310,8 +376,66 @@ export function VisitPreparation({
             </PreparationForm>
           </details>
         )}
+        {receptionFinanceAccess(actor) && (
+          <div className="registration-price">
+            <div>
+              <small>{ar ? "رسوم الكشف" : "Visit fee"}</small>
+              <strong>
+                {r.data?.payment?.adjustedMinor == null &&
+                ready?.payment?.adjustedMinor == null
+                  ? ar
+                    ? "تحتاج الرسوم إلى مراجعة مالية"
+                    : "Visit fee needs financial review"
+                  : money(
+                      r.data?.payment?.adjustedMinor ??
+                        ready?.payment?.adjustedMinor,
+                      lang,
+                    )}
+              </strong>
+            </div>
+            <select
+              aria-label={ar ? "تسجيل الدفع" : "Payment treatment"}
+              value={paymentMode}
+              disabled={!c.recordPayment}
+              onChange={(e) =>
+                setPaymentMode(e.target.value as "cash" | "transfer" | "later")
+              }
+            >
+              <option value="later">
+                {ar ? "تسجيل الدفع لاحقًا" : "Record payment later"}
+              </option>
+              {c.recordPayment && (
+                <>
+                  <option value="cash">
+                    {ar ? "دفع نقدي الآن" : "Cash payment now"}
+                  </option>
+                  <option value="transfer">
+                    {ar
+                      ? "تحويل بانتظار التحقق"
+                      : "Transfer awaiting verification"}
+                  </option>
+                </>
+              )}
+            </select>
+          </div>
+        )}
         {(c.intake || c.clinicalRead) && (
-          <VisitIntake visitId={current.visitId!} draftKey={key} />
+          <details className="registration-intake-details" open>
+            <summary>
+              {ar
+                ? "الشكوى والبيانات قبل الكشف"
+                : "Complaint and pre-visit details"}
+              <span className="reception-dialog-pill pending">
+                {ar ? "حسب المطلوب للكشف" : "Visit requirements"}
+              </span>
+            </summary>
+            <VisitIntake
+              visitId={current.visitId!}
+              draftKey={key}
+              formId={"reception-intake-" + current.visitId}
+              submitTarget={saveTarget}
+            />
+          </details>
         )}{" "}
         {receptionFinanceAccess(actor) && (
           <VisitPayments
@@ -319,14 +443,24 @@ export function VisitPreparation({
             visitId={current.visitId}
             clinic={clinic}
             draftKey={key}
+            preferredMethod={paymentMode === "later" ? undefined : paymentMode}
+            collapseAdministration
           />
         )}{" "}
         {(c.captureResults || c.clinicalRead || can("clinical.sign")) && (
-          <VisitResults
-            patientId={current.patientId}
-            visitId={current.visitId}
-            draftKey={key}
-          />
+          <details className="registration-results-details">
+            <summary>
+              {ar ? "نتائج الفحوصات والمرفقات" : "Test results and attachments"}
+              <span className="reception-dialog-pill">
+                {ar ? "اختياري" : "Optional"}
+              </span>
+            </summary>
+            <VisitResults
+              patientId={current.patientId}
+              visitId={current.visitId}
+              draftKey={key}
+            />
+          </details>
         )}
         <p>
           {ar
@@ -335,6 +469,8 @@ export function VisitPreparation({
         </p>
         {c.queueManage && current.status === "waiting" && r.data && (
           <PreparationForm
+            formId={"reception-room-" + current.visitId}
+            submitTarget={roomTarget}
             draftKey={key}
             stage="visit.room"
             section="room"
@@ -349,6 +485,8 @@ export function VisitPreparation({
         )}
         {c.queueManage && current.status === "in_room" && r.data && (
           <PreparationForm
+            formId={"reception-exit-" + current.visitId}
+            submitTarget={roomTarget}
             draftKey={key}
             stage="visit.exit"
             section="exit"
@@ -361,6 +499,16 @@ export function VisitPreparation({
             <span />
           </PreparationForm>
         )}
+        <div className="reception-dialog-footer reception-preparation-footer">
+          <div
+            className="reception-preparation-secondary-actions"
+            ref={setRoomTarget}
+          />
+          <div
+            className="reception-preparation-save-action"
+            ref={setSaveTarget}
+          />
+        </div>
         {identity && (
           <RegistrationDialog
             clinic={clinic}

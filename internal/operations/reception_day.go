@@ -79,7 +79,7 @@ func (s *Service) validateReceptionFilters(ctx context.Context, a core.Actor, f 
 		value   string
 		choices []string
 	}{
-		{f.Status, []string{"", "all", "expected", "waiting", "in_room", "post_consultation", "previous"}},
+		{f.Status, []string{"", "all", "expected", "arrived", "waiting", "in_room", "post_consultation", "previous"}},
 		{f.Priority, []string{"", "all", "normal", "urgent"}},
 		{f.Sort, []string{"", "queue", "slot", "arrival", "name"}},
 	} {
@@ -90,7 +90,7 @@ func (s *Service) validateReceptionFilters(ctx context.Context, a core.Actor, f 
 	if f.Payment != "" && !receptionFinancialRead(a) || f.Preparation != "" && !receptionPreparationRead(a) {
 		return core.E("forbidden", 403)
 	}
-	if !receptionChoice(f.Payment, "", "all", "settled", "outstanding", "transfer_pending") || !receptionChoice(f.Preparation, "", "all", "not_started", "incomplete", "complete") {
+	if !receptionChoice(f.Payment, "", "all", "settled", "outstanding", "transfer_pending") || !receptionChoice(f.Preparation, "", "all", "needs_preparation", "not_started", "incomplete", "complete") {
 		return invalid
 	}
 	if f.Source != "" && (strings.TrimSpace(f.Source) != f.Source || utf8.RuneCountInString(f.Source) > 100) {
@@ -173,6 +173,10 @@ func receptionMatches(row ReceptionRow, day string, loc *time.Location, f recept
 			if !previous {
 				return false, nil
 			}
+		} else if f.Status == "arrived" {
+			if row.Kind != "visit" {
+				return false, nil
+			}
 		} else if row.Status != f.Status {
 			return false, nil
 		}
@@ -188,6 +192,19 @@ func receptionMatches(row ReceptionRow, day string, loc *time.Location, f recept
 		}
 	}
 	return true, nil
+}
+func receptionPreparationMatches(row ReceptionRow, filter string) bool {
+	if filter == "" || filter == "all" {
+		return true
+	}
+	if row.Readiness == nil {
+		return false
+	}
+	status := row.Readiness.PreparationStatus
+	if filter == "needs_preparation" {
+		return status == "not_started" || status == "incomplete"
+	}
+	return status == filter
 }
 func (s *Service) readReceptionDay(ctx context.Context, a core.Actor, day string, limit, offset int, f receptionFilters) (ReceptionDay, error) {
 	out := ReceptionDay{Rows: []ReceptionRow{}}
@@ -298,7 +315,7 @@ func (s *Service) readReceptionDay(ctx context.Context, a core.Actor, day string
 			if err = s.receptionFinanceTx(ctx, tx, a, &row); err != nil {
 				return out, err
 			}
-			if receptionPaymentMatches(row, f.Payment) && (f.Preparation == "" || f.Preparation == "all" || (row.Readiness != nil && row.Readiness.PreparationStatus == f.Preparation)) {
+			if receptionPaymentMatches(row, f.Payment) && receptionPreparationMatches(row, f.Preparation) {
 				collect(row)
 			}
 		}

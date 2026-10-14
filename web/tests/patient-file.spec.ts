@@ -204,7 +204,7 @@ async function fixture(
 }
 async function select(page: Page) {
   await page
-    .getByRole("combobox", { name: "Search child", exact: true })
+    .getByRole("combobox", { name: "Find a patient file", exact: true })
     .fill("Maya");
   await page
     .getByRole("option")
@@ -299,11 +299,19 @@ test("hidden tab never requests its resource before selection", async ({
   await select(page);
   expect(
     f.reads.some((p) =>
-      /\/(records|clinical-profiles|charges|payments|chat|tasks|test-orders|external-results|attachments)/.test(
+      /\/(records|clinical-profiles|charges|payments|chat|test-orders|external-results|attachments)/.test(
         p,
       ),
     ),
   ).toBe(false);
+  for (const path of f.reads.filter((read) =>
+    read.startsWith("/staff/tasks?"),
+  )) {
+    const query = new URL(path, "http://clinic").searchParams;
+    expect(query.has("patientId")).toBe(false);
+    expect(query.get("status")).toBe("pending");
+    expect(query.get("limit")).toBe("200");
+  }
   await page.getByRole("tab", { name: "Appointments", exact: true }).click();
   await expect
     .poll(() => f.reads.some((p) => p.startsWith("/staff/appointments?")))
@@ -340,6 +348,7 @@ test("clinical-only file reader uses known child context without registry lookup
   await expect(
     page.getByRole("tab", { name: "Patient details", exact: true }),
   ).toHaveCount(0);
+  await page.getByRole("button", { name: "View visits", exact: true }).click();
   await page
     .getByRole("button", { name: "Open visit", exact: true })
     .first()

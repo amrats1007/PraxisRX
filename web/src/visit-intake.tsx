@@ -4,9 +4,13 @@ import { PreparationForm, usePreparationDraft } from "./visit-preparation-form";
 export function VisitIntake({
   visitId,
   draftKey,
+  formId,
+  submitTarget,
 }: {
   visitId: string;
   draftKey: string;
+  formId?: string;
+  submitTarget?: HTMLElement | null;
 }) {
   const { actor, lang, receptionAccessPending } = useApp(),
     ar = lang === "ar";
@@ -79,6 +83,9 @@ export function VisitIntake({
       </p>
       {can("visits.intake") || can("clinical.write") ? (
         <PreparationForm
+          formId={formId}
+          submitTarget={submitTarget}
+          submitClassName="primary"
           draftKey={draftKey}
           stage="visit.intake"
           section="intake"

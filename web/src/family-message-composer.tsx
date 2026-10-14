@@ -159,6 +159,7 @@ export function FamilyMessageComposer({ thread }: { thread: Row }) {
   if (!c.messaging) return null;
   return (
     <form
+      className="family-message-composer"
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
@@ -182,17 +183,31 @@ export function FamilyMessageComposer({ thread }: { thread: Row }) {
           <select
             value=""
             onChange={(e) => {
-              if (e.target.value)
-                update(
-                  ar
-                    ? "يرجى التواصل مع الاستقبال لمراجعة الموعد وتجهيز الأوراق المطلوبة."
-                    : "Please contact reception to review your appointment and prepare the requested documents.",
-                );
+              const templates: Record<string, string> = {
+                appointment: ar
+                  ? "يرجى التواصل مع الاستقبال لمراجعة الموعد وتجهيز الأوراق المطلوبة."
+                  : "Please contact reception to review your appointment and prepare the requested documents.",
+                followup: ar
+                  ? "يرجى التواصل مع الاستقبال لتنسيق موعد الإعادة وفق توصية الطبيب."
+                  : "Please contact reception to arrange the follow-up appointment recommended by the doctor.",
+                documents: ar
+                  ? "يرجى إحضار المستندات ونتائج الفحوصات المطلوبة إلى الاستقبال قبل الزيارة."
+                  : "Please bring the requested documents and test results to reception before the visit.",
+              };
+              if (templates[e.target.value]) update(templates[e.target.value]);
             }}
           >
             <option value="">{ar ? "رسالة حرة" : "Free message"}</option>
             <option value="appointment">
               {ar ? "مراجعة الموعد" : "Review appointment"}
+            </option>
+            <option value="followup">
+              {ar ? "تنسيق موعد الإعادة" : "Arrange follow-up"}
+            </option>
+            <option value="documents">
+              {ar
+                ? "تجهيز المستندات والنتائج"
+                : "Prepare documents and results"}
             </option>
           </select>
         </label>
@@ -202,6 +217,11 @@ export function FamilyMessageComposer({ thread }: { thread: Row }) {
             aria-label={ar ? `رسالة إلى ${contact}` : `Message to ${contact}`}
             maxLength={20000}
             required
+            placeholder={
+              ar
+                ? "اكتب رسالة تنظيمية لولي الأمر…"
+                : "Write an operational message to the guardian…"
+            }
             value={fields.text || ""}
             onChange={(e) => update(e.target.value)}
           />

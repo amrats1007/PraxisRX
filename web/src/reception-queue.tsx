@@ -1,6 +1,7 @@
 import {
   receptionLabel,
   receptionAge,
+  receptionCapabilities,
   type ReceptionDay,
   type ReceptionRow,
 } from "./reception-model";
@@ -24,16 +25,19 @@ export function QueuePanel({
   day,
   clinic,
   onSelect,
+  onOpenFile,
   columns = ["name", "status", "slot", "visitType"],
   density = "comfortable",
 }: {
   day: ReceptionDay;
   clinic?: Row;
   onSelect: (row: ReceptionRow) => void;
+  onOpenFile?: (row: ReceptionRow) => void;
   columns?: string[];
   density?: string;
 }) {
-  const { lang, t } = useApp();
+  const { actor, lang, t } = useApp();
+  const capabilities = receptionCapabilities(actor);
   const time = (v?: string) =>
     v
       ? new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", {
@@ -69,6 +73,14 @@ export function QueuePanel({
   const value = (row: ReceptionRow, column: string) =>
     column === "name" ? (
       <>
+        <span
+          className="reception-rank"
+          aria-label={lang === "ar" ? "الدور" : "Queue position"}
+        >
+          {row.kind === "visit" && row.status === "waiting"
+            ? row.queueOrder || "—"
+            : "—"}
+        </span>
         <button
           className="reception-child"
           onClick={(event) => {
@@ -83,6 +95,11 @@ export function QueuePanel({
             </small>
           )}
         </button>
+        <small className="reception-row-identity">
+          <bdi dir="ltr">{row.canonicalPatientId || row.patientId}</bdi>
+          {" · "}
+          {receptionAge(row.dob, day.day, lang)}
+        </small>
         {row.kind === "visit" && row.readiness && (
           <div className="reception-readiness-badges">
             {!columns.includes("payment") && readiness(row, "payment")}
@@ -97,8 +114,14 @@ export function QueuePanel({
     ) : column === "arrival" ? (
       time(row.arrivedAt)
     ) : column === "status" ? (
-      <span className={`reception-status ${row.status}`}>
-        {receptionLabel(row.status, lang)}
+      <span
+        className={`reception-status ${row.kind === "expected" ? "not_arrived" : row.status}`}
+      >
+        {row.kind === "expected"
+          ? lang === "ar"
+            ? "لم يحضر بعد"
+            : "Not yet arrived"
+          : receptionLabel(row.status, lang)}
       </span>
     ) : column === "identity" ? (
       row.canonicalPatientId
@@ -137,8 +160,62 @@ export function QueuePanel({
               }
             >
               {visible.map((column) => (
-                <td key={column}>{value(row, column)}</td>
+                <td
+                  key={column}
+                  data-column={column}
+                  data-label={labels[column][lang === "ar" ? 0 : 1]}
+                >
+                  {value(row, column)}
+                </td>
               ))}
+              <td className="reception-actions-cell" colSpan={visible.length}>
+                <div className="reception-row-actions">
+                  {row.kind === "expected" && capabilities.queueManage && (
+                    <button className="primary" onClick={() => onSelect(row)}>
+                      {lang === "ar"
+                        ? "إثبات حضور ومراجعة"
+                        : "Confirm arrival and review"}
+                    </button>
+                  )}
+                  {row.kind === "visit" &&
+                    ["waiting", "in_room"].includes(row.status) && (
+                      <button onClick={() => onSelect(row)}>
+                        {lang === "ar"
+                          ? "استكمال قبل الكشف"
+                          : "Prepare before consultation"}
+                      </button>
+                    )}
+                  {row.kind === "visit" &&
+                    row.status === "waiting" &&
+                    capabilities.queueManage && (
+                      <button
+                        disabled={
+                          !!day.room ||
+                          (row.readiness?.paymentStatus != null &&
+                            row.readiness.paymentStatus !== "settled") ||
+                          (row.readiness?.preparationStatus != null &&
+                            row.readiness.preparationStatus !== "complete")
+                        }
+                        onClick={() => onSelect(row)}
+                        title={
+                          lang === "ar"
+                            ? "مراجعة التجهيز ثم تأكيد الدخول"
+                            : "Review readiness and confirm room entry"
+                        }
+                      >
+                        {lang === "ar" ? "دخول الغرفة" : "Enter room"}
+                      </button>
+                    )}
+                  {onOpenFile && (
+                    <button
+                      className="link-button"
+                      onClick={() => onOpenFile(row)}
+                    >
+                      {lang === "ar" ? "ملف المريض" : "Patient file"}
+                    </button>
+                  )}
+                </div>
+              </td>
             </tr>
           ))}
         </tbody>

@@ -4,11 +4,14 @@ import { parse, type Row } from "./api";
 import { Badge, Card, State, More, date, useApp, useResource } from "./ui";
 import { TaskCompletion } from "./clinical";
 import { RegistrationDialog } from "./registration-dialog";
+import Modal from "./modal";
+import { PatientIdentity } from "./patient-search";
 import {
   receptionCapabilities,
   receptionLabel,
   type AssistantTask,
 } from "./reception-model";
+import "./reception-apps.css";
 function taskStatusLabel(value: string, ar: boolean) {
   return value === "cancelled"
     ? ar
@@ -43,6 +46,7 @@ export function AssistantTasks({ clinic }: { clinic: Row }) {
       workflowContext,
       receptionAccessPending,
       receptionDrafts,
+      t,
     } = useApp(),
     ar = lang === "ar",
     c = receptionCapabilities(actor);
@@ -66,6 +70,7 @@ export function AssistantTasks({ clinic }: { clinic: Row }) {
       storedFilters.childOnly ?? !!workflowContext?.patientId,
     ),
     [selected, setSelected] = useState<AssistantTask | null>(null),
+    [completion, setCompletion] = useState<AssistantTask | null>(null),
     [historyTask, setHistory] = useState(""),
     [notice, setNotice] = useState("");
   useEffect(() => {
@@ -95,6 +100,21 @@ export function AssistantTasks({ clinic }: { clinic: Row }) {
       ? "/staff/vaccine-options"
       : null,
   );
+  const completionTask = completion
+    ? tasks.data?.find((task) => task.id === completion.id) || completion
+    : null;
+  useEffect(() => {
+    if (
+      !completion ||
+      !tasks.data ||
+      tasks.loading ||
+      tasks.fetching ||
+      tasks.error
+    )
+      return;
+    const current = tasks.data.find((task) => task.id === completion.id);
+    if (!current || current.status !== "pending") setCompletion(null);
+  }, [completion?.id, tasks.data, tasks.loading, tasks.fetching, tasks.error]);
   if (!c.tasks || actor?.mustChangePassword)
     return (
       <p role="status">
@@ -102,7 +122,7 @@ export function AssistantTasks({ clinic }: { clinic: Row }) {
       </p>
     );
   return (
-    <div className="assistant-tasks">
+    <section className="assistant-tasks reception-app-panel">
       <div className="toolbar">
         <label className="field">
           <span>{ar ? "نوع المهمة" : "Task kind"}</span>
@@ -172,7 +192,13 @@ export function AssistantTasks({ clinic }: { clinic: Row }) {
         </button>
       </div>
       {notice && <p role="status">{notice}</p>}
-      <State resource={tasks}>
+      <State
+        resource={{
+          loading: tasks.loading,
+          error: tasks.error,
+          reload: tasks.reload,
+        }}
+      >
         {(tasks.data || []).map((task) => {
           const body = parse(task.body) || {},
             source = task.source || body,
@@ -181,10 +207,23 @@ export function AssistantTasks({ clinic }: { clinic: Row }) {
             <Card
               key={task.id}
               title={task.title}
-              aside={<Badge>{taskStatusLabel(task.status, ar)}</Badge>}
+              className="reception-task-row"
+              aside={
+                <span className="reception-app-pill" data-status={task.status}>
+                  {taskStatusLabel(task.status, ar)}
+                </span>
+              }
             >
-              <strong>{task.patientName || task.patientId}</strong>
-              <p>{body.instructions}</p>
+              <strong className="reception-task-patient">
+                {task.patientName || task.patientId}
+              </strong>
+              <p className="reception-task-instructions">{body.instructions}</p>
+              <div className="reception-app-status">
+                <Badge>{taskLabel(task.kind, ar)}</Badge>
+                {task.visitId && (
+                  <Badge>{ar ? "من زيارة سابقة" : "From a prior visit"}</Badge>
+                )}
+              </div>
               {coordination && (
                 <div className="task-source">
                   <span>{taskLabel(task.kind, ar)}</span>
@@ -255,7 +294,12 @@ export function AssistantTasks({ clinic }: { clinic: Row }) {
                   </p>
                 ))}
               {task.status === "pending" && (
-                <AssistantTaskCompletion task={task} stock={stock.data || {}} />
+                <button
+                  disabled={receptionAccessPending}
+                  onClick={() => setCompletion(task)}
+                >
+                  {ar ? "استكمال المهمة" : "Complete task"}
+                </button>
               )}
             </Card>
           );
@@ -287,6 +331,7 @@ export function AssistantTasks({ clinic }: { clinic: Row }) {
       {historyTask && (
         <Card
           title={ar ? "سجل تنسيق المتابعة" : "Follow-up coordination history"}
+          className="reception-task-history"
           aside={
             <button onClick={() => setHistory("")}>
               {ar ? "إغلاق السجل" : "Close history"}
@@ -332,7 +377,37 @@ export function AssistantTasks({ clinic }: { clinic: Row }) {
           }}
         />
       )}
-    </div>
+      {completionTask && !receptionAccessPending && (
+        <Modal
+          id="reception-task-completion-dialog"
+          title={ar ? "استكمال المهمة" : "Complete task"}
+          subtitle={
+            parse(completionTask.body)?.instructions || completionTask.title
+          }
+          closeLabel={t("close")}
+          onClose={() => setCompletion(null)}
+        >
+          <div className="reception-registration-identity">
+            <PatientIdentity
+              patient={{
+                id: completionTask.patientId,
+                name: completionTask.patientName,
+              }}
+            />
+          </div>
+          <AssistantTaskCompletion
+            key={completionTask.id}
+            task={completionTask}
+            stock={stock.data || {}}
+          />
+          <div className="reception-dialog-footer">
+            <button type="button" onClick={() => setCompletion(null)}>
+              {ar ? "العودة للمهام" : "Back to tasks"}
+            </button>
+          </div>
+        </Modal>
+      )}
+    </section>
   );
 }
 

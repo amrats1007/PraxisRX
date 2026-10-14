@@ -4,6 +4,7 @@ import "./modal.css";
 
 export interface ModalProps {
   title: string;
+  subtitle?: ReactNode;
   children: ReactNode;
   onClose: () => void;
   closeLabel: string;
@@ -12,6 +13,7 @@ export interface ModalProps {
 
 export default function Modal({
   title,
+  subtitle,
   children,
   onClose,
   closeLabel,
@@ -72,9 +74,18 @@ export default function Modal({
       }}
     >
       <div className="modal-heading">
-        <h2 id={titleId} dir="auto">
-          {title}
-        </h2>
+        {subtitle ? (
+          <div className="modal-title-meta">
+            <h2 id={titleId} dir="auto">
+              {title}
+            </h2>
+            <p className="modal-subtitle">{subtitle}</p>
+          </div>
+        ) : (
+          <h2 id={titleId} dir="auto">
+            {title}
+          </h2>
+        )}
         <button
           type="button"
           className="modal-close"

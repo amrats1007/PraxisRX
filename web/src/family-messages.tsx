@@ -9,6 +9,7 @@ import {
   runReceptionAttempt,
   isReceptionAttemptRunning,
 } from "./reception-command";
+import "./reception-apps.css";
 export function FamilyMessages({ clinic }: { clinic: Row }) {
   const {
       actor,
@@ -178,14 +179,17 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
   };
   if (!c.messaging) return null;
   return (
-    <>
+    <section className="family-messages reception-app-panel">
       <p>
         {ar
           ? "رسائل داخل بوابة الأسرة؛ راجع الطفل والمتلقي قبل الإرسال."
           : "Messages inside the family portal; review the child and recipient before sending."}
       </p>
       {c.registryRead ? (
-        <fieldset disabled={busy || unresolved || receptionAccessPending}>
+        <fieldset
+          className="reception-family-selection"
+          disabled={busy || unresolved || receptionAccessPending}
+        >
           <legend>{ar ? "الطفل" : "Child"}</legend>
           <PatientSearch
             value={patient?.name || ""}
@@ -195,6 +199,7 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
               setError("");
             }}
             onNew={() => {}}
+            showNew={false}
           />
           {patient && <PatientIdentity patient={patient} />}
           <button
@@ -215,7 +220,10 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
         </p>
       )}
       {patient && c.registryRead && (
-        <Card title={ar ? "محادثة جديدة مع الأسرة" : "New family conversation"}>
+        <Card
+          className="reception-family-create"
+          title={ar ? "محادثة جديدة مع الأسرة" : "New family conversation"}
+        >
           <State resource={recipients}>
             <form
               onSubmit={(e) => {
@@ -296,6 +304,11 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
                     .map((m: Row) => m.name)
                     .join(", ")}
                 </small>
+                {thread.guardianId && (
+                  <span className="badge">
+                    {ar ? "حساب ولي أمر مرتبط" : "Linked guardian account"}
+                  </span>
+                )}
               </button>
             ))}
             {!threads.data?.length && <Empty />}
@@ -317,6 +330,6 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
         )}
       </div>
       {error && <p role="alert">{error}</p>}
-    </>
+    </section>
   );
 }

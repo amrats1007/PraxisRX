@@ -12,6 +12,8 @@ import {
   isReceptionAttemptRunning,
 } from "./reception-command";
 import { receptionCapabilities, receptionLabel } from "./reception-model";
+import { PatientIdentity } from "./patient-search";
+import { VisitPayments } from "./visit-payments";
 export function FollowupBookingDialog({
   clinic,
   task,
@@ -56,7 +58,8 @@ export function FollowupBookingDialog({
   const [, render] = useState(0),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [notice, setNotice] = useState("");
+    [notice, setNotice] = useState(""),
+    [savedBooking, setSavedBooking] = useState<Row | null>(null);
   const mounted = useRef(true),
     live = useRef({ actor, c, receptionAccessPending });
   live.current = { actor, c, receptionAccessPending };
@@ -90,6 +93,11 @@ export function FollowupBookingDialog({
     receptionDrafts.current[key] === draft;
   const current = useResource<Row>(
     c.tasks && !receptionAccessPending ? `/staff/tasks/${task.id}` : null,
+  );
+  const patient = useResource<Row>(
+    c.registryRead && c.tasks && !receptionAccessPending
+      ? "/staff/patients/" + encodeURIComponent(task.patientId)
+      : null,
   );
   const slotsPath = `/staff/appointments/slots?day=${encodeURIComponent(selectedDate)}&visitType=${encodeURIComponent(visitType)}`;
   const slots = useResource<Row[]>(
@@ -166,7 +174,7 @@ export function FollowupBookingDialog({
       startAt: selectedStart,
       visitType,
       priority: fields.priority || "normal",
-      source: fields.source || "staff",
+      source: fields.source || "doctor-followup",
       notes: fields.notes || "",
       ...(fields.capacityOverride ? { capacityOverride: true } : {}),
     };
@@ -211,11 +219,14 @@ export function FollowupBookingDialog({
         draft.sections.taskReview = { task: fresh };
         draft.versions.task = fresh.version;
         draft.completedStages.push("task.book");
-        onSaved({
+        const context = {
           patientId: result.appointment.patientId,
           appointmentId: result.appointment.id,
           taskId: task.id,
-        });
+        };
+        if (fields.paymentMode && fields.paymentMode !== "later")
+          setSavedBooking(context);
+        else onSaved(context);
         return;
       }
       draft.versions["reviewRequired:task.book"] = 1;
@@ -259,11 +270,18 @@ export function FollowupBookingDialog({
     return null;
   return (
     <Modal
-      title={ar ? "حجز متابعة بأمر الطبيب" : "Book doctor follow-up"}
+      id="reception-followup-dialog"
+      title={ar ? "حجز الإعادة بأمر الطبيب" : "Book doctor follow-up"}
+      subtitle={
+        ar
+          ? "الموعد المقترح وتعليمات الطبيب في نافذة واحدة"
+          : "Review the requested appointment and doctor's instructions together"
+      }
       onClose={onClose}
       closeLabel={ar ? "إغلاق" : "Close"}
     >
       <div className="task-source">
+        {patient.data && <PatientIdentity patient={patient.data} />}
         <strong>{snapshot.patientName || snapshot.patientId}</strong>
         <span>
           {ar ? "الطبيب: " : "Doctor: "}
@@ -289,7 +307,7 @@ export function FollowupBookingDialog({
           {date(active.startAt, lang)} · {receptionLabel(active.status, lang)}
         </p>
       )}
-      {review && !unresolved && (
+      {review && !unresolved && !savedBooking && (
         <p className="callout">
           {ar
             ? "تغيّرت المهمة أو يتطلب مصدرها مراجعة. أغلق النافذة وراجع سجل المهمة؛ لا يُنشأ حجز بديل تلقائيًا."
@@ -311,7 +329,17 @@ export function FollowupBookingDialog({
               : "Use reviewed current task"}
           </button>
         )}
-      <fieldset disabled={busy || unresolved || review || !!active}>
+      <div className="registration-mode-choice">
+        <button type="button" disabled aria-pressed="false">
+          {ar ? "زيارة اليوم" : "Today visit"}
+        </button>
+        <button type="button" aria-pressed="true" disabled>
+          {ar ? "حجز موعد" : "Book appointment"}
+        </button>
+      </div>
+      <fieldset
+        disabled={busy || unresolved || review || !!active || !!savedBooking}
+      >
         <div className="form-grid">
           <label className="field">
             <span>{ar ? "تاريخ الموعد" : "Appointment date"}</span>
@@ -375,11 +403,17 @@ export function FollowupBookingDialog({
           </label>
           <label className="field">
             <span>{ar ? "مصدر الحجز" : "Booking source"}</span>
-            <input
+            <select
               aria-label={ar ? "مصدر الحجز" : "Booking source"}
-              value={fields.source || "staff"}
+              value={fields.source || "doctor-followup"}
               onChange={(e) => patch({ source: e.target.value })}
-            />
+            >
+              <option value="doctor-followup">
+                {ar ? "إعادة الطبيب" : "Doctor follow-up"}
+              </option>
+              <option value="phone">{receptionLabel("phone", lang)}</option>
+              <option value="staff">{receptionLabel("staff", lang)}</option>
+            </select>
           </label>
           <label className="field wide">
             <span>{ar ? "ملاحظات الحجز" : "Booking notes"}</span>
@@ -392,41 +426,86 @@ export function FollowupBookingDialog({
         </div>
       </fieldset>
       {slots.error && <p role="alert">{slots.error}</p>}
-      <p>
-        {ar ? "رسوم الزيارة: " : "Visit fee: "}
-        {money(
-          (slots.data || []).find((r) => r.startAt === selectedStart)
-            ?.priceMinor ??
-            types.find((r: Row) => r.id === visitType)?.priceMinor ??
-            0,
-          lang,
-        )}
-      </p>
+      <div className="registration-price">
+        <div>
+          <small>{ar ? "رسوم الكشف" : "Visit fee"}</small>
+          <strong>
+            {money(
+              (slots.data || []).find((r) => r.startAt === selectedStart)
+                ?.priceMinor ??
+                types.find((r: Row) => r.id === visitType)?.priceMinor ??
+                0,
+              lang,
+            )}
+          </strong>
+        </div>
+        <select
+          aria-label={ar ? "تسجيل الدفع" : "Payment treatment"}
+          disabled={!c.recordPayment || busy || unresolved || !!savedBooking}
+          value={fields.paymentMode || "later"}
+          onChange={(e) => patch({ paymentMode: e.target.value })}
+        >
+          <option value="later">
+            {ar ? "تسجيل الدفع لاحقًا" : "Record payment later"}
+          </option>
+          {c.recordPayment && (
+            <>
+              <option value="cash">
+                {ar ? "دفع نقدي الآن" : "Cash payment now"}
+              </option>
+              <option value="transfer">
+                {ar ? "تحويل بانتظار التحقق" : "Transfer awaiting verification"}
+              </option>
+            </>
+          )}
+        </select>
+      </div>
       <p className="muted">
         {ar
           ? "اختيار الموعد يحجز الزيارة ويكمل مهمة المتابعة معًا؛ لا يُثبت حضور الطفل."
           : "Confirming reserves the appointment and completes the follow-up task together. Arrival is recorded when the child attends."}
       </p>
-      {unresolved ? (
-        <button disabled={busy || !online} onClick={() => execute(true)}>
-          {ar ? "إعادة نفس محاولة الحجز" : "Retry same booking"}
-        </button>
-      ) : (
-        <button
-          disabled={
-            busy ||
-            !online ||
-            review ||
-            !!active ||
-            !selectedStart ||
-            slots.fetching ||
-            current.fetching
-          }
-          onClick={() => execute()}
-        >
-          {ar ? "تأكيد حجز المتابعة" : "Confirm follow-up booking"}
-        </button>
+      {savedBooking && (
+        <VisitPayments
+          patientId={savedBooking.patientId}
+          appointmentId={savedBooking.appointmentId}
+          clinic={clinic}
+          draftKey={key + ":payment"}
+          preferredMethod={fields.paymentMode}
+        />
       )}
+      <div className="reception-dialog-footer">
+        <small>
+          {ar
+            ? "الحجز لا يُثبت الحضور"
+            : "Arrival is recorded when the child attends"}
+        </small>
+        {savedBooking ? (
+          <button className="primary" onClick={() => onSaved(savedBooking)}>
+            {ar ? "تم" : "Done"}
+          </button>
+        ) : unresolved ? (
+          <button disabled={busy || !online} onClick={() => execute(true)}>
+            {ar ? "إعادة نفس محاولة الحجز" : "Retry same booking"}
+          </button>
+        ) : (
+          <button
+            className="primary"
+            disabled={
+              busy ||
+              !online ||
+              review ||
+              !!active ||
+              !selectedStart ||
+              slots.fetching ||
+              current.fetching
+            }
+            onClick={() => execute()}
+          >
+            {ar ? "تأكيد حجز المتابعة" : "Confirm follow-up booking"}
+          </button>
+        )}
+      </div>
     </Modal>
   );
 }
