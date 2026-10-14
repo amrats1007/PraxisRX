@@ -502,6 +502,9 @@ func (s *Service) cancelAppointment(w http.ResponseWriter, r *http.Request) {
 		if err = clinic.New(s.e).ReleaseAppointmentAdvancesTx(ctx, tx, id, in.Reason); err != nil {
 			return nil, err
 		}
+		if err = clinic.New(s.e).ReopenBookingTaskTx(ctx, tx, id, in.Reason); err != nil {
+			return nil, err
+		}
 		return one(ctx, tx, "SELECT * FROM appointments WHERE id=?", id)
 	})
 }

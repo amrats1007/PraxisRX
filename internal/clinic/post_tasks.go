@@ -56,7 +56,16 @@ func EmitPostTasks(ctx context.Context, tx *sql.Tx, e *core.Engine, a core.Actor
 			return core.E("invalid_record_body", 409)
 		}
 		recordID := record["id"].(string)
+		if record["kind"] == "followup" && record["status"] == "signed" {
+			if err = emitFollowupCoordination(ctx, tx, e, a, patient, visit, recordID, body); err != nil {
+				return err
+			}
+		}
 		insert := func(kind, title string, details map[string]any) error {
+			// Signed follow-up coordination owns this kind, including explicit/rule duplicates. Draft follow-ups never become bookable.
+			if record["kind"] == "followup" && kind == "followup" {
+				return nil
+			}
 			if !required(kind) || !required(title) {
 				return core.E("invalid_post_task", 409)
 			}
@@ -125,12 +134,15 @@ func EmitPostTasks(ctx context.Context, tx *sql.Tx, e *core.Engine, a core.Actor
 	return nil
 }
 func cancelSourceTasks(ctx context.Context, tx *sql.Tx, e *core.Engine, a core.Actor, record, reason string) error {
-	tasks, err := rows(ctx, tx, "WITH RECURSIVE ancestors(id) AS(SELECT source_id FROM records WHERE id=? UNION SELECT r.source_id FROM records r JOIN ancestors a ON r.id=a.id WHERE r.source_id IS NOT NULL) SELECT id FROM tasks WHERE record_id IN(SELECT id FROM ancestors) AND status='pending'", record)
+	tasks, err := rows(ctx, tx, "WITH RECURSIVE ancestors(id) AS(SELECT source_id FROM records WHERE id=? UNION SELECT r.source_id FROM records r JOIN ancestors a ON r.id=a.id WHERE r.source_id IS NOT NULL) SELECT id FROM tasks WHERE record_id IN(SELECT id FROM ancestors) AND status='pending' AND (kind NOT IN ('followup','followup_review') OR EXISTS(SELECT 1 FROM records WHERE id=? AND status='signed'))", record, record)
 	if err != nil {
 		return err
 	}
 	for _, task := range tasks {
 		id := task["id"].(string)
+		if err = New(e).cancelFollowupHistoryTx(core.WithActor(ctx, a), tx, id, record, reason); err != nil {
+			return err
+		}
 		if _, err = tx.ExecContext(ctx, "UPDATE tasks SET status='cancelled',reason=?,completed_by=?,completed_at=?,version=version+1 WHERE id=?", reason, a.ID, core.Time(e.Now()), id); err != nil {
 			return err
 		}

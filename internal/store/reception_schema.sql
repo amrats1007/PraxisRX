@@ -46,3 +46,24 @@ CREATE TABLE IF NOT EXISTS visit_intake_sources(
  visit_id TEXT PRIMARY KEY REFERENCES visits(id),request_id TEXT NOT NULL REFERENCES booking_requests(id),
  original_complaint TEXT NOT NULL,guardian_id TEXT NOT NULL REFERENCES users(id),submitted_at TEXT NOT NULL
 );
+
+
+-- Doctor coordination retains the exact clinical source and actual staff
+-- appointment anchors separately, including every cancelled historical link.
+CREATE TABLE IF NOT EXISTS task_appointments(
+ id TEXT PRIMARY KEY,task_id TEXT NOT NULL REFERENCES tasks(id),task_version INTEGER NOT NULL,
+ source_patient_id TEXT NOT NULL REFERENCES patients(id),source_visit_id TEXT NOT NULL REFERENCES visits(id),record_id TEXT NOT NULL REFERENCES records(id),
+ appointment_id TEXT NOT NULL UNIQUE REFERENCES appointments(id),appointment_patient_id TEXT NOT NULL REFERENCES patients(id),booking_actor_id TEXT NOT NULL REFERENCES users(id),
+ active INTEGER NOT NULL CHECK(active IN(0,1)),created_at TEXT NOT NULL,cancelled_at TEXT,cancelled_reason TEXT NOT NULL DEFAULT '',UNIQUE(task_id,task_version)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS task_appointments_active ON task_appointments(task_id) WHERE active=1;
+CREATE TABLE IF NOT EXISTS task_booking_history(
+ id TEXT PRIMARY KEY,task_id TEXT NOT NULL REFERENCES tasks(id),task_version INTEGER NOT NULL,
+ event TEXT NOT NULL CHECK(event IN('created','booked','cancelled','reopened','source_review','declined','task_cancelled')),
+ source_patient_id TEXT NOT NULL REFERENCES patients(id),source_visit_id TEXT NOT NULL REFERENCES visits(id),record_id TEXT NOT NULL REFERENCES records(id),source_snapshot TEXT NOT NULL,
+ appointment_id TEXT REFERENCES appointments(id),appointment_patient_id TEXT NOT NULL DEFAULT '',review_record_id TEXT NOT NULL DEFAULT '',reason TEXT NOT NULL DEFAULT '',actor_id TEXT NOT NULL,created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS task_booking_origin ON task_booking_history(task_id) WHERE event='created';
+CREATE INDEX IF NOT EXISTS task_booking_history_order ON task_booking_history(task_id,created_at,id);
+
+CREATE UNIQUE INDEX IF NOT EXISTS task_booking_receipt ON task_booking_history(task_id,task_version) WHERE event='booked';

@@ -656,6 +656,28 @@ func (s *Service) completeTask(w http.ResponseWriter, r *http.Request) {
 		if in.Status != "completed" && !required(in.Reason) {
 			return nil, core.E("reason_required", 400)
 		}
+		if kind == "followup" {
+			if in.Status == "completed" {
+				var linked int
+				if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM task_appointments l JOIN appointments a ON a.id=l.appointment_id WHERE l.task_id=? AND l.active=1 AND a.status<>'cancelled'", id).Scan(&linked); err != nil {
+					return nil, err
+				}
+				if linked != 1 {
+					return nil, core.E("task_booking_required", 409)
+				}
+			} else {
+				event := "declined"
+				if in.Status == "cancelled" {
+					event = "task_cancelled"
+				}
+				if err := s.followupDispositionHistoryTx(ctx, tx, id, "", event, in.Reason); err != nil {
+					return nil, err
+				}
+			}
+		}
+		if kind == "followup_review" && !required(in.Reason) {
+			return nil, core.E("reason_required", 400)
+		}
 		if (kind == "vaccine" || kind == "vaccination" || kind == "administer_vaccine") && in.Status == "completed" {
 			a := core.ActorFrom(ctx)
 			if (!a.Can("clinical.write") && !a.Can("vaccinations.administer")) || (!a.Can("stock.manage") && !a.Can("vaccinations.administer")) {

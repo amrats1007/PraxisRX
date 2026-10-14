@@ -163,6 +163,7 @@ func (s *Service) Register(m *http.ServeMux, mw core.Middleware) {
 	s.receptionRoutes(m, mw)
 	s.scheduling(m, mw)
 	s.bookingRequestRoutes(m, mw)
+	s.route(m, mw, "POST", "staff/tasks/{id}/book", "tasks.manage", s.bookTask)
 	s.visits(m, mw)
 }
 
