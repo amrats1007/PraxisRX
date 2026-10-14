@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { FamilyMessageComposer } from "./family-message-composer";
 import { hasPermission, staffWorkspaceRole } from "./workspace-model";
 import { api, download, field, list, children, type Row } from "./api";
 import {
@@ -28,10 +29,7 @@ function ReactMetric({ label, value }: { label: string; value: any }) {
 export function Chat({ guardian = false }: { guardian?: boolean }) {
   const { t, lang, actor, accessRevision } = useApp();
   const prefix = guardian ? "/guardian" : "/staff";
-  const lookup = (permission: string) =>
-    guardian ||
-    staffWorkspaceRole(actor) !== "assistant" ||
-    hasPermission(actor, permission);
+  const lookup = (permission: string) => guardian || hasPermission(actor, permission);
   const [selected, setSelected] = useState<Row | null>(null);
   const [newPatient, setNewPatient] = useState("");
   useEffect(() => {
@@ -39,9 +37,7 @@ export function Chat({ guardian = false }: { guardian?: boolean }) {
     setNewPatient("");
   }, [accessRevision]);
   const threads = useResource<Row[]>(prefix + "/chat");
-  const messages = useResource<Row[]>(
-    selected ? prefix + "/chat/" + selected.id + "/messages" : null,
-  );
+
   const patients = useResource<any>(
     guardian
       ? "/guardian/children"
@@ -150,8 +146,15 @@ export function Chat({ guardian = false }: { guardian?: boolean }) {
             {!(threads.data || []).length && <Empty />}
           </State>
         </Card>
-        <Card title={selected?.title || t("chat")}>
-          {selected ? (
+        {selected ? <Conversation key={selected.id} thread={selected} guardian={guardian}/> : <Card title={t("chat")}><Empty/></Card>}
+      </div>
+    </>
+  );
+}
+export function Conversation({thread,patientId,guardian=false,reception=false}:{thread:Row;patientId?:string;guardian?:boolean;reception?:boolean}){
+ const{actor,lang,t}=useApp(),prefix=guardian?"/guardian":"/staff";
+ const messages=useResource<Row[]>(`${prefix}/chat/${encodeURIComponent(thread.id)}/messages`);
+ return <Card title={thread.title||t("chat")}>
             <>
               <State resource={messages}>
                 <div className="messages">
@@ -165,7 +168,7 @@ export function Chat({ guardian = false }: { guardian?: boolean }) {
                     >
                       <p>{m.body}</p>
                       <small>{date(field(m, "createdAt"), lang)}</small>
-                      {!guardian && (
+                      {!guardian && hasPermission(actor,"clinical.write") && (
                         <details>
                           <summary>
                             {lang === "ar"
@@ -175,7 +178,7 @@ export function Chat({ guardian = false }: { guardian?: boolean }) {
                           <CommandForm
                             onSubmit={(v) =>
                               api(
-                                "/staff/chat/" + selected.id + "/save-clinical",
+                                "/staff/chat/" + thread.id + "/save-clinical",
                                 "POST",
                                 {
                                   messageId: m.id,
@@ -211,27 +214,24 @@ export function Chat({ guardian = false }: { guardian?: boolean }) {
                   ))}
                 </div>
               </State>
+              {reception ? <FamilyMessageComposer thread={thread}/> : (
               <CommandForm
                 submitLabel={t("send")}
                 onSubmit={(v) =>
-                  api(prefix + "/chat/" + selected.id + "/messages", "POST", v)
+                  api(prefix + "/chat/" + thread.id + "/messages", "POST", v)
                 }
               >
                 <Field name="body" label={t("chat")} type="textarea" required />
               </CommandForm>
+              )}
               <Attachments
-                patientId={field(selected, "patientId")}
-                threadId={selected.id}
+                patientId={field(thread, "patientId")}
+                threadId={thread.id}
                 guardian={guardian}
+                readOnly={reception && !hasPermission(actor,"attachments.upload")}
               />
             </>
-          ) : (
-            <Empty />
-          )}
-        </Card>
-      </div>
-    </>
-  );
+ </Card>
 }
 export function Attachments({
   patientId,
@@ -251,12 +251,12 @@ export function Attachments({
   const { t, lang } = useApp();
   const prefix = guardian ? "/guardian" : "/staff";
   const r = useResource<Row[]>(
-    patientId ? prefix + "/attachments?patientId=" + patientId : null,
+    patientId ? prefix + "/attachments?patientId=" + encodeURIComponent(patientId) + (threadId ? "&threadId="+encodeURIComponent(threadId) : "") : null,
   );
   if (!patientId) return null;
   return (
     <details>
-      <summary>{t("upload")}</summary>
+      <summary>{readOnly ? (lang==="ar"?"المرفقات":"Attachments") : t("upload")}</summary>
       <State resource={r}>
         <Rows
           rows={(r.data || []).filter((file) =>

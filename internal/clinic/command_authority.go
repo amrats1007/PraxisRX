@@ -34,6 +34,20 @@ func authorizeGuardianCommand(ctx context.Context, q queryer, a core.Actor, acti
 func (s *Service) command(w http.ResponseWriter, r *http.Request, action, resource string, payload any, fn func(*sql.Tx) (any, error)) {
 	ctx := r.Context()
 	a := core.ActorFrom(ctx)
+	if action == "chat.message" || action == "chat.save_clinical" {
+		ctx = core.WithCommandAuthorization(ctx, func(tx *sql.Tx) error {
+			if a.Portal == "staff" {
+				if _, err := chatStoredStaff(r.Context(), tx, a, action == "chat.save_clinical"); err != nil {
+					return err
+				}
+			}
+			patient, guardian, err := chatOriginal(r.Context(), tx, a, resource)
+			if err != nil {
+				return err
+			}
+			return chatReceiptAnchors(r.Context(), tx, a, core.Key(r), action, resource, patient, guardian)
+		})
+	}
 	if a.Portal == "guardian" {
 		if err := authorizeGuardianCommand(ctx, s.E.DB, a, action, resource); err != nil {
 			core.Fail(w, r, err)

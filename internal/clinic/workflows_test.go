@@ -203,6 +203,9 @@ func TestCashRegisterRefundLifecycleAndNetReport(t *testing.T) {
 }
 func TestChatMembershipRevocationAndExplicitClinicalSave(t *testing.T) {
 	h := setup(t)
+	if _, err := h.db.Exec(`UPDATE users SET permissions='["*"]' WHERE id='s'`); err != nil {
+		t.Fatal(err)
+	}
 	thread := h.create("chat", `{"title":"Parent discussion","patientId":"p","guardianId":"g","memberIds":[]}`, "thread")
 	out := h.expect("guardian", "chat/"+thread+"/messages", `{"body":"Parent reports fever"}`, "msg", 200)
 	message := out["data"].(map[string]any)["id"].(string)

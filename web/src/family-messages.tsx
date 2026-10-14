@@ -1,0 +1,322 @@
+import { useEffect, useRef, useState } from "react";
+import { api, type Row } from "./api";
+import { Card, Empty, State, useApp, useResource } from "./ui";
+import { PatientSearch, PatientIdentity } from "./patient-search";
+import { Conversation } from "./communication";
+import { receptionCapabilities } from "./reception-model";
+import { commandAttempt, type ReceptionDraft } from "./reception-state";
+import {
+  runReceptionAttempt,
+  isReceptionAttemptRunning,
+} from "./reception-command";
+export function FamilyMessages({ clinic }: { clinic: Row }) {
+  const {
+      actor,
+      lang,
+      workflowContext,
+      receptionDrafts,
+      receptionAccessPending,
+      online,
+      changed,
+    } = useApp(),
+    ar = lang === "ar",
+    c = receptionCapabilities(actor),
+    owner = useRef(actor?.id).current;
+  const selectionKey = "family-messages:selection",
+    saved =
+      receptionDrafts.current[selectionKey] ||
+      (receptionDrafts.current[selectionKey] = {
+        key: selectionKey,
+        context: {},
+        completedStages: [],
+        versions: {},
+        sections: { familySelection: {} },
+        attempts: {},
+      });
+  const [patient, setPatient] = useState<Row | null>(
+      c.registryRead
+        ? saved.sections.familySelection?.patient ||
+            (workflowContext?.patientId
+              ? {
+                  id: workflowContext.patientId,
+                  name: workflowContext.patientName,
+                }
+              : null)
+        : null,
+    ),
+    [selected, setSelected] = useState<Row | null>(
+      saved.sections.familyThread?.thread || null,
+    ),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [, render] = useState(0),
+    mounted = useRef(true),
+    live = useRef({ actor, c, patient, receptionAccessPending });
+  live.current = { actor, c, patient, receptionAccessPending };
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (receptionDrafts.current[selectionKey] === saved) {
+      if (c.registryRead) saved.sections.familySelection = { patient };
+      saved.sections.familyThread = { thread: selected };
+    }
+  }, [patient, selected, c.registryRead]);
+  const key = `family-create:${patient?.id || ""}`,
+    draft: ReceptionDraft =
+      receptionDrafts.current[key] ||
+      (receptionDrafts.current[key] = {
+        key,
+        context: { patientId: patient?.id },
+        completedStages: [],
+        versions: {},
+        sections: { messageCreate: {} },
+        attempts: {},
+      }),
+    fields = draft.sections.messageCreate || {},
+    attempt = draft.attempts["chat.create"],
+    unresolved =
+      !!attempt &&
+      (attempt.status === "uncertain" ||
+        isReceptionAttemptRunning(attempt) ||
+        (attempt.status === "confirmed" &&
+          !draft.completedStages.includes(attempt.idempotencyKey)));
+  const threads = useResource<Row[]>(
+      c.messaging && !receptionAccessPending
+        ? "/staff/chat" +
+            (c.registryRead && patient
+              ? "?patientId=" + encodeURIComponent(patient.id)
+              : "")
+        : null,
+    ),
+    recipients = useResource<Row[]>(
+      c.messaging && c.registryRead && patient && !receptionAccessPending
+        ? "/staff/chat/recipients?patientId=" + encodeURIComponent(patient.id)
+        : null,
+    );
+  const owns = () =>
+    mounted.current &&
+    live.current.actor?.id === owner &&
+    live.current.c.messaging &&
+    live.current.c.registryRead &&
+    !live.current.receptionAccessPending &&
+    live.current.patient?.id === patient?.id &&
+    receptionDrafts.current[key] === draft;
+  const update = (name: string, value: string) => {
+    draft.sections.messageCreate = { ...fields, [name]: value };
+    render((n) => n + 1);
+  };
+  const create = async () => {
+    if (
+      !owns() ||
+      busy ||
+      !online ||
+      !patient ||
+      (!unresolved && (!fields.title?.trim() || !fields.guardianId))
+    )
+      return;
+    setBusy(true);
+    setError("");
+    try {
+      if (!unresolved) {
+        const current = await api<Row[]>(
+          "/staff/chat/recipients?patientId=" + encodeURIComponent(patient.id),
+        );
+        if (!owns()) return;
+        if (
+          !current.some(
+            (g) => g.id === fields.guardianId && g.patientId === patient.id,
+          )
+        )
+          throw new Error(
+            ar
+              ? "راجع رابط المتلقي الحالي"
+              : "Review the current recipient binding",
+          );
+      }
+      const next = unresolved
+        ? attempt!
+        : commandAttempt(attempt, "/staff/chat", "POST", {
+            patientId: patient.id,
+            guardianId: fields.guardianId,
+            title: fields.title.trim(),
+            memberIds: [],
+          });
+      draft.attempts["chat.create"] = next;
+      const result = await runReceptionAttempt<Row>(next);
+      if (!owns()) return;
+      const current = await api<Row>(
+        "/staff/chat/" + encodeURIComponent(result.id),
+      );
+      if (!owns()) return;
+      if (
+        current.patientId !== next.body.patientId ||
+        current.guardianId !== next.body.guardianId
+      )
+        throw new Error(
+          ar
+            ? "راجع المحادثة الحالية قبل المتابعة"
+            : "Review the current conversation before continuing",
+        );
+      draft.completedStages.push(next.idempotencyKey);
+      delete draft.attempts["chat.create"];
+      draft.sections.messageCreate = {};
+      setSelected(current);
+      threads.reload();
+      changed();
+    } catch (e) {
+      if (owns()) setError((e as Error).message);
+    } finally {
+      if (mounted.current) {
+        setBusy(false);
+        render((n) => n + 1);
+      }
+    }
+  };
+  if (!c.messaging) return null;
+  return (
+    <>
+      <p>
+        {ar
+          ? "رسائل داخل بوابة الأسرة؛ راجع الطفل والمتلقي قبل الإرسال."
+          : "Messages inside the family portal; review the child and recipient before sending."}
+      </p>
+      {c.registryRead ? (
+        <fieldset disabled={busy || unresolved || receptionAccessPending}>
+          <legend>{ar ? "الطفل" : "Child"}</legend>
+          <PatientSearch
+            value={patient?.name || ""}
+            onSelect={(p) => {
+              setPatient(p);
+              setSelected(null);
+              setError("");
+            }}
+            onNew={() => {}}
+          />
+          {patient && <PatientIdentity patient={patient} />}
+          <button
+            type="button"
+            onClick={() => {
+              setPatient(null);
+              setSelected(null);
+            }}
+          >
+            {ar ? "كل محادثاتي" : "All my conversations"}
+          </button>
+        </fieldset>
+      ) : (
+        <p className="callout">
+          {ar
+            ? "اختيار طفل جديد يحتاج صلاحية قراءة سجل المرضى"
+            : "New child selection requires patient registry access"}
+        </p>
+      )}
+      {patient && c.registryRead && (
+        <Card title={ar ? "محادثة جديدة مع الأسرة" : "New family conversation"}>
+          <State resource={recipients}>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void create();
+              }}
+            >
+              <fieldset disabled={busy || unresolved || receptionAccessPending}>
+                <label>
+                  {ar ? "جهة اتصال أسرة متحققة" : "Verified family recipient"}
+                  <select
+                    aria-label={
+                      ar ? "جهة اتصال أسرة متحققة" : "Verified family recipient"
+                    }
+                    required
+                    value={fields.guardianId || ""}
+                    onChange={(e) => update("guardianId", e.target.value)}
+                  >
+                    <option value="">
+                      {ar ? "اختر المتلقي" : "Choose recipient"}
+                    </option>
+                    {recipients.data?.map((g) => (
+                      <option key={g.id + g.relationship} value={g.id}>
+                        {g.name} · {g.relationship}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {ar ? "عنوان المحادثة" : "Conversation title"}
+                  <input
+                    required
+                    maxLength={200}
+                    value={fields.title || ""}
+                    onChange={(e) => update("title", e.target.value)}
+                  />
+                </label>
+              </fieldset>
+              <button
+                disabled={
+                  busy ||
+                  !online ||
+                  receptionAccessPending ||
+                  (!unresolved && (!fields.guardianId || !fields.title?.trim()))
+                }
+              >
+                {unresolved
+                  ? ar
+                    ? "إعادة نفس محاولة إنشاء المحادثة"
+                    : "Retry same conversation creation"
+                  : ar
+                    ? "إنشاء المحادثة بعد المراجعة"
+                    : "Create reviewed conversation"}
+              </button>
+            </form>
+          </State>
+        </Card>
+      )}
+      <div className="chat-layout">
+        <Card title={ar ? "محادثاتي" : "My conversations"}>
+          <State resource={threads}>
+            {threads.data?.map((thread) => (
+              <button
+                type="button"
+                className={
+                  "thread " + (selected?.id === thread.id ? "active" : "")
+                }
+                key={thread.id}
+                onClick={() => {
+                  setSelected(thread);
+                  setError("");
+                }}
+              >
+                <strong>{thread.title}</strong>
+                <small>
+                  {thread.members
+                    ?.filter((m: Row) => m.portal === "guardian")
+                    .map((m: Row) => m.name)
+                    .join(", ")}
+                </small>
+              </button>
+            ))}
+            {!threads.data?.length && <Empty />}
+          </State>
+        </Card>
+        {selected ? (
+          <Conversation
+            key={
+              selected.id + "|" + selected.patientId + "|" + selected.guardianId
+            }
+            thread={selected}
+            patientId={selected.patientId}
+            reception
+          />
+        ) : (
+          <Card title={ar ? "اختر المحادثة" : "Choose a conversation"}>
+            <Empty />
+          </Card>
+        )}
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}

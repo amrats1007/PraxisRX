@@ -15,6 +15,8 @@ export type ReceptionCommandStage =
   | "patient.create"
   | "patient.update"
   | "patient.merge"
+  | "chat.create"
+  | "chat.message"
   | "appointment.book"
   | "task.book"
   | "booking_request.approve"
@@ -55,6 +57,8 @@ export function receptionCommandPermissions(
     "patient.create": c.registryWrite,
     "patient.update": c.registryWrite && c.registryRead,
     "patient.merge": c.merge && c.registryRead,
+    "chat.create": c.messaging && c.registryRead,
+    "chat.message": c.messaging,
     "appointment.book": c.booking,
     "task.book": c.tasks && c.booking,
     "booking_request.approve": c.review && c.booking,
@@ -141,6 +145,10 @@ export function sanitizeReceptionDrafts(
     mergeSelection: commands["patient.merge"],
     mergeFields: commands["patient.merge"],
     mergeReview: commands["patient.merge"],
+    familySelection: c.messaging && c.registryRead,
+    familyThread: c.messaging,
+    messageCreate: commands["chat.create"],
+    messageDraft: c.messaging,
     taskBooking: commands["task.book"],
     requestApproval: commands["booking_request.approve"],
     requestDisposition: c.review,
@@ -227,6 +235,8 @@ export function sanitizeReceptionDrafts(
           "appointmentId",
           "requestId",
           "taskId",
+          "threadId",
+          "guardianId",
         ].includes(name),
       ),
     );

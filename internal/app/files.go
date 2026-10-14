@@ -91,7 +91,7 @@ func (a *App) fileScope(ctx context.Context, q sqlQuery, user core.Actor, patien
 		return core.E("not_found", 404)
 	}
 	if user.Portal == "guardian" {
-		if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM bindings WHERE guardian_id=? AND patient_id=? AND revoked_at IS NULL", user.ID, patient).Scan(&n); err != nil {
+		if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.guardian_id=? AND b.patient_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1", user.ID, patient).Scan(&n); err != nil {
 			return err
 		}
 		if n != 1 {
@@ -177,6 +177,7 @@ func (a *App) fileScope(ctx context.Context, q sqlQuery, user core.Actor, patien
 }
 func (a *App) attachments(w http.ResponseWriter, r *http.Request) {
 	patient := r.URL.Query().Get("patientId")
+	thread := r.URL.Query().Get("threadId")
 	user := core.ActorFrom(r.Context())
 	if patient == "" {
 		core.Fail(w, r, core.E("invalid_input", 400))
@@ -195,12 +196,12 @@ func (a *App) attachments(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback()
 	// Validate the requested original identity first. Staff grouping changes only
 	// the query seed, never a returned file's immutable patient/source identity.
-	if err = a.fileScope(r.Context(), tx, user, patient, "", "", "", user.ID, false); err != nil {
+	if err = a.fileScope(r.Context(), tx, user, patient, "", "", thread, user.ID, false); err != nil {
 		core.Fail(w, r, err)
 		return
 	}
 	where := "patient_id=?"
-	if user.Portal == "staff" {
+	if user.Portal == "staff" && thread == "" {
 		patient, err = identity.CanonicalPatient(r.Context(), tx, patient)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
@@ -213,11 +214,19 @@ func (a *App) attachments(w http.ResponseWriter, r *http.Request) {
 		}
 		where = "patient_id IN (WITH RECURSIVE family(id) AS (SELECT id FROM patients WHERE id=? UNION SELECT p.id FROM patients p JOIN family f ON p.canonical_id=f.id) SELECT id FROM family)"
 	}
+	if thread != "" {
+		where += " AND thread_id=?"
+	}
 	out := []Attachment{}
 	eligible := 0
 	rawOffset := 0
 	for len(out) <= limit {
-		rs, readErr := tx.QueryContext(r.Context(), "SELECT id,patient_id,record_id,test_order_id,thread_id,uploaded_by,name,media_type,size,blob_key,created_at FROM attachments WHERE "+where+" ORDER BY created_at DESC,id DESC LIMIT 200 OFFSET ?", patient, rawOffset)
+		args := []any{patient}
+		if thread != "" {
+			args = append(args, thread)
+		}
+		args = append(args, rawOffset)
+		rs, readErr := tx.QueryContext(r.Context(), "SELECT id,patient_id,record_id,test_order_id,thread_id,uploaded_by,name,media_type,size,blob_key,created_at FROM attachments WHERE "+where+" ORDER BY created_at DESC,id DESC LIMIT 200 OFFSET ?", args...)
 		if readErr != nil {
 			core.Fail(w, r, readErr)
 			return

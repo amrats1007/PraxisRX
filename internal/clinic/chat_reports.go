@@ -12,9 +12,11 @@ import (
 
 func (s *Service) registerChatReports(mux *http.ServeMux, mw core.Middleware) {
 	s.route(mux, mw, "GET", "guardian/chat/recipients", "chat.use", true, s.recipients)
+	s.route(mux, mw, "GET", "staff/chat/recipients", "chat.use", false, s.familyRecipients)
 	for _, portal := range []string{"staff", "guardian"} {
 		guardian := portal == "guardian"
 		s.route(mux, mw, "GET", portal+"/chat", "chat.use", guardian, s.threads)
+		s.route(mux, mw, "GET", portal+"/chat/{id}", "chat.use", guardian, s.familyThread)
 		s.route(mux, mw, "POST", portal+"/chat", "chat.use", guardian, s.createThread)
 		s.route(mux, mw, "GET", portal+"/chat/{id}/messages", "chat.use", guardian, s.messages)
 		s.route(mux, mw, "POST", portal+"/chat/{id}/messages", "chat.use", guardian, s.message)
@@ -148,6 +150,11 @@ func (s *Service) createThread(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
+	a := core.ActorFrom(r.Context())
+	ctx := core.WithCommandAuthorization(r.Context(), func(tx *sql.Tx) error {
+		return chatCreateAuthority(r.Context(), tx, a, core.Key(r), in.PatientID, in.GuardianID, in.MemberIDs)
+	})
+	r = r.WithContext(ctx)
 	s.command(w, r, "chat.create", in.PatientID, in, func(tx *sql.Tx) (any, error) {
 		ctx := r.Context()
 		a := core.ActorFrom(ctx)
@@ -228,7 +235,12 @@ func (s *Service) messages(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	out, err := pageRows(w, r, s.E.DB, "SELECT m.id,m.thread_id,m.actor_id,u.name AS actor_name,m.body,m.created_at FROM messages m JOIN users u ON u.id=m.actor_id WHERE thread_id=? ORDER BY m.created_at DESC,m.id DESC", id)
+	where, args := "thread_id=?", []any{id}
+	if message := r.URL.Query().Get("messageId"); message != "" {
+		where += " AND m.id=?"
+		args = append(args, message)
+	}
+	out, err := pageRows(w, r, s.E.DB, "SELECT m.id,m.thread_id,m.actor_id,u.name AS actor_name,m.body,m.created_at FROM messages m JOIN users u ON u.id=m.actor_id WHERE "+where+" ORDER BY m.created_at DESC,m.id DESC", args...)
 	core.Handle(w, r, out, err)
 }
 func (s *Service) message(w http.ResponseWriter, r *http.Request) {
@@ -245,12 +257,13 @@ func (s *Service) message(w http.ResponseWriter, r *http.Request) {
 			return nil, core.E("invalid_input", 400)
 		}
 		a := core.ActorFrom(r.Context())
-		if _, err := threadAccess(r.Context(), tx, a, id); err != nil {
+		patient, guardian, err := chatOriginal(r.Context(), tx, a, id)
+		if err != nil {
 			return nil, err
 		}
 		messageID := core.ID()
-		_, err := tx.ExecContext(r.Context(), "INSERT INTO messages(id,thread_id,actor_id,body,created_at) VALUES(?,?,?,?,?)", messageID, id, a.ID, in.Body, s.stamp())
-		return map[string]any{"id": messageID}, err
+		_, err = tx.ExecContext(r.Context(), "INSERT INTO messages(id,thread_id,actor_id,body,created_at) VALUES(?,?,?,?,?)", messageID, id, a.ID, in.Body, s.stamp())
+		return map[string]any{"id": messageID, "patientId": patient, "guardianId": guardian}, err
 	})
 }
 func (s *Service) saveClinical(w http.ResponseWriter, r *http.Request) {
