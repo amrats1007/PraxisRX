@@ -2,7 +2,26 @@
 
 Latest verification date: 2026-10-14, Africa/Cairo. The installer supports authenticated offline host updates from a newer setup file. All real product, server, client and package versions remain **1.0.0** until the owner explicitly requests a new release. The canonical output is `bin/installers`. Windows 10/11, x86/x64, optional BitLocker and flexible data/backup storage remain the installer policy. The following section is current; earlier corrections are retained below as historical evidence. Local software/build verification is separate from installation on another PC and physical clinic-host acceptance.
 
-## Reception and assistant workspace verification, 2026-10-14
+## Current main integration and rebuilt installers, 2026-10-14
+
+`main` contains the complete reception/assistant history and the current clinic setup, contacts, public portal, policy, branding and PWA refinements. Commit `875d64f0` preserves the eight final reviewed changes: authorized saved readiness filters/columns, transactional reopening of valid follow-up coordination when an attended visit is cancelled, and the associated regression/fixture corrections. All product/server/client versions remain **1.0.0**, with schema/update protocol **1**.
+
+The production TypeScript/Vite build passed. Native verification uses pinned Go 1.27.1, `GOTOOLCHAIN=local`, `CGO_ENABLED=0`, and serial package execution. All Windows/amd64 cases passed across the retained complete runs and focused reruns; the complete setup run executed in 538.729s, with its eight owner-ACL cases subsequently passing together in 8.747s under the correct temporary-directory environment. The complete Windows/386 suite passed with a 900s aggregate package budget; its setup package passed in 435.647s. Full `go vet ./...` passed for both architectures.
+
+Go 1.27 uses `GOTMPDIR` for `testing.TempDir`. Workspace temporary directories inherited Modify permission without `WRITE_OWNER`, causing the unchanged native restore fixtures to fail during owner restoration. Setting `GOTMPDIR`, `TEMP` and `TMP` to a fresh normal user temporary directory with its existing FullControl permissions resolved the failures. No production/test security guards or existing ACLs were changed. Initial concurrent runs also exceeded the setup package's 300s aggregate budget; the retained resume uses 900s and reuses only passing cases whose inputs were unchanged. The canonical builder source remains unchanged; all packaging, release-descriptor, manifest and payload checks remain active.
+
+Browser verification covers **587 distinct cases**: Chromium 407, Firefox 90 and WebKit 90. Chromium's 404-case run passed 402 cases; its two Windows CRLF fixture comparisons were corrected, and the complete six-case policy file passed on repetition. Firefox/WebKit each passed the 87-case affected scope. All three engines then passed three actual API journeys against the exact x64 server embedded in the current installer, using separate fresh development databases at the permitted loopback origin, with no API mocks. The 48 responsive screenshots and per-engine manifests pin the installer/server/frontend hashes. This is not a full 1,221-case three-engine run.
+
+Source fingerprint checks confirmed that all 660 other recorded source/build inputs remained unchanged; only the two browser fixture files changed. The x64 package was compiled with the final reviewed source staged, and commit `875d64f0` then preserved those exact changes. File-only `deployment/verify-installers.py` passed after both canonical outputs were published, confirming PE architectures, GUI/UAC/DPI manifests, exact allowed ZIP payloads, pinned Go timezone data, version/protocol metadata, checksum sidecars, both client tools, and current embedded frontend/PWA/default-policy bytes. It reports `frontendMatchesCurrentBuild: true`, `defaultPoliciesMatchSource: true`, and `executablesLaunched: false`.
+
+| Current host installer | Bytes | SHA256 |
+| --- | ---: | --- |
+| `bin/installers/PraxisRX-Setup-x64.exe` | 40,285,184 | `eb5109aa08d5dff25197030c862b918dd79a2a32c93e5f492b3811bc423ab1d8` |
+| `bin/installers/PraxisRX-Setup-x86.exe` | 39,206,912 | `90df7edee8132f24dbde7ef809a640f3610efc8e936308bc3344bd3b59baa754` |
+
+Evidence, including complete attempt logs, resume provenance, source fingerprints, browser reports/manifests/screenshots and final artifact verification, is retained under `.local/installer-main-integration-20261014/`. These rebuilt same-version packages are **fresh-install-only**; the supported update path still refuses different server bytes at the same version. No clinic host was installed or changed. Clinic-device installation, data-retention, LAN trust and physical printing acceptance remain separate operator checks.
+
+## Earlier reception and assistant workspace verification, 2026-10-14
 
 The approved reception workspace, independent queue/booking permissions, registration/preparation/payment flows, guardian request review, signed follow-up booking, patient file, merge and family messages are implemented on the isolated branch. Concurrent portal/setup/contact/native-copy changes from the other chat are preserved. The doctor workspace retains its existing design. Product 1.0.0 and schema 1 remain fixed.
 
