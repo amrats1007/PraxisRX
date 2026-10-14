@@ -1517,7 +1517,6 @@ function TaskPatient({ task }: { task: Row }) {
 export function Tasks() {
   const { t, lang, actor, workflowContext } = useApp();
   const can = (permission: string) => hasPermission(actor, permission);
-  const [statuses, setStatuses] = useState<Row>({});
   const [history, setHistory] = useState(false);
   const [allPatients, setAllPatients] = useState(false);
   const query = new URLSearchParams({ limit: "25" });
@@ -1581,116 +1580,7 @@ export function Tasks() {
             <p>{parse(task.body)?.instructions}</p>
             <TaskPatient task={task} />
             {task.status === "pending" && (
-              <CommandForm
-                onSubmit={(v) =>
-                  api("/staff/tasks/" + task.id + "/complete", "POST", {
-                    version: task.version,
-                    status: v.status,
-                    result: {
-                      text: v.text,
-                      site: v.site,
-                      route: v.route,
-                      dose: v.dose,
-                      ...(v.doseAmount
-                        ? {
-                            doseAmount: Number(v.doseAmount),
-                            doseUnit: v.doseUnit,
-                          }
-                        : {}),
-                    },
-                    reason: v.reason,
-                    containerId: v.containerId,
-                  })
-                }
-              >
-                <Field
-                  name="status"
-                  label={t("status")}
-                  defaultValue="completed"
-                  onValue={(value) =>
-                    setStatuses({ ...statuses, [task.id]: value })
-                  }
-                  required
-                  options={["completed", "declined", "cancelled"].map((x) => ({
-                    value: x,
-                    label: t(x),
-                  }))}
-                />
-                <Field
-                  name="text"
-                  label={lang === "ar" ? "توثيق التنفيذ" : "Completion record"}
-                  type="textarea"
-                  required
-                />
-                {["vaccine", "vaccination", "administer_vaccine"].includes(
-                  task.kind,
-                ) &&
-                  (statuses[task.id] || "completed") === "completed" && (
-                    <>
-                      <Field
-                        name="containerId"
-                        label={lang === "ar" ? "العبوة" : "Container"}
-                        help={
-                          lang === "ar"
-                            ? "اختر العبوة الفعلية، أو سجّل سبب فرق المخزون"
-                            : "Select actual container, or record a stock discrepancy reason"
-                        }
-                        options={list(stock.data?.containers)
-                          .filter(
-                            (x) =>
-                              !x.expired &&
-                              !x.quarantined &&
-                              x.balance > 0 &&
-                              x.productId === parse(task.body)?.productId,
-                          )
-                          .map((x) => ({ value: x.id, label: x.id }))}
-                      />
-                      <Field
-                        name="site"
-                        label={lang === "ar" ? "موضع الإعطاء" : "Site"}
-                        required
-                      />
-                      <Field
-                        name="route"
-                        label={lang === "ar" ? "طريقة الإعطاء" : "Route"}
-                        required
-                      />
-                      <Field
-                        name="doseAmount"
-                        label={
-                          lang === "ar"
-                            ? "كمية الجرعة المعطاة"
-                            : "Administered dose amount"
-                        }
-                        type="number"
-                        step="any"
-                        min={0}
-                        required
-                      />
-                      <Field
-                        name="doseUnit"
-                        label={
-                          lang === "ar"
-                            ? "وحدة الجرعة المعطاة"
-                            : "Administered dose unit"
-                        }
-                        required
-                      />
-                      <p className="wide callout">
-                        {lang === "ar" ? "أمر الطبيب" : "Doctor order"}:{" "}
-                        {parse(task.body)?.doseAmount}{" "}
-                        {parse(task.body)?.doseUnit} · {t("quantity")}:{" "}
-                        {parse(task.body)?.quantity}
-                      </p>
-                    </>
-                  )}
-                <Field
-                  name="reason"
-                  label={t("reason")}
-                  type="textarea"
-                  required={(statuses[task.id] || "completed") !== "completed"}
-                />
-              </CommandForm>
+              <TaskCompletion task={task} stock={stock.data || {}} />
             )}
           </Card>
         ))}
@@ -1707,5 +1597,140 @@ export function Tasks() {
         )}
       </State>
     </>
+  );
+}
+
+export function TaskCompletion({
+  task,
+  stock,
+  allowComplete = true,
+  requireReason = false,
+  statusLabel,
+  draft,
+  onDraft,
+}: {
+  task: Row;
+  stock: Row;
+  allowComplete?: boolean;
+  requireReason?: boolean;
+  statusLabel?: (value: string) => string;
+  draft?: Record<string, string>;
+  onDraft?: (fields: Record<string, string>) => void;
+}) {
+  const { t, lang } = useApp();
+  const [status, setStatus] = useState(
+    draft?.status || (allowComplete ? "completed" : "declined"),
+  );
+  return (
+    <CommandForm
+      draft={draft}
+      onDraft={onDraft}
+      onSubmit={(v) =>
+        api("/staff/tasks/" + task.id + "/complete", "POST", {
+          version: task.version,
+          status: v.status,
+          result: {
+            text: v.text,
+            site: v.site,
+            route: v.route,
+            dose: v.dose,
+            ...(v.doseAmount
+              ? {
+                  doseAmount: Number(v.doseAmount),
+                  doseUnit: v.doseUnit,
+                }
+              : {}),
+          },
+          reason: v.reason,
+          containerId: v.containerId,
+        })
+      }
+    >
+      <Field
+        name="status"
+        label={t("status")}
+        defaultValue={
+          draft?.status || (allowComplete ? "completed" : "declined")
+        }
+        onValue={(value) => setStatus(value)}
+        required
+        options={(allowComplete
+          ? ["completed", "declined", "cancelled"]
+          : ["declined", "cancelled"]
+        ).map((x) => ({
+          value: x,
+          label: statusLabel ? statusLabel(x) : t(x),
+        }))}
+      />
+      <Field
+        name="text"
+        label={lang === "ar" ? "ï؟½ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½" : "Completion record"}
+        type="textarea"
+        required
+      />
+      {["vaccine", "vaccination", "administer_vaccine"].includes(task.kind) &&
+        status === "completed" && (
+          <>
+            <Field
+              name="containerId"
+              label={lang === "ar" ? "ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½" : "Container"}
+              help={
+                lang === "ar"
+                  ? "ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ة، ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½"
+                  : "Select actual container, or record a stock discrepancy reason"
+              }
+              options={list(stock.containers)
+                .filter(
+                  (x) =>
+                    !x.expired &&
+                    !x.quarantined &&
+                    x.balance > 0 &&
+                    x.productId === parse(task.body)?.productId,
+                )
+                .map((x) => ({ value: x.id, label: x.id }))}
+            />
+            <Field
+              name="site"
+              label={lang === "ar" ? "ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½" : "Site"}
+              required
+            />
+            <Field
+              name="route"
+              label={lang === "ar" ? "ï؟½ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½" : "Route"}
+              required
+            />
+            <Field
+              name="doseAmount"
+              label={
+                lang === "ar"
+                  ? "ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½"
+                  : "Administered dose amount"
+              }
+              type="number"
+              step="any"
+              min={0}
+              required
+            />
+            <Field
+              name="doseUnit"
+              label={
+                lang === "ar" ? "ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½" : "Administered dose unit"
+              }
+              required
+            />
+            <p className="wide callout">
+              {lang === "ar" ? "ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½" : "Doctor order"}:{" "}
+              {parse(task.body)?.doseAmount} {parse(task.body)?.doseUnit} ï؟½{" "}
+              {t("quantity")}: {parse(task.body)?.quantity}
+            </p>
+          </>
+        )}
+      <Field
+        name="reason"
+        label={t("reason")}
+        type="textarea"
+        required={requireReason || status !== "completed"}
+      />
+    </CommandForm>
   );
 }

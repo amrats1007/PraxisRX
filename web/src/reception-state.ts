@@ -14,6 +14,7 @@ export type ReceptionCommandStage =
   | "patient.create"
   | "patient.update"
   | "appointment.book"
+  | "task.book"
   | "booking_request.approve"
   | "booking_request.reject"
   | "booking_request.cancel"
@@ -52,6 +53,7 @@ export function receptionCommandPermissions(
     "patient.create": c.registryWrite,
     "patient.update": c.registryWrite && c.registryRead,
     "appointment.book": c.booking,
+    "task.book": c.tasks && c.booking,
     "booking_request.approve": c.review && c.booking,
     "booking_request.reject": c.review,
     "booking_request.cancel": c.review,
@@ -126,6 +128,10 @@ export function sanitizeReceptionDrafts(
     patientEdit: commands["patient.update"],
     booking: commands["appointment.book"],
     requestReview: c.review,
+    taskReview: c.tasks,
+    taskFilters: c.tasks,
+    taskCompletion: c.tasks,
+    taskBooking: commands["task.book"],
     requestApproval: commands["booking_request.approve"],
     requestDisposition: c.review,
     arrival: commands["visit.arrive"],
@@ -158,6 +164,7 @@ export function sanitizeReceptionDrafts(
     c.intake ||
     c.booking ||
     c.review ||
+    c.tasks ||
     c.registryWrite ||
     c.recordPayment ||
     c.verifyPayment ||
@@ -208,6 +215,7 @@ export function sanitizeReceptionDrafts(
           "visitId",
           "appointmentId",
           "requestId",
+          "taskId",
         ].includes(name),
       ),
     );

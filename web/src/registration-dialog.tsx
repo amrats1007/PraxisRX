@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { BookingRequestDialog } from "./booking-request-dialog";
+import { FollowupBookingDialog } from "./followup-booking-dialog";
 import type { BookingRequest } from "./reception-model";
 import { api, ApiError, list, parse, type Row } from "./api";
 import { useApp, useResource, day, date, money, timestamp } from "./ui";
@@ -27,12 +28,20 @@ type RegistrationDialogProps = {
   appointment?: Row;
   visit?: ReceptionRow;
   bookingRequest?: BookingRequest;
+  followupTask?: Row;
   initialMode: "arrival" | "booking";
   onClose: () => void;
   onSaved: (context: Row) => void;
 };
 export function RegistrationDialog(props: RegistrationDialogProps) {
-  return props.bookingRequest ? (
+  return props.followupTask ? (
+    <FollowupBookingDialog
+      clinic={props.clinic}
+      task={props.followupTask}
+      onClose={props.onClose}
+      onSaved={props.onSaved}
+    />
+  ) : props.bookingRequest ? (
     <BookingRequestDialog
       clinic={props.clinic}
       request={props.bookingRequest}

@@ -263,35 +263,9 @@ func (s *Service) registerClinical(mux *http.ServeMux, mw core.Middleware) {
 		}
 		s.route(mux, mw, "POST", "staff/test-orders/{id}/"+action, perm, false, func(w http.ResponseWriter, r *http.Request) { s.updateOrder(w, r, action) })
 	}
-	s.route(mux, mw, "GET", "staff/tasks", "tasks.manage", false, func(w http.ResponseWriter, r *http.Request) {
-		where, args := "1=1", []any{}
-		for _, field := range []string{"patientId", "visitId"} {
-			if v := r.URL.Query().Get(field); v != "" {
-				column := "patient_id"
-				if field == "visitId" {
-					column = "visit_id"
-				}
-				if field == "patientId" {
-					where += " AND " + column + " IN " + staffPatientFamily
-				} else {
-					where += " AND " + column + "=?"
-				}
-				args = append(args, v)
-			}
-		}
-		if status := r.URL.Query().Get("status"); status != "" {
-			switch status {
-			case "pending", "completed", "declined", "cancelled":
-			default:
-				core.Fail(w, r, core.E("invalid_task_status", 400))
-				return
-			}
-			where += " AND status=?"
-			args = append(args, status)
-		}
-		out, err := pageRows(w, r, s.E.DB, "SELECT * FROM tasks WHERE "+where+" ORDER BY created_at DESC,id DESC", args...)
-		core.Handle(w, r, out, err)
-	})
+	s.route(mux, mw, "GET", "staff/tasks", "tasks.manage", false, s.listAssistantTasks)
+	s.route(mux, mw, "GET", "staff/tasks/{id}", "tasks.manage", false, s.assistantTaskDetail)
+	s.route(mux, mw, "GET", "staff/tasks/{id}/history", "tasks.manage", false, s.assistantTaskHistory)
 	s.route(mux, mw, "POST", "staff/tasks/{id}/complete", "tasks.manage", false, s.completeTask)
 }
 

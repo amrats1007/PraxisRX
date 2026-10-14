@@ -258,3 +258,66 @@ test("fix1 every introduced money result and file stage sanitizes all attempt ou
     expect(draft.context.patientId).toBe("original");
   }
 });
+
+test("task booking AND grants sanitize every outcome while task-only source and filters remain", async ({
+  page,
+}) => {
+  await page.goto("about:blank");
+  await page.addScriptTag({ content: bundle.outputFiles[0].text });
+  const results = await page.evaluate(() =>
+    ["pending", "uncertain", "confirmed"].flatMap((status) =>
+      [
+        ["tasks.manage"],
+        ["appointments.manage"],
+        ["tasks.manage", "appointments.manage"],
+      ].map((permissions) => {
+        const ref = {
+          current: {
+            task: {
+              key: "task",
+              context: { taskId: "t", patientId: "p", private: "secret" },
+              completedStages: ["task.book"],
+              versions: { task: 2 },
+              sections: {
+                taskReview: {
+                  task: {
+                    id: "t",
+                    source: { instructions: "Released recommendation" },
+                  },
+                },
+                taskBooking: { notes: "private booking" },
+                taskFilters: { kind: "followup" },
+              },
+              attempts: {
+                "task.book": {
+                  idempotencyKey: "k",
+                  path: "/staff/tasks/t/book",
+                  method: "POST",
+                  body: { notes: "private booking" },
+                  result: { appointment: { id: "a" } },
+                  status,
+                },
+              },
+            },
+          },
+        };
+        (window as any).sanitizeReceptionDrafts(ref, {
+          id: "s",
+          portal: "staff",
+          permissions,
+        });
+        return { status, permissions, draft: ref.current.task };
+      }),
+    ),
+  );
+  for (const { permissions, draft } of results) {
+    const tasks = permissions.includes("tasks.manage"),
+      both = tasks && permissions.includes("appointments.manage");
+    expect(!!draft.attempts["task.book"]).toBe(both);
+    expect(!!draft.sections.taskBooking).toBe(both);
+    expect(!!draft.sections.taskReview).toBe(tasks);
+    expect(!!draft.sections.taskFilters).toBe(tasks);
+    expect(draft.context.private).toBeUndefined();
+    if (!both) expect(draft.versions["reviewRequired:task.book"]).toBe(1);
+  }
+});

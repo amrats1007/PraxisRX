@@ -113,6 +113,8 @@ export function eventScopes(action: string) {
       "printing",
       "dashboard",
     ];
+  if (action === "task.book")
+    return ["tasks", "appointments", "reception", "dashboard"];
   if (/^task\./.test(action)) return ["tasks", "dashboard", "stock", "records"];
   if (/^(charge|payment|refund|register|transfer)\./.test(action))
     return ["reception", "finance", "dashboard", "reports"];

@@ -35,6 +35,7 @@ import { AppContext, State, useResource } from "./ui";
 import { Login, PasswordChange, Setup, PolicyAcknowledgement } from "./auth";
 import { Appointments, Patients, Queue } from "./operations";
 import { BookingReview } from "./booking-review";
+import { AssistantTasks } from "./assistant-tasks";
 import { Clinical, Tasks, Results } from "./clinical";
 import { Finance, Stock } from "./finance";
 import { Chat, GuardianChildren, Profile, Reports } from "./communication";
@@ -921,7 +922,7 @@ function Content({
     case "booking-review":
       return <BookingReview clinic={clinic} />;
     case "assistant-tasks":
-      return <Tasks />;
+      return <AssistantTasks clinic={clinic} />;
     case "patient-file":
     case "patient-merge":
       return <Patients />;

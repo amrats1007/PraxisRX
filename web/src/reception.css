@@ -599,3 +599,5 @@
     max-width: 100%;
   }
 }
+
+.assistant-tasks .task-source,.task-source {display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-block:.75rem}.task-source span{color:var(--muted);font-size:.875rem}.task-history-row{padding-block:.75rem;border-block-end:1px solid var(--border)}.task-history-row>span{margin-inline-start:1rem;color:var(--muted)}

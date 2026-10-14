@@ -240,3 +240,32 @@ export function requestBookingDay(value: string) {
     parts.find((part) => part.type === key)?.value || "";
   return `${find("year")}-${find("month")}-${find("day")}`;
 }
+
+export type AssistantTask = Row & {
+  id: string;
+  patientId: string;
+  patientName: string;
+  kind: string;
+  status: "pending" | "completed" | "declined" | "cancelled";
+  version: number;
+  source?: {
+    patientId: string;
+    visitId: string;
+    recordId: string;
+    targetDate?: string;
+    timeframe?: string;
+    instructions?: string;
+    signedBy?: string;
+    signedAt?: string;
+    doctorName?: string;
+  };
+  bookingEligible?: boolean;
+  activeAppointment?: {
+    id: string;
+    patientId: string;
+    startAt: string;
+    endAt?: string;
+    status: string;
+    version?: number;
+  };
+};
