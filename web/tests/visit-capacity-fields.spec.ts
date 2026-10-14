@@ -144,13 +144,12 @@ for (const invalid of ["-1", "1.5", "NaN", "Infinity", "9007199254740992"]) {
   });
 }
 
-function browserBundle(mode: "setup" | "settings", lang: "ar" | "en") {
+function browserBundle(lang: "ar" | "en") {
   return buildSync({
     stdin: {
       contents: `
         import React, {useState} from "react";
         import {createRoot} from "react-dom/client";
-        import {Setup} from "./src/auth";
         import {Settings} from "./src/settings";
         import {AppContext} from "./src/ui";
         import {dictionary} from "./src/i18n";
@@ -160,11 +159,11 @@ function browserBundle(mode: "setup" | "settings", lang: "ar" | "en") {
         function Harness() {
           const [refresh, setRefresh] = useState(0);
           const value = {lang, t:(key)=>dictionary[lang][key]||key,
-            actor:${mode === "settings" ? '{id:"test",name:"Test",portal:"staff",permissions:["*"],mustChangePassword:false}' : "null"},
+            actor:{id:"test",name:"Test",portal:"staff",permissions:["*"],mustChangePassword:false},
             online:true,refresh,epochs:{},accessRevision:0,clinicalContext:null,
             drafts:{current:{}},notify:(message,error)=>{window.lastNotice={message,error};},
             changed:()=>setRefresh(value=>value+1)};
-          return <AppContext.Provider value={value}>${mode === "setup" ? "<Setup development onDone={()=>{window.setupSaved=true;}} />" : "<Settings />"}</AppContext.Provider>;
+          return <AppContext.Provider value={value}><Settings /></AppContext.Provider>;
         }
         createRoot(document.getElementById("root")).render(<Harness/>);
       `,
@@ -241,7 +240,7 @@ test("settings save clinic and portal caps and one shared duration, preserve the
       body: '<html><body><div id="root"></div></body></html>',
     });
   });
-  const bundle = browserBundle("settings", "ar");
+  const bundle = browserBundle("ar");
   await loadBrowserApp(page, bundle, "ar");
   await page
     .locator(".tabs")
@@ -351,75 +350,4 @@ test("settings save clinic and portal caps and one shared duration, preserve the
       .locator(".visit-capacity-editor")
       .evaluate((element) => element.scrollWidth <= element.clientWidth),
   ).toBeTruthy();
-});
-
-test("initial setup sends limits under its automatically generated consultation ID", async ({
-  page,
-}) => {
-  let submitted: any;
-  await page.route("http://localhost:31893/**", async (route) => {
-    if (new URL(route.request().url()).pathname === "/api/v1/setup") {
-      submitted = route.request().postDataJSON();
-      return route.fulfill({ json: { data: {} } });
-    }
-    return route.fulfill({
-      contentType: "text/html",
-      body: '<html><body><div id="root"></div></body></html>',
-    });
-  });
-  await loadBrowserApp(page, browserBundle("setup", "en"), "en");
-  await page.getByRole("checkbox", { name: "Monday", exact: true }).check();
-  await page.getByLabel("Monday opening time", { exact: true }).fill("09:00");
-  await page.getByLabel("Monday closing time", { exact: true }).fill("15:00");
-  await page
-    .getByLabel("Monday daily normal limit", { exact: true })
-    .fill("12");
-  await page.getByLabel("Monday daily urgent limit", { exact: true }).fill("3");
-  await page
-    .getByLabel("Monday normal limit: Consultation", { exact: true })
-    .fill("8");
-  await page
-    .getByLabel("Monday urgent limit: Consultation", { exact: true })
-    .fill("2");
-  for (const [name, value] of Object.entries({
-    nameAr: "عيادة اختبار",
-    nameEn: "Test clinic",
-    specialtyAr: "طب الأطفال",
-    specialtyEn: "Pediatrics",
-    doctorName: "Doctor",
-    physicianNameEn: "Doctor",
-    address: "Synthetic address",
-    duration: "15",
-    price: "100",
-    urgentPrice: "150",
-    username: "test.doctor",
-    password: "Synthetic-Password-2026!",
-  }))
-    await page.locator(`[name="${name}"]`).fill(value);
-  await page
-    .getByRole("textbox", { name: "Phone number", exact: true })
-    .fill("01000000000");
-  await page
-    .getByRole("button", { name: "Save and get started", exact: true })
-    .click();
-  await expect
-    .poll(() => submitted?.schedule?.visitTypes?.[0]?.id)
-    .toMatch(/^[0-9a-f-]{36}$/);
-  await expect
-    .poll(() => submitted?.schedule?.dailyLimits)
-    .toEqual([
-      {
-        day: 1,
-        normal: 12,
-        urgent: 3,
-        visitTypes: [
-          {
-            visitType: submitted.schedule.visitTypes[0].id,
-            normal: 8,
-            urgent: 2,
-          },
-        ],
-      },
-    ]);
-  expect(submitted.schedule.visitTypes[0].id).toMatch(/^[0-9a-f-]{36}$/);
 });

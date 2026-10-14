@@ -19,6 +19,8 @@ const clinic = {
       number: "+201000000001",
       kind: "mobile",
       label: "Reception",
+      labelAr: "استقبال العيادة",
+      labelEn: "Clinic reception",
       retainedPhoneExtension: { source: "imported", verified: true },
     },
     {
@@ -79,6 +81,31 @@ const schedule = {
   retainedScheduleExtension: { enabled: false, cutoff: 0 },
 };
 
+const vitals = {
+  fields: [
+    {
+      key: "chiefComplaint",
+      nameAr: "الشكوى الرئيسية",
+      nameEn: "Chief complaint",
+      required: true,
+    },
+    {
+      key: "weight",
+      nameAr: "الوزن",
+      nameEn: "Weight",
+      unit: "kg",
+      required: true,
+    },
+    {
+      key: "height",
+      nameAr: "الطول",
+      nameEn: "Height",
+      unit: "cm",
+      required: true,
+    },
+  ],
+};
+
 type Write = {
   path: string;
   body: { version: number; value: Record<string, any> };
@@ -89,12 +116,14 @@ async function isolatedSettings(
   location: string,
   lang: "ar" | "en" = "en",
   initialSchedule: Record<string, any> = schedule,
+  initialClinic: Record<string, any> = clinic,
 ) {
   const writes: Write[] = [];
   const settings = structuredClone({
-    clinic,
+    clinic: initialClinic,
     schedule: initialSchedule,
-    _versions: { clinic: 7, schedule: 11 },
+    vitals,
+    _versions: { clinic: 7, schedule: 11, vitals: 13 },
   }) as Record<string, any>;
   await page.addInitScript(
     (value) => localStorage.setItem("praxisrx-language", value),
@@ -174,6 +203,120 @@ for (const lang of ["ar", "en"] as const) {
     await expect(page.locator('input[name="email"]')).toHaveValue(
       "after@example.test",
     );
+  });
+
+  test(`${lang} contact descriptions edit and reload independently while explicit clearing removes legacy text`, async ({
+    page,
+  }) => {
+    const firstPhone = {
+      number: "+201000000001",
+      kind: "mobile",
+      label: "Reception",
+      retainedPhoneExtension: { source: "imported", verified: true },
+    };
+    const secondPhone = {
+      ...clinic.phones[1],
+      label: "مكتب العيادة",
+    };
+    const initialClinic = { ...clinic, phones: [firstPhone, secondPhone] };
+    const writes = await isolatedSettings(
+      page,
+      "/staff/admin/clinic?section=contact",
+      lang,
+      schedule,
+      initialClinic,
+    );
+    const descriptions = {
+      ar: lang === "ar" ? "الوصف بالعربية" : "Description in Arabic",
+      en: lang === "ar" ? "الوصف بالإنجليزية" : "Description in English",
+    };
+    const first = page.locator(".clinic-phone-row").first();
+    const second = page.locator(".clinic-phone-row").nth(1);
+    const arabic = (row: typeof first) =>
+      row.getByLabel(descriptions.ar, { exact: true });
+    const english = (row: typeof first) =>
+      row.getByLabel(descriptions.en, { exact: true });
+    await expect(arabic(first)).toHaveValue("");
+    await expect(english(first)).toHaveValue("Reception");
+    await expect(arabic(second)).toHaveValue("مكتب العيادة");
+    await expect(english(second)).toHaveValue("");
+    await expect(arabic(first)).toHaveAttribute("dir", "rtl");
+    await expect(english(first)).toHaveAttribute("dir", "ltr");
+    await arabic(first).fill(" حجز المواعيد ");
+    await english(second).fill(" Clinic office ");
+    const saved = await save(page, writes, lang);
+    expect(saved.body.value).toEqual({
+      ...initialClinic,
+      phones: [
+        {
+          number: firstPhone.number,
+          kind: "mobile",
+          labelAr: "حجز المواعيد",
+          labelEn: "Reception",
+          retainedPhoneExtension: firstPhone.retainedPhoneExtension,
+        },
+        {
+          number: secondPhone.number,
+          kind: "landline",
+          labelAr: "مكتب العيادة",
+          labelEn: "Clinic office",
+          retainedPhoneExtension: secondPhone.retainedPhoneExtension,
+        },
+      ],
+    });
+    await page.reload();
+    await expect(arabic(first)).toHaveValue("حجز المواعيد");
+    await expect(english(first)).toHaveValue("Reception");
+    await expect(arabic(second)).toHaveValue("مكتب العيادة");
+    await expect(english(second)).toHaveValue("Clinic office");
+    await arabic(first).fill("");
+    await english(second).fill("");
+    const saveButton = page.getByRole("button", {
+      name: lang === "ar" ? "حفظ" : "Save",
+      exact: true,
+    });
+    await saveButton.click();
+    await expect.poll(() => writes.length).toBe(2);
+    expect(writes[1].body.value.phones).toEqual([
+      {
+        number: firstPhone.number,
+        kind: "mobile",
+        labelEn: "Reception",
+        retainedPhoneExtension: firstPhone.retainedPhoneExtension,
+      },
+      {
+        number: secondPhone.number,
+        kind: "landline",
+        labelAr: "مكتب العيادة",
+        retainedPhoneExtension: secondPhone.retainedPhoneExtension,
+      },
+    ]);
+    await page.reload();
+    await expect(arabic(first)).toHaveValue("");
+    await expect(english(first)).toHaveValue("Reception");
+    await expect(arabic(second)).toHaveValue("مكتب العيادة");
+    await expect(english(second)).toHaveValue("");
+    await english(first).fill("");
+    await arabic(second).fill("");
+    await saveButton.click();
+    await expect.poll(() => writes.length).toBe(3);
+    expect(writes[2].body.value.phones).toEqual([
+      {
+        number: firstPhone.number,
+        kind: "mobile",
+        retainedPhoneExtension: firstPhone.retainedPhoneExtension,
+      },
+      {
+        number: secondPhone.number,
+        kind: "landline",
+        retainedPhoneExtension: secondPhone.retainedPhoneExtension,
+      },
+    ]);
+    await page.reload();
+    for (const row of [first, second]) {
+      await expect(arabic(row)).toHaveValue("");
+      await expect(english(row)).toHaveValue("");
+    }
   });
 }
 
@@ -258,6 +401,36 @@ test("visit-price edits retain typed legacy fields, hours, limits and visit meta
     ...schedule,
     visitTypes: [{ ...schedule.visitTypes[0], priceMinor: 27555 }],
   });
+});
+
+test("required measurements remain editable in Settings after clinic creation", async ({
+  page,
+}) => {
+  const writes = await isolatedSettings(page, "/staff/admin/vitals");
+  const height = page.locator(".edit-row").last();
+  await expect(
+    height.getByRole("textbox", { name: "English name", exact: true }),
+  ).toHaveValue("Height");
+  await height
+    .getByRole("checkbox", { name: "Required", exact: true })
+    .uncheck();
+  const saved = await save(page, writes);
+  expect(saved.path).toBe("/api/v1/staff/settings/vitals");
+  expect(saved.body.version).toBe(13);
+  expect(saved.body.value).toEqual({
+    fields: [
+      vitals.fields[0],
+      vitals.fields[1],
+      { ...vitals.fields[2], required: false },
+    ],
+  });
+  await page.reload();
+  await expect(
+    page
+      .locator(".edit-row")
+      .last()
+      .getByRole("checkbox", { name: "Required", exact: true }),
+  ).not.toBeChecked();
 });
 
 test("deleting a visit type removes only its daily and portal references while retaining all other limits and metadata", async ({

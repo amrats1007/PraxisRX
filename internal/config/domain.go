@@ -30,9 +30,11 @@ type Clinic struct {
 	Services        []Service     `json:"services"`
 }
 type ClinicPhone struct {
-	Number string `json:"number"`
-	Kind   string `json:"kind"`
-	Label  string `json:"label,omitempty"`
+	Number  string `json:"number"`
+	Kind    string `json:"kind"`
+	Label   string `json:"label,omitempty"`
+	LabelAr string `json:"labelAr,omitempty"`
+	LabelEn string `json:"labelEn,omitempty"`
 }
 type Service struct {
 	NameAr  string `json:"nameAr"`
@@ -91,10 +93,9 @@ type VisitTypeLimits struct {
 	Urgent    *int   `json:"urgent,omitempty"`
 }
 
+// Working hours can be configured before visit types; Type keeps booking disabled
+// until an enabled type is explicitly configured.
 func (s Schedule) Validate() error {
-	if len(s.VisitTypes) == 0 {
-		return fmt.Errorf("schedule required")
-	}
 	if len(s.WeeklyHours) > 0 {
 		seen := map[int]bool{}
 		for _, hours := range s.WeeklyHours {
@@ -236,7 +237,7 @@ func (c Clinic) Validate() error {
 			return fmt.Errorf("too many clinic phones")
 		}
 		for _, phone := range c.Phones {
-			if !validClinicPhone(phone.Number) || utf8.RuneCountInString(phone.Label) > 100 {
+			if !validClinicPhone(phone.Number) || utf8.RuneCountInString(phone.Label) > 100 || utf8.RuneCountInString(phone.LabelAr) > 100 || utf8.RuneCountInString(phone.LabelEn) > 100 {
 				return fmt.Errorf("invalid clinic phone")
 			}
 			switch phone.Kind {

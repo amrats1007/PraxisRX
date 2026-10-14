@@ -381,17 +381,21 @@ func TestPaymentChannelSettingAcceptsActualFormFields(t *testing.T) {
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/paymentChannels", "channel", `{"version":0,"value":[{"id":"bank","type":"bank_transfer","label":"Bank","beneficiary":"Clinic","account":"123","instructions":"Add your reference","enabled":true}]}`), 200)
 }
 
-func TestProductionClinicSettingsCannotRemoveRequiredLogo(t *testing.T) {
+func TestProductionClinicSettingsRetainLegacyIdentityWithoutLogo(t *testing.T) {
 	f := fixture(t)
 	admin := f.actor("admin", "staff", []string{"*"})
 	f.svc.opt.Development = false
 	body := `{"version":0,"value":{"nameAr":"Clinic","nameEn":"Clinic","specialtyAr":"Pediatrics","specialtyEn":"Pediatrics","address":"Cairo","phone":"01000000000","logo":""}}`
-	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/clinic", "production", body), 400)
-	var count int
-	f.db.QueryRow("SELECT COUNT(*) FROM settings WHERE key='clinic'").Scan(&count)
-	if count != 0 {
-		t.Fatal("invalid production clinic setting was persisted")
+	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/clinic", "production", body), 200)
+	var raw string
+	if err := f.db.QueryRow("SELECT value FROM settings WHERE key='clinic'").Scan(&raw); err != nil {
+		t.Fatal(err)
 	}
-	f.svc.opt.Development = true
-	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/clinic", "development", body), 200)
+	var clinic map[string]any
+	if err := json.Unmarshal([]byte(raw), &clinic); err != nil {
+		t.Fatal(err)
+	}
+	if clinic["nameEn"] != "Clinic" || clinic["phone"] != "01000000000" || clinic["logo"] != "" {
+		t.Fatalf("production settings lost legacy identity without a logo: %s", raw)
+	}
 }

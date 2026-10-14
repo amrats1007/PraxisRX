@@ -10,8 +10,8 @@ import {
   Stethoscope,
   Users,
 } from "lucide-react";
-import { api, field, portalURL, type Row } from "./api";
-import { ClinicContactDetails, ClinicSpecialty } from "./clinic-presentation";
+import { api, field, type Row } from "./api";
+import { ClinicSpecialty } from "./clinic-presentation";
 import { Card, CommandForm, Field, useApp } from "./ui";
 import "./portal-entry.css";
 
@@ -32,11 +32,6 @@ export function PortalEntry({
   const guardian = portal === "guardian";
   const Arrow = arabic ? ArrowLeft : ArrowRight;
   const name = field(clinic, arabic ? "nameAr" : "nameEn") || t("systemName");
-  const physician = field(
-    clinic,
-    arabic ? "physicianNameAr" : "physicianNameEn",
-  );
-  const otherPortal = guardian ? "staff" : "guardian";
   const features = guardian
     ? [
         {
@@ -130,7 +125,6 @@ export function PortalEntry({
                 ? "ادخل إلى مساحة عملك لمتابعة رعاية الأطفال والتنسيق مع فريق العيادة."
                 : "Open your workspace to follow children’s care and coordinate with the clinic team."}
           </p>
-          {physician && <p className="portal-entry-physician">{physician}</p>}
           <div className="portal-feature-list">
             {features.map((feature) => (
               <div key={feature.title}>
@@ -192,42 +186,6 @@ export function PortalEntry({
               : "Contact the clinic for help signing in or recovering your account."}
           </p>
         </Card>
-      </div>
-      <div className="portal-entry-support">
-        <section aria-labelledby="portal-contact-title">
-          <h2 id="portal-contact-title">
-            {arabic ? "التواصل مع العيادة" : "Contact the clinic"}
-          </h2>
-          <ClinicContactDetails clinic={clinic} lang={lang} />
-        </section>
-        <section
-          className="portal-entry-help"
-          aria-labelledby="portal-help-title"
-        >
-          <h2 id="portal-help-title">
-            {guardian
-              ? arabic
-                ? "قبل استخدام خدمات طفلك"
-                : "Before using your child’s services"
-              : arabic
-                ? "حسابك ومساحة عملك"
-                : "Your account and workspace"}
-          </h2>
-          <p>
-            {guardian
-              ? arabic
-                ? "بعد إنشاء الحساب، يتحقق الفريق من الهوية وصلة القرابة في العيادة لربط الطفل وإتاحة الحجز والسجلات."
-                : "After registration, the team verifies identity and relationship at the clinic to link your child and enable booking and records."
-              : arabic
-                ? "تصدر إدارة العيادة حسابات الفريق. إذا كانت كلمة مرورك مؤقتة فستستبدلها عند الدخول."
-                : "The clinic administrator issues staff accounts. You will replace a temporary password after signing in."}
-          </p>
-          <a href={portalURL(clinic, otherPortal)}>
-            <Users size={16} aria-hidden="true" />
-            {t(otherPortal)}
-            <Arrow size={15} aria-hidden="true" />
-          </a>
-        </section>
       </div>
     </div>
   );

@@ -56,9 +56,6 @@ export function Landing({ clinic }: { clinic: Row }) {
     (service: Row) =>
       service.enabled && field(service, arabic ? "nameAr" : "nameEn"),
   );
-  const policies = (clinic.policies || []).filter(
-    (policy: Row) => policy.language === lang,
-  );
   const schedule = clinic.schedule || {};
   const hasHours = !!(schedule.weeklyHours?.length || schedule.days?.length);
   const hasContact = !!(
@@ -99,8 +96,8 @@ export function Landing({ clinic }: { clinic: Row }) {
             </span>
             <span>
               {arabic
-                ? "بوابة للمرضى وأولياء الأمور وفريق العيادة لمتابعة المواعيد والسجلات الطبية والتواصل بأمان."
-                : "A portal for patients, guardians and clinic staff to manage appointments, medical records and secure communication."}
+                ? "بوابة لأولياء الأمور وفريق العيادة لمتابعة المواعيد والسجلات الطبية والتواصل بأمان."
+                : "A portal for guardians and clinic staff to manage appointments, medical records and secure communication."}
             </span>
           </p>
           <div className="hero-actions landing-actions">
@@ -178,7 +175,15 @@ export function Landing({ clinic }: { clinic: Row }) {
               <span className="landing-panel-icon">
                 <Clock3 size={22} aria-hidden="true" />
               </span>
-              <ClinicWeeklyHours clinic={clinic} lang={lang} />
+              <ClinicWeeklyHours
+                clinic={clinic}
+                lang={lang}
+                description={
+                  arabic
+                    ? "تعرّف على أيام العمل وأوقات استقبال الأطفال في العيادة."
+                    : "See the clinic’s working days and hours for children’s visits."
+                }
+              />
             </div>
           )}
         </div>
@@ -221,6 +226,21 @@ export function Landing({ clinic }: { clinic: Row }) {
               ? "رعاية طفلك، بخطوات أسهل"
               : "A simpler way to follow your child’s care"}
           </h2>
+          <p>
+            {arabic
+              ? "كل ما يخص رعاية طفلك، في مكان واحد."
+              : "Your child’s care, in one place."}
+          </p>
+          <p>
+            {arabic
+              ? "تابع المواعيد والسجلات الطبية وتواصل مع فريق العيادة بأمان."
+              : "Manage appointments, view medical records and securely contact the clinic team."}
+          </p>
+          <p>
+            {arabic
+              ? "تابع رعاية طفلك من خلال حسابك."
+              : "Follow your child’s care through your account."}
+          </p>
         </div>
         <div className="landing-benefit-grid">
           {[
@@ -256,33 +276,6 @@ export function Landing({ clinic }: { clinic: Row }) {
           ))}
         </div>
       </section>
-
-      {policies.length > 0 && (
-        <section
-          className="landing-panel landing-policies"
-          aria-labelledby="landing-policies-title"
-        >
-          <div className="landing-section-heading">
-            <h2 id="landing-policies-title">{t("policies")}</h2>
-            <p>
-              {arabic
-                ? "اطّلع على سياسات العيادة قبل استخدام الخدمات."
-                : "Review the clinic’s policies before using its services."}
-            </p>
-          </div>
-          {policies.map((policy: Row) => (
-            <details key={policy.id}>
-              <summary>
-                <span>{policy.title}</span>
-                <span className="landing-policy-version">
-                  {t("version")} {policy.version}
-                </span>
-              </summary>
-              <p className="policy-text">{policy.content}</p>
-            </details>
-          ))}
-        </section>
-      )}
     </div>
   );
 }

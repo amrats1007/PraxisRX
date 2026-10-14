@@ -1,13 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
-import {
-  Building2,
-  MapPin,
-  Clock3,
-  CalendarCheck,
-  HeartPulse,
-  ShieldCheck,
-  Stethoscope,
-} from "lucide-react";
+import { Building2, MapPin, Clock3, ShieldCheck } from "lucide-react";
 import { api } from "./api";
 import { LogoPicker, uploadClinicLogo } from "./branding";
 import {
@@ -20,35 +12,9 @@ import {
   weeklyScheduleValue,
   workingDays,
 } from "./clinic-setup-fields";
-import {
-  WeeklyVisitCapacityEditor,
-  visitCapacityDrafts,
-  visitCapacityValue,
-} from "./visit-capacity-fields";
-import {
-  PortalCapacityEditor,
-  portalCapacityDrafts,
-  portalCapacityValue,
-} from "./portal-capacity-fields";
 import { CommandForm, Field, useApp } from "./ui";
-import {
-  newSetupVisitType,
-  setupVisitTypeValue,
-  SetupVisitTypeEditor,
-} from "./setup-visit-types";
 import "./clinic-setup.css";
 
-const measurements = [
-  { key: "weight", nameAr: "الوزن", nameEn: "Weight", unit: "kg" },
-  { key: "height", nameAr: "الطول", nameEn: "Height", unit: "cm" },
-  { key: "temperature", nameAr: "الحرارة", nameEn: "Temperature", unit: "°C" },
-  {
-    key: "headCircumference",
-    nameAr: "محيط الرأس",
-    nameEn: "Head circumference",
-    unit: "cm",
-  },
-];
 function SetupSection({
   id,
   title,
@@ -83,7 +49,6 @@ function SetupSection({
 }
 export function Setup({
   onDone,
-  development = false,
 }: {
   onDone: (result: any) => void;
   development?: boolean;
@@ -94,21 +59,10 @@ export function Setup({
   const [phones, setPhones] = useState(() => clinicPhones());
   const [file, setFile] = useState<File | null>(null);
   const uploaded = useRef<{ file: File; url: string } | null>(null);
-  const [visitTypes, setVisitTypes] = useState(() => [newSetupVisitType(true)]);
-  const [capacities, setCapacities] = useState(() => visitCapacityDrafts());
-  const [portalCapacity, setPortalCapacity] = useState(() =>
-    portalCapacityDrafts(),
-  );
-  const [requiredVitals, setRequiredVitals] = useState(
-    measurements.map((field) => field.key),
-  );
   const sections = [
     ["setup-identity", ar ? "هوية العيادة" : "Clinic identity"],
     ["setup-contact", ar ? "العنوان والتواصل" : "Address & contacts"],
     ["setup-hours", ar ? "مواعيد العمل" : "Working hours"],
-    ["setup-visits", ar ? "أنواع الزيارة" : "Visit types"],
-    ["setup-booking", ar ? "حدود الحجز" : "Booking limits"],
-    ["setup-clinical", ar ? "القياسات المطلوبة" : "Required measurements"],
     ["setup-admin", ar ? "حساب المدير" : "Administrator account"],
   ];
   return (
@@ -122,8 +76,8 @@ export function Setup({
         <h1>{t("setup")}</h1>
         <p className="muted">
           {ar
-            ? "جهّز هوية عيادتك ومواعيدها وقواعد الحجز، ثم أنشئ حساب المدير."
-            : "Set up your clinic identity, opening hours and booking rules, then create the administrator account."}
+            ? "جهّز هوية عيادتك ومواعيدها، ثم أنشئ حساب المدير."
+            : "Set up your clinic identity and opening hours, then create the administrator account."}
         </p>
       </header>
       <div className="setup-layout">
@@ -141,8 +95,8 @@ export function Setup({
           </nav>
           <p className="muted small">
             {ar
-              ? "يمكن تعديل بيانات العيادة وقواعد الحجز لاحقاً من الإعدادات."
-              : "You can update clinic details and booking rules later in Settings."}
+              ? "بعد إنشاء العيادة، أضف أنواع الزيارة وحدود الحجز والقياسات المطلوبة من إعدادات العيادة."
+              : "After creating the clinic, add visit types, booking limits and required measurements in clinic Settings."}
           </p>
         </aside>
         <CommandForm
@@ -150,26 +104,8 @@ export function Setup({
           className="setup-form"
           submitLabel={ar ? "حفظ وبدء العمل" : "Save and get started"}
           onSubmit={async (v) => {
-            if (!development && !file)
-              throw new Error(
-                ar
-                  ? "اختر صورة شعار العيادة قبل الحفظ"
-                  : "Choose the clinic logo image before saving",
-              );
-            const configuredTypes = setupVisitTypeValue(visitTypes, lang);
             const contact = clinicContactValue(phones, v.mapsUrl, lang);
             const schedule = weeklyScheduleValue(days, lang);
-            const dailyLimits = visitCapacityValue(
-              capacities,
-              days,
-              visitTypes,
-              lang,
-            );
-            const portalLimits = portalCapacityValue(
-              portalCapacity,
-              visitTypes,
-              lang,
-            );
             let logo =
               uploaded.current?.file === file ? uploaded.current.url : "";
             if (file && !logo) {
@@ -196,26 +132,7 @@ export function Setup({
                   addressEn: v.addressEn,
                   ...contact,
                 },
-                schedule: {
-                  ...schedule,
-                  dailyLimits,
-                  portalLimits,
-                  visitTypes: configuredTypes,
-                },
-                vitals: {
-                  fields: [
-                    {
-                      key: "chiefComplaint",
-                      nameAr: "الشكوى الرئيسية",
-                      nameEn: "Chief complaint",
-                      required: true,
-                    },
-                    ...measurements.map((field) => ({
-                      ...field,
-                      required: requiredVitals.includes(field.key),
-                    })),
-                  ],
-                },
+                schedule,
               }),
             );
           }}
@@ -272,83 +189,8 @@ export function Setup({
             <WeeklyHoursEditor days={days} onChange={setDays} />
           </SetupSection>
           <SetupSection
-            id="setup-visits"
-            title={sections[3][1]}
-            help={
-              ar
-                ? "أضف أنواع الزيارات التي تقدمها العيادة، وحدد المدة والأجر لكل نوع."
-                : "Add the visit types your clinic offers, with a duration and fees for each type."
-            }
-            icon={<Stethoscope size={22} />}
-          >
-            <SetupVisitTypeEditor types={visitTypes} onChange={setVisitTypes} />
-          </SetupSection>
-          <SetupSection
-            id="setup-booking"
-            title={sections[4][1]}
-            help={
-              ar
-                ? "اضبط سعة العيادة وحدود الحجز المتاح لأولياء الأمور."
-                : "Set clinic capacity and the booking limits available to guardians."
-            }
-            icon={<CalendarCheck size={22} />}
-          >
-            <WeeklyVisitCapacityEditor
-              days={days}
-              visitTypes={visitTypes}
-              capacities={capacities}
-              onChange={setCapacities}
-            />
-            <PortalCapacityEditor
-              visitTypes={visitTypes}
-              draft={portalCapacity}
-              onChange={setPortalCapacity}
-            />
-          </SetupSection>
-          <SetupSection
-            id="setup-clinical"
-            title={sections[5][1]}
-            help={
-              ar
-                ? "حدد القياسات المطلوبة قبل بدء الزيارة."
-                : "Choose the measurements required before a visit begins."
-            }
-            icon={<HeartPulse size={22} />}
-          >
-            <div className="wide setup-measurements">
-              <h3>
-                {ar
-                  ? "القياسات المطلوبة قبل دخول غرفة الكشف"
-                  : "Required measurements before entering the consultation room"}
-              </h3>
-              <p className="muted small">
-                {ar
-                  ? "كل القياسات محددة افتراضياً. ألغِ تحديد أي قياس غير مطلوب. الشكوى الرئيسية مطلوبة دائماً."
-                  : "All measurements are selected by default. Uncheck any that are optional. Chief complaint is always required."}
-              </p>
-              <div className="check-row">
-                {measurements.map(({ key }) => (
-                  <label className="check" key={key}>
-                    <input
-                      type="checkbox"
-                      checked={requiredVitals.includes(key)}
-                      onChange={(e) =>
-                        setRequiredVitals(
-                          e.target.checked
-                            ? [...requiredVitals, key]
-                            : requiredVitals.filter((value) => value !== key),
-                        )
-                      }
-                    />
-                    {t(key)}
-                  </label>
-                ))}
-              </div>
-            </div>
-          </SetupSection>
-          <SetupSection
             id="setup-admin"
-            title={sections[6][1]}
+            title={sections[3][1]}
             help={
               ar
                 ? "بيانات الطبيب وحساب الدخول الرئيسي لإدارة العيادة."

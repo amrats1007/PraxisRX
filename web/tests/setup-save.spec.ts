@@ -1,8 +1,158 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
 // These tests fulfill API requests with synthetic responses. A production
 // service worker can bypass page.route and reach the real fixture server.
 test.use({ serviceWorkers: "block" });
+
+const setupActor = {
+  id: "synthetic-setup-administrator",
+  name: "Synthetic setup administrator",
+  portal: "staff",
+  workspaceRole: "admin",
+  permissions: ["*"],
+  mustChangePassword: false,
+};
+
+type SetupCall = { path: string; body?: any; token?: string };
+
+async function initialSetupFixture(
+  page: Page,
+  { development = false, rejectedSaves = 0 } = {},
+) {
+  const calls: SetupCall[] = [];
+  let completed = false;
+  let clinic: any = {};
+  await page.route("**/api/v1/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() === "POST") {
+      calls.push({
+        path,
+        body: path.endsWith("/setup") ? request.postDataJSON() : undefined,
+        token: request.headers()["x-setup-token"],
+      });
+      if (path.endsWith("/branding"))
+        return route.fulfill({
+          json: { data: { url: "/api/v1/public/branding/test-logo" } },
+        });
+      if (rejectedSaves-- > 0)
+        return route.fulfill({
+          status: 400,
+          json: {
+            error: {
+              code: "invalid_input",
+              message: "Synthetic save rejected",
+            },
+          },
+        });
+      completed = true;
+      clinic = request.postDataJSON().clinic;
+      return route.fulfill({
+        json: { data: { actor: setupActor, csrf: "synthetic-csrf" } },
+      });
+    }
+    let data: any = [];
+    if (path.endsWith("/setup")) data = { required: !completed, development };
+    else if (path.endsWith("/public/clinic")) data = { clinic, policies: [] };
+    else if (path.endsWith("/auth/me"))
+      data = { actor: setupActor, csrf: "synthetic-csrf" };
+    else if (path.endsWith("/staff/dashboard"))
+      data = {
+        counts: { appointmentsToday: 0, waiting: 0 },
+        queue: [],
+        tasks: [],
+        room: null,
+      };
+    await route.fulfill({ json: { data } });
+  });
+  await page.goto("/");
+  await expect(page.locator(".setup-page")).toBeVisible();
+  return calls;
+}
+
+async function fillInitialSetup(page: Page, englishAddress = "Cairo") {
+  for (const [name, value] of Object.entries({
+    token: "test-token",
+    nameAr: "عيادة الاختبار",
+    nameEn: "Test clinic",
+    sloganAr: "معاً لنمو صحي",
+    sloganEn: "Growing healthy together",
+    specialtyAr: "طب الأطفال",
+    specialtyEn: "Pediatrics",
+    address: "القاهرة",
+    addressEn: englishAddress,
+    doctorName: "طبيب الاختبار",
+    physicianNameEn: "Test doctor",
+    username: "testdoctor",
+    password: "SyntheticPassword123!",
+  }))
+    await page.locator(`[name="${name}"]`).fill(value);
+  await page.locator('input[type="tel"]').fill("01012345678");
+  const sunday = page.locator(".clinic-hours-row").first();
+  await sunday.getByRole("checkbox").check();
+  await sunday.locator('input[type="time"]').nth(0).fill("09:00");
+  await sunday.locator('input[type="time"]').nth(1).fill("17:00");
+}
+
+function expectDeferredSetupRules(payload: any) {
+  expect(payload.schedule).toEqual({
+    days: [0],
+    opens: "09:00",
+    closes: "17:00",
+    weeklyHours: [{ day: 0, opens: "09:00", closes: "17:00" }],
+  });
+  expect(payload).not.toHaveProperty("vitals");
+}
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} initial setup saves each contact description in its own language`, async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      (value) => localStorage.setItem("praxisrx-language", value),
+      lang,
+    );
+    const calls = await initialSetupFixture(page);
+    await fillInitialSetup(page);
+    const descriptions = {
+      ar: lang === "ar" ? "الوصف بالعربية" : "Description in Arabic",
+      en: lang === "ar" ? "الوصف بالإنجليزية" : "Description in English",
+    };
+    const first = page.locator(".clinic-phone-row").first();
+    await first.getByLabel(descriptions.ar, { exact: true }).fill(" استقبال ");
+    await first
+      .getByLabel(descriptions.en, { exact: true })
+      .fill(" Reception ");
+    await page
+      .getByRole("button", {
+        name: lang === "ar" ? "إضافة وسيلة إتصال" : "Add contact method",
+        exact: true,
+      })
+      .click();
+    const second = page.locator(".clinic-phone-row").nth(1);
+    await second.locator('input[type="tel"]').fill("+201011223344");
+    await second.locator("select").selectOption("whatsapp");
+    await second
+      .getByLabel(descriptions.en, { exact: true })
+      .fill("Appointment messages");
+    await page.locator('button[type="submit"]').click();
+    await expect(page.locator(".setup-page")).toHaveCount(0);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].body.clinic.phones).toEqual([
+      {
+        number: "01012345678",
+        kind: "mobile",
+        labelAr: "استقبال",
+        labelEn: "Reception",
+      },
+      {
+        number: "+201011223344",
+        kind: "whatsapp",
+        labelEn: "Appointment messages",
+      },
+    ]);
+  });
+}
 
 test("clinic identity defers replacement-logo upload until save and retains the English address", async ({
   page,
@@ -202,36 +352,7 @@ test("clinic slogans retain saved values on unrelated edits and can be edited or
 test("setup previews the selected logo and uploads it only when saving the complete form", async ({
   page,
 }) => {
-  const calls: { path: string; body?: any; token?: string }[] = [];
-  await page.route("**/api/v1/**", async (route) => {
-    const request = route.request();
-    const path = new URL(request.url()).pathname;
-    if (request.method() === "POST") {
-      calls.push({
-        path,
-        body: path.endsWith("/setup") ? request.postDataJSON() : undefined,
-        token: request.headers()["x-setup-token"],
-      });
-      if (path.endsWith("/branding"))
-        return route.fulfill({
-          json: { data: { url: "/api/v1/public/branding/test-logo" } },
-        });
-      return route.fulfill({
-        status: 400,
-        json: {
-          error: { code: "invalid_input", message: "Synthetic save rejected" },
-        },
-      });
-    }
-    return route.fulfill({
-      json: {
-        data: path.endsWith("/setup")
-          ? { required: true, development: false }
-          : [],
-      },
-    });
-  });
-  await page.goto("/");
+  const calls = await initialSetupFixture(page, { rejectedSaves: 1 });
   await page
     .locator('input[type="file"]')
     .setInputFiles("public/brand/praxisrx-symbol-light.png");
@@ -244,44 +365,12 @@ test("setup previews the selected logo and uploads it only when saving the compl
     page.getByRole("button", { name: "رفع الشعار", exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByLabel("سلوجان العيادة بالعربية", { exact: true }),
+    page.getByLabel("شعار العيادة بالعربية", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByLabel("سلوجان العيادة بالإنجليزية", { exact: true }),
+    page.getByLabel("شعار العيادة بالإنجليزية", { exact: true }),
   ).toBeVisible();
-  for (const [name, value] of Object.entries({
-    token: "test-token",
-    nameAr: "عيادة الاختبار",
-    nameEn: "Test clinic",
-    sloganAr: "معاً لنمو صحي",
-    sloganEn: "Growing healthy together",
-    specialtyAr: "طب الأطفال",
-    specialtyEn: "Pediatrics",
-    address: "القاهرة",
-    doctorName: "طبيب الاختبار",
-    physicianNameEn: "Test doctor",
-    username: "testdoctor",
-    password: "SyntheticPassword123!",
-    duration: "15",
-    price: "100",
-    urgentPrice: "150",
-  }))
-    await page.locator(`[name="${name}"]`).fill(value);
-  await page.locator('input[type="tel"]').fill("01012345678");
-  // The first weekly row is Sunday; opening hours are required only when enabled.
-  const day = page.locator(".clinic-hours-row").first();
-  await day.getByRole("checkbox").check();
-  await day.locator('input[type="time"]').nth(0).fill("09:00");
-  await day.locator('input[type="time"]').nth(1).fill("17:00");
-  await page
-    .getByLabel("الحد اليومي لجميع حجوزات البوابة", { exact: true })
-    .fill("12");
-  await page
-    .getByLabel("الحد الإجمالي لحجوزات البوابة القادمة", { exact: true })
-    .fill("50");
-  await page
-    .getByLabel("الحد اليومي لحجوزات البوابة لنوع الزيارة كشف", { exact: true })
-    .fill("8");
+  await fillInitialSetup(page, "");
   await page.locator('button[type="submit"]').click();
   expect(calls).toEqual([]);
   expect(
@@ -307,24 +396,80 @@ test("setup previews the selected logo and uploads it only when saving the compl
     logo: "/api/v1/public/branding/test-logo",
     physicianNameAr: "طبيب الاختبار",
   });
-  expect(payload.schedule.visitTypes[0]).toMatchObject({
-    durationMinutes: 15,
-    urgentDurationMinutes: 15,
-    priceMinor: 10000,
-    urgentPriceMinor: 15000,
-  });
-  expect(payload.vitals.fields.every((v: any) => v.required)).toBe(true);
-  expect(payload.schedule.portalLimits).toEqual({
-    daily: 12,
-    total: 50,
-    visitTypes: [{ visitType: payload.schedule.visitTypes[0].id, daily: 8 }],
-  });
+  expectDeferredSetupRules(payload);
+  await expect(page.locator('button[type="submit"]')).toBeEnabled();
+  await expect(page.locator('[name="username"]')).toHaveValue("testdoctor");
+  await expect(page.locator(".logo-picker-preview img")).toHaveAttribute(
+    "src",
+    /^blob:/,
+  );
   await page.locator('[name="sloganAr"]').fill("");
   await page.locator('[name="sloganEn"]').fill("");
   await page.locator('button[type="submit"]').click();
   await expect.poll(() => calls.length).toBe(3);
   expect(calls[2].path).toBe("/api/v1/setup");
   expect(calls[2].body.clinic).toMatchObject({ sloganAr: "", sloganEn: "" });
+  expect(calls[2].body.clinic.logo).toBe("/api/v1/public/branding/test-logo");
+  expectDeferredSetupRules(calls[2].body);
+  await expect(page.locator(".setup-page")).toHaveCount(0);
+  await expect(page.locator(".app-shell")).toBeVisible();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Synthetic save rejected" }),
+  ).toHaveCount(0);
+});
+
+for (const development of [false, true]) {
+  test(`${development ? "development" : "production"} setup completes without a logo or deferred configuration`, async ({
+    page,
+  }) => {
+    const calls = await initialSetupFixture(page, { development });
+    await expect(
+      page.getByText("شعار العيادة (اختياري)", { exact: true }),
+    ).toBeVisible();
+    await fillInitialSetup(page);
+    await page.locator('button[type="submit"]').click();
+    await expect(page.locator(".setup-page")).toHaveCount(0);
+    await expect(page.locator(".app-shell")).toBeVisible();
+    expect(calls.map((call) => call.path)).toEqual(["/api/v1/setup"]);
+    expect(calls[0].body.clinic).not.toHaveProperty("logo");
+    expect(calls[0].body.clinic).toMatchObject({
+      nameAr: "عيادة الاختبار",
+      nameEn: "Test clinic",
+      addressEn: "Cairo",
+    });
+    expectDeferredSetupRules(calls[0].body);
+  });
+}
+
+test("setup without a logo retains entered details after rejection and completes on retry", async ({
+  page,
+}) => {
+  const calls = await initialSetupFixture(page, { rejectedSaves: 1 });
+  await fillInitialSetup(page);
+  await page.locator('button[type="submit"]').click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Synthetic save rejected",
+  );
+  await expect(page.locator('button[type="submit"]')).toBeEnabled();
+  await expect(page.locator('[name="nameEn"]')).toHaveValue("Test clinic");
+  await expect(page.locator('[name="addressEn"]')).toHaveValue("Cairo");
+  await expect(page.locator('[name="username"]')).toHaveValue("testdoctor");
+  await page.locator('[name="nameEn"]').fill("Corrected clinic");
+  await page.locator('button[type="submit"]').click();
+  await expect(page.locator(".setup-page")).toHaveCount(0);
+  await expect(page.locator(".app-shell")).toBeVisible();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Synthetic save rejected" }),
+  ).toHaveCount(0);
+  expect(calls.map((call) => call.path)).toEqual([
+    "/api/v1/setup",
+    "/api/v1/setup",
+  ]);
+  expect(calls[1].body.clinic.nameEn).toBe("Corrected clinic");
+  for (const call of calls) {
+    expect(call.body.clinic).not.toHaveProperty("logo");
+    expectDeferredSetupRules(call.body);
+  }
 });
 
 for (const [lang, theme, width] of [
@@ -358,11 +503,15 @@ for (const [lang, theme, width] of [
     await expect(
       page.locator('#setup-admin [name="doctorName"]'),
     ).toBeVisible();
-    await expect(page.locator('[name="urgentDuration"]')).toHaveCount(0);
-    for (const checkbox of await page
-      .locator(".setup-measurements input")
-      .all())
-      await expect(checkbox).toBeChecked();
+    await expect(
+      page.locator("#setup-visits, #setup-booking, #setup-clinical"),
+    ).toHaveCount(0);
+    await expect(page.locator(".setup-outline nav a")).toHaveCount(4);
+    await expect(
+      page.locator(
+        '.setup-outline a[href="#setup-visits"], .setup-outline a[href="#setup-booking"], .setup-outline a[href="#setup-clinical"]',
+      ),
+    ).toHaveCount(0);
     for (const row of (await page.locator(".clinic-hours-row").all()).slice(
       0,
       3,

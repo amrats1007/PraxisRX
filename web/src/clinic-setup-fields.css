@@ -34,9 +34,17 @@
   border: 1px solid var(--border);
   border-radius: 10px;
 }
-.clinic-phone-custom {
+.clinic-phone-descriptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
   grid-column: 1 / 3;
   grid-row: 2;
+  min-width: 0;
+}
+.clinic-phone-descriptions .field {
+  grid-column: auto;
+  min-width: 0;
 }
 .clinic-phone-remove {
   grid-column: 3;
@@ -114,7 +122,8 @@
   .clinic-phone-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .clinic-phone-custom {
+  .clinic-phone-descriptions {
+    grid-template-columns: 1fr;
     grid-column: 1 / -1;
     grid-row: auto;
   }

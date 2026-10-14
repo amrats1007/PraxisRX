@@ -312,7 +312,7 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("forbidden", 403))
 		return
 	}
-	if b.Clinic.Validate() != nil || strings.TrimSpace(b.Clinic.AddressEn) == "" || (!s.opt.Development && b.Clinic.Logo == "") || b.Schedule.Validate() != nil || strings.TrimSpace(b.DoctorName) == "" || !validUsername(b.Username) || (len(b.Vitals) > 0 && !validateSetting("vitals", b.Vitals)) {
+	if b.Clinic.Validate() != nil || strings.TrimSpace(b.Clinic.AddressEn) == "" || b.Schedule.Validate() != nil || strings.TrimSpace(b.DoctorName) == "" || !validUsername(b.Username) || (len(b.Vitals) > 0 && !validateSetting("vitals", b.Vitals)) {
 		core.Fail(w, r, core.E("configuration_required", 400))
 		return
 	}
@@ -707,9 +707,6 @@ func (s *Service) saveSetting(w http.ResponseWriter, r *http.Request) {
 		if key == "clinic" {
 			var c config.Clinic
 			json.Unmarshal(b.Value, &c)
-			if !s.opt.Development && strings.TrimSpace(c.Logo) == "" {
-				return nil, core.E("configuration_required", 400)
-			}
 			if c.Logo != "" {
 				var n int
 				if err := tx.QueryRow("SELECT COUNT(*) FROM public_assets WHERE id=? AND kind='logo'", strings.TrimPrefix(c.Logo, "/api/v1/public/branding/")).Scan(&n); err != nil {

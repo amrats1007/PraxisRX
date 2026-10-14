@@ -163,12 +163,80 @@ test("map links reject credentials and literal whitespace or controls", () => {
   ).toBe("https://maps.example/clinic?q=New%20Cairo");
 });
 
-test("the initial mobile contact exposes an optional description", async () => {
-  const html = await setupMarkup("en");
-  expect(html).toContain("Description");
+test("localized contact descriptions are trimmed separately and retain the legacy fallback", () => {
+  expect(
+    clinicContactValue(
+      [
+        {
+          number: "01012345678",
+          kind: "mobile",
+          label: " Legacy reception ",
+          labelAr: " استقبال العيادة ",
+          labelEn: " Clinic reception ",
+        },
+      ],
+      "",
+      "en",
+    ).phones,
+  ).toEqual([
+    {
+      number: "01012345678",
+      kind: "mobile",
+      label: "Legacy reception",
+      labelAr: "استقبال العيادة",
+      labelEn: "Clinic reception",
+    },
+  ]);
 });
 
+test("loading stored contacts keeps both language descriptions and opaque metadata", () => {
+  const stored = {
+    phones: [
+      {
+        number: "01012345678",
+        kind: "whatsapp",
+        label: "Previous description",
+        labelAr: "حجز المواعيد",
+        labelEn: "Appointment booking",
+        imported: { source: "fixture" },
+      },
+    ],
+  };
+  expect(clinicPhones(stored)).toEqual(stored.phones);
+  expect(
+    clinicContactValue(clinicPhones(stored), "", "ar", stored).phones,
+  ).toEqual(stored.phones);
+});
+
+for (const field of ["labelAr", "labelEn"] as const) {
+  test(`${field} descriptions allow 100 Unicode characters and reject 101`, () => {
+    const contact = { number: "01012345678", kind: "mobile" };
+    expect(
+      clinicContactValue([{ ...contact, [field]: "🩺".repeat(100) }], "", "en")
+        .phones[0][field],
+    ).toBe("🩺".repeat(100));
+    expect(() =>
+      clinicContactValue([{ ...contact, [field]: "🩺".repeat(101) }], "", "en"),
+    ).toThrow(/100/);
+  });
+}
+
 for (const lang of ["ar", "en"] as const) {
+  test(`initial ${lang} setup exposes separate optional Arabic and English descriptions with matching directions`, async () => {
+    const html = await setupMarkup(lang);
+    for (const [label, direction] of [
+      [lang === "ar" ? "الوصف بالعربية" : "Description in Arabic", "rtl"],
+      [lang === "ar" ? "الوصف بالإنجليزية" : "Description in English", "ltr"],
+    ]) {
+      const input = html.match(
+        new RegExp(`<label[^>]*><span>${label}</span>(<input[^>]*>)</label>`),
+      )?.[1];
+      expect(input, label).toBeDefined();
+      expect(input).toContain(`dir="${direction}"`);
+      expect(input).not.toContain("required");
+    }
+  });
+
   test(`${lang} contact labels omit row numbers while removal stays unambiguous`, async () => {
     const html = await setupMarkup(
       lang,
@@ -272,22 +340,30 @@ for (const lang of ["ar", "en"] as const) {
     expect(mapInput).not.toContain("required");
   });
 
-  test(`initial ${lang} setup uses one duration for its automatic consultation and manual prices`, async () => {
+  test(`initial ${lang} setup defers visit rules and required measurements to Settings`, async () => {
     const html = await setupMarkup(lang);
-    expect(html).not.toContain('name="visitNameAr"');
-    expect(html).not.toContain('name="visitNameEn"');
-    expect(html).not.toContain('name="urgentDuration"');
-    for (const name of ["duration", "price", "urgentPrice"]) {
-      const input = html.match(
-        new RegExp(`<input[^>]*name="${name}"[^>]*>`),
-      )?.[0];
-      expect(input).toBeDefined();
-      expect(input?.match(/\bvalue="([^"]*)"/)?.[1] ?? "").toBe("");
+    for (const section of ["setup-visits", "setup-booking", "setup-clinical"]) {
+      expect(html).not.toContain(`id="${section}"`);
+      expect(html).not.toContain(`href="#${section}"`);
     }
-    const first = html.indexOf(lang === "ar" ? "الطول" : "Height");
-    const second = html.indexOf(lang === "ar" ? "الحرارة" : "Temperature");
-    expect(first).toBeGreaterThanOrEqual(0);
-    expect(second).toBeGreaterThanOrEqual(0);
-    expect(first).toBeLessThan(second);
+    for (const name of ["duration", "price", "urgentPrice"])
+      expect(html).not.toContain(`name="${name}"`);
+    expect(html).not.toContain("setup-measurements");
+    const links = [...html.matchAll(/href="#(setup-[^"]+)"/g)].map(
+      (match) => match[1],
+    );
+    expect(links).toEqual([
+      "setup-identity",
+      "setup-contact",
+      "setup-hours",
+      "setup-admin",
+    ]);
+    expect(html).toContain(
+      lang === "ar" ? "شعار العيادة بالعربية" : "Clinic slogan in Arabic",
+    );
+    expect(html).toContain(
+      lang === "ar" ? "شعار العيادة بالإنجليزية" : "Clinic slogan in English",
+    );
+    expect(html).not.toContain("سلوجان");
   });
 }

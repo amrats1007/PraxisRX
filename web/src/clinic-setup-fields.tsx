@@ -8,6 +8,8 @@ export type ClinicPhone = Record<string, unknown> & {
   number: string;
   kind: "mobile" | "landline" | "whatsapp" | "other";
   label?: string;
+  labelAr?: string;
+  labelEn?: string;
 };
 export type WorkingDay = {
   day: number;
@@ -22,12 +24,19 @@ export function clinicPhones(current: Row = {}): ClinicPhone[] {
     return current.phones.map((phone: Row) => ({
       ...Object.fromEntries(
         Object.entries(phone).filter(
-          ([key]) => !["number", "kind", "label"].includes(key),
+          ([key]) =>
+            !["number", "kind", "label", "labelAr", "labelEn"].includes(key),
         ),
       ),
       number: String(phone.number || ""),
       kind: phoneKinds.includes(phone.kind) ? phone.kind : "mobile",
       ...(phone.label ? { label: String(phone.label) } : {}),
+      ...(phone.labelAr !== undefined
+        ? { labelAr: String(phone.labelAr ?? "") }
+        : {}),
+      ...(phone.labelEn !== undefined
+        ? { labelEn: String(phone.labelEn ?? "") }
+        : {}),
     }));
   return [{ number: String(current.phone || ""), kind: "mobile" }];
 }
@@ -62,12 +71,15 @@ export function clinicContactValue(
   const numbers = phones.map((phone) => ({
     ...Object.fromEntries(
       Object.entries(phone).filter(
-        ([key]) => !["number", "kind", "label"].includes(key),
+        ([key]) =>
+          !["number", "kind", "label", "labelAr", "labelEn"].includes(key),
       ),
     ),
     number: phone.number.trim(),
     kind: phone.kind,
     ...(phone.label?.trim() ? { label: phone.label.trim() } : {}),
+    ...(phone.labelAr?.trim() ? { labelAr: phone.labelAr.trim() } : {}),
+    ...(phone.labelEn?.trim() ? { labelEn: phone.labelEn.trim() } : {}),
   }));
   if (!numbers.length || numbers.some((phone) => !phone.number))
     throw Error(
@@ -103,7 +115,9 @@ export function clinicContactValue(
     phones.length === 1 &&
     phones[0].number === current.phone &&
     phones[0].kind === "mobile" &&
-    !phones[0].label?.trim();
+    ![phones[0].label, phones[0].labelAr, phones[0].labelEn].some((label) =>
+      label?.trim(),
+    );
   if (preserveLegacy)
     return {
       phones: undefined,
@@ -118,18 +132,29 @@ export function clinicContactValue(
         !/^[\p{Nd} +().-]+$/u.test(phone.number) ||
         !/\p{Nd}/u.test(phone.number) ||
         !phoneKinds.includes(phone.kind) ||
-        Array.from(phone.label || "").length > 100,
+        [phone.label, phone.labelAr, phone.labelEn].some(
+          (label) => Array.from(label || "").length > 100,
+        ),
     )
   )
     throw Error(
       lang === "ar"
-        ? "أدخل رقم هاتف صالحاً (حتى 30 حرفاً من الأرقام والمسافات والرموز +()-.)، ووصفاً حتى 100 حرف. الحد الأقصى 20 رقم اتصال."
-        : "Enter a valid phone number (up to 30 digits, spaces or +()-. characters), with a description up to 100 characters. Add no more than 20 contact numbers.",
+        ? "أدخل رقم هاتف صالحاً (حتى 30 حرفاً من الأرقام والمسافات والرموز +()-.)، ووصفاً بكل لغة حتى 100 حرف. الحد الأقصى 20 رقم اتصال."
+        : "Enter a valid phone number (up to 30 digits, spaces or +()-. characters), with each description up to 100 characters. Add no more than 20 contact numbers.",
     );
   return {
     phones: numbers,
     phone: numbers[0].number,
     mapsUrl: map || undefined,
+  };
+}
+
+function phoneDescriptions(phone: ClinicPhone) {
+  const legacy = phone.label || "";
+  const arabicLegacy = /\p{Script=Arabic}/u.test(legacy);
+  return {
+    labelAr: phone.labelAr ?? (arabicLegacy ? legacy : ""),
+    labelEn: phone.labelEn ?? (arabicLegacy ? "" : legacy),
   };
 }
 
@@ -182,12 +207,12 @@ export function ClinicSloganFields({ current = {} }: { current?: Row }) {
       {[
         {
           name: "sloganAr",
-          label: ar ? "سلوجان العيادة بالعربية" : "Clinic slogan in Arabic",
+          label: ar ? "شعار العيادة بالعربية" : "Clinic slogan in Arabic",
           dir: "rtl",
         },
         {
           name: "sloganEn",
-          label: ar ? "سلوجان العيادة بالإنجليزية" : "Clinic slogan in English",
+          label: ar ? "شعار العيادة بالإنجليزية" : "Clinic slogan in English",
           dir: "ltr",
         },
       ].map(({ name, label, dir }) => (
@@ -348,8 +373,8 @@ export function ClinicContactFields({
         </h3>
         <p className="muted small">
           {lang === "ar"
-            ? "أضف رقماً لكل وسيلة اتصال، وحدد نوعه."
-            : "Add a number for each contact method and choose its type."}
+            ? "أضف رقماً لكل وسيلة اتصال، وحدد نوعه. الوصفان بالعربية والإنجليزية اختياريان."
+            : "Add a number for each contact method and choose its type. Arabic and English descriptions are optional."}
         </p>
         {phones.map((phone, i) => (
           <div className="clinic-phone-row" key={i}>
@@ -386,13 +411,44 @@ export function ClinicContactFields({
                 ))}
               </select>
             </label>
-            <label className="field clinic-phone-custom">
-              <span>{lang === "ar" ? "الوصف" : "Description"}</span>
-              <input
-                value={phone.label || ""}
-                onChange={(event) => update(i, { label: event.target.value })}
-              />
-            </label>
+            <div className="clinic-phone-descriptions">
+              {[
+                {
+                  key: "labelAr",
+                  dir: "rtl",
+                  language: "ar",
+                  label:
+                    lang === "ar" ? "الوصف بالعربية" : "Description in Arabic",
+                },
+                {
+                  key: "labelEn",
+                  dir: "ltr",
+                  language: "en",
+                  label:
+                    lang === "ar"
+                      ? "الوصف بالإنجليزية"
+                      : "Description in English",
+                },
+              ].map(({ key, dir, language, label }) => (
+                <label className="field clinic-phone-custom" key={key}>
+                  <span>{label}</span>
+                  <input
+                    dir={dir}
+                    lang={language}
+                    value={
+                      phoneDescriptions(phone)[key as "labelAr" | "labelEn"]
+                    }
+                    onChange={(event) =>
+                      update(i, {
+                        ...phoneDescriptions(phone),
+                        label: undefined,
+                        [key]: event.target.value,
+                      })
+                    }
+                  />
+                </label>
+              ))}
+            </div>
             <button
               className="clinic-phone-remove"
               type="button"

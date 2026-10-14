@@ -206,8 +206,8 @@ for (const lang of ["ar", "en"] as const) {
     );
     await expect(descriptionLines.nth(1)).toHaveText(
       lang === "ar"
-        ? "بوابة للمرضى وأولياء الأمور وفريق العيادة لمتابعة المواعيد والسجلات الطبية والتواصل بأمان."
-        : "A portal for patients, guardians and clinic staff to manage appointments, medical records and secure communication.",
+        ? "بوابة لأولياء الأمور وفريق العيادة لمتابعة المواعيد والسجلات الطبية والتواصل بأمان."
+        : "A portal for guardians and clinic staff to manage appointments, medical records and secure communication.",
     );
     await expect(homepage.locator(".landing-account-note")).toHaveText(
       lang === "ar"
@@ -229,7 +229,7 @@ for (const lang of ["ar", "en"] as const) {
       });
   });
 
-  test(`${lang} homepage shows enabled services and expands the localized published policy`, async ({
+  test(`${lang} homepage shows enabled services and omits the dedicated policies section`, async ({
     page,
   }, testInfo) => {
     await page.setViewportSize({ width: 1366, height: 900 });
@@ -267,25 +267,8 @@ for (const lang of ["ar", "en"] as const) {
         name: lang === "ar" ? "السياسات" : "Policies",
         exact: true,
       }),
-    ).toBeVisible();
-
-    const title = lang === "ar" ? "خصوصية العيادة" : "Clinic privacy";
-    const policy = homepage.locator("details").filter({ hasText: title });
-    const content = policy.locator(".policy-text");
-    await expect(policy).toHaveCount(1);
-    await expect(content).not.toBeVisible();
-    await policy.locator("summary").click();
-    await expect(content).toBeVisible();
-    await expect(content).toContainText(
-      lang === "ar" ? "سطر ثانٍ من السياسة." : "Second policy line.",
-    );
-    await expect(
-      homepage.locator("details").filter({
-        hasText: lang === "ar" ? "Clinic privacy" : "خصوصية العيادة",
-      }),
     ).toHaveCount(0);
-    await policy.locator("summary").click();
-    await expect(content).not.toBeVisible();
+    await expect(homepage.locator(".landing-policies")).toHaveCount(0);
 
     if (testInfo.project.name === "chromium") {
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -496,11 +479,9 @@ test("uploaded clinic logo fills its rounded frame on desktop and mobile", async
           logoShape === "wide"
         ) {
           await page.evaluate(() => document.fonts.ready.then(() => undefined));
-          await page
-            .locator(".landing-hero")
-            .screenshot({
-              path: "../.local/inclusive-landing-20261013/hero-ar.png",
-            });
+          await page.locator(".landing-hero").screenshot({
+            path: "../.local/inclusive-landing-20261013/hero-ar.png",
+          });
         }
       }
     }

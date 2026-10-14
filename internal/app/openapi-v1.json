@@ -20872,6 +20872,7 @@
                 "type": "string"
               },
               "logo": {
+                "description": "Optional registered public clinic logo asset. The clinic can be created and edited without a logo.",
                 "type": "string"
               },
               "mapsUrl": {
@@ -20889,7 +20890,7 @@
                 "type": "string"
               },
               "phones": {
-                "description": "Typed clinic contacts; phone remains the first number for legacy clients.",
+                "description": "Typed clinic contacts with optional Arabic and English descriptions; phone remains the first number for legacy clients.",
                 "items": {
                   "additionalProperties": false,
                   "properties": {
@@ -20903,6 +20904,17 @@
                       "type": "string"
                     },
                     "label": {
+                      "description": "Legacy contact description retained for display fallback; no automatic translation.",
+                      "maxLength": 100,
+                      "type": "string"
+                    },
+                    "labelAr": {
+                      "description": "Optional Arabic contact description, independently limited to 100 Unicode code points.",
+                      "maxLength": 100,
+                      "type": "string"
+                    },
+                    "labelEn": {
+                      "description": "Optional English contact description, independently limited to 100 Unicode code points.",
                       "maxLength": 100,
                       "type": "string"
                     },
@@ -20964,6 +20976,7 @@
           },
           "schedule": {
             "additionalProperties": false,
+            "description": "Working hours are configured during initial setup. Visit types and booking limits may be configured later in clinic Settings; omitted or empty visitTypes do not create a default visit type.",
             "properties": {
               "closes": {
                 "type": "string"
@@ -21118,6 +21131,7 @@
                 "type": "array"
               },
               "visitTypes": {
+                "description": "Optional during initial setup. An omitted or empty list leaves the clinic without bookable visit types until they are configured in Settings.",
                 "items": {
                   "additionalProperties": false,
                   "properties": {
@@ -21178,6 +21192,7 @@
           },
           "vitals": {
             "additionalProperties": true,
+            "description": "Optional during initial setup. Omission retains the server default measurements; these can be edited later in clinic Settings.",
             "type": "object"
           }
         },

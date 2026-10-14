@@ -127,25 +127,6 @@
   padding-top: 0;
   display: none;
 }
-.setup-measurements h3 {
-  margin-bottom: 6px;
-}
-.setup-measurements .check-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.setup-measurements .check {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  padding: 12px;
-  font-size: 13px;
-}
-.setup-measurements .check:has(input:checked) {
-  background: var(--teal-soft);
-  border-color: color-mix(in srgb, var(--teal) 30%, var(--border));
-}
 .setup-form .form-actions {
   justify-content: flex-end;
   padding: 2px 0 8px;

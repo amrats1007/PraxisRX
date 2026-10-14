@@ -1316,7 +1316,12 @@ test("clinic settings preserve multiline details, typed phones and different wee
     { number: "+201000001234", kind: "mobile" },
     { number: "02 3333 4444", kind: "landline" },
     { number: "+201011223344", kind: "whatsapp" },
-    { number: "+201022334455", kind: "other", label: "حجز المواعيد" },
+    {
+      number: "+201022334455",
+      kind: "other",
+      labelAr: "حجز المواعيد",
+      labelEn: "Appointment booking",
+    },
   ];
   const weeklyHours = [
     { day: 0, label: "الأحد", opens: "09:30", closes: "13:30" },
@@ -1444,12 +1449,18 @@ test("clinic settings preserve multiline details, typed phones and different wee
           exact: true,
         })
         .selectOption(phone.kind);
-      if (phone.label)
+      if (phone.labelAr)
         await contact
-          .getByLabel("الوصف", {
+          .getByLabel("الوصف بالعربية", {
             exact: true,
           })
-          .fill(phone.label);
+          .fill(phone.labelAr);
+      if (phone.labelEn)
+        await contact
+          .getByLabel("الوصف بالإنجليزية", {
+            exact: true,
+          })
+          .fill(phone.labelEn);
     }
     await save("clinic", clinic);
     const savedClinic = (await readSettings()).clinic;
@@ -1496,12 +1507,18 @@ test("clinic settings preserve multiline details, typed phones and different wee
           exact: true,
         }),
       ).toHaveValue(phone.kind);
-      if (phone.label)
+      if (phone.labelAr)
         await expect(
-          contact.getByLabel("الوصف", {
+          contact.getByLabel("الوصف بالعربية", {
             exact: true,
           }),
-        ).toHaveValue(phone.label);
+        ).toHaveValue(phone.labelAr);
+      if (phone.labelEn)
+        await expect(
+          contact.getByLabel("الوصف بالإنجليزية", {
+            exact: true,
+          }),
+        ).toHaveValue(phone.labelEn);
     }
     if (test.info().project.name === "chromium")
       await page.screenshot({

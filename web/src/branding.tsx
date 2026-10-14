@@ -49,11 +49,13 @@ export function LogoPicker({
         )}
       </div>
       <div className="logo-picker-content">
-        <strong>{lang === "ar" ? "شعار العيادة" : "Clinic logo"}</strong>
+        <strong>
+          {lang === "ar" ? "شعار العيادة (اختياري)" : "Clinic logo (optional)"}
+        </strong>
         <p className="muted small">
           {lang === "ar"
-            ? "اختر صورة الشعار. تُرفع الصورة عند حفظ الإعدادات."
-            : "Choose a logo image. It uploads when you save the settings."}
+            ? "يمكنك إضافة صورة الشعار الآن أو لاحقًا من الإعدادات. تُرفع الصورة عند الحفظ."
+            : "You can add a logo now or later in Settings. It uploads when you save."}
         </p>
         <input
           ref={input}

@@ -2,54 +2,75 @@ import { test, expect, type Page } from "@playwright/test";
 
 test.use({ serviceWorkers: "block" });
 
-async function setup(page: Page, language: "ar" | "en" = "en") {
+const consultation = {
+  id: "consultation",
+  nameAr: "كشف",
+  nameEn: "Consultation",
+  enabled: true,
+  durationMinutes: 15,
+  urgentDurationMinutes: 15,
+  priceMinor: 10000,
+  urgentPriceMinor: 15000,
+};
+
+async function settingsFixture(page: Page, language: "ar" | "en" = "en") {
   const requests: any[] = [];
+  const settings: any = {
+    clinic: { nameAr: "عيادة الاختبار", nameEn: "Test clinic" },
+    schedule: {
+      days: [0],
+      opens: "09:00",
+      closes: "17:00",
+      weeklyHours: [{ day: 0, opens: "09:00", closes: "17:00" }],
+      visitTypes: [{ ...consultation }],
+      dailyLimits: [{ day: 0, normal: 12, urgent: 3 }],
+      portalLimits: { daily: 6, total: 20 },
+    },
+    _versions: { clinic: 1, schedule: 1 },
+  };
   await page.addInitScript(
     (lang) => localStorage.setItem("praxisrx-language", lang),
     language,
   );
-  await page.route("**/api/v1/**", (route) => {
+  await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
-    if (request.method() === "POST") {
-      requests.push(request.postDataJSON());
-      return route.fulfill({
-        status: 400,
-        json: {
-          error: { code: "invalid_input", message: "Synthetic save rejected" },
+    const path = new URL(request.url()).pathname;
+    let data: any = [];
+    if (path.endsWith("/setup")) data = { required: false, development: false };
+    else if (path.endsWith("/public/clinic"))
+      data = {
+        clinic: settings.clinic,
+        policies: [],
+        visitTypes: settings.schedule.visitTypes,
+      };
+    else if (path.endsWith("/auth/me"))
+      data = {
+        actor: {
+          id: "synthetic-admin",
+          name: "Synthetic administrator",
+          portal: "staff",
+          workspaceRole: "admin",
+          permissions: ["settings.manage"],
+          mustChangePassword: false,
         },
-      });
+        csrf: "synthetic-csrf",
+      };
+    else if (path.endsWith("/staff/settings")) data = settings;
+    else if (
+      path.endsWith("/staff/settings/schedule") &&
+      request.method() === "PUT"
+    ) {
+      const body = request.postDataJSON();
+      requests.push(body);
+      settings.schedule = body.value;
+      settings._versions.schedule += 1;
+      data = { value: body.value, version: settings._versions.schedule };
     }
-    return route.fulfill({
-      json: {
-        data: new URL(request.url()).pathname.endsWith("/setup")
-          ? { required: true, development: true }
-          : [],
-      },
-    });
+    await route.fulfill({ json: { data } });
   });
-  await page.goto("/");
-  for (const [name, value] of Object.entries({
-    nameAr: "عيادة الاختبار",
-    nameEn: "Test clinic",
-    specialtyAr: "طب الأطفال",
-    specialtyEn: "Pediatrics",
-    address: "القاهرة",
-    addressEn: "Cairo",
-    doctorName: "طبيب الاختبار",
-    physicianNameEn: "Test doctor",
-    username: "testdoctor",
-    password: "SyntheticPassword123!",
-    duration: "15",
-    price: "100",
-    urgentPrice: "150",
-  }))
-    await page.locator(`[name="${name}"]`).fill(value);
-  await page.locator('input[type="tel"]').fill("01012345678");
-  const sunday = page.locator(".clinic-hours-row").first();
-  await sunday.getByRole("checkbox").check();
-  await sunday.locator('input[type="time"]').nth(0).fill("09:00");
-  await sunday.locator('input[type="time"]').nth(1).fill("17:00");
-  return requests;
+  await page.goto("/staff/admin/visit-types");
+  await expect(page.locator(".edit-row")).toHaveCount(1);
+  return { requests, settings };
 }
 
 async function addVisit(
@@ -58,13 +79,14 @@ async function addVisit(
   nameAr: string,
   nameEn: string,
 ) {
-  const add = page.getByRole("button", {
-    name: language === "ar" ? "إضافة نوع زيارة" : "Add visit type",
-    exact: true,
-  });
-  await expect(add).toBeVisible();
-  await add.click();
-  const row = page.locator(".setup-visit-type").last();
+  await page
+    .getByRole("button", {
+      name: language === "ar" ? "إضافة نوع الزيارة" : "Add Visit type",
+      exact: true,
+    })
+    .click();
+  const rows = page.locator(".edit-row");
+  const row = rows.nth((await rows.count()) - 1);
   await row.locator('input[type="text"]').nth(0).fill(nameAr);
   await row.locator('input[type="text"]').nth(1).fill(nameEn);
   await row.locator('input[type="number"]').nth(0).fill("10");
@@ -73,129 +95,136 @@ async function addVisit(
   return row;
 }
 
+async function save(page: Page, requests: any[], language: "ar" | "en") {
+  const next = requests.length + 1;
+  await page
+    .getByRole("button", {
+      name: language === "ar" ? "حفظ" : "Save",
+      exact: true,
+    })
+    .click();
+  await expect.poll(() => requests.length).toBe(next);
+  await expect(page.locator('button[type="submit"]')).toBeEnabled();
+  return requests[next - 1].value;
+}
+
 for (const language of ["ar", "en"] as const) {
-  test(`${language} setup saves multiple visit types with independent fees and stable quota references`, async ({
+  test(`${language} Settings adds visit types after creation and retains their independent fees and booking limits when renamed`, async ({
     page,
   }) => {
-    await page.setViewportSize({
-      width: language === "ar" ? 390 : 1366,
-      height: 900,
-    });
-    const requests = await setup(page, language);
-    const row = await addVisit(page, language, "متابعة", "Follow-up");
-    const normalLimit =
-      language === "ar"
-        ? "الحد اليومي للزيارات العادية لنوع الزيارة متابعة يوم الأحد"
-        : "Sunday normal limit: Follow-up";
-    const urgentLimit =
-      language === "ar"
-        ? "الحد اليومي للزيارات العاجلة لنوع الزيارة متابعة يوم الأحد"
-        : "Sunday urgent limit: Follow-up";
-    const portalLimit =
-      language === "ar"
-        ? "الحد اليومي لحجوزات البوابة لنوع الزيارة متابعة"
-        : "Daily portal limit for visit type Follow-up";
-    await page.getByLabel(normalLimit, { exact: true }).fill("4");
-    await page.getByLabel(urgentLimit, { exact: true }).fill("2");
-    await page.getByLabel(portalLimit, { exact: true }).fill("0");
-    await row.locator('input[type="text"]').nth(0).fill("متابعة الطفل");
-    await row.locator('input[type="text"]').nth(1).fill("Child follow-up");
-    await expect(
-      page.getByLabel(
-        language === "ar"
-          ? "الحد اليومي للزيارات العادية لنوع الزيارة متابعة الطفل يوم الأحد"
-          : "Sunday normal limit: Child follow-up",
-        { exact: true },
-      ),
-    ).toHaveValue("4");
-    await page.locator('button[type="submit"]').click();
-    await expect(page.getByRole("alert")).toContainText(
-      "Synthetic save rejected",
-    );
-    expect(requests).toHaveLength(1);
-    const types = requests[0].schedule.visitTypes;
-    expect(types).toHaveLength(2);
-    expect(types[0]).toMatchObject({
-      nameAr: "كشف",
-      nameEn: "Consultation",
-      durationMinutes: 15,
-      urgentDurationMinutes: 15,
-      priceMinor: 10000,
-      urgentPriceMinor: 15000,
-      enabled: true,
-    });
-    expect(types[1]).toMatchObject({
-      nameAr: "متابعة الطفل",
-      nameEn: "Child follow-up",
+    const width = language === "ar" ? 390 : 1366;
+    await page.setViewportSize({ width, height: 900 });
+    const { requests } = await settingsFixture(page, language);
+    await addVisit(page, language, "متابعة", "Follow-up");
+    const added = await save(page, requests, language);
+    expect(added.visitTypes).toHaveLength(2);
+    expect(added.visitTypes[0]).toEqual(consultation);
+    expect(added.visitTypes[1]).toMatchObject({
+      nameAr: "متابعة",
+      nameEn: "Follow-up",
       durationMinutes: 10,
       urgentDurationMinutes: 10,
       priceMinor: 0,
       urgentPriceMinor: 5050,
       enabled: true,
     });
-    expect(types[1].id).not.toBe(types[0].id);
-    expect(requests[0].schedule.dailyLimits).toEqual([
+    const id = added.visitTypes[1].id;
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    await page.goto("/staff/admin/daily-capacity");
+    await page
+      .getByLabel(
+        language === "ar"
+          ? "الحد اليومي للزيارات العادية لنوع الزيارة متابعة يوم الأحد"
+          : "Sunday normal limit: Follow-up",
+        { exact: true },
+      )
+      .fill("4");
+    await page
+      .getByLabel(
+        language === "ar"
+          ? "الحد اليومي للزيارات العاجلة لنوع الزيارة متابعة يوم الأحد"
+          : "Sunday urgent limit: Follow-up",
+        { exact: true },
+      )
+      .fill("2");
+    await save(page, requests, language);
+    await page.goto("/staff/admin/portal-capacity");
+    await page
+      .getByLabel(
+        language === "ar"
+          ? "الحد اليومي لحجوزات البوابة لنوع الزيارة متابعة"
+          : "Daily portal limit for visit type Follow-up",
+        { exact: true },
+      )
+      .fill("0");
+    await save(page, requests, language);
+    await page.goto("/staff/admin/visit-types");
+    const followup = page.locator(".edit-row").last();
+    await followup.locator('input[type="text"]').nth(0).fill("متابعة الطفل");
+    await followup.locator('input[type="text"]').nth(1).fill("Child follow-up");
+    const renamed = await save(page, requests, language);
+    expect(renamed.visitTypes[1]).toEqual({
+      ...added.visitTypes[1],
+      nameAr: "متابعة الطفل",
+      nameEn: "Child follow-up",
+    });
+    expect(renamed.dailyLimits).toEqual([
       {
         day: 0,
-        visitTypes: [{ visitType: types[1].id, normal: 4, urgent: 2 }],
+        normal: 12,
+        urgent: 3,
+        visitTypes: [{ visitType: id, normal: 4, urgent: 2 }],
       },
     ]);
-    expect(requests[0].schedule.portalLimits).toEqual({
-      visitTypes: [{ visitType: types[1].id, daily: 0 }],
+    expect(renamed.portalLimits).toEqual({
+      daily: 6,
+      total: 20,
+      visitTypes: [{ visitType: id, daily: 0 }],
     });
-    await page.locator('button[type="submit"]').click();
-    await expect.poll(() => requests.length).toBe(2);
-    expect(requests[1].schedule).toEqual(requests[0].schedule);
+    expect(renamed.weeklyHours).toEqual([
+      { day: 0, opens: "09:00", closes: "17:00" },
+    ]);
+    await page.reload();
+    await expect(
+      page.locator(".edit-row").last().locator('input[type="text"]').nth(1),
+    ).toHaveValue("Child follow-up");
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(language === "ar" ? 390 : 1366);
+    ).toBeLessThanOrEqual(width);
   });
 }
 
-test("removing an added type retains the other drafts and drops its booking quotas", async ({
+test("removing an unsaved visit type in Settings retains the other visit drafts and saved limits", async ({
   page,
 }) => {
-  const requests = await setup(page);
-  await addVisit(page, "en", "تطعيم", "Vaccination");
-  const vaccination = page.getByRole("group", {
-    name: "Vaccination",
-    exact: true,
+  const { requests, settings } = await settingsFixture(page);
+  const initialLimits = structuredClone({
+    dailyLimits: settings.schedule.dailyLimits,
+    portalLimits: settings.schedule.portalLimits,
   });
-  await page
-    .getByLabel("Sunday normal limit: Vaccination", { exact: true })
-    .fill("3");
-  await page
-    .getByLabel("Daily portal limit for visit type Vaccination", {
-      exact: true,
-    })
-    .fill("1");
+  const vaccination = await addVisit(page, "en", "تطعيم", "Vaccination");
   await addVisit(page, "en", "متابعة", "Follow-up");
-  await vaccination
-    .getByRole("button", { name: "Remove visit type", exact: true })
-    .click();
-  await expect(page.locator(".setup-visit-type")).toHaveCount(2);
+  await vaccination.getByRole("button", { name: "×", exact: true }).click();
+  await expect(page.locator(".edit-row")).toHaveCount(2);
   await expect(
-    page.getByLabel("Sunday normal limit: Vaccination", { exact: true }),
-  ).toHaveCount(0);
-  await expect(page.locator('[name="duration"]')).toHaveValue("15");
-  await expect(page.locator('[name="username"]')).toHaveValue("testdoctor");
-  await page.locator('button[type="submit"]').click();
-  await expect.poll(() => requests.length).toBe(1);
-  expect(requests[0].schedule.visitTypes.map((row: any) => row.nameEn)).toEqual(
-    ["Consultation", "Follow-up"],
-  );
-  expect(requests[0].schedule.dailyLimits).toEqual([]);
-  expect(requests[0].schedule.portalLimits).toEqual({});
+    page.locator(".edit-row").first().locator('input[type="number"]').nth(0),
+  ).toHaveValue("15");
+  const saved = await save(page, requests, "en");
+  expect(saved.visitTypes.map((row: any) => row.nameEn)).toEqual([
+    "Consultation",
+    "Follow-up",
+  ]);
+  expect(saved).toMatchObject(initialLimits);
 });
 
-test("an incomplete added visit type prevents setup from saving", async ({
+test("an incomplete added visit type prevents Settings from saving", async ({
   page,
 }) => {
-  const requests = await setup(page);
+  const { requests } = await settingsFixture(page);
   await page
-    .getByRole("button", { name: "Add visit type", exact: true })
+    .getByRole("button", { name: "Add Visit type", exact: true })
     .click();
-  const row = page.locator(".setup-visit-type").last();
+  const row = page.locator(".edit-row").last();
   await row.locator('input[type="text"]').nth(0).fill("متابعة");
   await page.locator('button[type="submit"]').click();
   expect(
@@ -204,17 +233,5 @@ test("an incomplete added visit type prevents setup from saving", async ({
       .nth(1)
       .evaluate((input: HTMLInputElement) => input.validity.valueMissing),
   ).toBe(true);
-  expect(requests).toHaveLength(0);
-});
-
-test("whitespace-only visit names are rejected before the setup request", async ({
-  page,
-}) => {
-  const requests = await setup(page);
-  await addVisit(page, "en", "   ", "   ");
-  await page.locator('button[type="submit"]').click();
-  await expect(page.getByRole("alert")).toContainText(
-    "Enter the visit type name in Arabic and English",
-  );
   expect(requests).toHaveLength(0);
 });

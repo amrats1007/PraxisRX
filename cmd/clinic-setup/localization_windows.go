@@ -18,9 +18,10 @@ type installerText struct {
 // Keep the visible UI in one catalog so changing language updates controls,
 // painted labels, installation progress and dialogs together.
 var installerTexts = map[string]installerText{
+	"versionLabel":                    {"إصدار", "Version"},
 	"updateWizardIntro":               {"تحديث آمن من المثبت غير المتصل مع الحفاظ على بيانات العيادة.", "Safely update from this offline installer while retaining clinic data."},
 	"updateRecoveryHint":              {"تبقى عبارة الاسترداد الأصلية كما هي.", "Original recovery phrase retained."},
-	"updateTokenHint":                 {"تبقى حسابات الموظفين الحالية.", "Existing staff accounts retained."},
+	"updateTokenHint":                 {"لا يلزم رمز إعداد جديد للتحديث.", "No new setup token is required for the update."},
 	"updateAction":                    {"تحديث", "Update"},
 	"updateResumeAction":              {"استكمال التحديث", "Resume update"},
 	"updateBlockedAction":             {"التحديث غير متاح", "Update unavailable"},

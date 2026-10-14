@@ -372,10 +372,16 @@ html[data-theme="dark"] .landing {
 .landing .clinic-weekly-hours h2 {
   display: flex;
   align-items: center;
-  min-height: 44px;
-  margin: 0 0 16px;
+  margin: 0 0 3px;
   padding-inline-start: 57px;
   font-size: 18px;
+}
+.landing .clinic-hours-description {
+  margin: 0 0 22px;
+  padding-inline-start: 57px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.8;
 }
 .landing .clinic-weekly-hours dl > div {
   min-height: 45px;
@@ -419,6 +425,7 @@ html[data-theme="dark"] .landing {
   color: var(--muted);
   margin: 5px 0 0;
   font-size: 13px;
+  line-height: 1.9;
 }
 .landing-kicker {
   display: block;
@@ -491,35 +498,6 @@ html[data-theme="dark"] .landing {
 }
 .landing-services li svg {
   flex-shrink: 0;
-}
-.landing-policies details {
-  border-top: 1px solid var(--border);
-}
-.landing-policies summary {
-  display: list-item;
-  cursor: pointer;
-  padding: 15px 4px;
-  color: var(--navy);
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-.landing-policy-version {
-  display: inline-block;
-  margin-inline-start: 12px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 400;
-}
-.landing-policies .policy-text {
-  margin: 0 0 16px;
-  padding: 16px;
-  background: var(--bg);
-  border-radius: 10px;
-  max-height: none;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: 14px;
-  line-height: 1.9;
 }
 @media (max-width: 1000px) {
   .landing-hero {

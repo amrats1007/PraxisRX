@@ -1,7 +1,21 @@
+import {
+  MessageCircle,
+  Phone,
+  PhoneCall,
+  Smartphone,
+  type LucideIcon,
+} from "lucide-react";
 import { field, type Row } from "./api";
 import type { Lang } from "./i18n";
 
 type ClinicProps = { clinic: Row; lang: Lang };
+
+const phoneIcons: Record<string, LucideIcon> = {
+  mobile: Smartphone,
+  landline: Phone,
+  whatsapp: MessageCircle,
+  other: PhoneCall,
+};
 
 function phoneTarget(number: string, kind: string): string | undefined {
   const ascii = number
@@ -64,12 +78,24 @@ export function ClinicPhones({ clinic, lang }: ClinicProps) {
     <ul className="clinic-phones">
       {phones.map((phone, index) => {
         const href = phoneTarget(phone.number, phone.kind);
+        const Icon = phoneIcons[phone.kind] || phoneIcons.other;
+        const kind = kinds[phone.kind] || kinds.other;
+        const description =
+          field(phone, lang === "ar" ? "labelAr" : "labelEn").trim() ||
+          field(phone, "label").trim();
         const content = (
           <>
             <span className="clinic-phone-label">
-              {phone.label
-                ? `${phone.label} (${kinds[phone.kind] || kinds.other})`
-                : kinds[phone.kind] || kinds.other}
+              <Icon className="clinic-phone-icon" aria-hidden="true" />
+              <span className="clinic-phone-text">
+                {kind}
+                {description && (
+                  <>
+                    {" · "}
+                    <span dir="auto">{description}</span>
+                  </>
+                )}
+              </span>
             </span>
             <span className="clinic-phone-divider" aria-hidden="true">
               {" "}
@@ -150,7 +176,11 @@ function clinicTime(value: unknown, lang: Lang): string {
   return `${lang === "ar" ? displayHour.padStart(2, "0") : displayHour}:${time[2]} ${period}`;
 }
 
-export function ClinicWeeklyHours({ clinic, lang }: ClinicProps) {
+export function ClinicWeeklyHours({
+  clinic,
+  lang,
+  description,
+}: ClinicProps & { description?: string }) {
   const schedule = clinic.schedule || {};
   const weekly: Row[] =
     Array.isArray(schedule.weeklyHours) && schedule.weeklyHours.length
@@ -189,6 +219,7 @@ export function ClinicWeeklyHours({ clinic, lang }: ClinicProps) {
       aria-label={lang === "ar" ? "مواعيد العيادة" : "Clinic hours"}
     >
       <h2>{lang === "ar" ? "مواعيد العيادة" : "Clinic hours"}</h2>
+      {description && <p className="clinic-hours-description">{description}</p>}
       <dl>
         {days.map((day, index) => {
           const hours = weekly.find((hours) => hours.day === index);

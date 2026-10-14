@@ -66,7 +66,8 @@ func (w *wizard) drawVersionedTitle(dc uintptr, title string, bounds themeRect, 
 	if w.releaseVersion == "" {
 		return
 	}
-	versionWidth := t.textWidth(dc, w.releaseVersion, t.LatinFont, false) + t.px(2)
+	versionText := uiText(w.lang, "versionLabel") + " " + w.releaseVersion
+	versionWidth := t.textWidth(dc, versionText, t.TextFont(), w.lang == "ar") + t.px(2)
 	versionRect := bounds
 	if w.lang == "ar" {
 		versionRect.Right = titleRect.Left - t.px(12)
@@ -75,5 +76,9 @@ func (w *wizard) drawVersionedTitle(dc uintptr, title string, bounds themeRect, 
 		versionRect.Left = titleRect.Right + t.px(12)
 		versionRect.Right = versionRect.Left + versionWidth
 	}
-	t.DrawText(dc, w.releaseVersion, versionRect, t.LatinFont, t.Colors.Muted, themeDrawTextSingle|themeDrawTextVCenter)
+	versionFlags := uint32(themeDrawTextSingle | themeDrawTextVCenter)
+	if w.lang == "ar" {
+		versionFlags |= themeDrawTextRTL | themeDrawTextRight
+	}
+	t.DrawText(dc, versionText, versionRect, t.TextFont(), t.Colors.Muted, versionFlags)
 }

@@ -28,13 +28,14 @@
   background: var(--teal-soft);
   border: 1px solid var(--border);
   border-radius: 18px;
+  overflow: hidden;
   color: var(--teal);
 }
 .portal-clinic-mark img {
+  display: block;
   width: 100%;
   height: 100%;
-  padding: 8px;
-  object-fit: contain;
+  object-fit: cover;
 }
 .portal-clinic-identity > div {
   min-width: 0;
@@ -67,10 +68,6 @@
   margin: 0;
   max-width: 480px;
   color: var(--muted);
-}
-.portal-entry-physician {
-  font-weight: 600;
-  font-size: 13px;
 }
 .portal-feature-list {
   display: grid;
@@ -156,51 +153,7 @@
   line-height: 1.85;
   margin: 18px 0 0;
 }
-.portal-entry-support {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.9fr);
-  gap: 42px;
-  margin-top: 32px;
-  padding-top: 24px;
-  border-top: 1px solid var(--border);
-}
-.portal-entry-support section {
-  min-width: 0;
-}
-.portal-entry-support h2 {
-  font-size: 14px;
-  margin: 0 0 12px;
-}
-.portal-entry-support .clinic-contact-details {
-  font-size: 12px;
-}
-.portal-entry-support .clinic-address {
-  margin: 0 0 11px;
-}
-.portal-entry-support .clinic-phones {
-  margin: 0;
-}
-.portal-entry-help p {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.85;
-  margin: 0 0 13px;
-}
-.portal-entry-help a {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  min-height: 44px;
-  color: var(--teal);
-  text-decoration: none;
-  font-weight: 600;
-}
-.portal-entry-help a:hover {
-  text-decoration: underline;
-}
-.portal-entry button:focus-visible,
-.portal-entry a:focus-visible {
+.portal-entry button:focus-visible {
   outline: 3px solid var(--teal);
   outline-offset: 3px;
 }
@@ -208,10 +161,6 @@
   .portal-entry .portal-entry-grid {
     gap: 25px;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .portal-entry-support {
-    gap: 25px;
-    grid-template-columns: 1fr 1fr;
   }
   .portal-entry .portal-login-card {
     padding: 26px;
@@ -252,14 +201,5 @@
   }
   .portal-entry .portal-login-card {
     padding: 26px;
-  }
-  .portal-entry-support {
-    grid-template-columns: 1fr;
-    gap: 25px;
-    margin-top: 28px;
-  }
-  .portal-entry-help {
-    padding-top: 22px;
-    border-top: 1px solid var(--border);
   }
 }

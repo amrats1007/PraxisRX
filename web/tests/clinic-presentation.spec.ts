@@ -49,6 +49,69 @@ async function publicShell(
   await page.goto("/");
 }
 
+test("public contact descriptions follow language switches with legacy and kind fallbacks", async ({
+  page,
+}) => {
+  await publicShell(page, {
+    clinic: {
+      ...clinic,
+      phones: [
+        {
+          number: "+201000000001",
+          kind: "mobile",
+          label: "Original reception",
+          labelAr: "استقبال العيادة",
+          labelEn: "Clinic reception",
+        },
+        {
+          number: "+201000000002",
+          kind: "landline",
+          label: "Original office",
+          labelAr: "مكتب العيادة",
+        },
+        {
+          number: "+201000000003",
+          kind: "whatsapp",
+          labelEn: "Appointment messages",
+        },
+        {
+          number: "+201000000004",
+          kind: "other",
+          label: "Legacy description",
+        },
+        { number: "+201000000005", kind: "mobile", labelAr: "اتصال الطبيب" },
+      ],
+    },
+  });
+  const descriptions = page.locator(".clinic-phone-label");
+  await expect(descriptions).toHaveText([
+    "Mobile · Clinic reception",
+    "Landline · Original office",
+    "WhatsApp · Appointment messages",
+    "Phone · Legacy description",
+    "Mobile",
+  ]);
+  await page.locator(".public-header .lucide-globe").locator("..").click();
+  await expect(descriptions).toHaveText([
+    "محمول · استقبال العيادة",
+    "أرضي · مكتب العيادة",
+    "واتساب",
+    "هاتف · Legacy description",
+    "محمول · اتصال الطبيب",
+  ]);
+  await expect(
+    page.locator('a[href="https://wa.me/201000000003"] bdi'),
+  ).toHaveText("+201000000003");
+  await page.locator(".public-header .lucide-globe").locator("..").click();
+  await expect(descriptions).toHaveText([
+    "Mobile · Clinic reception",
+    "Landline · Original office",
+    "WhatsApp · Appointment messages",
+    "Phone · Legacy description",
+    "Mobile",
+  ]);
+});
+
 test("public clinic preserves entered lines and shows every typed phone and safe map link", async ({
   page,
 }) => {
