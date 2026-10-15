@@ -2,9 +2,7 @@ package operations
 
 import (
 	"crypto/sha256"
-	"encoding/json"
 	"fmt"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -77,11 +75,7 @@ func TestDailyLimitsCombineAggregateTypePriorityAndWeekday(t *testing.T) {
 			h := setup(t)
 			setDailyLimits(t, h, tc.limits)
 			expectCapacityResponse(t, h, "staff", "appointments", capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", "normal", false), "first", 200, "")
-			code := ""
-			if tc.want == 409 {
-				code = "daily_visit_limit"
-			}
-			expectCapacityResponse(t, h, "staff", "appointments", capacityBooking("q", tc.start, tc.kind, tc.priority, false), "second", tc.want, code)
+			expectGuardianSlotsForBooking(t, h, capacityBooking("q", tc.start, tc.kind, tc.priority, false), tc.want)
 		})
 	}
 }
@@ -101,11 +95,7 @@ func TestDailyLimitsLegacyUnlimitedAndZero(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h := setup(t)
 			setDailyLimits(t, h, tc.limits)
-			code := ""
-			if tc.want == 409 {
-				code = "daily_visit_limit"
-			}
-			expectCapacityResponse(t, h, "staff", "appointments", capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", tc.priority, false), "book", tc.want, code)
+			expectGuardianSlotsForBooking(t, h, capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", tc.priority, false), tc.want)
 		})
 	}
 }
@@ -116,9 +106,9 @@ func TestDailyLimitsCancellationReleasesQuota(t *testing.T) {
 	out := expectCapacityResponse(t, h, "staff", "appointments", capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", "normal", false), "first", 200, "")
 	id := out["data"].(map[string]any)["id"].(string)
 	body := capacityBooking("q", "2026-10-06T14:00:00+03:00", "consult", "normal", false)
-	expectCapacityResponse(t, h, "staff", "appointments", body, "second", 409, "daily_visit_limit")
+	expectGuardianSlotsForBooking(t, h, body, 409)
 	h.post("appointments/"+id+"/cancel", `{"version":1,"reason":"Changed plans"}`, "cancel", 200)
-	expectCapacityResponse(t, h, "staff", "appointments", body, "second", 200, "")
+	expectGuardianSlotsForBooking(t, h, body, 200)
 }
 
 func seedCapacityAppointment(t *testing.T, h *harness, id, start, end, status, priority string) {
@@ -134,11 +124,11 @@ func TestDailyLimitsElapsedArrivedAndNoShowStillCount(t *testing.T) {
 			h := setup(t)
 			setDailyLimits(t, h, `[{"day":2,"normal":1}]`)
 			seedCapacityAppointment(t, h, "earlier", "2026-10-06T06:00:00Z", "2026-10-06T06:20:00Z", status, "normal")
-			want, code := 409, "daily_visit_limit"
+			want := 409
 			if status == "cancelled" {
-				want, code = 200, ""
+				want = 200
 			}
-			expectCapacityResponse(t, h, "staff", "appointments", capacityBooking("q", "2026-10-06T14:00:00+03:00", "consult", "normal", false), "second", want, code)
+			expectGuardianSlotsForBooking(t, h, capacityBooking("q", "2026-10-06T14:00:00+03:00", "consult", "normal", false), want)
 		})
 	}
 }
@@ -157,11 +147,7 @@ func TestDailyLimitsUseCairoCalendarBoundaries(t *testing.T) {
 			h := setup(t)
 			setDailyLimits(t, h, `[{"day":2,"normal":1}]`)
 			seedCapacityAppointment(t, h, "edge", tc.start, tc.end, "scheduled", "normal")
-			code := ""
-			if tc.want == 409 {
-				code = "daily_visit_limit"
-			}
-			expectCapacityResponse(t, h, "staff", "appointments", capacityBooking("q", "2026-10-06T14:00:00+03:00", "consult", "normal", false), "second", tc.want, code)
+			expectGuardianSlotsForBooking(t, h, capacityBooking("q", "2026-10-06T14:00:00+03:00", "consult", "normal", false), tc.want)
 		})
 	}
 }
@@ -201,37 +187,23 @@ func TestDailyLimitsGuardianCannotOverride(t *testing.T) {
 		setDailyLimits(t, h, limits)
 		expectPortalApprovalResponse(t, h, capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", "normal", true), "override", 400, "invalid_input")
 		if limits != "" {
-			expectPortalApprovalResponse(t, h, capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", "normal", false), "standard", 409, "daily_visit_limit")
+			expectGuardianSlotsForBooking(t, h, capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", "normal", false), 409)
 		}
 	}
 }
 
-func TestDailyLimitsOverrideRetainsSnapshotAndReplaysOnce(t *testing.T) {
+func TestStaffDailyLimitsNeedNoOverrideAndReplayOnce(t *testing.T) {
 	h := setup(t)
 	setDailyLimits(t, h, `[{"day":2,"normal":0,"visitTypes":[{"visitType":"consult","normal":0}]}]`)
 	body := capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", "normal", false)
-	expectCapacityResponse(t, h, "staff", "appointments", body, "confirmed", 409, "daily_visit_limit")
-	body = capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", "normal", true)
-	out := expectCapacityResponse(t, h, "staff", "appointments", body, "confirmed", 200, "")
-	id := out["data"].(map[string]any)["id"]
+	expectCapacityResponse(t, h, "staff", "appointments", body, "confirmed", 200, "")
 	expectCapacityResponse(t, h, "staff", "appointments", body, "confirmed", 200, "")
 	var appointments, histories, charges int
 	h.db.QueryRow("SELECT COUNT(*) FROM appointments").Scan(&appointments)
 	h.db.QueryRow("SELECT COUNT(*) FROM charges").Scan(&charges)
 	h.db.QueryRow("SELECT COUNT(*) FROM registry_history").Scan(&histories)
-	if appointments != 1 || histories != 1 || charges != 0 {
+	if appointments != 1 || histories != 0 || charges != 0 {
 		t.Fatalf("appointments=%d histories=%d charges=%d", appointments, histories, charges)
-	}
-	var raw, actor, stamp string
-	if err := h.db.QueryRow("SELECT body,actor_id,created_at FROM registry_history").Scan(&raw, &actor, &stamp); err != nil {
-		t.Fatal(err)
-	}
-	var history map[string]any
-	if err := json.Unmarshal([]byte(raw), &history); err != nil {
-		t.Fatal(err)
-	}
-	if history["action"] != "booking_capacity_override" || history["appointmentId"] != id || history["day"] != "2026-10-06" || history["visitType"] != "consult" || history["priority"] != "normal" || history["confirmed"] != true || history["dailyLimit"] != float64(0) || history["typeLimit"] != float64(0) || history["dailyCount"] != float64(0) || history["typeCount"] != float64(0) || actor != "s" || stamp != "2026-10-06T09:00:00Z" {
-		t.Fatalf("missing override provenance: %s actor=%s stamp=%s", raw, actor, stamp)
 	}
 }
 
@@ -245,17 +217,17 @@ func TestDailyLimitsUnusedOverrideDoesNotRecordHistory(t *testing.T) {
 	}
 }
 
-func TestDailyLimitsOverrideKeepsOtherReservationRules(t *testing.T) {
+func TestStaffDailyLimitsDoNotConstrainReservationTimes(t *testing.T) {
 	for _, tc := range []struct {
 		name, patient, start, wantCode string
 		seed                           bool
 		want                           int
 	}{
-		{"overlap", "q", "2026-10-06T13:00:00+03:00", "slot_unavailable", true, 409},
+		{"overlap", "q", "2026-10-06T13:00:00+03:00", "", true, 200},
 		{"nonoverlapping patient", "p", "2026-10-06T14:00:00+03:00", "", true, 200},
-		{"closing boundary", "p", "2026-10-06T23:50:00+03:00", "clinic_closed", false, 409},
-		{"off grid", "p", "2026-10-06T13:01:00+03:00", "slot_grid", false, 400},
-		{"past booking", "p", "2026-10-06T11:00:00+03:00", "past_appointment", false, 400},
+		{"closing boundary", "p", "2026-10-06T23:50:00+03:00", "", false, 200},
+		{"off grid", "p", "2026-10-06T13:01:00+03:00", "", false, 200},
+		{"past booking", "p", "2026-10-06T11:00:00+03:00", "", false, 200},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := setup(t)
@@ -268,7 +240,7 @@ func TestDailyLimitsOverrideKeepsOtherReservationRules(t *testing.T) {
 	}
 }
 
-func TestDailyLimitsConcurrentDifferentSlotsHaveOneWinner(t *testing.T) {
+func TestStaffDailyLimitsAllowConcurrentBookings(t *testing.T) {
 	h := setup(t)
 	setDailyLimits(t, h, `[{"day":2,"normal":1}]`)
 	statuses := make(chan int, 2)
@@ -292,24 +264,22 @@ func TestDailyLimitsConcurrentDifferentSlotsHaveOneWinner(t *testing.T) {
 			conflicts++
 		}
 	}
-	if winners != 1 || conflicts != 1 {
+	if winners != 2 || conflicts != 0 {
 		t.Fatalf("winners=%d conflicts=%d", winners, conflicts)
 	}
 }
 
-func TestDailyLimitsWalkinRequiresConfirmationAndChargesOnce(t *testing.T) {
+func TestStaffDailyLimitsWalkinNeedsNoOverrideAndChargesOnce(t *testing.T) {
 	h := setup(t)
 	setDailyLimits(t, h, `[{"day":2,"normal":0}]`)
 	body := `{"patientId":"p","slotAt":"2026-10-06T12:00:00+03:00","visitType":"consult","priority":"normal"}`
-	expectCapacityResponse(t, h, "staff", "visits", body, "walkin", 409, "daily_visit_limit")
-	body = strings.TrimSuffix(body, "}") + `,"capacityOverride":true}`
 	expectCapacityResponse(t, h, "staff", "visits", body, "walkin", 200, "")
 	expectCapacityResponse(t, h, "staff", "visits", body, "walkin", 200, "")
 	var charges, appointments, histories int
 	h.db.QueryRow("SELECT COUNT(*) FROM charges").Scan(&charges)
 	h.db.QueryRow("SELECT COUNT(*) FROM appointments").Scan(&appointments)
 	h.db.QueryRow("SELECT COUNT(*) FROM registry_history").Scan(&histories)
-	if charges != 1 || appointments != 1 || histories != 1 {
+	if charges != 1 || appointments != 1 || histories != 0 {
 		t.Fatalf("charges=%d appointments=%d histories=%d", charges, appointments, histories)
 	}
 }
@@ -328,5 +298,5 @@ func TestDailyLimitsArrivalDoesNotRecountExistingAppointment(t *testing.T) {
 	}
 	// Nonoverlapping reservations remain possible, but the daily count stays used.
 	h.e.Now = func() time.Time { return time.Date(2026, 10, 6, 10, 20, 0, 0, time.UTC) }
-	expectCapacityResponse(t, h, "staff", "appointments", capacityBooking("p", "2026-10-06T14:00:00+03:00", "consult", "normal", false), "again", 409, "daily_visit_limit")
+	expectCapacityResponse(t, h, "staff", "appointments", capacityBooking("p", "2026-10-06T14:00:00+03:00", "consult", "normal", false), "again", 200, "")
 }

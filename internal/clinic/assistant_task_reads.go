@@ -14,7 +14,7 @@ import (
 
 // This projection belongs to task owners. It contains only the released task's
 // narrow coordination source; it never reads a general patient/clinical file.
-const assistantTaskSelect = `SELECT t.*,p.name AS patient_name,h.source_patient_id,h.source_visit_id,h.record_id AS source_record_id,h.source_snapshot,
+const assistantTaskSelect = `SELECT t.*,p.name AS patient_name,` + identity.PatientNumberFields + `,h.source_patient_id,h.source_visit_id,h.record_id AS source_record_id,h.source_snapshot,
  r.signed_by AS review_signed_by,r.signed_at AS review_signed_at,r.body AS review_source_body,u.name AS doctor_name
  FROM tasks t JOIN patients p ON p.id=t.patient_id
  LEFT JOIN task_booking_history h ON h.task_id=t.id AND h.event='created' AND h.source_patient_id=t.patient_id AND h.source_visit_id=t.visit_id AND h.record_id=t.record_id

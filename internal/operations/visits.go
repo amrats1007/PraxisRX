@@ -141,7 +141,7 @@ func (s *Service) validateMeasurements(values map[string]Measurement) error {
 	return nil
 }
 func visitRow(ctx context.Context, q queryer, id string) (map[string]any, error) {
-	return one(ctx, q, "SELECT v.*,p.name AS patient_name FROM visits v JOIN patients p ON p.id=v.patient_id WHERE v.id=?", id)
+	return one(ctx, q, "SELECT v.*,p.name AS patient_name,"+patientNumberFields+" FROM visits v JOIN patients p ON p.id=v.patient_id WHERE v.id=?", id)
 }
 func (s *Service) visitList(w http.ResponseWriter, r *http.Request) {
 	where, args := "1=1", []any{}
@@ -161,7 +161,7 @@ func (s *Service) visitList(w http.ResponseWriter, r *http.Request) {
 			args = append(args, v)
 		}
 	}
-	out, err := pageRows(w, r, s.e.DB, "SELECT v.*,p.name AS patient_name FROM visits v JOIN patients p ON p.id=v.patient_id WHERE "+where+" ORDER BY v.created_at DESC,v.id DESC", args...)
+	out, err := pageRows(w, r, s.e.DB, "SELECT v.*,p.name AS patient_name,"+patientNumberFields+" FROM visits v JOIN patients p ON p.id=v.patient_id WHERE "+where+" ORDER BY v.created_at DESC,v.id DESC", args...)
 	projectVisits(out, core.ActorFrom(r.Context()))
 	core.Handle(w, r, out, err)
 }
@@ -262,16 +262,12 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 				return nil, core.E("attendance_exists", 409)
 			}
 		}
-		starts, err := timeValue(slot)
-		if err != nil {
+		if _, err := timeValue(slot); err != nil {
 			return nil, err
 		}
 		loc, err := time.LoadLocation("Africa/Cairo")
 		if err != nil {
 			return nil, err
-		}
-		if starts.In(loc).Format("2006-01-02") > s.e.Now().In(loc).Format("2006-01-02") {
-			return nil, core.E("arrival_before_appointment_day", 409)
 		}
 		ends, err := timeValue(end)
 		if err != nil {
@@ -710,7 +706,7 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 			out[key] = amount
 		}
 	}
-	queue, err := rows(ctx, s.e.DB, "SELECT v.*,p.name AS patient_name FROM visits v JOIN patients p ON p.id=v.patient_id WHERE v.status IN ('waiting','in_room') OR (v.status='post_consultation' AND substr(v.arrived_at,1,19)>=substr(?,1,19) AND substr(v.arrived_at,1,19)<substr(?,1,19)) ORDER BY v.queue_order,v.slot_at,v.id LIMIT ? OFFSET ?", a, b, limit+1, offset)
+	queue, err := rows(ctx, s.e.DB, "SELECT v.*,p.name AS patient_name,"+patientNumberFields+" FROM visits v JOIN patients p ON p.id=v.patient_id WHERE v.status IN ('waiting','in_room') OR (v.status='post_consultation' AND substr(v.arrived_at,1,19)>=substr(?,1,19) AND substr(v.arrived_at,1,19)<substr(?,1,19)) ORDER BY v.queue_order,v.slot_at,v.id LIMIT ? OFFSET ?", a, b, limit+1, offset)
 	if err != nil {
 		core.Fail(w, r, err)
 		return
@@ -722,7 +718,7 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 	out["queueHasMore"] = queueMore
 	out["queue"] = queue
 	projectVisits(queue, core.ActorFrom(ctx))
-	room, err := rows(ctx, s.e.DB, "SELECT rs.visit_id,v.patient_id,p.name AS patient_name,rs.entered_at FROM room_sessions rs JOIN visits v ON v.id=rs.visit_id JOIN patients p ON p.id=v.patient_id WHERE rs.exited_at IS NULL")
+	room, err := rows(ctx, s.e.DB, "SELECT rs.visit_id,v.patient_id,p.name AS patient_name,rs.entered_at,"+patientNumberFields+" FROM room_sessions rs JOIN visits v ON v.id=rs.visit_id JOIN patients p ON p.id=v.patient_id WHERE rs.exited_at IS NULL")
 	if err != nil {
 		core.Fail(w, r, err)
 		return
@@ -733,7 +729,7 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	tasksMore := false
 	if core.ActorFrom(ctx).Can("tasks.manage") {
-		tasks, err := rows(ctx, s.e.DB, "SELECT t.*,p.name AS patient_name FROM tasks t JOIN patients p ON p.id=t.patient_id WHERE t.status='pending' ORDER BY t.created_at DESC,t.id DESC LIMIT ? OFFSET ?", limit+1, offset)
+		tasks, err := rows(ctx, s.e.DB, "SELECT t.*,p.name AS patient_name,"+patientNumberFields+" FROM tasks t JOIN patients p ON p.id=t.patient_id WHERE t.status='pending' ORDER BY t.created_at DESC,t.id DESC LIMIT ? OFFSET ?", limit+1, offset)
 		if err != nil {
 			core.Fail(w, r, err)
 			return

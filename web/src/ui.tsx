@@ -15,7 +15,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { api, type Actor, type Row, field } from "./api";
-import { type Lang, type T } from "./i18n";
+import { displayLocale, type Lang, type T } from "./i18n";
 import { resourceScope } from "./event-scopes";
 export type ClinicalDraft = {
   fields: Record<string, string>;
@@ -440,6 +440,19 @@ export function Field({
           aria-label={label}
           name={name}
           type={type}
+          lang={
+            [
+              "number",
+              "date",
+              "time",
+              "datetime-local",
+              "tel",
+              "month",
+              "week",
+            ].includes(type)
+              ? "en"
+              : undefined
+          }
           required={required}
           defaultValue={defaultValue}
           min={min}
@@ -721,7 +734,7 @@ export function Rows({
   );
 }
 export function money(minor: any, lang: Lang) {
-  return new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en-GB", {
+  return new Intl.NumberFormat(displayLocale(lang), {
     style: "currency",
     currency: "EGP",
   }).format(Number(minor || 0) / 100);
@@ -731,7 +744,7 @@ export function date(value: any, lang: Lang) {
   const d = new Date(value);
   return isNaN(d.getTime())
     ? String(value)
-    : new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", {
+    : new Intl.DateTimeFormat(displayLocale(lang), {
         dateStyle: "medium",
         timeStyle: "short",
         timeZone: "Africa/Cairo",

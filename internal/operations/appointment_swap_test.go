@@ -111,7 +111,7 @@ func swapState(t *testing.T, h *harness) string {
 	return core.JSON(state)
 }
 
-func TestAppointmentSwapRejectsInvalidFinalScheduleWithoutWrites(t *testing.T) {
+func TestAppointmentSwapRejectsInvalidStateWithoutWrites(t *testing.T) {
 	for _, tc := range []struct {
 		name, statement, field string
 		value                  any
@@ -124,20 +124,12 @@ func TestAppointmentSwapRejectsInvalidFinalScheduleWithoutWrites(t *testing.T) {
 		{name: "same source and target", field: "targetAppointmentId", value: "swap-source", status: 400, code: "invalid_input"},
 		{name: "reason required", field: "reason", value: "  ", status: 400, code: "reason_required"},
 		{name: "reason too long", field: "reason", value: strings.Repeat("x", 10001), status: 400, code: "invalid_input"},
-		{name: "invalid day", field: "day", value: "bad", status: 400, code: "invalid_date"},
-		{name: "wrong selected day", field: "day", value: "2026-10-07", status: 409, code: "appointment_day_mismatch"},
-		{name: "different appointment days", statement: `UPDATE appointments SET start_at='2026-10-07T11:00:00Z',end_at='2026-10-07T11:20:00Z' WHERE id='swap-target'`, status: 409, code: "appointment_day_mismatch"},
 		{name: "cancelled source", statement: `UPDATE appointments SET status='cancelled' WHERE id='swap-source'`, status: 409, code: "appointment_unavailable"},
 		{name: "no show target", statement: `UPDATE appointments SET status='no_show' WHERE id='swap-target'`, status: 409, code: "appointment_unavailable"},
 		{name: "arrived source", statement: `UPDATE appointments SET arrived_at='2026-10-06T09:30:00Z' WHERE id='swap-source'`, status: 409, code: "appointment_already_attended"},
 		{name: "target has visit", statement: `INSERT INTO visits(id,patient_id,appointment_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,created_at) VALUES('attended','q','swap-target','consult','urgent','2026-10-06T11:00:00Z','2026-10-06T09:00:00Z',1,'[]','now')`, status: 409, code: "appointment_already_attended"},
-		{name: "past final time", statement: `UPDATE appointments SET start_at='2026-10-06T08:00:00Z',end_at='2026-10-06T08:30:00Z' WHERE id='swap-source'`, status: 400, code: "past_appointment"},
-		{name: "off grid target", statement: `UPDATE appointments SET start_at='2026-10-06T11:02:00Z',end_at='2026-10-06T11:22:00Z' WHERE id='swap-target'`, status: 400, code: "slot_grid"},
 		{name: "disabled type", statement: `UPDATE settings SET value=json_set(value,'$.visitTypes[0].enabled',json('false'))`, status: 400, code: "invalid_visit_type"},
 		{name: "invalid duration", statement: `UPDATE appointments SET end_at=start_at WHERE id='swap-source'`, status: 400, code: "invalid_input"},
-		{name: "closing hour", statement: `UPDATE appointments SET end_at='2026-10-06T12:00:00Z' WHERE id='swap-source'; UPDATE appointments SET start_at='2026-10-06T16:30:00Z',end_at='2026-10-06T16:50:00Z' WHERE id='swap-target'`, status: 409, code: "clinic_closed"},
-		{name: "unaffected collision", statement: `UPDATE appointments SET end_at='2026-10-06T11:30:00Z' WHERE id='swap-source'`, status: 409, code: "slot_unavailable"},
-		{name: "pair collision", statement: `UPDATE appointments SET end_at='2026-10-06T10:20:00Z' WHERE id='swap-source'; UPDATE appointments SET start_at='2026-10-06T10:30:00Z',end_at='2026-10-06T11:30:00Z' WHERE id='swap-target'`, status: 409, code: "slot_unavailable"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := setup(t)

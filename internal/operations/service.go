@@ -77,7 +77,7 @@ func rows(ctx context.Context, q queryer, statement string, args ...any) ([]map[
 						value = parsed
 					}
 				}
-			case "temporary":
+			case "temporary", "dob_estimated":
 				if n, ok := value.(int64); ok {
 					value = n != 0
 				}

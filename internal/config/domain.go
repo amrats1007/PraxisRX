@@ -93,6 +93,19 @@ type VisitTypeLimits struct {
 	Urgent    *int   `json:"urgent,omitempty"`
 }
 
+// ValidateVisitCatalog checks the identity and prices needed by staff booking.
+// It intentionally does not make registration depend on scheduling configuration.
+func (s Schedule) ValidateVisitCatalog() error {
+	seen := map[string]bool{}
+	for _, v := range s.VisitTypes {
+		if strings.TrimSpace(v.ID) == "" || seen[v.ID] || strings.TrimSpace(v.NameAr) == "" || strings.TrimSpace(v.NameEn) == "" || v.PriceMinor < 0 || (v.UrgentPriceMinor != nil && *v.UrgentPriceMinor < 0) {
+			return fmt.Errorf("invalid visit type")
+		}
+		seen[v.ID] = true
+	}
+	return nil
+}
+
 // Working hours can be configured before visit types; Type keeps booking disabled
 // until an enabled type is explicitly configured.
 func (s Schedule) Validate() error {
@@ -120,9 +133,12 @@ func (s Schedule) Validate() error {
 			}
 		}
 	}
+	if err := s.ValidateVisitCatalog(); err != nil {
+		return err
+	}
 	seen := map[string]bool{}
 	for _, v := range s.VisitTypes {
-		if strings.TrimSpace(v.ID) == "" || seen[v.ID] || strings.TrimSpace(v.NameAr) == "" || strings.TrimSpace(v.NameEn) == "" || v.DurationMinutes < 5 || v.DurationMinutes > 240 || v.UrgentDurationMinutes < 0 || v.UrgentDurationMinutes > 240 || v.PriceMinor < 0 || (v.UrgentPriceMinor != nil && *v.UrgentPriceMinor < 0) {
+		if v.DurationMinutes < 5 || v.DurationMinutes > 240 || v.UrgentDurationMinutes < 0 || v.UrgentDurationMinutes > 240 {
 			return fmt.Errorf("invalid visit type")
 		}
 		seen[v.ID] = true

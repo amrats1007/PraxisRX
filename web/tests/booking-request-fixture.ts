@@ -40,7 +40,8 @@ export async function bookingRequestFixture(
     chiefComplaint: "Cough for two days",
     notes: "Parent's original note",
     status: "pending",
-    effectiveStatus: options.expired ? "expired" : "pending",
+    effectiveStatus:
+      options.expired && options.guardian ? "expired" : "pending",
     version: 1,
     createdAt: "2030-01-13T07:00:00Z",
   };
@@ -130,7 +131,10 @@ export async function bookingRequestFixture(
         };
         data = booking;
       } else if (path.endsWith("/approve")) {
-        if (options.expired || options.expireDuringApproval) {
+        if (
+          (options.expired && options.guardian) ||
+          options.expireDuringApproval
+        ) {
           booking = {
             ...booking,
             status: "expired",

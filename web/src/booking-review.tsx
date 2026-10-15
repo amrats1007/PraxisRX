@@ -57,6 +57,7 @@ export function BookingReview({ clinic }: { clinic: Row }) {
           <span>{ar ? "تاريخ الوقت المطلوب" : "Requested date"}</span>
           <input
             type="date"
+            lang="en"
             aria-label={ar ? "تاريخ الوقت المطلوب" : "Requested date"}
             value={selectedDay}
             onChange={(e) => setDay(e.target.value)}

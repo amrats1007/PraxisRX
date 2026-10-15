@@ -118,7 +118,9 @@ func (s *Service) changePack(w http.ResponseWriter, r *http.Request, activate bo
 type GrowthPoint struct {
 	PointID               string   `json:"pointId"`
 	SourcePatientID       string   `json:"sourcePatientId"`
+	SourcePatientNumber   string   `json:"sourcePatientNumber"`
 	SourceDOB             string   `json:"sourceDob"`
+	SourceDOBEstimated    bool     `json:"sourceDobEstimated"`
 	VisitID               string   `json:"visitId"`
 	MeasuredAt            string   `json:"measuredAt"`
 	Metric                string   `json:"metric"`
@@ -148,14 +150,15 @@ func (s *Service) growth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var dob, sex string
-	err := s.e.DB.QueryRowContext(r.Context(), "SELECT dob,gender FROM patients WHERE id=? AND canonical_id IS NULL", r.PathValue("id")).Scan(&dob, &sex)
+	var dobEstimated bool
+	err := s.e.DB.QueryRowContext(r.Context(), "SELECT dob,gender,dob_estimated FROM patients WHERE id=? AND canonical_id IS NULL", r.PathValue("id")).Scan(&dob, &sex, &dobEstimated)
 	if err != nil {
 		core.Fail(w, r, docError(err))
 		return
 	}
 	birth, err := time.Parse("2006-01-02", dob)
 	if err != nil {
-		core.Reply(w, 200, map[string]any{"enabled": false, "reason": "date_of_birth_required", "points": []GrowthPoint{}})
+		core.Reply(w, 200, map[string]any{"enabled": false, "reason": "date_of_birth_required", "dob": dob, "dobEstimated": dobEstimated, "points": []GrowthPoint{}})
 		return
 	}
 	packs := map[string]Pack{}
@@ -257,7 +260,7 @@ func (s *Service) growth(w http.ResponseWriter, r *http.Request) {
 		}
 		capabilities[metric] = capability
 	}
-	visits, err := s.e.DB.QueryContext(r.Context(), "SELECT v.id,v.arrived_at,v.observations,v.patient_id,p.dob FROM visits v JOIN patients p ON p.id=v.patient_id WHERE v.patient_id IN (WITH RECURSIVE family(id) AS (SELECT id FROM patients WHERE id=? UNION SELECT p.id FROM patients p JOIN family f ON p.canonical_id=f.id) SELECT id FROM family) AND v.cancelled_at IS NULL ORDER BY v.arrived_at,v.id LIMIT 5001", r.PathValue("id"))
+	visits, err := s.e.DB.QueryContext(r.Context(), "SELECT v.id,v.arrived_at,v.observations,v.patient_id,p.dob,p.dob_estimated,CAST(n.number AS TEXT) FROM visits v JOIN patients p ON p.id=v.patient_id JOIN patient_numbers n ON n.patient_id=v.patient_id WHERE v.patient_id IN (WITH RECURSIVE family(id) AS (SELECT id FROM patients WHERE id=? UNION SELECT p.id FROM patients p JOIN family f ON p.canonical_id=f.id) SELECT id FROM family) AND v.cancelled_at IS NULL ORDER BY v.arrived_at,v.id LIMIT 5001", r.PathValue("id"))
 	if err != nil {
 		core.Fail(w, r, err)
 		return
@@ -271,8 +274,9 @@ func (s *Service) growth(w http.ResponseWriter, r *http.Request) {
 			core.Fail(w, r, core.E("growth_history_too_large", 422))
 			return
 		}
-		var id, at, body, sourcePatient, sourceDOB string
-		if err = visits.Scan(&id, &at, &body, &sourcePatient, &sourceDOB); err != nil {
+		var id, at, body, sourcePatient, sourceDOB, sourceNumber string
+		var sourceDOBEstimated bool
+		if err = visits.Scan(&id, &at, &body, &sourcePatient, &sourceDOB, &sourceDOBEstimated, &sourceNumber); err != nil {
 			core.Fail(w, r, err)
 			return
 		}
@@ -311,6 +315,8 @@ func (s *Service) growth(w http.ResponseWriter, r *http.Request) {
 			age := day.Sub(birth).Hours() / 24
 			point := GrowthPoint{VisitID: id, MeasuredAt: stamp, Metric: metric, Value: o.Value, Unit: o.Unit, AgeDays: age, Axis: "ageDays", Reference: ReferenceFor(birth, day)}
 			point.PointID, point.SourcePatientID, point.SourceDOB = id+":"+metric, sourcePatient, sourceDOB
+			point.SourcePatientNumber = sourceNumber
+			point.SourceDOBEstimated = sourceDOBEstimated
 			if metric == "weightForLength" {
 				point.Axis = "lengthCm"
 			}
@@ -398,5 +404,5 @@ func (s *Service) growth(w http.ResponseWriter, r *http.Request) {
 	}
 	now := s.e.Now().In(zone)
 	currentDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-	core.Reply(w, 200, map[string]any{"enabled": len(packs) > 0, "reason": reason, "dob": dob, "sex": sex, "ageBasis": "chronological", "capabilities": capabilities, "references": references, "bands": bands, "bandsByMetric": bandsByMetric, "bandsRestrictedForCDCBMI": cdcBMICurves, "points": points, "correctionPath": "/api/v1/staff/visits/{id}/observations", "currentReference": ReferenceFor(birth, currentDay), "optionalMetricsSetting": "growth.optionalMetrics", "referencePolicy": strings.Join([]string{"WHO before exact second birthday", "CDC thereafter", "no extrapolation"}, "; ")})
+	core.Reply(w, 200, map[string]any{"enabled": len(packs) > 0, "reason": reason, "dob": dob, "dobEstimated": dobEstimated, "sex": sex, "ageBasis": "chronological", "capabilities": capabilities, "references": references, "bands": bands, "bandsByMetric": bandsByMetric, "bandsRestrictedForCDCBMI": cdcBMICurves, "points": points, "correctionPath": "/api/v1/staff/visits/{id}/observations", "currentReference": ReferenceFor(birth, currentDay), "optionalMetricsSetting": "growth.optionalMetrics", "referencePolicy": strings.Join([]string{"WHO before exact second birthday", "CDC thereafter", "no extrapolation"}, "; ")})
 }

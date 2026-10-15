@@ -4,8 +4,9 @@ import { useApp, useResource, State } from "./ui";
 import { ReceptionAppointmentCancel } from "./reception-appointment-cancel";
 import { ReceptionPagination } from "./reception-pagination";
 import { useReceptionListReorder } from "./reception-list-reorder";
-import { nextReceptionDay } from "./reception-day-clock";
-import Modal from "./modal";
+import { displayLocale } from "./i18n";
+import { UserCheck } from "lucide-react";
+import { PreparationForm } from "./visit-preparation-form";
 import {
   receptionCapabilities,
   receptionLabel,
@@ -40,19 +41,14 @@ export function AppointmentsPanel({
   const c = receptionCapabilities(actor);
   const ar = lang === "ar";
   const [cancelling, setCancelling] = useState<Row | null>(null);
-  const [viewing, setViewing] = useState<Row | null>(null);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
-  const day = selectedDay || nextReceptionDay(today);
-  const historical = day < today;
-  const readOnly = (row: Row) =>
-    historical || !!(row.startAt && requestBookingDay(row.startAt) < today);
+  const day = selectedDay || today;
   const select = (row: Row) => {
     if (r.fetching || r.error || receptionAccessPending) return;
-    if (readOnly(row)) setViewing(row);
-    else onSelect(row);
+    onSelect(row);
   };
   const [localFilters, setLocalFilters] = useState<ReceptionFilters>({
-    status: "all",
+    status: "scheduled",
     priority: "all",
     visitType: "all",
     sort: "slot",
@@ -81,7 +77,7 @@ export function AppointmentsPanel({
     kind: "appointments",
     day,
     scope: `${query.toString()}|page:${r.page}`,
-    enabled: !historical && ["", "slot"].includes(filters.sort || "slot"),
+    enabled: ["", "slot"].includes(filters.sort || "slot"),
     fetching: r.fetching || r.loading || r.loadingMore,
     error: r.error,
     snapshot: r.data,
@@ -93,7 +89,6 @@ export function AppointmentsPanel({
           !row.visitId &&
           !row.arrivedAt &&
           !row.receptionArrivedAt &&
-          !readOnly(row) &&
           !!row.startAt &&
           requestBookingDay(row.startAt) === day,
       )
@@ -110,7 +105,6 @@ export function AppointmentsPanel({
   }, [r.data, r.error, r.hasMore, onCountChange]);
   useEffect(() => {
     setCancelling(null);
-    setViewing(null);
   }, [day]);
   const labels: Record<string, [string, string]> = {
     name: ["الطفل", "Child"],
@@ -126,7 +120,7 @@ export function AppointmentsPanel({
   if (!visible.includes("name")) visible.unshift("name");
   const time = (value: string) =>
     value
-      ? new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", {
+      ? new Intl.DateTimeFormat(displayLocale(lang), {
           hour: "2-digit",
           minute: "2-digit",
           timeZone: "Africa/Cairo",
@@ -143,10 +137,8 @@ export function AppointmentsPanel({
         </div>
         {(row.canonicalPatientId || row.patientId) && (
           <small className="reception-row-identity">
-            <bdi dir="ltr" title={row.canonicalPatientId || row.patientId}>
-              {receptionPatientReference(
-                row.canonicalPatientId || row.patientId,
-              )}
+            <bdi dir="ltr" title={receptionPatientReference(row)}>
+              {receptionPatientReference(row)}
             </bdi>
           </small>
         )}
@@ -178,7 +170,7 @@ export function AppointmentsPanel({
     );
   return (
     <>
-      {!historical && reorder.feedback}
+      {reorder.feedback}
       <div
         className="reception-booking-tools"
         id={filterId}
@@ -188,6 +180,7 @@ export function AppointmentsPanel({
           {ar ? "تاريخ المواعيد" : "Appointment date"}
           <input
             type="date"
+            lang="en"
             value={day}
             onChange={(e) => setSelectedDay(e.target.value || null)}
           />
@@ -242,6 +235,7 @@ export function AppointmentsPanel({
               onChange={(e) => change("status", e.target.value)}
             >
               {[
+                "scheduled",
                 "all",
                 "expected",
                 "waiting",
@@ -313,6 +307,7 @@ export function AppointmentsPanel({
             {ar ? "المواعيد من الوقت" : "Appointments from time"}
             <input
               type="time"
+              lang="en"
               value={filters.fromTime || ""}
               onChange={(e) => change("fromTime", e.target.value)}
             />
@@ -321,19 +316,13 @@ export function AppointmentsPanel({
             {ar ? "المواعيد إلى الوقت" : "Appointments to time"}
             <input
               type="time"
+              lang="en"
               value={filters.toTime || ""}
               onChange={(e) => change("toTime", e.target.value)}
             />
           </label>
         </details>
       </div>
-      {historical && (
-        <p className="reception-history-note" role="status">
-          {ar
-            ? "حجوزات الأيام السابقة للعرض فقط."
-            : "Past bookings are read-only."}
-        </p>
-      )}
       <State
         resource={{
           loading: r.loading,
@@ -371,17 +360,41 @@ export function AppointmentsPanel({
                     colSpan={visible.length}
                   >
                     <div className="reception-row-actions">
-                      <button onClick={() => select(row)}>
-                        {readOnly(row)
-                          ? ar
-                            ? "عرض الحجز"
-                            : "View booking"
-                          : ar
-                            ? "مراجعة / تعديل"
-                            : "Review booking"}
-                      </button>
-                      {!readOnly(row) &&
+                      {c.queueManage &&
                         !row.visitId &&
+                        !row.arrivedAt &&
+                        !row.receptionArrivedAt &&
+                        row.status === "scheduled" && (
+                          <fieldset
+                            className="reception-appointment-attendance"
+                            disabled={
+                              r.fetching || !!r.error || receptionAccessPending
+                            }
+                          >
+                            <PreparationForm
+                              draftKey={`appointment-attendance:${row.id}`}
+                              stage="visit.arrive"
+                              section="arrival"
+                              version={row.version}
+                              path="/staff/visits"
+                              label={<UserCheck size={18} aria-hidden="true" />}
+                              submitLabel={ar ? "الحضور" : "Record attendance"}
+                              submitClassName="reception-icon-action"
+                              body={(v) => ({
+                                patientId: row.patientId,
+                                appointmentId: row.id,
+                                appointmentVersion: v.__version,
+                              })}
+                              onSaved={() => r.reload()}
+                            >
+                              {null}
+                            </PreparationForm>
+                          </fieldset>
+                        )}
+                      <button onClick={() => select(row)}>
+                        {ar ? "مراجعة / تعديل" : "Review booking"}
+                      </button>
+                      {!row.visitId &&
                         !["cancelled", "no_show"].includes(row.status) && (
                           <button
                             className="link-button"
@@ -415,70 +428,15 @@ export function AppointmentsPanel({
           onNext={r.loadMore}
         />
       )}
-      {cancelling &&
-        !readOnly(cancelling) &&
-        c.booking &&
-        !receptionAccessPending && (
-          <ReceptionAppointmentCancel
-            appointment={cancelling}
-            onClose={() => setCancelling(null)}
-            onSaved={() => {
-              setCancelling(null);
-              r.reload();
-            }}
-          />
-        )}
-      {viewing && c.booking && !receptionAccessPending && (
-        <Modal
-          id="reception-booking-history-dialog"
-          title={ar ? "تفاصيل الحجز" : "Booking details"}
-          subtitle={
-            ar
-              ? "حجوزات الأيام السابقة للعرض فقط."
-              : "Past bookings are read-only."
-          }
-          closeLabel={t("close")}
-          onClose={() => setViewing(null)}
-        >
-          <h3>{viewing.patientName || t("patient")}</h3>
-          <small className="reception-row-identity">
-            <bdi
-              dir="ltr"
-              title={viewing.canonicalPatientId || viewing.patientId}
-            >
-              {receptionPatientReference(
-                viewing.canonicalPatientId || viewing.patientId || "",
-              )}
-            </bdi>
-          </small>
-          <dl className="reception-booking-history-details">
-            <div>
-              <dt>{ar ? "التاريخ" : "Date"}</dt>
-              <dd>
-                <bdi dir="ltr">{requestBookingDay(viewing.startAt)}</bdi>
-              </dd>
-            </div>
-            {[
-              "slot",
-              "status",
-              "arrival",
-              "visitType",
-              "priority",
-              "source",
-            ].map((column) => (
-              <div key={column}>
-                <dt>{labels[column][ar ? 0 : 1]}</dt>
-                <dd>{value(viewing, column)}</dd>
-              </div>
-            ))}
-            {viewing.notes && (
-              <div>
-                <dt>{ar ? "ملاحظات" : "Notes"}</dt>
-                <dd>{viewing.notes}</dd>
-              </div>
-            )}
-          </dl>
-        </Modal>
+      {cancelling && c.booking && !receptionAccessPending && (
+        <ReceptionAppointmentCancel
+          appointment={cancelling}
+          onClose={() => setCancelling(null)}
+          onSaved={() => {
+            setCancelling(null);
+            r.reload();
+          }}
+        />
       )}
     </>
   );

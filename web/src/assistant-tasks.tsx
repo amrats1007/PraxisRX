@@ -9,6 +9,7 @@ import { PatientIdentity } from "./patient-search";
 import {
   receptionCapabilities,
   receptionLabel,
+  receptionPatientReference,
   type AssistantTask,
 } from "./reception-model";
 import "./reception-apps.css";
@@ -215,7 +216,7 @@ export function AssistantTasks({ clinic }: { clinic: Row }) {
               }
             >
               <strong className="reception-task-patient">
-                {task.patientName || task.patientId}
+                {task.patientName || receptionPatientReference(task)}
               </strong>
               <p className="reception-task-instructions">{body.instructions}</p>
               <div className="reception-app-status">

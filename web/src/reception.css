@@ -792,6 +792,23 @@
 .reception-counts b {
   font-size: 13px;
 }
+.reception-queue-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  min-width: 0;
+}
+.reception-queue-heading .reception-queue-counts {
+  padding: 0;
+  margin: 0;
+  gap: 5px;
+}
+.reception-queue-heading .reception-queue-counts > span {
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  white-space: nowrap;
+}
 .reception-room {
   margin: 10px 14px;
   border-inline-start: 0;
@@ -999,6 +1016,42 @@
   padding: 5px 9px;
   border-radius: 8px;
   font-size: 12px;
+}
+.reception-visit-icon-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.reception-row-actions .reception-icon-action {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 36px;
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  color: var(--teal);
+}
+.reception-row-actions .reception-icon-action-danger {
+  color: var(--danger);
+}
+.reception-appointment-attendance,
+.reception-appointment-attendance .form-grid,
+.reception-appointment-attendance .form-grid > fieldset {
+  display: block;
+  min-inline-size: 0;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: 0;
+}
+@media (pointer: coarse) {
+  .reception-row-actions .reception-icon-action {
+    flex-basis: 44px;
+    width: 44px;
+    min-height: 44px;
+  }
 }
 .reception-queue-table.compact tbody tr {
   padding: 9px 12px;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, type Row } from "./api";
-import { date, money, useApp, useResource } from "./ui";
+import { date, money, timestamp, useApp, useResource } from "./ui";
 import Modal from "./modal";
 import {
   commandAttempt,
@@ -11,7 +11,12 @@ import {
   runReceptionAttempt,
   isReceptionAttemptRunning,
 } from "./reception-command";
-import { receptionCapabilities, receptionLabel } from "./reception-model";
+import {
+  receptionCapabilities,
+  receptionLabel,
+  receptionPatientReference,
+  requestBookingDay,
+} from "./reception-model";
 import { PatientIdentity } from "./patient-search";
 import { VisitPayments } from "./visit-payments";
 export function FollowupBookingDialog({
@@ -80,8 +85,20 @@ export function FollowupBookingDialog({
       "",
     selectedDate =
       fields.date ??
-      (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(source.targetDate || "")
-        ? source.targetDate
+      (fields.startAt
+        ? requestBookingDay(fields.startAt)
+        : /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(source.targetDate || "")
+          ? source.targetDate
+          : ""),
+    selectedTime =
+      fields.time ??
+      (fields.startAt
+        ? new Intl.DateTimeFormat("en-GB", {
+            timeZone: "Africa/Cairo",
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23",
+          }).format(new Date(fields.startAt))
         : "");
   const owns = () =>
     mounted.current &&
@@ -99,13 +116,7 @@ export function FollowupBookingDialog({
       ? "/staff/patients/" + encodeURIComponent(task.patientId)
       : null,
   );
-  const slotsPath = `/staff/appointments/slots?day=${encodeURIComponent(selectedDate)}&visitType=${encodeURIComponent(visitType)}`;
-  const slots = useResource<Row[]>(
-    c.tasks && c.booking && !receptionAccessPending && selectedDate && visitType
-      ? slotsPath
-      : null,
-  );
-  const selectedStart = fields.startAt || (slots.data || [])[0]?.startAt || "",
+  const selectedStart = fields.startAt || "",
     attempt = draft.attempts["task.book"],
     unresolved =
       !!attempt &&
@@ -169,6 +180,17 @@ export function FollowupBookingDialog({
       (!exact && (unresolved || review || active))
     )
       return;
+    if (
+      !exact &&
+      (!selectedStart ||
+        !Number.isFinite(Date.parse(selectedStart)) ||
+        !visitType)
+    ) {
+      setError(
+        ar ? "أدخل تاريخ ووقت الموعد" : "Enter the appointment date and time",
+      );
+      return;
+    }
     const body: Row = {
       version: draft.versions.task,
       startAt: selectedStart,
@@ -176,7 +198,6 @@ export function FollowupBookingDialog({
       priority: fields.priority || "normal",
       source: fields.source || "doctor-followup",
       notes: fields.notes || "",
-      ...(fields.capacityOverride ? { capacityOverride: true } : {}),
     };
     const action = exact
       ? draft.attempts["task.book"]
@@ -193,18 +214,6 @@ export function FollowupBookingDialog({
     setNotice("");
     const allowed = () => owns() && draft.attempts["task.book"] === action;
     try {
-      if (!exact) {
-        const available = await api<Row[]>(slotsPath);
-        if (!allowed()) return;
-        if (!available.some((r) => r.startAt === selectedStart)) {
-          slots.reload();
-          throw new Error(
-            ar
-              ? "الوقت لم يعد متاحًا؛ اختر موعدًا آخر"
-              : "The time is no longer available; choose another appointment",
-          );
-        }
-      }
       const result = await runReceptionAttempt<Row>(action);
       if (!allowed()) return;
       const fresh = await api<Row>(`/staff/tasks/${task.id}`);
@@ -282,7 +291,9 @@ export function FollowupBookingDialog({
     >
       <div className="task-source">
         {patient.data && <PatientIdentity patient={patient.data} />}
-        <strong>{snapshot.patientName || snapshot.patientId}</strong>
+        <strong>
+          {snapshot.patientName || receptionPatientReference(snapshot)}
+        </strong>
         <span>
           {ar ? "الطبيب: " : "Doctor: "}
           {source.doctorName || "—"}
@@ -346,8 +357,17 @@ export function FollowupBookingDialog({
             <input
               aria-label={ar ? "تاريخ الموعد" : "Appointment date"}
               type="date"
+              lang="en"
               value={selectedDate}
-              onChange={(e) => patch({ date: e.target.value, startAt: "" })}
+              onChange={(e) =>
+                patch({
+                  date: e.target.value,
+                  startAt:
+                    e.target.value && selectedTime
+                      ? timestamp(`${e.target.value}T${selectedTime}`)
+                      : "",
+                })
+              }
             />
           </label>
           <label className="field">
@@ -355,9 +375,7 @@ export function FollowupBookingDialog({
             <select
               aria-label={ar ? "نوع الزيارة" : "Visit type"}
               value={visitType}
-              onChange={(e) =>
-                patch({ visitType: e.target.value, startAt: "" })
-              }
+              onChange={(e) => patch({ visitType: e.target.value })}
             >
               {types.map((r: Row) => (
                 <option key={r.id} value={r.id}>
@@ -367,25 +385,22 @@ export function FollowupBookingDialog({
             </select>
           </label>
           <label className="field">
-            <span>{ar ? "الوقت المتاح" : "Available time"}</span>
-            <select
-              aria-label={ar ? "الوقت المتاح" : "Available time"}
-              value={selectedStart}
-              onChange={(e) => patch({ startAt: e.target.value })}
-            >
-              {!slots.data?.length && (
-                <option value="">
-                  {ar
-                    ? "اختر تاريخًا ووقتًا متاحًا"
-                    : "Choose a date and available time"}
-                </option>
-              )}
-              {(slots.data || []).map((r) => (
-                <option key={r.startAt} value={r.startAt}>
-                  {date(r.startAt, lang)}
-                </option>
-              ))}
-            </select>
+            <span>{ar ? "وقت الموعد" : "Appointment time"}</span>
+            <input
+              type="time"
+              lang="en"
+              aria-label={ar ? "وقت الموعد" : "Appointment time"}
+              value={selectedTime}
+              onChange={(e) =>
+                patch({
+                  time: e.target.value,
+                  startAt:
+                    selectedDate && e.target.value
+                      ? timestamp(`${selectedDate}T${e.target.value}`)
+                      : "",
+                })
+              }
+            />
           </label>
           <label className="field">
             <span>{ar ? "الأولوية" : "Priority"}</span>
@@ -425,16 +440,16 @@ export function FollowupBookingDialog({
           </label>
         </div>
       </fieldset>
-      {slots.error && <p role="alert">{slots.error}</p>}
       <div className="registration-price">
         <div>
           <small>{ar ? "رسوم الكشف" : "Visit fee"}</small>
           <strong>
             {money(
-              (slots.data || []).find((r) => r.startAt === selectedStart)
-                ?.priceMinor ??
-                types.find((r: Row) => r.id === visitType)?.priceMinor ??
-                0,
+              (fields.priority === "urgent"
+                ? (types.find((r: Row) => r.id === visitType)
+                    ?.urgentPriceMinor ??
+                  types.find((r: Row) => r.id === visitType)?.priceMinor)
+                : types.find((r: Row) => r.id === visitType)?.priceMinor) ?? 0,
               lang,
             )}
           </strong>
@@ -495,7 +510,7 @@ export function FollowupBookingDialog({
               review ||
               !!active ||
               !selectedStart ||
-              slots.fetching ||
+              !visitType ||
               current.fetching
             }
             onClick={() => execute()}

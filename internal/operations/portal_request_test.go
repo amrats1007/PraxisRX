@@ -4,7 +4,33 @@ import (
 	"encoding/json"
 	"github.com/misktech/praxisrx/internal/core"
 	"testing"
+	"time"
 )
+
+// Calendar quotas constrain guardian self-service availability, while an
+// authorized staff approval can select any valid timestamp independently.
+func expectGuardianSlotsForBooking(t *testing.T, h *harness, body string, want int) {
+	t.Helper()
+	var input appointmentInput
+	if err := json.Unmarshal([]byte(body), &input); err != nil {
+		t.Fatal(err)
+	}
+	start, err := timeValue(input.StartAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loc, err := time.LoadLocation("Africa/Cairo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, out := h.call("guardian", "GET", "appointments/slots?day="+start.In(loc).Format("2006-01-02")+"&visitType="+input.VisitType+"&priority="+input.Priority, "", "")
+	if code != 200 {
+		t.Fatalf("guardian availability: %d %v", code, out)
+	}
+	if available := len(out["data"].([]any)) > 0; available != (want == 200) {
+		t.Fatalf("guardian availability=%v, expected status %d: %v", available, want, out)
+	}
+}
 
 // Quota/anchor regressions now use the actual two-stage public workflow. This
 // helper does not intercept harness.call or permit the disabled legacy route.

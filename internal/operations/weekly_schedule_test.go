@@ -49,7 +49,7 @@ func TestPersistedWeeklyScheduleOffersSlotsForRequestedWeekday(t *testing.T) {
 	}
 }
 
-func TestPersistedWeeklyScheduleEnforcesBookingBoundaries(t *testing.T) {
+func TestPersistedWeeklyScheduleEnforcesGuardianRequestBoundaries(t *testing.T) {
 	for _, tc := range []struct {
 		name, start, priority string
 		status                int
@@ -69,16 +69,16 @@ func TestPersistedWeeklyScheduleEnforcesBookingBoundaries(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h := setup(t)
 			persistWeeklySchedule(t, h)
-			input, err := json.Marshal(map[string]string{"patientId": "p", "startAt": tc.start, "visitType": "consult", "priority": tc.priority, "source": "phone"})
+			input, err := json.Marshal(map[string]string{"patientId": "p", "startAt": tc.start, "visitType": "consult", "priority": tc.priority})
 			if err != nil {
 				t.Fatal(err)
 			}
-			code, out := h.call("staff", "POST", "appointments", string(input), "book")
+			code, out := h.call("guardian", "POST", "booking-requests", string(input), "book")
 			if code != tc.status {
 				t.Fatalf("status=%d, want %d: %v", code, tc.status, out)
 			}
 			var count int
-			if err := h.db.QueryRow("SELECT COUNT(*) FROM appointments").Scan(&count); err != nil {
+			if err := h.db.QueryRow("SELECT COUNT(*) FROM booking_requests").Scan(&count); err != nil {
 				t.Fatal(err)
 			}
 			if (count == 1) != (tc.status == 200) {
@@ -91,7 +91,7 @@ func TestPersistedWeeklyScheduleEnforcesBookingBoundaries(t *testing.T) {
 	}
 }
 
-func TestWeeklyScheduleReservationReleasesAtScheduledEnd(t *testing.T) {
+func TestStaffWeeklyScheduleAllowsOverlappingReservations(t *testing.T) {
 	h := setup(t)
 	persistWeeklySchedule(t, h)
 	h.e.Now = func() time.Time { return time.Date(2026, 10, 12, 11, 0, 0, 0, time.UTC) }
@@ -102,6 +102,6 @@ func TestWeeklyScheduleReservationReleasesAtScheduledEnd(t *testing.T) {
 	book("2026-10-12T14:20:00+03:00", "nonoverlapping", 200)
 	h.e.Now = func() time.Time { return time.Date(2026, 10, 12, 11, 20, 0, 0, time.UTC) }
 	// The adjacent interval stays reserved; another slot begins at its end.
-	book("2026-10-12T14:20:00+03:00", "overlap", 409)
+	book("2026-10-12T14:20:00+03:00", "overlap", 200)
 	book("2026-10-12T14:40:00+03:00", "scheduled-end", 200)
 }

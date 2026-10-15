@@ -160,6 +160,8 @@ func TestReceptionEventScopesFollowPanelPermissions(t *testing.T) {
 		{"visits.intake", "visit.cancel", "cancelled", "reception.queue.changed", "queue", true},
 		{"visits.intake", "appointment.cancel", "private-appointment", "", "", false},
 		{"visits.intake", "payment.cash", "event-child", "reception.queue.changed", "queue", true},
+		{"visits.intake", "refund.visit.request", "present", "reception.queue.changed", "queue", true},
+		{"visits.intake", "refund.visit.request", "unrelated", "", "", false},
 		{"visits.intake", "record.create", "event-child", "reception.queue.changed", "queue", true},
 		{"visits.intake", "payment.cash", "unrelated", "", "", false},
 		{"visits.intake", "appointment.book", "private-appointment", "", "", false},

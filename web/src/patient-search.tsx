@@ -1,7 +1,12 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { westernDigits } from "./i18n";
 import { api, type Row } from "./api";
-import { useApp } from "./ui";
-import { receptionAge, receptionCapabilities } from "./reception-model";
+import { day, useApp } from "./ui";
+import {
+  receptionAge,
+  receptionCapabilities,
+  receptionPatientReference,
+} from "./reception-model";
 export function usePatientMatches(query: string) {
   const { actor, receptionAccessPending } = useApp();
   const c = receptionCapabilities(actor);
@@ -41,18 +46,19 @@ export function usePatientMatches(query: string) {
 }
 export function PatientIdentity({ patient }: { patient: Row }) {
   const { lang } = useApp();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = day();
   return (
     <span
       className="patient-match-identity"
       style={{ display: "flex", flexWrap: "wrap", gap: ".5rem" }}
     >
       <strong>{patient.name || patient.patientName}</strong>
-      <bdi dir="ltr">
-        {patient.canonicalId || patient.canonical_id || patient.id}
-      </bdi>
-      <span>{receptionAge(patient.dob, today, lang)}</span>
-      <bdi dir="ltr">{patient.phone}</bdi>
+      <bdi dir="ltr">{receptionPatientReference(patient)}</bdi>
+      <span>
+        {patient.dobEstimated ? "≈ " : ""}
+        {receptionAge(patient.dob, today, lang)}
+      </span>
+      <bdi dir="ltr">{westernDigits(patient.phone)}</bdi>
       <span>{patient.address}</span>
     </span>
   );

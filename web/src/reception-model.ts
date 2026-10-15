@@ -48,6 +48,22 @@ export function receptionFinanceAccess(actor: Actor | null) {
     )
   );
 }
+export type ReceptionVisitAction =
+  "measurements" | "results" | "refund" | "cancel" | "edit";
+
+export function receptionVisitActionPermissions(actor: Actor | null) {
+  const c = receptionCapabilities(actor);
+  const can = (permission: string) =>
+    actor?.portal === "staff" &&
+    actor.permissions.some((value) => value === "*" || value === permission);
+  return {
+    measurements: c.intake || c.clinicalRead,
+    results: c.captureResults || c.clinicalRead || can("clinical.sign"),
+    refund: !!can("refunds.request"),
+    cancel: c.queueManage,
+    edit: c.queueManage || c.registryWrite,
+  };
+}
 export function receptionPreferencesAccess(actor: Actor | null) {
   const c = receptionCapabilities(actor);
   return (
@@ -94,9 +110,12 @@ export type ReceptionRow = {
   id: string;
   kind: "expected" | "visit";
   patientId: string;
+  patientNumber?: string;
   canonicalPatientId: string;
+  canonicalPatientNumber?: string;
   patientName: string;
   dob: string;
+  dobEstimated?: boolean;
   appointmentId?: string;
   visitId?: string;
   version: number;
@@ -274,7 +293,9 @@ export type AssistantTask = Row & {
 
 export type PatientFileContext = {
   patientId: string;
+  patientNumber?: string;
   canonicalPatientId: string;
+  canonicalPatientNumber?: string;
   visitId?: string;
 };
 
@@ -298,10 +319,9 @@ export function patientFileAccess(actor: Actor | null) {
   );
 }
 
-export function receptionPatientReference(id: string) {
-  return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)
-    ? id.slice(-8).toUpperCase()
-    : id;
+export function receptionPatientReference(patient: Row | null | undefined) {
+  const number = patient?.patientNumber ?? patient?.patient_number;
+  return typeof number === "string" && /^[0-9]+$/.test(number) ? number : "—";
 }
 
 export function receptionAge(

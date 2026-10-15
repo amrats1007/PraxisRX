@@ -1,0 +1,35 @@
+.patient-birth-fields {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.patient-birth-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+}
+.patient-birth-choice label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+.patient-birth-fields .patient-birth-choice input[type="radio"] {
+  width: 16px;
+  min-height: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--teal);
+}
+.patient-age-values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.patient-birth-fields small {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+}

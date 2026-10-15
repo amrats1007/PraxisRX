@@ -222,13 +222,15 @@ async function fixture(
     },
   };
 }
-async function open(page: Page) {
+async function open(page: Page, enterTime = true) {
   await page
     .getByRole("button", { name: "Book follow-up", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toBeVisible();
+  if (enterTime)
+    await page.getByLabel("Appointment time", { exact: true }).fill("11:00");
 }
-test("followup opens child and target in booking dialog without completing it", async ({
+test("followup preserves the doctor's target and books any manual date and time without availability", async ({
   page,
 }) => {
   const f = await fixture(page);
@@ -242,6 +244,11 @@ test("followup opens child and target in booking dialog without completing it", 
   await expect(
     page.getByRole("dialog").getByText("Dr test", { exact: false }),
   ).toBeVisible();
+  const appointmentDate = page.getByLabel("Appointment date", { exact: true });
+  await expect(appointmentDate).not.toHaveAttribute("min");
+  await expect(appointmentDate).not.toHaveAttribute("max");
+  await appointmentDate.fill("2040-02-02");
+  await page.getByLabel("Appointment time", { exact: true }).fill("03:17");
   expect(f.posts).toHaveLength(0);
   await page
     .getByRole("button", { name: "Confirm follow-up booking", exact: true })
@@ -249,9 +256,16 @@ test("followup opens child and target in booking dialog without completing it", 
   await expect.poll(() => f.posts.length).toBe(1);
   expect(f.posts[0]).toMatchObject({
     path: "/staff/tasks/followup/book",
-    body: { version: 1, visitType: "review", startAt: "2030-01-15T09:00:00Z" },
+    body: {
+      version: 1,
+      visitType: "review",
+      startAt: "2040-02-02T01:17:00.000Z",
+    },
   });
   expect(f.posts[0].body.patientId).toBeUndefined();
+  expect(
+    f.reads.filter((path) => path.includes("/appointments/slots")),
+  ).toEqual([]);
   await expect(
     page.getByText("Follow-up booking confirmed", { exact: true }),
   ).toBeVisible();
@@ -382,7 +396,7 @@ test("cancelled linked appointment permits explicit current-task review before a
   await page
     .getByRole("button", { name: "Refresh tasks", exact: true })
     .click();
-  await open(page);
+  await open(page, false);
   await expect(
     page.getByRole("button", {
       name: "Confirm follow-up booking",

@@ -18,7 +18,7 @@ import { useApp, useResource, State } from "./ui";
 import { Finance } from "./finance";
 import { Results } from "./clinical";
 import { AppointmentsPanel } from "./reception-appointments";
-import { QueuePanel } from "./reception-queue";
+import { QueueCounts, QueuePanel } from "./reception-queue";
 import { ReceptionPagination } from "./reception-pagination";
 import { useReceptionToday } from "./reception-day-clock";
 import {
@@ -34,6 +34,7 @@ import {
   type ReceptionFilters,
   type ReceptionPreferences,
   type ReceptionRow,
+  type ReceptionVisitAction,
 } from "./reception-model";
 export function ReceptionDesk({
   clinic,
@@ -81,6 +82,11 @@ export function ReceptionDesk({
       readinessRights.current.payment,
       readinessRights.current.preparation,
     );
+  const safeQueueFilters = (value: ReceptionFilters) =>
+    safeFilters({
+      ...value,
+      status: value.status === "expected" ? "all" : value.status || "all",
+    });
   const safePreferences = (value: ReceptionPreferences) =>
     projectReceptionPreferences(
       value,
@@ -99,7 +105,7 @@ export function ReceptionDesk({
   });
   const [appointmentFilters, setAppointmentFilters] =
     useState<ReceptionFilters>({
-      status: "all",
+      status: "scheduled",
       priority: "all",
       visitType: "all",
       sort: "slot",
@@ -126,12 +132,13 @@ export function ReceptionDesk({
   }, [preferences.data]);
   useEffect(() => {
     setPrefs((current) => safePreferences(current));
-    setFilters((current) => safeFilters(current));
+    setFilters((current) => safeQueueFilters(current));
     setAppointmentFilters((current) => safeFilters(current));
   }, [canFilterPayment, canFilterPreparation]);
-  const authorizedFilters = safeFilters(filters);
+  const authorizedFilters = safeQueueFilters(filters);
   const query = new URLSearchParams({
     ...authorizedFilters,
+    attendedOnly: "true",
     ...(filters.source ? { source: filters.source.trim() } : {}),
   }); // Financial/preparation keys are never defaults or speculative reads.
   const day = useResource<ReceptionDay>(
@@ -195,33 +202,9 @@ export function ReceptionDesk({
     patientOnly?: boolean;
   } | null>(null);
   const [preparation, setPreparation] = useState<ReceptionRow | null>(null);
+  const [preparationFocus, setPreparationFocus] =
+    useState<ReceptionVisitAction>();
   const [advance, setAdvance] = useState<Row | null>(null);
-  const historicalContext = !!(
-    workflowContext?.appointmentId &&
-    workflowContext.appointmentDay &&
-    workflowContext.appointmentDay < today
-  );
-  useEffect(() => {
-    const appointment = registration?.appointment;
-    const historicalEditor = !!(
-      appointment?.startAt && requestBookingDay(appointment.startAt) < today
-    );
-    if (!historicalEditor && !historicalContext) return;
-    if (historicalEditor) setRegistration(null);
-    if (historicalContext || advance?.appointmentId === appointment?.id)
-      setAdvance(null);
-    if (historicalContext || workflowContext?.appointmentId === appointment?.id)
-      updateWorkflowContext?.({
-        ...workflowContext,
-        appointmentId: "",
-        appointmentDay: "",
-      });
-    notify(
-      ar
-        ? "أصبح الحجز من الأيام السابقة، وهو متاح للعرض فقط."
-        : "This booking is now historical and can only be viewed.",
-    );
-  }, [today, registration?.appointment, historicalContext]);
   const [bookingCount, setBookingCount] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState({
     queue: false,
@@ -241,11 +224,16 @@ export function ReceptionDesk({
   };
   const setFilter = (key: string, value: string) =>
     setFilters((current) => ({ ...current, [key]: value }));
-  const select = (row: Row) => {
-    if (row.visitId && ["waiting", "in_room"].includes(row.status))
+  const select = (row: Row, focus?: ReceptionVisitAction) => {
+    if (row.visitId && ["waiting", "in_room"].includes(row.status)) {
+      setPreparationFocus(focus);
       setPreparation(row as ReceptionRow);
+    }
     updateWorkflowContext?.({
       patientId: row.patientId,
+      patientNumber: row.patientNumber,
+      canonicalPatientId: row.canonicalPatientId,
+      canonicalPatientNumber: row.canonicalPatientNumber,
       patientName: row.patientName,
       visitId: row.visitId || "",
       appointmentId: row.appointmentId || (row.startAt ? row.id : ""),
@@ -358,34 +346,6 @@ export function ReceptionDesk({
         </section>
       )}
       <div className="reception-layout-tools">
-        {(c.intake || receptionFinanceAccess(actor) || c.captureResults) && (
-          <div className="reception-work-sections">
-            {c.intake && (
-              <button
-                aria-pressed={section === "intake"}
-                onClick={() => navigate?.("reception?section=intake")}
-              >
-                {ar ? "التجهيز" : "Preparation"}
-              </button>
-            )}
-            {receptionFinanceAccess(actor) && (
-              <button
-                aria-pressed={section === "payments"}
-                onClick={() => navigate?.("reception?section=payments")}
-              >
-                {ar ? "التحصيل" : "Payments"}
-              </button>
-            )}
-            {c.captureResults && (
-              <button
-                aria-pressed={section === "results"}
-                onClick={() => navigate?.("reception?section=results")}
-              >
-                {ar ? "النتائج" : "Results"}
-              </button>
-            )}
-          </div>
-        )}
         {canDay && c.booking && (
           <div
             className="reception-view-buttons"
@@ -414,7 +374,10 @@ export function ReceptionDesk({
               onClick={() => {
                 setMobileTab(view.panel);
                 {
-                  const safe = safeFilters(view.filters);
+                  const safe =
+                    view.panel === "queue"
+                      ? safeQueueFilters(view.filters)
+                      : safeFilters(view.filters);
                   (view.panel === "queue" ? setFilters : setAppointmentFilters)(
                     { ...safe, search: "", sort: view.sort },
                   );
@@ -501,16 +464,19 @@ export function ReceptionDesk({
             aria-label={ar ? "قائمة الإنتظار" : "Waiting list"}
           >
             <header>
-              <h2>
-                <ClipboardList size={20} aria-hidden="true" />
-                {ar ? "قائمة الإنتظار" : "Waiting list"}
-                {day.data && (
-                  <span className="reception-panel-count" aria-hidden="true">
-                    {day.data.rows.length}
-                    {day.data.hasMore || day.hasMore ? "+" : ""}
-                  </span>
-                )}
-              </h2>
+              <div className="reception-queue-heading">
+                <h2>
+                  <ClipboardList size={20} aria-hidden="true" />
+                  {ar ? "قائمة الإنتظار" : "Waiting list"}
+                  {day.data && (
+                    <span className="reception-panel-count" aria-hidden="true">
+                      {day.data.rows.length}
+                      {day.data.hasMore || day.hasMore ? "+" : ""}
+                    </span>
+                  )}
+                </h2>
+                {day.data && <QueueCounts day={day.data} />}
+              </div>
               <button
                 className="reception-panel-filters-toggle"
                 aria-expanded={filtersOpen.queue}
@@ -547,23 +513,16 @@ export function ReceptionDesk({
                       ? "incomplete"
                       : filters.status === "arrived"
                         ? "arrived"
-                        : filters.status === "expected"
-                          ? "expected"
-                          : !filters.status || filters.status === "all"
-                            ? "all"
-                            : "custom"
+                        : !filters.status || filters.status === "all"
+                          ? "all"
+                          : "custom"
                   }
                   onChange={(event) => {
                     const value = event.target.value;
                     setFilters((current) => {
                       const next: ReceptionFilters = {
                         ...current,
-                        status:
-                          value === "arrived"
-                            ? "arrived"
-                            : value === "expected"
-                              ? "expected"
-                              : "all",
+                        status: value === "arrived" ? "arrived" : "all",
                       };
                       if (canFilterPreparation)
                         next.preparation =
@@ -576,11 +535,6 @@ export function ReceptionDesk({
                     {ar ? "كل المرضى" : "All patients"}
                   </option>
                   <option value="arrived">{ar ? "حضروا" : "Arrived"}</option>
-                  {c.queueRead && (
-                    <option value="expected">
-                      {ar ? "لم يحضروا بعد" : "Not yet arrived"}
-                    </option>
-                  )}
                   {canFilterPreparation && (
                     <option value="incomplete">
                       {ar ? "ينقصهم تجهيز" : "Incomplete preparation"}
@@ -615,7 +569,6 @@ export function ReceptionDesk({
                     {(c.queueRead
                       ? [
                           "all",
-                          "expected",
                           "arrived",
                           "waiting",
                           "in_room",
@@ -749,6 +702,7 @@ export function ReceptionDesk({
                   {ar ? "من الوقت" : "From time"}
                   <input
                     type="time"
+                    lang="en"
                     value={filters.fromTime || ""}
                     onChange={(e) => setFilter("fromTime", e.target.value)}
                   />
@@ -757,6 +711,7 @@ export function ReceptionDesk({
                   {ar ? "إلى الوقت" : "To time"}
                   <input
                     type="time"
+                    lang="en"
                     value={filters.toTime || ""}
                     onChange={(e) => setFilter("toTime", e.target.value)}
                   />
@@ -784,11 +739,15 @@ export function ReceptionDesk({
                   onReordered={day.reload}
                   reorderError={day.error}
                   onSelect={(row: ReceptionRow) => select(row)}
+                  onAction={(row, action) => select(row, action)}
                   onOpenFile={
                     c.registryRead
                       ? (row) =>
                           navigate?.("patient-file", {
                             patientId: row.patientId,
+                            patientNumber: row.patientNumber,
+                            canonicalPatientId: row.canonicalPatientId,
+                            canonicalPatientNumber: row.canonicalPatientNumber,
                             patientName: row.patientName,
                           })
                       : undefined
@@ -913,6 +872,9 @@ export function ReceptionDesk({
               onSelect={(appointment) => {
                 updateWorkflowContext?.({
                   patientId: appointment.patientId,
+                  patientNumber: appointment.patientNumber,
+                  canonicalPatientId: appointment.canonicalPatientId,
+                  canonicalPatientNumber: appointment.canonicalPatientNumber,
                   patientName: appointment.patientName,
                   appointmentId: appointment.id,
                   appointmentDay: requestBookingDay(appointment.startAt),
@@ -931,8 +893,8 @@ export function ReceptionDesk({
       <p className="reception-desk-footer">
         <CircleCheck size={16} aria-hidden="true" />
         {ar
-          ? "الحجوزات تظهر في يومها تلقائيًا · الدور يبدأ بعد إثبات الحضور"
-          : "Bookings appear automatically on their day · Queue order starts after arrival is confirmed"}
+          ? "الحجوزات تظهر في قائمتها · يبدأ الدور بعد الضغط على أيقونة الحضور"
+          : "Bookings stay in their list · Queue order starts after the attendance icon is pressed"}
       </p>
       {workflowContext?.patientId && (
         <div className="reception-selection">
@@ -952,8 +914,10 @@ export function ReceptionDesk({
                   (day.data?.room?.visitId === workflowContext.visitId
                     ? day.data?.room
                     : undefined);
-                if (row) setPreparation(row);
-                else
+                if (row) {
+                  setPreparationFocus(undefined);
+                  setPreparation(row);
+                } else
                   notify(
                     ar
                       ? "اختر الزيارة من قائمة الحاضرين الحالية"
@@ -980,13 +944,15 @@ export function ReceptionDesk({
         <VisitPreparation
           clinic={clinic}
           visit={preparation}
+          focus={preparationFocus}
           onClose={() => {
             setPreparation(null);
+            setPreparationFocus(undefined);
             day.reload();
           }}
         />
       )}
-      {advance && !historicalContext && (
+      {advance && (
         <Modal
           title={ar ? "مقدم الموعد" : "Booking advance"}
           closeLabel={t("close")}
@@ -1001,7 +967,6 @@ export function ReceptionDesk({
         </Modal>
       )}
       {workflowContext?.appointmentId &&
-        !historicalContext &&
         !workflowContext.visitId &&
         receptionFinanceAccess(actor) && (
           <button onClick={() => setAdvance(workflowContext)}>

@@ -29,12 +29,16 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	q := r.URL.Query()
-	f := receptionFilters{q.Get("status"), q.Get("visitType"), q.Get("priority"), q.Get("source"), q.Get("search"), q.Get("fromTime"), q.Get("toTime"), q.Get("payment"), q.Get("preparation"), q.Get("sort")}
+	f := receptionFilters{Status: q.Get("status"), VisitType: q.Get("visitType"), Priority: q.Get("priority"), Source: q.Get("source"), Search: q.Get("search"), FromTime: q.Get("fromTime"), ToTime: q.Get("toTime"), Payment: q.Get("payment"), Preparation: q.Get("preparation"), Sort: q.Get("sort")}
 	if q.Has("payment") && !receptionFinancialRead(a) || q.Has("preparation") && !receptionPreparationRead(a) {
 		core.Fail(w, r, core.E("forbidden", 403))
 		return
 	}
-	if err := s.validateReceptionFilters(r.Context(), a, f); err != nil {
+	validation := f
+	if validation.Status == "scheduled" {
+		validation.Status = "all"
+	}
+	if err := s.validateReceptionFilters(r.Context(), a, validation); err != nil {
 		core.Fail(w, r, err)
 		return
 	}
@@ -86,6 +90,8 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 	switch f.Status {
+	case "scheduled":
+		where += " AND a.status='scheduled' AND v.id IS NULL"
 	case "expected":
 		where += " AND a.status<>'cancelled' AND v.id IS NULL"
 	case "arrived":
@@ -116,7 +122,10 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 	// stable appointment ID. No read order issues a queue mutation.
 	ordering := map[string]string{"": "CASE WHEN julianday(a.start_at) IS NULL THEN 1 ELSE 0 END,julianday(a.start_at),a.id", "slot": "CASE WHEN julianday(a.start_at) IS NULL THEN 1 ELSE 0 END,julianday(a.start_at),a.id", "name": "p.name COLLATE NOCASE,a.id", "queue": "CASE WHEN v.queue_order IS NULL THEN 1 ELSE 0 END,v.queue_order,CASE WHEN julianday(a.start_at) IS NULL THEN 1 ELSE 0 END,julianday(a.start_at),a.id", "arrival": "CASE WHEN julianday(COALESCE(v.arrived_at,a.arrived_at)) IS NULL THEN 1 ELSE 0 END,julianday(COALESCE(v.arrived_at,a.arrived_at)),CASE WHEN julianday(a.start_at) IS NULL THEN 1 ELSE 0 END,julianday(a.start_at),a.id"}[f.Sort]
 	const familyProjection = `WITH RECURSIVE family(root_id,id) AS (SELECT id,id FROM patients WHERE canonical_id IS NULL UNION SELECT f.root_id,p.id FROM patients p JOIN family f ON p.canonical_id=f.id)`
-	const detailsProjection = `SELECT a.*,p.name AS patient_name,p.dob,f.root_id AS canonical_patient_id,v.id AS visit_id,v.queue_order,COALESCE(v.arrived_at,a.arrived_at) AS reception_arrived_at,
+	const detailsProjection = `SELECT a.*,p.name AS patient_name,p.dob,p.dob_estimated,f.root_id AS canonical_patient_id,
+ CAST((SELECT number FROM patient_numbers WHERE patient_id=p.id) AS TEXT) AS patient_number,
+ CAST((SELECT number FROM patient_numbers WHERE patient_id=f.root_id) AS TEXT) AS canonical_patient_number,
+ v.id AS visit_id,v.queue_order,COALESCE(v.arrived_at,a.arrived_at) AS reception_arrived_at,
  CASE WHEN v.id IS NOT NULL THEN v.status WHEN a.status<>'cancelled' THEN 'expected' ELSE a.status END AS operating_status`
 	const joinProjection = ` FROM appointments a JOIN patients p ON p.id=a.patient_id LEFT JOIN family f ON f.id=p.id
  LEFT JOIN visits v ON v.id=(SELECT linked.id FROM visits linked WHERE linked.appointment_id=a.id ORDER BY linked.created_at DESC,linked.id DESC LIMIT 1)

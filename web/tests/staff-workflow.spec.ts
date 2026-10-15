@@ -198,9 +198,18 @@ async function workflow(
     async updatePermissions(next: string[]) {
       permissions.splice(0, permissions.length, ...next);
       await expect.poll(() => !!socket).toBe(true);
-      socket!.send(
+      const previousSocket = socket;
+      const auth = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === "/api/v1/staff/auth/me" &&
+          response.request().method() === "GET",
+      );
+      previousSocket!.send(
         JSON.stringify({ action: "session.changed", resource: "session" }),
       );
+      await auth;
+      // Permission changes reconnect the live stream; the next change must use it.
+      await expect.poll(() => socket !== previousSocket).toBe(true);
     },
     async updateVisit() {
       visit = {
@@ -229,19 +238,21 @@ test("assistant carries the child and visit from waiting through intake to payme
   await page
     .getByRole("button", { name: "Workflow child", exact: true })
     .click();
-  await expect(
-    page.getByRole("heading", { name: "Workflow child", exact: true }),
-  ).toBeVisible();
   const intake = page.getByRole("dialog");
+  await expect(intake.locator(".reception-dialog-identity strong")).toHaveText(
+    "Workflow child",
+  );
   await intake
     .getByLabel("Chief complaint", { exact: true })
     .fill("Intake retained across sections");
   await intake.getByLabel("Weight · kg", { exact: true }).fill("19");
   await page.keyboard.press("Escape");
-  await page
-    .locator(".reception-work-sections")
-    .getByRole("button", { name: "Payments", exact: true })
-    .click();
+  await page.evaluate(() => {
+    // A supported deep link keeps the selected child's in-memory history context.
+    const state = history.state;
+    history.pushState(state, "", "/staff/reception?section=payments");
+    dispatchEvent(new PopStateEvent("popstate", { state }));
+  });
   await expect(page).toHaveURL(/\/staff\/reception\?section=payments$/);
   await expect(page.getByLabel("Patient", { exact: true })).toHaveValue(
     "child-1",
@@ -255,10 +266,11 @@ test("assistant carries the child and visit from waiting through intake to payme
   await expect(
     page.getByRole("button", { name: "Approve", exact: true }),
   ).toHaveCount(0);
-  await page
-    .locator(".reception-work-sections")
-    .getByRole("button", { name: "Preparation", exact: true })
-    .click();
+  await page.evaluate(() => {
+    const state = history.state;
+    history.pushState(state, "", "/staff/reception");
+    dispatchEvent(new PopStateEvent("popstate", { state }));
+  });
   await page
     .getByRole("button", { name: "Continue preparation", exact: true })
     .click();
@@ -648,11 +660,15 @@ test("reception intake survives collapse and admin switch then loses only revoke
   ).toHaveValue("Reception retained draft");
   await fixture.updatePermissions(base.filter((p) => p !== "visits.intake"));
   await expect(
-    page.getByRole("button", { name: "Preparation", exact: true }),
+    page
+      .locator(".reception-queue-table")
+      .getByRole("button", { name: "Measurements", exact: true }),
   ).toHaveCount(0);
   await fixture.updatePermissions(base);
   await expect(
-    page.getByRole("button", { name: "Preparation", exact: true }),
+    page
+      .locator(".reception-queue-table")
+      .getByRole("button", { name: "Measurements", exact: true }),
   ).toBeEnabled();
   await page
     .getByRole("button", { name: "Continue preparation", exact: true })

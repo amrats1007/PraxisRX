@@ -1461,6 +1461,7 @@ function PrintLayouts() {
                   </span>
                   <input
                     type="number"
+                    lang="en"
                     min={50}
                     max={500}
                     step="any"
@@ -1509,6 +1510,7 @@ function PrintLayouts() {
                   </span>
                   <input
                     type="number"
+                    lang="en"
                     min={0}
                     value={body.margins[k]}
                     onChange={(e) =>

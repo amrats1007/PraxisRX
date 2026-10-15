@@ -31,11 +31,11 @@ func mergeReview(ctx context.Context, q queryer, source, target string) (map[str
 			return nil, core.E("merged_patient", 409)
 		}
 	}
-	a, err := one(ctx, q, "SELECT id,name,dob,gender,phone,address,temporary,identity_reason,version FROM patients WHERE id=?", source)
+	a, err := one(ctx, q, "SELECT id,name,dob,dob_estimated,gender,phone,address,temporary,identity_reason,version FROM patients WHERE id=?", source)
 	if err != nil {
 		return nil, err
 	}
-	b, err := one(ctx, q, "SELECT id,name,dob,gender,phone,address,temporary,identity_reason,version FROM patients WHERE id=?", target)
+	b, err := one(ctx, q, "SELECT id,name,dob,dob_estimated,gender,phone,address,temporary,identity_reason,version FROM patients WHERE id=?", target)
 	if err != nil {
 		return nil, err
 	}

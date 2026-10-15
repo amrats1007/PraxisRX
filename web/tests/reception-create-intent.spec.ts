@@ -73,6 +73,7 @@ async function fixture(
             patients.set(key, {
               ...body,
               id: "created-child-" + (patients.size + 1),
+              patientNumber: String(patients.size + 1),
               version: 1,
             });
           if (outcome === "uncertain-patient" && writes.length === 1)
@@ -80,16 +81,6 @@ async function fixture(
           return route.fulfill({ json: { data: patients.get(key) } });
         }
         if (path.endsWith("/visits")) {
-          if (queueOnly && body.slotAt !== "2030-01-15T09:00:00Z")
-            return route.fulfill({
-              status: 409,
-              json: {
-                error: {
-                  code: "clinic_closed",
-                  message: "Choose an available clinic session",
-                },
-              },
-            });
           const first = firstArrival;
           firstArrival = false;
           if (first && outcome === "known-rejection")
@@ -232,7 +223,81 @@ async function registerFromSearch(page: Page) {
   return dialog;
 }
 
-test("search registration uses server arrival availability without booking permission or the device clock", async ({
+for (const entry of ["generic", "search"] as const)
+  test(`${entry} inline another registration clears the previous created patient and saves a distinct next patient`, async ({
+    page,
+  }) => {
+    const f = await fixture(page);
+    const first =
+      entry === "generic"
+        ? await openRegistration(page)
+        : await newChildFromSearch(page, "First inline child");
+    if (entry === "generic") await beginNewChild(first, "First inline child");
+    await fillIdentity(first, "First inline child", "01000000003");
+    await first
+      .getByLabel("Payment treatment", { exact: true })
+      .selectOption("cash");
+    await first
+      .getByRole("button", { name: "Register in waiting", exact: true })
+      .click();
+    await expect(
+      first.getByRole("heading", { name: "First inline child", exact: true }),
+    ).toBeVisible();
+    await expect(first.locator(".registration-patient-record dd")).toHaveText(
+      "1",
+    );
+    await first
+      .getByLabel("Result attachments", { exact: true })
+      .setInputFiles({
+        name: "first-child-unsaved.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from("Synthetic first child attachment"),
+      });
+    await first
+      .getByRole("button", {
+        name: "Register another visit / booking",
+        exact: true,
+      })
+      .click();
+    await expect(first.locator(".reception-registration-identity")).toHaveCount(
+      0,
+    );
+    await expect(
+      first.getByRole("combobox", { name: "Search child", exact: true }),
+    ).toBeVisible();
+    await expect(
+      first.getByLabel("Result attachments", { exact: true }),
+    ).toHaveValue("");
+    await expect(
+      first.getByRole("button", { name: "Register in waiting", exact: true }),
+    ).toBeDisabled();
+    expect(f.patients.size).toBe(1);
+    expect(f.visits.size).toBe(1);
+    await beginNewChild(first, "Second inline child");
+    await expect(first.locator('[name="name"]')).toHaveValue("");
+    await expect(
+      first.getByLabel("Payment treatment", { exact: true }),
+    ).toHaveValue("later");
+    await fillIdentity(first, "Second inline child", "01000000004");
+    await first
+      .getByRole("button", { name: "Register in waiting", exact: true })
+      .click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(f.patients.size).toBe(2);
+    expect([...f.visits.values()].map((visit) => visit.patientId)).toEqual([
+      "created-child-1",
+      "created-child-2",
+    ]);
+    expect(f.writes.map((write) => write.path)).toEqual([
+      "/api/v1/staff/patients",
+      "/api/v1/staff/visits",
+      "/api/v1/staff/patients",
+      "/api/v1/staff/visits",
+    ]);
+    expect(new Set(f.writes.map((write) => write.key)).size).toBe(4);
+  });
+
+test("search registration leaves arrival time to the server without booking permission or the device clock", async ({
   page,
 }) => {
   const f = await fixture(page, "success", { queueOnly: true });
@@ -249,13 +314,13 @@ test("search registration uses server arrival availability without booking permi
     "/api/v1/staff/patients",
     "/api/v1/staff/visits",
   ]);
-  expect(f.writes[1].body.slotAt).toBe("2030-01-15T09:00:00Z");
+  expect(f.writes[1].body).not.toHaveProperty("slotAt");
   expect(f.patients.size).toBe(1);
   expect(f.visits.size).toBe(1);
 });
 
 for (const availability of ["empty", "failed"] as const)
-  test(`search registration checks ${availability} arrival availability before saving a new patient`, async ({
+  test(`search registration ignores ${availability} schedule availability when saving a new patient and visit`, async ({
     page,
   }) => {
     const f = await fixture(page, "success", {
@@ -266,17 +331,14 @@ for (const availability of ["empty", "failed"] as const)
     await dialog
       .getByRole("button", { name: "Register in waiting", exact: true })
       .click();
-    await expect(dialog.getByRole("alert")).toContainText(
-      availability === "empty"
-        ? "No available time remains for today's visit"
-        : "Cannot check today's clinic availability",
-    );
-    await expect(dialog.locator('[name="name"]')).toHaveValue(
-      "New synthetic arrival",
-    );
-    expect(f.writes).toEqual([]);
-    expect(f.patients.size).toBe(0);
-    expect(f.visits.size).toBe(0);
+    await expect(dialog).toHaveCount(0);
+    expect(f.writes.map((write) => write.path)).toEqual([
+      "/api/v1/staff/patients",
+      "/api/v1/staff/visits",
+    ]);
+    expect(f.writes[1].body).not.toHaveProperty("slotAt");
+    expect(f.patients.size).toBe(1);
+    expect(f.visits.size).toBe(1);
   });
 
 test("a completed generic new-child arrival does not become the next registration intent", async ({

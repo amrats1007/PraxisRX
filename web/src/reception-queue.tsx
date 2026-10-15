@@ -3,12 +3,33 @@ import {
   receptionAge,
   receptionCapabilities,
   receptionPatientReference,
+  receptionVisitActionPermissions,
+  type ReceptionVisitAction,
   type ReceptionDay,
   type ReceptionRow,
 } from "./reception-model";
 import type { Row } from "./api";
 import { useApp } from "./ui";
 import { useReceptionListReorder } from "./reception-list-reorder";
+import { displayLocale } from "./i18n";
+import { Ruler, FlaskConical, Undo2, CalendarX2, Pencil } from "lucide-react";
+const visitActions = [
+  { action: "measurements", ar: "القياسات", en: "Measurements", Icon: Ruler },
+  {
+    action: "results",
+    ar: "نتائج الفحوصات",
+    en: "Test results",
+    Icon: FlaskConical,
+  },
+  { action: "refund", ar: "استرداد", en: "Refund", Icon: Undo2 },
+  {
+    action: "cancel",
+    ar: "إلغاء الزيارة",
+    en: "Cancel visit",
+    Icon: CalendarX2,
+  },
+  { action: "edit", ar: "تعديل", en: "Edit", Icon: Pencil },
+] as const;
 const labels: Record<string, [string, string]> = {
   name: ["الطفل", "Child"],
   status: ["الحالة", "Status"],
@@ -27,6 +48,7 @@ export function QueuePanel({
   day,
   clinic,
   onSelect,
+  onAction,
   onOpenFile,
   columns = ["name", "status", "slot", "visitType"],
   density = "comfortable",
@@ -39,6 +61,7 @@ export function QueuePanel({
   day: ReceptionDay;
   clinic?: Row;
   onSelect: (row: ReceptionRow) => void;
+  onAction?: (row: ReceptionRow, action: ReceptionVisitAction) => void;
   onOpenFile?: (row: ReceptionRow) => void;
   columns?: string[];
   density?: string;
@@ -48,8 +71,9 @@ export function QueuePanel({
   reorderError?: string;
   onReordered?: () => void;
 }) {
-  const { actor, lang, t } = useApp();
+  const { actor, lang, t, receptionAccessPending } = useApp();
   const capabilities = receptionCapabilities(actor);
+  const actionPermissions = receptionVisitActionPermissions(actor);
   const reorder = useReceptionListReorder({
     kind: "queue",
     day: day.day,
@@ -75,7 +99,7 @@ export function QueuePanel({
   });
   const time = (v?: string) =>
     v
-      ? new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", {
+      ? new Intl.DateTimeFormat(displayLocale(lang), {
           hour: "2-digit",
           minute: "2-digit",
           timeZone: "Africa/Cairo",
@@ -134,10 +158,11 @@ export function QueuePanel({
           </button>
         </div>
         <small className="reception-row-identity">
-          <bdi dir="ltr" title={row.canonicalPatientId || row.patientId}>
-            {receptionPatientReference(row.canonicalPatientId || row.patientId)}
+          <bdi dir="ltr" title={receptionPatientReference(row)}>
+            {receptionPatientReference(row)}
           </bdi>
           {" · "}
+          {row.dobEstimated ? "≈ " : ""}
           {receptionAge(row.dob, day.day, lang)}
         </small>
         {row.kind === "visit" && row.readiness && (
@@ -164,11 +189,11 @@ export function QueuePanel({
           : receptionLabel(row.status, lang)}
       </span>
     ) : column === "identity" ? (
-      <bdi dir="ltr" title={row.canonicalPatientId || row.patientId}>
-        {receptionPatientReference(row.canonicalPatientId || row.patientId)}
+      <bdi dir="ltr" title={receptionPatientReference(row)}>
+        {receptionPatientReference(row)}
       </bdi>
     ) : column === "age" ? (
-      receptionAge(row.dob, day.day, lang)
+      (row.dobEstimated ? "≈ " : "") + receptionAge(row.dob, day.day, lang)
     ) : column === "priority" ? (
       receptionLabel(row.priority, lang)
     ) : column === "source" ? (
@@ -213,20 +238,48 @@ export function QueuePanel({
               ))}
               <td className="reception-actions-cell" colSpan={visible.length}>
                 <div className="reception-row-actions">
-                  {row.kind === "expected" && capabilities.queueManage && (
-                    <button className="primary" onClick={() => onSelect(row)}>
-                      {lang === "ar"
-                        ? "إثبات حضور ومراجعة"
-                        : "Confirm arrival and review"}
-                    </button>
-                  )}
-                  {row.kind === "visit" &&
+                  {onAction &&
+                    row.kind === "visit" &&
+                    row.visitId &&
                     ["waiting", "in_room"].includes(row.status) && (
-                      <button onClick={() => onSelect(row)}>
-                        {lang === "ar"
-                          ? "استكمال قبل الكشف"
-                          : "Prepare before consultation"}
-                      </button>
+                      <div
+                        className="reception-visit-icon-actions"
+                        role="group"
+                        aria-label={
+                          (lang === "ar"
+                            ? "إجراءات زيارة "
+                            : "Visit actions for ") + row.patientName
+                        }
+                      >
+                        {visitActions
+                          .filter(({ action }) => actionPermissions[action])
+                          .map(({ action, ar, en, Icon }) => {
+                            const label = lang === "ar" ? ar : en;
+                            return (
+                              <button
+                                key={action}
+                                type="button"
+                                className={`reception-icon-action${action === "cancel" ? " reception-icon-action-danger" : ""}`}
+                                aria-label={label}
+                                title={label}
+                                disabled={
+                                  receptionAccessPending ||
+                                  (action === "cancel" &&
+                                    row.status !== "waiting") ||
+                                  (action === "edit" &&
+                                    row.status !== "waiting" &&
+                                    !capabilities.registryWrite)
+                                }
+                                onClick={(event) => {
+                                  event.currentTarget.focus();
+                                  onAction(row, action);
+                                }}
+                              >
+                                <Icon size={18} aria-hidden="true" />
+                              </button>
+                            );
+                          })}
+                      </div>
                     )}
                   {row.kind === "visit" &&
                     row.status === "waiting" &&
@@ -268,22 +321,12 @@ export function QueuePanel({
   const previous = day.rows.filter(
     (row) => row.operatingDay !== day.day && row.status === "waiting",
   );
-  const current = day.rows.filter((row) => !previous.includes(row));
+  const current = day.rows.filter(
+    (row) => row.kind === "visit" && !previous.includes(row),
+  );
   return (
     <>
       {reorder.feedback}
-      <div className="reception-counts">
-        {[
-          [day.counts.expected, lang === "ar" ? "متوقع" : "Expected"],
-          [day.counts.waiting, lang === "ar" ? "منتظر" : "Waiting"],
-          [day.counts.inRoom, lang === "ar" ? "بالغرفة" : "In room"],
-        ].map(([count, label]) => (
-          <span key={label}>
-            <b>{count}</b>
-            {label}
-          </span>
-        ))}
-      </div>
       {day.room && (
         <div className="reception-room">
           <span>{lang === "ar" ? "في الغرفة الآن" : "In the room now"}</span>
@@ -312,5 +355,26 @@ export function QueuePanel({
         </section>
       )}
     </>
+  );
+}
+
+export function QueueCounts({ day }: { day: ReceptionDay }) {
+  const { lang } = useApp();
+  return (
+    <div
+      className="reception-counts reception-queue-counts"
+      role="group"
+      aria-label={lang === "ar" ? "حالة الانتظار" : "Queue counts"}
+    >
+      {[
+        [day.counts.waiting, lang === "ar" ? "منتظر" : "Waiting"],
+        [day.counts.inRoom, lang === "ar" ? "بالغرفة" : "In room"],
+      ].map(([count, label]) => (
+        <span key={label}>
+          <b>{count}</b>
+          {label}
+        </span>
+      ))}
+    </div>
   );
 }

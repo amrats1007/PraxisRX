@@ -36,7 +36,15 @@ func schedule(ctx context.Context, q queryer) (config.Schedule, error) {
 	if err != nil {
 		return out, err
 	}
-	if json.Unmarshal([]byte(raw), &out) != nil || out.Validate() != nil {
+	if json.Unmarshal([]byte(raw), &out) != nil {
+		return out, core.E("invalid_schedule", 409)
+	}
+	if core.ActorFrom(ctx).Portal == "staff" {
+		err = out.ValidateVisitCatalog()
+	} else {
+		err = out.Validate()
+	}
+	if err != nil {
 		return out, core.E("invalid_schedule", 409)
 	}
 	return out, nil
@@ -47,6 +55,11 @@ func visitPrice(c config.Schedule, id, priority string) (config.VisitType, int, 
 		return v, 0, 0, core.E("invalid_visit_type", 400)
 	}
 	minutes, price := v.DurationMinutes, v.PriceMinor
+	// Staff registration does not require duration configuration. Guardian
+	// schedule loading already enforces its configured duration bounds.
+	if minutes < 5 || minutes > 240 {
+		minutes = 20
+	}
 	if priority == "urgent" {
 		if v.UrgentPriceMinor != nil {
 			price = *v.UrgentPriceMinor
@@ -75,23 +88,6 @@ func clinicDay(day string) (time.Time, error) {
 func nextClinicDay(day time.Time) (time.Time, error) {
 	next := time.Date(day.Year(), day.Month(), day.Day(), 12, 0, 0, 0, day.Location()).AddDate(0, 0, 1)
 	return clinicDay(next.Format("2006-01-02"))
-}
-
-// Historical bookings are records of a completed Cairo civil day. Compare the
-// original booking day, so moving an old booking into the future cannot unlock it.
-func (s *Service) requireWritableAppointmentDay(startAt string) error {
-	start, err := timeValue(startAt)
-	if err != nil {
-		return err
-	}
-	loc, err := time.LoadLocation("Africa/Cairo")
-	if err != nil {
-		return err
-	}
-	if start.In(loc).Format("2006-01-02") < s.e.Now().In(loc).Format("2006-01-02") {
-		return core.E("appointment_read_only", 409)
-	}
-	return nil
 }
 
 func window(c config.Schedule, day time.Time) (time.Time, time.Time, bool) {
@@ -166,6 +162,10 @@ func (s *Service) reserveTx(ctx context.Context, tx *sql.Tx, a core.Actor, in ap
 	if err != nil {
 		return nil, err
 	}
+	staffRegistration := core.ActorFrom(ctx).Portal == "staff"
+	if staffRegistration && opts.WalkIn && in.StartAt == "" {
+		in.StartAt = s.now()
+	}
 	start, err := timeValue(in.StartAt)
 	if err != nil {
 		return nil, err
@@ -175,52 +175,55 @@ func (s *Service) reserveTx(ctx context.Context, tx *sql.Tx, a core.Actor, in ap
 		return nil, err
 	}
 	local := start.In(loc)
-	if local.Minute()%5 != 0 || local.Second() != 0 || local.Nanosecond() != 0 {
-		return nil, core.E("slot_grid", 400)
-	}
-	open, close, enabled := window(c, local)
 	end := start.Add(time.Duration(duration) * time.Minute)
-	if !enabled || start.Before(open) || end.After(close) {
-		return nil, core.E("clinic_closed", 409)
-	}
-	now := s.e.Now()
-	if !opts.WalkIn && start.Before(now) {
-		return nil, core.E("past_appointment", 400)
-	}
-	if opts.WalkIn && local.Format("2006-01-02") != now.In(loc).Format("2006-01-02") {
-		return nil, core.E("walkin_same_day_required", 400)
-	}
-	reservations, err := rows(ctx, tx, "SELECT id,patient_id,start_at,end_at FROM appointments WHERE id<>? AND status<>'cancelled' AND substr(end_at,1,19)>=substr(?,1,19)", opts.ExcludeAppointmentID, core.Time(minTime(start, now)))
-	if err != nil {
-		return nil, err
-	}
-	for _, res := range reservations {
-		aStart, err := timeValue(res["startAt"].(string))
+	capacity := bookingCapacity{}
+	if !staffRegistration {
+		if local.Minute()%5 != 0 || local.Second() != 0 || local.Nanosecond() != 0 {
+			return nil, core.E("slot_grid", 400)
+		}
+		open, close, enabled := window(c, local)
+		if !enabled || start.Before(open) || end.After(close) {
+			return nil, core.E("clinic_closed", 409)
+		}
+		now := s.e.Now()
+		if !opts.WalkIn && start.Before(now) {
+			return nil, core.E("past_appointment", 400)
+		}
+		if opts.WalkIn && local.Format("2006-01-02") != now.In(loc).Format("2006-01-02") {
+			return nil, core.E("walkin_same_day_required", 400)
+		}
+		reservations, err := rows(ctx, tx, "SELECT id,patient_id,start_at,end_at FROM appointments WHERE id<>? AND status<>'cancelled' AND substr(end_at,1,19)>=substr(?,1,19)", opts.ExcludeAppointmentID, core.Time(minTime(start, now)))
 		if err != nil {
 			return nil, err
 		}
-		aEnd, err := timeValue(res["endAt"].(string))
+		for _, res := range reservations {
+			aStart, err := timeValue(res["startAt"].(string))
+			if err != nil {
+				return nil, err
+			}
+			aEnd, err := timeValue(res["endAt"].(string))
+			if err != nil {
+				return nil, err
+			}
+			if start.Before(aEnd) && end.After(aStart) {
+				return nil, core.E("slot_unavailable", 409)
+			}
+		}
+		capacity, err = dailyCapacityExcluding(ctx, tx, c, local, in.VisitType, in.Priority, opts.ExcludeAppointmentID)
 		if err != nil {
 			return nil, err
 		}
-		if start.Before(aEnd) && end.After(aStart) {
-			return nil, core.E("slot_unavailable", 409)
+		if capacity.reached() && !in.CapacityOverride {
+			return nil, core.E("daily_visit_limit", 409)
 		}
-	}
-	capacity, err := dailyCapacityExcluding(ctx, tx, c, local, in.VisitType, in.Priority, opts.ExcludeAppointmentID)
-	if err != nil {
-		return nil, err
-	}
-	if capacity.reached() && !in.CapacityOverride {
-		return nil, core.E("daily_visit_limit", 409)
-	}
-	if a.Portal == "guardian" {
-		reached, err := portalCapacityReachedExcluding(ctx, tx, c, local, in.VisitType, now, opts.ExcludeAppointmentID)
-		if err != nil {
-			return nil, err
-		}
-		if reached {
-			return nil, core.E("portal_booking_limit", 409)
+		if a.Portal == "guardian" {
+			reached, err := portalCapacityReachedExcluding(ctx, tx, c, local, in.VisitType, now, opts.ExcludeAppointmentID)
+			if err != nil {
+				return nil, err
+			}
+			if reached {
+				return nil, core.E("portal_booking_limit", 409)
+			}
 		}
 	}
 	id := opts.ExcludeAppointmentID
@@ -245,7 +248,7 @@ func (s *Service) reserveTx(ctx context.Context, tx *sql.Tx, a core.Actor, in ap
 			return nil, err
 		}
 	}
-	return one(ctx, tx, "SELECT a.*,p.name AS patient_name FROM appointments a JOIN patients p ON p.id=a.patient_id WHERE a.id=?", id)
+	return one(ctx, tx, "SELECT a.*,p.name AS patient_name,"+patientNumberFields+" FROM appointments a JOIN patients p ON p.id=a.patient_id WHERE a.id=?", id)
 }
 
 type bookingCapacity struct {
@@ -391,7 +394,7 @@ func (s *Service) appointments(w http.ResponseWriter, r *http.Request) {
 		where += " AND substr(a.start_at,1,19)>=substr(?,1,19) AND substr(a.start_at,1,19)<substr(?,1,19)"
 		args = append(args, core.Time(start), core.Time(next))
 	}
-	out, err := pageRows(w, r, s.e.DB, "SELECT a.*,p.name AS patient_name FROM appointments a JOIN patients p ON p.id=a.patient_id WHERE "+where+" ORDER BY a.created_at DESC,a.id DESC", args...)
+	out, err := pageRows(w, r, s.e.DB, "SELECT a.*,p.name AS patient_name,"+patientNumberFields+" FROM appointments a JOIN patients p ON p.id=a.patient_id WHERE "+where+" ORDER BY a.created_at DESC,a.id DESC", args...)
 	if a.Portal == "guardian" {
 		for _, x := range out {
 			delete(x, "actorId")
@@ -504,8 +507,8 @@ func (s *Service) cancelAppointment(w http.ResponseWriter, r *http.Request) {
 		if err := core.Version(tx, ctx, "appointments", id, in.Version); err != nil {
 			return nil, err
 		}
-		var patient, status, start string
-		err := tx.QueryRowContext(ctx, "SELECT patient_id,status,start_at FROM appointments WHERE id=?", id).Scan(&patient, &status, &start)
+		var patient, status string
+		err := tx.QueryRowContext(ctx, "SELECT patient_id,status FROM appointments WHERE id=?", id).Scan(&patient, &status)
 		if err != nil {
 			return nil, err
 		}
@@ -514,8 +517,6 @@ func (s *Service) cancelAppointment(w http.ResponseWriter, r *http.Request) {
 			if err = bound(ctx, tx, a, patient); err != nil {
 				return nil, err
 			}
-		} else if err = s.requireWritableAppointmentDay(start); err != nil {
-			return nil, err
 		}
 		var n int
 		if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM visits WHERE appointment_id=?", id).Scan(&n); err != nil {
@@ -551,29 +552,22 @@ func (s *Service) noShow(w http.ResponseWriter, r *http.Request) {
 		if err := core.Version(tx, ctx, "appointments", id, in.Version); err != nil {
 			return nil, err
 		}
-		var status, start, end string
+		var status string
 		var arrived sql.NullString
-		if err := tx.QueryRowContext(ctx, "SELECT status,start_at,end_at,arrived_at FROM appointments WHERE id=?", id).Scan(&status, &start, &end, &arrived); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT status,arrived_at FROM appointments WHERE id=?", id).Scan(&status, &arrived); err != nil {
 			return nil, err
 		}
-		if err := s.requireWritableAppointmentDay(start); err != nil {
-			return nil, err
-		}
-		ends, err := timeValue(end)
-		if err != nil {
-			return nil, err
-		}
-		if status != "scheduled" || arrived.Valid || s.e.Now().Before(ends.Add(15*time.Minute)) {
+		if status != "scheduled" || arrived.Valid {
 			return nil, core.E("no_show_grace", 409)
 		}
 		var n int
-		if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM visits WHERE appointment_id=?", id).Scan(&n); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM visits WHERE appointment_id=?", id).Scan(&n); err != nil {
 			return nil, err
 		}
 		if n > 0 {
 			return nil, core.E("attendance_exists", 409)
 		}
-		if _, err = tx.ExecContext(ctx, "UPDATE appointments SET status='no_show',notes=notes||?,version=version+1 WHERE id=?", "\nNo-show: "+in.Reason, id); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE appointments SET status='no_show',notes=notes||?,version=version+1 WHERE id=?", "\nNo-show: "+in.Reason, id); err != nil {
 			return nil, err
 		}
 		return one(ctx, tx, "SELECT * FROM appointments WHERE id=?", id)

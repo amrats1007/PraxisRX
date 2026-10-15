@@ -1,6 +1,6 @@
 import { Plus, Trash2 } from "lucide-react";
 import type { Row } from "./api";
-import type { Lang } from "./i18n";
+import { displayLocale, type Lang } from "./i18n";
 import { Field, useApp } from "./ui";
 import "./clinic-setup-fields.css";
 
@@ -159,7 +159,7 @@ function phoneDescriptions(phone: ClinicPhone) {
 }
 
 export function weekdayLabel(day: number, lang: Lang) {
-  return new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en", {
+  return new Intl.DateTimeFormat(displayLocale(lang), {
     weekday: "long",
     timeZone: "UTC",
   }).format(new Date(Date.UTC(2026, 9, 4 + day)));
@@ -388,6 +388,7 @@ export function ClinicContactFields({
               </span>
               <input
                 type="tel"
+                lang="en"
                 autoComplete="tel"
                 required
                 value={phone.number}
@@ -549,6 +550,7 @@ export function WeeklyHoursEditor({
                 <span>{lang === "ar" ? "يفتح" : "Opens"}</span>
                 <input
                   type="time"
+                  lang="en"
                   aria-label={
                     lang === "ar"
                       ? `وقت فتح العيادة يوم ${day}`
@@ -566,6 +568,7 @@ export function WeeklyHoursEditor({
                 <span>{lang === "ar" ? "يغلق" : "Closes"}</span>
                 <input
                   type="time"
+                  lang="en"
                   aria-label={
                     lang === "ar"
                       ? `وقت إغلاق العيادة يوم ${day}`

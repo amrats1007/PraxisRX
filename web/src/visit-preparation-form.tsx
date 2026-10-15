@@ -42,6 +42,7 @@ export function PreparationForm({
   formId,
   submitTarget,
   submitClassName,
+  submitLabel,
 }: {
   draftKey: string;
   stage: ReceptionCommandStage;
@@ -53,12 +54,13 @@ export function PreparationForm({
   body: (values: Row) => Row;
   onSaved?: (result: Row) => void;
   children: ReactNode;
-  label: string;
+  label: ReactNode;
   adopt?: { id: string; version: number; onAdopt: () => void };
   recoveryReview?: ExistingRecordReview;
   formId?: string;
   submitTarget?: HTMLElement | null;
   submitClassName?: string;
+  submitLabel?: string;
 }) {
   const app = useApp(),
     { actor, receptionDrafts, receptionAccessPending, online, lang, changed } =
@@ -227,6 +229,8 @@ export function PreparationForm({
                     type="submit"
                     form={formId}
                     className={submitClassName}
+                    aria-label={submitLabel}
+                    title={submitLabel}
                     disabled={busy || !online || !!unresolved}
                   >
                     {label}
@@ -234,7 +238,14 @@ export function PreparationForm({
                   submitTarget,
                 )
               ) : (
-                <button type="submit">{label}</button>
+                <button
+                  type="submit"
+                  className={submitClassName}
+                  aria-label={submitLabel}
+                  title={submitLabel}
+                >
+                  {label}
+                </button>
               )}
             </fieldset>
           </form>

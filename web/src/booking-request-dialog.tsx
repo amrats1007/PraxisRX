@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, type Row } from "./api";
-import { date, money, State, useApp, useResource } from "./ui";
+import { date, money, State, timestamp, useApp, useResource } from "./ui";
 import Modal from "./modal";
 import { PatientIdentity } from "./patient-search";
 import { VisitPayments } from "./visit-payments";
 import {
   receptionCapabilities,
   receptionLabel,
+  receptionPatientReference,
   requestBookingDay,
   type BookingRequest,
 } from "./reception-model";
@@ -101,17 +102,17 @@ export function BookingRequestDialog({
   );
   const fields = draft.sections.requestApproval || {},
     disposition = draft.sections.requestDisposition || {};
-  const selectedDay = fields.day || requestBookingDay(snapshot.startAt),
-    selectedStart = fields.startAt || snapshot.startAt;
-  const slotsPath = `/staff/appointments/slots?day=${selectedDay}&visitType=${encodeURIComponent(snapshot.visitType)}&priority=${encodeURIComponent(snapshot.priority)}`;
-  const slots = useResource<Row[]>(
-    c.review &&
-      c.booking &&
-      !receptionAccessPending &&
-      snapshot.effectiveStatus === "pending"
-      ? slotsPath
-      : null,
-  );
+  const selectedStart = fields.startAt ?? snapshot.startAt,
+    selectedDay =
+      fields.day ?? requestBookingDay(selectedStart || snapshot.startAt),
+    selectedTime =
+      fields.time ??
+      new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Africa/Cairo",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }).format(new Date(selectedStart || snapshot.startAt));
   const altered =
     !!current.data &&
     (current.data.version !== draft.versions.request ||
@@ -125,8 +126,11 @@ export function BookingRequestDialog({
     !!draft.versions["reviewRequired:booking_request.approve"] ||
     !!draft.versions["reviewRequired:booking_request.reject"] ||
     !!draft.versions["reviewRequired:booking_request.cancel"];
-  const pending = snapshot.effectiveStatus === "pending",
-    alternative = selectedStart !== snapshot.startAt;
+  const pending = snapshot.status === "pending",
+    alternative =
+      !!selectedStart &&
+      new Date(selectedStart).getTime() !==
+        new Date(snapshot.startAt).getTime();
   const patch = (section: string, value: Row) => {
     draft.sections[section] = { ...draft.sections[section], ...value };
     render((v) => v + 1);
@@ -143,6 +147,16 @@ export function BookingRequestDialog({
       (!exact && (uncertain || reviewRequired))
     )
       return;
+    if (
+      !exact &&
+      action === "approve" &&
+      (!selectedStart || !Number.isFinite(Date.parse(selectedStart)))
+    ) {
+      setError(
+        ar ? "أدخل تاريخ ووقت الموعد" : "Enter the appointment date and time",
+      );
+      return;
+    }
     if (
       !exact &&
       action !== "approve" &&
@@ -186,20 +200,6 @@ export function BookingRequestDialog({
     setNotice("");
     const allowed = () => owns(stage) && draft.attempts[stage] === attempt;
     try {
-      // Exact uncertain replay may refer to a slot already reserved by this command.
-      // New approval previews current slots, while the server rechecks atomically.
-      if (!exact && action === "approve") {
-        const available = await api<Row[]>(slotsPath);
-        if (!allowed()) return;
-        if (!available.some((slot) => slot.startAt === selectedStart)) {
-          slots.reload();
-          throw new Error(
-            ar
-              ? "الوقت لم يعد متاحًا؛ اختر بديلًا بموافقة ولي الأمر"
-              : "The time is no longer available; agree an alternative with the guardian",
-          );
-        }
-      }
       const result = await runReceptionAttempt<Row>(attempt);
       if (!allowed()) return;
       const fresh = await api<BookingRequest>(
@@ -302,7 +302,7 @@ export function BookingRequestDialog({
               {ar
                 ? "هوية الطفل الأصلية في الطلب: "
                 : "Original child identity in the request: "}
-              {snapshot.patientId}
+              <bdi dir="ltr">{receptionPatientReference(snapshot)}</bdi>
             </p>
             <small>
               {ar
@@ -432,46 +432,40 @@ export function BookingRequestDialog({
                 <span>{t("date")}</span>
                 <input
                   type="date"
+                  lang="en"
                   aria-label={t("date")}
                   value={selectedDay}
                   onChange={(e) =>
                     patch("requestApproval", {
                       day: e.target.value,
-                      startAt: "",
+                      startAt:
+                        e.target.value && selectedTime
+                          ? timestamp(`${e.target.value}T${selectedTime}`)
+                          : "",
                       agreed: false,
                     })
                   }
                 />
               </label>
-              <State resource={slots}>
-                <div className="slots booking-request-alternatives">
-                  {(slots.data || []).map((slot) => (
-                    <button
-                      type="button"
-                      key={slot.startAt}
-                      className={
-                        selectedStart === slot.startAt ? "selected" : ""
-                      }
-                      onClick={() =>
-                        patch("requestApproval", {
-                          startAt: slot.startAt,
-                          agreed: false,
-                        })
-                      }
-                    >
-                      {date(slot.startAt, lang)}
-                    </button>
-                  ))}
-                </div>
-              </State>
-              {!slots.fetching &&
-                !slots.data?.some((slot) => slot.startAt === selectedStart) && (
-                  <p className="callout">
-                    {ar
-                      ? "الوقت المطلوب غير متاح؛ لا يتغير دون اختيار بديل وموافقة ولي الأمر"
-                      : "The requested time is unavailable; choose an alternative with the guardian's agreement"}
-                  </p>
-                )}
+              <label className="field">
+                <span>{ar ? "وقت الموعد" : "Appointment time"}</span>
+                <input
+                  type="time"
+                  lang="en"
+                  aria-label={ar ? "وقت الموعد" : "Appointment time"}
+                  value={selectedTime}
+                  onChange={(e) =>
+                    patch("requestApproval", {
+                      time: e.target.value,
+                      startAt:
+                        selectedDay && e.target.value
+                          ? timestamp(`${selectedDay}T${e.target.value}`)
+                          : "",
+                      agreed: false,
+                    })
+                  }
+                />
+              </label>
               {alternative && (
                 <label className="check">
                   <input
@@ -511,10 +505,9 @@ export function BookingRequestDialog({
               <small>{ar ? "رسوم الكشف" : "Visit fee"}</small>
               <strong>
                 {money(
-                  slots.data?.find((slot) => slot.startAt === selectedStart)
-                    ?.priceMinor ??
-                    type?.priceMinor ??
-                    0,
+                  (snapshot.priority === "urgent"
+                    ? (type?.urgentPriceMinor ?? type?.priceMinor)
+                    : type?.priceMinor) ?? 0,
                   lang,
                 )}
               </strong>
@@ -549,8 +542,7 @@ export function BookingRequestDialog({
                 disabled={
                   reviewRequired ||
                   current.fetching ||
-                  slots.fetching ||
-                  !slots.data?.some((slot) => slot.startAt === selectedStart) ||
+                  !selectedStart ||
                   (alternative &&
                     (!fields.agreed ||
                       !String(disposition.reason || "").trim()))

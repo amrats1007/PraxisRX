@@ -10,7 +10,7 @@ import (
 func updateBody(version int, start string) string {
 	return fmt.Sprintf(`{"version":%d,"startAt":%q,"visitType":"consult","priority":"normal","source":"edited","notes":"note","reason":"reschedule"}`, version, start)
 }
-func TestAppointmentUpdateRechecksCapacityAndKeepsOrigin(t *testing.T) {
+func TestStaffAppointmentUpdateBypassesCalendarAndKeepsOrigin(t *testing.T) {
 	h := setup(t)
 	setDailyLimits(t, h, `[{"day":2,"normal":1}]`)
 	code, out := portalRequestReservation(h, `{"patientId":"p","startAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "guardian-book")
@@ -28,18 +28,18 @@ func TestAppointmentUpdateRechecksCapacityAndKeepsOrigin(t *testing.T) {
 	}
 	seedCapacityAppointment(t, h, "other", "2026-10-07T10:00:00Z", "2026-10-07T10:20:00Z", "scheduled", "normal")
 	code, out = h.call("staff", "PUT", "appointments/"+id, updateBody(2, "2026-10-07T13:00:00+03:00"), "overlap")
-	if code != 409 || out["error"].(map[string]any)["code"] != "slot_unavailable" {
+	if code != 200 {
 		t.Fatal(code, out)
 	}
 	setDailyLimits(t, h, `[{"day":3,"normal":1}]`)
-	code, out = h.call("staff", "PUT", "appointments/"+id, updateBody(2, "2026-10-07T14:00:00+03:00"), "capacity")
-	if code != 409 || out["error"].(map[string]any)["code"] != "daily_visit_limit" {
+	code, out = h.call("staff", "PUT", "appointments/"+id, updateBody(3, "2026-10-07T14:00:00+03:00"), "capacity")
+	if code != 200 {
 		t.Fatal(code, out)
 	}
 	var start string
 	var version int
 	h.db.QueryRow(`SELECT start_at,version FROM appointments WHERE id=?`, id).Scan(&start, &version)
-	if start != "2026-10-06T11:00:00Z" || version != 2 {
+	if start != "2026-10-07T11:00:00Z" || version != 4 {
 		t.Fatal(start, version)
 	}
 	noAttendance(t, h)
@@ -70,10 +70,7 @@ func TestAppointmentUpdateMergedSourceAndPortalQuota(t *testing.T) {
 	if code != 200 || out["data"].(map[string]any)["version"] != float64(2) {
 		t.Fatal("replay", code, out)
 	}
-	code, out = portalRequestReservation(h, `{"patientId":"p","startAt":"2026-10-07T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "full")
-	if code != 409 || out["error"].(map[string]any)["code"] != "portal_booking_limit" {
-		t.Fatal(code, out)
-	}
+	expectGuardianSlotsForBooking(t, h, `{"patientId":"p","startAt":"2026-10-07T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, 409)
 	var n int
 	h.db.QueryRow(`SELECT COUNT(*) FROM appointments`).Scan(&n)
 	if n != 1 {
@@ -119,7 +116,7 @@ func TestAppointmentUpdateRejectsOversizedSourceWithoutMutation(t *testing.T) {
 		t.Fatal(version)
 	}
 }
-func TestAppointmentUpdateStaffOverrideRetainsGuardianPortalQuota(t *testing.T) {
+func TestStaffAppointmentUpdateRetainsGuardianOriginWithoutPortalQuotaGate(t *testing.T) {
 	h := setup(t)
 	if _, err := h.db.Exec(`UPDATE settings SET value=json_set(value,'$.portalLimits',json('{"daily":1,"total":1}')) WHERE key='schedule'`); err != nil {
 		t.Fatal(err)
@@ -145,8 +142,8 @@ func TestAppointmentUpdateStaffOverrideRetainsGuardianPortalQuota(t *testing.T) 
 	}
 	body = strings.TrimSuffix(updateBody(2, "2026-10-06T15:00:00+03:00"), "}") + `,"capacityOverride":true}`
 	code, out = h.call("staff", "PUT", "appointments/"+id, body, "portal-full")
-	if code != 409 || out["error"].(map[string]any)["code"] != "portal_booking_limit" {
-		t.Fatal("general override bypassed portal origin", code, out)
+	if code != 200 {
+		t.Fatal("staff edit was constrained by guardian portal quota", code, out)
 	}
 	code, out = portalRequestReservation(h, `{"patientId":"p","startAt":"2026-10-07T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone","capacityOverride":true}`, "guardian-override")
 	if code != 400 || out["error"].(map[string]any)["code"] != "invalid_input" {

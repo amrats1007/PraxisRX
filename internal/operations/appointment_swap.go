@@ -116,10 +116,6 @@ func (s *Service) swapAppointments(w http.ResponseWriter, r *http.Request) {
 		if len(in.Reason) > 10000 {
 			return nil, core.E("invalid_input", 400)
 		}
-		day, err := clinicDay(in.Day)
-		if err != nil {
-			return nil, err
-		}
 		source, err := readSwapBooking(ctx, tx, id, in.Version)
 		if err != nil {
 			return nil, err
@@ -127,9 +123,6 @@ func (s *Service) swapAppointments(w http.ResponseWriter, r *http.Request) {
 		target, err := readSwapBooking(ctx, tx, in.TargetAppointmentID, in.TargetVersion)
 		if err != nil {
 			return nil, err
-		}
-		if source.start.In(day.Location()).Format("2006-01-02") != in.Day || target.start.In(day.Location()).Format("2006-01-02") != in.Day {
-			return nil, core.E("appointment_day_mismatch", 409)
 		}
 		c, err := schedule(ctx, tx)
 		if err != nil {
@@ -139,66 +132,20 @@ func (s *Service) swapAppointments(w http.ResponseWriter, r *http.Request) {
 		// exchanged; schedule edits must not silently reprice a funded booking.
 		proposed := []appointmentSwapBooking{source, target}
 		proposed[0].start, proposed[1].start = target.start, source.start
-		now := s.e.Now()
 		for i := range proposed {
 			booking := &proposed[i]
 			if _, ok := c.Type(booking.row["visitType"].(string)); !ok {
 				return nil, core.E("invalid_visit_type", 400)
 			}
 			booking.end = booking.start.Add(booking.duration)
-			local := booking.start.In(day.Location())
-			if local.Minute()%5 != 0 || local.Second() != 0 || local.Nanosecond() != 0 {
-				return nil, core.E("slot_grid", 400)
-			}
-			open, close, enabled := window(c, local)
-			if !enabled || booking.start.Before(open) || booking.end.After(close) {
-				return nil, core.E("clinic_closed", 409)
-			}
-			if booking.start.Before(now) {
-				return nil, core.E("past_appointment", 400)
-			}
 		}
-		if proposed[0].start.Before(proposed[1].end) && proposed[0].end.After(proposed[1].start) {
-			return nil, core.E("slot_unavailable", 409)
-		}
-		first, last := proposed[0].start, proposed[0].end
-		for _, booking := range proposed[1:] {
-			if booking.start.Before(first) {
-				first = booking.start
-			}
-			if booking.end.After(last) {
-				last = booking.end
-			}
-		}
-		reservations, err := rows(ctx, tx, `SELECT start_at,end_at FROM appointments WHERE id NOT IN (?,?) AND status<>'cancelled' AND julianday(end_at)>julianday(?) AND julianday(start_at)<julianday(?)`, id, in.TargetAppointmentID, core.Time(first), core.Time(last))
-		if err != nil {
-			return nil, err
-		}
-		for _, reservation := range reservations {
-			start, err := timeValue(reservation["startAt"].(string))
-			if err != nil {
-				return nil, err
-			}
-			end, err := timeValue(reservation["endAt"].(string))
-			if err != nil {
-				return nil, err
-			}
-			for _, booking := range proposed {
-				if booking.start.Before(end) && booking.end.After(start) {
-					return nil, core.E("slot_unavailable", 409)
-				}
-			}
-		}
-		// Both bookings stay on the same Cairo day with the same type, priority
-		// and origin. Daily/type/guardian quota counts therefore cannot increase,
-		// including a day that is already at its configured capacity.
 		updated := []map[string]any{}
 		for _, booking := range proposed {
 			bookingID := booking.row["id"].(string)
 			if _, err = tx.ExecContext(ctx, `UPDATE appointments SET start_at=?,end_at=?,version=version+1 WHERE id=?`, core.Time(booking.start), core.Time(booking.end), bookingID); err != nil {
 				return nil, err
 			}
-			row, err := one(ctx, tx, `SELECT a.*,p.name AS patient_name FROM appointments a JOIN patients p ON p.id=a.patient_id WHERE a.id=?`, bookingID)
+			row, err := one(ctx, tx, `SELECT a.*,p.name AS patient_name,`+patientNumberFields+` FROM appointments a JOIN patients p ON p.id=a.patient_id WHERE a.id=?`, bookingID)
 			if err != nil {
 				return nil, err
 			}

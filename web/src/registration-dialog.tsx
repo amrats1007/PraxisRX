@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { westernDigits } from "./i18n";
 import {
   CheckCircle2,
   ClipboardPlus,
@@ -18,6 +19,11 @@ import {
   usePatientMatches,
 } from "./patient-search";
 import { PatientDemographics } from "./patient-demographics";
+import {
+  PatientBirthFields,
+  patientBirthPayload,
+  patientBirthDate,
+} from "./patient-birth";
 import { VisitIntake } from "./visit-intake";
 import { VisitResults } from "./visit-results";
 import { VisitPayments } from "./visit-payments";
@@ -37,6 +43,7 @@ import {
   receptionAge,
   receptionCapabilities,
   receptionLabel,
+  receptionPatientReference,
   requestBookingDay,
   type ReceptionRow,
 } from "./reception-model";
@@ -286,11 +293,16 @@ function RegularRegistrationDialog({
       key,
       context: {
         ...(patient
-          ? { patientId: patient.id, patientName: patient.name }
+          ? {
+              patientId: patient.id,
+              patientNumber: patient.patientNumber,
+              patientName: patient.name,
+            }
           : {}),
         ...(appointment
           ? {
               patientId: appointment.patientId,
+              patientNumber: appointment.patientNumber,
               patientName: appointment.patientName,
               appointmentId: appointment.id,
               appointmentDay: appointment.startAt
@@ -301,6 +313,7 @@ function RegularRegistrationDialog({
         ...(visit
           ? {
               patientId: visit.patientId,
+              patientNumber: visit.patientNumber,
               patientName: visit.patientName,
               visitId: visit.visitId,
             }
@@ -315,7 +328,9 @@ function RegularRegistrationDialog({
     return stored;
   });
   const [mode, setMode] = useState(initialMode),
-    [selected, setSelected] = useState<Row | null>(patient || null),
+    [selected, setSelected] = useState<Row | null>(() =>
+      patient && patient.id === draft.context.patientId ? patient : null,
+    ),
     [creating, setCreating] = useState(
       (newPatient || patientOnly || !!draft.sections.patient) &&
         !draft.context.patientId,
@@ -423,14 +438,17 @@ function RegularRegistrationDialog({
     }
   }, []);
   const patientRecord = useResource<Row>(
-    !selected &&
+    (!selected || receptionPatientReference(selected) === "—") &&
       draft.context.patientId &&
       c.registryRead &&
       !receptionAccessPending
       ? "/staff/patients/" + encodeURIComponent(draft.context.patientId)
       : null,
   );
-  const identity = selected || patientRecord.data;
+  const identity =
+    patientRecord.data?.id === draft.context.patientId
+      ? { ...selected, ...patientRecord.data }
+      : selected;
   const config = useResource<Row>(
     !patientOnly && c.registryRead && !receptionAccessPending
       ? "/staff/workflow-settings"
@@ -442,7 +460,17 @@ function RegularRegistrationDialog({
       types.find((type) => type.enabled !== false)?.id ||
       "",
     priority = fields.priority || "normal",
-    bookingDay = fields.day || day();
+    bookingDay =
+      fields.day ??
+      (fields.startAt ? requestBookingDay(fields.startAt) : day());
+  const bookingTime = fields.startAt
+    ? new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Africa/Cairo",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }).format(new Date(fields.startAt))
+    : "";
   const queueDay = useResource<Row>(
     !patientOnly &&
       c.queueManage &&
@@ -452,26 +480,12 @@ function RegularRegistrationDialog({
       ? "/staff/reception/day"
       : null,
   );
-  const slots = useResource<Row[]>(
-    !patientOnly &&
-      mode === "booking" &&
-      c.booking &&
-      visitType &&
-      !receptionAccessPending &&
-      !visit
-      ? `/staff/appointments/slots?day=${bookingDay}&visitType=${encodeURIComponent(visitType)}&priority=${priority}`
-      : null,
-  );
   const configuredType = types.find((type) => type.id === visitType);
   const configuredPrice =
     priority === "urgent"
       ? (configuredType?.urgentPriceMinor ?? configuredType?.priceMinor ?? 0)
       : (configuredType?.priceMinor ?? 0);
-  const effectivePrice =
-    mode === "booking"
-      ? (slots.data?.find((slot) => slot.startAt === fields.startAt)
-          ?.priceMinor ?? configuredPrice)
-      : configuredPrice;
+  const effectivePrice = configuredPrice;
   const registered =
     !patientOnly &&
     !visit &&
@@ -496,6 +510,18 @@ function RegularRegistrationDialog({
   };
   const bookingReviewRequired =
     !!draft.versions["reviewRequired:appointment.update"];
+  const relatedDrafts = () =>
+    Object.entries(receptionDrafts.current).filter(
+      ([name]) => name === key || name.startsWith(key + ":"),
+    );
+  const isResolvedDraft = (current: ReceptionDraft) =>
+    !Object.keys(current.versions).some((name) =>
+      name.startsWith("reviewRequired:"),
+    ) &&
+    Object.values(current.attempts).every(
+      (attempt) =>
+        attempt.status === "confirmed" && !isReceptionAttemptRunning(attempt),
+    );
   const canStartAnother =
     registered &&
     !pinned &&
@@ -516,25 +542,40 @@ function RegularRegistrationDialog({
         ].includes(stage) &&
         attempt.status === "confirmed" &&
         !isReceptionAttemptRunning(attempt),
-    );
+    ) &&
+    relatedDrafts().every(([, current]) => isResolvedDraft(current));
   const startAnother = () => {
     if (
       !canStartAnother ||
       busy ||
       flow.current ||
       receptionAccessPending ||
-      actor?.id !== owner
+      actor?.id !== owner ||
+      !relatedDrafts().every(([, current]) => isResolvedDraft(current))
     )
       return;
-    draft.context = {
-      patientId: draft.context.patientId,
-      patientName: draft.context.patientName,
-    };
+    for (const [name, current] of relatedDrafts())
+      if (name !== key && receptionDrafts.current[name] === current)
+        delete receptionDrafts.current[name];
+    draft.context = {};
     draft.completedStages = [];
     draft.versions = {};
     draft.sections = {};
     draft.attempts = {};
     resultFiles.current = [];
+    const resultFileInput = document.querySelector<HTMLInputElement>(
+      '#reception-registration-dialog .registration-results-details input[type="file"]',
+    );
+    if (resultFileInput) resultFileInput.value = "";
+    invalidField.current = null;
+    setSelected(null);
+    setCreating(false);
+    setEditing(null);
+    setEditReview(null);
+    setReview(null);
+    setRecoveryStage(null);
+    setRecoveryRows(null);
+    setRecoveryHasMore(false);
     setError("");
     setRevision((r) => r + 1);
   };
@@ -556,18 +597,6 @@ function RegularRegistrationDialog({
         )
         .map((row: Row) => Number(row.queueOrder) || 0),
     ) + 1;
-  const relatedDrafts = () =>
-    Object.entries(receptionDrafts.current).filter(
-      ([name]) => name === key || name.startsWith(key + ":"),
-    );
-  const isResolvedDraft = (current: ReceptionDraft) =>
-    !Object.keys(current.versions).some((name) =>
-      name.startsWith("reviewRequired:"),
-    ) &&
-    Object.values(current.attempts).every(
-      (attempt) =>
-        attempt.status === "confirmed" && !isReceptionAttemptRunning(attempt),
-    );
   const complete = () => {
     if (
       !ownsStage(
@@ -612,6 +641,7 @@ function RegularRegistrationDialog({
             "version",
             "name",
             "dob",
+            "dobEstimated",
             "gender",
             "phone",
             "address",
@@ -655,7 +685,11 @@ function RegularRegistrationDialog({
     if (uncertain) return;
     setSelected(row);
     setCreating(false);
-    draft.context = { patientId: row.id, patientName: row.name };
+    draft.context = {
+      patientId: row.id,
+      patientNumber: row.patientNumber,
+      patientName: row.name,
+    };
     if (recoveryStage === "patient.create") {
       delete draft.versions["reviewRequired:patient.create"];
       setRecoveryStage(null);
@@ -813,9 +847,12 @@ function RegularRegistrationDialog({
             [
               "id",
               "patientId",
+              "patientNumber",
+              "canonicalPatientNumber",
               "patientName",
               "name",
               "dob",
+              "dobEstimated",
               "phone",
               "address",
               "status",
@@ -882,6 +919,7 @@ function RegularRegistrationDialog({
       draft.context = {
         ...draft.context,
         patientId: result.id,
+        patientNumber: result.patientNumber,
         patientName: result.name,
       };
       setSelected(result);
@@ -938,42 +976,14 @@ function RegularRegistrationDialog({
     }
     setBusy(true);
     setError("");
-    let attempt = exact
+    const attempt = exact
       ? draft.attempts[stage]
       : commandAttempt(draft.attempts[stage], path, method, body);
     draft.attempts[stage] = attempt;
     const canContinue = (expected: typeof attempt) =>
       ownsStage(stage) && draft.attempts[stage] === expected;
     try {
-      let result: Row;
-      try {
-        result = await runReceptionAttempt<Row>(attempt);
-      } catch (e) {
-        if (
-          e instanceof ApiError &&
-          e.code === "daily_visit_limit" &&
-          (stage === "visit.arrive" || stage === "appointment.book")
-        ) {
-          if (!canContinue(attempt)) return;
-          const confirmed = await window.confirm(
-            ar
-              ? "تم بلوغ الحد الأقصى. هل تؤكد الحجز مع تجاوز العدد المحدد؟ سيُسجّل التجاوز باسمك."
-              : "The daily or visit-type booking limit has been reached. Confirm booking above the configured count? The override will be recorded under your account.",
-          );
-          if (!canContinue(attempt)) return;
-          if (!confirmed) throw e;
-          const original = attempt;
-          if (!canContinue(original)) return;
-          attempt = commandAttempt(undefined, path, method, {
-            ...original.body,
-            capacityOverride: true,
-          });
-          if (!canContinue(original)) return;
-          draft.attempts[stage] = attempt;
-          if (!canContinue(attempt)) return;
-          result = await runReceptionAttempt<Row>(attempt);
-        } else throw e;
-      }
+      const result = await runReceptionAttempt<Row>(attempt);
       if (!canContinue(attempt)) return;
       if (
         [
@@ -1073,39 +1083,6 @@ function RegularRegistrationDialog({
         reportInvalid(invalid);
         return;
       }
-      let arrivalSlot: string | undefined;
-      if (
-        !patientOnly &&
-        !visit &&
-        mode === "arrival" &&
-        !registered &&
-        !pinned &&
-        !fields.slotAt
-      ) {
-        if (!ownsStage("visit.arrive")) return;
-        setBusy(true);
-        const available = await api<Row[]>(
-          `/staff/reception/slots?visitType=${encodeURIComponent(visitType)}&priority=${priority}`,
-        );
-        if (!ownsStage("visit.arrive")) return;
-        arrivalSlot = available[0]?.startAt;
-        if (!arrivalSlot) {
-          const duration = Number(configuredType?.durationMinutes);
-          const fullVisit =
-            Number.isFinite(duration) && duration > 0
-              ? ar
-                ? `مدة الزيارة كاملة (${duration} دقيقة)`
-                : `the full visit (${duration} minutes)`
-              : ar
-                ? "مدة الزيارة كاملة"
-                : "the full visit";
-          throw new Error(
-            ar
-              ? `لا يوجد وقت متاح اليوم يستوعب ${fullVisit} قبل إغلاق العيادة دون تداخل مع حجز آخر. اختر حجز موعد آخر.`
-              : `No available time remains today for ${fullVisit} before clinic closing without overlapping another booking. Book another appointment.`,
-          );
-        }
-      }
       if (creating) {
         const patientForm = document.getElementById(
           "registration-new-patient-fields",
@@ -1120,7 +1097,7 @@ function RegularRegistrationDialog({
         const values = draft.sections.patient || {};
         const created = await execute("patient.create", "/staff/patients", {
           name: values.name || "",
-          dob: values.dob || "",
+          ...patientBirthPayload(values),
           gender: values.gender,
           phone: values.phone || "",
           address: values.address || "",
@@ -1170,7 +1147,7 @@ function RegularRegistrationDialog({
             ? pinned.startAt || pinned.slotAt
             : fields.slotAt
               ? timestamp(fields.slotAt)
-              : arrivalSlot,
+              : undefined,
           ...(pinned
             ? {
                 appointmentId: pinned.id,
@@ -1518,23 +1495,28 @@ function RegularRegistrationDialog({
       )}
       {recoveryStage && recoveryRows && (
         <section aria-label={ar ? "السجلات الحالية" : "Current records"}>
-          {recoveryRows.map((row) => (
-            <div key={row.id}>
-              <bdi dir="ltr">{row.id}</bdi>
-              <span>
-                {" "}
-                {row.name || row.patientName}{" "}
-                {row.slotAt || row.startAt
-                  ? date(row.slotAt || row.startAt, lang)
-                  : ""}{" "}
-                {receptionLabel(row.status, lang)}
-              </span>
-              <button onClick={() => adoptRecord(row)}>
-                {(ar ? "استخدام السجل الحالي " : "Use existing record ") +
-                  row.id}
-              </button>
-            </div>
-          ))}
+          {recoveryRows.map((row) => {
+            const reference = recoveryStage.startsWith("patient.")
+              ? receptionPatientReference(row)
+              : row.id;
+            return (
+              <div key={row.id}>
+                <bdi dir="ltr">{reference}</bdi>
+                <span>
+                  {" "}
+                  {row.name || row.patientName}{" "}
+                  {row.slotAt || row.startAt
+                    ? date(row.slotAt || row.startAt, lang)
+                    : ""}{" "}
+                  {receptionLabel(row.status, lang)}
+                </span>
+                <button onClick={() => adoptRecord(row)}>
+                  {(ar ? "استخدام السجل الحالي " : "Use existing record ") +
+                    reference}
+                </button>
+              </div>
+            );
+          })}
           {recoveryStage === "patient.create" && (
             <PatientSearch
               value=""
@@ -1627,24 +1609,18 @@ function RegularRegistrationDialog({
                   onChange={(e) => patientEdited({ name: e.target.value })}
                 />
               </label>
-              <label className="field">
-                <span>{t("dob")}</span>
-                <input
-                  name="dob"
-                  aria-label={t("dob")}
-                  type="date"
-                  required
-                  max={day()}
-                  value={patientFields.dob || ""}
-                  onChange={(e) => patientEdited({ dob: e.target.value })}
-                />
-              </label>
+              <PatientBirthFields
+                values={patientFields}
+                onChange={patientEdited}
+                referenceDay={queueDay.data?.day}
+              />
               <label className="field">
                 <span>{t("phone")}</span>
                 <input
                   name="phone"
                   aria-label={t("phone")}
                   type="tel"
+                  lang="en"
                   required
                   value={patientFields.phone || ""}
                   onChange={(e) => patientEdited({ phone: e.target.value })}
@@ -1851,7 +1827,7 @@ function RegularRegistrationDialog({
                 <div>
                   <dt>{t("dob")}</dt>
                   <dd>
-                    <bdi dir="ltr">{identity.dob || "—"}</bdi>
+                    <span>{patientBirthDate(identity, lang)}</span>
                   </dd>
                 </div>
                 <div>
@@ -1865,17 +1841,13 @@ function RegularRegistrationDialog({
                 <div>
                   <dt>{t("phone")}</dt>
                   <dd>
-                    <bdi dir="ltr">{identity.phone || "—"}</bdi>
+                    <bdi dir="ltr">{westernDigits(identity.phone) || "—"}</bdi>
                   </dd>
                 </div>
                 <div className="registration-patient-record">
                   <dt>{ar ? "رقم المريض" : "Patient number"}</dt>
                   <dd>
-                    <bdi dir="ltr">
-                      {identity.canonicalId ||
-                        identity.canonical_id ||
-                        identity.id}
-                    </bdi>
+                    <bdi dir="ltr">{receptionPatientReference(identity)}</bdi>
                   </dd>
                 </div>
                 <div className="registration-patient-address">
@@ -1945,7 +1917,7 @@ function RegularRegistrationDialog({
                     <PatientIdentity patient={editReview} />
                     <p>
                       {t("gender")}: {t(editReview.gender)} · {t("dob")}:{" "}
-                      {editReview.dob}
+                      {patientBirthDate(editReview, lang)}
                     </p>
                     {list(parse(editReview.contacts)).map((contact, index) => (
                       <p key={"contact-" + index}>
@@ -2021,9 +1993,7 @@ function RegularRegistrationDialog({
                 aria-label={t("visitType")}
                 value={visitType}
                 disabled={!!pinned && !editingBooking}
-                onChange={(e) =>
-                  edited({ visitType: e.target.value, startAt: "" })
-                }
+                onChange={(e) => edited({ visitType: e.target.value })}
               >
                 <option value="">—</option>
                 {types
@@ -2041,9 +2011,7 @@ function RegularRegistrationDialog({
                 aria-label={t("priority")}
                 value={priority}
                 disabled={!!pinned && !editingBooking}
-                onChange={(e) =>
-                  edited({ priority: e.target.value, startAt: "" })
-                }
+                onChange={(e) => edited({ priority: e.target.value })}
               >
                 {["normal", "urgent"].map((v) => (
                   <option key={v} value={v}>
@@ -2058,49 +2026,39 @@ function RegularRegistrationDialog({
                   {t("date")}
                   <input
                     type="date"
+                    lang="en"
+                    aria-label={t("date")}
+                    required
                     value={bookingDay}
                     onChange={(e) =>
-                      edited({ day: e.target.value, startAt: "" })
+                      edited({
+                        day: e.target.value,
+                        startAt:
+                          e.target.value && bookingTime
+                            ? timestamp(`${e.target.value}T${bookingTime}`)
+                            : "",
+                      })
                     }
                   />
                 </label>
                 <label className="field">
                   <span>{ar ? "الميعاد" : "Appointment time"}</span>
-                  <select
+                  <input
+                    type="time"
+                    lang="en"
                     aria-label={ar ? "الميعاد" : "Appointment time"}
-                    value={fields.startAt || ""}
-                    onChange={(e) => edited({ startAt: e.target.value })}
-                  >
-                    <option value="">
-                      {ar ? "اختر ميعادًا متاحًا" : "Choose an available time"}
-                    </option>
-                    {editingBooking &&
-                      bookingDay ===
-                        requestBookingDay(
-                          appointment!.startAt || appointment!.slotAt,
-                        ) &&
-                      !(slots.data || []).some(
-                        (slot) =>
-                          slot.startAt ===
-                          (appointment!.startAt || appointment!.slotAt),
-                      ) && (
-                        <option
-                          value={appointment!.startAt || appointment!.slotAt}
-                        >
-                          {date(
-                            appointment!.startAt || appointment!.slotAt,
-                            lang,
-                          )}
-                        </option>
-                      )}
-                    {(slots.data || []).map((slot) => (
-                      <option key={slot.startAt} value={slot.startAt}>
-                        {date(slot.startAt, lang)}
-                      </option>
-                    ))}
-                  </select>
+                    required
+                    value={bookingTime}
+                    onChange={(e) =>
+                      edited({
+                        startAt:
+                          e.target.value && bookingDay
+                            ? timestamp(`${bookingDay}T${e.target.value}`)
+                            : "",
+                      })
+                    }
+                  />
                 </label>
-                {slots.error && <p role="alert">{slots.error}</p>}
               </>
             ) : pinned ? (
               <div>
@@ -2145,6 +2103,7 @@ function RegularRegistrationDialog({
                 <span>{ar ? "الدور" : "Queue position"}</span>
                 <input
                   type="number"
+                  lang="en"
                   min={1}
                   max={100000}
                   aria-label={ar ? "الدور" : "Queue position"}
@@ -2273,6 +2232,7 @@ function RegularRegistrationDialog({
                     <input
                       aria-label={ar ? measurement.ar : measurement.en}
                       type="number"
+                      lang="en"
                       inputMode="decimal"
                       step="any"
                       min={measurement.min}
@@ -2334,14 +2294,15 @@ function RegularRegistrationDialog({
                 <span>{t("time")}</span>
                 <input
                   type="datetime-local"
+                  lang="en"
                   aria-label={t("time")}
                   value={fields.slotAt || ""}
                   onChange={(e) => edited({ slotAt: e.target.value })}
                 />
                 <small>
                   {ar
-                    ? "يُختار أول وقت متاح اليوم ضمن مواعيد العيادة عند تركه فارغًا"
-                    : "Uses today's first available clinic time when left blank"}
+                    ? "يُسجّل وقت الخادم تلقائيًا عند تركه فارغًا"
+                    : "Uses the server time automatically when left blank"}
                 </small>
               </label>
             </details>

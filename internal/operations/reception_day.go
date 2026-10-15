@@ -7,32 +7,36 @@ import (
 	"github.com/misktech/praxisrx/internal/core"
 	"github.com/misktech/praxisrx/internal/identity"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 )
 
 type ReceptionRow struct {
-	Readiness          *ReceptionReadiness        `json:"readiness,omitempty"`
-	AppointmentFunding *clinic.AppointmentFunding `json:"appointmentFunding,omitempty"`
-	ID                 string                     `json:"id"`
-	Kind               string                     `json:"kind"`
-	PatientID          string                     `json:"patientId"`
-	CanonicalPatientID string                     `json:"canonicalPatientId"`
-	PatientName        string                     `json:"patientName"`
-	DOB                string                     `json:"dob"`
-	AppointmentID      string                     `json:"appointmentId,omitempty"`
-	VisitID            string                     `json:"visitId,omitempty"`
-	Version            int64                      `json:"version"`
-	Status             string                     `json:"status"`
-	SlotAt             string                     `json:"slotAt"`
-	ArrivedAt          string                     `json:"arrivedAt,omitempty"`
-	OperatingDay       string                     `json:"operatingDay"`
-	QueueOrder         *int64                     `json:"queueOrder,omitempty"`
-	VisitType          string                     `json:"visitType"`
-	Priority           string                     `json:"priority"`
-	Source             string                     `json:"source"`
-	Notes              string                     `json:"notes"`
+	Readiness              *ReceptionReadiness        `json:"readiness,omitempty"`
+	AppointmentFunding     *clinic.AppointmentFunding `json:"appointmentFunding,omitempty"`
+	ID                     string                     `json:"id"`
+	Kind                   string                     `json:"kind"`
+	PatientID              string                     `json:"patientId"`
+	CanonicalPatientID     string                     `json:"canonicalPatientId"`
+	PatientNumber          string                     `json:"patientNumber"`
+	CanonicalPatientNumber string                     `json:"canonicalPatientNumber"`
+	PatientName            string                     `json:"patientName"`
+	DOB                    string                     `json:"dob"`
+	DOBEstimated           bool                       `json:"dobEstimated"`
+	AppointmentID          string                     `json:"appointmentId,omitempty"`
+	VisitID                string                     `json:"visitId,omitempty"`
+	Version                int64                      `json:"version"`
+	Status                 string                     `json:"status"`
+	SlotAt                 string                     `json:"slotAt"`
+	ArrivedAt              string                     `json:"arrivedAt,omitempty"`
+	OperatingDay           string                     `json:"operatingDay"`
+	QueueOrder             *int64                     `json:"queueOrder,omitempty"`
+	VisitType              string                     `json:"visitType"`
+	Priority               string                     `json:"priority"`
+	Source                 string                     `json:"source"`
+	Notes                  string                     `json:"notes"`
 }
 type ReceptionCounts struct {
 	Expected int `json:"expected"`
@@ -49,7 +53,10 @@ type ReceptionDay struct {
 	Room      *ReceptionRow   `json:"room"`
 	HasMore   bool            `json:"hasMore"`
 }
-type receptionFilters struct{ Status, VisitType, Priority, Source, Search, FromTime, ToTime, Payment, Preparation, Sort string }
+type receptionFilters struct {
+	Status, VisitType, Priority, Source, Search, FromTime, ToTime, Payment, Preparation, Sort string
+	AttendedOnly                                                                              bool
+}
 
 func (s *Service) receptionDay(w http.ResponseWriter, r *http.Request) {
 	limit, offset, err := core.ParsePage(r)
@@ -58,7 +65,14 @@ func (s *Service) receptionDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	f := receptionFilters{q.Get("status"), q.Get("visitType"), q.Get("priority"), q.Get("source"), q.Get("search"), q.Get("fromTime"), q.Get("toTime"), q.Get("payment"), q.Get("preparation"), q.Get("sort")}
+	f := receptionFilters{Status: q.Get("status"), VisitType: q.Get("visitType"), Priority: q.Get("priority"), Source: q.Get("source"), Search: q.Get("search"), FromTime: q.Get("fromTime"), ToTime: q.Get("toTime"), Payment: q.Get("payment"), Preparation: q.Get("preparation"), Sort: q.Get("sort")}
+	if q.Has("attendedOnly") {
+		f.AttendedOnly, err = strconv.ParseBool(q.Get("attendedOnly"))
+		if err != nil {
+			core.Fail(w, r, core.E("invalid_input", 400))
+			return
+		}
+	}
 	// An explicit filter requires its permission, including explicit "all".
 	a := core.ActorFrom(r.Context())
 	if q.Has("payment") && !receptionFinancialRead(a) || q.Has("preparation") && !receptionPreparationRead(a) {
@@ -127,23 +141,25 @@ func (s *Service) validateReceptionFilters(ctx context.Context, a core.Actor, f 
 const receptionCandidates = `WITH RECURSIVE family(root_id,id) AS (
  SELECT id,id FROM patients WHERE canonical_id IS NULL UNION SELECT f.root_id,p.id FROM patients p JOIN family f ON p.canonical_id=f.id
 ), candidates AS (
- SELECT 'appointment:'||a.id AS id,'expected' AS kind,a.patient_id,f.root_id AS canonical_patient_id,p.name AS patient_name,p.dob,a.id AS appointment_id,'' AS visit_id,a.version,'expected' AS status,a.start_at AS slot_at,'' AS arrived_at,? AS operating_day,NULL AS queue_order,a.visit_type,a.priority,a.source,a.notes,0 AS occupied
+ SELECT 'appointment:'||a.id AS id,'expected' AS kind,a.patient_id,f.root_id AS canonical_patient_id,p.name AS patient_name,p.dob,p.dob_estimated,a.id AS appointment_id,'' AS visit_id,a.version,'expected' AS status,a.start_at AS slot_at,'' AS arrived_at,? AS operating_day,NULL AS queue_order,a.visit_type,a.priority,a.source,a.notes,0 AS occupied
  FROM appointments a JOIN patients p ON p.id=a.patient_id LEFT JOIN family f ON f.id=p.id
  WHERE a.status<>'cancelled' AND NOT EXISTS(SELECT 1 FROM visits v WHERE v.appointment_id=a.id)
  AND substr(a.start_at,1,19)>=substr(?,1,19) AND substr(a.start_at,1,19)<substr(?,1,19)
  UNION ALL
- SELECT CASE WHEN v.appointment_id IS NULL THEN 'visit:'||v.id ELSE 'appointment:'||v.appointment_id END,'visit',v.patient_id,f.root_id,p.name,p.dob,COALESCE(v.appointment_id,''),v.id,v.version,v.status,v.slot_at,v.arrived_at,COALESCE(reg.operating_day,''),v.queue_order,v.visit_type,v.priority,COALESCE(reg.source,a.source,'walk-in'),COALESCE(reg.notes,a.notes,''),EXISTS(SELECT 1 FROM room_sessions rs WHERE rs.visit_id=v.id AND rs.exited_at IS NULL)
+ SELECT CASE WHEN v.appointment_id IS NULL THEN 'visit:'||v.id ELSE 'appointment:'||v.appointment_id END,'visit',v.patient_id,f.root_id,p.name,p.dob,p.dob_estimated,COALESCE(v.appointment_id,''),v.id,v.version,v.status,v.slot_at,v.arrived_at,COALESCE(reg.operating_day,''),v.queue_order,v.visit_type,v.priority,COALESCE(reg.source,a.source,'walk-in'),COALESCE(reg.notes,a.notes,''),EXISTS(SELECT 1 FROM room_sessions rs WHERE rs.visit_id=v.id AND rs.exited_at IS NULL)
  FROM visits v JOIN patients p ON p.id=v.patient_id LEFT JOIN family f ON f.id=p.id LEFT JOIN appointments a ON a.id=v.appointment_id LEFT JOIN visit_registration reg ON reg.visit_id=v.id
  WHERE v.status IN ('waiting','in_room') OR (v.status='post_consultation' AND (reg.operating_day=? OR (reg.visit_id IS NULL AND substr(v.arrived_at,1,19)>=substr(?,1,19) AND substr(v.arrived_at,1,19)<substr(?,1,19))))
 )
- SELECT c.* FROM candidates c LEFT JOIN patient_search_terms t ON t.patient_id=c.canonical_patient_id`
+ SELECT c.*,CAST((SELECT number FROM patient_numbers WHERE patient_id=c.patient_id) AS TEXT),
+ COALESCE(CAST((SELECT number FROM patient_numbers WHERE patient_id=c.canonical_patient_id) AS TEXT),'')
+ FROM candidates c LEFT JOIN patient_search_terms t ON t.patient_id=c.canonical_patient_id`
 
 func scanReceptionRow(rs *sql.Rows, loc *time.Location) (ReceptionRow, bool, error) {
 	var row ReceptionRow
 	var canonical sql.NullString
 	var order sql.NullInt64
 	var occupied bool
-	err := rs.Scan(&row.ID, &row.Kind, &row.PatientID, &canonical, &row.PatientName, &row.DOB, &row.AppointmentID, &row.VisitID, &row.Version, &row.Status, &row.SlotAt, &row.ArrivedAt, &row.OperatingDay, &order, &row.VisitType, &row.Priority, &row.Source, &row.Notes, &occupied)
+	err := rs.Scan(&row.ID, &row.Kind, &row.PatientID, &canonical, &row.PatientName, &row.DOB, &row.DOBEstimated, &row.AppointmentID, &row.VisitID, &row.Version, &row.Status, &row.SlotAt, &row.ArrivedAt, &row.OperatingDay, &order, &row.VisitType, &row.Priority, &row.Source, &row.Notes, &occupied, &row.PatientNumber, &row.CanonicalPatientNumber)
 	if err != nil {
 		return row, false, err
 	}
@@ -244,7 +260,7 @@ func (s *Service) readReceptionDay(ctx context.Context, a core.Actor, day string
 	defer tx.Rollback()
 	args := []any{out.Day, core.Time(start), core.Time(next), out.Day, core.Time(start), core.Time(next)}
 	where := " WHERE 1=1"
-	if !receptionQueueRead(a) {
+	if f.AttendedOnly || !receptionQueueRead(a) {
 		where += " AND c.kind='visit'"
 	}
 	for _, filter := range []struct{ column, value string }{{"visit_type", f.VisitType}, {"priority", f.Priority}, {"source", f.Source}} {

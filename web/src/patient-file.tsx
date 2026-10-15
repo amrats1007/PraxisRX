@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { westernDigits } from "./i18n";
 import { download, parse, type Row } from "./api";
 import {
   Badge,
@@ -12,6 +13,7 @@ import {
   useResource,
 } from "./ui";
 import { PatientSearch } from "./patient-search";
+import { patientBirthDate } from "./patient-birth";
 import { PatientVisitHistory } from "./patient-visit-history";
 import {
   PatientRecordCard,
@@ -25,6 +27,7 @@ import {
   receptionCapabilities,
   receptionFinanceAccess,
   receptionLabel,
+  receptionPatientReference,
   type PatientFileContext,
 } from "./reception-model";
 import type { ReceptionDraft } from "./reception-state";
@@ -63,8 +66,10 @@ export function PatientFile({ clinic }: { clinic: Row }) {
         : initial.selection ||
             (workflowContext && {
               patientId: workflowContext.patientId,
+              patientNumber: workflowContext.patientNumber,
               canonicalPatientId:
                 workflowContext.canonicalPatientId || workflowContext.patientId,
+              canonicalPatientNumber: workflowContext.canonicalPatientNumber,
               patientName: workflowContext.patientName,
               visitId: workflowContext.visitId,
             }) ||
@@ -156,7 +161,9 @@ export function PatientFile({ clinic }: { clinic: Row }) {
   const choose = (row: Row) => {
     const value = {
       patientId: row.id,
+      patientNumber: row.patientNumber,
       canonicalPatientId: row.canonicalId || row.canonicalPatientId || row.id,
+      canonicalPatientNumber: row.canonicalPatientNumber,
       patientName: row.name || row.patientName,
       visitId: "",
     };
@@ -169,10 +176,15 @@ export function PatientFile({ clinic }: { clinic: Row }) {
     if (!selection) return;
     const value = {
       patientId: visit.patientId,
+      patientNumber: visit.patientNumber || selection.patientNumber,
       canonicalPatientId:
         visit.canonicalPatientId ||
         patient.data?.canonicalId ||
         selection.canonicalPatientId,
+      canonicalPatientNumber:
+        visit.canonicalPatientNumber ||
+        patient.data?.canonicalPatientNumber ||
+        selection.canonicalPatientNumber,
       patientName: visit.patientName || selection.patientName,
       visitId: visit.id,
     };
@@ -193,9 +205,16 @@ export function PatientFile({ clinic }: { clinic: Row }) {
   };
   const identity = patient.data || {
       id: selection?.patientId,
+      patientNumber: selection?.patientNumber,
       name: selection?.patientName,
     },
-    group = patient.data?.canonicalId || selection?.canonicalPatientId;
+    group = patient.data?.canonicalId || selection?.canonicalPatientId,
+    patientNumber = receptionPatientReference(identity),
+    canonicalNumber = receptionPatientReference({
+      patientNumber:
+        patient.data?.canonicalPatientNumber ||
+        selection?.canonicalPatientNumber,
+    });
   if (!tabs.length || actor?.mustChangePassword)
     return (
       <p role="status">
@@ -266,14 +285,14 @@ export function PatientFile({ clinic }: { clinic: Row }) {
                 </h2>
                 {c.registryRead && patient.data && (
                   <p>
-                    {patient.data.dob || "—"} ·{" "}
+                    {patientBirthDate(patient.data, lang)} ·{" "}
                     {patientAge(patient.data.dob, ar)} ·{" "}
-                    {patient.data.phone || "—"}
+                    {westernDigits(patient.data.phone) || "—"}
                   </p>
                 )}
                 <p className="reception-file-number">
                   {ar ? "رقم المريض: " : "Patient number: "}
-                  <bdi dir="ltr">{selection.patientId}</bdi>
+                  <bdi dir="ltr">{patientNumber}</bdi>
                   {c.registryRead && patient.data?.address && (
                     <span>{patient.data.address}</span>
                   )}
@@ -287,11 +306,12 @@ export function PatientFile({ clinic }: { clinic: Row }) {
                 </button>
                 {showId && (
                   <p id="patient-file-identifier">
-                    <bdi>{selection.patientId}</bdi>
+                    <bdi dir="ltr">{patientNumber}</bdi>
                     <button
+                      disabled={patientNumber === "—"}
                       onClick={() =>
                         navigator.clipboard
-                          .writeText(selection.patientId)
+                          .writeText(patientNumber)
                           .then(() =>
                             notify(
                               ar
@@ -310,7 +330,7 @@ export function PatientFile({ clinic }: { clinic: Row }) {
                         {ar
                           ? "مرجع تجميع التاريخ: "
                           : "History grouping reference: "}
-                        <bdi>{group}</bdi>
+                        <bdi dir="ltr">{canonicalNumber}</bdi>
                       </>
                     )}
                   </p>

@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useApp } from "./ui";
+import { displayLocale } from "./i18n";
 
 export function ReceptionPagination({
   page,
@@ -26,7 +27,7 @@ export function ReceptionPagination({
   const NextIcon = ar ? ArrowLeft : ArrowRight;
   const previous = previousLabel || t("previousPage");
   const next = nextLabel || t("nextPage");
-  const number = new Intl.NumberFormat(ar ? "ar-EG" : "en-GB").format(page);
+  const number = new Intl.NumberFormat(displayLocale(lang)).format(page);
   return (
     <nav
       className="reception-pagination"

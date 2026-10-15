@@ -5,28 +5,31 @@ import (
 	"database/sql"
 	"encoding/json"
 	"github.com/misktech/praxisrx/internal/core"
+	"github.com/misktech/praxisrx/internal/identity"
 	"net/http"
 	"strings"
 	"time"
 )
 
 type ExternalResult struct {
-	RecordVersion int64           `json:"recordVersion"`
-	Restricted    bool            `json:"restricted"`
-	ID            string          `json:"id"`
-	PatientID     string          `json:"patientId"`
-	VisitID       string          `json:"visitId"`
-	Name          string          `json:"name"`
-	Category      string          `json:"category"`
-	TestDate      string          `json:"testDate"`
-	Source        string          `json:"source"`
-	Provider      string          `json:"provider"`
-	Status        string          `json:"status"`
-	RecordID      string          `json:"recordId"`
-	SourceID      string          `json:"sourceId"`
-	Result        json.RawMessage `json:"result"`
-	Version       int64           `json:"version"`
-	AttachmentIDs []string        `json:"attachmentIds"`
+	RecordVersion          int64           `json:"recordVersion"`
+	Restricted             bool            `json:"restricted"`
+	ID                     string          `json:"id"`
+	PatientID              string          `json:"patientId"`
+	PatientNumber          string          `json:"patientNumber"`
+	CanonicalPatientNumber string          `json:"canonicalPatientNumber"`
+	VisitID                string          `json:"visitId"`
+	Name                   string          `json:"name"`
+	Category               string          `json:"category"`
+	TestDate               string          `json:"testDate"`
+	Source                 string          `json:"source"`
+	Provider               string          `json:"provider"`
+	Status                 string          `json:"status"`
+	RecordID               string          `json:"recordId"`
+	SourceID               string          `json:"sourceId"`
+	Result                 json.RawMessage `json:"result"`
+	Version                int64           `json:"version"`
+	AttachmentIDs          []string        `json:"attachmentIds"`
 }
 type externalInput struct {
 	PatientID  string          `json:"patientId"`
@@ -47,7 +50,8 @@ const externalCols = `x.id,x.patient_id,COALESCE(x.visit_id,''),x.name,x.categor
 func externalGet(ctx context.Context, q queryer, id string) (ExternalResult, error) {
 	var x ExternalResult
 	var raw string
-	err := q.QueryRowContext(ctx, "SELECT "+externalCols+" FROM external_results x JOIN records r ON r.id=x.record_id WHERE x.id=? AND r.kind='external_test_result' AND "+core.ExternalRecordIntegrity, id).Scan(&x.ID, &x.PatientID, &x.VisitID, &x.Name, &x.Category, &x.TestDate, &x.Source, &x.Provider, &x.Status, &x.RecordID, &x.SourceID, &raw, &x.Version, &x.Restricted, &x.RecordVersion)
+	var canonicalNumber sql.NullString
+	err := q.QueryRowContext(ctx, "SELECT "+externalCols+","+identity.PatientNumberFields+" FROM external_results x JOIN records r ON r.id=x.record_id JOIN patients p ON p.id=x.patient_id WHERE x.id=? AND r.kind='external_test_result' AND "+core.ExternalRecordIntegrity, id).Scan(&x.ID, &x.PatientID, &x.VisitID, &x.Name, &x.Category, &x.TestDate, &x.Source, &x.Provider, &x.Status, &x.RecordID, &x.SourceID, &raw, &x.Version, &x.Restricted, &x.RecordVersion, &x.PatientNumber, &canonicalNumber)
 	if err == sql.ErrNoRows {
 		return x, core.E("not_found", 404)
 	}
@@ -55,6 +59,7 @@ func externalGet(ctx context.Context, q queryer, id string) (ExternalResult, err
 		return x, err
 	}
 	x.Result = json.RawMessage(raw)
+	x.CanonicalPatientNumber = canonicalNumber.String
 	x.AttachmentIDs = []string{}
 	rs, err := q.QueryContext(ctx, `SELECT f.attachment_id FROM external_result_files f JOIN attachments a ON a.id=f.attachment_id WHERE f.external_result_id=? AND a.patient_id=? AND a.record_id IS NULL AND a.test_order_id IS NULL AND a.thread_id IS NULL ORDER BY a.created_at,a.id`, id, x.PatientID)
 	if err != nil {

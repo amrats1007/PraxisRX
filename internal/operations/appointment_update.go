@@ -28,9 +28,9 @@ func (s *Service) updateAppointment(w http.ResponseWriter, r *http.Request) {
 	s.command(w, r, "appointment.update", id, in, func(tx *sql.Tx) (any, error) {
 		ctx := r.Context()
 		var version int64
-		var patient, actor, status, start string
+		var patient, actor, status string
 		var arrived sql.NullString
-		err := tx.QueryRowContext(ctx, `SELECT version,patient_id,actor_id,status,arrived_at,start_at FROM appointments WHERE id=?`, id).Scan(&version, &patient, &actor, &status, &arrived, &start)
+		err := tx.QueryRowContext(ctx, `SELECT version,patient_id,actor_id,status,arrived_at FROM appointments WHERE id=?`, id).Scan(&version, &patient, &actor, &status, &arrived)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, core.E("not_found", 404)
 		}
@@ -39,9 +39,6 @@ func (s *Service) updateAppointment(w http.ResponseWriter, r *http.Request) {
 		}
 		if version != in.Version {
 			return nil, core.E("conflict", 409)
-		}
-		if err = s.requireWritableAppointmentDay(start); err != nil {
-			return nil, err
 		}
 		var attended int
 		if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM visits WHERE appointment_id=?`, id).Scan(&attended); err != nil {

@@ -10,7 +10,7 @@ async function open(page: Page) {
     .click();
   await expect(page.getByRole("dialog")).toBeVisible();
 }
-test("reviewer approves only after available slot recheck", async ({
+test("reviewer approves the requested time without reading schedule availability", async ({
   page,
 }) => {
   const fixture = await bookingRequestFixture(page);
@@ -24,20 +24,25 @@ test("reviewer approves only after available slot recheck", async ({
   await expect.poll(() => fixture.posts.length).toBe(1);
   expect(fixture.posts[0].path).toBe("/staff/booking-requests/request/approve");
   expect(fixture.posts[0].body.version).toBe(1);
-  expect(fixture.slotReads()).toBeGreaterThanOrEqual(2);
+  expect(fixture.slotReads()).toBe(0);
   await expect(
     page.getByText("Booking confirmed", { exact: true }),
   ).toBeVisible();
 });
-test("occupied requested slot keeps pending and offers alternatives", async ({
+test("reviewer enters an unrestricted manual alternative with guardian agreement", async ({
   page,
 }) => {
-  const fixture = await bookingRequestFixture(page, { occupied: true });
+  const fixture = await bookingRequestFixture(page);
   await open(page);
+  const appointmentDate = page.getByLabel("Date", { exact: true }),
+    appointmentTime = page.getByLabel("Appointment time", { exact: true });
+  await expect(appointmentDate).not.toHaveAttribute("min");
+  await expect(appointmentDate).not.toHaveAttribute("max");
+  await appointmentDate.fill("2020-02-02");
+  await appointmentTime.fill("03:17");
   await expect(
     page.getByRole("button", { name: "Confirm appointment", exact: true }),
   ).toBeDisabled();
-  await page.locator(".booking-request-alternatives button").first().click();
   await page
     .getByLabel("Reason / agreement with the guardian", { exact: true })
     .fill("Guardian agreed to the alternative time");
@@ -49,18 +54,23 @@ test("occupied requested slot keeps pending and offers alternatives", async ({
     .click();
   await expect.poll(() => fixture.posts.length).toBe(1);
   expect(fixture.posts[0].body).toMatchObject({
-    startAt: "2030-01-14T10:00:00Z",
+    startAt: "2020-02-02T01:17:00.000Z",
     reason: "Guardian agreed to the alternative time",
   });
+  expect(fixture.slotReads()).toBe(0);
 });
-test("expired request cannot be confirmed", async ({ page }) => {
+test("staff can confirm a past pending request without clock expiry", async ({
+  page,
+}) => {
   const fixture = await bookingRequestFixture(page, { expired: true });
-  await page.getByLabel("Request status", { exact: true }).selectOption("all");
   await open(page);
-  await expect(
-    page.getByRole("button", { name: "Confirm appointment", exact: true }),
-  ).toHaveCount(0);
-  expect(fixture.posts).toHaveLength(0);
+  await page
+    .getByRole("button", { name: "Confirm appointment", exact: true })
+    .click();
+  await expect.poll(() => fixture.posts.length).toBe(1);
+  expect(fixture.posts[0].body).toEqual({ version: 1, reason: "" });
+  expect(fixture.current().status).toBe("approved");
+  expect(fixture.slotReads()).toBe(0);
 });
 test("review-only permission can read requests and reject but cannot approve", async ({
   page,
@@ -126,7 +136,7 @@ for (const failure of ["binding", "policy"]) {
   });
 }
 
-test("request expiring during approval returns no confirmation", async ({
+test("a terminal expired outcome from the server returns no confirmation", async ({
   page,
 }) => {
   const fixture = await bookingRequestFixture(page, {

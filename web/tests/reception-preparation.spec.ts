@@ -4,6 +4,31 @@ import { resolve } from "node:path";
 import { test, expect } from "@playwright/test";
 import { preparationFixture, row } from "./reception-preparation-fixture";
 import { openReceptionFilters } from "./helpers/reception-fixture";
+
+test("preparation displays numeric patient references without requiring registry access", async ({
+  page,
+}) => {
+  const calls = await preparationFixture(page);
+  await page
+    .getByRole("button", { name: "Maya Synthetic", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Complete pre-visit details",
+  });
+  await expect(dialog.locator(".reception-dialog-identity bdi")).toHaveText(
+    "2468",
+  );
+  const identifiers = dialog.locator("details").filter({
+    has: page.locator("summary", { hasText: "Current patient identifier" }),
+  });
+  await identifiers.locator("summary").click();
+  await expect(identifiers.locator("bdi")).toHaveText(["2468", "1234"]);
+  expect(calls.some((call) => call.path.includes("/staff/patients"))).toBe(
+    false,
+  );
+  expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
+});
+
 test("row preparation allows partial save then completion", async ({
   page,
 }) => {

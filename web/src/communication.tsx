@@ -425,6 +425,7 @@ export function Reports({
           <span>{lang === "ar" ? "من" : "From"}</span>
           <input
             type="date"
+            lang="en"
             value={from}
             onChange={(e) => setFrom(e.target.value)}
           />
@@ -433,6 +434,7 @@ export function Reports({
           <span>{lang === "ar" ? "إلى" : "To"}</span>
           <input
             type="date"
+            lang="en"
             value={to}
             onChange={(e) => setTo(e.target.value)}
           />

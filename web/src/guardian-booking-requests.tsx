@@ -323,6 +323,7 @@ export function GuardianBookingRequests({
                 <span>{t("date")}</span>
                 <input
                   type="date"
+                  lang="en"
                   aria-label={t("date")}
                   min={day()}
                   value={selectedDay}

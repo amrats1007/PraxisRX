@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-func TestHistoricalAppointmentMutationsRejectOriginalCairoDay(t *testing.T) {
+func TestHistoricalStaffAppointmentMutationsRemainAvailable(t *testing.T) {
 	for _, tc := range []struct {
 		name, method, suffix, body string
 	}{
@@ -21,11 +21,11 @@ func TestHistoricalAppointmentMutationsRejectOriginalCairoDay(t *testing.T) {
 			seedCapacityAppointment(t, h, "historical", "2026-10-06T10:00:00Z", "2026-10-06T10:20:00Z", "scheduled", "normal")
 			before := swapState(t, h)
 			code, out := h.call("staff", tc.method, "appointments/historical"+tc.suffix, tc.body, "history-mutation")
-			if code != 409 || out["error"].(map[string]any)["code"] != "appointment_read_only" {
-				t.Fatal("past Cairo day must be read-only", code, out)
+			if code != 200 {
+				t.Fatal("past Cairo day must not lock staff appointment actions", code, out)
 			}
-			if after := swapState(t, h); before != after {
-				t.Fatal("historical mutation changed appointment or command side effects", before, after)
+			if after := swapState(t, h); before == after {
+				t.Fatal("staff action did not change the historical appointment")
 			}
 		})
 	}

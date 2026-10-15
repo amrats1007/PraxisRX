@@ -6,7 +6,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { field, type Row } from "./api";
-import type { Lang } from "./i18n";
+import { westernDigits, type Lang } from "./i18n";
 
 type ClinicProps = { clinic: Row; lang: Lang };
 
@@ -18,11 +18,7 @@ const phoneIcons: Record<string, LucideIcon> = {
 };
 
 function phoneTarget(number: string, kind: string): string | undefined {
-  const ascii = number
-    .trim()
-    .replace(/[٠-٩۰-۹]/g, (digit) =>
-      String(digit.charCodeAt(0) - (digit <= "٩" ? 0x0660 : 0x06f0)),
-    );
+  const ascii = westernDigits(number).trim();
   if (!/^\+?[\d \u00a0().-]+$/.test(ascii)) return;
   let normalized = ascii.replace(/[\s().-]/g, "");
   if (normalized.startsWith("00")) normalized = "+" + normalized.slice(2);
@@ -101,7 +97,7 @@ export function ClinicPhones({ clinic, lang }: ClinicProps) {
               {" "}
               ·{" "}
             </span>
-            <bdi dir="ltr">{phone.number}</bdi>
+            <bdi dir="ltr">{westernDigits(phone.number)}</bdi>
           </>
         );
         return (

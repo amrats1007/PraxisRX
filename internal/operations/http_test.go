@@ -67,7 +67,7 @@ func (h *harness) post(path, body, key string, status int) map[string]any {
 	}
 	return out
 }
-func TestConcurrentAppointmentsHaveOneWinner(t *testing.T) {
+func TestConcurrentStaffAppointmentsCanOverlap(t *testing.T) {
 	h := setup(t)
 	statuses := make(chan int, 2)
 	var wg sync.WaitGroup
@@ -90,20 +90,20 @@ func TestConcurrentAppointmentsHaveOneWinner(t *testing.T) {
 			conflicts++
 		}
 	}
-	if wins != 1 || conflicts != 1 {
+	if wins != 2 || conflicts != 0 {
 		t.Fatalf("wins %d conflicts %d", wins, conflicts)
 	}
 }
-func TestReservationReleasesAtScheduledEndAndNoShowGrace(t *testing.T) {
+func TestStaffNoShowActionHasNoTimeGate(t *testing.T) {
 	h := setup(t)
 	out := h.post("appointments", `{"patientId":"p","startAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "book", 200)
 	id := out["data"].(map[string]any)["id"].(string)
 	h.post("appointments", `{"patientId":"p","startAt":"2026-10-06T14:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "second", 200)
 	h.e.Now = func() time.Time { return time.Date(2026, 10, 6, 10, 20, 0, 0, time.UTC) }
 	h.post("appointments", `{"patientId":"p","startAt":"2026-10-06T15:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "elapsed", 200)
-	h.post("appointments/"+id+"/no-show", `{"version":1}`, "early", 409)
+	h.post("appointments/"+id+"/no-show", `{"version":1}`, "early", 200)
 	h.e.Now = func() time.Time { return time.Date(2026, 10, 6, 10, 35, 0, 0, time.UTC) }
-	h.post("appointments/"+id+"/no-show", `{"version":1}`, "noshow", 200)
+	h.post("appointments/"+id+"/no-show", `{"version":2}`, "noshow", 409)
 }
 func TestGuardianChildRequestDoesNotCreateRegistryAndBindingIsolation(t *testing.T) {
 	h := setup(t)

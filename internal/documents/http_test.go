@@ -455,8 +455,12 @@ func TestMergedGrowthRetainsSourceObservationProvenance(t *testing.T) {
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil || len(out.Data.Points) == 0 {
 		t.Fatal(w.Body.String())
 	}
+	var sourceNumber string
+	if err := h.s.e.DB.QueryRow(`SELECT CAST(number AS TEXT) FROM patient_numbers WHERE patient_id='source'`).Scan(&sourceNumber); err != nil {
+		t.Fatal(err)
+	}
 	for _, p := range out.Data.Points {
-		if p["sourcePatientId"] != "source" || p["sourceDob"] != "2024-01-02" || p["pointId"] != "source-visit:"+p["metric"].(string) || p["ageDays"] != float64(367) {
+		if p["sourcePatientId"] != "source" || p["sourcePatientNumber"] != sourceNumber || p["sourceDob"] != "2024-01-02" || p["pointId"] != "source-visit:"+p["metric"].(string) || p["ageDays"] != float64(367) {
 			t.Fatalf("missing source/canonical-age provenance: %+v", p)
 		}
 	}

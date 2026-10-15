@@ -33,6 +33,7 @@ async function fixture(
           id: `booking-${selectedDay}-${index}`,
           patientId: `patient-${index}`,
           canonicalPatientId: `patient-${index}`,
+          patientNumber: String(1001 + index),
           patientName: `${name} ${selectedDay}`,
           startAt: `${selectedDay}T${index === 0 ? "09" : "10"}:00:00Z`,
           endAt: `${selectedDay}T${index === 0 ? "09" : "10"}:20:00Z`,
@@ -62,38 +63,133 @@ async function fixture(
   };
 }
 
-test("default bookings use tomorrow from the server Cairo day despite a wrong device date", async ({
+test("default bookings use today from the server Cairo day despite a wrong device date", async ({
   page,
 }) => {
   const f = await fixture(page, { clientTime: "2030-03-01T09:00:00Z" });
-  await expect(f.date).toHaveValue("2026-10-14");
-  await expect(f.panel).toContainText("Nour 2026-10-14");
-  await expect.poll(() => f.reads.at(-1)).toBe("2026-10-14");
+  await expect(f.date).toHaveValue("2026-10-13");
+  await expect(f.panel).toContainText("Nour 2026-10-13");
+  await expect.poll(() => f.reads.at(-1)).toBe("2026-10-13");
   expect(f.mutations).toHaveLength(0);
 });
 
-for (const [clientTime, tomorrow] of [
-  ["2026-04-23T20:30:00Z", "2026-04-24"],
-  ["2026-10-29T20:30:00Z", "2026-10-30"],
-  ["2026-12-31T10:00:00Z", "2027-01-01"],
+for (const [clientTime, today] of [
+  ["2026-04-23T20:30:00Z", "2026-04-23"],
+  ["2026-10-29T20:30:00Z", "2026-10-29"],
+  ["2026-12-31T10:00:00Z", "2026-12-31"],
 ])
-  test(`booking-only tomorrow advances the Cairo calendar to ${tomorrow} without queue reads`, async ({
+  test(`booking-only defaults to Cairo today ${today} without queue reads`, async ({
     page,
   }) => {
     const f = await fixture(page, {
       clientTime,
       permissions: ["appointments.manage"],
     });
-    await expect(f.date).toHaveValue(tomorrow);
-    await expect(f.panel).toContainText(`Nour ${tomorrow}`);
+    await expect(f.date).toHaveValue(today);
+    await expect(f.panel).toContainText(`Nour ${today}`);
     expect(f.requests.some((path) => path.includes("/reception/day"))).toBe(
       false,
     );
     expect(f.mutations).toHaveLength(0);
   });
 
+test("clearing an explicit booking date returns to today's bookings", async ({
+  page,
+}) => {
+  const f = await fixture(page);
+  await f.date.fill("2026-10-20");
+  await expect(f.panel).toContainText("Nour 2026-10-20");
+  await f.date.fill("");
+  await expect(f.date).toHaveValue("2026-10-13");
+  await expect(f.panel).toContainText("Nour 2026-10-13");
+  await expect.poll(() => f.reads.at(-1)).toBe("2026-10-13");
+  expect(f.mutations).toHaveLength(0);
+});
+
+test("Arabic booking and waiting rows display Western digits in times", async ({
+  page,
+}) => {
+  const f = await fixture(page, { lang: "ar" });
+  const snapshot = f.day();
+  f.setDay({
+    ...snapshot,
+    rows: snapshot.rows.map((row: Record<string, unknown>) => ({
+      ...row,
+      patientNumber: "2049",
+    })),
+  });
+  await f.pushEvent("reception.queue.changed");
+  await expect(
+    page.locator(".reception-queue-panel .reception-row-identity bdi"),
+  ).toHaveText("2049");
+  await expect(
+    f.panel.locator(".reception-row-identity bdi").first(),
+  ).toHaveText("1001");
+  const queueTime = page
+    .locator('.reception-queue-panel td[data-column="slot"]')
+    .first();
+  await expect(queueTime).toBeVisible();
+  await expect(queueTime).toContainText("12:00");
+  await expect(f.panel.locator(".reception-appointments-table")).toContainText(
+    "12:00",
+  );
+  for (const panel of [f.panel, page.locator(".reception-queue-panel")])
+    await expect(panel).not.toContainText(/[\u0660-\u0669\u06f0-\u06f9]/);
+  const nativeTimeFields = page.locator(
+    '.reception-desk input[type="date"], .reception-desk input[type="time"]',
+  );
+  await expect(nativeTimeFields).toHaveCount(5);
+  for (const field of await nativeTimeFields.all())
+    await expect(field).toHaveAttribute("lang", "en");
+});
+
 for (const lang of ["ar", "en"] as const)
-  test(`${lang} historical bookings keep the date selection and expose only read-only details`, async ({
+  test(`${lang} waiting summary omits expected bookings without removing their arrival action`, async ({
+    page,
+  }) => {
+    const f = await fixture(page, { lang });
+    const snapshot = f.day();
+    f.setDay({
+      ...snapshot,
+      rows: [
+        ...snapshot.rows,
+        {
+          ...snapshot.rows[0],
+          id: "appointment:expected",
+          appointmentId: "expected",
+          visitId: undefined,
+          patientId: "expected-patient",
+          canonicalPatientId: "expected-patient",
+          patientName: "Booked child awaiting arrival",
+          kind: "expected",
+          status: "expected",
+          queueOrder: undefined,
+          arrivedAt: undefined,
+        },
+      ],
+      counts: { ...snapshot.counts, expected: 1 },
+    });
+    await f.pushEvent("reception.queue.changed");
+    const queue = page.locator(".reception-queue-panel");
+    await expect(
+      queue.getByRole("button", {
+        name:
+          lang === "ar" ? "إثبات حضور ومراجعة" : "Confirm arrival and review",
+        exact: true,
+      }),
+    ).toBeVisible();
+    const counts = queue.locator(".reception-counts");
+    await expect(counts.locator(":scope > span")).toHaveCount(2);
+    await expect(counts).not.toContainText(
+      lang === "ar" ? "متوقع" : "Expected",
+    );
+    await expect(counts).toContainText(lang === "ar" ? "منتظر" : "Waiting");
+    await expect(counts).toContainText(lang === "ar" ? "بالغرفة" : "In room");
+    expect(f.mutations).toHaveLength(0);
+  });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} past bookings retain date filters and authorized editing and cancellation`, async ({
     page,
   }) => {
     const f = await fixture(page, { lang });
@@ -106,46 +202,43 @@ for (const lang of ["ar", "en"] as const)
       lang === "ar"
         ? "حجوزات الأيام السابقة للعرض فقط."
         : "Past bookings are read-only.";
-    await expect(f.panel).toContainText(note);
-    await expect(f.panel.locator(".reception-reorder-grip")).toHaveCount(0);
+    await expect(f.panel).not.toContainText(note);
+    await expect(f.panel.locator(".reception-reorder-grip")).toHaveCount(2);
     await expect(
       f.panel.getByRole("button", {
         name: lang === "ar" ? "مراجعة / تعديل" : "Review booking",
         exact: true,
       }),
-    ).toHaveCount(0);
+    ).toHaveCount(2);
     await expect(
       f.panel.getByRole("button", {
         name: lang === "ar" ? "إلغاء الموعد" : "Cancel appointment",
         exact: true,
       }),
-    ).toHaveCount(0);
+    ).toHaveCount(2);
     await f.panel
       .getByRole("button", { name: "Nour 2026-10-12", exact: true })
       .click();
-    const history = page.locator("#reception-booking-history-dialog");
-    await expect(history).toBeVisible();
-    await expect(history).toContainText("Nour 2026-10-12");
-    await expect(history).toContainText("Synthetic booking details");
-    await expect(
-      history.locator(
-        "input:not([disabled]), select:not([disabled]), textarea:not([disabled])",
-      ),
-    ).toHaveCount(0);
-    await expect(page.locator("#reception-registration-dialog")).toHaveCount(0);
+    const editor = page.locator("#reception-registration-dialog");
+    await expect(editor).toBeVisible();
+    await expect(page.locator("#reception-booking-history-dialog")).toHaveCount(
+      0,
+    );
     await expect(page.locator("#reception-cancel-booking-dialog")).toHaveCount(
       0,
     );
     await page.keyboard.press("Escape");
-    await expect(history).toHaveCount(0);
+    await expect(editor).toHaveCount(0);
     await f.panel
       .getByRole("button", {
-        name: lang === "ar" ? "عرض الحجز" : "View booking",
+        name: lang === "ar" ? "إلغاء الموعد" : "Cancel appointment",
         exact: true,
       })
       .last()
       .click();
-    await expect(history).toContainText("Maya 2026-10-12");
+    await expect(
+      page.locator("#reception-cancel-booking-dialog"),
+    ).toBeVisible();
     expect(f.mutations).toHaveLength(0);
   });
 
@@ -173,11 +266,11 @@ test("today remains editable when selected explicitly", async ({ page }) => {
   expect(f.mutations).toHaveLength(0);
 });
 
-test("the untouched default follows tomorrow when the server operating day advances", async ({
+test("the untouched default follows today when the server operating day advances", async ({
   page,
 }) => {
   const f = await fixture(page);
-  await expect(f.date).toHaveValue("2026-10-14");
+  await expect(f.date).toHaveValue("2026-10-13");
   f.setDay({
     ...f.day(),
     day: "2026-10-14",
@@ -185,15 +278,16 @@ test("the untouched default follows tomorrow when the server operating day advan
     nextDayAt: "2026-10-14T21:00:00Z",
   });
   await f.pushEvent("reception.queue.changed");
-  await expect(f.date).toHaveValue("2026-10-15");
-  await expect(f.panel).toContainText("Nour 2026-10-15");
+  await expect(f.date).toHaveValue("2026-10-14");
+  await expect(f.panel).toContainText("Nour 2026-10-14");
   expect(f.mutations).toHaveLength(0);
 });
 
-test("server rollover closes an old edit dialog and leaves its explicitly selected day read-only", async ({
+test("server rollover retains an open editor and actions for its selected booking day", async ({
   page,
 }) => {
   const f = await fixture(page);
+  await f.date.fill("2026-10-12");
   await f.date.fill("2026-10-13");
   await expect(f.panel).toContainText("Nour 2026-10-13");
   await f.panel
@@ -207,13 +301,13 @@ test("server rollover closes an old edit dialog and leaves its explicitly select
     nextDayAt: "2026-10-14T21:00:00Z",
   });
   await f.pushEvent("reception.queue.changed");
-  await expect(page.locator("#reception-registration-dialog")).toHaveCount(0);
+  await expect(page.locator("#reception-registration-dialog")).toBeVisible();
   await expect(f.date).toHaveValue("2026-10-13");
-  await expect(f.panel).toContainText("Past bookings are read-only.");
-  await expect(f.panel.locator(".reception-reorder-grip")).toHaveCount(0);
+  await expect(f.panel).not.toContainText("Past bookings are read-only.");
+  await expect(f.panel.locator(".reception-reorder-grip")).toHaveCount(2);
   await expect(
     f.panel.getByRole("button", { name: "Review booking", exact: true }),
-  ).toHaveCount(0);
+  ).toHaveCount(2);
   expect(f.mutations).toHaveLength(0);
 });
 
@@ -224,20 +318,21 @@ test("booking-only default advances after Cairo midnight without a queue request
     clientTime: "2026-10-13T20:59:00Z",
     permissions: ["appointments.manage"],
   });
-  await expect(f.date).toHaveValue("2026-10-14");
+  await expect(f.date).toHaveValue("2026-10-13");
   await page.clock.runFor(61000);
-  await expect(f.date).toHaveValue("2026-10-15");
-  await expect(f.panel).toContainText("Nour 2026-10-15");
+  await expect(f.date).toHaveValue("2026-10-14");
+  await expect(f.panel).toContainText("Nour 2026-10-14");
   expect(f.requests.some((path) => path.includes("/reception/day"))).toBe(
     false,
   );
   expect(f.mutations).toHaveLength(0);
 });
 
-test("a cancellation dialog closes when its selected day becomes historical", async ({
+test("server rollover retains an open cancellation for its selected booking day", async ({
   page,
 }) => {
   const f = await fixture(page);
+  await f.date.fill("2026-10-12");
   await f.date.fill("2026-10-13");
   await expect(f.panel).toContainText("Nour 2026-10-13");
   await f.panel
@@ -252,18 +347,19 @@ test("a cancellation dialog closes when its selected day becomes historical", as
     nextDayAt: "2026-10-14T21:00:00Z",
   });
   await f.pushEvent("reception.queue.changed");
-  await expect(page.locator("#reception-cancel-booking-dialog")).toHaveCount(0);
+  await expect(page.locator("#reception-cancel-booking-dialog")).toBeVisible();
   await expect(f.date).toHaveValue("2026-10-13");
   await expect(
     f.panel.getByRole("button", { name: "Cancel appointment", exact: true }),
-  ).toHaveCount(0);
+  ).toHaveCount(2);
   expect(f.mutations).toHaveLength(0);
 });
 
-test("rollover closes a retained booking advance after its editor has already closed", async ({
+test("rollover retains a booking advance after its editor has already closed", async ({
   page,
 }) => {
   const f = await fixture(page);
+  await f.date.fill("2026-10-12");
   await f.date.fill("2026-10-13");
   await expect(f.panel).toContainText("Nour 2026-10-13");
   await f.panel
@@ -290,8 +386,8 @@ test("rollover closes a retained booking advance after its editor has already cl
     nextDayAt: "2026-10-14T21:00:00Z",
   });
   await f.pushEvent("reception.queue.changed");
-  await expect(advance).toHaveCount(0);
-  await expect(collect).toHaveCount(0);
+  await expect(advance).toBeVisible();
+  await expect(collect).toHaveCount(1);
   await expect(page.locator(".reception-selection")).toContainText(
     "Nour 2026-10-13",
   );

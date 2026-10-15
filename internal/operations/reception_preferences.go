@@ -142,7 +142,7 @@ func (s *Service) validateReceptionPreferences(r *http.Request, in ReceptionPref
 		for key, value := range view.Filters {
 			switch key {
 			case "status":
-				if !receptionChoice(value, "all", "expected", "waiting", "in_room", "post_consultation", "previous") {
+				if !receptionChoice(value, "all", "expected", "waiting", "in_room", "post_consultation", "previous") && !(view.Panel == "appointments" && value == "scheduled") {
 					return invalid
 				}
 			case "priority":

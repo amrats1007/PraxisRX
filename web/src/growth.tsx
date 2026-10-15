@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { type Row, field, list } from "./api";
 import { Empty, useApp } from "./ui";
+import { displayLocale } from "./i18n";
+import { receptionPatientReference } from "./reception-model";
 
 // Plot only approved reference rows supplied by the growth endpoint. No extrapolation.
 export function GrowthPlot({ growth }: { growth: Row }) {
@@ -79,7 +81,7 @@ export function GrowthPlot({ growth }: { growth: Row }) {
   const py = (value: number) =>
     bottom - ((value - yMin) / Math.max(0.01, yMax - yMin)) * (bottom - top);
   const number = (value: number) =>
-    new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en", {
+    new Intl.NumberFormat(displayLocale(lang), {
       maximumFractionDigits: 1,
     }).format(value);
   return (
@@ -205,7 +207,7 @@ export function GrowthPlot({ growth }: { growth: Row }) {
                       : "Percentile unavailable outside validated reference domain"
                   : number(point.percentile) + "%"}
                 {point.sourcePatientId &&
-                  ` · ${lang === "ar" ? "الهوية الأصلية" : "Original patient"}: ${point.sourcePatientId} · ${lang === "ar" ? "تاريخ الميلاد" : "DOB"}: ${point.sourceDob || ""}`}
+                  ` · ${lang === "ar" ? "الهوية الأصلية" : "Original patient"}: ${receptionPatientReference({ patientNumber: point.sourcePatientNumber })} · ${lang === "ar" ? "تاريخ الميلاد" : "DOB"}: ${point.sourceDob || ""}${point.sourceDobEstimated ? (lang === "ar" ? " (تقريبي)" : " (estimated)") : ""}`}
               </title>
             </circle>
           ))}

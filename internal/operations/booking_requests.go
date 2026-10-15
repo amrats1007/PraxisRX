@@ -12,25 +12,27 @@ import (
 )
 
 type BookingRequest struct {
-	ID                 string `json:"id"`
-	PatientID          string `json:"patientId"`
-	GuardianID         string `json:"guardianId"`
-	StartAt            string `json:"startAt"`
-	VisitType          string `json:"visitType"`
-	Priority           string `json:"priority"`
-	ChiefComplaint     string `json:"chiefComplaint"`
-	Notes              string `json:"notes"`
-	Status             string `json:"status"`
-	EffectiveStatus    string `json:"effectiveStatus"`
-	AppointmentID      string `json:"appointmentId,omitempty"`
-	AppointmentStatus  string `json:"appointmentStatus,omitempty"`
-	AppointmentStartAt string `json:"appointmentStartAt,omitempty"`
-	Reason             string `json:"reason"`
-	Version            int64  `json:"version"`
-	CreatedAt          string `json:"createdAt"`
-	UpdatedAt          string `json:"updatedAt"`
-	PatientName        string `json:"patientName"`
-	GuardianName       string `json:"guardianName"`
+	ID                     string `json:"id"`
+	PatientID              string `json:"patientId"`
+	PatientNumber          string `json:"patientNumber"`
+	CanonicalPatientNumber string `json:"canonicalPatientNumber"`
+	GuardianID             string `json:"guardianId"`
+	StartAt                string `json:"startAt"`
+	VisitType              string `json:"visitType"`
+	Priority               string `json:"priority"`
+	ChiefComplaint         string `json:"chiefComplaint"`
+	Notes                  string `json:"notes"`
+	Status                 string `json:"status"`
+	EffectiveStatus        string `json:"effectiveStatus"`
+	AppointmentID          string `json:"appointmentId,omitempty"`
+	AppointmentStatus      string `json:"appointmentStatus,omitempty"`
+	AppointmentStartAt     string `json:"appointmentStartAt,omitempty"`
+	Reason                 string `json:"reason"`
+	Version                int64  `json:"version"`
+	CreatedAt              string `json:"createdAt"`
+	UpdatedAt              string `json:"updatedAt"`
+	PatientName            string `json:"patientName"`
+	GuardianName           string `json:"guardianName"`
 }
 
 type bookingRequestInput struct {
@@ -49,21 +51,23 @@ type bookingRequestDecisionInput struct {
 
 // Version-one history preserves the immutable original identity. Reads and
 // commands never reinterpret a retained source as the canonical target.
-const bookingRequestSelect = `SELECT r.id,r.patient_id,r.guardian_id,r.start_at,r.visit_type,r.priority,r.chief_complaint,r.notes,r.status,coalesce(r.appointment_id,''),r.reason,r.version,r.created_at,r.updated_at,p.name,g.name,coalesce(a.status,''),coalesce(a.start_at,'')
+const bookingRequestSelect = `SELECT r.id,r.patient_id,r.guardian_id,r.start_at,r.visit_type,r.priority,r.chief_complaint,r.notes,r.status,coalesce(r.appointment_id,''),r.reason,r.version,r.created_at,r.updated_at,p.name,g.name,coalesce(a.status,''),coalesce(a.start_at,''),` + patientNumberFields + `
  FROM booking_requests r JOIN booking_request_history origin ON origin.request_id=r.id AND origin.version=1 AND origin.patient_id=r.patient_id AND origin.guardian_id=r.guardian_id
  JOIN patients p ON p.id=r.patient_id JOIN users g ON g.id=r.guardian_id LEFT JOIN appointments a ON a.id=r.appointment_id`
 
-func scanBookingRequest(scanner interface{ Scan(...any) error }, now time.Time) (BookingRequest, error) {
+func scanBookingRequest(scanner interface{ Scan(...any) error }, now time.Time, expirePending bool) (BookingRequest, error) {
 	var row BookingRequest
-	err := scanner.Scan(&row.ID, &row.PatientID, &row.GuardianID, &row.StartAt, &row.VisitType, &row.Priority, &row.ChiefComplaint, &row.Notes, &row.Status, &row.AppointmentID, &row.Reason, &row.Version, &row.CreatedAt, &row.UpdatedAt, &row.PatientName, &row.GuardianName, &row.AppointmentStatus, &row.AppointmentStartAt)
+	var canonicalNumber sql.NullString
+	err := scanner.Scan(&row.ID, &row.PatientID, &row.GuardianID, &row.StartAt, &row.VisitType, &row.Priority, &row.ChiefComplaint, &row.Notes, &row.Status, &row.AppointmentID, &row.Reason, &row.Version, &row.CreatedAt, &row.UpdatedAt, &row.PatientName, &row.GuardianName, &row.AppointmentStatus, &row.AppointmentStartAt, &row.PatientNumber, &canonicalNumber)
 	if errors.Is(err, sql.ErrNoRows) {
 		return row, core.E("not_found", 404)
 	}
 	if err != nil {
 		return row, err
 	}
+	row.CanonicalPatientNumber = canonicalNumber.String
 	row.EffectiveStatus = row.Status
-	if row.Status == "pending" {
+	if expirePending && row.Status == "pending" {
 		start, err := timeValue(row.StartAt)
 		if err != nil {
 			return row, err
@@ -75,7 +79,7 @@ func scanBookingRequest(scanner interface{ Scan(...any) error }, now time.Time) 
 	return row, nil
 }
 func (s *Service) bookingRequest(ctx context.Context, q queryer, id string, now time.Time) (BookingRequest, error) {
-	return scanBookingRequest(q.QueryRowContext(ctx, bookingRequestSelect+" WHERE r.id=?", id), now)
+	return scanBookingRequest(q.QueryRowContext(ctx, bookingRequestSelect+" WHERE r.id=?", id), now, core.ActorFrom(ctx).Portal != "staff")
 }
 
 func (s *Service) bookingRequestRoutes(m *http.ServeMux, mw core.Middleware) {
@@ -183,8 +187,13 @@ func (s *Service) bookingRequests(w http.ResponseWriter, r *http.Request) {
 			core.Fail(w, r, core.E("invalid_input", 400))
 			return
 		}
-		where += " AND CASE WHEN r.status='pending' AND r.start_at<? THEN 'expired' ELSE r.status END=?"
-		args = append(args, bookingRequestExpiryCutoff(now), status)
+		if actor.Portal == "staff" {
+			where += " AND r.status=?"
+			args = append(args, status)
+		} else {
+			where += " AND CASE WHEN r.status='pending' AND r.start_at<? THEN 'expired' ELSE r.status END=?"
+			args = append(args, bookingRequestExpiryCutoff(now), status)
+		}
 	}
 	limit, offset, err := core.ParsePage(r)
 	if err != nil {
@@ -199,7 +208,7 @@ func (s *Service) bookingRequests(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []BookingRequest{}
 	for cursor.Next() {
-		row, scanErr := scanBookingRequest(cursor, now)
+		row, scanErr := scanBookingRequest(cursor, now, actor.Portal != "staff")
 		if scanErr != nil {
 			cursor.Close()
 			core.Fail(w, r, scanErr)
@@ -351,7 +360,7 @@ func (s *Service) decideBookingRequest(target string) http.HandlerFunc {
 			outcome := target
 			var appointment any
 			appointmentID := ""
-			if request.EffectiveStatus == "expired" {
+			if request.EffectiveStatus == "expired" && actor.Portal != "staff" {
 				outcome = "expired"
 			} else if target == "approved" {
 				start := request.StartAt

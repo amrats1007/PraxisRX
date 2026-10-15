@@ -12,6 +12,8 @@ import (
 	"time"
 )
 
+const patientNumberFields = identity.PatientNumberFields
+
 func (s *Service) registry(m *http.ServeMux, mw core.Middleware) {
 	s.route(m, mw, "GET", "staff/patients", "patients.read", s.patients)
 	s.route(m, mw, "POST", "staff/patients", "patients.register", s.createPatient)
@@ -85,7 +87,13 @@ func (s *Service) registry(m *http.ServeMux, mw core.Middleware) {
 }
 func (s *Service) patients(w http.ResponseWriter, r *http.Request) {
 	search := identity.NormalizeSearch(r.URL.Query().Get("search"))
-	out, err := pageRows(w, r, s.e.DB, "SELECT p.* FROM patients p LEFT JOIN patient_search_terms t ON t.patient_id=p.id WHERE p.canonical_id IS NULL AND (?='' OR instr(COALESCE(t.normalized_text,''),?)>0) ORDER BY p.created_at DESC,p.id DESC", search, search)
+	// A complete public reference must remain first even when many newer phone
+	// numbers contain the same digit. Other matches retain ordinary fuzzy search.
+	const reference = `WITH RECURSIVE reference(id,canonical_id) AS (
+ SELECT p.id,p.canonical_id FROM patient_numbers n JOIN patients p ON p.id=n.patient_id WHERE n.number=? AND CAST(n.number AS TEXT)=?
+ UNION SELECT p.id,p.canonical_id FROM patients p JOIN reference ref ON p.id=ref.canonical_id
+ ) `
+	out, err := pageRows(w, r, s.e.DB, reference+"SELECT p.*,"+patientNumberFields+" FROM patients p LEFT JOIN patient_search_terms t ON t.patient_id=p.id WHERE p.canonical_id IS NULL AND (?='' OR p.id IN (SELECT id FROM reference WHERE canonical_id IS NULL) OR instr(COALESCE(t.normalized_text,''),?)>0) ORDER BY CASE WHEN p.id IN (SELECT id FROM reference WHERE canonical_id IS NULL) THEN 0 ELSE 1 END,p.created_at DESC,p.id DESC", search, search, search, search)
 	core.Handle(w, r, out, err)
 }
 
@@ -93,6 +101,8 @@ type patientInput struct {
 	Version         int64            `json:"version"`
 	Name            string           `json:"name"`
 	DOB             string           `json:"dob"`
+	DOBEstimated    *bool            `json:"dobEstimated,omitempty"`
+	Age             *patientAgeInput `json:"age,omitempty"`
 	Gender          string           `json:"gender"`
 	Phone           string           `json:"phone"`
 	Address         string           `json:"address"`
@@ -108,11 +118,17 @@ func (s *Service) validPatient(in *patientInput) error {
 	return s.validatePatient(in, true)
 }
 func (s *Service) validatePatient(in *patientInput, requirePhone bool) error {
+	if err := s.resolvePatientAge(in); err != nil {
+		return err
+	}
 	in.Name = strings.TrimSpace(in.Name)
 	if !req(in.Name) || len(in.Name) > 200 || len(in.Phone) > 30 || len(in.Address) > 2000 || (in.Gender != "male" && in.Gender != "female" && in.Gender != "unknown") {
 		return core.E("invalid_input", 400)
 	}
 	if in.DOB == "" {
+		if in.DOBEstimated != nil && *in.DOBEstimated {
+			return core.E("invalid_date_of_birth", 400)
+		}
 		if !in.Temporary {
 			return core.E("date_of_birth_required", 400)
 		}
@@ -176,7 +192,7 @@ func validContactPhone(value string) bool {
 	return digits >= 8 && digits <= 15
 }
 func duplicateRows(ctx context.Context, q queryer, id, name, dob, phone string) ([]map[string]any, error) {
-	return rows(ctx, q, "SELECT * FROM patients WHERE id<>? AND canonical_id IS NULL AND ((name=? AND dob=? AND dob<>'') OR (phone=? AND phone<>'')) ORDER BY name,id", id, name, dob, phone)
+	return rows(ctx, q, "SELECT p.*,"+patientNumberFields+" FROM patients p WHERE p.id<>? AND p.canonical_id IS NULL AND ((p.name=? AND p.dob=? AND p.dob<>'') OR (p.phone=? AND p.phone<>'')) ORDER BY p.name,p.id", id, name, dob, phone)
 }
 func (s *Service) createPatient(w http.ResponseWriter, r *http.Request) {
 	var in patientInput
@@ -196,7 +212,9 @@ func (s *Service) createPatient(w http.ResponseWriter, r *http.Request) {
 			return nil, core.E("possible_duplicate", 409)
 		}
 		id := core.ID()
-		_, err = tx.ExecContext(r.Context(), "INSERT INTO patients(id,name,dob,gender,phone,address,guardians,contacts,temporary,identity_reason,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", id, in.Name, in.DOB, in.Gender, in.Phone, in.Address, core.JSON(in.Guardians), core.JSON(in.Contacts), in.Temporary, in.IdentityReason, s.now())
+		estimated := resolvedDOBEstimated(in, nil)
+		in.DOBEstimated = &estimated
+		_, err = tx.ExecContext(r.Context(), "INSERT INTO patients(id,name,dob,dob_estimated,gender,phone,address,guardians,contacts,temporary,identity_reason,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", id, in.Name, in.DOB, estimated, in.Gender, in.Phone, in.Address, core.JSON(in.Guardians), core.JSON(in.Contacts), in.Temporary, in.IdentityReason, s.now())
 		if err != nil {
 			return nil, err
 		}
@@ -206,7 +224,7 @@ func (s *Service) createPatient(w http.ResponseWriter, r *http.Request) {
 		if err := identity.RefreshPatientSearch(r.Context(), tx, id); err != nil {
 			return nil, err
 		}
-		return one(r.Context(), tx, "SELECT * FROM patients WHERE id=?", id)
+		return one(r.Context(), tx, "SELECT p.*,"+patientNumberFields+" FROM patients p WHERE p.id=?", id)
 	})
 }
 func (s *Service) history(ctx context.Context, tx *sql.Tx, id string, body any) error {
@@ -215,7 +233,7 @@ func (s *Service) history(ctx context.Context, tx *sql.Tx, id string, body any) 
 }
 func (s *Service) patient(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	out, err := one(r.Context(), s.e.DB, "SELECT * FROM patients WHERE id=?", id)
+	out, err := one(r.Context(), s.e.DB, "SELECT p.*,"+patientNumberFields+" FROM patients p WHERE p.id=?", id)
 	if err != nil {
 		core.Fail(w, r, err)
 		return
@@ -233,7 +251,7 @@ func (s *Service) patient(w http.ResponseWriter, r *http.Request) {
 }
 func (s *Service) duplicates(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	p, err := one(r.Context(), s.e.DB, "SELECT * FROM patients WHERE id=?", id)
+	p, err := one(r.Context(), s.e.DB, "SELECT p.*,"+patientNumberFields+" FROM patients p WHERE p.id=?", id)
 	if err != nil {
 		core.Fail(w, r, err)
 		return
@@ -258,24 +276,26 @@ func (s *Service) updatePatient(w http.ResponseWriter, r *http.Request) {
 		if err := core.Version(tx, r.Context(), "patients", id, in.Version); err != nil {
 			return nil, err
 		}
-		old, err := one(r.Context(), tx, "SELECT * FROM patients WHERE id=?", id)
+		old, err := one(r.Context(), tx, "SELECT p.*,"+patientNumberFields+" FROM patients p WHERE p.id=?", id)
 		if err != nil {
 			return nil, err
 		}
 		if old["canonicalId"] != nil {
 			return nil, core.E("merged_patient", 409)
 		}
-		if err = s.history(r.Context(), tx, id, map[string]any{"action": "amend", "reason": in.Reason, "original": old}); err != nil {
+		estimated := resolvedDOBEstimated(in, old)
+		in.DOBEstimated = &estimated
+		if err = s.history(r.Context(), tx, id, map[string]any{"action": "amend", "reason": in.Reason, "original": old, "snapshot": in}); err != nil {
 			return nil, err
 		}
-		_, err = tx.ExecContext(r.Context(), "UPDATE patients SET name=?,dob=?,gender=?,phone=?,address=?,guardians=?,contacts=?,temporary=?,identity_reason=?,version=version+1 WHERE id=?", in.Name, in.DOB, in.Gender, in.Phone, in.Address, core.JSON(in.Guardians), core.JSON(in.Contacts), in.Temporary, in.IdentityReason, id)
+		_, err = tx.ExecContext(r.Context(), "UPDATE patients SET name=?,dob=?,dob_estimated=?,gender=?,phone=?,address=?,guardians=?,contacts=?,temporary=?,identity_reason=?,version=version+1 WHERE id=?", in.Name, in.DOB, estimated, in.Gender, in.Phone, in.Address, core.JSON(in.Guardians), core.JSON(in.Contacts), in.Temporary, in.IdentityReason, id)
 		if err != nil {
 			return nil, err
 		}
 		if err := identity.RefreshPatientSearch(r.Context(), tx, id); err != nil {
 			return nil, err
 		}
-		return one(r.Context(), tx, "SELECT * FROM patients WHERE id=?", id)
+		return one(r.Context(), tx, "SELECT p.*,"+patientNumberFields+" FROM patients p WHERE p.id=?", id)
 	})
 }
 func (s *Service) merge(w http.ResponseWriter, r *http.Request) {
@@ -491,7 +511,7 @@ func (s *Service) children(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	patients, err := rows(r.Context(), s.e.DB, "SELECT p.*,b.relationship FROM patients p JOIN bindings b ON b.patient_id=p.id WHERE b.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' ORDER BY p.created_at DESC,p.id DESC LIMIT ? OFFSET ?", id, limit+1, offset)
+	patients, err := rows(r.Context(), s.e.DB, "SELECT p.*,"+patientNumberFields+",b.relationship FROM patients p JOIN bindings b ON b.patient_id=p.id WHERE b.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' ORDER BY p.created_at DESC,p.id DESC LIMIT ? OFFSET ?", id, limit+1, offset)
 	if err != nil {
 		core.Fail(w, r, err)
 		return
@@ -584,6 +604,6 @@ func (s *Service) guardianDemographics(w http.ResponseWriter, r *http.Request) {
 		if err := identity.RefreshPatientSearch(ctx, tx, id); err != nil {
 			return nil, err
 		}
-		return one(ctx, tx, "SELECT id,name,dob,gender,phone,address,version FROM patients WHERE id=?", id)
+		return one(ctx, tx, "SELECT p.id,p.name,p.dob,p.dob_estimated,p.gender,p.phone,p.address,p.version,"+patientNumberFields+" FROM patients p WHERE p.id=?", id)
 	})
 }

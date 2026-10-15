@@ -10,6 +10,9 @@ import (
 )
 
 func (s *Service) registerFinance(mux *http.ServeMux, mw core.Middleware) {
+	s.route(mux, mw, "GET", "staff/visits/{id}/refund-options", "refunds.request", false, s.visitRefundOptions)
+	s.route(mux, mw, "GET", "staff/visits/{id}/refund-requests", "refunds.request", false, s.visitRefundRequests)
+	s.route(mux, mw, "POST", "staff/visits/{id}/refund-requests", "refunds.request", false, s.requestVisitRefund)
 	s.route(mux, mw, "POST", "staff/appointments/{id}/advance-payments", "payments.record", false, s.advancePayment)
 	s.route(mux, mw, "GET", "staff/appointments/{id}/advance-payments", paymentProofRead, false, s.advanceProof)
 	s.route(mux, mw, "GET", "staff/register/{id}", "payments.record|refunds.execute", false, s.registerProof)
@@ -620,6 +623,15 @@ func (s *Service) changeRefund(w http.ResponseWriter, r *http.Request, action st
 			var reason string
 			if err = tx.QueryRowContext(ctx, "SELECT reason FROM refunds WHERE id=?", id).Scan(&reason); err != nil {
 				return nil, err
+			}
+			var visit sql.NullString
+			if err = tx.QueryRowContext(ctx, "SELECT visit_id FROM refunds WHERE id=?", id).Scan(&visit); err != nil {
+				return nil, err
+			}
+			if visit.Valid {
+				if err = s.releaseVisitRefundAllocations(ctx, tx, payment, visit.String, id, amount, reason); err != nil {
+					return nil, err
+				}
 			}
 			if err = s.releaseRefundAdvancesTx(ctx, tx, payment, amount, "Refund "+id+": "+reason); err != nil {
 				return nil, err

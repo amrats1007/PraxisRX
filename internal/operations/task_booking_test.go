@@ -52,7 +52,7 @@ func taskBookingAppointment(t *testing.T, out map[string]any) string {
 func TestTaskBookingAtomicFailureLeavesTaskPending(t *testing.T) {
 	h, task := taskBookingFixture(t)
 	h.post("appointments", `{"patientId":"q","startAt":"2026-10-07T13:00:00+03:00","visitType":"consult","priority":"normal","source":"staff"}`, "occupied", 200)
-	h.post("tasks/"+task+"/book", taskBookingBody, "failed", 409)
+	h.post("tasks/"+task+"/book", strings.Replace(taskBookingBody, `"visitType":"consult"`, `"visitType":"missing"`, 1), "failed", 400)
 	var status string
 	var version, links, commands int
 	h.db.QueryRow("SELECT status,version FROM tasks WHERE id=?", task).Scan(&status, &version)

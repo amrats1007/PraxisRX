@@ -14,6 +14,7 @@ import {
 import { api, field, list, children, parse, type Row } from "./api";
 import { hasPermission, staffWorkspaceRole } from "./workspace-model";
 import { receptionIntakeDrafts } from "./reception-state";
+import { receptionPatientReference } from "./reception-model";
 import {
   Action,
   Badge,
@@ -541,7 +542,11 @@ export function Patients() {
                 {
                   key: "id",
                   title: lang === "ar" ? "رقم الملف" : "Record ID",
-                  render: (r) => <span className="mono small">{r.id}</span>,
+                  render: (r) => (
+                    <span className="mono small">
+                      {receptionPatientReference(r)}
+                    </span>
+                  ),
                 },
               ]}
             />
@@ -842,6 +847,7 @@ function LegacyAppointments({
           <span>{t("date")}</span>
           <input
             type="date"
+            lang="en"
             value={selectedDay}
             onChange={(e) => {
               setDay(e.target.value);

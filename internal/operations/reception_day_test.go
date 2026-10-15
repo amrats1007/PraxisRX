@@ -236,29 +236,28 @@ func TestReceptionDayFractionalBoundaryAndSkippedMidnight(t *testing.T) {
 		t.Fatal(data)
 	}
 }
-func TestMultipleFutureAppointmentsWithoutOverlap(t *testing.T) {
+func TestMultipleStaffFutureAppointmentsMayOverlap(t *testing.T) {
 	h := setup(t)
 	h.e.Now = func() time.Time { return time.Date(2026, 10, 13, 9, 0, 0, 0, time.UTC) }
 	booking(t, h, "p", "2026-10-13T13:00:00+03:00", "first")
 	booking(t, h, "p", "2026-10-14T13:00:00+03:00", "second")
 	code, out := h.call("staff", "POST", "appointments", `{"patientId":"p","startAt":"2026-10-14T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "overlap")
-	if code != 409 || out["error"].(map[string]any)["code"] != "slot_unavailable" {
+	if code != 200 {
 		t.Fatal(code, out)
 	}
 	noAttendance(t, h)
 }
-func TestArrivalFutureDayRejected(t *testing.T) {
+func TestStaffArrivalFutureDayAccepted(t *testing.T) {
 	h := setup(t)
 	h.e.Now = func() time.Time { return time.Date(2026, 10, 13, 9, 0, 0, 0, time.UTC) }
 	id := booking(t, h, "p", "2026-10-14T13:00:00+03:00", "book")
 	code, out := h.call("staff", "POST", "visits", fmt.Sprintf(`{"patientId":"p","appointmentId":%q}`, id), "arrive")
-	if code != 409 || out["error"].(map[string]any)["code"] != "arrival_before_appointment_day" {
+	if code != 200 || out["data"].(map[string]any)["status"] != "waiting" {
 		t.Fatal(code, out)
 	}
-	noAttendance(t, h)
 	var arrived any
 	h.db.QueryRow(`SELECT arrived_at FROM appointments WHERE id=?`, id).Scan(&arrived)
-	if arrived != nil {
+	if arrived == nil {
 		t.Fatal(arrived)
 	}
 }

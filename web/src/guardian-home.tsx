@@ -15,6 +15,7 @@ import {
 import { children, field, list, type Row } from "./api";
 import { ClinicContactDetails } from "./clinic-presentation";
 import { Badge, Card, date, day, State, useApp, useResource } from "./ui";
+import { displayLocale } from "./i18n";
 import "./guardian-home.css";
 
 export function GuardianHome({ clinic }: { clinic: Row }) {
@@ -46,7 +47,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
   };
   const birthDate = (value: string) =>
     value
-      ? new Intl.DateTimeFormat(arabic ? "ar-EG" : "en-GB", {
+      ? new Intl.DateTimeFormat(displayLocale(lang), {
           dateStyle: "medium",
           timeZone: "UTC",
         }).format(new Date(value + "T00:00:00Z"))
@@ -129,7 +130,15 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                       </div>
                     </div>
                     <p className="guardian-child-dob">
-                      {t("dob")} <span>{birthDate(child.dob)}</span>
+                      {t("dob")}{" "}
+                      <span>
+                        {birthDate(child.dob)}
+                        {child.dobEstimated
+                          ? arabic
+                            ? " (تقريبي)"
+                            : " (estimated)"
+                          : ""}
+                      </span>
                     </p>
                     <div className="guardian-child-actions">
                       <button

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { field, list, parse, type Row } from "./api";
 import { CommandForm, Field, useApp } from "./ui";
 import { usePatientMatches, PatientIdentity } from "./patient-search";
+import { PatientBirthFields, patientBirthPayload } from "./patient-birth";
 export function PatientDemographics({
   patient,
   onSubmit,
@@ -40,13 +41,14 @@ export function PatientDemographics({
       submitLabel={submitLabel || (lang === "ar" ? "حفظ الطفل" : "Save child")}
       draft={draft ? { ...draft, gender: selectedGender } : undefined}
       onDraft={(values) => {
-        setInput(values);
-        onDraft?.({ ...values, contacts });
+        const next = { ...input, ...values };
+        setInput(next);
+        onDraft?.({ ...next, contacts });
       }}
       onSubmit={(v) =>
         onSubmit({
           name: v.name,
-          dob: v.dob,
+          ...patientBirthPayload({ ...input, ...v }, patient),
           gender: v.gender,
           phone: v.phone,
           address: v.address,
@@ -80,12 +82,15 @@ export function PatientDemographics({
         required
         defaultValue={patient?.name}
       />
-      <Field
-        name="dob"
-        label={t("dob")}
-        type="date"
+      <PatientBirthFields
+        values={input}
+        patient={patient}
         required={!temporary}
-        defaultValue={patient?.dob}
+        onChange={(patch) => {
+          const next = { ...input, ...patch };
+          setInput(next);
+          onDraft?.({ ...next, contacts });
+        }}
       />
       <Field
         name="gender"

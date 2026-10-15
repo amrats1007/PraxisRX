@@ -58,7 +58,17 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	if _, err = tx.ExecContext(ctx, Schema); err != nil {
 		return fail(err)
 	}
-	if err = applyReceptionSchema(ctx, tx); err != nil {
+	if err = applyPatientBirthProvenance(ctx, tx); err != nil {
+		return fail(err)
+	}
+	if err = applyRefundVisitScope(ctx, tx); err != nil {
+		return fail(err)
+	}
+	numbered, err := applyPatientNumbers(ctx, tx)
+	if err != nil {
+		return fail(err)
+	}
+	if err = applyReceptionSchema(ctx, tx, numbered); err != nil {
 		return fail(err)
 	}
 	if _, err = tx.ExecContext(ctx, "INSERT OR IGNORE INTO schema_version(version,applied_at) VALUES(1,strftime('%Y-%m-%dT%H:%M:%fZ','now'))"); err != nil {

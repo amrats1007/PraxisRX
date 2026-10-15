@@ -212,6 +212,14 @@ async function keyboardMove(grip: Locator, direction: "ArrowUp" | "ArrowDown") {
   await grip.press("Enter");
 }
 
+async function showFixtureBookingDay(page: Page) {
+  await openReceptionFilters(page, "appointments");
+  await page
+    .locator(".reception-booking-panel")
+    .getByLabel("Appointment date", { exact: true })
+    .fill("2026-10-14");
+}
+
 test("queue keyboard move inserts after its anchor using both versions", async ({
   page,
 }) => {
@@ -242,6 +250,7 @@ test("booking keyboard drop swaps only the source and target times", async ({
 }) => {
   const f = await fixture(page),
     panel = page.locator(".reception-booking-panel");
+  await showFixtureBookingDay(page);
   await keyboardMove(
     panel.getByRole("button", {
       name: "Swap appointment time for Nour booking",
@@ -328,6 +337,64 @@ for (const lang of ["ar", "en"] as const)
     ).toBe("none");
   });
 
+test("queue pointer drop onto an earlier row inserts at its position and shifts every intervening child", async ({
+  page,
+}) => {
+  const f = await fixture(page),
+    panel = page.locator(".reception-queue-panel");
+  await pointerMove(
+    page,
+    panel.getByRole("button", { name: "Reorder Maya", exact: true }),
+    panel.locator("tbody tr").filter({ hasText: "Nour" }),
+    "after",
+  );
+  await expect.poll(() => f.writes.length).toBe(1);
+  expect(f.writes[0]).toMatchObject({
+    path: "/api/v1/staff/visits/v3/queue/reorder",
+    body: {
+      version: 3,
+      anchorVisitId: "v1",
+      anchorVersion: 1,
+      placement: "before",
+    },
+  });
+  await expect(
+    panel
+      .locator("tbody tr")
+      .filter({ has: page.locator(".reception-reorder-grip") })
+      .locator(".reception-child"),
+  ).toHaveText(["Maya", "Nour", "Adam"]);
+});
+
+test("queue pointer drop onto a later row inserts at its position and shifts every intervening child", async ({
+  page,
+}) => {
+  const f = await fixture(page),
+    panel = page.locator(".reception-queue-panel");
+  await pointerMove(
+    page,
+    panel.getByRole("button", { name: "Reorder Nour", exact: true }),
+    panel.locator("tbody tr").filter({ hasText: "Maya" }),
+    "before",
+  );
+  await expect.poll(() => f.writes.length).toBe(1);
+  expect(f.writes[0]).toMatchObject({
+    path: "/api/v1/staff/visits/v1/queue/reorder",
+    body: {
+      version: 1,
+      anchorVisitId: "v3",
+      anchorVersion: 3,
+      placement: "after",
+    },
+  });
+  await expect(
+    panel
+      .locator("tbody tr")
+      .filter({ has: page.locator(".reception-reorder-grip") })
+      .locator(".reception-child"),
+  ).toHaveText(["Adam", "Maya", "Nour"]);
+});
+
 test("grip click and Escape do not mutate; patient action remains usable", async ({
   page,
 }) => {
@@ -368,6 +435,7 @@ test("only current waiting visits and unarrived scheduled bookings expose grips"
   page,
 }) => {
   await fixture(page);
+  await showFixtureBookingDay(page);
   await expect(
     page.locator(".reception-queue-panel .reception-reorder-grip"),
   ).toHaveCount(3);
@@ -428,6 +496,7 @@ test("pending moves disable new gestures without changing clinical rows optimist
 }) => {
   const f = await fixture(page, { outcome: "delayed" }),
     panel = page.locator(".reception-queue-panel");
+  await showFixtureBookingDay(page);
   await keyboardMove(
     panel.getByRole("button", { name: "Reorder Nour", exact: true }),
     "ArrowDown",

@@ -139,89 +139,66 @@ async function fillNewPatientIdentity(dialog: Locator, ar: boolean) {
 
 for (const lang of ["ar", "en"] as const) {
   for (const availability of ["empty", "failed"] as const)
-    test(`${lang} after-search registration brings ${availability} availability feedback into view`, async ({
+    test(`${lang} after-search registration succeeds without reading ${availability} schedule availability`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1280, height: 720 });
       const f = await fixture(page, lang);
-      if (availability === "empty")
-        await page.route("**/api/v1/staff/workflow-settings", (route) =>
-          route.fulfill({
-            json: {
-              data: {
-                schedule: {
-                  visitTypes: [
-                    {
-                      id: "exam",
-                      nameAr: "كشف",
-                      nameEn: "Examination",
-                      enabled: true,
-                      durationMinutes: 55,
-                    },
-                  ],
-                },
-              },
-            },
-          }),
-        );
       let availabilityChecks = 0;
+      const writes: { path: string; body: any }[] = [];
       await page.route("**/api/v1/staff/reception/slots?**", (route) => {
         availabilityChecks++;
-        return availability === "empty"
-          ? route.fulfill({ json: { data: [] } })
-          : route.fulfill({
-              status: 503,
-              json: {
-                error: {
-                  code: "availability_failed",
-                  message: f.ar
-                    ? "تعذر التحقق من مواعيد العيادة اليوم"
-                    : "Cannot check today's clinic availability",
+        return route.fulfill(
+          availability === "empty"
+            ? { json: { data: [] } }
+            : {
+                status: 503,
+                json: {
+                  error: {
+                    code: "availability_failed",
+                    message: "Schedule unavailable",
+                  },
                 },
               },
-            });
+        );
       });
+      for (const endpoint of ["patients", "visits"])
+        await page.route(`**/api/v1/staff/${endpoint}`, (route) => {
+          const request = route.request();
+          if (request.method() !== "POST") return route.fallback();
+          const body = request.postDataJSON();
+          writes.push({ path: endpoint, body });
+          return route.fulfill({
+            json: {
+              data:
+                endpoint === "patients"
+                  ? { ...body, id: "schedule-free-patient", version: 1 }
+                  : {
+                      ...body,
+                      id: "schedule-free-visit",
+                      status: "waiting",
+                      slotAt: f.day().serverNow,
+                      version: 1,
+                      queueOrder: 2,
+                    },
+            },
+          });
+        });
       await searchFor(page, f.search, f.noMatchQuery, f.results, 1);
       await f.action.click();
       const dialog = await expectCombinedRegistration(page, f.ar);
       await fillNewPatientIdentity(dialog, f.ar);
-      const save = dialog.getByRole("button", {
-        name: f.ar ? "تسجيل في الانتظار" : "Register in waiting",
-        exact: true,
-      });
-      await save.scrollIntoViewIfNeeded();
-      expect(
-        await dialog
-          .locator(".modal-content")
-          .evaluate((element) => element.scrollTop),
-      ).toBeGreaterThan(0);
-      await save.click();
-      const feedback = dialog.getByRole("alert");
-      await expect(feedback).toContainText(
-        availability === "empty"
-          ? f.ar
-            ? "لا يوجد وقت متاح اليوم يستوعب مدة الزيارة كاملة (55 دقيقة) قبل إغلاق العيادة"
-            : "No available time remains today for the full visit (55 minutes) before clinic closing"
-          : f.ar
-            ? "تعذر التحقق"
-            : "Cannot check today's clinic availability",
-      );
-      await expect(feedback).toBeInViewport();
-      await expect(feedback).toBeFocused();
-      await expect(save).toBeEnabled();
-      expect(f.mutations).toEqual([]);
-
       await dialog
-        .locator(".modal-content")
-        .evaluate((element) => element.scrollTo({ top: 0 }));
-      await expect(feedback).not.toBeInViewport();
-      await save.scrollIntoViewIfNeeded();
-      await save.click();
-      await expect.poll(() => availabilityChecks).toBe(2);
-      await expect(feedback).toBeInViewport();
-      await expect(feedback).toBeFocused();
-      await expect(save).toBeEnabled();
-      expect(f.mutations).toEqual([]);
+        .getByRole("button", {
+          name: f.ar ? "تسجيل في الانتظار" : "Register in waiting",
+          exact: true,
+        })
+        .click();
+      await expect(dialog).toHaveCount(0);
+      expect(availabilityChecks).toBe(0);
+      expect(writes.map((write) => write.path)).toEqual(["patients", "visits"]);
+      expect(writes[1].body).not.toHaveProperty("slotAt");
+      expect(writes[1].body.patientId).toBe("schedule-free-patient");
     });
 
   test(`${lang} after-search registration reveals an invalid measurement in a collapsed section`, async ({
@@ -273,8 +250,8 @@ for (const lang of ["ar", "en"] as const) {
         version: 1,
       },
       clinicClosedMessage = f.ar
-        ? "وقت التسجيل خارج مواعيد عمل العيادة"
-        : "Registration time is outside clinic working hours";
+        ? "راجع بيانات التسجيل ثم أعد المحاولة"
+        : "Review registration data and retry";
     let arrivalAttempts = 0;
     for (const endpoint of ["patients", "visits"])
       await page.route(`**/api/v1/staff/${endpoint}`, (route) => {
@@ -293,7 +270,7 @@ for (const lang of ["ar", "en"] as const) {
           return route.fulfill({
             status: 409,
             json: {
-              error: { code: "clinic_closed", message: clinicClosedMessage },
+              error: { code: "invalid_input", message: clinicClosedMessage },
             },
           });
         const visit = {
@@ -490,6 +467,56 @@ for (const lang of ["ar", "en"] as const) {
   });
 }
 
+test("staff booking accepts an arbitrary past off-grid time without reading configured slots", async ({
+  page,
+}) => {
+  const f = await fixture(page, "en");
+  const writes: { path: string; body: any }[] = [];
+  let slotReads = 0;
+  await page.route("**/api/v1/staff/appointments/slots?**", (route) => {
+    slotReads++;
+    return route.fulfill({
+      status: 503,
+      json: { error: { code: "unavailable", message: "No schedule" } },
+    });
+  });
+  for (const endpoint of ["patients", "appointments"])
+    await page.route(`**/api/v1/staff/${endpoint}`, (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      const body = route.request().postDataJSON();
+      writes.push({ path: endpoint, body });
+      return route.fulfill({
+        json: {
+          data: {
+            ...body,
+            id: endpoint === "patients" ? "free-patient" : "free-booking",
+            version: 1,
+            status: "scheduled",
+          },
+        },
+      });
+    });
+  await searchFor(page, f.search, f.noMatchQuery, f.results, 1);
+  await f.action.click();
+  const dialog = await expectCombinedRegistration(page, false);
+  await fillNewPatientIdentity(dialog, false);
+  await dialog
+    .getByRole("button", { name: "Book appointment", exact: true })
+    .click();
+  await dialog.getByLabel("Date", { exact: true }).fill("2020-01-02");
+  await dialog.getByLabel("Appointment time", { exact: true }).fill("03:17");
+  await dialog
+    .getByRole("button", { name: "Confirm booking", exact: true })
+    .click();
+  await expect(dialog).toHaveCount(0);
+  expect(slotReads).toBe(0);
+  expect(writes.map((write) => write.path)).toEqual([
+    "patients",
+    "appointments",
+  ]);
+  expect(writes[1].body.startAt).toBe("2020-01-02T01:17:00.000Z");
+});
+
 test("Arabic after-search registration creates one new patient and its waiting visit", async ({
   page,
 }) => {
@@ -590,8 +617,8 @@ test("Arabic after-search registration creates one new patient and its waiting v
     patientId: patient.id,
     visitType: "exam",
     priority: "normal",
-    slotAt,
   });
+  expect(writes[1].body).not.toHaveProperty("slotAt");
   expect(writes[1].body).not.toHaveProperty("appointmentId");
   expect(writes.every((write) => !!write.key)).toBe(true);
   expect(writes[1].key).not.toBe(writes[0].key);

@@ -4155,6 +4155,25 @@
             }
           },
           {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Optional Africa/Cairo booking date. Reception defaults to the current server day."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Explicit reception projection filter. scheduled returns only scheduled bookings without a linked visit; all retains booking history. Other reception operational status filters remain supported."
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -4355,7 +4374,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Staff booking accepts any valid timestamp independently of schedule hours, duration windows, time grids, past/future dates, overlaps and configured quotas. Patient/type/fee, permission and idempotency validation remains. Guardian self-service retains its separate configured constraints."
       }
     },
     "/api/v1/staff/appointments/{id}/cancel": {
@@ -16975,7 +16995,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Staff registration is independent of clinic hours, duration windows, time grids, same-day restrictions, reservation overlaps and configured quotas. Omitted walk-in slotAt uses the server time inside the idempotent command. Valid patient/type/fee, permissions, versions and clinical state remain enforced."
       }
     },
     "/api/v1/staff/visits/{id}/cancel": {
@@ -20745,7 +20766,7 @@
           }
         },
         "x-permission": "queue.manage|visits.manage",
-        "description": "Checks current clinic hours and reservations before new-patient registration. The server selects the clinic day; a caller-supplied day is ignored. Does not create a patient, appointment or visit."
+        "description": "Advisory configured availability for the current server Cairo day, retained for compatibility. Staff registration and booking do not depend on these intervals. Does not create a patient, appointment or visit."
       }
     },
     "/api/v1/staff/reception/day": {
@@ -20781,6 +20802,16 @@
               "type": "string",
               "format": "date"
             }
+          },
+          {
+            "name": "attendedOnly",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Exclude unattended bookings before counts and pagination. Reception uses true so a booking enters its waiting list only after explicit attendance."
           },
           {
             "name": "status",
@@ -20952,8 +20983,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -20962,8 +20993,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -20974,7 +21005,7 @@
           }
         },
         "x-permission": "queue.read|queue.manage|visits.manage|visits.intake",
-        "description": "Current Cairo reception day with separate expected, waiting, in-room and previous cohorts. Financial and preparation filters require their own read rights."
+        "description": "Current Cairo reception day with separate expected, waiting, in-room and previous cohorts. Financial and preparation filters require their own read rights. With attendedOnly=true, unattended bookings are excluded before counts and pagination; dates alone never register attendance."
       }
     },
     "/api/v1/staff/reception/preferences": {
@@ -21070,8 +21101,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -21080,8 +21111,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -21187,8 +21218,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -21197,8 +21228,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -21324,8 +21355,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -21334,8 +21365,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -21444,8 +21475,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -21454,8 +21485,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -21574,8 +21605,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -21584,8 +21615,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -21733,8 +21764,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -21743,8 +21774,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -21860,8 +21891,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -21870,8 +21901,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -21980,8 +22011,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -21990,8 +22021,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -22139,8 +22170,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -22149,8 +22180,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -22256,8 +22287,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -22266,8 +22297,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -22393,8 +22424,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -22403,8 +22434,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -22513,8 +22544,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -22523,8 +22554,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -22651,8 +22682,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -22661,8 +22692,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -22793,8 +22824,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -22803,8 +22834,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -22925,8 +22956,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -22935,8 +22966,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -23044,8 +23075,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -23054,8 +23085,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -23164,8 +23195,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -23174,8 +23205,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -23306,8 +23337,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -23316,8 +23347,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -23451,8 +23482,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -23461,8 +23492,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -23570,8 +23601,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -23580,8 +23611,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -23689,8 +23720,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -23699,8 +23730,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -23808,8 +23839,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -23818,8 +23849,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -23958,8 +23989,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -23968,8 +23999,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -24075,8 +24106,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -24085,8 +24116,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -24212,8 +24243,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -24222,8 +24253,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -24362,8 +24393,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -24372,8 +24403,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -24489,8 +24520,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -24499,8 +24530,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -24617,8 +24648,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -24627,8 +24658,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -24755,8 +24786,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -24765,8 +24796,8 @@
               }
             }
           },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -24885,8 +24916,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Source or target resource not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -24895,8 +24926,8 @@
               }
             }
           },
-          "404": {
-            "description": "Source or target resource not found",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -25015,8 +25046,8 @@
               }
             }
           },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
+          "404": {
+            "description": "Source or target resource not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -25025,8 +25056,8 @@
               }
             }
           },
-          "404": {
-            "description": "Source or target resource not found",
+          "409": {
+            "description": "Version, idempotency or domain conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -25047,7 +25078,392 @@
             }
           }
         },
-        "description": "Both appointments must be scheduled, unattended, future and on the selected Cairo day. Swaps starts while preserving each stored duration, price and financial/identity anchors. Final intervals must fit current working hours and not overlap each other or other reservations. No additional quota is consumed. Both patients receive transactional invalidations; exact replay does not duplicate the swap."
+        "description": "Both appointments must be scheduled and unattended with current versions and authorized staff management. Calendar dates, clinic hours, time grids, overlaps and quotas do not gate staff swaps. Stored durations, prices, identity and financial anchors are preserved. Both patients receive transactional invalidations; exact replay never swaps twice."
+      }
+    },
+    "/api/v1/staff/visits/{id}/refund-options": {
+      "get": {
+        "operationId": "GET_staff_visits_id_refund_options",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Read actual refundable paid consultation fee",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/VisitRefundOptions"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Original visit unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "refunds.request",
+        "description": "Positive current consultation allocations only; excludes unrelated/unallocated credit and respects all pending, approved and executed refund reservations."
+      }
+    },
+    "/api/v1/staff/visits/{id}/refund-requests": {
+      "get": {
+        "operationId": "GET_staff_visits_id_refund_requests",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Read scoped visit refund request groups for recovery",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          },
+          {
+            "name": "requestGroupId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 200
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000000,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/VisitRefundGroup"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Original visit unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "refunds.request",
+        "description": "Original visit-scoped pending/approved/executed/rejected groups; each group retains its individual refund rows. Mixed row states are reported as mixed."
+      },
+      "post": {
+        "operationId": "POST_staff_visits_id_refund_requests",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Request full or partial paid visit fee refund atomically",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/VisitRefundGroup"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Original visit unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "refunds.request",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitRefundRequestInput"
+              }
+            }
+          }
+        },
+        "description": "Creates requested ledger rows across eligible consultation allocations in one idempotent transaction. Neither approves nor executes money movement. Full amount must equal current capacity. Current stored permission is rechecked before replay.",
+        "x-command": "refund.visit.request"
       }
     }
   },
@@ -26594,7 +27010,7 @@
         "additionalProperties": false,
         "properties": {
           "capacityOverride": {
-            "description": "Staff confirmation to exceed a reached daily or visit-type booking count for a new walk-in reservation. Does not bypass hours, overlaps or active-patient checks.",
+            "description": "Legacy staff field retained for command/replay compatibility. Staff booking and registration do not require a capacity override or scheduling confirmation. Guardian self-service cannot request a true override.",
             "type": "boolean"
           },
           "appointmentId": {
@@ -26634,7 +27050,8 @@
             "type": "string"
           },
           "slotAt": {
-            "type": "string"
+            "type": "string",
+            "description": "Optional for a fresh staff walk-in: omitted or blank uses server time within the idempotent command. An explicit value must be a valid timestamp but is not restricted by schedule settings."
           },
           "visitType": {
             "type": "string"
@@ -26646,7 +27063,7 @@
         "additionalProperties": false,
         "properties": {
           "capacityOverride": {
-            "description": "Staff-only explicit confirmation to exceed a reached daily or visit-type count. Guardians cannot use a true override; temporal reservation rules still apply. Actual overrides retain audit provenance.",
+            "description": "Legacy staff field retained for command/replay compatibility. Staff booking and registration do not require a capacity override or scheduling confirmation. Guardian self-service cannot request a true override.",
             "type": "boolean"
           },
           "notes": {
@@ -26747,6 +27164,9 @@
           "address": {
             "type": "string"
           },
+          "age": {
+            "$ref": "#/components/schemas/operations.patientAgeInput"
+          },
           "contacts": {
             "items": {
               "additionalProperties": {},
@@ -26756,6 +27176,10 @@
           },
           "dob": {
             "type": "string"
+          },
+          "dobEstimated": {
+            "type": "boolean",
+            "description": "Whether the birth date is estimated; reported age always sets true."
           },
           "duplicateReason": {
             "type": "string"
@@ -26930,6 +27354,9 @@
           "address": {
             "type": "string"
           },
+          "age": {
+            "$ref": "#/components/schemas/operations.patientAgeInput"
+          },
           "contacts": {
             "items": {
               "additionalProperties": {},
@@ -26939,6 +27366,10 @@
           },
           "dob": {
             "type": "string"
+          },
+          "dobEstimated": {
+            "type": "boolean",
+            "description": "Explicit false confirms DOB. Omission preserves prior provenance only for an unchanged DOB."
           },
           "duplicateReason": {
             "type": "string"
@@ -26974,6 +27405,39 @@
           }
         },
         "type": "object"
+      },
+      "operations.patientAgeInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "asOf"
+        ],
+        "description": "Age instead of DOB. Subtract total calendar years/months with month-end clamping, then days. Result must be on or after 1900-01-01; exact command replays retain their first result.",
+        "properties": {
+          "years": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 150,
+            "default": 0
+          },
+          "months": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 11,
+            "default": 0
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31,
+            "default": 0
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date",
+            "description": "Pinned age reference day, from 1900-01-01 through the server's current Cairo civil day."
+          }
+        }
       },
       "operations.visits": {
         "additionalProperties": false,
@@ -27265,8 +27729,22 @@
           "patientName": {
             "type": "string"
           },
+          "patientNumber": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Stable public decimal number of the original patientId."
+          },
+          "canonicalPatientNumber": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Stable public decimal number of canonicalPatientId; original anchors remain unchanged."
+          },
           "dob": {
             "type": "string"
+          },
+          "dobEstimated": {
+            "type": "boolean",
+            "description": "True when this original patient's birth date was estimated from reported age."
           },
           "status": {
             "type": "string"
@@ -27329,6 +27807,8 @@
           "kind",
           "patientId",
           "canonicalPatientId",
+          "patientNumber",
+          "canonicalPatientNumber",
           "patientName",
           "version",
           "status",
@@ -27582,6 +28062,15 @@
             "type": "string",
             "format": "uuid"
           },
+          "patientNumber": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Public decimal number of the immutable original patientId."
+          },
+          "canonicalPatientNumber": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
           "guardianId": {
             "type": "string",
             "format": "uuid"
@@ -27644,6 +28133,8 @@
         "required": [
           "id",
           "patientId",
+          "patientNumber",
+          "canonicalPatientNumber",
           "guardianId",
           "startAt",
           "visitType",
@@ -27742,7 +28233,8 @@
             "type": "string"
           },
           "capacityOverride": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Legacy staff field retained for command/replay compatibility. Staff booking and registration do not require a capacity override or scheduling confirmation. Guardian self-service cannot request a true override."
           }
         },
         "required": [
@@ -27806,6 +28298,15 @@
           "patientId": {
             "type": "string",
             "format": "uuid"
+          },
+          "patientNumber": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Current display number of the unchanged original patientId; signed result bodies are not rewritten."
+          },
+          "canonicalPatientNumber": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
           },
           "visitId": {
             "type": "string",
@@ -27942,6 +28443,174 @@
             "maxLength": 10000
           }
         }
+      },
+      "VisitRefundPayment": {
+        "type": "object",
+        "properties": {
+          "paymentId": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "paidMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "refundableMinor": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "paymentId",
+          "method",
+          "reference",
+          "paidMinor",
+          "refundableMinor"
+        ]
+      },
+      "VisitRefundOptions": {
+        "type": "object",
+        "properties": {
+          "visitId": {
+            "type": "string"
+          },
+          "patientId": {
+            "type": "string"
+          },
+          "feeMinor": {
+            "type": "integer"
+          },
+          "paidMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "refundableMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VisitRefundPayment"
+            }
+          }
+        },
+        "required": [
+          "visitId",
+          "patientId",
+          "feeMinor",
+          "paidMinor",
+          "refundableMinor",
+          "payments"
+        ]
+      },
+      "VisitRefundRequestInput": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "full",
+              "partial"
+            ]
+          },
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000000000
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "kind",
+          "amountMinor",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "description": "Full amount must equal current complete refundable paid consultation total; partial amount may not exceed it. Both are explicit frozen command amounts."
+      },
+      "VisitRefundRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "paymentId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id",
+          "paymentId",
+          "visitId",
+          "amountMinor",
+          "status",
+          "version"
+        ]
+      },
+      "VisitRefundGroup": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          },
+          "patientId": {
+            "type": "string"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string"
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VisitRefundRow"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "const": 1
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "visitId",
+          "patientId",
+          "amountMinor",
+          "status",
+          "requests"
+        ]
       }
     }
   }

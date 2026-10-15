@@ -8,6 +8,9 @@ import {
   receptionLabel,
   receptionFinanceAccess,
   receptionAge,
+  receptionPatientReference,
+  receptionVisitActionPermissions,
+  type ReceptionVisitAction,
 } from "./reception-model";
 import { RegistrationDialog } from "./registration-dialog";
 import { PreparationForm } from "./visit-preparation-form";
@@ -24,10 +27,12 @@ import { PatientIdentity } from "./patient-search";
 export function VisitPreparation({
   clinic,
   visit,
+  focus,
   onClose,
 }: {
   clinic: Row;
   visit: ReceptionRow;
+  focus?: ReceptionVisitAction;
   onClose: () => void;
 }) {
   const { actor, lang, receptionAccessPending, receptionDrafts } = useApp(),
@@ -94,15 +99,48 @@ export function VisitPreparation({
         (attempt.status === "uncertain" || isReceptionAttemptRunning(attempt))
       );
     });
-  if (receptionAccessPending || !eligible) return null;
+  const show = (section: ReceptionVisitAction) => !focus || focus === section;
+  const measurementsOnly = focus === "measurements";
+  const intakeForm = (
+    <VisitIntake
+      visitId={current.visitId!}
+      draftKey={key}
+      formId={"reception-intake-" + current.visitId}
+      submitTarget={saveTarget}
+      measurementsOnly={measurementsOnly}
+    />
+  );
+  const titles: Record<ReceptionVisitAction, [string, string]> = {
+    measurements: ["الشكوى والقياسات", "Complaint and measurements"],
+    results: ["نتائج الفحوصات", "Test results"],
+    refund: ["استرداد", "Refund"],
+    cancel: ["إلغاء الزيارة", "Cancel visit"],
+    edit: ["تعديل الزيارة", "Edit visit"],
+  };
+  if (
+    receptionAccessPending ||
+    !eligible ||
+    (focus && !receptionVisitActionPermissions(actor)[focus])
+  )
+    return null;
   return (
     <Modal
       id="reception-preparation-dialog"
-      title={ar ? "استكمال بيانات قبل الكشف" : "Complete pre-visit details"}
+      title={
+        focus
+          ? titles[focus][ar ? 0 : 1]
+          : ar
+            ? "استكمال بيانات قبل الكشف"
+            : "Complete pre-visit details"
+      }
       subtitle={
-        ar
-          ? "مراجعة المريض والتسجيل والتجهيز في نافذة واحدة"
-          : "Review the patient, registration and preparation in one window"
+        measurementsOnly
+          ? undefined
+          : focus
+            ? current.patientName
+            : ar
+              ? "مراجعة المريض والتسجيل والتجهيز في نافذة واحدة"
+              : "Review the patient, registration and preparation in one window"
       }
       closeLabel={ar ? "إغلاق" : "Close"}
       onClose={onClose}
@@ -111,286 +149,323 @@ export function VisitPreparation({
         className="visit-preparation"
         key={actor?.id + ":" + actor?.permissions.join(",")}
       >
-        <div className="reception-dialog-identity">
-          {patient.data ? (
-            <PatientIdentity patient={patient.data} />
-          ) : (
-            <>
-              <strong>{current.patientName}</strong>
-              <bdi dir="ltr">{current.patientId}</bdi>
-              <span>
-                {receptionAge(current.dob, current.operatingDay, lang)}
-              </span>
-            </>
-          )}
-        </div>
-        {current.patientId !== current.canonicalPatientId && (
-          <p>
-            {ar
-              ? "الزيارة مرتبطة بملف المصدر قبل دمج الهوية؛ تبقى البيانات على مصدرها الأصلي."
-              : "This visit retains its original source record after identity merging."}
-          </p>
-        )}
-        <details>
-          <summary>
-            {ar ? "معرّف المريض الحالي" : "Current patient identifier"}
-          </summary>
-          <bdi>{current.patientId}</bdi>
-          <button
-            type="button"
-            onClick={() =>
-              void navigator.clipboard.writeText(current.patientId)
-            }
-          >
-            {ar ? "نسخ المعرّف" : "Copy identifier"}
-          </button>
-          {current.patientId !== current.canonicalPatientId && (
+        {!measurementsOnly && (
+          <>
+            <div className="reception-dialog-identity">
+              {patient.data ? (
+                <PatientIdentity patient={patient.data} />
+              ) : (
+                <>
+                  <strong>{current.patientName}</strong>
+                  <bdi dir="ltr">{receptionPatientReference(current)}</bdi>
+                  <span>
+                    {current.dobEstimated ? "≈ " : ""}
+                    {receptionAge(current.dob, current.operatingDay, lang)}
+                  </span>
+                </>
+              )}
+            </div>
+            {current.patientId !== current.canonicalPatientId && (
+              <p>
+                {ar
+                  ? "الزيارة مرتبطة بملف المصدر قبل دمج الهوية؛ تبقى البيانات على مصدرها الأصلي."
+                  : "This visit retains its original source record after identity merging."}
+              </p>
+            )}
+            <details>
+              <summary>
+                {ar ? "معرّف المريض الحالي" : "Current patient identifier"}
+              </summary>
+              <bdi dir="ltr">{receptionPatientReference(current)}</bdi>
+              <button
+                type="button"
+                disabled={receptionPatientReference(current) === "—"}
+                onClick={() =>
+                  void navigator.clipboard.writeText(
+                    receptionPatientReference(current),
+                  )
+                }
+              >
+                {ar ? "نسخ المعرّف" : "Copy identifier"}
+              </button>
+              {current.patientId !== current.canonicalPatientId && (
+                <p>
+                  {ar ? "الملف المرجعي" : "Canonical record"}:{" "}
+                  <bdi dir="ltr">
+                    {receptionPatientReference({
+                      patientNumber: current.canonicalPatientNumber,
+                    })}
+                  </bdi>
+                </p>
+              )}
+            </details>
             <p>
-              {ar ? "الملف المرجعي" : "Canonical record"}:{" "}
-              <bdi>{current.canonicalPatientId}</bdi>
+              {ar ? "يوم التشغيل" : "Operating day"}: {current.operatingDay} ·{" "}
+              {ar ? "الدور" : "Queue"}: {current.queueOrder ?? "—"} ·{" "}
+              {receptionLabel(current.status, lang)}
             </p>
-          )}
-        </details>
-        <p>
-          {ar ? "يوم التشغيل" : "Operating day"}: {current.operatingDay} ·{" "}
-          {ar ? "الدور" : "Queue"}: {current.queueOrder ?? "—"} ·{" "}
-          {receptionLabel(current.status, lang)}
-        </p>
-        {current.priority === "urgent" && (
-          <p>{ar ? "عاجل — يحتفظ بالدور" : "Urgent — queue order retained"}</p>
+            {current.priority === "urgent" && (
+              <p>
+                {ar ? "عاجل — يحتفظ بالدور" : "Urgent — queue order retained"}
+              </p>
+            )}
+            {ready && (
+              <div className="reception-counts">
+                <span data-readiness={ready.paymentStatus}>
+                  {ready.paymentStatus === "unavailable"
+                    ? ar
+                      ? "تحتاج الرسوم إلى مراجعة مالية"
+                      : "Financial readiness unavailable — financial review required"
+                    : ready.paymentStatus === "settled"
+                      ? ar
+                        ? "تمت تسوية رسوم الزيارة"
+                        : "Visit fee settled"
+                      : ar
+                        ? "رسوم الزيارة غير مكتملة"
+                        : "Payment outstanding"}
+                </span>
+                <span data-readiness={ready.preparationStatus}>
+                  {ready.preparationStatus === "complete"
+                    ? ar
+                      ? "التجهيز مكتمل"
+                      : "Preparation complete"
+                    : ready.preparationStatus === "not_started"
+                      ? ar
+                        ? "لم يبدأ التجهيز"
+                        : "Preparation not started"
+                      : ar
+                        ? "التجهيز غير مكتمل"
+                        : "Preparation incomplete"}
+                </span>
+                {ready.hasPendingTransfer && (
+                  <span data-readiness="transfer_pending">
+                    {ar
+                      ? "تحويل ينتظر التحقق"
+                      : "Transfer awaiting verification"}
+                  </span>
+                )}
+              </div>
+            )}
+          </>
         )}
         {r.error && <p role="alert">{r.error}</p>}
-        {ready && (
-          <div className="reception-counts">
-            <span data-readiness={ready.paymentStatus}>
-              {ready.paymentStatus === "unavailable"
-                ? ar
-                  ? "تحتاج الرسوم إلى مراجعة مالية"
-                  : "Financial readiness unavailable — financial review required"
-                : ready.paymentStatus === "settled"
-                  ? ar
-                    ? "تمت تسوية رسوم الزيارة"
-                    : "Visit fee settled"
-                  : ar
-                    ? "رسوم الزيارة غير مكتملة"
-                    : "Payment outstanding"}
-            </span>
-            <span data-readiness={ready.preparationStatus}>
-              {ready.preparationStatus === "complete"
-                ? ar
-                  ? "التجهيز مكتمل"
-                  : "Preparation complete"
-                : ready.preparationStatus === "not_started"
-                  ? ar
-                    ? "لم يبدأ التجهيز"
-                    : "Preparation not started"
-                  : ar
-                    ? "التجهيز غير مكتمل"
-                    : "Preparation incomplete"}
-            </span>
-            {ready.hasPendingTransfer && (
-              <span data-readiness="transfer_pending">
-                {ar ? "تحويل ينتظر التحقق" : "Transfer awaiting verification"}
-              </span>
-            )}
-          </div>
-        )}
-        {c.registryWrite && (
+        {show("edit") && c.registryWrite && (
           <button onClick={() => setIdentity(true)}>
             {ar ? "الهوية والتسجيل" : "Identity and registration"}
           </button>
         )}
-        {c.queueManage && current.status === "waiting" && r.data && (
-          <details className="reception-preparation-registration" open>
-            <summary>
-              {ar ? "تعديل تسجيل الزيارة" : "Edit visit registration"}
-            </summary>
-            <PreparationForm
-              draftKey={key}
-              stage={
-                can("payments.record")
-                  ? "visit.registration.financial"
-                  : "visit.registration"
-              }
-              section={
-                can("payments.record")
-                  ? "registrationFinancial"
-                  : "registration"
-              }
-              version={current.version}
-              initial={{
-                visitType: current.visitType,
-                priority: current.priority,
-                source: current.source,
-                notes: current.notes,
-              }}
-              path={"/staff/visits/" + current.visitId + "/registration"}
-              label={ar ? "حفظ التسجيل" : "Save registration"}
-              onSaved={() => r.reload()}
-              body={(v) => ({
-                version: v.__version,
-                visitType: v.visitType,
-                priority: v.priority,
-                source: v.source,
-                notes: v.notes || "",
-                reason: v.reason,
-                ...(v.priceAdjustmentMinor !== "" &&
-                v.priceAdjustmentMinor !== undefined
-                  ? { priceAdjustmentMinor: Number(v.priceAdjustmentMinor) }
-                  : {}),
-              })}
-            >
-              <Field
-                name="visitType"
-                label={ar ? "نوع الزيارة" : "Visit type"}
-                required
-                options={list(clinic.visitTypes).map((x) => ({
-                  value: x.id,
-                  label: x[ar ? "nameAr" : "nameEn"],
-                }))}
-              />
-              <Field
-                name="priority"
-                label={ar ? "الأولوية" : "Priority"}
-                options={[
-                  { value: "normal", label: ar ? "عادي" : "Normal" },
-                  { value: "urgent", label: ar ? "عاجل" : "Urgent" },
-                ]}
-              />
-              <Field
-                name="source"
-                label={ar ? "المصدر" : "Source"}
-                options={sources.map((value) => ({
-                  value,
-                  label: receptionLabel(value, lang),
-                }))}
-                required
-              />
-              <Field
-                name="notes"
-                label={ar ? "ملاحظات التسجيل" : "Registration notes"}
-                type="textarea"
-              />
-              <Field
-                name="reason"
-                label={ar ? "سبب تعديل التسجيل" : "Registration change reason"}
-                required
-              />
-              {can("payments.record") && (
-                <details className="wide">
-                  <summary>
-                    {ar
-                      ? "مراجعة فرق رسوم الزيارة"
-                      : "Review visit fee difference"}
-                  </summary>
-                  <p>
-                    {ar
-                      ? "قيمة الرسوم الحالية بعد التعديلات"
-                      : "Current adjusted fee"}
-                    : {money(r.data.payment?.adjustedMinor, lang)}.{" "}
-                    {ar
-                      ? "تغيير النوع أو الأولوية قد يتطلب تأكيد فرق السعر بالإشارة؛ اتركه فارغًا للتعديلات الوصفية."
-                      : "Type or priority changes may require explicit signed price difference in minor units. Leave blank for metadata edits."}
-                  </p>
-                  <Field
-                    name="priceAdjustmentMinor"
-                    label={
-                      ar
-                        ? "فرق السعر المؤكد بالقروش"
-                        : "Confirmed price difference (minor units)"
-                    }
-                    type="number"
-                    step="1"
-                  />
-                </details>
-              )}
-            </PreparationForm>
-            <details>
+        {show("edit") &&
+          c.queueManage &&
+          current.status === "waiting" &&
+          r.data && (
+            <details className="reception-preparation-registration" open>
               <summary>
-                {ar ? "ترحيل زيارة منتظرة" : "Carry forward a waiting visit"}
+                {ar ? "تعديل تسجيل الزيارة" : "Edit visit registration"}
               </summary>
               <PreparationForm
                 draftKey={key}
-                stage="visit.carry"
-                section="carry"
-                version={current.version}
-                path={"/staff/visits/" + current.visitId + "/carry-forward"}
-                label={
-                  ar
-                    ? "ترحيل المنتظر إلى اليوم"
-                    : "Carry waiting visit to today"
+                stage={
+                  can("payments.record")
+                    ? "visit.registration.financial"
+                    : "visit.registration"
                 }
-                body={(v) => ({ version: v.__version, reason: v.reason })}
+                section={
+                  can("payments.record")
+                    ? "registrationFinancial"
+                    : "registration"
+                }
+                version={current.version}
+                initial={{
+                  visitType: current.visitType,
+                  priority: current.priority,
+                  source: current.source,
+                  notes: current.notes,
+                }}
+                path={"/staff/visits/" + current.visitId + "/registration"}
+                label={ar ? "حفظ التسجيل" : "Save registration"}
+                onSaved={() => r.reload()}
+                body={(v) => ({
+                  version: v.__version,
+                  visitType: v.visitType,
+                  priority: v.priority,
+                  source: v.source,
+                  notes: v.notes || "",
+                  reason: v.reason,
+                  ...(v.priceAdjustmentMinor !== "" &&
+                  v.priceAdjustmentMinor !== undefined
+                    ? { priceAdjustmentMinor: Number(v.priceAdjustmentMinor) }
+                    : {}),
+                })}
+              >
+                <Field
+                  name="visitType"
+                  label={ar ? "نوع الزيارة" : "Visit type"}
+                  required
+                  options={list(clinic.visitTypes).map((x) => ({
+                    value: x.id,
+                    label: x[ar ? "nameAr" : "nameEn"],
+                  }))}
+                />
+                <Field
+                  name="priority"
+                  label={ar ? "الأولوية" : "Priority"}
+                  options={[
+                    { value: "normal", label: ar ? "عادي" : "Normal" },
+                    { value: "urgent", label: ar ? "عاجل" : "Urgent" },
+                  ]}
+                />
+                <Field
+                  name="source"
+                  label={ar ? "المصدر" : "Source"}
+                  options={sources.map((value) => ({
+                    value,
+                    label: receptionLabel(value, lang),
+                  }))}
+                  required
+                />
+                <Field
+                  name="notes"
+                  label={ar ? "ملاحظات التسجيل" : "Registration notes"}
+                  type="textarea"
+                />
+                <Field
+                  name="reason"
+                  label={
+                    ar ? "سبب تعديل التسجيل" : "Registration change reason"
+                  }
+                  required
+                />
+                {can("payments.record") && (
+                  <details className="wide">
+                    <summary>
+                      {ar
+                        ? "مراجعة فرق رسوم الزيارة"
+                        : "Review visit fee difference"}
+                    </summary>
+                    <p>
+                      {ar
+                        ? "قيمة الرسوم الحالية بعد التعديلات"
+                        : "Current adjusted fee"}
+                      : {money(r.data.payment?.adjustedMinor, lang)}.{" "}
+                      {ar
+                        ? "تغيير النوع أو الأولوية قد يتطلب تأكيد فرق السعر بالإشارة؛ اتركه فارغًا للتعديلات الوصفية."
+                        : "Type or priority changes may require explicit signed price difference in minor units. Leave blank for metadata edits."}
+                    </p>
+                    <Field
+                      name="priceAdjustmentMinor"
+                      label={
+                        ar
+                          ? "فرق السعر المؤكد بالقروش"
+                          : "Confirmed price difference (minor units)"
+                      }
+                      type="number"
+                      step="1"
+                    />
+                  </details>
+                )}
+              </PreparationForm>
+              <details>
+                <summary>
+                  {ar ? "ترحيل زيارة منتظرة" : "Carry forward a waiting visit"}
+                </summary>
+                <PreparationForm
+                  draftKey={key}
+                  stage="visit.carry"
+                  section="carry"
+                  version={current.version}
+                  path={"/staff/visits/" + current.visitId + "/carry-forward"}
+                  label={
+                    ar
+                      ? "ترحيل المنتظر إلى اليوم"
+                      : "Carry waiting visit to today"
+                  }
+                  body={(v) => ({ version: v.__version, reason: v.reason })}
+                  onSaved={() => r.reload()}
+                >
+                  <Field
+                    name="reason"
+                    label={ar ? "سبب الترحيل" : "Carry-forward reason"}
+                    required
+                  />
+                </PreparationForm>
+              </details>
+            </details>
+          )}
+        {show("edit") &&
+          c.queueManage &&
+          current.status === "waiting" &&
+          r.data && (
+            <details className="reception-preparation-queue" open>
+              <summary>
+                {ar ? "ترتيب الانتظار يدويًا" : "Manual queue order"}
+              </summary>
+              <PreparationForm
+                draftKey={key}
+                stage="visit.queue"
+                section="queue"
+                version={current.version}
+                initial={{ queueOrder: String(current.queueOrder || 1) }}
+                path={"/staff/visits/" + current.visitId + "/queue"}
+                label={ar ? "حفظ ترتيب الانتظار" : "Save queue order"}
+                body={(v) => ({
+                  version: v.__version,
+                  queueOrder: Number(v.queueOrder),
+                  reason: v.reason,
+                })}
                 onSaved={() => r.reload()}
               >
                 <Field
+                  name="queueOrder"
+                  label={ar ? "الموضع في الدور" : "Queue position"}
+                  type="number"
+                  min={1}
+                  required
+                />
+                <Field
                   name="reason"
-                  label={ar ? "سبب الترحيل" : "Carry-forward reason"}
+                  label={ar ? "سبب تعديل الدور" : "Queue change reason"}
                   required
                 />
               </PreparationForm>
             </details>
-          </details>
-        )}
-        {c.queueManage && current.status === "waiting" && r.data && (
-          <details className="reception-preparation-queue" open>
-            <summary>
-              {ar ? "ترتيب الانتظار يدويًا" : "Manual queue order"}
-            </summary>
-            <PreparationForm
-              draftKey={key}
-              stage="visit.queue"
-              section="queue"
-              version={current.version}
-              initial={{ queueOrder: String(current.queueOrder || 1) }}
-              path={"/staff/visits/" + current.visitId + "/queue"}
-              label={ar ? "حفظ ترتيب الانتظار" : "Save queue order"}
-              body={(v) => ({
-                version: v.__version,
-                queueOrder: Number(v.queueOrder),
-                reason: v.reason,
-              })}
-              onSaved={() => r.reload()}
+          )}
+        {show("cancel") &&
+          c.queueManage &&
+          r.data &&
+          (!focus || current.status === "waiting") && (
+            <details
+              className="reception-preparation-cancel"
+              open={focus === "cancel" || undefined}
             >
-              <Field
-                name="queueOrder"
-                label={ar ? "الموضع في الدور" : "Queue position"}
-                type="number"
-                min={1}
-                required
-              />
-              <Field
-                name="reason"
-                label={ar ? "سبب تعديل الدور" : "Queue change reason"}
-                required
-              />
-            </PreparationForm>
-          </details>
+              <summary>{ar ? "إلغاء الحضور" : "Cancel attendance"}</summary>
+              <PreparationForm
+                draftKey={key}
+                stage="visit.cancel"
+                section="cancel"
+                version={current.version}
+                path={"/staff/visits/" + current.visitId + "/cancel"}
+                label={
+                  ar ? "تأكيد إلغاء الحضور" : "Confirm attendance cancellation"
+                }
+                body={(v) => ({ version: v.__version, reason: v.reason })}
+                onSaved={() => onClose()}
+              >
+                <Field
+                  name="reason"
+                  label={ar ? "سبب إلغاء الحضور" : "Cancellation reason"}
+                  required
+                />
+              </PreparationForm>
+            </details>
+          )}
+        {focus === "cancel" && current.status !== "waiting" && (
+          <p role="status">
+            {ar
+              ? "إلغاء الزيارة متاح للمرضى في الانتظار فقط."
+              : "Only waiting visits can be cancelled."}
+          </p>
         )}
-        {c.queueManage && r.data && (
-          <details>
-            <summary>{ar ? "إلغاء الحضور" : "Cancel attendance"}</summary>
-            <PreparationForm
-              draftKey={key}
-              stage="visit.cancel"
-              section="cancel"
-              version={current.version}
-              path={"/staff/visits/" + current.visitId + "/cancel"}
-              label={
-                ar ? "تأكيد إلغاء الحضور" : "Confirm attendance cancellation"
-              }
-              body={(v) => ({ version: v.__version, reason: v.reason })}
-              onSaved={() => onClose()}
-            >
-              <Field
-                name="reason"
-                label={ar ? "سبب إلغاء الحضور" : "Cancellation reason"}
-                required
-              />
-            </PreparationForm>
-          </details>
-        )}
-        {receptionFinanceAccess(actor) && (
+        {!focus && receptionFinanceAccess(actor) && (
           <div className="registration-price">
             <div>
               <small>{ar ? "رسوم الكشف" : "Visit fee"}</small>
@@ -422,25 +497,24 @@ export function VisitPreparation({
             />
           </div>
         )}
-        {(c.intake || c.clinicalRead) && (
-          <details className="registration-intake-details" open>
-            <summary>
-              {ar
-                ? "الشكوى والبيانات قبل الكشف"
-                : "Complaint and pre-visit details"}
-              <span className="reception-dialog-pill pending">
-                {ar ? "حسب المطلوب للكشف" : "Visit requirements"}
-              </span>
-            </summary>
-            <VisitIntake
-              visitId={current.visitId!}
-              draftKey={key}
-              formId={"reception-intake-" + current.visitId}
-              submitTarget={saveTarget}
-            />
-          </details>
-        )}{" "}
-        {receptionFinanceAccess(actor) && (
+        {show("measurements") &&
+          (c.intake || c.clinicalRead) &&
+          (measurementsOnly ? (
+            intakeForm
+          ) : (
+            <details className="registration-intake-details" open>
+              <summary>
+                {ar
+                  ? "الشكوى والبيانات قبل الكشف"
+                  : "Complaint and pre-visit details"}
+                <span className="reception-dialog-pill pending">
+                  {ar ? "حسب المطلوب للكشف" : "Visit requirements"}
+                </span>
+              </summary>
+              {intakeForm}
+            </details>
+          ))}{" "}
+        {show("refund") && receptionFinanceAccess(actor) && (
           <VisitPayments
             patientId={current.patientId}
             visitId={current.visitId}
@@ -449,29 +523,38 @@ export function VisitPreparation({
             preferredMethod={paymentMode}
             preferredTransferType={transferType}
             collapseAdministration
+            refundOnly={focus === "refund"}
           />
         )}{" "}
-        {(c.captureResults || c.clinicalRead || can("clinical.sign")) && (
-          <details className="registration-results-details">
-            <summary>
-              {ar ? "نتائج الفحوصات والمرفقات" : "Test results and attachments"}
-              <span className="reception-dialog-pill">
-                {ar ? "اختياري" : "Optional"}
-              </span>
-            </summary>
-            <VisitResults
-              patientId={current.patientId}
-              visitId={current.visitId}
-              draftKey={key}
-            />
-          </details>
+        {show("results") &&
+          (c.captureResults || c.clinicalRead || can("clinical.sign")) && (
+            <details
+              className="registration-results-details"
+              open={focus === "results" || undefined}
+            >
+              <summary>
+                {ar
+                  ? "نتائج الفحوصات والمرفقات"
+                  : "Test results and attachments"}
+                <span className="reception-dialog-pill">
+                  {ar ? "اختياري" : "Optional"}
+                </span>
+              </summary>
+              <VisitResults
+                patientId={current.patientId}
+                visitId={current.visitId}
+                draftKey={key}
+              />
+            </details>
+          )}
+        {!focus && (
+          <p>
+            {ar
+              ? "الدخول يتأكد من الخادم: البيانات المطلوبة وتسوية الرسوم والدور ويوم التشغيل وخلو الغرفة. النتائج اختيارية."
+              : "Server entry checks required intake, settlement, queue turn, operating day and room availability. Results are optional."}
+          </p>
         )}
-        <p>
-          {ar
-            ? "الدخول يتأكد من الخادم: البيانات المطلوبة وتسوية الرسوم والدور ويوم التشغيل وخلو الغرفة. النتائج اختيارية."
-            : "Server entry checks required intake, settlement, queue turn, operating day and room availability. Results are optional."}
-        </p>
-        {c.queueManage && current.status === "waiting" && r.data && (
+        {!focus && c.queueManage && current.status === "waiting" && r.data && (
           <PreparationForm
             formId={"reception-room-" + current.visitId}
             submitTarget={roomTarget}
@@ -487,7 +570,7 @@ export function VisitPreparation({
             <span />
           </PreparationForm>
         )}
-        {c.queueManage && current.status === "in_room" && r.data && (
+        {!focus && c.queueManage && current.status === "in_room" && r.data && (
           <PreparationForm
             formId={"reception-exit-" + current.visitId}
             submitTarget={roomTarget}
@@ -503,16 +586,18 @@ export function VisitPreparation({
             <span />
           </PreparationForm>
         )}
-        <div className="reception-dialog-footer reception-preparation-footer">
-          <div
-            className="reception-preparation-secondary-actions"
-            ref={setRoomTarget}
-          />
-          <div
-            className="reception-preparation-save-action"
-            ref={setSaveTarget}
-          />
-        </div>
+        {(!focus || focus === "measurements") && (
+          <div className="reception-dialog-footer reception-preparation-footer">
+            <div
+              className="reception-preparation-secondary-actions"
+              ref={setRoomTarget}
+            />
+            <div
+              className="reception-preparation-save-action"
+              ref={setSaveTarget}
+            />
+          </div>
+        )}
         {identity && (
           <RegistrationDialog
             clinic={clinic}

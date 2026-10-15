@@ -91,6 +91,7 @@ export function PortalCapacityEditor({
       <span>{label}</span>
       <input
         type="number"
+        lang="en"
         min={0}
         step={1}
         value={value}

@@ -18,6 +18,7 @@ function Fixture(){const [open,setOpen]=useState(false),[mode,setMode]=useState(
 const children = [
   {
     id: "child-a",
+    patientNumber: "1234",
     name: "Maya Hassan",
     dob: "2020-05-12",
     gender: "female",
@@ -26,6 +27,7 @@ const children = [
   },
   {
     id: "child-b",
+    patientNumber: "5678",
     name: "Omar Hassan",
     dob: "2022-03-04",
     phone: "01000000000",
@@ -359,6 +361,10 @@ async function visitFields(page: Page) {
     await timeDetails.locator("summary").click();
   await page.getByLabel("Time", { exact: true }).fill("2030-01-14T11:00");
 }
+async function bookingFields(page: Page) {
+  await page.getByLabel("Date", { exact: true }).fill("2030-01-14");
+  await page.getByLabel("Appointment time", { exact: true }).fill("11:00");
+}
 test("search ignores late response and aborts previous request", async ({
   page,
 }) => {
@@ -385,7 +391,8 @@ test("horizontal match includes identity age phone address; siblings share phone
     .fill("01000000000");
   await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(2);
   const row = page.getByRole("listbox").getByRole("option").first();
-  await expect(row).toContainText("child-a");
+  await expect(row.locator("bdi").first()).toHaveText("1234");
+  await expect(row).not.toContainText("child-a");
   await expect(row).toContainText("years");
   await expect(row).toContainText("01000000000");
   await expect(row).toContainText("Synthetic Garden Street");
@@ -427,9 +434,7 @@ test("patient creation succeeds before unavailable booking and retry reuses pati
   await page.locator('[name="phone"]').fill("01000000001");
   await page.locator('[name="gender"]').selectOption("male");
   await page.getByLabel("Visit type", { exact: true }).selectOption("exam");
-  await page
-    .getByRole("combobox", { name: "Appointment time", exact: true })
-    .selectOption("2030-01-14T09:00:00Z");
+  await bookingFields(page);
   await page
     .getByRole("button", {
       name: /^(Confirm booking|Save booking changes|Continue registration)$/,
@@ -823,7 +828,7 @@ test("adopting revoked created identity resolves its review marker and retains b
     .getByRole("button", { name: "Review current records", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Use existing record child-a", exact: true })
+    .getByRole("button", { name: "Use existing record 1234", exact: true })
     .click();
   await expect(
     page.getByRole("button", { name: "Review current records", exact: true }),
@@ -876,7 +881,9 @@ for (const change of [
   "Start access refresh",
   "Escape",
 ])
-  test(`capacity continuation rejects delayed ${change}`, async ({ page }) => {
+  test(`registration rejection never continues after delayed ${change}`, async ({
+    page,
+  }) => {
     const posts = await fixture(page, { capacityDelay: true });
     let dialogs = 0;
     page.on("dialog", async (d) => {
@@ -914,64 +921,27 @@ for (const change of [
         "visit.arrive",
       );
   });
-test("capacity continuation rechecks authority after confirmation resolves", async ({
+test("a server registration rejection shows feedback without a capacity confirmation or automatic second command", async ({
   page,
 }) => {
   const posts = await fixture(page, { capacityDelay: true });
-  await page.evaluate(() => {
-    window.confirm = (async () => {
-      Array.from(document.querySelectorAll<HTMLButtonElement>("#root > button"))
-        .find((b) => b.textContent === "Revoke arrival")
-        ?.click();
-      await new Promise((r) => setTimeout(r, 20));
-      return true;
-    }) as any;
+  let dialogs = 0;
+  page.on("dialog", async (dialog) => {
+    dialogs++;
+    await dialog.accept();
   });
   await page.getByText("Register arrival", { exact: true }).click();
   await select(page);
   await visitFields(page);
   await page
-    .getByRole("button", {
-      name: /^(Register in waiting|Confirm arrival and queue|Continue registration)$/,
-      exact: true,
-    })
+    .getByRole("button", { name: "Register in waiting", exact: true })
     .click();
-  await page.waitForTimeout(1100);
+  await expect(page.getByRole("alert")).toContainText("Daily capacity reached");
   expect(posts).toHaveLength(1);
-  expect(
-    await page.evaluate(
-      () => (window as any).drafts.current["registration:new"].attempts,
-    ),
-  ).not.toHaveProperty(["visit.arrive"]);
+  expect(posts[0].body).not.toHaveProperty("capacityOverride");
+  expect(dialogs).toBe(0);
 });
-test("capacity continuation rejects actor replacement after confirmation resolves", async ({
-  page,
-}) => {
-  const posts = await fixture(page, { capacityDelay: true });
-  await page.evaluate(() => {
-    window.confirm = (async () => {
-      Array.from(document.querySelectorAll<HTMLButtonElement>("#root > button"))
-        .find((b) => b.textContent === "Change actor")
-        ?.click();
-      await new Promise((r) => setTimeout(r, 20));
-      return true;
-    }) as any;
-  });
-  await page.getByText("Register arrival", { exact: true }).click();
-  await select(page);
-  await visitFields(page);
-  await page
-    .getByRole("button", {
-      name: /^(Register in waiting|Confirm arrival and queue|Continue registration)$/,
-      exact: true,
-    })
-    .click();
-  await page.waitForTimeout(1100);
-  expect(posts).toHaveLength(1);
-  expect(
-    await page.evaluate(() => Object.keys((window as any).drafts.current)),
-  ).toHaveLength(0);
-});
+
 test("existing child edits use complete current version reason and preserve operational anchors", async ({
   page,
 }) => {
@@ -1070,16 +1040,22 @@ test("unbooked arrival shows urgent configured price and preserves valid zero ur
   await page.getByLabel("Priority", { exact: true }).selectOption("urgent");
   await expect(page.getByText(/^EGP\s*0[.,]00$/)).toBeVisible();
 });
-test("booking fee uses the selected effective slot price", async ({ page }) => {
+test("manual booking uses the configured visit fee without a slot quote", async ({
+  page,
+}) => {
   await fixture(page, { slotPrice: 6600 });
+  const slotReads: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/appointments/slots"))
+      slotReads.push(request.url());
+  });
   await page.getByText("Register booking", { exact: true }).click();
   await select(page);
   await page.getByLabel("Visit type", { exact: true }).selectOption("exam");
   await page.getByLabel("Priority", { exact: true }).selectOption("urgent");
-  await page
-    .getByRole("combobox", { name: "Appointment time", exact: true })
-    .selectOption("2030-01-14T09:00:00Z");
-  await expect(page.getByText(/66[.,]00/)).toBeVisible();
+  await bookingFields(page);
+  await expect(page.getByText(/45[.,]00/)).toBeVisible();
+  expect(slotReads).toEqual([]);
 });
 
 test("read revocation with register retained destroys uncertain edit payload and requires fresh review", async ({
@@ -1124,13 +1100,13 @@ test("read revocation with register retained destroys uncertain edit payload and
     .getByRole("button", { name: "Review current records", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Use existing record child-a", exact: true })
+    .getByRole("button", { name: "Use existing record 1234", exact: true })
     .click();
   expect(posts).toHaveLength(1);
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(
     page.getByRole("button", {
-      name: "Use existing record child-a",
+      name: "Use existing record 1234",
       exact: true,
     }),
   ).toHaveCount(0);
@@ -1140,7 +1116,7 @@ test("read revocation with register retained destroys uncertain edit payload and
   await page.locator('input[name="name"]').fill("Later edited identity");
   await expect(
     page.getByRole("button", {
-      name: "Use existing record child-a",
+      name: "Use existing record 1234",
       exact: true,
     }),
   ).toHaveCount(0);
@@ -1149,28 +1125,34 @@ test("read revocation with register retained destroys uncertain edit payload and
   );
 });
 
-test("authorized capacity override keeps the original child and creates a distinct confirmed override command", async ({
+test("an explicit retry after rejection keeps the original patient and never adds a capacity override", async ({
   page,
 }) => {
   const posts = await fixture(page, { capacityDelay: true });
-  page.on("dialog", (d) => d.accept());
+  let dialogs = 0;
+  page.on("dialog", async (dialog) => {
+    dialogs++;
+    await dialog.accept();
+  });
   await page.getByText("Register arrival", { exact: true }).click();
   await select(page);
   await visitFields(page);
-  await page
-    .getByRole("button", {
-      name: /^(Register in waiting|Confirm arrival and queue|Continue registration)$/,
-      exact: true,
-    })
-    .click();
+  const save = page.getByRole("button", {
+    name: "Register in waiting",
+    exact: true,
+  });
+  await save.click();
+  await expect(page.getByRole("alert")).toContainText("Daily capacity reached");
+  expect(posts).toHaveLength(1);
+  await save.click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(posts).toHaveLength(2);
-  expect(posts[1].body).toMatchObject({
-    patientId: "child-a",
-    capacityOverride: true,
-  });
-  expect(posts[1].key).not.toBe(posts[0].key);
+  expect(posts[1].body).toMatchObject({ patientId: "child-a" });
+  expect(posts[1].body).not.toHaveProperty("capacityOverride");
+  expect(posts[1]).toEqual(posts[0]);
+  expect(dialogs).toBe(0);
 });
+
 test("urgent booked fee remains pinned including a valid zero fee", async ({
   page,
 }) => {
@@ -1440,9 +1422,7 @@ test("a completed registration requires fresh patient selection before another b
   await page
     .getByRole("button", { name: "Book appointment", exact: true })
     .click();
-  await page
-    .getByRole("combobox", { name: "Appointment time", exact: true })
-    .selectOption("2030-01-14T09:00:00Z");
+  await bookingFields(page);
   await page
     .getByRole("button", { name: "Confirm booking", exact: true })
     .click();

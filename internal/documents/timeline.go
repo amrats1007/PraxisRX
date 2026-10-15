@@ -108,13 +108,14 @@ func (s *Service) recordsExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var name, dob string
-	query := "SELECT name,dob FROM patients WHERE id=?"
+	var dobEstimated bool
+	query := "SELECT name,dob,dob_estimated FROM patients WHERE id=?"
 	args := []any{patient}
 	if guardian {
 		query += " AND EXISTS(SELECT 1 FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.patient_id=patients.id AND b.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1)"
 		args = append(args, actor.ID)
 	}
-	if err = s.e.DB.QueryRowContext(r.Context(), query, args...).Scan(&name, &dob); err != nil {
+	if err = s.e.DB.QueryRowContext(r.Context(), query, args...).Scan(&name, &dob, &dobEstimated); err != nil {
 		core.Fail(w, r, docError(err))
 		return
 	}
@@ -178,7 +179,7 @@ func (s *Service) recordsExport(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	format := r.URL.Query().Get("format")
-	b, media, err := Export(format, "التاريخ الطبي / Medical timeline - "+name+" (DOB "+dob+")", []string{"التاريخ / Date", "النوع / Kind", "الحالة / Status", "الحقل / Field", "النص المدخل / Entered text"}, data)
+	b, media, err := Export(format, "التاريخ الطبي / Medical timeline - "+name+" (DOB "+patientDOBText(dob, dobEstimated)+")", []string{"التاريخ / Date", "النوع / Kind", "الحالة / Status", "الحقل / Field", "النص المدخل / Entered text"}, data)
 	if err != nil {
 		core.Fail(w, r, core.E("export_failed", 422))
 		return

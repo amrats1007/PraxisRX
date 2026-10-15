@@ -766,9 +766,7 @@ test("doctor followup books through the task command and refreshes task count", 
   await dialog
     .getByRole("combobox", { name: "نوع الزيارة", exact: true })
     .selectOption("review");
-  await dialog
-    .getByRole("combobox", { name: "الوقت المتاح", exact: true })
-    .selectOption("2026-10-14T09:00:00Z");
+  await dialog.getByLabel("وقت الموعد", { exact: true }).fill("12:00");
   await page.screenshot({
     path: test.info().outputPath("concept-doctor-followup.png"),
     fullPage: true,
@@ -978,9 +976,7 @@ test("preparation opens intake payment and results groups and saves the original
   const row = page
     .locator(".reception-queue-table tbody tr")
     .filter({ hasText: "سليم أحمد" });
-  await row
-    .getByRole("button", { name: "استكمال قبل الكشف", exact: true })
-    .click();
+  await row.getByRole("button", { name: "سليم أحمد", exact: true }).click();
   const dialog = page.locator("#reception-preparation-dialog");
   await expect(dialog).toContainText("سليم أحمد");
   await expect(
@@ -1183,7 +1179,7 @@ async function openCaptureState(
     await page
       .locator(".reception-queue-table tbody tr")
       .filter({ hasText: "سليم أحمد" })
-      .getByRole("button", { name: "استكمال قبل الكشف", exact: true })
+      .getByRole("button", { name: "سليم أحمد", exact: true })
       .click();
   if (state === "arrive")
     await page

@@ -199,8 +199,9 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
  SELECT id FROM patients WHERE id=? UNION SELECT patient_id FROM records WHERE id=? UNION SELECT patient_id FROM test_orders WHERE id=? UNION SELECT patient_id FROM external_results WHERE id=?
  UNION SELECT patient_id FROM payments WHERE id=? UNION SELECT patient_id FROM charges WHERE id=? UNION SELECT patient_id FROM payment_reports WHERE id=?
  UNION SELECT p.patient_id FROM refunds r JOIN payments p ON p.id=r.payment_id WHERE r.id=?
+ UNION SELECT patient_id FROM visits WHERE id=? AND ?='refund.visit.request'
  ) SELECT EXISTS(SELECT 1 FROM visits v JOIN affected a ON a.patient_id=v.patient_id WHERE v.status IN ('waiting','in_room','post_consultation'))`,
-			event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Resource).Scan(&present)
+			event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Action).Scan(&present)
 		if err != nil {
 			return Event{}, false, true, err
 		}

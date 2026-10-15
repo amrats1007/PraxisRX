@@ -13,7 +13,7 @@ import (
 //go:embed reception_schema.sql
 var receptionSchema string
 
-func applyReceptionSchema(ctx context.Context, tx *sql.Tx) error {
+func applyReceptionSchema(ctx context.Context, tx *sql.Tx, newlyNumbered []string) error {
 	if _, err := tx.ExecContext(ctx, receptionSchema); err != nil {
 		return err
 	}
@@ -21,14 +21,21 @@ func applyReceptionSchema(ctx context.Context, tx *sql.Tx) error {
 	if err != nil {
 		return err
 	}
-	ids := []string{}
+	ids := append([]string{}, newlyNumbered...)
+	seen := map[string]bool{}
+	for _, id := range ids {
+		seen[id] = true
+	}
 	for rows.Next() {
 		var id string
 		if err = rows.Scan(&id); err != nil {
 			rows.Close()
 			return err
 		}
-		ids = append(ids, id)
+		if !seen[id] {
+			ids = append(ids, id)
+			seen[id] = true
+		}
 	}
 	err = rows.Err()
 	rows.Close()

@@ -29,7 +29,7 @@ import "@fontsource/inter/latin-500.css";
 import "@fontsource/inter/latin-600.css";
 import "@fontsource/inter/latin-700.css";
 import { api, setCSRF, setLanguage, field, type Actor, type Row } from "./api";
-import { dictionary, type Lang } from "./i18n";
+import { dictionary, displayLocale, type Lang } from "./i18n";
 import { AppContext, State, useResource } from "./ui";
 import { Login, PasswordChange, Setup, PolicyAcknowledgement } from "./auth";
 import { Appointments, Patients, Queue } from "./operations";
@@ -800,10 +800,10 @@ function App() {
                       <div>
                         {!administrative && (
                           <p>
-                            {new Intl.DateTimeFormat(
-                              lang === "ar" ? "ar-EG" : "en-GB",
-                              { dateStyle: "full", timeZone: "Africa/Cairo" },
-                            ).format(new Date())}
+                            {new Intl.DateTimeFormat(displayLocale(lang), {
+                              dateStyle: "full",
+                              timeZone: "Africa/Cairo",
+                            }).format(new Date())}
                           </p>
                         )}
                         <h1>{pageTitle}</h1>

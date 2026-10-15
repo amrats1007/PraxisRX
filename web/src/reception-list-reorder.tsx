@@ -336,6 +336,10 @@ export function useReceptionListReorder(options: Options) {
   };
   const hit = (x: number, y: number, sourceId: string): Selection | null => {
     const current = live.current;
+    const sourceIndex = current.options.rows.findIndex(
+      (row) => row.id === sourceId,
+    );
+    if (sourceIndex < 0) return null;
     for (const [index, row] of current.options.rows.entries()) {
       if (row.id === sourceId) continue;
       const box = rows.current.get(row.id)?.getBoundingClientRect();
@@ -349,7 +353,13 @@ export function useReceptionListReorder(options: Options) {
         return {
           sourceId,
           targetId: row.id,
-          placement: y < box.top + box.height / 2 ? "before" : "after",
+          placement: queue
+            ? index < sourceIndex
+              ? "before"
+              : "after"
+            : y < box.top + box.height / 2
+              ? "before"
+              : "after",
           index,
         };
     }

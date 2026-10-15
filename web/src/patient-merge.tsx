@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiError, type Row } from "./api";
 import { Card, State, date, useApp, useResource } from "./ui";
 import { PatientSearch, PatientIdentity } from "./patient-search";
+import { patientBirthDate } from "./patient-birth";
 import { receptionCapabilities, receptionLabel } from "./reception-model";
 import { commandAttempt, type ReceptionDraft } from "./reception-state";
 import {
@@ -363,7 +364,8 @@ export function PatientMerge() {
                   </h3>
                   <PatientIdentity patient={p} />
                   <p>
-                    {p.dob} · {receptionLabel(p.gender, lang)}
+                    {patientBirthDate(p, lang)} ·{" "}
+                    {receptionLabel(p.gender, lang)}
                   </p>
                   {p.identityReason && <p>{p.identityReason}</p>}
                 </div>

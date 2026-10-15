@@ -1,4 +1,11 @@
 export type Lang = "ar" | "en";
+// Product numbers always use 0-9 while labels, month names and direction stay localized.
+export const displayLocale = (lang: Lang) =>
+  lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB-u-nu-latn";
+export const westernDigits = (value: unknown) =>
+  String(value ?? "").replace(/[٠-٩۰-۹]/g, (digit) =>
+    String(digit.charCodeAt(0) - (digit <= "٩" ? 0x0660 : 0x06f0)),
+  );
 export const dictionary = {
   ar: {
     systemName: "PraxisRX",

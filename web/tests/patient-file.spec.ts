@@ -14,6 +14,8 @@ async function fixture(
   );
   const patient = {
     id: options.merged ? "alias" : "child",
+    patientNumber: options.merged ? "2468" : "1234",
+    canonicalPatientNumber: "1234",
     canonicalId: options.merged ? "child" : undefined,
     name: "Maya Hassan",
     dob: "2020-05-12",
@@ -212,6 +214,23 @@ async function select(page: Page) {
     .first()
     .click();
 }
+
+test("patient file displays numeric source and canonical references while requests retain original anchors", async ({
+  page,
+}) => {
+  const f = await fixture(page, { merged: true });
+  await select(page);
+  const header = page.locator(".reception-file-identity");
+  await expect(header.locator(".reception-file-number bdi")).toHaveText("2468");
+  await header
+    .getByRole("button", { name: "Current patient identifier", exact: true })
+    .click();
+  const identifiers = header.locator("#patient-file-identifier");
+  await expect(identifiers.locator("bdi")).toHaveText(["2468", "1234"]);
+  await expect(identifiers).not.toContainText("alias");
+  expect(f.reads).toContain("/staff/patients/alias");
+  expect(f.posts).toEqual([]);
+});
 test("patient file registry reader never fetches clinical or finance", async ({
   page,
 }) => {

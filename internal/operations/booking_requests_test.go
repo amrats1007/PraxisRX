@@ -85,7 +85,7 @@ func TestBookingRequestPendingDoesNotReserveSlotOrCapacity(t *testing.T) {
 	}
 }
 
-func TestBookingRequestApprovalKeepsGuardianQuotaOrigin(t *testing.T) {
+func TestStaffBookingRequestApprovalKeepsGuardianOriginWithoutQuotaGate(t *testing.T) {
 	h := bookingRequestHarness(t)
 	setPortalLimits(t, h, `{"daily":1,"total":1}`)
 	first := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "request-one")
@@ -107,15 +107,15 @@ func TestBookingRequestApprovalKeepsGuardianQuotaOrigin(t *testing.T) {
 		t.Fatalf("approval audit/arrival: audit=%d visits=%d", audited, visits)
 	}
 	code, out := h.call("staff", "POST", "booking-requests/"+second["id"].(string)+"/approve", `{"version":1}`, "over-quota")
-	if code != 409 || out["error"].(map[string]any)["code"] != "portal_booking_limit" {
-		t.Fatalf("staff approval bypassed guardian quota: %d %v", code, out)
+	if code != 200 {
+		t.Fatalf("staff approval was constrained by guardian quota: %d %v", code, out)
 	}
 	var state string
 	if err := h.db.QueryRow("SELECT status FROM booking_requests WHERE id=?", second["id"]).Scan(&state); err != nil {
 		t.Fatal(err)
 	}
-	if state != "pending" {
-		t.Fatalf("failed approval changed request: %s", state)
+	if state != "approved" {
+		t.Fatalf("approval did not update request: %s", state)
 	}
 }
 
@@ -288,7 +288,7 @@ func TestBookingRequestApprovalPolicyCheckerFailsClosed(t *testing.T) {
 	}
 }
 
-func TestExpiredBookingRequestCannotCreateAppointment(t *testing.T) {
+func TestStaffMayApproveExpiredPendingBookingRequest(t *testing.T) {
 	h := bookingRequestHarness(t)
 	request := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "request")
 	id := request["id"].(string)
@@ -303,7 +303,7 @@ func TestExpiredBookingRequestCannotCreateAppointment(t *testing.T) {
 	if err := h.db.QueryRow("SELECT (SELECT COUNT(*) FROM commands),(SELECT COUNT(*) FROM audit),(SELECT COUNT(*) FROM outbox)").Scan(&commands, &audit, &events); err != nil {
 		t.Fatal(err)
 	}
-	code, out = h.call("staff", "GET", "booking-requests?status=expired&limit=1", "", "")
+	code, out = h.call("guardian", "GET", "booking-requests?status=expired&limit=1", "", "")
 	if code != 200 {
 		t.Fatal(code, out)
 	}
@@ -324,14 +324,14 @@ func TestExpiredBookingRequestCannotCreateAppointment(t *testing.T) {
 	}
 	body := `{"version":1,"startAt":"2026-10-07T13:00:00+03:00","reason":"Agreed alternative"}`
 	result := h.post("booking-requests/"+id+"/approve", body, "expire", 200)["data"].(map[string]any)
-	if result["outcome"] != "expired" || result["appointment"] != nil || result["request"].(map[string]any)["status"] != "expired" {
-		t.Fatalf("expired request revived: %v", result)
+	if result["outcome"] != "approved" || result["appointment"] == nil || result["request"].(map[string]any)["status"] != "approved" {
+		t.Fatalf("staff could not approve expired pending request: %v", result)
 	}
 	h.post("booking-requests/"+id+"/approve", body, "expire", 200)
 	var count int
 	h.db.QueryRow("SELECT COUNT(*) FROM appointments").Scan(&count)
-	if count != 0 {
-		t.Fatalf("expiry created %d appointments", count)
+	if count != 1 {
+		t.Fatalf("staff approval created %d appointments", count)
 	}
 }
 
@@ -361,19 +361,19 @@ func TestApprovedRequestCancellationReleasesAppointment(t *testing.T) {
 	}
 }
 
-func TestBookingRequestConflictKeepsPending(t *testing.T) {
+func TestStaffBookingRequestApprovalAllowsOverlappingTime(t *testing.T) {
 	h := bookingRequestHarness(t)
 	request := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "request")
 	h.post("appointments", `{"patientId":"q","startAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "other-booking", 200)
 	code, out := h.call("staff", "POST", "booking-requests/"+request["id"].(string)+"/approve", `{"version":1}`, "approve")
-	if code != 409 || out["error"].(map[string]any)["code"] != "slot_unavailable" {
+	if code != 200 {
 		t.Fatal(code, out)
 	}
 	var state string
 	var version int
 	h.db.QueryRow("SELECT status,version FROM booking_requests WHERE id=?", request["id"]).Scan(&state, &version)
-	if state != "pending" || version != 1 {
-		t.Fatalf("conflict changed request: %s %d", state, version)
+	if state != "approved" || version != 2 {
+		t.Fatalf("staff approval did not update request: %s %d", state, version)
 	}
 }
 

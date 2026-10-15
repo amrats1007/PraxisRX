@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { api, download, field, parse, type Row } from "./api";
 import { Field, State, useApp, useResource } from "./ui";
+import { receptionPatientReference } from "./reception-model";
 import { commandAttempt, receptionCommandPermissions } from "./reception-state";
 import {
   runReceptionAttempt,
@@ -15,6 +16,7 @@ import {
 export type ExternalResult = {
   id: string;
   patientId: string;
+  patientNumber?: string;
   visitId?: string;
   name: string;
   category: string;
@@ -216,7 +218,7 @@ export function ExternalResultCard({
           </p>
           <p>
             {ar ? "هوية المصدر الأصلية" : "Original source identity"}:{" "}
-            {x.patientId} {x.sourceId && " · " + x.sourceId}
+            {receptionPatientReference(x)} {x.sourceId && " · " + x.sourceId}
           </p>
           <pre className="preserve-lines">
             {typeof x.result?.text === "string"

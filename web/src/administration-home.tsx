@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, Search, ShieldCheck } from "lucide-react";
 import { useApp } from "./ui";
+import { displayLocale } from "./i18n";
 import {
   administrationGroups,
   visibleAdministrationApplications,
@@ -50,7 +51,7 @@ export function AdministrationHome() {
           <strong>{ar ? "مساحة الإدارة" : "Administration workspace"}</strong>
           <span>
             {ar
-              ? `${visible.length.toLocaleString("ar-EG")} أداة إدارية`
+              ? `${visible.length.toLocaleString(displayLocale(lang))} أداة إدارية`
               : `${visible.length} administrative tools`}
           </span>
         </div>

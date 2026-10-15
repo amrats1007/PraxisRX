@@ -279,8 +279,9 @@ func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 			return nil, core.E("forbidden", 403)
 		}
 		var patient, body, status, name, dob, signedAt, physician string
+		var dobEstimated bool
 		var version int64
-		err := tx.QueryRowContext(r.Context(), "SELECT r.patient_id,r.body,r.status,r.version,p.name,p.dob,coalesce(r.signed_at,''),coalesce(u.name,'') FROM records r JOIN patients p ON p.id=r.patient_id LEFT JOIN users u ON u.id=r.signed_by WHERE r.id=? AND "+core.ExternalSignedRecord, r.PathValue("id")).Scan(&patient, &body, &status, &version, &name, &dob, &signedAt, &physician)
+		err := tx.QueryRowContext(r.Context(), "SELECT r.patient_id,r.body,r.status,r.version,p.name,p.dob,p.dob_estimated,coalesce(r.signed_at,''),coalesce(u.name,'') FROM records r JOIN patients p ON p.id=r.patient_id LEFT JOIN users u ON u.id=r.signed_by WHERE r.id=? AND "+core.ExternalSignedRecord, r.PathValue("id")).Scan(&patient, &body, &status, &version, &name, &dob, &dobEstimated, &signedAt, &physician)
 		if err != nil {
 			return nil, err
 		}
@@ -306,7 +307,7 @@ func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		values := map[string]string{"patientName": name, "dob": dob, "recordDate": signedTime.In(zone).Format("2006-01-02 15:04"), "physician": physician}
+		values := map[string]string{"patientName": name, "dob": patientDOBText(dob, dobEstimated), "recordDate": signedTime.In(zone).Format("2006-01-02 15:04"), "physician": physician}
 		for _, key := range []string{"instructions", "diagnosis"} {
 			values[key] = clinicalText(clinical[key])
 		}
@@ -342,6 +343,13 @@ func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 		_, err = tx.ExecContext(r.Context(), "INSERT INTO print_artifacts(id,patient_id,record_id,template_id,template_version,record_version,hash,blob_key,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)", a.ID, a.PatientID, a.RecordID, a.TemplateID, a.TemplateVersion, a.RecordVersion, a.Hash, blob, actor.ID, a.CreatedAt)
 		return a, err
 	})
+}
+
+func patientDOBText(dob string, estimated bool) string {
+	if estimated && dob != "" {
+		return dob + " (تقريبي / Approx.)"
+	}
+	return dob
 }
 
 // Clinic identity keys are optional template fields. They are populated after

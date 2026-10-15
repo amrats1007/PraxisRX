@@ -354,19 +354,19 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
                   {
                     label:
                       lang === "ar"
-                        ? "١ · راجع ملف الطفل"
+                        ? "1 · راجع ملف الطفل"
                         : "1 · Review the child’s history",
                     tabs: readTabs,
                   },
                   {
                     label:
-                      lang === "ar" ? "٢ · وثّق الرعاية" : "2 · Document care",
+                      lang === "ar" ? "2 · وثّق الرعاية" : "2 · Document care",
                     tabs: documentationTabs,
                   },
                   {
                     label:
                       lang === "ar"
-                        ? "٣ · تابع وأنهِ الزيارة"
+                        ? "3 · تابع وأنهِ الزيارة"
                         : "3 · Follow up & complete",
                     tabs: followupTabs,
                   },
