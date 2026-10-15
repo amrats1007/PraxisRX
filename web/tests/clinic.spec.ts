@@ -730,7 +730,7 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
   }
   await assistant.close();
   await secretary
-    .locator(".reception-app-strip")
+    .locator(".reception-app-cards")
     .getByRole("button", { name: "مهام المساعد", exact: true })
     .click();
   const task = secretary.locator(".card").filter({

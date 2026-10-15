@@ -192,7 +192,7 @@ func (s *Service) csrf(r *http.Request, want string) bool {
 			return true
 		}
 	}
-	return s.opt.Development && (origin == "http://localhost:8080" || origin == "http://127.0.0.1:8080" || origin == "http://localhost:5173")
+	return s.opt.Development && (origin == "http://localhost:8080" || origin == "http://127.0.0.1:8080" || origin == "http://localhost:5173" || origin == "http://127.0.0.1:5173")
 }
 
 // Browsers canonicalize DNS host case in Origin headers. Only scheme/host case

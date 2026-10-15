@@ -93,7 +93,9 @@ export function BookingReview({ clinic }: { clinic: Row }) {
                 className="reception-app-status"
                 data-status={request.effectiveStatus}
               >
-                <Badge>{receptionLabel(request.effectiveStatus, lang)}</Badge>
+                <Badge status={request.effectiveStatus}>
+                  {receptionLabel(request.effectiveStatus, lang)}
+                </Badge>
               </div>
               <div className="row-actions">
                 <button

@@ -1,0 +1,49 @@
+import { useEffect, useRef, useState } from "react";
+import { requestBookingDay, type ReceptionDay } from "./reception-model";
+
+export function nextReceptionDay(day: string) {
+  const date = new Date(`${day}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+}
+
+export function useReceptionToday(
+  clock?: Pick<ReceptionDay, "serverNow" | "nextDayAt"> | null,
+) {
+  const snapshot = useRef<{
+    source: typeof clock;
+    serverNow: number;
+    receivedAt: number;
+  } | null>(null);
+  if (clock && clock !== snapshot.current?.source) {
+    const serverNow = Date.parse(clock.serverNow);
+    if (Number.isFinite(serverNow))
+      snapshot.current = {
+        source: clock,
+        serverNow,
+        receivedAt: performance.now(),
+      };
+  }
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const update = () => tick((value) => value + 1);
+    const timer = setInterval(update, 30000);
+    window.addEventListener("focus", update);
+    window.addEventListener("pageshow", update);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", update);
+      window.removeEventListener("pageshow", update);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+  const current = snapshot.current;
+  return requestBookingDay(
+    new Date(
+      current
+        ? current.serverNow + performance.now() - current.receivedAt
+        : Date.now(),
+    ).toISOString(),
+  );
+}

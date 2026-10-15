@@ -76,7 +76,7 @@ export function PatientSearch({
   newLabel?: string;
   newAfterSearch?: boolean;
 }) {
-  const { lang, actor } = useApp(),
+  const { lang, actor, receptionAccessPending } = useApp(),
     ar = lang === "ar",
     c = receptionCapabilities(actor);
   const [query, setQuery] = useState(value),
@@ -84,12 +84,24 @@ export function PatientSearch({
     [active, setActive] = useState(-1);
   const id = useId(),
     matches = usePatientMatches(query);
+  const canCreate = c.registryWrite && showNew && !receptionAccessPending;
+  const createInResults = canCreate && newAfterSearch && !!query.trim();
+  const optionCount = matches.rows.length + Number(createInResults);
+  const resultsOpen = open && optionCount > 0;
   useEffect(() => {
     setQuery(value);
   }, [value]);
+  useEffect(() => {
+    setActive(-1);
+  }, [matches.rows]);
   const choose = (row: Row) => {
     setOpen(false);
     onSelect(row);
+  };
+  const create = () => {
+    setOpen(false);
+    setActive(-1);
+    onNew();
   };
   return (
     <div className="patient-search">
@@ -104,9 +116,13 @@ export function PatientSearch({
           disabled={!c.registryRead}
           aria-autocomplete="list"
           aria-controls={id}
-          aria-expanded={open && matches.rows.length > 0}
+          aria-expanded={resultsOpen}
           aria-activedescendant={
-            active >= 0 && open ? `${id}-${active}` : undefined
+            active >= 0 && active < optionCount && resultsOpen
+              ? createInResults && active === matches.rows.length
+                ? `${id}-new`
+                : `${id}-${active}`
+              : undefined
           }
           onChange={(e) => {
             setQuery(e.target.value);
@@ -123,23 +139,32 @@ export function PatientSearch({
               e.preventDefault();
               setOpen(true);
               setActive((a) =>
-                Math.max(
-                  0,
-                  Math.min(
-                    matches.rows.length - 1,
-                    a + (e.key === "ArrowDown" ? 1 : -1),
-                  ),
-                ),
+                optionCount
+                  ? Math.max(
+                      0,
+                      Math.min(
+                        optionCount - 1,
+                        a + (e.key === "ArrowDown" ? 1 : -1),
+                      ),
+                    )
+                  : -1,
               );
             } else if (e.key === "Enter") {
               e.preventDefault();
-              if (open && matches.rows[active]) choose(matches.rows[active]);
+              if (
+                resultsOpen &&
+                createInResults &&
+                active === matches.rows.length
+              )
+                create();
+              else if (resultsOpen && matches.rows[active])
+                choose(matches.rows[active]);
             }
           }}
         />
       </label>
       {matches.error && <p role="alert">{matches.error}</p>}
-      {open && (
+      {resultsOpen && (
         <div role="listbox" id={id}>
           {matches.rows.map((row, index) => (
             <button
@@ -153,15 +178,25 @@ export function PatientSearch({
               <PatientIdentity patient={row} />
             </button>
           ))}
+          {createInResults && (
+            <button
+              type="button"
+              role="option"
+              className="patient-search-new-option"
+              id={`${id}-new`}
+              aria-selected={active === matches.rows.length}
+              onClick={create}
+            >
+              {newLabel || (ar ? "طفل جديد" : "New child")}
+            </button>
+          )}
         </div>
       )}
-      {c.registryWrite &&
-        showNew &&
-        (!newAfterSearch || (open && !!query.trim())) && (
-          <button type="button" onClick={onNew}>
-            {newLabel || (ar ? "طفل جديد" : "New child")}
-          </button>
-        )}
+      {canCreate && !newAfterSearch && (
+        <button type="button" onClick={onNew}>
+          {newLabel || (ar ? "طفل جديد" : "New child")}
+        </button>
+      )}
     </div>
   );
 }

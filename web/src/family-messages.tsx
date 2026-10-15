@@ -291,6 +291,7 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
                 className={
                   "thread " + (selected?.id === thread.id ? "active" : "")
                 }
+                aria-pressed={selected?.id === thread.id}
                 key={thread.id}
                 onClick={() => {
                   setSelected(thread);

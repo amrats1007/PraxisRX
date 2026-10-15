@@ -7,20 +7,28 @@ export function PatientDemographics({
   onSubmit,
   draft,
   onDraft,
+  hideIdentityStatus = false,
+  submitLabel,
 }: {
   patient?: Row;
   draft?: Row;
   onDraft?: (values: Row) => void;
   onSubmit: (v: Row) => Promise<any>;
+  hideIdentityStatus?: boolean;
+  submitLabel?: string;
 }) {
   const { t, lang } = useApp();
   const [temporary, setTemporary] = useState(
-    (draft?.temporary ?? String(!!patient?.temporary)) === "true",
+    hideIdentityStatus
+      ? !!patient?.temporary
+      : (draft?.temporary ?? String(!!patient?.temporary)) === "true",
   );
   const [contacts, setContacts] = useState<Row[]>(
     list(draft?.contacts || parse(patient?.contacts)),
   );
   const [input, setInput] = useState<Row>(draft || {});
+  const gender = draft?.gender ?? patient?.gender;
+  const selectedGender = ["male", "female"].includes(gender) ? gender : "";
   const matches = usePatientMatches(String(input.phone || input.name || ""));
   useEffect(() => {
     onDraft?.({ ...input, contacts });
@@ -29,8 +37,8 @@ export function PatientDemographics({
     <CommandForm
       key={patient?.id}
       reset={false}
-      submitLabel={lang === "ar" ? "حفظ الطفل" : "Save child"}
-      draft={draft}
+      submitLabel={submitLabel || (lang === "ar" ? "حفظ الطفل" : "Save child")}
+      draft={draft ? { ...draft, gender: selectedGender } : undefined}
       onDraft={(values) => {
         setInput(values);
         onDraft?.({ ...values, contacts });
@@ -42,8 +50,12 @@ export function PatientDemographics({
           gender: v.gender,
           phone: v.phone,
           address: v.address,
-          temporary: v.temporary,
-          identityReason: v.identityReason,
+          temporary: hideIdentityStatus
+            ? String(!!patient?.temporary)
+            : v.temporary,
+          identityReason: hideIdentityStatus
+            ? field(patient || {}, "identityReason")
+            : v.identityReason,
           guardians: list(parse(patient?.guardians)),
           contacts,
           ...(patient
@@ -78,11 +90,12 @@ export function PatientDemographics({
       <Field
         name="gender"
         label={t("gender")}
-        options={["male", "female", "unknown"].map((k) => ({
+        required
+        options={["male", "female"].map((k) => ({
           value: k,
           label: t(k),
         }))}
-        defaultValue={patient?.gender || "unknown"}
+        defaultValue={selectedGender}
       />
       <Field
         name="phone"
@@ -96,36 +109,40 @@ export function PatientDemographics({
         label={t("address")}
         defaultValue={patient?.address}
       />
-      <Field
-        name="temporary"
-        label={lang === "ar" ? "هوية المريض" : "Identity status"}
-        defaultValue={String(Boolean(patient?.temporary))}
-        onValue={(value) => setTemporary(value === "true")}
-        options={[
-          {
-            value: "false",
-            label: lang === "ar" ? "بيانات مكتملة" : "Complete identity",
-          },
-          {
-            value: "true",
-            label:
-              lang === "ar" ? "مؤقت للطوارئ" : "Temporary emergency identity",
-          },
-        ]}
-      />
-      <Field
-        name="identityReason"
-        label={
-          lang === "ar" ? "سبب الهوية المؤقتة" : "Temporary identity reason"
-        }
-        defaultValue={field(patient || {}, "identityReason")}
-        required={temporary}
-      />
+      {!hideIdentityStatus && (
+        <Field
+          name="temporary"
+          label={lang === "ar" ? "هوية المريض" : "Identity status"}
+          defaultValue={String(Boolean(patient?.temporary))}
+          onValue={(value) => setTemporary(value === "true")}
+          options={[
+            {
+              value: "false",
+              label: lang === "ar" ? "بيانات مكتملة" : "Complete identity",
+            },
+            {
+              value: "true",
+              label:
+                lang === "ar" ? "مؤقت للطوارئ" : "Temporary emergency identity",
+            },
+          ]}
+        />
+      )}
+      {!hideIdentityStatus && (
+        <Field
+          name="identityReason"
+          label={
+            lang === "ar" ? "سبب الهوية المؤقتة" : "Temporary identity reason"
+          }
+          defaultValue={field(patient || {}, "identityReason")}
+          required={temporary}
+        />
+      )}
       <div className="wide">
         <p>{lang === "ar" ? "جهات الاتصال" : "Contact persons"}</p>
         {contacts.map((contact, index) => (
           <div className="clinical-history-row" key={index}>
-            {["name", "phone", "relationship"].map((key) => (
+            {["name", "phone", "relationship", "address"].map((key) => (
               <label className="field" key={key}>
                 <span>{t(key)}</span>
                 <input
@@ -159,7 +176,7 @@ export function PatientDemographics({
           onClick={() =>
             setContacts([
               ...contacts,
-              { name: "", phone: "", relationship: "" },
+              { name: "", phone: "", relationship: "", address: "" },
             ])
           }
         >

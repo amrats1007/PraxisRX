@@ -20650,6 +20650,104 @@
         "x-permission": "patients.read"
       }
     },
+    "/api/v1/staff/reception/slots": {
+      "get": {
+        "operationId": "GET_api_v1_staff_reception_slots",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Available walk-in intervals for the current server Cairo day",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          },
+          {
+            "name": "visitType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "queue.manage|visits.manage",
+        "description": "Checks current clinic hours and reservations before new-patient registration. The server selects the clinic day; a caller-supplied day is ignored. Does not create a patient, appointment or visit."
+      }
+    },
     "/api/v1/staff/reception/day": {
       "get": {
         "operationId": "GET_staff_reception_day",
@@ -24691,6 +24789,266 @@
           }
         }
       }
+    },
+    "/api/v1/staff/visits/{id}/queue/reorder": {
+      "post": {
+        "operationId": "POST_api_v1_staff_visits_id_queue_reorder",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Move a waiting visit relative to another current-day waiting visit",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Source or target resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "queue.manage|visits.manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/operations.queueReorder"
+              }
+            }
+          }
+        },
+        "description": "Resolves before/after placement over the full current Cairo-day waiting cohort. Both versions are checked; numeric-rank or logical-position changes increment versions; untouched rows and semantic no-ops stay unchanged. Filters and paging do not define ranks. Legacy absolute-rank queue commands remain compatible."
+      }
+    },
+    "/api/v1/staff/appointments/{id}/swap": {
+      "post": {
+        "operationId": "POST_api_v1_staff_appointments_id_swap",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Atomically swap the times of two scheduled appointments",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Source or target resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "appointments.manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/operations.appointmentSwap"
+              }
+            }
+          }
+        },
+        "description": "Both appointments must be scheduled, unattended, future and on the selected Cairo day. Swaps starts while preserving each stored duration, price and financial/identity anchors. Final intervals must fit current working hours and not overlap each other or other reservations. No additional quota is consumed. Both patients receive transactional invalidations; exact replay does not duplicate the swap."
+      }
     }
   },
   "components": {
@@ -27502,6 +27860,88 @@
           }
         },
         "required": []
+      },
+      "operations.queueReorder": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "operatingDay",
+          "anchorVisitId",
+          "anchorVersion",
+          "placement",
+          "reason"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "operatingDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "anchorVisitId": {
+            "type": "string",
+            "minLength": 1,
+            "format": "uuid"
+          },
+          "anchorVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "placement": {
+            "type": "string",
+            "enum": [
+              "before",
+              "after"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          }
+        }
+      },
+      "operations.appointmentSwap": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "targetAppointmentId",
+          "targetVersion",
+          "day",
+          "reason"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "targetAppointmentId": {
+            "type": "string",
+            "minLength": 1,
+            "format": "uuid"
+          },
+          "targetVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          }
+        }
       }
     }
   }

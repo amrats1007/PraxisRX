@@ -2,11 +2,13 @@ import {
   receptionLabel,
   receptionAge,
   receptionCapabilities,
+  receptionPatientReference,
   type ReceptionDay,
   type ReceptionRow,
 } from "./reception-model";
 import type { Row } from "./api";
 import { useApp } from "./ui";
+import { useReceptionListReorder } from "./reception-list-reorder";
 const labels: Record<string, [string, string]> = {
   name: ["الطفل", "Child"],
   status: ["الحالة", "Status"],
@@ -28,6 +30,11 @@ export function QueuePanel({
   onOpenFile,
   columns = ["name", "status", "slot", "visitType"],
   density = "comfortable",
+  reorderSort = "queue",
+  reorderScope = "",
+  reorderFetching = false,
+  reorderError,
+  onReordered,
 }: {
   day: ReceptionDay;
   clinic?: Row;
@@ -35,9 +42,37 @@ export function QueuePanel({
   onOpenFile?: (row: ReceptionRow) => void;
   columns?: string[];
   density?: string;
+  reorderSort?: string;
+  reorderScope?: string;
+  reorderFetching?: boolean;
+  reorderError?: string;
+  onReordered?: () => void;
 }) {
   const { actor, lang, t } = useApp();
   const capabilities = receptionCapabilities(actor);
+  const reorder = useReceptionListReorder({
+    kind: "queue",
+    day: day.day,
+    scope: reorderScope,
+    enabled: !!onReordered && ["", "queue"].includes(reorderSort),
+    fetching: reorderFetching,
+    error: reorderError,
+    snapshot: day,
+    onReload: onReordered || (() => {}),
+    rows: day.rows
+      .filter(
+        (row) =>
+          row.kind === "visit" &&
+          row.status === "waiting" &&
+          row.operatingDay === day.day &&
+          !!row.visitId,
+      )
+      .map((row) => ({
+        id: row.visitId!,
+        name: row.patientName,
+        version: row.version,
+      })),
+  });
   const time = (v?: string) =>
     v
       ? new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", {
@@ -81,22 +116,27 @@ export function QueuePanel({
             ? row.queueOrder || "—"
             : "—"}
         </span>
-        <button
-          className="reception-child"
-          onClick={(event) => {
-            event.currentTarget.focus();
-            onSelect(row);
-          }}
-        >
-          {row.patientName}
-          {row.priority === "urgent" && (
-            <small className="reception-status urgent">
-              {lang === "ar" ? "عاجل" : "Urgent"}
-            </small>
-          )}
-        </button>
+        <div className="reception-child-heading">
+          {reorder.grip(row.visitId || "")}
+          <button
+            className="reception-child"
+            onClick={(event) => {
+              event.currentTarget.focus();
+              onSelect(row);
+            }}
+          >
+            {row.patientName}
+            {row.priority === "urgent" && (
+              <small className="reception-status urgent">
+                {lang === "ar" ? "عاجل" : "Urgent"}
+              </small>
+            )}
+          </button>
+        </div>
         <small className="reception-row-identity">
-          <bdi dir="ltr">{row.canonicalPatientId || row.patientId}</bdi>
+          <bdi dir="ltr" title={row.canonicalPatientId || row.patientId}>
+            {receptionPatientReference(row.canonicalPatientId || row.patientId)}
+          </bdi>
           {" · "}
           {receptionAge(row.dob, day.day, lang)}
         </small>
@@ -124,7 +164,9 @@ export function QueuePanel({
           : receptionLabel(row.status, lang)}
       </span>
     ) : column === "identity" ? (
-      row.canonicalPatientId
+      <bdi dir="ltr" title={row.canonicalPatientId || row.patientId}>
+        {receptionPatientReference(row.canonicalPatientId || row.patientId)}
+      </bdi>
     ) : column === "age" ? (
       receptionAge(row.dob, day.day, lang)
     ) : column === "priority" ? (
@@ -153,6 +195,7 @@ export function QueuePanel({
         <tbody>
           {rows.map((row) => (
             <tr
+              {...reorder.rowProps(row.visitId || row.id)}
               key={
                 row.appointmentId
                   ? `appointment:${row.appointmentId}`
@@ -228,6 +271,7 @@ export function QueuePanel({
   const current = day.rows.filter((row) => !previous.includes(row));
   return (
     <>
+      {reorder.feedback}
       <div className="reception-counts">
         {[
           [day.counts.expected, lang === "ar" ? "متوقع" : "Expected"],

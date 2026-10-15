@@ -166,31 +166,42 @@
 .administration-tool {
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 10px;
   text-align: start;
-  padding: 21px;
+  padding: 6px 12px;
   border-radius: 13px;
-  min-height: 92px;
+  min-height: 56px;
 }
 .administration-tool > span:nth-child(2) {
   min-width: 0;
 }
 .administration-tool strong {
   display: block;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 600;
-  margin-bottom: 5px;
+  line-height: 1.4;
+  margin-bottom: 1px;
 }
 .administration-tool small {
   display: block;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 1.8;
+  font-size: 12px;
+  line-height: 1.4;
 }
 .administration-tool > svg {
   margin-inline-start: auto;
   flex-shrink: 0;
   color: var(--workspace-accent);
+}
+.administration-tool .workspace-tool-icon {
+  width: 32px;
+  height: 32px;
+  flex-basis: 32px;
+  border-radius: 9px;
+}
+.administration-tool .workspace-tool-icon > svg {
+  width: 20px;
+  height: 20px;
 }
 .workspace-tool-icon {
   display: grid;
@@ -212,9 +223,13 @@
   margin-inline-start: 0;
   width: 100%;
 }
+.app-shell[data-workspace="admin"],
+.system-header[data-header-surface="admin"] {
+  --workspace-content-width: 1344px;
+  --workspace-content-gutter: 32px;
+}
 .app-shell[data-workspace="admin"] .workspace-main {
-  max-width: 1344px;
-  padding: 28px 32px 52px;
+  padding: 28px var(--workspace-content-gutter) 52px;
 }
 .administration-header {
   min-height: 74px;
@@ -425,8 +440,12 @@ html[data-theme="dark"] .administration-brand .brand-name > span {
   }
 }
 @media (max-width: 700px) {
+  .app-shell[data-workspace="admin"],
+  .system-header[data-header-surface="admin"] {
+    --workspace-content-gutter: 16px;
+  }
   .app-shell[data-workspace="admin"] .workspace-main {
-    padding: 22px 16px 34px;
+    padding: 22px var(--workspace-content-gutter) 34px;
   }
   .administration-header {
     gap: 8px;
@@ -502,8 +521,7 @@ html[data-theme="dark"] .administration-brand .brand-name > span {
     display: none;
   }
   .administration-tool {
-    padding: 16px;
-    gap: 11px;
+    padding: 6px 10px;
   }
   .administration-section-heading h2 {
     font-size: 22px;
@@ -645,9 +663,6 @@ html[data-theme="dark"] .administration-brand .brand-name > span {
   }
   .administration-grid {
     grid-template-columns: 1fr;
-  }
-  .administration-tool {
-    min-height: 104px;
   }
   .workspace-patient-context {
     align-items: flex-start;

@@ -47,7 +47,7 @@ export function AdministrationHome() {
         </div>
         <div className="administration-identity">
           <ShieldCheck size={34} aria-hidden="true" />
-          <strong>{actor?.name}</strong>
+          <strong>{ar ? "مساحة الإدارة" : "Administration workspace"}</strong>
           <span>
             {ar
               ? `${visible.length.toLocaleString("ar-EG")} أداة إدارية`

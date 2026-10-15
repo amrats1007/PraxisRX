@@ -1,5 +1,8 @@
 import { test, expect } from "@playwright/test";
-import { receptionFixture } from "./helpers/reception-fixture";
+import {
+  openReceptionFilters,
+  receptionFixture,
+} from "./helpers/reception-fixture";
 test.use({ serviceWorkers: "block" });
 for (const lang of ["en", "ar"])
   for (const theme of ["light", "dark"])
@@ -31,54 +34,267 @@ for (const lang of ["en", "ar"])
           fullPage: true,
         });
       });
-test("layout keyboard resize saves preferences and conflict keeps selected view", async ({
+test("saved queue width loads and keyboard resize stays local without customization controls", async ({
   page,
 }) => {
   const f = await receptionFixture(page, {
     permissions: ["queue.read", "appointments.manage"],
   });
+  f.setPreferences({ ...f.preferences(), queueShare: 60 });
+  await page.reload();
   const separator = page.getByRole("separator", {
     name: "Queue width",
     exact: true,
   });
-  await expect(separator).toHaveAttribute("aria-valuenow", "55");
+  await expect(separator).toHaveAttribute("aria-valuenow", "60");
   await separator.press("ArrowRight");
-  await expect(separator).toHaveAttribute("aria-valuenow", "56");
-  await page
-    .getByRole("button", { name: "Customize desk", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Save workspace view", exact: true })
-    .click();
-  await expect.poll(() => f.mutations.length).toBe(1);
-  expect(f.mutations[0].body.queueShare).toBe(56);
-  expect(f.mutations[0].key).toBeTruthy();
-  f.setConflict(true);
-  await page
-    .getByRole("combobox", { name: "Layout", exact: true })
-    .selectOption("bookings-overlay");
-  await page
-    .getByRole("button", { name: "Save workspace view", exact: true })
-    .click();
-  await expect(
-    page.getByRole("alert").filter({ hasText: "Preferences changed" }),
-  ).toBeVisible();
-  await expect(page.locator(".reception-desk")).toHaveAttribute(
-    "data-layout",
-    "bookings-overlay",
-  );
+  await expect(separator).toHaveAttribute("aria-valuenow", "61");
+  for (const name of [
+    "Customize desk",
+    "Save workspace view",
+    "Bookings over queue",
+  ])
+    await expect(page.getByRole("button", { name, exact: true })).toHaveCount(
+      0,
+    );
+  await expect(page.locator(".reception-customization")).toHaveCount(0);
+  expect(f.mutations).toHaveLength(0);
+  await page.reload();
+  await expect(separator).toHaveAttribute("aria-valuenow", "60");
 });
-test("RTL keyboard resize and both overlays restore panels", async ({
+
+for (const lang of ["ar", "en"] as const) {
+  const ar = lang === "ar";
+  for (const width of [320, 736, 901, 1440])
+    test(`${lang} list filters start closed and retain independent selections at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const f = await receptionFixture(page, {
+        permissions: ["queue.read", "appointments.manage"],
+        lang,
+      });
+      if (width === 901) {
+        f.setPreferences({ ...f.preferences(), queueShare: 65 });
+        await page.reload();
+      }
+      const queue = page.locator(".reception-queue-panel"),
+        bookings = page.locator(".reception-booking-panel"),
+        queueToggle = queue.getByRole("button", {
+          name: ar ? "الفلاتر" : "Filters",
+          exact: true,
+        }),
+        bookingToggle = bookings.getByRole("button", {
+          name: ar ? "الفلاتر" : "Filters",
+          exact: true,
+        }),
+        arrival = queue.getByRole("combobox", {
+          name: ar ? "فلتر حضور المرضى" : "Patient arrival filter",
+          exact: true,
+        }),
+        source = bookings.getByRole("combobox", {
+          name: ar ? "مصدر الحجز" : "Booking source",
+          exact: true,
+        });
+      await expect(
+        queue.getByRole("heading", {
+          name: ar ? "قائمة الإنتظار" : "Waiting list",
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        bookings.getByRole("heading", {
+          name: ar ? "قائمة الحجوزات" : "Booking list",
+          exact: true,
+        }),
+      ).toBeVisible();
+      for (const [panel, toggle] of [
+        [queue, queueToggle],
+        [bookings, bookingToggle],
+      ] as const) {
+        const heading = (await panel
+            .getByRole("heading")
+            .first()
+            .boundingBox())!,
+          collapse = (await panel
+            .locator(":scope > header > button")
+            .last()
+            .boundingBox())!,
+          button = (await toggle.boundingBox())!,
+          gapStart =
+            heading.x < collapse.x
+              ? heading.x + heading.width
+              : collapse.x + collapse.width,
+          gapEnd = heading.x < collapse.x ? collapse.x : heading.x;
+        expect(
+          Math.abs(button.x + button.width / 2 - (gapStart + gapEnd) / 2),
+        ).toBeLessThanOrEqual(2);
+        const controls = await panel
+          .locator(":scope > header > *")
+          .evaluateAll((items) =>
+            items
+              .map((item) => {
+                const { x, width } = item.getBoundingClientRect();
+                return { x, width };
+              })
+              .sort((a, b) => a.x - b.x),
+          );
+        for (let index = 1; index < controls.length; index++)
+          expect(controls[index].x).toBeGreaterThanOrEqual(
+            controls[index - 1].x + controls[index - 1].width - 1,
+          );
+      }
+      for (const toggle of [queueToggle, bookingToggle]) {
+        await expect(toggle).toHaveAttribute("aria-expanded", "false");
+        const id = await toggle.getAttribute("aria-controls");
+        expect(id).toBeTruthy();
+        await expect(page.locator(`[id="${id}"]`)).toHaveCount(1);
+        await expect(page.locator(`[id="${id}"]`)).toBeHidden();
+      }
+      await expect(arrival).toBeHidden();
+      await expect(source).toBeHidden();
+      await expect(page.locator(".reception-legacy-bookings")).toHaveCount(0);
+      await expect(
+        page.getByText(
+          ar ? "الحجز وإدارة المواعيد" : "Book and manage appointments",
+          { exact: true },
+        ),
+      ).toHaveCount(0);
+
+      await queueToggle.click();
+      await expect(arrival).toBeVisible();
+      await expect(bookingToggle).toHaveAttribute("aria-expanded", "false");
+      await arrival.selectOption("arrived");
+      await queueToggle.click();
+      await expect(arrival).toBeHidden();
+      await bookingToggle.click();
+      await expect(source).toBeVisible();
+      await expect(queueToggle).toHaveAttribute("aria-expanded", "false");
+      await source.selectOption("phone");
+      await queueToggle.click();
+      await expect(arrival).toHaveValue("arrived");
+      await bookingToggle.click();
+      await expect(source).toBeHidden();
+      await expect(queueToggle).toHaveAttribute("aria-expanded", "true");
+      await bookingToggle.click();
+      await expect(source).toHaveValue("phone");
+      await expect
+        .poll(() =>
+          f.requests.filter((path) => path.includes("/reception/day?")).at(-1),
+        )
+        .toContain("status=arrived");
+      await expect
+        .poll(() =>
+          f.requests.filter((path) => path.includes("/appointments?")).at(-1),
+        )
+        .toContain("source=phone");
+
+      const before = f.requests.filter((path) =>
+        path.includes("/reception/day?"),
+      ).length;
+      f.pushEvent("reception.queue.changed");
+      await expect
+        .poll(
+          () =>
+            f.requests.filter((path) => path.includes("/reception/day?"))
+              .length,
+        )
+        .toBeGreaterThan(before);
+      await expect(queueToggle).toHaveAttribute("aria-expanded", "true");
+      await expect(bookingToggle).toHaveAttribute("aria-expanded", "true");
+      await expect(arrival).toHaveValue("arrived");
+      await expect(source).toHaveValue("phone");
+      expect(f.mutations).toEqual([]);
+    });
+
+  test(`${lang} compact list pagination keeps accessible names and independent pages`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    const f = await receptionFixture(page, {
+      permissions: ["queue.read", "appointments.manage"],
+      lang,
+    });
+    f.setDay({ ...f.day(), hasMore: true });
+    f.setAppointmentHasMore(true);
+    await page.reload();
+    const queue = page.locator(".reception-queue-panel"),
+      bookings = page.locator(".reception-booking-panel"),
+      pagers = [queue, bookings].map((panel) =>
+        panel.getByRole("navigation", {
+          name: ar ? "ترقيم الصفحات" : "Pagination",
+          exact: true,
+        }),
+      ),
+      previousNames = ar
+        ? ["الصفحة السابقة للدور", "الصفحة السابقة"]
+        : ["Previous queue page", "Previous page"],
+      nextNames = ar
+        ? ["الصفحة التالية للدور", "الصفحة التالية"]
+        : ["Next queue page", "Next page"],
+      numbers = pagers.map((pager) => pager.locator("[aria-live='polite']")),
+      first = ar ? "١" : "1",
+      second = ar ? "٢" : "2";
+    for (let index = 0; index < pagers.length; index++) {
+      const pager = pagers[index],
+        previous = pager.getByRole("button", {
+          name: previousNames[index],
+          exact: true,
+        }),
+        next = pager.getByRole("button", {
+          name: nextNames[index],
+          exact: true,
+        });
+      await expect(previous).toBeDisabled();
+      await expect(next).toBeEnabled();
+      await expect(numbers[index]).toHaveText(first);
+      await expect(numbers[index]).toHaveAttribute(
+        "aria-label",
+        `${ar ? "الصفحة" : "Page"} ${first}`,
+      );
+      for (const button of [previous, next]) {
+        await expect(button).toHaveText("");
+        await expect(button.locator("svg")).toHaveAttribute(
+          "aria-hidden",
+          "true",
+        );
+        const box = (await button.boundingBox())!;
+        expect(box.width).toBeLessThanOrEqual(48);
+        expect(box.height).toBeLessThanOrEqual(48);
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(390);
+      }
+      await next.click();
+      await expect(numbers[index]).toHaveText(second);
+      await expect(previous).toBeEnabled();
+      if (index === 0) await expect(numbers[1]).toHaveText(first);
+      await expect
+        .poll(() =>
+          f.requests
+            .filter((path) =>
+              path.includes(index === 0 ? "/reception/day?" : "/appointments?"),
+            )
+            .at(-1),
+        )
+        .toContain("offset=200");
+      await previous.click();
+      await expect(numbers[index]).toHaveText(first);
+      await expect(previous).toBeDisabled();
+    }
+    expect(f.mutations).toEqual([]);
+  });
+}
+
+test("RTL keyboard resize and old overlay preferences retain reachable list layouts", async ({
   page,
 }) => {
-  await receptionFixture(page, {
+  const f = await receptionFixture(page, {
     permissions: ["queue.read", "appointments.manage"],
     lang: "ar",
   });
   const separator = page.getByRole("separator");
   await separator.press("ArrowLeft");
   await expect(separator).toHaveAttribute("aria-valuenow", "56");
-  await page.getByRole("button", { name: "تخصيص المكتب", exact: true }).click();
   for (const layout of [
     "bookings-overlay",
     "queue-overlay",
@@ -86,87 +302,89 @@ test("RTL keyboard resize and both overlays restore panels", async ({
     "appointments",
     "split",
   ]) {
-    await page
-      .getByRole("combobox", { name: "التخطيط", exact: true })
-      .selectOption(layout);
+    f.setPreferences({ ...f.preferences(), layout });
+    await page.reload();
     await expect(page.locator(".reception-desk")).toHaveAttribute(
       "data-layout",
-      layout,
+      layout.endsWith("overlay") ? "split" : layout,
     );
     await expect(page.locator(".reception-panel:visible")).toHaveCount(
       ["queue", "appointments"].includes(layout) ? 1 : 2,
     );
     if (layout.endsWith("overlay")) {
-      const overlay = page.locator(
-        layout === "bookings-overlay"
-          ? ".reception-booking-panel"
-          : ".reception-queue-panel",
-      );
-      const base = page.locator(
-        layout === "bookings-overlay"
-          ? ".reception-queue-panel"
-          : ".reception-booking-panel",
-      );
-      const a = (await overlay.boundingBox())!,
-        b = (await base.boundingBox())!;
+      const a = (await page.locator(".reception-booking-panel").boundingBox())!,
+        b = (await page.locator(".reception-queue-panel").boundingBox())!;
       expect(
         Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x),
-      ).toBeGreaterThan(100);
-      expect(a.width).toBeLessThan(b.width);
-      const footer = (await page.locator(".attribution").boundingBox())!;
-      expect(a.y + a.height).toBeLessThanOrEqual(footer.y);
+      ).toBeLessThanOrEqual(1);
+      await expect(
+        page.getByRole("button", { name: "القائمتان", exact: true }),
+      ).toHaveAttribute("aria-pressed", "true");
     }
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    await page.evaluate(() =>
-      window.scrollTo({ top: 0, left: 0, behavior: "instant" }),
-    );
     await page.screenshot({
       path: `../.local/reception-evidence/layout-ar-light-${layout}.png`,
       fullPage: true,
     });
   }
+  await expect(
+    page.getByRole("button", { name: "تخصيص المكتب", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "الحجوزات فوق الانتظار", exact: true }),
+  ).toHaveCount(0);
+  expect(f.mutations).toHaveLength(0);
 });
 
-test("saved views persist filters columns and density without transient search", async ({
+test("stored queue view restores filters columns and density without transient search", async ({
   page,
 }) => {
   const f = await receptionFixture(page, {
     permissions: ["queue.read", "appointments.manage"],
   });
+  f.setPreferences({
+    ...f.preferences(),
+    density: "compact",
+    columns: ["name", "status"],
+    views: [
+      {
+        id: "waiting",
+        name: "Waiting children",
+        panel: "queue",
+        filters: { status: "waiting" },
+        sort: "name",
+      },
+    ],
+  });
+  await page.reload();
   await expect(page.getByText("Little Nour", { exact: true })).toBeVisible();
+  await openReceptionFilters(page, "queue");
   await page.getByText("Search, status and priority", { exact: true }).click();
   await page.getByLabel("Search queue", { exact: true }).fill("Nour");
   await page
-    .getByRole("combobox", { name: "Queue status", exact: true })
-    .selectOption("waiting");
-  await page
-    .getByRole("button", { name: "Customize desk", exact: true })
+    .getByRole("button", { name: "Waiting children", exact: true })
     .click();
-  const custom = page.locator(".reception-customization");
-  await custom
-    .getByRole("combobox", { name: "Density", exact: true })
-    .selectOption("compact");
-  await custom.getByLabel("Source", { exact: true }).uncheck();
-  await custom
-    .getByLabel("View name", { exact: true })
-    .fill("Waiting children");
-  await custom
-    .getByRole("button", { name: "Add saved view", exact: true })
-    .click();
-  await custom
-    .getByRole("button", { name: "Save workspace view", exact: true })
-    .click();
-  await expect.poll(() => f.mutations.length).toBe(1);
-  const saved = f.mutations[0].body;
-  expect(saved.density).toBe("compact");
-  expect(saved.columns).not.toContain("source");
-  expect(saved.views[0].filters.status).toBe("waiting");
-  expect(saved.views[0].filters).not.toHaveProperty("search");
-  expect(JSON.stringify(saved)).not.toContain("Nour");
+  await expect(page.getByLabel("Search queue", { exact: true })).toHaveValue(
+    "",
+  );
+  await expect(
+    page.getByRole("combobox", { name: "Queue status", exact: true }),
+  ).toHaveValue("waiting");
+  await expect
+    .poll(() =>
+      f.requests.filter((path) => path.includes("/reception/day?")).at(-1),
+    )
+    .toContain("status=waiting");
+  const query = new URL(
+    f.requests.filter((path) => path.includes("/reception/day?")).at(-1)!,
+    "http://fixture.invalid",
+  ).searchParams;
+  expect(query.get("sort")).toBe("name");
+  expect(query.get("search") || "").toBe("");
   await page.reload();
   await expect(
     page.locator(".reception-queue-panel .reception-queue-table"),
@@ -174,7 +392,12 @@ test("saved views persist filters columns and density without transient search",
   await expect(
     page.getByRole("button", { name: "Waiting children", exact: true }),
   ).toBeVisible();
+  await expect(
+    page.locator(".reception-queue-table th").filter({ hasText: "Source" }),
+  ).toHaveCount(0);
+  expect(f.mutations).toHaveLength(0);
 });
+
 test("drag resize remains bounded and collapse restores both panels", async ({
   page,
 }) => {
@@ -208,37 +431,23 @@ test("drag resize remains bounded and collapse restores both panels", async ({
   await expect(page.locator(".reception-booking-panel")).toBeVisible();
 });
 
-test("mobile single layouts reconcile the opposite tab and saved preferences", async ({
+test("mobile saved single layout and list controls restore either panel", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   const f = await receptionFixture(page, {
     permissions: ["queue.read", "appointments.manage"],
   });
-  await expect(page.locator(".reception-queue-panel")).toBeVisible();
-  await page
-    .getByRole("button", { name: "Customize desk", exact: true })
-    .click();
-  await page
-    .getByRole("combobox", { name: "Layout", exact: true })
-    .selectOption("appointments");
-  await expect(page.locator(".reception-booking-panel")).toBeVisible();
-  await expect(page.locator(".reception-panel:visible")).toHaveCount(1);
-  await page
-    .getByRole("button", { name: "Save workspace view", exact: true })
-    .click();
-  await expect.poll(() => f.mutations.length).toBe(1);
+  f.setPreferences({ ...f.preferences(), layout: "appointments" });
   await page.reload();
   await expect(page.locator(".reception-booking-panel")).toBeVisible();
   await expect(page.locator(".reception-panel:visible")).toHaveCount(1);
-  await page
-    .getByRole("button", { name: "Customize desk", exact: true })
-    .click();
-  await page
-    .getByRole("combobox", { name: "Layout", exact: true })
-    .selectOption("queue");
+  await page.getByRole("button", { name: "Queue only", exact: true }).click();
   await expect(page.locator(".reception-queue-panel")).toBeVisible();
   await expect(page.locator(".reception-panel:visible")).toHaveCount(1);
+  await page.getByRole("button", { name: "Both lists", exact: true }).click();
+  await expect(page.locator(".reception-panel:visible")).toHaveCount(2);
+  expect(f.mutations).toHaveLength(0);
 });
 
 test("appointment source preserves multiword editing and normalizes requests", async ({
@@ -247,6 +456,7 @@ test("appointment source preserves multiword editing and normalizes requests", a
   const f = await receptionFixture(page, {
     permissions: ["appointments.manage"],
   });
+  await openReceptionFilters(page, "appointments");
   await page.getByText("More appointment filters", { exact: true }).click();
   const source = page.getByLabel("Appointment source", { exact: true });
   await source.pressSequentially("phone call");
@@ -316,13 +526,11 @@ test("queue age displays elapsed age and survives missing birth dates", async ({
   const fixture = await receptionFixture(page, {
     permissions: ["queue.read", "appointments.manage"],
   });
-  await page
-    .getByRole("button", { name: "Customize desk", exact: true })
-    .click();
-  await page
-    .locator(".reception-customization")
-    .getByLabel("Age", { exact: true })
-    .check();
+  fixture.setPreferences({
+    ...fixture.preferences(),
+    columns: [...fixture.preferences().columns, "age"],
+  });
+  await page.reload();
   const queue = page.locator(".reception-queue-panel");
   await expect(
     queue.getByRole("cell", { name: "3 years 5 months", exact: true }),
@@ -336,3 +544,59 @@ test("queue age displays elapsed age and survives missing birth dates", async ({
     queue.getByRole("cell", { name: "Birth date not recorded", exact: true }),
   ).toBeVisible();
 });
+
+for (const lang of ["ar", "en"] as const)
+  for (const width of [390, 1440])
+    test(`${lang} patient actions remain reachable beside search at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const f = await receptionFixture(page, {
+        permissions: [
+          "queue.read",
+          "queue.manage",
+          "appointments.manage",
+          "patients.read",
+          "patients.register",
+        ],
+        lang,
+      });
+      const search = page.getByRole("combobox", {
+        name: lang === "ar" ? "ابحث عن المريض أولًا" : "Find the patient first",
+        exact: true,
+      });
+      const newPatient = page.getByRole("button", {
+        name: lang === "ar" ? "مريض جديد" : "New patient",
+        exact: true,
+      });
+      const register = page.getByRole("button", {
+        name: lang === "ar" ? "تسجيل/حجز زيارة" : "Register / book visit",
+        exact: true,
+      });
+      await search.fill("Synthetic");
+      await expect(newPatient).toBeVisible();
+      await expect(register).toBeVisible();
+      const searchBox = (await search.boundingBox())!,
+        actions = (await page
+          .locator(".reception-heading-actions")
+          .boundingBox())!;
+      if (width === 1440) {
+        expect(
+          Math.abs(searchBox.y + searchBox.height - actions.y - actions.height),
+        ).toBeLessThanOrEqual(2);
+        if (lang === "ar")
+          expect(actions.x + actions.width).toBeLessThan(searchBox.x);
+        else expect(actions.x).toBeGreaterThan(searchBox.x + searchBox.width);
+      }
+      for (const control of [search, newPatient, register]) {
+        const box = (await control.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+      }
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await register.click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      expect(f.mutations).toHaveLength(0);
+    });

@@ -27,8 +27,9 @@ type visitInput struct {
 	SlotAt             string                 `json:"slotAt"`
 	ChiefComplaint     string                 `json:"chiefComplaint"`
 	Observations       map[string]Measurement `json:"observations"`
-	LateArrivalReason  string                 `json:"lateArrivalReason"`
-	CapacityOverride   bool                   `json:"capacityOverride,omitempty"`
+	// Kept for older clients and exact replays of their saved command payloads.
+	LateArrivalReason string `json:"lateArrivalReason"`
+	CapacityOverride  bool   `json:"capacityOverride,omitempty"`
 }
 
 func (s *Service) visits(m *http.ServeMux, mw core.Middleware) {
@@ -58,6 +59,7 @@ func (s *Service) visits(m *http.ServeMux, mw core.Middleware) {
 		handleOperationCommandResult(w, r, "visit.room_exit", v, err)
 	})
 	s.route(m, mw, "POST", "staff/visits/{id}/queue", "queue.manage|visits.manage", s.queue)
+	s.route(m, mw, "POST", "staff/visits/{id}/queue/reorder", "queue.manage|visits.manage", s.queueReorder)
 	s.route(m, mw, "POST", "staff/visits/{id}/cancel", "queue.manage|visits.manage", s.cancelVisit)
 	s.route(m, mw, "GET", "staff/dashboard", "patients.read", s.dashboard)
 }
@@ -276,9 +278,6 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		late := !s.e.Now().Before(ends)
-		if (late || status == "no_show") && !req(in.LateArrivalReason) {
-			return nil, core.E("late_arrival_reason_required", 400)
-		}
 		required, err := s.requiredFields(ctx, tx, kind)
 		if err != nil {
 			return nil, err
@@ -328,7 +327,10 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 			newStatus = status
 		}
 		if late || status == "no_show" {
-			note = "\nLate attendance: " + in.LateArrivalReason + "; original status=" + status
+			note = "\nLate attendance; original status=" + status
+			if req(in.LateArrivalReason) {
+				note = "\nLate attendance: " + in.LateArrivalReason + "; original status=" + status
+			}
 		}
 		if _, err = tx.ExecContext(ctx, "UPDATE appointments SET arrived_at=?,status=?,notes=notes||?,version=version+1 WHERE id=?", stamp, newStatus, note, appointment); err != nil {
 			return nil, err

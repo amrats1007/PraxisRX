@@ -3,27 +3,11 @@
   width: min(700px, calc(100% - 32px));
   max-height: calc(100dvh - 48px);
   margin-block: 24px auto;
-  border-radius: 14px;
-  font-size: 14px;
-  box-shadow: 0 20px 60px #203a4044;
-}
-.app-modal[id^="reception-"]::backdrop,
-.app-modal:has(.reception-visit-payments)::backdrop {
-  background: #203a405c;
-}
-html[data-theme="dark"] .app-modal[id^="reception-"]::backdrop,
-html[data-theme="dark"] .app-modal:has(.reception-visit-payments)::backdrop {
-  background: #0009;
 }
 .app-modal[id^="reception-"] .modal-heading,
 .app-modal:has(.reception-visit-payments) .modal-heading {
   padding: 15px 19px;
   gap: 12px;
-}
-.app-modal[id^="reception-"] .modal-heading h2,
-.app-modal:has(.reception-visit-payments) .modal-heading h2 {
-  font-size: 17px;
-  font-weight: 500;
 }
 .app-modal[id^="reception-"] .modal-subtitle {
   margin: 4px 0 0;
@@ -37,19 +21,11 @@ html[data-theme="dark"] .app-modal:has(.reception-visit-payments)::backdrop {
 .app-modal[id^="reception-"] :is(button, input, select, textarea),
 .app-modal:has(.reception-visit-payments) :is(button, input, select, textarea) {
   font-size: 14px;
-  border-radius: 8px;
-  min-height: 38px;
 }
 .app-modal[id^="reception-"] :is(input, select, textarea),
 .app-modal:has(.reception-visit-payments) :is(input, select, textarea) {
   width: 100%;
   padding: 9px 11px;
-}
-.app-modal[id^="reception-"] .modal-close {
-  min-height: 34px;
-  width: 34px;
-  height: 34px;
-  padding: 0;
 }
 .app-modal[id^="reception-"] .field,
 .app-modal[id^="reception-"] .registration-visit-fields > label,
@@ -67,12 +43,7 @@ html[data-theme="dark"] .app-modal:has(.reception-visit-payments)::backdrop {
   color: var(--muted);
 }
 .app-modal[id^="reception-"]
-  :is(
-    .reception-registration-identity,
-    .booking-request-identity,
-    .task-source,
-    .reception-dialog-identity
-  ) {
+  :is(.booking-request-identity, .task-source, .reception-dialog-identity) {
   display: flex;
   align-items: center;
   gap: 10px 22px;
@@ -83,15 +54,124 @@ html[data-theme="dark"] .app-modal:has(.reception-visit-payments)::backdrop {
   border-radius: 9px;
   background: var(--teal-soft);
 }
-.reception-registration-identity .registration-selected-name {
-  margin: 0;
-  width: 100%;
-  font-weight: 600;
+.app-modal[id^="reception-"] .reception-registration-identity {
+  min-width: 0;
+  margin: 0 0 14px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
 }
-.reception-registration-identity > button {
+.registration-patient-heading,
+.registration-patient-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.registration-patient-heading {
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+}
+.registration-patient-title {
+  flex: 1;
+}
+.registration-patient-title > div {
+  min-width: 0;
+}
+.registration-patient-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  color: var(--teal);
+  background: var(--teal-soft);
+}
+.registration-patient-caption {
+  color: var(--muted);
+  font-size: 11px;
+}
+.registration-patient-title h3 {
+  margin: 0;
+  color: var(--navy);
+  font-size: 15px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.app-modal[id^="reception-"] .registration-patient-heading > button {
+  flex-shrink: 0;
+  gap: 6px;
+  padding: 6px 9px;
   font-size: 12px;
-  min-height: 30px;
-  padding: 4px 8px;
+}
+.registration-patient-details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.registration-patient-details > div {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.registration-patient-details dt {
+  margin-bottom: 2px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.registration-patient-details dd {
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.registration-patient-record {
+  grid-column: span 2;
+}
+.registration-patient-record dd {
+  font-size: 12px;
+}
+.registration-patient-address {
+  grid-column: 1 / -1;
+}
+.registration-patient-edit {
+  min-width: 0;
+  padding-top: 14px;
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.registration-patient-edit
+  .field:has(input:is([name="address"], [name="reason"])) {
+  grid-column: 1 / -1;
+}
+.registration-patient-edit .clinical-history-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-block: 10px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.registration-patient-edit .clinical-history-row > button {
+  grid-column: 1 / -1;
+  justify-self: end;
+  padding: 6px 10px;
+}
+.registration-patient-status {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--teal-soft);
+  color: var(--teal);
+  font-size: 12px;
 }
 .registration-new-fields {
   display: block;
@@ -200,7 +280,7 @@ html[data-theme="dark"] .app-modal:has(.reception-visit-payments)::backdrop {
 .reception-visit-payments summary {
   cursor: pointer;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
 }
 .app-modal[id^="reception-"] details[open] > :not(summary) {
   margin-top: 12px;
@@ -219,8 +299,8 @@ html[data-theme="dark"] .app-modal:has(.reception-visit-payments)::backdrop {
   color: var(--muted);
 }
 .reception-dialog-pill.pending {
-  background: #fff2d8;
-  color: #946724;
+  background: var(--warning-bg);
+  color: var(--warning-text);
 }
 .reception-dialog-note,
 .app-modal[id^="reception-"] small {
@@ -243,6 +323,15 @@ html[data-theme="dark"] .app-modal:has(.reception-visit-payments)::backdrop {
 }
 .reception-dialog-footer > small {
   margin-inline-end: auto;
+}
+.registration-feedback {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  color: var(--danger);
+  overflow-wrap: anywhere;
 }
 .reception-preparation-footer > div {
   display: flex;
@@ -278,6 +367,20 @@ html[data-theme="dark"] .app-modal:has(.reception-visit-payments)::backdrop {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
+.reception-booking-history-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 16px;
+}
+.reception-booking-history-details dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.reception-booking-history-details dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
 .reception-visit-payments > h3,
 .app-modal[id^="reception-"] .visit-preparation h3 {
   font-size: 15px;
@@ -298,11 +401,24 @@ html[data-theme="dark"] .app-modal:has(.reception-visit-payments)::backdrop {
   border-radius: 9px;
   padding: 12px;
 }
-[data-theme="dark"] .reception-dialog-pill.pending {
-  background: #49381d;
-  color: #edc783;
+@media (max-width: 600px) {
+  .registration-patient-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .registration-patient-record {
+    grid-column: 1 / -1;
+  }
+  .app-modal[id^="reception-"]
+    :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+  .app-modal:has(.reception-visit-payments)
+    :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+    font-size: 16px;
+  }
 }
 @media (max-width: 430px) {
+  .registration-patient-edit .clinical-history-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .app-modal[id^="reception-"],
   .app-modal:has(.reception-visit-payments) {
     width: calc(100% - 20px);
@@ -324,10 +440,6 @@ html[data-theme="dark"] .app-modal:has(.reception-visit-payments)::backdrop {
   .registration-price select {
     max-width: none;
   }
-  .app-modal[id^="reception-"] :is(input, select, textarea),
-  .app-modal:has(.reception-visit-payments) :is(input, select, textarea) {
-    font-size: 16px;
-  }
   .app-modal[id^="reception-"] .reception-dialog-footer {
     margin-inline: -14px;
     margin-bottom: -14px;
@@ -338,8 +450,10 @@ html[data-theme="dark"] .app-modal:has(.reception-visit-payments)::backdrop {
   }
 }
 @media (pointer: coarse) {
-  .app-modal[id^="reception-"] button,
-  .app-modal:has(.reception-visit-payments) button {
+  .app-modal[id^="reception-"]
+    :is(button, input:not([type="checkbox"]):not([type="radio"]), select),
+  .app-modal:has(.reception-visit-payments)
+    :is(button, input:not([type="checkbox"]):not([type="radio"]), select) {
     min-height: 44px;
   }
 }

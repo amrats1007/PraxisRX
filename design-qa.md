@@ -335,3 +335,56 @@ Local browser verification includes 41 desk/layout cases, 37 other-tab cases, 95
 The in-app browser also inspected the built synthetic desk and new-patient dialog. Installer payload identity is recorded separately in `docs/VERIFICATION.md`. These checks use isolated synthetic data and do not establish clinic-host installation acceptance.
 
 final result: passed
+
+
+---
+
+# Reception application cards — 2026-10-15
+
+final result: passed
+
+Source visual truth: `C:/Users/amrat/AppData/Local/Temp/codex-clipboard-97b2125a-f535-41c6-a97e-964506dc3493.png`, preserved as `.local/reception-app-cards-20261015/source-reference.png` (624 × 194 pixels).
+
+Implementation: `http://localhost:5173/staff/reception`, synthetic development data only. Final Arabic desktop capture: `.local/reception-app-cards-20261015/10-min-height-ar-final.jpg`. The reference describes card styling; the subsequent explicit requests require all six applications in one wide-screen row and minimum height.
+
+## Comparison and normalization
+
+The initial source-size implementation was captured at 652 × 1000 CSS pixels, devicePixelRatio 1; the browser returned 637 × 977 pixels. It was normalized to the CSS viewport before extracting the first four cards. `.local/reception-app-cards-20261015/reference-comparison.png` places the unchanged source on the left and that implementation on the right. Both were opened together and inspected. The full implementation capture is `04-cards-ar-reference-size.jpg`.
+
+The final compact variant was inspected after both follow-up requests at 1440 px. All six cards share one y coordinate 132.140625px; each is 217.83 px wide and 49.578125 px high. No card or page horizontal overflow was found. The earlier 1280 px English inspection also verified six columns, one row and no overflow; subsequent height changes retain that grid. Earlier 320 px Arabic/English and 652 px Arabic captures establish the unchanged 1/2-column breakpoints. Final presentation differences from the original reference are intentional: compact 13 px / 11 px text, single-line title/description, and six columns at widths >= 1280 px.
+
+## Required fidelity surfaces
+
+- Fonts and typography: existing Noto Sans Arabic/Inter families; 13 px / 700 title and 11 px muted description; 1.4 line heights. Full names/descriptions remain in tooltips and original title aria-labels. Ellipsis prevents compact rows from expanding.
+- Spacing and layout: 14 px reference radius and 1 px border; 6 px vertical/ 10 px horizontal padding; 20 px primary icons and 14 px arrows. Wide six-column gap 10 px; narrower 3/2/1 columns retained. Measured final height 49.58 px, exceeding the existing 44 px touch minimum.
+- Colors and tokens: shared surface/background/border/text/muted/teal variables. Current application retains its existing subtle selected state; the source showed unselected cards. Light/dark captures inspected; no new palette introduced.
+- Image quality and assets: existing Lucide application icons and direction-aware arrows. The reference has no required raster assets. No replacement logo, illustration or custom SVG artwork was introduced.
+- Copy and content: existing six application titles and capability visibility preserved. Descriptions match their real actions. Pending-request/task badges remain and do not shrink out of view. The old enclosing strip and every old strip CSS/test selector were removed.
+
+## Functional verification and findings
+
+All six cards were opened through the in-app Browser; the selected card and resulting data-page matched each application (`navigation.json`). Independent source review confirmed unchanged capability gates, protected pending reads, navigation targets, aria-current, error/loading badge guards and 200-item/hasMore counts. Decorative SVGs remain hidden from assistive technology; native buttons retain keyboard semantics. Console warnings/errors query returned an empty list. A transient preview-start HTTP 500 was resolved using Retry after the isolated backend became ready.
+
+The final TypeScript/Vite production build and scoped formatting/diff checks passed. Existing test selectors were migrated without changing their behavioral assertions. Browser test suites were not rerun for this cosmetic change; the 142-test result belongs to the preceding list/filter task.
+
+No actionable P0/P1/P2 visual findings. The rejected clipped capture `02-cards-ar-two-columns.jpg` contains the wrong region and is excluded; normal full-viewport capture 04 supersedes it. No visual fix was needed after the valid source comparison; later size changes follow the user's explicit requests.
+
+Implementation checklist: card navigation implemented; strip removed; responsive and RTL/LTR directions checked; pending badges preserved; compact height measured; source comparison inspected; build verified. Clinic-host installation remains outside this local preview verification.
+
+Final capture viewport: 1440 × 1150 CSS pixels, DPR 1; saved pixels: 1425 × 1138. Six cards share one row and measure 49.58 px high. Temporary viewport overrides were reset after capture; the preview tab and isolated servers remain available.
+
+---
+
+# Reception list drag and drop — 2026-10-15
+
+final result: passed
+
+The user requested drag and drop in waiting and booking lists, then specified that booking placement changes the appointment time and the occupied target swaps times with the source. Small shared Lucide grips use existing font, surface and teal tokens. Queue targets show before/after insertion markers; booking targets show a swap outline. Pointer capture applies only to the grip, with ordinary row scrolling/actions preserved. Keyboard pickup, targeting, apply and cancellation are available.
+
+Verification is distributed: 12 full-app behaviors per Chromium/Firefox/WebKit (36 cases), plus 3 isolated recovery component cases. Coverage includes Arabic/English narrow pointer layouts, exact source/anchor versions, pairwise booking swaps, eligible/read-only rows, sort/live-change cancellation, cross-list rejection, no optimistic rows, pending guards, exact uncertain retry and permission-revoked payload stripping. Failed reload then successful review exposed a stale-error race that was fixed and verified in all three engines. TypeScript and scoped formatting checks passed. See `.local/reception-list-reorder-20261015/verification.json`; historical harness failures remain separate from final passing coverage.
+
+Real HTTP and in-app UI commands also passed against an isolated synthetic server: waiting insertion, pairwise booking-time swap, exact idempotent replay and preserved duration/quote. Original preview order and appointment times were restored. Screenshots include `queue-target.jpg`, `queue-saved.jpg`, `booking-target.jpg`, `booking-saved.jpg` and `reception-drag-drop.jpg` under `.local/reception-drag-drop-20261015`. The inspection tab was closed and the user's existing preview tab preserved.
+
+The official full installer build passed all native tests and vet on amd64 and 386. Staging and all 18 canonical artifacts were verified, including current embedded frontend, default policies, pinned timezone archive, both client architectures and frozen version/schema/protocol 1.0.0/1/1. Original generated source ZIPs were restored; verification binds the preserved newly generated client archive without modifying authored source. The exact synthetic preview executable matches the canonical packaged x64 server. Installed clinic service PID26348 stayed Running/Auto; no installer was launched. These checks establish local synthetic/browser/package evidence, not clinic-device installation, retention, LAN or physical-printing acceptance.
+
+Final evidence: `.local/reception-drag-drop-20261015/verification.json`.

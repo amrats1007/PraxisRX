@@ -798,12 +798,14 @@ function App() {
                   (!administrative || active === "administration") && (
                     <div className="page-heading">
                       <div>
-                        <p>
-                          {new Intl.DateTimeFormat(
-                            lang === "ar" ? "ar-EG" : "en-GB",
-                            { dateStyle: "full", timeZone: "Africa/Cairo" },
-                          ).format(new Date())}
-                        </p>
+                        {!administrative && (
+                          <p>
+                            {new Intl.DateTimeFormat(
+                              lang === "ar" ? "ar-EG" : "en-GB",
+                              { dateStyle: "full", timeZone: "Africa/Cairo" },
+                            ).format(new Date())}
+                          </p>
+                        )}
                         <h1>{pageTitle}</h1>
                       </div>
                     </div>
@@ -1026,6 +1028,21 @@ function Attribution({
             </button>
           ))}
         </nav>
+        <p className="footer-copyright">
+          {lang === "ar"
+            ? "تم تطوير نظام PraxisRX بواسطة "
+            : "PraxisRX is developed and owned by "}
+          <a
+            href="https://misktech.vercel.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {lang === "ar" ? "مسك التقنية" : "MiskTech"}
+          </a>
+          {lang === "ar"
+            ? "، وهي المالكة لحقوقه. جميع حقوق النظام محفوظة."
+            : ". All rights to the system are reserved."}
+        </p>
       </div>
       {selected && (
         <Modal
@@ -1067,21 +1084,6 @@ function Attribution({
           </div>
         </Modal>
       )}
-      <p className="footer-copyright">
-        {lang === "ar"
-          ? "تم تطوير نظام PraxisRX بواسطة "
-          : "PraxisRX is developed and owned by "}
-        <a
-          href="https://misktech.vercel.app/"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {lang === "ar" ? "مسك التقنية" : "MiskTech"}
-        </a>
-        {lang === "ar"
-          ? "، وهي المالكة لحقوقه. جميع حقوق النظام محفوظة."
-          : ". All rights to the system are reserved."}
-      </p>
     </footer>
   );
 }

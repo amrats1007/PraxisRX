@@ -1,5 +1,5 @@
 .portal-entry {
-  max-width: 1080px;
+  max-width: var(--public-content-width);
   margin: 8px auto 24px;
 }
 .portal-entry .portal-entry-grid {
@@ -11,7 +11,7 @@
 }
 .portal-entry-story {
   min-width: 0;
-  padding: 20px 8px 8px;
+  padding: 20px 0 8px;
 }
 .portal-clinic-identity {
   display: flex;

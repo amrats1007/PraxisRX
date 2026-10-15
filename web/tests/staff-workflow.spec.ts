@@ -189,7 +189,7 @@ async function workflow(
   });
   await page.goto(path);
   if (role === "doctor") await expect(page.locator(".sidebar")).toBeVisible();
-  else await expect(page.locator(".reception-app-strip")).toBeVisible();
+  else await expect(page.locator(".reception-app-cards")).toBeVisible();
   return {
     patient,
     requests,

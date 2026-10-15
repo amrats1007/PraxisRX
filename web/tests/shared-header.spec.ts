@@ -262,6 +262,22 @@ for (const lang of ["ar", "en"] as const) {
             hasSidebar ? 1 : 0,
           );
           await expect(page.locator(".sidebar .brand-name")).toHaveCount(0);
+          if (hasSidebar && width > 850) {
+            const sidebarBox = (await page.locator(".sidebar").boundingBox())!;
+            const workspaceBox = (await page
+              .locator(".workspace")
+              .boundingBox())!;
+            const barBox = (await bar.boundingBox())!;
+            expect(sidebarBox.y).toBeGreaterThanOrEqual(
+              barBox.y + barBox.height - 1,
+            );
+            expect(
+              Math.min(
+                sidebarBox.x + sidebarBox.width,
+                workspaceBox.x + workspaceBox.width,
+              ) - Math.max(sidebarBox.x, workspaceBox.x),
+            ).toBeLessThanOrEqual(1);
+          }
           const menu = bar.getByRole("button", {
             name: labels[lang].menu,
             exact: true,
@@ -302,13 +318,26 @@ for (const lang of ["ar", "en"] as const) {
               path: `../.local/shared-header-review/${lang}-${width}-${surface === "staff" ? "work" : surface}.png`,
               fullPage: true,
             });
+          await page.locator("main").evaluate((element) => {
+            element.style.minHeight = "1800px";
+          });
           await page.evaluate(() => window.scrollTo(0, 500));
           await expect
-            .poll(async () => (await bar.boundingBox())!.y)
-            .toBeGreaterThanOrEqual(-1);
+            .poll(() => page.evaluate(() => window.scrollY))
+            .toBeGreaterThanOrEqual(499);
           await expect
-            .poll(async () => (await bar.boundingBox())!.y)
-            .toBeLessThanOrEqual(1);
+            .poll(async () => {
+              const box = (await bar.boundingBox())!;
+              return box.y + box.height;
+            })
+            .toBeLessThanOrEqual(0);
+          if (hasSidebar && width > 850) {
+            const sidebar = page.locator(".sidebar");
+            await expect
+              .poll(async () => (await sidebar.boundingBox())!.y)
+              .toBeLessThanOrEqual(1);
+            await expect(sidebar.locator(".sidebar-footer")).toBeInViewport();
+          }
         });
       }
     });
@@ -344,33 +373,47 @@ for (const surface of ["public", "staff", "guardian", "admin"] as const) {
 }
 
 for (const surface of ["staff", "guardian"] as const) {
-  test(`${surface} mobile menu opens below the global header and closes without navigation`, async ({
+  test(`${surface} mobile menu fills the viewport and closes before or after scrolling`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const { show } = await fixture(page);
     await show(surface);
     const originalURL = page.url();
-    await header(page)
-      .getByRole("button", { name: labels.en.menu, exact: true })
-      .click();
     const sidebar = page.locator(".sidebar");
-    await expect(sidebar).toHaveClass(/\bshow\b/);
-    await expect(page.locator(".mobile-overlay.show")).toBeVisible();
-    await expect
-      .poll(async () => {
-        const barBox = (await header(page).boundingBox())!;
-        const sidebarBox = (await sidebar.boundingBox())!;
-        return sidebarBox.y - (barBox.y + barBox.height);
-      })
-      .toBeGreaterThanOrEqual(-1);
-    await sidebar
-      .getByRole("button", { name: labels.en.closeMenu, exact: true })
-      .click();
-    await expect(sidebar).not.toHaveClass(/\bshow\b/);
-    await expect(page.locator(".mobile-overlay.show")).toHaveCount(0);
+    const openMenu = header(page).getByRole("button", {
+      name: labels.en.menu,
+      exact: true,
+    });
+    const closeMenu = sidebar.getByRole("button", {
+      name: labels.en.closeMenu,
+      exact: true,
+    });
+    await page.locator("main").evaluate((element) => {
+      element.style.minHeight = "1800px";
+    });
+    for (const scroll of [0, 500]) {
+      await openMenu.click();
+      await expect(sidebar).toHaveClass(/\bshow\b/);
+      const overlay = page.locator(".mobile-overlay.show");
+      await expect(overlay).toBeVisible();
+      await page.evaluate((top) => window.scrollTo(0, top), scroll);
+      await expect
+        .poll(() => page.evaluate(() => window.scrollY))
+        .toBeGreaterThanOrEqual(scroll);
+      for (const element of [sidebar, overlay]) {
+        const box = (await element.boundingBox())!;
+        expect(box.y).toBe(0);
+        expect(box.height).toBe(844);
+      }
+      await expect(closeMenu).toBeInViewport();
+      await closeMenu.click();
+      await expect(sidebar).not.toHaveClass(/\bshow\b/);
+      await expect(overlay).toHaveCount(0);
+    }
     await expect(page).toHaveURL(originalURL);
-    await expect(header(page)).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(header(page)).toBeInViewport();
   });
 }
 

@@ -256,7 +256,7 @@ export function AssistantTasks({ clinic }: { clinic: Row }) {
                 <p className="callout">
                   {ar ? "الموعد المرتبط: " : "Linked appointment: "}
                   {date(task.activeAppointment.startAt, lang)} ·{" "}
-                  <Badge>
+                  <Badge status={task.activeAppointment.status}>
                     {receptionLabel(task.activeAppointment.status, lang)}
                   </Badge>
                 </p>
@@ -305,7 +305,7 @@ export function AssistantTasks({ clinic }: { clinic: Row }) {
           );
         })}
         {tasks.data?.length === 0 && (
-          <p className="callout">
+          <p className="reception-app-empty">
             {ar ? "لا توجد مهام تطابق الفلاتر" : "No tasks match these filters"}
           </p>
         )}
@@ -348,7 +348,9 @@ export function AssistantTasks({ clinic }: { clinic: Row }) {
                   <p>
                     {ar ? "الموعد: " : "Appointment: "}
                     {row.appointmentId} · {date(row.appointmentStartAt, lang)} ·{" "}
-                    <Badge>{receptionLabel(row.appointmentStatus, lang)}</Badge>
+                    <Badge status={row.appointmentStatus}>
+                      {receptionLabel(row.appointmentStatus, lang)}
+                    </Badge>
                   </p>
                 )}
               </div>

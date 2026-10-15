@@ -527,9 +527,7 @@ export function BookingRequestDialog({
                 patch("requestApproval", { paymentMode: e.target.value })
               }
             >
-              <option value="later">
-                {ar ? "تسجيل الدفع لاحقًا" : "Record payment later"}
-              </option>
+              <option value="later">{ar ? "غير مدفوع" : "Unpaid"}</option>
               {c.recordPayment && (
                 <>
                   <option value="cash">

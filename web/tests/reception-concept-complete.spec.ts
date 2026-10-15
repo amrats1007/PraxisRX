@@ -6,7 +6,7 @@ import { resolve, join } from "node:path";
 test.use({ serviceWorkers: "block" });
 
 const apps = [
-  ["مكتب الحجز والتسجيل", "reception", ".reception-desk"],
+  ["مكتب حجز وتسجيل", "reception", ".reception-desk"],
   ["طلبات أولياء الأمور", "booking-review", ".booking-review"],
   ["مهام المساعدة", "assistant-tasks", ".assistant-tasks"],
   ["ملفات المرضى", "patient-file", ".patient-file"],
@@ -326,7 +326,10 @@ async function conceptFixture(
       );
     else if (/^\/staff\/patients\/[^/]+$/.test(path))
       data = patients.find((patient) => patient.id === path.split("/")[3]);
-    else if (path === "/staff/appointments/slots")
+    else if (
+      path === "/staff/appointments/slots" ||
+      path === "/staff/reception/slots"
+    )
       data = [
         {
           startAt: "2026-10-14T09:00:00Z",
@@ -491,7 +494,7 @@ async function conceptFixture(
 
 function app(page: Page, name: string) {
   return page
-    .locator(".reception-app-strip")
+    .locator(".reception-app-cards")
     .getByRole("button", { name, exact: true });
 }
 
@@ -499,7 +502,7 @@ test("all six approved applications are reachable with real pending badges", asy
   page,
 }) => {
   await conceptFixture(page);
-  await expect(page.locator(".reception-app-strip > button")).toHaveCount(6);
+  await expect(page.locator(".reception-app-cards > button")).toHaveCount(6);
   await expect(
     app(page, "طلبات أولياء الأمور").locator(".reception-app-count"),
   ).toHaveText("2");
@@ -608,9 +611,9 @@ test("patient search opens one dialog with identity visit fee and preparation gr
   });
   await expect(payment).toBeVisible();
   await expect(payment.locator("option")).toHaveText([
-    "تسجيل الدفع لاحقًا",
-    "دفع نقدي الآن",
-    "تحويل بانتظار التحقق",
+    "غير مدفوع",
+    "كاش",
+    "تحويل",
   ]);
   await expect(dialog.locator(".registration-intake-details")).toBeVisible();
   await expect(dialog.locator(".registration-results-details")).toBeVisible();
@@ -627,7 +630,50 @@ test("patient search opens one dialog with identity visit fee and preparation gr
   });
 });
 
-test("new patient opens all required identity fields directly", async ({
+for (const width of [390, 1024])
+  for (const theme of ["light", "dark"])
+    test(`transfer choices remain usable at ${width}px in ${theme}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await conceptFixture(page, { theme });
+      await page
+        .getByRole("combobox", { name: "ابحث عن المريض أولًا", exact: true })
+        .fill("سليم");
+      await page.getByRole("option").filter({ hasText: "سليم أحمد" }).click();
+      const dialog = page.locator("#reception-registration-dialog");
+      await dialog
+        .getByRole("combobox", { name: "تسجيل الدفع", exact: true })
+        .selectOption("transfer");
+      const transfer = dialog.getByRole("combobox", {
+        name: "نوع التحويل",
+        exact: true,
+      });
+      await expect(transfer).toBeVisible();
+      await expect(transfer.locator("option")).toHaveText([
+        "انستاباى",
+        "محفظة الكترونية",
+      ]);
+      await transfer.selectOption("wallet");
+      await expect(transfer).toHaveValue("wallet");
+      await expect(
+        dialog.getByLabel("سبب التأخر عن الموعد", { exact: true }),
+      ).toHaveCount(0);
+      await transfer.scrollIntoViewIfNeeded();
+      expect(
+        await dialog.evaluate(
+          (element) => element.scrollWidth - element.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(1);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await dialog.screenshot({
+        path: `../.local/reception-fee-options-20261015/transfer-${width}-${theme}.png`,
+      });
+    });
+
+test("new patient opens demographics without a visit or identity-status selector", async ({
   page,
 }) => {
   await conceptFixture(page);
@@ -641,6 +687,17 @@ test("new patient opens all required identity fields directly", async ({
   await expect(dialog.getByLabel("الهاتف", { exact: true })).toBeVisible();
   await expect(dialog.getByLabel("العنوان", { exact: true })).toBeVisible();
   await expect(dialog.locator(".registration-new-fields")).toBeVisible();
+  await expect(
+    dialog.getByRole("heading", { name: "تسجيل مريض", exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.locator('[name="temporary"], [name="identityReason"]'),
+  ).toHaveCount(0);
+  await expect(
+    dialog.locator(
+      ".registration-mode-choice, .registration-visit-fields, .registration-price",
+    ),
+  ).toHaveCount(0);
   await page.screenshot({
     path: test.info().outputPath("concept-new-patient.png"),
     fullPage: true,
@@ -835,7 +892,7 @@ test("pending badges never issue protected list reads for a queue-only account",
   page,
 }) => {
   const fixture = await conceptFixture(page, { permissions: ["queue.read"] });
-  await expect(page.locator(".reception-app-strip > button")).toHaveCount(1);
+  await expect(page.locator(".reception-app-cards > button")).toHaveCount(1);
   await expect(page.locator(".reception-app-count")).toHaveCount(0);
   expect(
     fixture.calls.filter((call) => /booking-requests|\/tasks/.test(call.path)),
@@ -1065,7 +1122,7 @@ async function openCaptureState(
   state: (typeof captureStates)[number],
 ) {
   const tab = {
-    desk: "مكتب الحجز والتسجيل",
+    desk: "مكتب حجز وتسجيل",
     requests: "طلبات أولياء الأمور",
     tasks: "مهام المساعدة",
     patients: "ملفات المرضى",

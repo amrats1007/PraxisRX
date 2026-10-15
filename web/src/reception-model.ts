@@ -173,7 +173,7 @@ export const receptionAliases: Record<
   chat: { page: "family-messages" },
 };
 export const receptionTitles: Record<string, [string, string]> = {
-  reception: ["مكتب الحجز والتسجيل", "Booking and registration desk"],
+  reception: ["مكتب حجز وتسجيل", "Booking and registration desk"],
   "booking-review": ["طلبات أولياء الأمور", "Booking request review"],
   "assistant-tasks": ["مهام المساعدة", "Assistant tasks"],
   "patient-file": ["ملفات المرضى", "Patient files"],
@@ -296,6 +296,12 @@ export function patientFileAccess(actor: Actor | null) {
       )
     )
   );
+}
+
+export function receptionPatientReference(id: string) {
+  return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)
+    ? id.slice(-8).toUpperCase()
+    : id;
 }
 
 export function receptionAge(

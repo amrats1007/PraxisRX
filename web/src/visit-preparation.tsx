@@ -13,6 +13,12 @@ import { RegistrationDialog } from "./registration-dialog";
 import { PreparationForm } from "./visit-preparation-form";
 import { VisitIntake } from "./visit-intake";
 import { VisitPayments } from "./visit-payments";
+import {
+  VisitPaymentChoice,
+  type VisitPaymentMode,
+  type VisitTransferType,
+} from "./visit-payment-choice";
+import { isReceptionAttemptRunning } from "./reception-command";
 import { VisitResults } from "./visit-results";
 import { PatientIdentity } from "./patient-search";
 export function VisitPreparation({
@@ -29,9 +35,9 @@ export function VisitPreparation({
     c = receptionCapabilities(actor),
     can = (p: string) => !!actor?.permissions.some((x) => x === "*" || x === p),
     [identity, setIdentity] = useState(false),
-    [paymentMode, setPaymentMode] = useState<"cash" | "transfer" | "later">(
-      "later",
-    ),
+    [paymentMode, setPaymentMode] = useState<VisitPaymentMode>("later"),
+    [transferType, setTransferType] = useState<VisitTransferType>("instapay"),
+    [choiceRevision, setChoiceRevision] = useState(0),
     [saveTarget, setSaveTarget] = useState<HTMLElement | null>(null),
     [roomTarget, setRoomTarget] = useState<HTMLElement | null>(null);
   const eligible = [
@@ -80,6 +86,14 @@ export function VisitPreparation({
       ? "/staff/patients/" + encodeURIComponent(current.patientId)
       : null,
   );
+  const paymentChoiceLocked = () =>
+    ["payment.record", "transfer.report"].some((stage) => {
+      const attempt = receptionDrafts.current[key]?.attempts[stage];
+      return (
+        attempt &&
+        (attempt.status === "uncertain" || isReceptionAttemptRunning(attempt))
+      );
+    });
   if (receptionAccessPending || !eligible) return null;
   return (
     <Modal
@@ -393,30 +407,19 @@ export function VisitPreparation({
                     )}
               </strong>
             </div>
-            <select
-              aria-label={ar ? "تسجيل الدفع" : "Payment treatment"}
-              value={paymentMode}
-              disabled={!c.recordPayment}
-              onChange={(e) =>
-                setPaymentMode(e.target.value as "cash" | "transfer" | "later")
-              }
-            >
-              <option value="later">
-                {ar ? "تسجيل الدفع لاحقًا" : "Record payment later"}
-              </option>
-              {c.recordPayment && (
-                <>
-                  <option value="cash">
-                    {ar ? "دفع نقدي الآن" : "Cash payment now"}
-                  </option>
-                  <option value="transfer">
-                    {ar
-                      ? "تحويل بانتظار التحقق"
-                      : "Transfer awaiting verification"}
-                  </option>
-                </>
-              )}
-            </select>
+            <VisitPaymentChoice
+              mode={paymentMode}
+              transferType={transferType}
+              disabled={!c.recordPayment || paymentChoiceLocked()}
+              onModeChange={(mode) => {
+                if (!paymentChoiceLocked()) setPaymentMode(mode);
+                else setChoiceRevision(choiceRevision + 1);
+              }}
+              onTransferTypeChange={(type) => {
+                if (!paymentChoiceLocked()) setTransferType(type);
+                else setChoiceRevision(choiceRevision + 1);
+              }}
+            />
           </div>
         )}
         {(c.intake || c.clinicalRead) && (
@@ -443,7 +446,8 @@ export function VisitPreparation({
             visitId={current.visitId}
             clinic={clinic}
             draftKey={key}
-            preferredMethod={paymentMode === "later" ? undefined : paymentMode}
+            preferredMethod={paymentMode}
+            preferredTransferType={transferType}
             collapseAdministration
           />
         )}{" "}

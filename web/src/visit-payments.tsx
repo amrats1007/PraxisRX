@@ -1,6 +1,12 @@
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import { api, field, list, type Row } from "./api";
 import { receptionCommandPermissions } from "./reception-state";
+import { isReceptionAttemptRunning } from "./reception-command";
+import {
+  configuredTransferType,
+  type VisitPaymentMode,
+  type VisitTransferType,
+} from "./visit-payment-choice";
 import {
   Field,
   State,
@@ -22,6 +28,7 @@ export function VisitPayments({
   clinic,
   draftKey,
   preferredMethod,
+  preferredTransferType,
   feeMinor,
   collapseAdministration = false,
 }: {
@@ -30,7 +37,8 @@ export function VisitPayments({
   appointmentId?: string;
   clinic: Row;
   draftKey: string;
-  preferredMethod?: "cash" | "transfer";
+  preferredMethod?: VisitPaymentMode;
+  preferredTransferType?: VisitTransferType;
   feeMinor?: number;
   collapseAdministration?: boolean;
 }) {
@@ -78,6 +86,61 @@ export function VisitPayments({
   const adoptedReceipt = can("payments.record")
     ? draft.sections.paymentRecord?.__adopted
     : undefined;
+  const transferAttempt = can("payments.record")
+    ? draft.attempts["transfer.report"]
+    : undefined;
+  const unresolvedCash =
+    !!receiptAttempt &&
+    (receiptAttempt.status === "uncertain" ||
+      isReceptionAttemptRunning(receiptAttempt));
+  const unresolvedTransfer =
+    !!transferAttempt &&
+    (transferAttempt.status === "uncertain" ||
+      isReceptionAttemptRunning(transferAttempt));
+  const cashRecovery =
+    unresolvedCash || !!draft.versions["reviewRequired:payment.record"];
+  const transferRecovery =
+    unresolvedTransfer || !!draft.versions["reviewRequired:transfer.report"];
+  const selectedMethod = unresolvedTransfer
+    ? "transfer"
+    : unresolvedCash
+      ? "cash"
+      : preferredMethod;
+  const showCashEntry =
+    selectedMethod === undefined || selectedMethod === "cash" || cashRecovery;
+  const showTransferEntry =
+    selectedMethod === undefined ||
+    selectedMethod === "transfer" ||
+    transferRecovery;
+  const frozenChannelId = unresolvedTransfer
+    ? String(transferAttempt?.body.channelId || "")
+    : "";
+  const configuredChannels = list(clinic.paymentChannels);
+  const transferChannels = configuredChannels.filter(
+    (channel) =>
+      channel.enabled &&
+      (!preferredTransferType ||
+        configuredTransferType(channel.type) === preferredTransferType),
+  );
+  const channelOptions = transferChannels.map((channel) => ({
+    value: String(channel.id),
+    label: channel.label + " · " + channel.account,
+  }));
+  if (
+    frozenChannelId &&
+    !channelOptions.some((option) => option.value === frozenChannelId)
+  ) {
+    const original = configuredChannels.find(
+      (channel) => channel.id === frozenChannelId,
+    );
+    channelOptions.push({
+      value: frozenChannelId,
+      label: original
+        ? original.label + " · " + original.account
+        : (ar ? "قناة الطلب السابق: " : "Original request channel: ") +
+          frozenChannelId,
+    });
+  }
   const confirmedReceipt =
     receiptAttempt?.status === "confirmed"
       ? receiptAttempt.result?.id
@@ -359,13 +422,17 @@ export function VisitPayments({
           <small>{ar ? "رسوم الكشف" : "Visit fee"}</small>
           <strong>{money(feeMinor, lang)}</strong>
           <span>
-            {preferredMethod === "transfer"
+            {selectedMethod === "transfer"
               ? ar
                 ? "تحويل بانتظار التحقق"
                 : "Transfer awaiting verification"
-              : ar
-                ? "دفع نقدي"
-                : "Cash payment"}
+              : selectedMethod === "later"
+                ? ar
+                  ? "غير مدفوع"
+                  : "Unpaid"
+                : ar
+                  ? "دفع نقدي"
+                  : "Cash payment"}
           </span>
         </div>
       )}
@@ -408,8 +475,8 @@ export function VisitPayments({
       {can("payments.record") && (
         <details
           open={
-            preferredMethod === "cash" ||
-            (!collapseAdministration && preferredMethod !== "transfer") ||
+            selectedMethod === "cash" ||
+            (!collapseAdministration && selectedMethod === undefined) ||
             !!receiptAttempt ||
             !!adoptedReceipt ||
             !!registerRecovery ||
@@ -482,7 +549,7 @@ export function VisitPayments({
               </PreparationForm>
             )}
           </State>
-          {!(futureBooking && confirmedReceipt) && (
+          {showCashEntry && !(futureBooking && confirmedReceipt) && (
             <PreparationForm
               draftKey={draftKey}
               stage="payment.record"
@@ -539,6 +606,7 @@ export function VisitPayments({
         </details>
       )}
       {can("payments.record") &&
+        showCashEntry &&
         completedHold &&
         !allocationRecovery &&
         !draft.versions["reviewRequired:payment.record"] &&
@@ -759,9 +827,16 @@ export function VisitPayments({
             </PreparationForm>
           </State>
         )}
-      {can("payments.record") && (
-        <details open={preferredMethod === "transfer"}>
+      {can("payments.record") && showTransferEntry && (
+        <details open={selectedMethod === "transfer" || transferRecovery}>
           <summary>{ar ? "تسجيل تحويل" : "Report transfer"}</summary>
+          {unresolvedTransfer && (
+            <p role="status">
+              {ar
+                ? "التحويل السابق لم تُحسم نتيجته؛ تُعاد بياناته وقناته الأصلية بنفس الطلب."
+                : "The previous transfer is unresolved; retry its original details and channel with the same request."}
+            </p>
+          )}
           <PreparationForm
             draftKey={draftKey}
             stage="transfer.report"
@@ -787,13 +862,16 @@ export function VisitPayments({
               name="channelId"
               label={ar ? "قناة الدفع" : "Payment channel"}
               required
-              options={list(clinic.paymentChannels)
-                .filter((c) => c.enabled)
-                .map((c) => ({
-                  value: c.id,
-                  label: c.label + " · " + c.account,
-                }))}
+              defaultValue={frozenChannelId || undefined}
+              options={channelOptions}
             />
+            {preferredTransferType && !channelOptions.length && (
+              <p role="status">
+                {ar
+                  ? "لا توجد قناة مفعّلة لنوع التحويل المختار ضمن إعدادات العيادة."
+                  : "No enabled channel for the selected transfer type is configured in the clinic."}
+              </p>
+            )}
             <Field
               name="reference"
               label={ar ? "مرجع التحويل" : "Transfer reference"}

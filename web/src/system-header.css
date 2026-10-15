@@ -1,11 +1,11 @@
 html {
-  --system-header-height: 74px;
+  --system-header-height: 54px;
 }
 
 .system-header.topbar,
 .system-header.public-header {
   --workspace-accent: var(--teal);
-  position: sticky;
+  position: relative;
   inset-block-start: 0;
   z-index: 40;
   display: flex;
@@ -17,11 +17,11 @@ html {
   width: 100%;
   max-width: none;
   min-width: 0;
-  min-height: 74px;
+  min-height: 54px;
   height: auto;
   margin: 0;
-  padding: 12px 32px;
-  gap: 12px 24px;
+  padding: 4px 32px;
+  gap: 4px 24px;
   background: var(--surface);
   border-bottom: 2px solid var(--teal);
 }
@@ -33,6 +33,16 @@ html {
   );
 }
 
+.system-header.topbar[data-header-surface="admin"] {
+  padding-inline: max(
+    var(--workspace-content-gutter),
+    calc(
+      (100% - var(--workspace-content-width)) / 2 +
+        var(--workspace-content-gutter)
+    )
+  );
+}
+
 .system-header .system-header-identity {
   display: flex;
   flex: 1 1 310px;
@@ -40,7 +50,7 @@ html {
   align-items: center;
   min-width: 0;
   max-width: 100%;
-  gap: 12px 18px;
+  gap: 4px 18px;
 }
 
 .system-header.public-header .system-header-identity {
@@ -90,7 +100,7 @@ html {
   min-width: 0;
   max-width: 100%;
   margin-inline-start: auto;
-  gap: 8px 12px;
+  gap: 4px 12px;
 }
 
 .system-header button {
@@ -185,9 +195,18 @@ html {
 }
 
 .app-shell .sidebar {
-  inset-block-start: var(--system-header-height);
+  position: sticky;
+  inset-block-start: 0;
+  align-self: flex-start;
+  flex-shrink: 0;
+  height: 100vh;
+  height: 100dvh;
   min-height: 0;
   padding-top: 0;
+}
+
+.app-shell .workspace {
+  margin-inline-start: 0;
 }
 
 .app-shell .sidebar-heading {
@@ -223,7 +242,7 @@ html {
 @media (max-width: 850px) {
   .system-header.topbar,
   .system-header.public-header {
-    gap: 10px 12px;
+    gap: 4px 12px;
   }
 
   .system-header.topbar {
@@ -231,7 +250,7 @@ html {
   }
 
   .system-header .system-header-actions {
-    gap: 8px;
+    gap: 4px 8px;
   }
 
   .system-header .menu-button,
@@ -240,7 +259,13 @@ html {
   }
 
   .app-shell .mobile-overlay.show {
-    inset-block-start: var(--system-header-height);
+    inset-block-start: 0;
+    z-index: 45;
+  }
+
+  .app-shell .sidebar {
+    position: fixed;
+    z-index: 50;
   }
 
   .system-header .connection > span:last-child {
@@ -277,7 +302,7 @@ html {
 
 @media (max-width: 480px) {
   .system-header .system-header-identity {
-    gap: 8px 10px;
+    gap: 4px 10px;
   }
 
   .system-header .system-header-marker {

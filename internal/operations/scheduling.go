@@ -15,6 +15,7 @@ import (
 )
 
 func (s *Service) scheduling(m *http.ServeMux, mw core.Middleware) {
+	s.route(m, mw, "GET", "staff/reception/slots", "queue.manage|visits.manage", s.receptionSlots)
 	for _, portal := range []string{"staff", "guardian"} {
 		s.route(m, mw, "GET", portal+"/appointments", "appointments.manage", s.appointments)
 		s.route(m, mw, "GET", portal+"/appointments/slots", "appointments.manage", s.slots)
@@ -23,6 +24,7 @@ func (s *Service) scheduling(m *http.ServeMux, mw core.Middleware) {
 	}
 	s.route(m, mw, "POST", "staff/appointments/{id}/no-show", "appointments.manage", s.noShow)
 	s.route(m, mw, "PUT", "staff/appointments/{id}", "appointments.manage", s.updateAppointment)
+	s.route(m, mw, "POST", "staff/appointments/{id}/swap", "appointments.manage", s.swapAppointments)
 }
 func schedule(ctx context.Context, q queryer) (config.Schedule, error) {
 	var raw string
@@ -74,6 +76,24 @@ func nextClinicDay(day time.Time) (time.Time, error) {
 	next := time.Date(day.Year(), day.Month(), day.Day(), 12, 0, 0, 0, day.Location()).AddDate(0, 0, 1)
 	return clinicDay(next.Format("2006-01-02"))
 }
+
+// Historical bookings are records of a completed Cairo civil day. Compare the
+// original booking day, so moving an old booking into the future cannot unlock it.
+func (s *Service) requireWritableAppointmentDay(startAt string) error {
+	start, err := timeValue(startAt)
+	if err != nil {
+		return err
+	}
+	loc, err := time.LoadLocation("Africa/Cairo")
+	if err != nil {
+		return err
+	}
+	if start.In(loc).Format("2006-01-02") < s.e.Now().In(loc).Format("2006-01-02") {
+		return core.E("appointment_read_only", 409)
+	}
+	return nil
+}
+
 func window(c config.Schedule, day time.Time) (time.Time, time.Time, bool) {
 	opens, closes, allowed := c.HoursForDay(day.Weekday())
 	if !allowed {
@@ -484,8 +504,8 @@ func (s *Service) cancelAppointment(w http.ResponseWriter, r *http.Request) {
 		if err := core.Version(tx, ctx, "appointments", id, in.Version); err != nil {
 			return nil, err
 		}
-		var patient, status string
-		err := tx.QueryRowContext(ctx, "SELECT patient_id,status FROM appointments WHERE id=?", id).Scan(&patient, &status)
+		var patient, status, start string
+		err := tx.QueryRowContext(ctx, "SELECT patient_id,status,start_at FROM appointments WHERE id=?", id).Scan(&patient, &status, &start)
 		if err != nil {
 			return nil, err
 		}
@@ -494,6 +514,8 @@ func (s *Service) cancelAppointment(w http.ResponseWriter, r *http.Request) {
 			if err = bound(ctx, tx, a, patient); err != nil {
 				return nil, err
 			}
+		} else if err = s.requireWritableAppointmentDay(start); err != nil {
+			return nil, err
 		}
 		var n int
 		if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM visits WHERE appointment_id=?", id).Scan(&n); err != nil {
@@ -529,9 +551,12 @@ func (s *Service) noShow(w http.ResponseWriter, r *http.Request) {
 		if err := core.Version(tx, ctx, "appointments", id, in.Version); err != nil {
 			return nil, err
 		}
-		var status, end string
+		var status, start, end string
 		var arrived sql.NullString
-		if err := tx.QueryRowContext(ctx, "SELECT status,end_at,arrived_at FROM appointments WHERE id=?", id).Scan(&status, &end, &arrived); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT status,start_at,end_at,arrived_at FROM appointments WHERE id=?", id).Scan(&status, &start, &end, &arrived); err != nil {
+			return nil, err
+		}
+		if err := s.requireWritableAppointmentDay(start); err != nil {
 			return nil, err
 		}
 		ends, err := timeValue(end)

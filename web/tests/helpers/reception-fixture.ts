@@ -1,4 +1,23 @@
 import { expect, type Page, type WebSocketRoute } from "@playwright/test";
+
+export async function openReceptionFilters(
+  page: Page,
+  panel: "queue" | "appointments",
+  lang = "en",
+) {
+  const toggle = page
+    .locator(
+      panel === "queue" ? ".reception-queue-panel" : ".reception-booking-panel",
+    )
+    .getByRole("button", {
+      name: lang === "ar" ? "الفلاتر" : "Filters",
+      exact: true,
+    });
+  if ((await toggle.getAttribute("aria-expanded")) === "false")
+    await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+}
+
 export async function receptionFixture(
   page: Page,
   {
@@ -121,6 +140,15 @@ export async function receptionFixture(
         csrf: "fixture",
       };
     else if (path.endsWith("/reception/day")) data = day;
+    else if (path.endsWith("/reception/slots"))
+      data = [
+        {
+          startAt: `${day.day}T09:00:00Z`,
+          priceMinor: 2500,
+          visitType: "exam",
+          priority: "normal",
+        },
+      ];
     else if (path.endsWith("/reception/preferences")) {
       if (req.method() === "PUT") {
         if (conflict) {
@@ -181,6 +209,7 @@ export async function receptionFixture(
       day = value;
     },
     day: () => day,
+    preferences: () => structuredClone(prefs),
     setPreferences: (value: any) => {
       prefs = value;
     },

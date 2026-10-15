@@ -1,6 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { buildSync } from "esbuild";
-import { receptionFixture } from "./helpers/reception-fixture";
+import {
+  openReceptionFilters,
+  receptionFixture,
+} from "./helpers/reception-fixture";
 // Synthetic routes require the same worker isolation as reception-layout tests.
 test.use({ serviceWorkers: "block" });
 const code = buildSync({
@@ -76,14 +79,16 @@ async function fixture(page: any, kind: string) {
   await page.addScriptTag({ content: code });
   return calls;
 }
-test("review fix late arrival preserves explicit reason on the original appointment", async ({
+test("late arrival keeps the original appointment and version without requesting a reason", async ({
   page,
 }) => {
   const calls = await fixture(page, "late");
+  await expect(
+    page.getByLabel("Late arrival reason", { exact: true }),
+  ).toHaveCount(0);
   await page
-    .getByLabel("Late arrival reason", { exact: true })
-    .fill("Reception reviewed the actual late arrival");
-  await page.getByRole("button", { name: "Save arrival", exact: true }).click();
+    .getByRole("button", { name: "Confirm arrival and queue", exact: true })
+    .click();
   await expect
     .poll(
       () =>
@@ -97,8 +102,18 @@ test("review fix late arrival preserves explicit reason on the original appointm
     patientId: "original-child",
     appointmentId: "original-appointment",
     appointmentVersion: 3,
-    lateArrivalReason: "Reception reviewed the actual late arrival",
   });
+  expect(
+    calls.find((x) => x.path.endsWith("/visits") && x.method === "POST").body,
+  ).not.toHaveProperty("lateArrivalReason");
+  expect(calls.some((call) => call.path.endsWith("/room-entry"))).toBe(false);
+  await expect
+    .poll(() => page.evaluate(() => (window as any).reviewSaved))
+    .toMatchObject({
+      patientId: "original-child",
+      appointmentId: "original-appointment",
+      visitId: "arrived-visit",
+    });
 });
 test("review fix signing-only staff can inspect the exact uploaded report", async ({
   page,
@@ -161,6 +176,12 @@ for (const permission of ["none", "payments.record", "visits.intake"])
         ...(permission === "none" ? [] : [permission]),
       ],
     });
+    f.setPreferences({
+      ...f.preferences(),
+      columns: ["name", "payment", "preparation"],
+    });
+    await page.reload();
+    await openReceptionFilters(page, "queue");
     await page.getByText("More filters", { exact: true }).click();
     const payment = page.getByRole("combobox", {
       name: "Visit fee status",
@@ -209,54 +230,41 @@ for (const permission of ["none", "payments.record", "visits.intake"])
         ),
       ),
     ).toBe(false);
-    await page
-      .getByRole("button", { name: "Customize desk", exact: true })
-      .click();
+    const queue = page.locator(".reception-queue-table");
     await expect(
-      page.getByRole("checkbox", { name: "Visit fee", exact: true }),
+      queue.getByRole("columnheader", { name: "Visit fee", exact: true }),
     ).toHaveCount(permission === "payments.record" ? 1 : 0);
     await expect(
-      page.getByRole("checkbox", { name: "Preparation", exact: true }),
+      queue.getByRole("columnheader", { name: "Preparation", exact: true }),
     ).toHaveCount(permission === "visits.intake" ? 1 : 0);
+    await expect(
+      page.getByRole("button", { name: "Customize desk", exact: true }),
+    ).toHaveCount(0);
+    expect(f.mutations).toHaveLength(0);
   });
 
-test("review fix authorized named readiness view retains its filters when saved and reopened", async ({
+test("review fix stored authorized readiness view restores its protected filters", async ({
   page,
 }) => {
   const f = await receptionFixture(page, {
     permissions: ["queue.read", "payments.record", "visits.intake"],
   });
-  await page.getByText("More filters", { exact: true }).click();
-  await page
-    .getByRole("combobox", { name: "Visit fee status", exact: true })
-    .selectOption("outstanding");
-  await page
-    .getByRole("combobox", { name: "Preparation status", exact: true })
-    .selectOption("incomplete");
-  await page
-    .getByRole("button", { name: "Customize desk", exact: true })
-    .click();
-  await page
-    .getByLabel("View name", { exact: true })
-    .fill("Financial readiness");
-  await page
-    .getByRole("button", { name: "Add saved view", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Save workspace view", exact: true })
-    .first()
-    .click();
-  await expect.poll(() => f.mutations.length).toBe(1);
-  expect(f.mutations[0].body.views[0].filters).toMatchObject({
-    payment: "outstanding",
-    preparation: "incomplete",
+  f.setPreferences({
+    ...f.preferences(),
+    columns: ["name", "payment", "preparation"],
+    views: [
+      {
+        id: "financial",
+        name: "Financial readiness",
+        panel: "queue",
+        sort: "queue",
+        filters: { payment: "outstanding", preparation: "incomplete" },
+      },
+    ],
   });
-  await page
-    .getByRole("combobox", { name: "Visit fee status", exact: true })
-    .selectOption("all");
-  await page
-    .getByRole("combobox", { name: "Preparation status", exact: true })
-    .selectOption("all");
+  await page.reload();
+  await openReceptionFilters(page, "queue");
+  await page.getByText("More filters", { exact: true }).click();
   await page
     .getByRole("button", { name: "Financial readiness", exact: true })
     .click();
@@ -277,8 +285,20 @@ test("review fix authorized named readiness view retains its filters when saved 
       }),
     )
     .toBe(true);
+  await expect(
+    page
+      .locator(".reception-queue-table")
+      .getByRole("columnheader", { name: "Visit fee", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page
+      .locator(".reception-queue-table")
+      .getByRole("columnheader", { name: "Preparation", exact: true }),
+  ).toBeVisible();
+  expect(f.mutations).toHaveLength(0);
 });
-test("review fix saved protected preferences remain editable after rights are revoked", async ({
+
+test("review fix old protected preferences omit revoked data while retaining permitted filters", async ({
   page,
 }) => {
   const f = await receptionFixture(page, { permissions: ["queue.read"] });
@@ -303,6 +323,8 @@ test("review fix saved protected preferences remain editable after rights are re
     ],
   });
   await page.reload();
+  await openReceptionFilters(page, "queue");
+  await page.getByText("Search, status and priority", { exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Preserved view", exact: true }),
   ).toBeVisible();
@@ -312,14 +334,31 @@ test("review fix saved protected preferences remain editable after rights are re
   await expect(
     page.getByRole("combobox", { name: "Queue priority", exact: true }),
   ).toHaveValue("urgent");
+  await expect(
+    page
+      .locator(".reception-queue-table")
+      .getByRole("columnheader", { name: "Visit fee", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page
+      .locator(".reception-queue-table")
+      .getByRole("columnheader", { name: "Preparation", exact: true }),
+  ).toHaveCount(0);
+  await expect
+    .poll(() =>
+      f.requests.filter((path) => path.includes("/reception/day?")).at(-1),
+    )
+    .toContain("priority=urgent");
+  await page.reload();
+  await openReceptionFilters(page, "queue");
+  await page.getByText("Search, status and priority", { exact: true }).click();
   await page
-    .getByRole("button", { name: "Save workspace view", exact: true })
-    .first()
+    .getByRole("button", { name: "Preserved view", exact: true })
     .click();
-  await expect.poll(() => f.mutations.length).toBe(1);
-  expect(f.mutations[0].body.columns).toEqual(["name"]);
-  expect(f.mutations[0].body.views[0].filters).toEqual({ priority: "urgent" });
-  expect(f.mutations[0].body.version).toBe(5);
+  await expect(
+    page.getByRole("combobox", { name: "Queue priority", exact: true }),
+  ).toHaveValue("urgent");
+  expect(f.mutations).toHaveLength(0);
   expect(
     f.requests.some((path) => {
       const q = new URL(path, "http://fixture.invalid").searchParams;

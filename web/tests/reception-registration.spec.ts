@@ -391,23 +391,28 @@ test("horizontal match includes identity age phone address; siblings share phone
   await expect(row).toContainText("Synthetic Garden Street");
   expect(posts).toHaveLength(0);
   await row.click();
-  await expect(page.getByText("Selected child: Maya Hassan")).toBeVisible();
+  await expect(
+    page
+      .locator(".reception-registration-identity")
+      .getByRole("heading", { name: "Maya Hassan", exact: true }),
+  ).toBeVisible();
 });
-test("new registration contains gender contacts temporary identity reason", async ({
+test("new registration exposes contact addresses without an identity selector", async ({
   page,
 }) => {
   await fixture(page);
   await page.getByText("Register arrival", { exact: true }).click();
   await page.getByText("New child", { exact: true }).click();
   await expect(page.locator('[name="gender"]')).toBeVisible();
-  await page.locator('[name="temporary"]').selectOption("true");
-  await expect(page.locator('[name="identityReason"]')).toHaveAttribute(
-    "required",
-    "",
-  );
+  await expect(page.locator('[name="temporary"]')).toHaveCount(0);
+  await expect(page.locator('[name="identityReason"]')).toHaveCount(0);
   await page.locator(".registration-contact-details > summary").click();
-  await page.getByText("Add contact person").click();
   await expect(page.getByText("Contact persons and family")).toBeVisible();
+  await expect(
+    page
+      .locator(".registration-contact-details")
+      .getByLabel("Address 1", { exact: true }),
+  ).toBeVisible();
   await page.locator('[name="name"]').fill("Synthetic New Child");
   await expect(page.locator('[name="duplicateReason"]')).toBeVisible();
 });
@@ -420,6 +425,7 @@ test("patient creation succeeds before unavailable booking and retry reuses pati
   await page.locator('[name="name"]').fill("Synthetic New Child");
   await page.locator('[name="dob"]').fill("2021-04-02");
   await page.locator('[name="phone"]').fill("01000000001");
+  await page.locator('[name="gender"]').selectOption("male");
   await page.getByLabel("Visit type", { exact: true }).selectOption("exam");
   await page
     .getByRole("combobox", { name: "Appointment time", exact: true })
@@ -432,7 +438,9 @@ test("patient creation succeeds before unavailable booking and retry reuses pati
     .click();
   await expect(page.getByRole("alert")).toContainText("unavailable");
   await expect(
-    page.getByText("Selected child: Synthetic New Child"),
+    page
+      .locator(".reception-registration-identity")
+      .getByRole("heading", { name: "Synthetic New Child", exact: true }),
   ).toBeVisible();
   await page
     .getByRole("button", {
@@ -496,7 +504,10 @@ test("permission change retains only still authorized drafts", async ({
       exact: true,
     }),
   ).toHaveCount(0);
-  await expect(page.getByText("Selected child: Maya Hassan")).toBeVisible();
+  await expect(page.locator(".reception-registration-identity")).toHaveCount(0);
+  await expect(
+    page.getByRole("combobox", { name: "Search child", exact: true }),
+  ).toBeVisible();
 });
 test("selected appointment version remains pinned until explicit review", async ({
   page,
@@ -967,7 +978,7 @@ test("existing child edits use complete current version reason and preserve oper
   const posts = await fixture(page);
   await page.getByText("Appointment arrival", { exact: true }).click();
   await page
-    .getByRole("button", { name: "Edit child identity", exact: true })
+    .getByRole("button", { name: "Edit patient details", exact: true })
     .click();
   await expect(page.locator('[name="name"]')).toHaveValue("Maya Hassan");
   await expect(page.locator('[name="gender"]')).toHaveValue("female");
@@ -975,7 +986,7 @@ test("existing child edits use complete current version reason and preserve oper
   await expect(page.locator('[name="reason"]')).toHaveAttribute("required", "");
   await page.locator('[name="address"]').fill("Updated synthetic address");
   await page.locator('[name="reason"]').fill("Corrected address");
-  await page.getByRole("button", { name: "Save child", exact: true }).click();
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0].body).toMatchObject({
     version: 7,
@@ -1017,7 +1028,7 @@ test("register-only existing edit stays visible explains missing read and sends 
   });
   await page.getByText("Appointment arrival", { exact: true }).click();
   await page
-    .getByRole("button", { name: "Edit child identity", exact: true })
+    .getByRole("button", { name: "Edit patient details", exact: true })
     .click();
   await expect(
     page
@@ -1034,10 +1045,10 @@ test("uncertain existing child update replays its original complete PUT and key"
   const posts = await fixture(page, { uncertainEdit: true });
   await page.getByText("Appointment arrival", { exact: true }).click();
   await page
-    .getByRole("button", { name: "Edit child identity", exact: true })
+    .getByRole("button", { name: "Edit patient details", exact: true })
     .click();
   await page.locator('[name="reason"]').fill("Synthetic correction");
-  await page.getByRole("button", { name: "Save child", exact: true }).click();
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await page.getByText("Retry same request", { exact: true }).click();
   await expect.poll(() => posts.length).toBe(2);
   expect(posts[0]).toEqual(posts[1]);
@@ -1077,10 +1088,10 @@ test("read revocation with register retained destroys uncertain edit payload and
   const posts = await fixture(page, { uncertainEdit: true });
   await page.getByText("Appointment arrival", { exact: true }).click();
   await page
-    .getByRole("button", { name: "Edit child identity", exact: true })
+    .getByRole("button", { name: "Edit patient details", exact: true })
     .click();
   await page.locator('[name="reason"]').fill("Sensitive synthetic correction");
-  await page.getByRole("button", { name: "Save child", exact: true }).click();
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(
     page.getByText("Retry same request", { exact: true }),
   ).toBeVisible();
@@ -1124,7 +1135,7 @@ test("read revocation with register retained destroys uncertain edit payload and
     }),
   ).toHaveCount(0);
   await page
-    .getByRole("button", { name: "Edit child identity", exact: true })
+    .getByRole("button", { name: "Edit patient details", exact: true })
     .click();
   await page.locator('input[name="name"]').fill("Later edited identity");
   await expect(
@@ -1276,10 +1287,16 @@ test("doctor result continuation reuses its confirmed capture after an uncertain
   }
 });
 
-test("doctor result rejects a stale order after selecting an unrelated child", async ({
+test("doctor result rejects an order belonging to another patient", async ({
   page,
 }) => {
-  const posts = await fixture(page, { doctorOrderPatientId: "child-a" });
+  const posts = await fixture(page, { doctorOrderPatientId: "child-b" });
+  await page.route("**/api/v1/staff/test-orders?**", (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get("patientId") === "child-a" && query.get("limit") === "200")
+      return route.fulfill({ json: { data: [] } });
+    return route.fallback();
+  });
   await page.getByText("Register arrival", { exact: true }).click();
   await select(page);
   await visitFields(page);
@@ -1293,12 +1310,9 @@ test("doctor result rejects a stale order after selecting an unrelated child", a
   await page
     .getByLabel("Result text", { exact: true })
     .fill("Result for Maya only");
-  await page.getByRole("combobox", { name: "Search child" }).fill("Hassan");
-  await page
-    .getByRole("listbox")
-    .getByRole("option")
-    .filter({ hasText: "Omar Hassan" })
-    .click();
+  await expect(
+    page.getByRole("combobox", { name: "Search child" }),
+  ).toHaveCount(0);
   await page
     .getByRole("button", { name: "Register in waiting", exact: true })
     .click();
@@ -1315,7 +1329,7 @@ test("doctor result rejects a stale order after selecting an unrelated child", a
     ),
   ).toHaveLength(0);
   expect(posts.filter((post) => post.path.endsWith("/visits"))).toHaveLength(1);
-  expect(posts[0].body.patientId).toBe("child-b");
+  expect(posts[0].body.patientId).toBe("child-a");
 });
 
 test("one registration saves identity intake source queue and every selected result document", async ({
@@ -1327,6 +1341,7 @@ test("one registration saves identity intake source queue and every selected res
   await page.locator('[name="name"]').fill("Synthetic New Patient");
   await page.locator('[name="dob"]').fill("2021-04-02");
   await page.locator('[name="phone"]').fill("01000000099");
+  await page.locator('[name="gender"]').selectOption("male");
   await visitFields(page);
   await page
     .getByLabel("Registration / booking source", { exact: true })
@@ -1397,7 +1412,7 @@ test("one registration saves identity intake source queue and every selected res
   expect(new Set(posts.map((post) => post.key)).size).toBe(7);
 });
 
-test("a completed clean registration starts a new booking only after deliberate fresh intent", async ({
+test("a completed registration requires fresh patient selection before another booking", async ({
   page,
 }) => {
   const posts = await fixture(page);
@@ -1410,15 +1425,18 @@ test("a completed clean registration starts a new booking only after deliberate 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByText("Register arrival", { exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "Today visit", exact: true }),
+    page.getByRole("combobox", { name: "Search child", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page
+      .locator(".reception-registration-identity")
+      .getByRole("heading", { name: "Maya Hassan", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Register in waiting", exact: true }),
   ).toBeDisabled();
   expect(posts).toHaveLength(1);
-  await page
-    .getByRole("button", {
-      name: "Register another visit / booking",
-      exact: true,
-    })
-    .click();
+  await select(page);
   await page
     .getByRole("button", { name: "Book appointment", exact: true })
     .click();

@@ -278,11 +278,15 @@ export function PatientFile({ clinic }: { clinic: Row }) {
                     <span>{patient.data.address}</span>
                   )}
                 </p>
-                <button onClick={() => setShowId(!showId)}>
+                <button
+                  aria-expanded={showId}
+                  aria-controls="patient-file-identifier"
+                  onClick={() => setShowId(!showId)}
+                >
                   {ar ? "معرّف المريض الحالي" : "Current patient identifier"}
                 </button>
                 {showId && (
-                  <p>
+                  <p id="patient-file-identifier">
                     <bdi>{selection.patientId}</bdi>
                     <button
                       onClick={() =>
@@ -768,7 +772,7 @@ function PatientResultHistory({
           {(tests.data || []).map((test) => (
             <div key={test.id}>
               <h4>{test.name}</h4>
-              <Badge>
+              <Badge status={test.status}>
                 {(
                   {
                     ordered: ar ? "مطلوبة" : "Ordered",
@@ -838,7 +842,11 @@ function PatientTasks({ patientId }: { patientId: string }) {
         <Card
           key={task.id}
           title={task.title}
-          aside={<Badge>{receptionLabel(task.status, lang)}</Badge>}
+          aside={
+            <Badge status={task.status}>
+              {receptionLabel(task.status, lang)}
+            </Badge>
+          }
         >
           <p>{parse(task.body)?.instructions}</p>
           {task.activeAppointment && (

@@ -3,6 +3,7 @@ import { readFileSync, readdirSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { test, expect } from "@playwright/test";
 import { preparationFixture, row } from "./reception-preparation-fixture";
+import { openReceptionFilters } from "./helpers/reception-fixture";
 test("row preparation allows partial save then completion", async ({
   page,
 }) => {
@@ -147,7 +148,9 @@ test("live intake keeps edited version and other section drafts", async ({
   await dialog
     .getByLabel("Chief complaint", { exact: true })
     .fill("Local draft");
-  await dialog.getByText("Register and cash receipt", { exact: true }).click();
+  await dialog
+    .getByRole("combobox", { name: "Payment treatment", exact: true })
+    .selectOption("cash");
   await dialog
     .getByLabel("Receipt reference", { exact: true })
     .fill("Keep financial draft");
@@ -216,7 +219,9 @@ test("cash request lost replays identical key body after reopening", async ({
     .getByRole("button", { name: "Maya Synthetic", exact: true })
     .click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByText("Register and cash receipt", { exact: true }).click();
+  await dialog
+    .getByRole("combobox", { name: "Payment treatment", exact: true })
+    .selectOption("cash");
   const cashForm = dialog.locator("form").filter({
     has: page.getByRole("button", {
       name: "Record cash receipt",
@@ -250,8 +255,8 @@ test("permission revocation purges confirmed financial bodies and keeps recovery
     .click();
   await page
     .getByRole("dialog")
-    .getByText("Register and cash receipt", { exact: true })
-    .click();
+    .getByRole("combobox", { name: "Payment treatment", exact: true })
+    .selectOption("cash");
   const form = page
     .getByRole("dialog")
     .locator("form")
@@ -502,6 +507,7 @@ test("queue urgency and display sorting never submit queue mutations", async ({
   });
   await page.evaluate(() => (window as any).preparationRefresh());
   await expect(page.locator("tbody tr").last()).toContainText("Later arrival");
+  await openReceptionFilters(page, "queue");
   await page.getByLabel("Queue sort").selectOption("name");
   await page.locator(".reception-queue-search-filters > summary").click();
   await page.getByLabel("Queue priority").selectOption("urgent");
@@ -785,6 +791,7 @@ test("registration priority and carry-forward refresh preserve dirty intake and 
     ),
   ).toBe(3);
   await page.keyboard.press("Escape");
+  await openReceptionFilters(page, "queue");
   await page.getByLabel("Queue sort").selectOption("arrival");
   expect(
     calls.filter((c) => c.path.endsWith("/queue") && c.method === "POST"),
@@ -1196,7 +1203,12 @@ for (const [stage, key, id] of [
       (perms) => (window as any).preparationPermissions(perms),
       perms,
     );
-    if (stage === "transfer.report")
+    if (
+      stage === "transfer.report" &&
+      !(await page
+        .getByLabel("Existing record ID", { exact: true })
+        .isVisible())
+    )
       await page.getByText("Report transfer", { exact: true }).click();
     if (stage === "refund.request")
       await page.getByText("Request refund", { exact: true }).click();

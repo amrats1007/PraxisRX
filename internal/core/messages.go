@@ -7,6 +7,7 @@ func init() {
 		ar, en string
 	}{
 		{[]string{"permissions_changed"}, "تغيّرت صلاحيات الحساب أثناء الطلب؛ حدّث مساحة العمل ثم راجع الإجراء المتاح", "Your permissions changed during the request; refresh the workspace and review the available action"},
+		{[]string{"appointment_read_only"}, "حجوزات الأيام السابقة للعرض فقط ولا يمكن تعديلها", "Past bookings are read-only and cannot be changed"},
 		{[]string{"invalid_page"}, "اختر عدد نتائج من ١ إلى ٥٠٠ وموضع صفحة صالحاً ثم أعد المحاولة", "Use a page size from 1 to 500 and a valid nonnegative offset"},
 		{[]string{"storage_capacity"}, "لا توجد مساحة تخزين كافية؛ لم يُحفظ التغيير. اطلب من مسؤول الجهاز توفير المساحة دون حذف السجلات الطبية", "Storage is full; the change was not saved. Ask the host administrator to free space while preserving clinic records"},
 		{[]string{"storage_busy"}, "التخزين مشغول مؤقتاً؛ انتظر لحظات وأعد الطلب بنفس معرّف العملية", "Storage is temporarily busy; retry shortly with the same command key"},

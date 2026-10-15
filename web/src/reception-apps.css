@@ -3,11 +3,6 @@
   min-width: 0;
   gap: 12px;
 }
-.reception-app-panel h2,
-.reception-app-panel h3,
-.reception-app-panel strong {
-  font-weight: 500;
-}
 .reception-app-panel > p {
   margin: 0;
 }
@@ -16,11 +11,7 @@
 .reception-app-panel select,
 .reception-app-panel textarea {
   border-radius: 8px;
-  font-size: 12px;
-}
-.reception-app-panel button {
-  min-height: 33px;
-  padding: 5px 10px;
+  font-size: 14px;
 }
 .reception-app-panel label {
   font-size: 12px;
@@ -50,24 +41,21 @@
   border-radius: 5px;
   padding: 2px 7px;
   font-size: 11px;
+  font-weight: 400;
+}
+.reception-app-pill {
   background: var(--bg);
   color: var(--muted);
-  font-weight: 400;
 }
 .reception-app-status[data-status="pending"] .badge,
 .reception-app-pill[data-status="pending"] {
-  color: #825617;
-  background: #fff1d7;
+  color: var(--warning-text);
+  background: var(--warning-bg);
 }
 .reception-app-status[data-status="approved"] .badge,
 .reception-app-pill[data-status="completed"] {
   color: var(--teal);
   background: var(--teal-soft);
-}
-html[data-theme="dark"] .reception-app-status[data-status="pending"] .badge,
-html[data-theme="dark"] .reception-app-pill[data-status="pending"] {
-  color: #efd3a6;
-  background: #493d28;
 }
 .reception-app-panel .row-actions {
   display: flex;
@@ -187,11 +175,6 @@ html[data-theme="dark"] .reception-app-pill[data-status="pending"] {
   gap: 6px;
   padding: 0;
   overflow: visible;
-}
-.reception-app-panel .patient-file-tabs button {
-  min-height: 33px;
-  padding: 5px 9px;
-  font-size: 12px;
 }
 .reception-app-panel .patient-file-facts {
   gap: 12px;
@@ -350,6 +333,10 @@ html[data-theme="dark"] .reception-app-pill[data-status="pending"] {
   }
 }
 @media (max-width: 480px) {
+  .reception-app-panel
+    :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+    font-size: 16px;
+  }
   .reception-merge-files,
   .reception-merge-review .form-grid,
   .reception-family-create form > fieldset {
@@ -364,5 +351,11 @@ html[data-theme="dark"] .reception-app-pill[data-status="pending"] {
   .reception-app-panel .patient-file-search > .patient-search {
     min-width: 0;
     flex-basis: 100%;
+  }
+}
+@media (pointer: coarse) {
+  .reception-app-panel
+    :is(button, input:not([type="checkbox"]):not([type="radio"]), select) {
+    min-height: 44px;
   }
 }

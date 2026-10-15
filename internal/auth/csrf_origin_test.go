@@ -38,6 +38,42 @@ func TestCSRFOriginAcceptsBrowserCanonicalHostCaseWithoutOtherOrigins(t *testing
 	}
 }
 
+func TestCSRFDevelopmentOriginsRequireDevelopmentModeAndSessionToken(t *testing.T) {
+	for _, test := range []struct {
+		name, origin, token string
+		development, want   bool
+	}{
+		{"Vite localhost", "http://localhost:5173", "session-csrf", true, true},
+		{"Vite loopback IP", "http://127.0.0.1:5173", "session-csrf", true, true},
+		{"backend localhost", "http://localhost:8080", "session-csrf", true, true},
+		{"backend loopback IP", "http://127.0.0.1:8080", "session-csrf", true, true},
+		{"other localhost port", "http://localhost:5174", "session-csrf", true, false},
+		{"other loopback port", "http://127.0.0.1:5174", "session-csrf", true, false},
+		{"other host", "http://clinic.example:5173", "session-csrf", true, false},
+		{"localhost suffix", "http://localhost.attacker.example:5173", "session-csrf", true, false},
+		{"null origin", "null", "session-csrf", true, false},
+		{"wrong Vite localhost token", "http://localhost:5173", "wrong-token", true, false},
+		{"wrong Vite loopback token", "http://127.0.0.1:5173", "wrong-token", true, false},
+		{"wrong backend localhost token", "http://localhost:8080", "wrong-token", true, false},
+		{"wrong backend loopback token", "http://127.0.0.1:8080", "wrong-token", true, false},
+		{"missing token", "http://127.0.0.1:5173", "", true, false},
+		{"production Vite localhost", "http://localhost:5173", "session-csrf", false, false},
+		{"production Vite loopback IP", "http://127.0.0.1:5173", "session-csrf", false, false},
+		{"production backend localhost", "http://localhost:8080", "session-csrf", false, false},
+		{"production backend loopback IP", "http://127.0.0.1:8080", "session-csrf", false, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			s := &Service{opt: Options{Development: test.development}}
+			r := httptest.NewRequest("PUT", "/api/v1/staff/settings/schedule", nil)
+			r.Header.Set("Origin", test.origin)
+			r.Header.Set("X-CSRF-Token", test.token)
+			if got := s.csrf(r, "session-csrf"); got != test.want {
+				t.Fatalf("origin gate = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
 func TestConfiguredPraxisRXBrowserOriginCanMutateOnlyItsAuthenticatedSession(t *testing.T) {
 	f := fixture(t)
 	f.svc.opt.Development = false

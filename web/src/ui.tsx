@@ -331,10 +331,16 @@ export function Empty() {
   const { t } = useApp();
   return <div className="empty">{t("empty")}</div>;
 }
-export function Badge({ children }: { children: ReactNode }) {
+export function Badge({
+  children,
+  status,
+}: {
+  children: ReactNode;
+  status?: string;
+}) {
   const { t } = useApp();
   return (
-    <span className={`badge badge-${children}`}>
+    <span className={`badge badge-${status ?? children}`}>
       {typeof children === "string" ? t(children) : children}
     </span>
   );

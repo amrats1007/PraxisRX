@@ -307,7 +307,7 @@ func TestConcurrentAttendanceOneVisitOneCharge(t *testing.T) {
 		t.Fatal(data)
 	}
 }
-func TestArrivalCanonicalFamilyDedupAndLatePolicy(t *testing.T) {
+func TestArrivalCanonicalFamilyDedup(t *testing.T) {
 	for _, status := range []string{"waiting", "in_room"} {
 		t.Run(status, func(t *testing.T) {
 			h := setup(t)
@@ -320,16 +320,116 @@ func TestArrivalCanonicalFamilyDedupAndLatePolicy(t *testing.T) {
 			}
 		})
 	}
+}
+func TestArrivalLateAndNoShowDoNotRequireReason(t *testing.T) {
+	for _, tc := range []struct {
+		name, at, operatingDay string
+		noShow                 bool
+	}{
+		{"after scheduled end", "2026-10-06T10:35:00Z", "2026-10-06", false},
+		{"historical appointment", "2026-10-07T09:00:00Z", "2026-10-07", false},
+		{"recorded no-show", "2026-10-06T10:35:00Z", "2026-10-06", true},
+		{"historical no-show", "2026-10-07T09:00:00Z", "2026-10-07", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := setup(t)
+			id := booking(t, h, "p", "2026-10-06T13:00:00+03:00", "book")
+			at, err := time.Parse(time.RFC3339, tc.at)
+			if err != nil {
+				t.Fatal(err)
+			}
+			h.e.Now = func() time.Time { return at }
+			version := 1
+			originalStatus, expectedStatus := "scheduled", "arrived"
+			if tc.noShow {
+				// A historical no-show was recorded on its original booking day;
+				// prior-day appointment records themselves are now read-only.
+				h.e.Now = func() time.Time { return time.Date(2026, 10, 6, 10, 35, 0, 0, time.UTC) }
+				h.post("appointments/"+id+"/no-show", `{"version":1}`, "no-show", 200)
+				h.e.Now = func() time.Time { return at }
+				version = 2
+				originalStatus, expectedStatus = "no_show", "no_show"
+			}
+			if _, err := h.db.Exec(`UPDATE appointments SET notes='Original booking note' WHERE id=?`, id); err != nil {
+				t.Fatal(err)
+			}
+			body := fmt.Sprintf(`{"patientId":"p","appointmentId":%q,"appointmentVersion":%d}`, id, version)
+			first := h.post("visits", body, "arrive", 200)["data"].(map[string]any)
+			second := h.post("visits", body, "arrive", 200)["data"].(map[string]any)
+			if first["id"] != second["id"] || first["patientId"] != "p" || first["appointmentId"] != id || first["queueOrder"] != float64(1) {
+				t.Fatal(first, second)
+			}
+			for _, table := range []string{"visits", "charges"} {
+				var count int
+				if err := h.db.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&count); err != nil || count != 1 {
+					t.Fatal(table, count, err)
+				}
+			}
+			var status, arrived, notes string
+			var actualVersion int
+			if err := h.db.QueryRow(`SELECT status,arrived_at,notes,version FROM appointments WHERE id=?`, id).Scan(&status, &arrived, &notes, &actualVersion); err != nil || status != expectedStatus || arrived != tc.at || actualVersion != version+1 {
+				t.Fatal(status, arrived, actualVersion, err)
+			}
+			if notes != "Original booking note\nLate attendance; original status="+originalStatus {
+				t.Fatal(notes)
+			}
+			data := receptionData(t, h, "", "queue.read")
+			if len(data["rows"].([]any)) != 1 || data["rows"].([]any)[0].(map[string]any)["operatingDay"] != tc.operatingDay {
+				t.Fatal(data)
+			}
+			expectCapacityResponse(t, h, "staff", "visits", body, "another-arrival", 409, "patient_already_arrived")
+		})
+	}
+}
+
+func TestLateArrivalStillChecksAppointmentSnapshotAndIdentity(t *testing.T) {
+	for _, tc := range []struct {
+		name, fields, status, code string
+	}{
+		{"other patient", `"patientId":"q"`, "scheduled", "appointment_unavailable"},
+		{"stale appointment", `"patientId":"p","appointmentVersion":2`, "scheduled", "conflict"},
+		{"different visit type", `"patientId":"p","visitType":"followup"`, "scheduled", "appointment_mismatch"},
+		{"cancelled appointment", `"patientId":"p"`, "cancelled", "appointment_unavailable"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := setup(t)
+			id := booking(t, h, "p", "2026-10-06T13:00:00+03:00", "book")
+			h.e.Now = func() time.Time { return time.Date(2026, 10, 7, 9, 0, 0, 0, time.UTC) }
+			if tc.status != "scheduled" {
+				if _, err := h.db.Exec(`UPDATE appointments SET status=? WHERE id=?`, tc.status, id); err != nil {
+					t.Fatal(err)
+				}
+			}
+			body := fmt.Sprintf(`{%s,"appointmentId":%q}`, tc.fields, id)
+			code, out := h.call("staff", "POST", "visits", body, "arrive")
+			want := 409
+			if tc.code == "appointment_mismatch" {
+				want = 400
+			}
+			if code != want || out["error"].(map[string]any)["code"] != tc.code {
+				t.Fatal(code, out)
+			}
+			noAttendance(t, h)
+		})
+	}
+}
+
+func TestArrivalLegacyLateReasonStillReplaysExactly(t *testing.T) {
 	h := setup(t)
 	id := booking(t, h, "p", "2026-10-06T13:00:00+03:00", "book")
 	h.e.Now = func() time.Time { return time.Date(2026, 10, 7, 9, 0, 0, 0, time.UTC) }
-	h.post("visits", fmt.Sprintf(`{"patientId":"p","appointmentId":%q}`, id), "no-reason", 400)
-	h.post("visits", fmt.Sprintf(`{"patientId":"p","appointmentId":%q,"lateArrivalReason":"documented next day"}`, id), "reason", 200)
-	data := receptionData(t, h, "", "queue.read")
-	if len(data["rows"].([]any)) != 1 || data["rows"].([]any)[0].(map[string]any)["operatingDay"] != "2026-10-07" {
-		t.Fatal(data)
+	body := fmt.Sprintf(`{"patientId":"p","appointmentId":%q,"lateArrivalReason":"previous client entry"}`, id)
+	first := h.post("visits", body, "legacy-arrive", 200)["data"].(map[string]any)
+	second := h.post("visits", body, "legacy-arrive", 200)["data"].(map[string]any)
+	if first["id"] != second["id"] {
+		t.Fatal(first, second)
+	}
+	var notes string
+	if err := h.db.QueryRow(`SELECT notes FROM appointments WHERE id=?`, id).Scan(&notes); err != nil || notes != "\nLate attendance: previous client entry; original status=scheduled" {
+		t.Fatal(notes, err)
 	}
 }
+
 func TestReceptionDayQueueManageAndReplayRecheckStoredAuthority(t *testing.T) {
 	h := setup(t)
 	id := booking(t, h, "p", "2026-10-06T13:00:00+03:00", "book")
