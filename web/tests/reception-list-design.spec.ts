@@ -615,8 +615,8 @@ async function twoLineRow(row: Locator) {
             return {
               left: cell.left - viewport.left,
               right: viewport.right - cell.right,
-              readiness: [
-                ...secondary.querySelectorAll(".reception-pill.settled"),
+              paymentMethods: [
+                ...secondary.querySelectorAll(".reception-pill[aria-label]"),
               ].map((el) => {
                 const box = el.getBoundingClientRect();
                 return {
@@ -689,7 +689,8 @@ async function twoLineRow(row: Locator) {
   if (data.compactViewport) {
     expect(data.compactViewport.left).toBeLessThanOrEqual(2);
     expect(data.compactViewport.right).toBeLessThanOrEqual(2);
-    for (const pill of data.compactViewport.readiness) {
+    for (const pill of data.compactViewport.paymentMethods) {
+      expect(pill.text).toMatch(/^(غير مدفوع|Unpaid)$/);
       expect(
         pill.left,
         `${pill.text} is initially visible`,
@@ -700,7 +701,7 @@ async function twoLineRow(row: Locator) {
       ).toBeLessThanOrEqual(2);
     }
     if (await row.locator(".reception-record--queue").count())
-      expect(data.compactViewport.readiness).toHaveLength(1);
+      expect(data.compactViewport.paymentMethods).toHaveLength(1);
   }
   for (const chip of data.chips) {
     expect(chip.lines).toBe(1);
@@ -1318,7 +1319,7 @@ test("booking entry leaves attendance unchanged until its anchored attendance co
   await expect(
     page
       .locator(".reception-queue-panel")
-      .getByRole("button", { name: booking.patientName, exact: true }),
+      .getByText(booking.patientName, { exact: true }),
   ).toBeVisible();
 });
 

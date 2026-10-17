@@ -1240,6 +1240,14 @@ html[data-theme="dark"] .reception-desk {
   }
 
   .reception-desk
+    :is(.reception-queue-panel, .reception-booking-panel)
+    .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    :is(td[data-column="slot"], td[data-column="arrival"]) {
+    grid-column: 1 / -1;
+    width: auto;
+  }
+
+  .reception-desk
     .reception-list-table.reception-queue-table[data-presentation="ledger"]
     td[data-column="name"] {
     grid-column: 1 / -1;
