@@ -4,7 +4,6 @@ import {
   ContactRound,
   GitMerge,
   House,
-  LayoutDashboard,
   MessageCircle,
   Settings,
   ShieldCheck,
@@ -77,13 +76,6 @@ const clinical: WorkspaceItem[] = [
     icon: Stethoscope,
     permissions: ["clinical.read", "clinical.write"],
   },
-  { id: "patients", icon: Users, permissions: ["patients.read"] },
-  {
-    id: "appointments",
-    icon: CalendarDays,
-    permissions: ["appointments.manage"],
-  },
-  { id: "chat", icon: MessageCircle, permissions: ["chat.use"] },
 ];
 const guardian: WorkspaceItem[] = [
   { id: "home", icon: House },
@@ -105,6 +97,7 @@ function receptionNavigation(actor: Actor | null): WorkspaceItem[] {
     receptionFinanceAccess(actor);
   const items: WorkspaceItem[] = [
     ...(desk ? [{ id: "reception", icon: CalendarPlus }] : []),
+    ...(c.registryRead ? [{ id: "patients", icon: Users }] : []),
     ...(patientFileAccess(actor)
       ? [{ id: "patient-file", icon: ContactRound }]
       : []),
@@ -112,7 +105,7 @@ function receptionNavigation(actor: Actor | null): WorkspaceItem[] {
       ? [{ id: "patient-merge", icon: GitMerge }]
       : []),
   ];
-  return items.length ? items : [{ id: "reception", icon: LayoutDashboard }];
+  return [{ id: "dashboard", icon: House }, ...items];
 }
 function granted(actor: Actor | null, items: WorkspaceItem[]) {
   return items.filter(
@@ -139,10 +132,7 @@ export function workspaceNavigation(
   if (staffWorkspaceRole(actor) === "admin") return [];
   if (staffWorkspaceRole(actor) === "assistant")
     return receptionNavigation(actor);
-  return [
-    { id: "dashboard", icon: LayoutDashboard },
-    ...granted(actor, clinical),
-  ];
+  return [{ id: "dashboard", icon: House }, ...granted(actor, clinical)];
 }
 export function readWorkspaceLocation(): WorkspaceLocation {
   const path = window.location.pathname.split("/").filter(Boolean);
@@ -186,11 +176,7 @@ export function resolveWorkspaceLocation(
       : legacy?.page || alias?.page || location.page;
   const page = nav.some((item) => item.id === requested)
     ? requested
-    : (reception
-        ? ["reception", "patient-file", "patient-merge"].find((id) =>
-            nav.some((item) => item.id === id),
-          )
-        : nav[0]?.id) || "dashboard";
+    : nav[0]?.id || "dashboard";
   const application =
     surface === "admin" ? administrationApplication(page) : undefined;
   const section =
@@ -208,18 +194,14 @@ export function resolveWorkspaceLocation(
     else if (!caps.queueRead && !caps.booking)
       receptionSection = caps.intake
         ? "intake"
-        : receptionFinanceAccess(actor)
-          ? "payments"
-          : caps.captureResults
-            ? "results"
-            : undefined;
+        : caps.captureResults
+          ? "results"
+          : undefined;
   }
   if (
     (receptionSection === "intake" && !caps.intake) ||
-    (receptionSection === "payments" && !receptionFinanceAccess(actor)) ||
     (receptionSection === "results" && !caps.captureResults) ||
-    (receptionSection &&
-      !["intake", "payments", "results"].includes(receptionSection))
+    (receptionSection && !["intake", "results"].includes(receptionSection))
   )
     receptionSection = undefined;
   const resolvedSection = reception ? receptionSection : section;
@@ -270,7 +252,7 @@ export function workspacePageTitle(
   const application = administrationApplication(page);
   if (application) return application.title[lang === "ar" ? 0 : 1];
   const titles: Record<string, [string, string]> = {
-    dashboard: ["يوم العمل", "My workday"],
+    dashboard: ["الرئيسية", "Home"],
     home: ["الرئيسية", "Home"],
     administration: ["الإدارة", "Administration"],
     clinical: ["الكشف على المرضى", "Clinical workspace"],

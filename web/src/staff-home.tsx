@@ -2,13 +2,9 @@ import {
   ArrowLeft,
   CalendarDays,
   ClipboardCheck,
+  Clock3,
   DoorOpen,
-  HeartPulse,
-  MessageCircle,
-  Search,
-  Stethoscope,
   Users,
-  Wallet,
 } from "lucide-react";
 import { field, list, type Row } from "./api";
 import {
@@ -32,6 +28,7 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
   const { actor, lang, t, navigate } = useApp();
   const can = (permission: string) => hasPermission(actor, permission);
   const doctor = staffWorkspaceRole(actor) === "doctor";
+  const IntroHeading = doctor ? "h1" : "h2";
   const availablePages = new Set(
     workspaceNavigation(actor, "work").map((item) => item.id),
   );
@@ -39,7 +36,7 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
     can("patients.read") ? "/staff/dashboard" : null,
   );
   const ownTasks = useResource<Row[]>(
-    can("tasks.manage") && !can("patients.read")
+    !doctor && can("tasks.manage") && !can("patients.read")
       ? "/staff/tasks?status=pending"
       : null,
   );
@@ -65,80 +62,6 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
         : undefined,
     );
   };
-  const shortcuts = [
-    {
-      page: "patients",
-      permission: "patients.read",
-      icon: Search,
-      ar: "ملفات الأطفال",
-      en: "Patient files",
-      detailAr: "بحث وتسجيل وربط ولي الأمر",
-      detailEn: "Search, registration and guardian access",
-    },
-    {
-      page: "appointments",
-      permission: "appointments.manage",
-      icon: CalendarDays,
-      ar: "المواعيد والحضور",
-      en: "Appointments and arrivals",
-      detailAr: "حجز وتسجيل حضور الطفل",
-      detailEn: "Book appointments and record arrivals",
-    },
-    {
-      page: "queue",
-      permission: "visits.manage",
-      icon: Users,
-      ar: "الاستقبال والانتظار",
-      en: "Intake and waiting",
-      detailAr: "قياسات وترتيب ودخول الغرفة",
-      detailEn: "Measurements, queue order and room entry",
-    },
-    {
-      page: "clinical",
-      permission: "clinical.read",
-      icon: Stethoscope,
-      ar: "الزيارة والسجل السريري",
-      en: "Visit and clinical record",
-      detailAr: "تاريخ وفحص ووصفة ومتابعة",
-      detailEn: "History, examination, prescription and follow-up",
-    },
-    {
-      page: "tasks",
-      permission: "tasks.manage",
-      icon: ClipboardCheck,
-      ar: "مهام المساعد",
-      en: "Assistant tasks",
-      detailAr: "تنفيذ أوامر الطبيب وتوثيقها",
-      detailEn: "Carry out and document doctor orders",
-    },
-    {
-      page: "results",
-      permission: "results.capture",
-      icon: HeartPulse,
-      ar: "استلام نتائج الفحوص",
-      en: "Receive test results",
-      detailAr: "رفع النتائج لإتمام مراجعة الطبيب",
-      detailEn: "Capture results for doctor review",
-    },
-    {
-      page: "finance",
-      permission: "payments.record",
-      icon: Wallet,
-      ar: "حساب الطفل والخزنة",
-      en: "Patient account and register",
-      detailAr: "تحصيل وتحويلات وطلبات استرداد",
-      detailEn: "Receipts, transfers and refund requests",
-    },
-    {
-      page: "chat",
-      permission: "chat.use",
-      icon: MessageCircle,
-      ar: "التواصل مع أولياء الأمور",
-      en: "Guardian communication",
-      detailAr: "رسائل ومرفقات مرتبطة بالطفل",
-      detailEn: "Child-related messages and attachments",
-    },
-  ].filter((shortcut) => availablePages.has(shortcut.page));
   const visitList = (visits: Row[], page: string, action: string) => (
     <div className="staff-home-list">
       {visits.map((visit) => (
@@ -156,6 +79,21 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
               )}
             </div>
           </div>
+          {doctor && visit.arrivedAt && (
+            <span className="staff-home-arrival">
+              <Clock3 size={17} aria-hidden="true" />
+              {lang === "ar" ? "وقت الحضور" : "Arrived"}{" "}
+              <time dateTime={visit.arrivedAt}>
+                {new Intl.DateTimeFormat(
+                  lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB",
+                  {
+                    timeStyle: "short",
+                    timeZone: "Africa/Cairo",
+                  },
+                ).format(new Date(visit.arrivedAt))}
+              </time>
+            </span>
+          )}
           {availablePages.has(page) && (
             <button onClick={() => open(page, visit)}>
               {action}
@@ -173,20 +111,20 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
           <p className="staff-home-eyebrow">
             {lang === "ar" ? "يوم العمل في العيادة" : "Your clinic workday"}
           </p>
-          <h2>
+          <IntroHeading>
             {doctor
               ? lang === "ar"
-                ? "من استقبال الطفل إلى إتمام زيارته"
-                : "From arrival to a complete visit"
+                ? "رعاية مرضاك، خطوة بخطوة"
+                : "Patient care, step by step"
               : lang === "ar"
                 ? "كل خطوة للطفل، في مكانها"
                 : "Every step for the child, in one workflow"}
-          </h2>
+          </IntroHeading>
           <p>
             {doctor
               ? lang === "ar"
-                ? "ابدأ بالطفل الموجود في الغرفة، ثم راجع المنتظرين والنتائج والمتابعة."
-                : "Start with the child in the room, then review waiting children, results and follow-up."
+                ? "تابع حالة المريض داخل الغرفة، وراجع قائمة الانتظار والنتائج وخطط المتابعة."
+                : "Follow the patient in the room, and review the waiting list, results and follow-up plans."
               : lang === "ar"
                 ? "الحجز والحضور والقياسات ومهام الطبيب، مع انتقال مباشر بملف الطفل."
                 : "Bookings, arrivals, measurements and doctor tasks with the child's context carried forward."}
@@ -200,29 +138,36 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
       {can("patients.read") && (
         <State resource={dashboard}>
           <div className="staff-home-stats">
-            {[
+            {(
               [
-                "appointmentsToday",
-                lang === "ar" ? "مواعيد اليوم" : "Today's appointments",
-              ],
-              [
-                "waiting",
-                lang === "ar" ? "أطفال في الانتظار" : "Children waiting",
-              ],
-              [
-                "completedToday",
-                lang === "ar"
-                  ? "زيارات غادرت الغرفة"
-                  : "Visits that left the room",
-              ],
-            ].map(([key, label]) => (
+                [
+                  "appointmentsToday",
+                  lang === "ar" ? "مواعيد اليوم" : "Today's appointments",
+                  CalendarDays,
+                ],
+                [
+                  "waiting",
+                  lang === "ar" ? "أطفال في الانتظار" : "Children waiting",
+                  Users,
+                ],
+                [
+                  "completedToday",
+                  lang === "ar"
+                    ? "زيارات غادرت الغرفة"
+                    : "Visits that left the room",
+                  DoorOpen,
+                ],
+              ] as const
+            ).map(([key, label, Icon]) => (
               <div key={key}>
+                <Icon size={27} aria-hidden="true" />
                 <strong>{field(counts, key, "—")}</strong>
                 <span>{label}</span>
               </div>
             ))}
             {can("tasks.manage") && (
               <div>
+                <ClipboardCheck size={27} aria-hidden="true" />
                 <strong>
                   {tasks.length}
                   {data.tasksHasMore ? "+" : ""}
@@ -249,7 +194,13 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
                 <div className="staff-home-current">
                   <DoorOpen size={28} />
                   <h3>{room.patientName}</h3>
+                  {doctor && roomVisit?.chiefComplaint && (
+                    <p className="staff-home-current-detail">
+                      {roomVisit.chiefComplaint}
+                    </p>
+                  )}
                   <p>
+                    {doctor && <Clock3 size={18} aria-hidden="true" />}
                     {lang === "ar" ? "دخل الغرفة" : "Entered the room"} ·{" "}
                     {date(room.enteredAt, lang)}
                   </p>
@@ -292,12 +243,14 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
                         ? "جهّز الطفل التالي من قائمة الانتظار."
                         : "Prepare the next child from the waiting list."
                       : lang === "ar"
-                        ? "ابدأ بتسجيل الحضور أو مراجعة المواعيد."
-                        : "Start with arrivals or today's appointments."}
+                        ? "تابع قائمة الانتظار وابدأ الكشف عند حضور المريض."
+                        : "Follow the waiting list and start the consultation when the patient arrives."}
                   </p>
-                  {can("appointments.manage") && (
-                    <button onClick={() => open("appointments")}>
-                      {lang === "ar" ? "فتح المواعيد" : "Open appointments"}
+                  {(can("clinical.read") || can("clinical.write")) && (
+                    <button onClick={() => open("clinical")}>
+                      {lang === "ar"
+                        ? "الكشف على المرضى"
+                        : "Clinical workspace"}
                     </button>
                   )}
                 </div>
@@ -315,8 +268,10 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
               {waiting.length ? (
                 visitList(
                   waiting,
-                  doctor && can("clinical.read") ? "clinical" : "queue",
-                  doctor && can("clinical.read")
+                  doctor && availablePages.has("clinical")
+                    ? "clinical"
+                    : "queue",
+                  doctor && availablePages.has("clinical")
                     ? lang === "ar"
                       ? "فتح الزيارة"
                       : "Open visit"
@@ -361,7 +316,7 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
           )}
         </State>
       )}
-      {can("tasks.manage") && (
+      {!doctor && can("tasks.manage") && (
         <Card
           title={
             lang === "ar"
@@ -373,7 +328,10 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
             {tasks.length ? (
               <div className="staff-home-list">
                 {tasks.map((task) => (
-                  <div className="staff-home-person" key={task.id}>
+                  <div
+                    className={`staff-home-person${doctor ? " staff-home-task" : ""}`}
+                    key={task.id}
+                  >
                     <div>
                       <strong>{task.title}</strong>
                       <p>
@@ -425,26 +383,6 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
           </State>
         </Card>
       )}
-      <section
-        className="staff-home-workflow"
-        aria-label={
-          lang === "ar" ? "مسارات العمل المتاحة" : "Available workflows"
-        }
-      >
-        <h3>{lang === "ar" ? "مسارات العمل" : "Workflows"}</h3>
-        <div className="staff-home-shortcuts">
-          {shortcuts.map(({ page, icon: Icon, ar, en, detailAr, detailEn }) => (
-            <button key={page} onClick={() => open(page)}>
-              <Icon size={23} />
-              <span>
-                <strong>{lang === "ar" ? ar : en}</strong>
-                <small>{lang === "ar" ? detailAr : detailEn}</small>
-              </span>
-              <ArrowLeft size={17} />
-            </button>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }

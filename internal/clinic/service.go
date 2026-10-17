@@ -204,7 +204,22 @@ func (s *Service) registerClinical(mux *http.ServeMux, mw core.Middleware) {
 				where += " AND visit_id=?"
 				args = append(args, visit)
 			}
-			out, err := pageRows(w, r, s.E.DB, "SELECT "+recordCols+" FROM records WHERE "+where+" AND "+externalRecordIntegrity+" ORDER BY created_at DESC,id DESC", args...)
+			if kind := r.URL.Query().Get("kind"); kind != "" {
+				kinds := strings.Split(kind, ",")
+				if len(kinds) > 8 {
+					core.Fail(w, r, core.E("invalid_input", 400))
+					return
+				}
+				where += " AND kind IN (" + strings.TrimSuffix(strings.Repeat("?,", len(kinds)), ",") + ")"
+				for _, value := range kinds {
+					args = append(args, strings.TrimSpace(value))
+				}
+			}
+			if status := r.URL.Query().Get("status"); status != "" {
+				where += " AND status=?"
+				args = append(args, status)
+			}
+			out, err := pageRows(w, r, s.E.DB, "SELECT "+recordCols+",(SELECT name FROM stock_products WHERE records.kind='vaccination' AND id=json_extract(records.body,'$.productId')) AS product_name FROM records WHERE "+where+" AND "+externalRecordIntegrity+" ORDER BY created_at DESC,id DESC", args...)
 			if guardian {
 				for _, x := range out {
 					delete(x, "restricted")

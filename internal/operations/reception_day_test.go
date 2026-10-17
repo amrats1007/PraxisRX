@@ -165,7 +165,7 @@ func TestReceptionDayHidesExpectedFromIntakeOnly(t *testing.T) {
 			t.Fatal(key, row)
 		}
 	}
-	for _, query := range []string{"?payment=all", "?payment=settled", "?preparation=complete"} {
+	for _, query := range []string{"?preparation=complete"} {
 		code, _ := receptionGET(t, h, query, "queue.read")
 		if code != 403 {
 			t.Fatal(query, code)
@@ -292,7 +292,7 @@ func TestReceptionDayStatusFacetsRetainNonStatusFilters(t *testing.T) {
 	}
 }
 
-func TestReceptionDayStatusFacetsRetainFinancialAndPreparationFilters(t *testing.T) {
+func TestReceptionDayStatusFacetsRetainPaymentChoiceAndPreparationFilters(t *testing.T) {
 	h := setup(t)
 	order := 0
 	for _, status := range []string{"waiting", "in_room", "post_consultation"} {
@@ -305,6 +305,9 @@ func TestReceptionDayStatusFacetsRetainFinancialAndPreparationFilters(t *testing
 				amount = 10000
 			}
 			seedConsultation(t, h, id, amount, false)
+			if variant != "unpaid" {
+				seedReceptionMethod(t, h, id, "cash")
+			}
 			if variant == "unprepared" {
 				if _, err := h.db.Exec(`UPDATE visits SET requirements='["chiefComplaint"]',chief_complaint='' WHERE id=?`, id); err != nil {
 					t.Fatal(err)
@@ -316,9 +319,9 @@ func TestReceptionDayStatusFacetsRetainFinancialAndPreparationFilters(t *testing
 		filter string
 		count  float64
 	}{
-		{"payment=settled", 2},
+		{"payment=paid", 2},
 		{"preparation=complete", 2},
-		{"payment=settled&preparation=complete", 1},
+		{"payment=paid&preparation=complete", 1},
 	} {
 		for _, status := range []string{"waiting", "in_room", "post_consultation"} {
 			for _, offset := range []int{0, 1, 20} {
@@ -342,12 +345,10 @@ func TestReceptionDayStatusFacetsRetainFinancialAndPreparationFilters(t *testing
 			}
 		}
 	}
-	for _, permissions := range [][]string{{"queue.read"}, {"visits.intake"}} {
-		for _, filter := range []string{"payment=all", "payment=settled", "payment=settled&preparation=complete"} {
-			code, out := receptionGET(t, h, "?status=waiting&"+filter, permissions...)
-			if code != 403 || out["error"].(map[string]any)["code"] != "forbidden" {
-				t.Fatal("facet count bypassed financial filter authority", permissions, filter, code, out)
-			}
+	for _, permission := range []string{"queue.read", "visits.intake"} {
+		code, out := receptionGET(t, h, "?status=waiting&payment=paid", permission)
+		if code != 200 {
+			t.Fatal("method filter required collection authority", code, out)
 		}
 	}
 	data := receptionData(t, h, "?status=waiting&preparation=complete", "visits.intake")
@@ -435,7 +436,7 @@ func TestStaffArrivalFutureDayAccepted(t *testing.T) {
 		t.Fatal(arrived)
 	}
 }
-func TestConcurrentAttendanceOneVisitOneCharge(t *testing.T) {
+func TestConcurrentAttendanceOneVisitNoCharge(t *testing.T) {
 	h := setup(t)
 	id := booking(t, h, "p", "2026-10-06T13:00:00+03:00", "book")
 	if _, err := h.db.Exec(`UPDATE patients SET canonical_id='q' WHERE id='p'`); err != nil {
@@ -466,11 +467,11 @@ func TestConcurrentAttendanceOneVisitOneCharge(t *testing.T) {
 	if wins != 1 || conflicts != 1 {
 		t.Fatal(wins, conflicts)
 	}
-	for _, table := range []string{"appointments", "visits", "charges"} {
+	for table, want := range map[string]int{"appointments": 1, "visits": 1, "charges": 0} {
 		var n int
 		var patient string
 		h.db.QueryRow("SELECT COUNT(*),patient_id FROM "+table).Scan(&n, &patient)
-		if n != 1 || patient != "p" {
+		if n != want || (want > 0 && patient != "p") {
 			t.Fatal(table, n, patient)
 		}
 	}
@@ -532,9 +533,9 @@ func TestArrivalLateAndNoShowDoNotRequireReason(t *testing.T) {
 			if first["id"] != second["id"] || first["patientId"] != "p" || first["appointmentId"] != id || first["queueOrder"] != float64(1) {
 				t.Fatal(first, second)
 			}
-			for _, table := range []string{"visits", "charges"} {
+			for table, want := range map[string]int{"visits": 1, "charges": 0} {
 				var count int
-				if err := h.db.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&count); err != nil || count != 1 {
+				if err := h.db.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&count); err != nil || count != want {
 					t.Fatal(table, count, err)
 				}
 			}
@@ -648,10 +649,10 @@ func TestArrivalMergedSourceReplayRetainsOriginalAnchors(t *testing.T) {
 	if first["id"] != second["id"] || first["patientId"] != "p" {
 		t.Fatal(first, second)
 	}
-	for _, table := range []string{"visits", "charges"} {
+	for table, want := range map[string]int{"visits": 1, "charges": 0} {
 		var n int
 		h.db.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&n)
-		if n != 1 {
+		if n != want {
 			t.Fatal(table, n)
 		}
 	}
@@ -683,9 +684,9 @@ func TestArrivalAppointmentVersionPinsReviewedSnapshot(t *testing.T) {
 	if code != 200 || out["data"].(map[string]any)["id"] != visit["id"] {
 		t.Fatal("confirmed replay must survive appointment attendance increment", code, out)
 	}
-	for _, table := range []string{"visits", "charges"} {
+	for table, want := range map[string]int{"visits": 1, "charges": 0} {
 		var n int
-		if err := h.db.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&n); err != nil || n != 1 {
+		if err := h.db.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&n); err != nil || n != want {
 			t.Fatal(table, n, err)
 		}
 	}

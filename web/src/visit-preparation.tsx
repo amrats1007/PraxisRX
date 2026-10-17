@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { list, type Row } from "./api";
-import { Field, money, useApp, useResource } from "./ui";
+import { Field, useApp, useResource } from "./ui";
 import Modal from "./modal";
 import {
   type ReceptionRow,
   receptionCapabilities,
   receptionLabel,
-  receptionFinanceAccess,
   receptionAge,
   receptionPatientReference,
   receptionVisitActionPermissions,
@@ -15,7 +14,7 @@ import {
 import { RegistrationDialog } from "./registration-dialog";
 import { PreparationForm } from "./visit-preparation-form";
 import { VisitIntake } from "./visit-intake";
-import { VisitRefunds } from "./visit-refunds";
+import { VisitPaymentMethod } from "./visit-payment-method";
 import { VisitResults } from "./visit-results";
 import { PatientIdentity } from "./patient-search";
 export function VisitPreparation({
@@ -80,7 +79,7 @@ export function VisitPreparation({
   const patient = useResource<Row>(
     c.registryRead &&
       !receptionAccessPending &&
-      ["edit", "refund", "cancel"].includes(focus)
+      ["edit", "cancel"].includes(focus)
       ? "/staff/patients/" + encodeURIComponent(current.patientId)
       : null,
   );
@@ -108,7 +107,7 @@ export function VisitPreparation({
   const titles: Record<ReceptionVisitAction, [string, string]> = {
     measurements: ["الشكوى والقياسات", "Complaint and measurements"],
     results: ["نتائج الفحوصات", "Test results"],
-    refund: ["استرداد", "Refund"],
+    payment: ["طريقة الدفع", "Payment method"],
     cancel: ["إلغاء الزيارة", "Cancel visit"],
     edit: ["تعديل الزيارة", "Edit visit"],
     entry: ["دخول الغرفة", "Enter room"],
@@ -195,19 +194,6 @@ export function VisitPreparation({
             )}
             {ready && (
               <div className="reception-counts">
-                <span data-readiness={ready.paymentStatus}>
-                  {ready.paymentStatus === "unavailable"
-                    ? ar
-                      ? "تحتاج الرسوم إلى مراجعة مالية"
-                      : "Financial readiness unavailable — financial review required"
-                    : ready.paymentStatus === "settled"
-                      ? ar
-                        ? "تمت تسوية رسوم الزيارة"
-                        : "Visit fee settled"
-                      : ar
-                        ? "رسوم الزيارة غير مكتملة"
-                        : "Payment outstanding"}
-                </span>
                 <span data-readiness={ready.preparationStatus}>
                   {ready.preparationStatus === "complete"
                     ? ar
@@ -221,13 +207,6 @@ export function VisitPreparation({
                         ? "التجهيز غير مكتمل"
                         : "Preparation incomplete"}
                 </span>
-                {ready.hasPendingTransfer && (
-                  <span data-readiness="transfer_pending">
-                    {ar
-                      ? "تحويل ينتظر التحقق"
-                      : "Transfer awaiting verification"}
-                  </span>
-                )}
               </div>
             )}
           </>
@@ -248,16 +227,8 @@ export function VisitPreparation({
               </summary>
               <PreparationForm
                 draftKey={key}
-                stage={
-                  can("payments.record")
-                    ? "visit.registration.financial"
-                    : "visit.registration"
-                }
-                section={
-                  can("payments.record")
-                    ? "registrationFinancial"
-                    : "registration"
-                }
+                stage="visit.registration"
+                section="registration"
                 version={current.version}
                 initial={{
                   visitType: current.visitType,
@@ -275,10 +246,6 @@ export function VisitPreparation({
                   source: v.source,
                   notes: v.notes || "",
                   reason: v.reason,
-                  ...(v.priceAdjustmentMinor !== "" &&
-                  v.priceAdjustmentMinor !== undefined
-                    ? { priceAdjustmentMinor: Number(v.priceAdjustmentMinor) }
-                    : {}),
                 })}
               >
                 <Field
@@ -319,34 +286,6 @@ export function VisitPreparation({
                   }
                   required
                 />
-                {can("payments.record") && (
-                  <details className="wide">
-                    <summary>
-                      {ar
-                        ? "مراجعة فرق رسوم الزيارة"
-                        : "Review visit fee difference"}
-                    </summary>
-                    <p>
-                      {ar
-                        ? "قيمة الرسوم الحالية بعد التعديلات"
-                        : "Current adjusted fee"}
-                      : {money(r.data.payment?.adjustedMinor, lang)}.{" "}
-                      {ar
-                        ? "تغيير النوع أو الأولوية قد يتطلب تأكيد فرق السعر بالإشارة؛ اتركه فارغًا للتعديلات الوصفية."
-                        : "Type or priority changes may require explicit signed price difference in minor units. Leave blank for metadata edits."}
-                    </p>
-                    <Field
-                      name="priceAdjustmentMinor"
-                      label={
-                        ar
-                          ? "فرق السعر المؤكد بالقروش"
-                          : "Confirmed price difference (minor units)"
-                      }
-                      type="number"
-                      step="1"
-                    />
-                  </details>
-                )}
               </PreparationForm>
               <details>
                 <summary>
@@ -450,13 +389,13 @@ export function VisitPreparation({
           </p>
         )}
         {show("measurements") && (c.intake || c.clinicalRead) && intakeForm}{" "}
-        {show("refund") && receptionFinanceAccess(actor) && current.visitId && (
-          <VisitRefunds
-            patientId={current.patientId}
-            visitId={current.visitId}
+        {show("payment") && c.queueManage && current.visitId && r.data && (
+          <VisitPaymentMethod
+            visit={current}
             draftKey={key}
+            onSaved={onClose}
           />
-        )}{" "}
+        )}
         {show("results") &&
           (c.captureResults || c.clinicalRead || can("clinical.sign")) &&
           resultsSection}

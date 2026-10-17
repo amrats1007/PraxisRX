@@ -72,7 +72,7 @@ func TestReceptionPreferencesRejectUnauthorizedFiltersAndOversizedBodies(t *test
 		body, permission string
 		want             int
 	}{
-		{strings.Replace(preferenceBody, `"views":[]`, `"views":[{"id":"mine","name":"Cash","panel":"queue","filters":{"payment":"settled"},"sort":"queue"}]`, 1), "queue.read", 403},
+		{strings.Replace(preferenceBody, `"views":[]`, `"views":[{"id":"mine","name":"Cash","panel":"queue","filters":{"payment":"settled"},"sort":"queue"}]`, 1), "results.capture", 403},
 		{strings.Replace(preferenceBody, `"views":[]`, `"views":[{"id":"mine","name":"Ready","panel":"queue","filters":{"preparation":"complete"},"sort":"queue"}]`, 1), "queue.read", 403},
 		{strings.Replace(preferenceBody, `"views":[]`, `"views":[{"id":"mine","name":"Time","panel":"queue","filters":{"fromTime":"25:01"},"sort":"queue"}]`, 1), "queue.read", 400},
 		{strings.Replace(preferenceBody, `"views":[]`, `"views":[{"id":"mine","name":"Type","panel":"queue","filters":{"visitType":"absent"},"sort":"queue"}]`, 1), "queue.read", 400},

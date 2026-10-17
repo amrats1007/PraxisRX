@@ -284,14 +284,15 @@ test("intake payment and result only accounts retain their work entry", async ({
     }
   }
 });
-test("legacy assistant links preserve child context", async ({ page }) => {
+test("legacy assistant links and generic navigation keep patient selection clear", async ({
+  page,
+}) => {
   await receptionFixture(page, {
     permissions: ["queue.read", "patients.read", "chat.use"],
     path: "/staff/queue",
   });
   await page.getByText("Little Nour", { exact: true }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page
     .locator(".reception-app-cards")
     .getByRole("button", { name: "Patient files", exact: true })
@@ -299,9 +300,7 @@ test("legacy assistant links preserve child context", async ({ page }) => {
   await expect(page).toHaveURL(/\/staff\/patient-file$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/staff\/reception$/);
-  await expect(
-    page.getByRole("button", { name: "Little Nour", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("Little Nour", { exact: true })).toBeVisible();
   await expect(page.locator(".reception-selection")).toHaveCount(0);
   expect(
     await page.evaluate(() => JSON.stringify(history.state)),
@@ -327,7 +326,9 @@ test("doctor guardian and administration keep current shell", async ({
   ]) {
     await receptionFixture(page, profile);
     await expect(page.locator(".reception-app-cards")).toHaveCount(0);
-    if (profile.role !== "admin")
+    if (profile.role === "doctor")
+      await expect(page.locator(".doctor-app-cards")).toBeVisible();
+    else if (profile.portal === "guardian")
       await expect(page.locator(".sidebar")).toBeVisible();
     else await expect(page.locator(".administration-home")).toBeVisible();
   }
@@ -478,16 +479,17 @@ test("wake refresh coalesces visibility and focus without changing appointment d
   );
 });
 
-test("task registry and messaging only accounts default to patient files", async ({
+test("task registry and messaging only accounts start at home without unauthorized reads", async ({
   page,
 }) => {
   for (const profile of [
-    { permissions: ["tasks.manage"], path: "patient-file" },
-    { permissions: ["patients.read"], path: "patient-file" },
-    { permissions: ["chat.use"], path: "patient-file" },
+    { permissions: ["tasks.manage"], path: "dashboard" },
+    { permissions: ["patients.read"], path: "dashboard" },
+    { permissions: ["chat.use"], path: "dashboard" },
   ]) {
     const f = await receptionFixture(page, {
       permissions: profile.permissions,
+      path: "/staff",
     });
     await expect(page).toHaveURL(new RegExp(`/staff/${profile.path}$`));
     await expect(page.locator(".reception-app-cards")).toBeVisible();

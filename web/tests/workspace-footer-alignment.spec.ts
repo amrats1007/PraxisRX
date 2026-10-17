@@ -1,7 +1,20 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { receptionFixture } from "./helpers/reception-fixture";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 test.use({ serviceWorkers: "block" });
+test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
+
+async function contentEdges(page: Page) {
+  return page.locator("main.workspace-main").evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    return {
+      left: rect.left + parseFloat(style.paddingLeft),
+      right: rect.right - parseFloat(style.paddingRight),
+    };
+  });
+}
 
 const workspaces = [
   {
@@ -49,14 +62,38 @@ for (const lang of ["ar", "en"])
         await expect(main).toBeVisible();
         await expect(footer.locator(".footer-overview")).toBeVisible();
         await page.evaluate(() => document.fonts.ready.then(() => undefined));
-        const edges = await main.evaluate((element) => {
-          const rect = element.getBoundingClientRect();
-          const style = getComputedStyle(element);
-          return {
-            left: rect.left + parseFloat(style.paddingLeft),
-            right: rect.right - parseFloat(style.paddingRight),
-          };
-        });
+        const edges = await contentEdges(page);
+        if (["reception", "administration"].includes(workspace.label)) {
+          const reference = await page.context().newPage();
+          try {
+            await reference.setViewportSize({ width, height: 900 });
+            await serveRegistrationBuild(reference);
+            await receptionFixture(reference, {
+              permissions: ["*"],
+              lang,
+              ...workspaces.find((item) => item.label === "clinical")!,
+            });
+            const doctor = await contentEdges(reference);
+            expect(Math.abs(edges.left - doctor.left)).toBeLessThanOrEqual(1);
+            expect(Math.abs(edges.right - doctor.right)).toBeLessThanOrEqual(1);
+          } finally {
+            await reference.close();
+          }
+        }
+        if (workspace.portal === "staff") {
+          const header = await page
+            .locator(".system-header")
+            .evaluate((element) => {
+              const rect = element.getBoundingClientRect(),
+                style = getComputedStyle(element);
+              return {
+                left: rect.left + parseFloat(style.paddingLeft),
+                right: rect.right - parseFloat(style.paddingRight),
+              };
+            });
+          expect(Math.abs(header.left - edges.left)).toBeLessThanOrEqual(1);
+          expect(Math.abs(header.right - edges.right)).toBeLessThanOrEqual(1);
+        }
         const content = (await footer
           .locator(".footer-overview")
           .boundingBox())!;

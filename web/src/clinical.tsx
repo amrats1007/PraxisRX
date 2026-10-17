@@ -2,6 +2,10 @@ import { PatientRecordBody } from "./patient-record-card";
 import { VisitResults } from "./visit-results";
 import { ExternalResultCard } from "./external-result-form";
 import { useState, useEffect } from "react";
+import { FileText, Info, Save, Stethoscope } from "lucide-react";
+import { ClinicalPatientSummary } from "./clinical-patient-summary";
+import { ClinicalRoomList } from "./clinical-room-list";
+import { ClinicalNoteField } from "./clinical-note-field";
 import { GrowthPlot } from "./growth";
 import { ClinicalDatalists } from "./clinical-master";
 import { Attachments } from "./communication";
@@ -12,7 +16,7 @@ import {
   VaccineRevision,
 } from "./clinical-history";
 import { api, download, field, list, children, parse, type Row } from "./api";
-import { hasPermission } from "./workspace-model";
+import { hasPermission, staffWorkspaceRole } from "./workspace-model";
 import {
   Action,
   Badge,
@@ -95,6 +99,7 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
   const can = (permission: string) =>
     actor?.permissions.some((p) => p === "*" || p === permission);
   const mayReadClinical = guardian || can("clinical.read");
+  const doctor = !guardian && staffWorkspaceRole(actor) === "doctor";
   const mayWriteClinical = !guardian && can("clinical.write");
   const mayReadTests =
     guardian ||
@@ -141,8 +146,13 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
     clinicalContext?.visitId,
   ]);
   const prefix = guardian ? "/guardian" : "/staff";
+  const mayReadVisits =
+    !guardian && (can("patients.read") || can("clinical.read"));
+  const roomVisits = useResource<Row[]>(
+    doctor && mayReadVisits ? "/staff/visits?status=in_room&limit=200" : null,
+  );
   const patients = useResource<any>(
-    guardian || can("patients.read")
+    guardian || (!doctor && can("patients.read"))
       ? prefix + (guardian ? "/children" : "/patients?search=")
       : null,
   );
@@ -173,12 +183,10 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
       },
     );
   const visitHistory = useResource<Row[]>(
-    !guardian && can("patients.read") && patientId
-      ? "/staff/visits?patientId=" + patientId
-      : null,
+    mayReadVisits && patientId ? "/staff/visits?patientId=" + patientId : null,
   );
   const selectedVisit = useResource<Row[]>(
-    !guardian && can("patients.read") && visitId
+    mayReadVisits && visitId
       ? "/staff/visits?id=" + encodeURIComponent(visitId)
       : null,
   );
@@ -187,10 +195,44 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
   if (exactVisit && !visits.some((visit) => visit.id === visitId))
     visits.unshift(exactVisit);
   const historyVisit = visits.find((visit) => visit.id === visitId);
-  const activeVisit =
+  const selectedActiveVisit =
     exactVisit && (!historyVisit || exactVisit.version >= historyVisit.version)
       ? exactVisit
       : historyVisit;
+  const roomVisit = roomVisits.data?.find((visit) => visit.id === visitId);
+  const activeVisit =
+    roomVisit &&
+    (!selectedActiveVisit || roomVisit.version > selectedActiveVisit.version)
+      ? roomVisit
+      : selectedActiveVisit;
+  const selectRoomVisit = (visit: Row) => {
+    setPatient(visit.patientId);
+    setVisit(visit.id);
+    updateWorkflowContext?.({
+      patientId: visit.patientId,
+      patientName: visit.patientName,
+      visitId: visit.id,
+    });
+  };
+  useEffect(() => {
+    if (
+      !doctor ||
+      patientId ||
+      workflowContext != null ||
+      clinicalContext ||
+      roomVisits.loading
+    )
+      return;
+    const first = roomVisits.data?.find((visit) => visit.status === "in_room");
+    if (first) selectRoomVisit(first);
+  }, [
+    doctor,
+    patientId,
+    workflowContext,
+    clinicalContext,
+    roomVisits.loading,
+    roomVisits.data,
+  ]);
   const hasUnsavedVisitDrafts = () =>
     !!patientId &&
     !!visitId &&
@@ -230,65 +272,123 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
       className="clinical-workspace"
       onChange={() => setDraftRevision((revision) => revision + 1)}
     >
-      <div className="toolbar">
-        <SelectPatient
-          patients={patientOptions}
-          value={patientId}
-          onChange={(v) => {
-            setPatient(v);
-            setVisit("");
-            updateWorkflowContext?.({
-              patientId: v,
-              patientName: patientOptions.find((patient) => patient.id === v)
-                ?.name,
-              visitId: "",
-            });
-          }}
-        />
-        {!guardian && (
-          <label className="field">
-            <span>{t("clinical")}</span>
-            <select
-              aria-label={t("clinical")}
-              value={visitId}
-              onChange={(e) => {
-                setVisit(e.target.value);
-                updateWorkflowContext?.({
-                  patientId,
-                  patientName: patientOptions.find(
-                    (patient) => patient.id === patientId,
-                  )?.name,
-                  visitId: e.target.value,
-                });
-              }}
-            >
-              <option value="">
-                {lang === "ar" ? "سجل بدون زيارة" : "Record without visit"}
-              </option>
-              {visits.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {field(v, "patientName")} ·{" "}
-                  {date(field(v, "arrivedAt"), lang)}
+      {doctor && (
+        <div className="clinical-overview">
+          <ClinicalRoomList
+            resource={roomVisits}
+            selectedVisitId={visitId}
+            onSelect={selectRoomVisit}
+          />
+          {patientId ? (
+            <ClinicalPatientSummary
+              key={patientId + "|" + visitId}
+              patientId={patientId}
+              patient={patientOptions.find(
+                (patient) => patient.id === patientId,
+              )}
+              patientName={
+                patientOptions.find((patient) => patient.id === patientId)
+                  ?.name ||
+                workflowContext?.patientName ||
+                clinicalContext?.patientName ||
+                activeVisit?.patientName ||
+                ""
+              }
+              visit={activeVisit}
+              visitId={visitId}
+              tests={tests}
+              onOpenTests={() => setTab("test")}
+            />
+          ) : (
+            <section className="clinical-patient-summary clinical-overview-placeholder">
+              <Stethoscope size={30} />
+              <h2>
+                {lang === "ar"
+                  ? "اختر مريضًا من قائمة الغرفة"
+                  : "Select a patient from the room list"}
+              </h2>
+              <p>
+                {lang === "ar"
+                  ? "ستظهر بيانات الزيارة والسجل المرتبط بالمريض هنا."
+                  : "The selected patient’s visit and clinical history appear here."}
+              </p>
+            </section>
+          )}
+        </div>
+      )}
+      {!doctor && (
+        <div className="toolbar">
+          <SelectPatient
+            patients={patientOptions}
+            value={patientId}
+            clinical={doctor}
+            searchable={!doctor}
+            onChange={(v) => {
+              setPatient(v);
+              setVisit("");
+              updateWorkflowContext?.({
+                patientId: v,
+                patientName: patientOptions.find((patient) => patient.id === v)
+                  ?.name,
+                visitId: "",
+              });
+            }}
+          />
+          {!guardian && !doctor && (
+            <label className="field">
+              <span>{t("clinical")}</span>
+              <select
+                aria-label={t("clinical")}
+                value={visitId}
+                onChange={(e) => {
+                  setVisit(e.target.value);
+                  updateWorkflowContext?.({
+                    patientId,
+                    patientName: patientOptions.find(
+                      (patient) => patient.id === patientId,
+                    )?.name,
+                    visitId: e.target.value,
+                  });
+                }}
+              >
+                <option value="">
+                  {lang === "ar" ? "سجل بدون زيارة" : "Record without visit"}
                 </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {!guardian && (
-          <More
-            resource={visitHistory}
-            label={lang === "ar" ? "تحميل زيارات أقدم" : "Load older visits"}
-          />
-        )}
-        {guardian && (
-          <More
-            resource={patients}
-            label={lang === "ar" ? "تحميل أطفال إضافيين" : "Load more children"}
-          />
-        )}
-      </div>
+                {visits.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {field(v, "patientName")} ·{" "}
+                    {date(field(v, "arrivedAt"), lang)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {!guardian && !doctor && (
+            <More
+              resource={visitHistory}
+              label={lang === "ar" ? "تحميل زيارات أقدم" : "Load older visits"}
+            />
+          )}
+          {guardian && (
+            <More
+              resource={patients}
+              label={
+                lang === "ar" ? "تحميل أطفال إضافيين" : "Load more children"
+              }
+            />
+          )}
+          {doctor && (
+            <More
+              resource={patients}
+              label={
+                lang === "ar" ? "تحميل مرضى إضافيين" : "Load more patients"
+              }
+            />
+          )}
+        </div>
+      )}
       {!guardian && <ClinicalDatalists />}
-      {!guardian && patientId && (
+      {!guardian && !doctor && patientId && (
         <div className="callout clinical-context" aria-live="polite">
           <strong>
             {patientOptions.find((p) => p.id === patientId)?.name ||
@@ -337,9 +437,11 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
       )}
       {guardian && <p className="callout">{t("signedOnly")}</p>}
       {!patientId ? (
-        <Card>
-          <Empty />
-        </Card>
+        doctor ? null : (
+          <Card>
+            <Empty />
+          </Card>
+        )
       ) : (
         <>
           <nav
@@ -496,7 +598,12 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
           )}{" "}
           {mayWriteClinical &&
             ["clinicalNote", "prescription", "followup"].includes(tab) && (
-              <Card title={t(tab)}>
+              <Card
+                title={t(tab)}
+                className={
+                  tab === "clinicalNote" ? "clinical-documentation-card" : ""
+                }
+              >
                 <RecordComposer
                   key={patientId + "|" + visitId + "|" + tab}
                   kind={
@@ -731,6 +838,7 @@ function RecordComposer({
   source?: Row;
 }) {
   const { t, lang, drafts, actor } = useApp();
+  const doctorNote = kind === "note" && staffWorkspaceRole(actor) === "doctor";
   const draftKey =
     patientId +
     "|" +
@@ -769,6 +877,18 @@ function RecordComposer({
       ],
   );
   const [task, setTask] = useState(saved?.task ?? !!original.postTask);
+  const assistantTaskChoice = (
+    <label
+      className={doctorNote ? "check clinical-assistant-task" : "check wide"}
+    >
+      <input
+        type="checkbox"
+        checked={task}
+        onChange={(event) => setTask(event.target.checked)}
+      />
+      {lang === "ar" ? "طلب مهمة من المساعد" : "Request assistant task"}
+    </label>
+  );
   useEffect(() => {
     drafts.current[draftKey] = {
       fields: drafts.current[draftKey]?.fields || {},
@@ -787,6 +907,28 @@ function RecordComposer({
   return (
     <CommandForm
       reset={false}
+      className={kind === "note" ? "clinical-note-form" : ""}
+      submitLabel={
+        kind === "note"
+          ? lang === "ar"
+            ? "حفظ المسودة"
+            : "Save draft"
+          : undefined
+      }
+      submitIcon={doctorNote ? <Save size={21} /> : undefined}
+      submitHint={
+        doctorNote ? (
+          <>
+            <Info size={19} aria-hidden="true" />
+            <span>
+              {lang === "ar"
+                ? "تُحفظ كمسودة قبل إنهاء الزيارة"
+                : "Saved as a draft before completing the visit"}
+            </span>
+            {assistantTaskChoice}
+          </>
+        ) : undefined
+      }
       draft={saved?.fields || originalFields}
       onDraft={(fields) => {
         drafts.current[draftKey] = { fields, medicines, task };
@@ -871,21 +1013,62 @@ function RecordComposer({
     >
       {kind === "note" && (
         <>
-          <Field name="history" label={t("medicalHistory")} type="textarea" />
-          <Field
-            name="examination"
-            label={t("examination")}
-            type="textarea"
-            required
-          />
+          {doctorNote ? (
+            <ClinicalNoteField
+              name="history"
+              label={t("medicalHistory")}
+              placeholder={
+                lang === "ar"
+                  ? "أدخل التاريخ المرضي وسبب الزيارة الحالية…"
+                  : "Enter the history and reason for this visit…"
+              }
+              initialValue={(saved?.fields || originalFields).history}
+              Icon={FileText}
+            />
+          ) : (
+            <Field name="history" label={t("medicalHistory")} type="textarea" />
+          )}
+          {doctorNote ? (
+            <ClinicalNoteField
+              name="examination"
+              label={t("examination")}
+              placeholder={
+                lang === "ar"
+                  ? "أدخل نتائج الفحص السريري…"
+                  : "Enter the clinical examination findings…"
+              }
+              initialValue={(saved?.fields || originalFields).examination}
+              Icon={Stethoscope}
+              required
+            />
+          ) : (
+            <Field
+              name="examination"
+              label={t("examination")}
+              type="textarea"
+              required
+            />
+          )}
         </>
       )}
-      <Field
-        name="diagnosis"
-        label={t("diagnosis")}
-        list="praxisrx-diagnoses"
-        required={kind !== "followup"}
-      />
+      {doctorNote ? (
+        <ClinicalNoteField
+          name="diagnosis"
+          label={t("diagnosis")}
+          placeholder={lang === "ar" ? "أدخل التشخيص…" : "Enter the diagnosis…"}
+          initialValue={(saved?.fields || originalFields).diagnosis}
+          Icon={FileText}
+          list="praxisrx-diagnoses"
+          required
+        />
+      ) : (
+        <Field
+          name="diagnosis"
+          label={t("diagnosis")}
+          list="praxisrx-diagnoses"
+          required={kind !== "followup"}
+        />
+      )}
       {kind === "prescription" && (
         <div className="wide medicine-editor">
           {medicines.map((m, i) => (
@@ -970,15 +1153,22 @@ function RecordComposer({
           />
         </>
       )}
-      <Field name="instructions" label={t("treatment")} type="textarea" />
-      <label className="check wide">
-        <input
-          type="checkbox"
-          checked={task}
-          onChange={(e) => setTask(e.target.checked)}
+      {doctorNote ? (
+        <ClinicalNoteField
+          name="instructions"
+          label={lang === "ar" ? "التعليمات" : "Instructions"}
+          placeholder={
+            lang === "ar"
+              ? "أدخل الخطة العلاجية والتعليمات الموجهة لولي الأمر…"
+              : "Enter the treatment plan and guardian instructions…"
+          }
+          initialValue={(saved?.fields || originalFields).instructions}
+          Icon={FileText}
         />
-        {lang === "ar" ? "طلب مهمة من المساعد" : "Request assistant task"}
-      </label>
+      ) : (
+        <Field name="instructions" label={t("treatment")} type="textarea" />
+      )}
+      {!doctorNote && assistantTaskChoice}
       {task && (
         <>
           <Field

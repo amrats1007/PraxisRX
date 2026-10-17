@@ -128,6 +128,11 @@ for (const lang of ["ar", "en"] as const)
       exact: true,
     });
     await expect(payment).toHaveValue("later");
+    await expect(
+      page.getByText(lang === "ar" ? "رسوم الكشف" : "Visit fee", {
+        exact: true,
+      }),
+    ).toHaveCount(0);
     await expect(payment.locator("option")).toHaveText(
       lang === "ar"
         ? ["غير مدفوع", "كاش", "تحويل"]

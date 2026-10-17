@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { GuardianBookingRequests } from "./guardian-booking-requests";
 import { PatientDemographics as PatientForm } from "./patient-demographics";
+import { patientBirthDate } from "./patient-birth";
 import { CredentialReissue } from "./credentials";
 import { bookWithCapacityConfirmation } from "./booking-capacity";
 import {
@@ -9,13 +10,29 @@ import {
   Stethoscope,
   Users,
   ClipboardList,
+  X,
   Search,
+  UserRound,
+  FileText,
+  Plus,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  ListOrdered,
+  MessageSquare,
+  Circle,
+  CircleDot,
 } from "lucide-react";
 import { api, field, list, children, parse, type Row } from "./api";
 import { hasPermission, staffWorkspaceRole } from "./workspace-model";
 import { receptionIntakeDrafts } from "./reception-state";
 import { receptionPatientReference } from "./reception-model";
 import { AppointmentSchedule } from "./appointment-schedule";
+import {
+  doctorAge,
+  doctorBirthDate,
+  DoctorPatientMeta,
+} from "./doctor-patient-details";
 import {
   Action,
   Badge,
@@ -462,6 +479,7 @@ export function Dashboard() {
 }
 export function Patients() {
   const { t, lang, actor, navigate, workflowContext } = useApp();
+  const doctor = staffWorkspaceRole(actor) === "doctor";
   const can = (permission: string) => hasPermission(actor, permission);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -471,6 +489,7 @@ export function Patients() {
       : null,
   );
   const [create, setCreate] = useState(false);
+  const [profileTab, setProfileTab] = useState("basic");
   const r = useResource<Row[]>(
     can("patients.read")
       ? "/staff/patients?search=" + encodeURIComponent(query)
@@ -496,35 +515,54 @@ export function Patients() {
       : null,
   );
   const patient = profile.data || selected;
-  return (
-    <>
-      <div className="toolbar">
-        <form
-          className="search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setQuery(search);
-          }}
-        >
-          <Search size={18} />
-          <input
-            aria-label={t("search")}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={
-              lang === "ar"
-                ? "اسم الطفل، الهاتف أو رقم الملف"
-                : "Child name, phone or record number"
-            }
-          />
-          <button type="submit">{t("search")}</button>
-        </form>
-        {can("patients.register") && (
-          <button className="primary" onClick={() => setCreate(!create)}>
-            {t("new")} {t("patient")}
+  const searchControls = (
+    <div className="toolbar">
+      <form
+        className="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setQuery(search);
+        }}
+      >
+        {doctor ? (
+          <button type="submit" aria-label={t("search")}>
+            <Search size={24} aria-hidden="true" />
           </button>
+        ) : (
+          <Search size={18} />
         )}
-      </div>
+        <input
+          aria-label={t("search")}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={
+            lang === "ar"
+              ? "اسم الطفل، الهاتف أو رقم الملف"
+              : "Child name, phone or record number"
+          }
+        />
+        {!doctor && <button type="submit">{t("search")}</button>}
+      </form>
+      {can("patients.register") && (
+        <button className="primary" onClick={() => setCreate(!create)}>
+          {doctor && <Plus size={22} aria-hidden="true" />}
+          {doctor ? (
+            lang === "ar" ? (
+              "مريض جديد"
+            ) : (
+              "New patient"
+            )
+          ) : (
+            <>
+              {t("new")} {t("patient")}
+            </>
+          )}
+        </button>
+      )}
+    </div>
+  );
+  return (
+    <div className="doctor-patients">
       {create && can("patients.register") && (
         <Card title={t("new")}>
           <PatientForm
@@ -540,34 +578,113 @@ export function Patients() {
         </Card>
       )}
       <div className={selected ? "master-detail" : ""}>
-        <Card title={t("patients")}>
+        <Card className="patient-directory" title={t("patients")}>
+          {searchControls}
           <State resource={r}>
             <Rows
+              scrollLabel={
+                doctor
+                  ? lang === "ar"
+                    ? "قائمة المرضى، قابلة للتمرير الأفقي"
+                    : "Patients, scroll horizontally for more columns"
+                  : undefined
+              }
               rows={r.data || []}
-              onSelect={setSelected}
+              onSelect={(row) => {
+                setSelected(row);
+                setProfileTab("basic");
+              }}
+              selectedId={selected?.id}
               columns={[
-                { key: "name", title: t("name") },
-                { key: "dob", title: t("dob") },
-                { key: "phone", title: t("phone") },
+                {
+                  key: "name",
+                  title: t("name"),
+                  render: doctor
+                    ? (row) => (
+                        <span className="doctor-patient-name">
+                          {lang === "ar" ? (
+                            <ChevronLeft size={19} aria-hidden="true" />
+                          ) : (
+                            <ChevronRight size={19} aria-hidden="true" />
+                          )}
+                          <strong>{row.name}</strong>
+                        </span>
+                      )
+                    : undefined,
+                },
+                {
+                  key: "dob",
+                  title: t("dob"),
+                  render: (row) =>
+                    doctor
+                      ? doctorBirthDate(row, lang)
+                      : patientBirthDate(row, lang),
+                },
+                ...(doctor
+                  ? [
+                      {
+                        key: "age",
+                        title: lang === "ar" ? "العمر" : "Age",
+                        render: (row: Row) => doctorAge(row, day(), lang),
+                      },
+                    ]
+                  : []),
+                ...(!doctor ? [{ key: "phone", title: t("phone") }] : []),
                 {
                   key: "id",
                   title: lang === "ar" ? "رقم الملف" : "Record ID",
                   render: (r) => (
-                    <span className="mono small">
+                    <span className={doctor ? "mono" : "mono small"}>
                       {receptionPatientReference(r)}
                     </span>
                   ),
                 },
+                ...(doctor
+                  ? [
+                      {
+                        key: "phone",
+                        title: t("phone"),
+                        render: (row: Row) => <bdi>{row.phone || "—"}</bdi>,
+                      },
+                    ]
+                  : []),
               ]}
             />
           </State>
         </Card>
         {selected && (
           <Card
+            className="patient-profile"
             title={field(patient!, "name")}
-            aside={<button onClick={() => setSelected(null)}>×</button>}
+            aside={
+              <div className="patient-profile-aside">
+                <button
+                  aria-label={
+                    lang === "ar" ? "إغلاق ملف الطفل" : "Close patient file"
+                  }
+                  onClick={() => setSelected(null)}
+                >
+                  <X size={18} />
+                </button>
+                {doctor && (
+                  <span className="doctor-profile-avatar">
+                    <UserRound size={40} aria-hidden="true" />
+                  </span>
+                )}
+              </div>
+            }
           >
             <State resource={profile}>
+              <p className="muted">
+                {lang === "ar" ? "رقم الملف" : "Record ID"}:{" "}
+                {receptionPatientReference(patient!)}
+              </p>
+              {doctor && (
+                <p className="doctor-profile-birth">
+                  {doctorAge(patient!, day(), lang)} ·{" "}
+                  {doctorBirthDate(patient!, lang)}
+                </p>
+              )}
               <div className="row-actions">
                 {can("appointments.manage") && (
                   <button
@@ -578,58 +695,164 @@ export function Patients() {
                       })
                     }
                   >
+                    {doctor && <CalendarDays size={21} aria-hidden="true" />}
                     {lang === "ar"
                       ? "حجز موعد لهذا الطفل"
                       : "Book for this child"}
                   </button>
                 )}
-                {can("clinical.read") && (
+                {(can("patients.read") || can("clinical.read")) && (
                   <button
                     onClick={() =>
-                      navigate?.("clinical", {
+                      navigate?.(doctor ? "clinical" : "patient-file", {
                         patientId: selected.id,
                         patientName: patient!.name,
                         visitId: "",
                       })
                     }
                   >
-                    {lang === "ar"
-                      ? "فتح السجل السريري"
-                      : "Open clinical record"}
-                  </button>
-                )}
-                {can("payments.record") && (
-                  <button
-                    onClick={() =>
-                      navigate?.("finance", {
-                        patientId: selected.id,
-                        patientName: patient!.name,
-                        visitId: "",
-                      })
-                    }
-                  >
-                    {lang === "ar" ? "فتح حساب الطفل" : "Open patient account"}
+                    {doctor && <FileText size={21} aria-hidden="true" />}
+                    {doctor
+                      ? lang === "ar"
+                        ? "فتح السجل السريري"
+                        : "Open clinical record"
+                      : lang === "ar"
+                        ? "فتح ملف المريض"
+                        : "Open patient file"}
                   </button>
                 )}
               </div>
-              {can("patients.register") ? (
-                <PatientForm
-                  key={patient!.id + "|" + patient!.version}
-                  patient={patient!}
-                  onSubmit={(v) =>
-                    api("/staff/patients/" + selected.id, "PUT", {
-                      ...v,
-                      version: field(patient!, "version"),
-                      temporary: v.temporary === "true",
-                    })
-                  }
-                />
-              ) : (
-                <dl>
-                  <div>
-                    <dt>{t("dob")}</dt>
-                    <dd>{patient!.dob || "—"}</dd>
-                  </div>
+              <div
+                className="patient-profile-tabs"
+                role="group"
+                aria-label={
+                  lang === "ar" ? "بيانات ملف الطفل" : "Patient file sections"
+                }
+              >
+                {[
+                  [
+                    "basic",
+                    lang === "ar" ? "البيانات الأساسية" : "Basic details",
+                  ],
+                  [
+                    "contacts",
+                    lang === "ar"
+                      ? "التواصل وأولياء الأمور"
+                      : "Contacts and guardians",
+                  ],
+                ].map(([id, label]) => (
+                  <button
+                    key={id}
+                    aria-pressed={profileTab === id}
+                    onClick={() => setProfileTab(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div hidden={profileTab !== "basic"}>
+                {doctor && (
+                  <h3 className="doctor-profile-section-title">
+                    {lang === "ar" ? "معلومات الطفل" : "Patient information"}
+                  </h3>
+                )}
+                <dl className="patient-profile-summary">
+                  {[
+                    [t("name"), patient!.name],
+                    [
+                      lang === "ar" ? "رقم الملف" : "Record ID",
+                      receptionPatientReference(patient!),
+                    ],
+                    [
+                      t("dob"),
+                      doctor
+                        ? doctorBirthDate(patient!, lang)
+                        : patientBirthDate(patient!, lang),
+                    ],
+                    ...(doctor
+                      ? [
+                          [
+                            lang === "ar" ? "العمر" : "Age",
+                            doctorAge(patient!, day(), lang),
+                          ],
+                        ]
+                      : []),
+                    [t("gender"), patient!.gender ? t(patient!.gender) : "—"],
+                    ...(!doctor
+                      ? [
+                          [t("phone"), patient!.phone],
+                          [t("address"), patient!.address],
+                        ]
+                      : []),
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{value || "—"}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {doctor && (
+                  <>
+                    <h3 className="doctor-profile-section-title">
+                      {lang === "ar"
+                        ? "معلومات التواصل"
+                        : "Contact information"}
+                    </h3>
+                    <dl className="patient-profile-summary">
+                      {list(parse(patient!.contacts)).map((contact, index) => (
+                        <div key={index}>
+                          <dt>
+                            {contact.relationship ||
+                              (lang === "ar" ? "جهة التواصل" : "Contact")}
+                          </dt>
+                          <dd>
+                            {contact.name}
+                            {contact.phone &&
+                              contact.phone !== patient!.phone && (
+                                <>
+                                  {" "}
+                                  · <bdi>{contact.phone}</bdi>
+                                </>
+                              )}
+                          </dd>
+                        </div>
+                      ))}
+                      <div>
+                        <dt>{t("phone")}</dt>
+                        <dd>
+                          <bdi>{patient!.phone || "—"}</bdi>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{t("address")}</dt>
+                        <dd>{patient!.address || "—"}</dd>
+                      </div>
+                    </dl>
+                  </>
+                )}
+                {can("patients.register") && (
+                  <details className="patient-profile-tools">
+                    <summary>
+                      {lang === "ar"
+                        ? "تعديل بيانات الطفل"
+                        : "Edit patient details"}
+                    </summary>
+                    <PatientForm
+                      key={patient!.id + "|" + patient!.version}
+                      patient={patient!}
+                      onSubmit={(v) =>
+                        api("/staff/patients/" + selected.id, "PUT", {
+                          ...v,
+                          version: field(patient!, "version"),
+                          temporary: v.temporary === "true",
+                        })
+                      }
+                    />
+                  </details>
+                )}
+              </div>
+              <div hidden={profileTab !== "contacts"}>
+                <dl className="patient-profile-summary">
                   <div>
                     <dt>{t("phone")}</dt>
                     <dd>{patient!.phone || "—"}</dd>
@@ -639,20 +862,31 @@ export function Patients() {
                     <dd>{patient!.address || "—"}</dd>
                   </div>
                 </dl>
-              )}
-              {can("guardians.manage") && (
-                <details>
-                  <summary>
-                    {lang === "ar"
-                      ? "ربط ولي الأمر بعد التحقق"
-                      : "Verify guardian binding"}
-                  </summary>
-                  <VerifyBinding
-                    patientId={selected.id}
-                    guardians={guardians.data || []}
-                  />
-                </details>
-              )}
+                {list(parse(patient!.contacts)).map((contact, index) => (
+                  <div className="patient-contact" key={index}>
+                    <strong>{contact.name}</strong>
+                    <p>
+                      {contact.relationship} · <bdi>{contact.phone}</bdi>
+                    </p>
+                  </div>
+                ))}
+                {can("guardians.manage") && (
+                  <details>
+                    <summary>
+                      {lang === "ar"
+                        ? "ربط ولي الأمر بعد التحقق"
+                        : "Verify guardian binding"}
+                    </summary>
+                    <VerifyBinding
+                      patientId={selected.id}
+                      guardians={guardians.data || []}
+                    />
+                  </details>
+                )}
+                {can("guardians.manage") && (
+                  <BindingReview patientId={selected.id} />
+                )}
+              </div>
               {can("patients.merge") && (
                 <details>
                   <summary>
@@ -735,9 +969,6 @@ export function Patients() {
                   </CommandForm>
                 </details>
               )}
-              {can("guardians.manage") && (
-                <BindingReview patientId={selected.id} />
-              )}
               <details>
                 <summary>
                   {lang === "ar"
@@ -788,7 +1019,7 @@ export function Patients() {
         <GuardianCredentialRecovery guardians={guardians.data || []} />
       )}
       <ProvisionGuardian />
-    </>
+    </div>
   );
 }
 export function Appointments({
@@ -814,11 +1045,14 @@ function LegacyAppointments({
   const { t, lang, actor, navigate, workflowContext, updateWorkflowContext } =
     useApp();
   const can = (permission: string) => hasPermission(actor, permission);
+  const doctor = !guardian && staffWorkspaceRole(actor) === "doctor";
   const [selectedDay, setDay] = useState(day());
   const [patientId, setPatient] = useState(workflowContext?.patientId || "");
   const [visitType, setType] = useState("");
   const [priority, setPriority] = useState("normal");
   const [slot, setSlot] = useState("");
+  const [selectedId, setSelectedId] = useState("");
+  const [booking, setBooking] = useState(!!workflowContext?.patientId);
   const prefix = guardian ? "/guardian" : "/staff";
   const patients = useResource<any>(
     guardian || can("patients.read")
@@ -826,6 +1060,7 @@ function LegacyAppointments({
       : null,
   );
   const r = useResource<Row[]>(prefix + "/appointments?day=" + selectedDay);
+  const selectedAppointment = r.data?.find((entry) => entry.id === selectedId);
   const config = useResource<Row>(
     guardian || !can("patients.read") ? null : "/staff/workflow-settings",
   );
@@ -850,45 +1085,189 @@ function LegacyAppointments({
           priority
       : null,
   );
-  return (
-    <>
-      <div className="toolbar">
-        <label className="field">
-          <span>{t("date")}</span>
-          <input
-            type="date"
-            lang="en"
-            value={selectedDay}
-            onChange={(e) => {
-              setDay(e.target.value);
-              setSlot("");
+  const chooseDay = (value: string) => {
+    if (!value) return;
+    setDay(value);
+    setSlot("");
+    setSelectedId("");
+  };
+  const moveDay = (offset: number) => {
+    const value = new Date((selectedDay || day()) + "T12:00:00Z");
+    value.setUTCDate(value.getUTCDate() + offset);
+    chooseDay(value.toISOString().slice(0, 10));
+  };
+  const appointmentPatient = (entry: Row) =>
+    patientOptions.find((patient) => patient.id === entry.patientId);
+  const appointmentStatus = (entry: Row) => (
+    <Badge status={entry.status}>
+      {doctor && entry.status === "arrived"
+        ? lang === "ar"
+          ? "حضر"
+          : "Arrived"
+        : entry.status}
+    </Badge>
+  );
+  const appointmentActions = (entry: Row) =>
+    entry.status === "scheduled" ? (
+      <div className="row-actions" key={entry.id}>
+        {!guardian && can("visits.manage") && (
+          <Action
+            className={doctor ? "appointment-attend" : ""}
+            path="/staff/visits"
+            body={{
+              patientId: field(entry, "patientId"),
+              appointmentId: entry.id,
+              visitType: field(entry, "visitType"),
+              priority: entry.priority,
+              slotAt: field(entry, "startAt"),
             }}
-          />
-        </label>
+            onDone={(visit) =>
+              navigate?.(doctor ? "clinical" : "queue", {
+                patientId: visit.patientId,
+                patientName: field(entry, "patientName"),
+                visitId: visit.id,
+              })
+            }
+          >
+            {t("attend")}
+          </Action>
+        )}
+        <CancelAppointment appointment={entry} prefix={prefix} />
+        {!guardian &&
+          new Date(field(entry, "endAt")).getTime() + 15 * 60000 <
+            Date.now() && (
+            <Action
+              path={"/staff/appointments/" + entry.id + "/no-show"}
+              body={{ version: entry.version }}
+            >
+              {t("no_show")}
+            </Action>
+          )}
       </div>
-      <div className="two-columns">
-        <Card title={t("appointments")}>
+    ) : null;
+  return (
+    <div className="doctor-appointments">
+      <div className="toolbar">
+        <div className="appointment-date-controls">
+          {doctor && (
+            <>
+              <button onClick={() => chooseDay(day())}>
+                {lang === "ar" ? "اليوم" : "Today"}
+              </button>
+              <button
+                aria-label={lang === "ar" ? "اليوم السابق" : "Previous day"}
+                onClick={() => moveDay(-1)}
+              >
+                {lang === "ar" ? (
+                  <ChevronRight size={22} />
+                ) : (
+                  <ChevronLeft size={22} />
+                )}
+              </button>
+            </>
+          )}
+          <label className="field">
+            <span>{t("date")}</span>
+            <input
+              type="date"
+              lang="en"
+              value={selectedDay}
+              onChange={(e) => chooseDay(e.target.value)}
+            />
+          </label>
+          {doctor && (
+            <button
+              aria-label={lang === "ar" ? "اليوم التالي" : "Next day"}
+              onClick={() => moveDay(1)}
+            >
+              {lang === "ar" ? (
+                <ChevronLeft size={22} />
+              ) : (
+                <ChevronRight size={22} />
+              )}
+            </button>
+          )}
+        </div>
+        <button
+          className="primary"
+          aria-expanded={booking}
+          onClick={() => setBooking(!booking)}
+        >
+          {doctor && <Plus size={22} aria-hidden="true" />}
+          {t("book")}
+        </button>
+      </div>
+      <div className="appointments-layout">
+        <Card className="appointment-directory" title={t("appointments")}>
           <State resource={r}>
             <Rows
+              scrollLabel={
+                doctor
+                  ? lang === "ar"
+                    ? "قائمة المواعيد، قابلة للتمرير الأفقي"
+                    : "Appointments, scroll horizontally for more columns"
+                  : undefined
+              }
               rows={r.data || []}
+              onSelect={(entry) => {
+                setSelectedId(entry.id);
+              }}
+              selectedId={selectedId}
               columns={[
-                {
-                  key: "startAt",
-                  title: lang === "ar" ? "الحجز" : "Booking",
-                  render: (r) => (
-                    <AppointmentSchedule appointment={r} lang={lang} />
-                  ),
-                },
                 {
                   key: "patientName",
                   title: t("patient"),
                   render: (r) =>
-                    field(
-                      r,
-                      "patientName",
-                      children(patients.data).find(
-                        (p) => p.id === field(r, "patientId"),
-                      )?.name || "—",
+                    doctor ? (
+                      <span className="doctor-appointment-patient">
+                        <span
+                          className="doctor-appointment-selection"
+                          aria-hidden="true"
+                        >
+                          {selectedId === r.id ? (
+                            <CircleDot size={22} />
+                          ) : (
+                            <Circle size={22} />
+                          )}
+                        </span>
+                        <span>
+                          <strong>
+                            {field(
+                              r,
+                              "patientName",
+                              appointmentPatient(r)?.name || "—",
+                            )}
+                          </strong>
+                          {appointmentPatient(r) && (
+                            <DoctorPatientMeta
+                              patient={appointmentPatient(r)!}
+                              referenceDay={selectedDay}
+                              lang={lang}
+                            />
+                          )}
+                        </span>
+                      </span>
+                    ) : (
+                      field(
+                        r,
+                        "patientName",
+                        children(patients.data).find(
+                          (p) => p.id === field(r, "patientId"),
+                        )?.name || "—",
+                      )
+                    ),
+                },
+                {
+                  key: "startAt",
+                  title: lang === "ar" ? "الحجز" : "Booking",
+                  render: (r) =>
+                    doctor && r.bookingDay && Number(r.bookingOrder) > 0 ? (
+                      <span>
+                        {lang === "ar" ? "دور الحجز" : "Booking position"}{" "}
+                        <bdi>{r.bookingOrder}</bdi>
+                      </span>
+                    ) : (
+                      <AppointmentSchedule appointment={r} lang={lang} />
                     ),
                 },
                 {
@@ -906,200 +1285,267 @@ function LegacyAppointments({
                 {
                   key: "status",
                   title: t("status"),
-                  render: (r) => <Badge>{r.status}</Badge>,
+                  render: appointmentStatus,
                 },
                 {
                   key: "actions",
                   title: t("actions"),
-                  render: (r) =>
-                    r.status === "scheduled" ? (
-                      <div className="row-actions">
-                        {!guardian && can("visits.manage") && (
-                          <Action
-                            path="/staff/visits"
-                            body={{
-                              patientId: field(r, "patientId"),
-                              appointmentId: r.id,
-                              visitType: field(r, "visitType"),
-                              priority: r.priority,
-                              slotAt: field(r, "startAt"),
-                            }}
-                            onDone={(visit) =>
-                              navigate?.(
-                                staffWorkspaceRole(actor) === "doctor"
-                                  ? "clinical"
-                                  : "queue",
-                                {
-                                  patientId: visit.patientId,
-                                  patientName: field(r, "patientName"),
-                                  visitId: visit.id,
-                                },
-                              )
-                            }
-                          >
-                            {t("attend")}
-                          </Action>
-                        )}
-                        <CancelAppointment appointment={r} prefix={prefix} />
-                        {!guardian &&
-                          new Date(field(r, "endAt")).getTime() + 15 * 60000 <
-                            Date.now() && (
-                            <Action
-                              path={"/staff/appointments/" + r.id + "/no-show"}
-                              body={{ version: r.version }}
-                            >
-                              {t("no_show")}
-                            </Action>
-                          )}
-                      </div>
-                    ) : null,
+                  render: appointmentActions,
                 },
               ]}
             />
-          </State>
-        </Card>
-        <Card title={t("book")}>
-          <CommandForm
-            reset={false}
-            onSubmit={(v) => {
-              if (!slot)
-                throw new Error(
-                  lang === "ar"
-                    ? "اختر وقتاً متاحاً"
-                    : "Select an available slot",
-                );
-              return bookWithCapacityConfirmation(
-                prefix + "/appointments",
-                {
-                  patientId,
-                  startAt: slot,
-                  visitType,
-                  priority,
-                  source: v.source || "guardian",
-                  notes: v.notes,
-                },
-                lang,
-                !guardian,
-              );
-            }}
-          >
-            <div className="wide">
-              <SelectPatient
-                patients={patientOptions.filter(
-                  (p) => !guardian || field(p, "verified", true),
-                )}
-                value={patientId}
-                onChange={(id) => {
-                  setPatient(id);
-                  updateWorkflowContext?.({
-                    patientId: id,
-                    patientName: patientOptions.find(
-                      (patient) => patient.id === id,
-                    )?.name,
-                    visitId: "",
-                  });
-                }}
-              />
-              {guardian && (
-                <More
-                  resource={patients}
-                  label={
-                    lang === "ar" ? "تحميل أطفال إضافيين" : "Load more children"
-                  }
-                />
-              )}
-            </div>
-            <label className="field">
-              <span>{t("visitType")}</span>
-              <select
-                required
-                value={visitType}
-                aria-label={t("visitType")}
-                onChange={(e) => {
-                  setType(e.target.value);
-                  setSlot("");
-                }}
-              >
-                <option value="">—</option>
-                {types
-                  .filter((v) => v.enabled !== false)
-                  .map((v) => (
-                    <option value={v.id} key={v.id}>
-                      {field(v, lang === "ar" ? "nameAr" : "nameEn")}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>{t("priority")}</span>
-              <select
-                value={priority}
-                aria-label={t("priority")}
-                onChange={(e) => {
-                  setPriority(e.target.value);
-                  setSlot("");
-                }}
-              >
-                <option value="normal">{t("normal")}</option>
-                <option value="urgent">{t("urgent")}</option>
-              </select>
-            </label>
-            <div className="wide">
-              <State resource={slots}>
-                {!guardian &&
-                  slots.data?.some((entry) => entry.capacityReached) && (
-                    <p className="callout" role="status">
-                      {lang === "ar"
-                        ? "اكتمل العدد المحدد لهذا اليوم أو نوع الزيارة. يتطلب الحجز الإضافي تأكيد تجاوز العدد."
-                        : "The daily or visit-type count is full. Additional bookings require confirmation to exceed the limit."}
-                    </p>
-                  )}
-                <div className="slots">
-                  {(slots.data || []).map((s: any) => {
-                    const start =
-                      typeof s === "string" ? s : field(s, "startAt");
-                    return (
-                      <button
-                        type="button"
-                        className={slot === start ? "selected" : ""}
-                        key={start}
-                        onClick={() => setSlot(start)}
-                      >
-                        {date(start, lang)}
-                      </button>
-                    );
-                  })}
-                </div>
-                {visitType && !(slots.data || []).length && <Empty />}
-              </State>
-            </div>
-            {visitType && (
-              <p className="wide muted">
-                {money(
-                  field(
-                    types.find((x) => x.id === visitType) || {},
-                    priority === "urgent" ? "urgentPriceMinor" : "priceMinor",
-                  ),
-                  lang,
-                )}
+            {doctor && !!r.data?.length && (
+              <p className="doctor-appointment-total">
+                {r.data.length}
+                {r.hasMore ? "+" : ""}{" "}
+                {lang === "ar"
+                  ? "مواعيد لليوم المختار"
+                  : "appointments for the selected day"}
               </p>
             )}
-            {!guardian && (
-              <Field
-                name="source"
-                label={lang === "ar" ? "مصدر الحجز" : "Booking source"}
-                required
-                options={["phone", "walk-in", "staff", "guardian"].map((x) => ({
-                  value: x,
-                  label: t(x),
-                }))}
-              />
-            )}
-            <Field name="notes" label={t("notes")} type="textarea" />
-          </CommandForm>
+          </State>
         </Card>
+        <Card
+          className="appointment-detail"
+          title={lang === "ar" ? "تفاصيل الموعد" : "Appointment details"}
+          aside={
+            doctor ? <CalendarDays size={25} aria-hidden="true" /> : undefined
+          }
+        >
+          {selectedAppointment ? (
+            <>
+              <h3>
+                {selectedAppointment.patientName ||
+                  patientOptions.find(
+                    (entry) => entry.id === selectedAppointment.patientId,
+                  )?.name ||
+                  t("patient")}
+              </h3>
+              {doctor && appointmentPatient(selectedAppointment) && (
+                <DoctorPatientMeta
+                  patient={appointmentPatient(selectedAppointment)!}
+                  referenceDay={selectedDay}
+                  lang={lang}
+                />
+              )}
+              <dl>
+                <div>
+                  <dt>
+                    {doctor && <CalendarDays size={21} aria-hidden="true" />}
+                    {doctor ? t("date") : lang === "ar" ? "الحجز" : "Booking"}
+                  </dt>
+                  <dd>
+                    <AppointmentSchedule
+                      appointment={
+                        doctor && selectedAppointment.bookingDay
+                          ? { bookingDay: selectedAppointment.bookingDay }
+                          : selectedAppointment
+                      }
+                      lang={lang}
+                    />
+                  </dd>
+                </div>
+                {doctor && Number(selectedAppointment.bookingOrder) > 0 && (
+                  <div>
+                    <dt>
+                      <ListOrdered size={21} aria-hidden="true" />
+                      {lang === "ar" ? "دور الحجز" : "Booking position"}
+                    </dt>
+                    <dd>{selectedAppointment.bookingOrder}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>
+                    {doctor && <FileText size={21} aria-hidden="true" />}
+                    {t("visitType")}
+                  </dt>
+                  <dd>
+                    {field(
+                      types.find(
+                        (entry) => entry.id === selectedAppointment.visitType,
+                      ) || {},
+                      lang === "ar" ? "nameAr" : "nameEn",
+                      selectedAppointment.visitType,
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>
+                    {doctor && <Clock3 size={21} aria-hidden="true" />}
+                    {t("status")}
+                  </dt>
+                  <dd>{appointmentStatus(selectedAppointment)}</dd>
+                </div>
+                <div>
+                  <dt>
+                    {doctor && <MessageSquare size={21} aria-hidden="true" />}
+                    {t("notes")}
+                  </dt>
+                  <dd>{selectedAppointment.notes || "—"}</dd>
+                </div>
+              </dl>
+              {doctor && (
+                <div className="appointment-detail-actions">
+                  {appointmentActions(selectedAppointment)}
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="muted">
+              {lang === "ar"
+                ? "اختر موعداً من القائمة لعرض تفاصيله."
+                : "Select an appointment to review its details."}
+            </p>
+          )}
+        </Card>
+        <div className="appointment-booking" hidden={!booking}>
+          <Card title={t("book")}>
+            <CommandForm
+              reset={false}
+              onSubmit={(v) => {
+                if (!slot)
+                  throw new Error(
+                    lang === "ar"
+                      ? "اختر وقتاً متاحاً"
+                      : "Select an available slot",
+                  );
+                return bookWithCapacityConfirmation(
+                  prefix + "/appointments",
+                  {
+                    patientId,
+                    startAt: slot,
+                    visitType,
+                    priority,
+                    source: v.source || "guardian",
+                    notes: v.notes,
+                  },
+                  lang,
+                  !guardian,
+                );
+              }}
+            >
+              <div className="wide">
+                <SelectPatient
+                  patients={patientOptions.filter(
+                    (p) => !guardian || field(p, "verified", true),
+                  )}
+                  value={patientId}
+                  onChange={(id) => {
+                    setPatient(id);
+                    updateWorkflowContext?.({
+                      patientId: id,
+                      patientName: patientOptions.find(
+                        (patient) => patient.id === id,
+                      )?.name,
+                      visitId: "",
+                    });
+                  }}
+                />
+                {guardian && (
+                  <More
+                    resource={patients}
+                    label={
+                      lang === "ar"
+                        ? "تحميل أطفال إضافيين"
+                        : "Load more children"
+                    }
+                  />
+                )}
+              </div>
+              <label className="field">
+                <span>{t("visitType")}</span>
+                <select
+                  required
+                  value={visitType}
+                  aria-label={t("visitType")}
+                  onChange={(e) => {
+                    setType(e.target.value);
+                    setSlot("");
+                  }}
+                >
+                  <option value="">—</option>
+                  {types
+                    .filter((v) => v.enabled !== false)
+                    .map((v) => (
+                      <option value={v.id} key={v.id}>
+                        {field(v, lang === "ar" ? "nameAr" : "nameEn")}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>{t("priority")}</span>
+                <select
+                  value={priority}
+                  aria-label={t("priority")}
+                  onChange={(e) => {
+                    setPriority(e.target.value);
+                    setSlot("");
+                  }}
+                >
+                  <option value="normal">{t("normal")}</option>
+                  <option value="urgent">{t("urgent")}</option>
+                </select>
+              </label>
+              <div className="wide">
+                <State resource={slots}>
+                  {!guardian &&
+                    slots.data?.some((entry) => entry.capacityReached) && (
+                      <p className="callout" role="status">
+                        {lang === "ar"
+                          ? "اكتمل العدد المحدد لهذا اليوم أو نوع الزيارة. يتطلب الحجز الإضافي تأكيد تجاوز العدد."
+                          : "The daily or visit-type count is full. Additional bookings require confirmation to exceed the limit."}
+                      </p>
+                    )}
+                  <div className="slots">
+                    {(slots.data || []).map((s: any) => {
+                      const start =
+                        typeof s === "string" ? s : field(s, "startAt");
+                      return (
+                        <button
+                          type="button"
+                          className={slot === start ? "selected" : ""}
+                          key={start}
+                          onClick={() => setSlot(start)}
+                        >
+                          {date(start, lang)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {visitType && !(slots.data || []).length && <Empty />}
+                </State>
+              </div>
+              {visitType && (
+                <p className="wide muted">
+                  {money(
+                    field(
+                      types.find((x) => x.id === visitType) || {},
+                      priority === "urgent" ? "urgentPriceMinor" : "priceMinor",
+                    ),
+                    lang,
+                  )}
+                </p>
+              )}
+              {!guardian && (
+                <Field
+                  name="source"
+                  label={lang === "ar" ? "مصدر الحجز" : "Booking source"}
+                  required
+                  options={["phone", "walk-in", "staff", "guardian"].map(
+                    (x) => ({
+                      value: x,
+                      label: t(x),
+                    }),
+                  )}
+                />
+              )}
+              <Field name="notes" label={t("notes")} type="textarea" />
+            </CommandForm>
+          </Card>
+        </div>
       </div>
-    </>
+    </div>
   );
 }
 function CancelAppointment({
@@ -1321,19 +1767,6 @@ export function Queue({ clinic }: { clinic: Row }) {
                 }
               >
                 {lang === "ar" ? "استلام نتائج الفحوص" : "Receive test results"}
-              </button>
-            )}
-            {can("payments.record") && (
-              <button
-                onClick={() =>
-                  navigate?.("finance", {
-                    patientId: visit.patientId,
-                    patientName: visit.patientName,
-                    visitId: visit.id,
-                  })
-                }
-              >
-                {lang === "ar" ? "تحصيل رسوم الزيارة" : "Receive visit payment"}
               </button>
             )}
           </div>

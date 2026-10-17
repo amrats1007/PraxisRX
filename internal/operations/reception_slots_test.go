@@ -81,7 +81,7 @@ func TestReceptionSlotsQueueManagerCanRegisterReturnedInterval(t *testing.T) {
 			if err := h.db.QueryRow("SELECT COUNT(*) FROM charges").Scan(&charges); err != nil {
 				t.Fatal(err)
 			}
-			if visits != 1 || charges != 1 {
+			if visits != 1 || charges != 0 {
 				t.Fatalf("arrival persisted visits=%d charges=%d", visits, charges)
 			}
 		})

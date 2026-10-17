@@ -410,7 +410,7 @@ test("horizontal match includes identity age phone address; siblings share phone
     .fill("01000000000");
   await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(2);
   const row = page.getByRole("listbox").getByRole("option").first();
-  await expect(row.locator("bdi").first()).toHaveText("1234");
+  await expect(row.locator('bdi[dir="ltr"]').first()).toHaveText("1234");
   await expect(row).not.toContainText("child-a");
   await expect(row).toContainText("years");
   await expect(row).toContainText("01000000000");
@@ -531,7 +531,7 @@ test("permission change retains only still authorized drafts", async ({
       name: /^(Save|Confirm arrival and queue|Continue registration)$/,
       exact: true,
     }),
-  ).toHaveCount(0);
+  ).toBeDisabled();
   await expect(page.locator(".reception-registration-identity")).toHaveCount(0);
   await expect(
     page.getByRole("combobox", { name: "Search patient", exact: true }),
@@ -566,8 +566,10 @@ test("actor change cannot resurrect an open registration draft", async ({
   await select(page);
   await visitFields(page);
   await page.evaluate(() =>
-    document
-      .querySelector<HTMLButtonElement>("body > #root button:nth-of-type(4)")
+    Array.from(
+      document.querySelectorAll<HTMLButtonElement>("body > #root > button"),
+    )
+      .find((button) => button.textContent === "Change actor")
       ?.click(),
   );
   expect(
@@ -614,8 +616,10 @@ test("sanitized unresolved attempts require authoritative review before regrant"
       body: { private: "secret" },
       status: "uncertain",
     };
-    document
-      .querySelector<HTMLButtonElement>("body > #root button:nth-of-type(3)")
+    Array.from(
+      document.querySelectorAll<HTMLButtonElement>("body > #root > button"),
+    )
+      .find((button) => button.textContent === "Revoke arrival")
       ?.click();
   });
   const d = await page.evaluate(
@@ -1045,7 +1049,7 @@ test("uncertain existing child update replays its original complete PUT and key"
   expect(posts[0]).toEqual(posts[1]);
   expect(posts[0].body.version).toBe(7);
 });
-test("unbooked arrival shows urgent configured price and preserves valid zero urgent fee", async ({
+test("unbooked arrival hides fees for both urgent and zero-fee configuration", async ({
   page,
 }) => {
   await fixture(page);
@@ -1053,15 +1057,15 @@ test("unbooked arrival shows urgent configured price and preserves valid zero ur
   await select(page);
   await visitFields(page);
   await page.getByLabel("Priority", { exact: true }).selectOption("urgent");
-  await expect(page.getByText(/45[.,]00/)).toBeVisible();
+  await expect(page.getByText(/45[.,]00/)).toHaveCount(0);
   await fixture(page, { zeroFee: true });
   await page.getByText("Register arrival", { exact: true }).click();
   await select(page);
   await visitFields(page);
   await page.getByLabel("Priority", { exact: true }).selectOption("urgent");
-  await expect(page.getByText(/^EGP\s*0[.,]00$/)).toBeVisible();
+  await expect(page.getByText(/^EGP\s*0[.,]00$/)).toHaveCount(0);
 });
-test("manual booking uses the configured visit fee without a slot quote", async ({
+test("manual booking records a method without fees or slot quotes", async ({
   page,
 }) => {
   await fixture(page, { slotPrice: 6600 });
@@ -1075,7 +1079,7 @@ test("manual booking uses the configured visit fee without a slot quote", async 
   await page.getByLabel("Visit type", { exact: true }).selectOption("exam");
   await page.getByLabel("Priority", { exact: true }).selectOption("urgent");
   await bookingFields(page);
-  await expect(page.getByText(/45[.,]00/)).toBeVisible();
+  await expect(page.getByText(/45[.,]00/)).toHaveCount(0);
   expect(slotReads).toEqual([]);
 });
 
@@ -1174,15 +1178,15 @@ test("an explicit retry after rejection keeps the original patient and never add
   expect(dialogs).toBe(0);
 });
 
-test("urgent booked fee remains pinned including a valid zero fee", async ({
+test("appointment arrival hides historical fees including zero", async ({
   page,
 }) => {
   await fixture(page, { pinnedFee: "3100" });
   await page.getByText("Appointment arrival", { exact: true }).click();
-  await expect(page.getByText(/31[.,]00/)).toBeVisible();
+  await expect(page.getByText(/31[.,]00/)).toHaveCount(0);
   await fixture(page, { pinnedFee: "0" });
   await page.getByText("Appointment arrival", { exact: true }).click();
-  await expect(page.getByText(/^EGP\s*0[.,]00$/)).toBeVisible();
+  await expect(page.getByText(/^EGP\s*0[.,]00$/)).toHaveCount(0);
 });
 
 // Result capture, upload replay and revoked-access coverage lives in

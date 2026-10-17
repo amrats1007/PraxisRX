@@ -50,7 +50,7 @@ export function receptionFinanceAccess(actor: Actor | null) {
   );
 }
 export type ReceptionVisitAction =
-  "measurements" | "results" | "refund" | "cancel" | "edit" | "entry" | "exit";
+  "measurements" | "results" | "payment" | "cancel" | "edit" | "entry" | "exit";
 
 export function receptionVisitActionPermissions(actor: Actor | null) {
   const c = receptionCapabilities(actor);
@@ -60,7 +60,7 @@ export function receptionVisitActionPermissions(actor: Actor | null) {
   return {
     measurements: c.intake || c.clinicalRead,
     results: c.captureResults || c.clinicalRead || can("clinical.sign"),
-    refund: !!can("refunds.request"),
+    payment: c.queueManage,
     cancel: c.queueManage,
     edit: c.queueManage || c.registryWrite,
     entry: c.queueManage,
@@ -87,10 +87,10 @@ export type VisitPaymentReadiness = {
 };
 export type ReceptionReadiness =
   | {
-      paymentStatus: "settled" | "outstanding";
+      paymentStatus: "paid" | "unpaid" | "settled" | "outstanding";
       preparationStatus: "not_started" | "incomplete" | "complete";
-      settled: boolean;
-      hasPendingTransfer: boolean;
+      settled?: boolean;
+      hasPendingTransfer?: boolean;
       payment?: VisitPaymentReadiness;
       reason?: never;
     }
@@ -188,12 +188,10 @@ export const receptionAliases: Record<
   string,
   { page: string; section?: string }
 > = {
-  dashboard: { page: "reception" },
   queue: { page: "reception" },
   appointments: { page: "reception" },
-  patients: { page: "patient-file" },
   results: { page: "reception", section: "results" },
-  finance: { page: "reception", section: "payments" },
+  finance: { page: "reception" },
   tasks: { page: "reception" },
   chat: { page: "reception" },
 };
@@ -385,6 +383,9 @@ export function projectReceptionFilters(
   preparation: boolean,
 ): ReceptionFilters {
   const safe = { ...filters };
+  if (safe.payment === "settled") safe.payment = "paid";
+  if (safe.payment === "outstanding") safe.payment = "unpaid";
+  if (safe.payment === "transfer_pending") delete safe.payment;
   if (!payment) delete safe.payment;
   if (!preparation) delete safe.preparation;
   return safe;

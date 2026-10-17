@@ -69,7 +69,7 @@ func handleOperationCommandResult(w http.ResponseWriter, r *http.Request, action
 			result = projectAppointmentComplaint(result, core.ActorFrom(r.Context()))
 		case "appointment.swap", "appointment.reorder":
 			result = projectAppointmentSwap(result, core.ActorFrom(r.Context()))
-		case "visit.arrive", "visit.queue", "visit.cancel", "visit.room_entry", "visit.room_exit", "visit.registration", "visit.carry_forward":
+		case "visit.arrive", "visit.queue", "visit.cancel", "visit.room_entry", "visit.room_exit", "visit.registration", "visit.payment_choice", "visit.carry_forward":
 			if row, ok := result.(map[string]any); ok {
 				projected := make(map[string]any, len(row))
 				for key, value := range row {

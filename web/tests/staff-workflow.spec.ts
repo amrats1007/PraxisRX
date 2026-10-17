@@ -18,7 +18,7 @@ async function workflow(
   page: Page,
   role: "doctor" | "assistant",
   permissions: string[],
-  path = "/staff",
+  path = role === "assistant" ? "/staff/reception" : "/staff",
 ) {
   await page.addInitScript(() =>
     localStorage.setItem("praxisrx-language", "en"),
@@ -206,7 +206,8 @@ async function workflow(
     await route.fulfill({ json: { data } });
   });
   await page.goto(path);
-  if (role === "doctor") await expect(page.locator(".sidebar")).toBeVisible();
+  if (role === "doctor")
+    await expect(page.locator(".doctor-app-cards")).toBeVisible();
   else await expect(page.locator(".reception-app-cards")).toBeVisible();
   return {
     patient,
@@ -325,9 +326,7 @@ test("live visit refresh retains intake edits and submits the version the staff 
     "18.5",
   );
 
-  await intake
-    .getByRole("button", { name: "Save", exact: true })
-    .click();
+  await intake.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "Visit changed" }),
   ).toBeVisible();
@@ -351,9 +350,7 @@ test("live visit refresh retains intake edits and submits the version the staff 
     "18.5",
   );
 
-  await intake
-    .getByRole("button", { name: "Save", exact: true })
-    .click();
+  await intake.getByRole("button", { name: "Save", exact: true }).click();
   await expect
     .poll(
       () =>
@@ -393,9 +390,7 @@ test("passive live intake refresh uses the latest fields before the first staff 
     .getByLabel("Chief complaint", { exact: true })
     .fill("Staff edit after refresh");
 
-  await intake
-    .getByRole("button", { name: "Save", exact: true })
-    .click();
+  await intake.getByRole("button", { name: "Save", exact: true }).click();
   await expect
     .poll(
       () =>
@@ -460,16 +455,12 @@ test("doctor cannot finalize unsaved local work and drafts survive the administr
 test("write-only doctor opens authorized documentation without clinical read requests", async ({
   page,
 }) => {
-  const fixture = await workflow(
-    page,
-    "doctor",
-    ["patients.read", "clinical.write"],
-    "/staff/clinical",
-  );
-  await page.getByLabel("Patient", { exact: true }).selectOption("child-1");
-  await page
-    .getByLabel("Consultation & records", { exact: true })
-    .selectOption("visit-1");
+  await serveRegistrationBuild(page);
+  const fixture = await workflow(page, "doctor", [
+    "patients.read",
+    "clinical.write",
+  ]);
+  await page.getByRole("button", { name: "Open visit", exact: true }).click();
   const tabs = page.locator(".clinical-workflow-tabs");
   await expect(
     tabs.getByRole("button", { name: "Clinical note", exact: true }),
@@ -483,19 +474,17 @@ test("write-only doctor opens authorized documentation without clinical read req
   await expect(
     tabs.getByRole("button", { name: "Growth", exact: true }),
   ).toHaveCount(0);
-  await expect(page.locator(".clinical-context")).toContainText(
+  await expect(page.locator(".clinical-patient-summary")).toContainText(
     fixture.patient.name,
   );
-  const note = page.locator(".card").filter({
-    has: page.getByRole("heading", { name: "Clinical note", exact: true }),
-  });
+  const note = page.locator(".clinical-note-form");
   await note
     .getByLabel("Examination", { exact: true })
     .fill("Write-only authorized examination");
   await note
     .getByLabel("Diagnosis", { exact: true })
     .fill("Write-only diagnosis");
-  await note.getByRole("button", { name: "Save", exact: true }).click();
+  await note.getByRole("button", { name: "Save draft", exact: true }).click();
   await expect
     .poll(
       () =>
@@ -555,39 +544,10 @@ test("patient reader sees a readable file without unauthorized account or editin
   ).toBe(false);
 });
 
-test("booking patient changes replace the previous shared child context", async ({
+test("live visit updates retain the selected clinical context and draft", async ({
   page,
 }) => {
-  await workflow(page, "doctor", [
-    "patients.read",
-    "clinical.read",
-    "clinical.write",
-    "appointments.manage",
-  ]);
-  await page.getByRole("button", { name: "Open visit", exact: true }).click();
-  await expect(page.getByLabel("Patient", { exact: true })).toHaveValue(
-    "child-1",
-  );
-  await page
-    .locator(".sidebar")
-    .getByRole("button", { name: "Appointments", exact: true })
-    .click();
-  await page.getByLabel("Patient", { exact: true }).selectOption("child-2");
-  await page
-    .locator(".sidebar")
-    .getByRole("button", { name: "Clinical workspace", exact: true })
-    .click();
-  await expect(page.getByLabel("Patient", { exact: true })).toHaveValue(
-    "child-2",
-  );
-  await expect(
-    page.getByLabel("Consultation & records", { exact: true }),
-  ).toHaveValue("");
-});
-
-test("explicitly clearing the clinical patient does not restore the live room selection", async ({
-  page,
-}) => {
+  await serveRegistrationBuild(page);
   const fixture = await workflow(page, "doctor", [
     "patients.read",
     "clinical.read",
@@ -600,19 +560,25 @@ test("explicitly clearing the clinical patient does not restore the live room se
     .click();
   await page
     .getByLabel("Examination", { exact: true })
-    .fill("Draft retained after clearing selection");
-  await page.getByLabel("Patient", { exact: true }).selectOption("");
-  await expect(page.getByLabel("Patient", { exact: true })).toHaveValue("");
-  await expect(page.getByLabel("Examination", { exact: true })).toHaveCount(0);
+    .fill("Draft retained after a remote visit update");
   await fixture.updateVisit();
-  await expect(page.getByLabel("Patient", { exact: true })).toHaveValue("");
-  await expect(page.getByLabel("Examination", { exact: true })).toHaveCount(0);
-  await page.getByLabel("Patient", { exact: true }).selectOption("child-1");
-  await page
-    .getByLabel("Consultation & records", { exact: true })
-    .selectOption("visit-1");
+  await expect(page.locator(".clinical-patient-summary")).toContainText(
+    "Remote complaint",
+  );
   await expect(page.getByLabel("Examination", { exact: true })).toHaveValue(
-    "Draft retained after clearing selection",
+    "Draft retained after a remote visit update",
+  );
+  await page
+    .locator(".doctor-app-cards")
+    .getByRole("button", { name: "Home", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Open visit", exact: true }).click();
+  await page
+    .locator(".tabs")
+    .getByRole("button", { name: "Clinical note", exact: true })
+    .click();
+  await expect(page.getByLabel("Examination", { exact: true })).toHaveValue(
+    "Draft retained after a remote visit update",
   );
 });
 

@@ -38,7 +38,7 @@ func TestRegistrationPaymentChoicePersistsWithoutCollection(t *testing.T) {
 					t.Fatal("registration replay changed its payment choice", replay)
 				}
 				var count int
-				for _, table := range []string{"payments", "payment_reports", "appointment_advances"} {
+				for _, table := range []string{"charges", "payments", "payment_reports", "appointment_advances"} {
 					if err := h.db.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&count); err != nil || count != 0 {
 						t.Fatal("method-only registration created collection data", table, count, err)
 					}
@@ -52,6 +52,9 @@ func TestRegistrationPaymentChoicePersistsWithoutCollection(t *testing.T) {
 					if visit["paymentMode"] != choice["paymentMode"] {
 						t.Fatal("attendance lost booking payment choice", visit)
 					}
+					if err := h.db.QueryRow("SELECT COUNT(*) FROM charges").Scan(&count); err != nil || count != 0 {
+						t.Fatal("attendance created a charge", count, err)
+					}
 				}
 				rows := receptionData(t, h, "?attendedOnly=true", "queue.read")["rows"].([]any)
 				if rows[0].(map[string]any)["paymentMode"] != choice["paymentMode"] {
@@ -59,6 +62,82 @@ func TestRegistrationPaymentChoicePersistsWithoutCollection(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestMethodOnlyVisitCanEnterWithoutPaymentOrCharge(t *testing.T) {
+	for _, mode := range []string{"later", "cash", "transfer"} {
+		t.Run(mode, func(t *testing.T) {
+			h := setup(t)
+			body := map[string]any{"patientId": "p", "visitType": "consult", "priority": "normal", "paymentMode": mode, "chiefComplaint": "Cough", "observations": map[string]any{
+				"weight":      Measurement{Value: 12, Unit: "kg", MeasuredAt: "2026-10-06T08:00:00Z"},
+				"temperature": Measurement{Value: 37, Unit: "°C", MeasuredAt: "2026-10-06T08:00:00Z"},
+			}}
+			if mode == "transfer" {
+				body["transferType"] = "wallet"
+			}
+			v := h.post("visits", core.JSON(body), "arrive", 200)["data"].(map[string]any)
+			id := v["id"].(string)
+			// No ledger row is required, including for historical visits without one.
+			if _, err := h.db.Exec("DELETE FROM charges WHERE visit_id=?", id); err != nil {
+				t.Fatal(err)
+			}
+			h.post("visits/"+id+"/room-entry", `{"version":1}`, "enter", 200)
+		})
+	}
+}
+
+func TestVisitPaymentMethodUpdateIsMetadataWithVersionAndAuthority(t *testing.T) {
+	h := setup(t)
+	v := h.post("visits", `{"patientId":"p","visitType":"consult","priority":"normal","paymentMode":"later"}`, "arrive", 200)["data"].(map[string]any)
+	id := v["id"].(string)
+	actor := core.Actor{ID: "s", Portal: "staff", Permissions: []string{"queue.manage"}}
+	if _, err := h.db.Exec(`UPDATE users SET permissions='["queue.manage"]' WHERE id='s'`); err != nil {
+		t.Fatal(err)
+	}
+	path, body := "visits/"+id+"/payment-choice", `{"version":1,"paymentMode":"transfer","transferType":"wallet"}`
+	for i := 0; i < 2; i++ {
+		code, out := bookingCallAs(h, actor, "POST", path, body, "method")
+		if code != 200 || out["data"].(map[string]any)["transferType"] != "wallet" {
+			t.Fatal("method save/replay failed", code, out)
+		}
+		for _, field := range protectedVisitFields {
+			if _, ok := out["data"].(map[string]any)[field]; ok {
+				t.Fatal("method-only staff received clinical data", field, out)
+			}
+		}
+	}
+	code, _ := bookingCallAs(h, actor, "POST", path, `{"version":1,"paymentMode":"cash"}`, "stale")
+	if code != 409 {
+		t.Fatal("stale method overwrote visit", code)
+	}
+	code, _ = bookingCallAs(h, actor, "POST", path, `{"version":2,"paymentMode":"cash","transferType":"wallet"}`, "invalid")
+	if code != 400 {
+		t.Fatal("invalid method accepted", code)
+	}
+	if _, err := h.db.Exec("UPDATE visits SET status='post_consultation' WHERE id=?", id); err != nil {
+		t.Fatal(err)
+	}
+	code, out := bookingCallAs(h, actor, "POST", path, `{"version":2,"paymentMode":"cash"}`, "after-exit")
+	if code != 200 || out["data"].(map[string]any)["transferType"] != "" {
+		t.Fatal("method cannot be recorded after exit", code, out)
+	}
+	code, out = registrationCall(t, h, "GET", "reception/visits/"+id+"/preparation", "", "", "queue.manage")
+	if code != 200 || out["data"].(map[string]any)["visit"].(map[string]any)["paymentMode"] != "cash" {
+		t.Fatal("post-consultation method cannot be reviewed", code, out)
+	}
+	for _, table := range []string{"charges", "payments", "payment_reports", "appointment_advances"} {
+		var n int
+		if err := h.db.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&n); err != nil || n != 0 {
+			t.Fatal("method save created finance data", table, n, err)
+		}
+	}
+	if _, err := h.db.Exec(`UPDATE users SET permissions='["queue.read"]' WHERE id='s'`); err != nil {
+		t.Fatal(err)
+	}
+	code, _ = bookingCallAs(h, actor, "POST", path, body, "method")
+	if code != 403 {
+		t.Fatal("replay bypassed revoked authority", code)
 	}
 }
 

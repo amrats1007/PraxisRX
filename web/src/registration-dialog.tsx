@@ -17,7 +17,7 @@ import { BookingRequestDialog } from "./booking-request-dialog";
 import { FollowupBookingDialog } from "./followup-booking-dialog";
 import type { BookingRequest } from "./reception-model";
 import { api, ApiError, field, list, parse, type Row } from "./api";
-import { useApp, useResource, day, date, money, timestamp } from "./ui";
+import { useApp, useResource, day, date, timestamp } from "./ui";
 import Modal from "./modal";
 import { PatientSearch, PatientIdentity } from "./patient-search";
 import { PatientDemographics } from "./patient-demographics";
@@ -396,12 +396,6 @@ function RegularRegistrationDialog({
       ? "/staff/reception/day"
       : null,
   );
-  const configuredType = types.find((type) => type.id === visitType);
-  const configuredPrice =
-    priority === "urgent"
-      ? (configuredType?.urgentPriceMinor ?? configuredType?.priceMinor ?? 0)
-      : (configuredType?.priceMinor ?? 0);
-  const effectivePrice = configuredPrice;
   const registered =
     !patientOnly &&
     !visit &&
@@ -2373,24 +2367,7 @@ function RegularRegistrationDialog({
                     />
                   </label>
                 )}
-                <div className="registration-price wide">
-                  <div>
-                    <small>{ar ? "رسوم الكشف" : "Visit fee"}</small>
-                    <strong>
-                      {pinned &&
-                      pinned.priceMinor == null &&
-                      pinned.price_minor == null
-                        ? ar
-                          ? "الرسوم المثبتة في الموعد"
-                          : "Fee recorded in the appointment"
-                        : money(
-                            pinned
-                              ? (pinned.priceMinor ?? pinned.price_minor)
-                              : effectivePrice,
-                            lang,
-                          )}
-                    </strong>
-                  </div>
+                <div className="registration-payment wide">
                   <VisitPaymentChoice
                     mode={fields.paymentMode || "later"}
                     transferType={
@@ -2649,13 +2626,7 @@ function RegularRegistrationDialog({
             {types.find((type) => type.id === review.visitType)?.[
               ar ? "nameAr" : "nameEn"
             ] || review.visitType}{" "}
-            ·{" "}
-            {review.priceMinor == null
-              ? ar
-                ? "الرسوم المثبتة في الموعد"
-                : "Fee recorded in the appointment"
-              : money(review.priceMinor, lang)}{" "}
-            · {receptionLabel(review.priority, lang)} · {review.notes}
+            · · {receptionLabel(review.priority, lang)} · {review.notes}
           </p>
           <button
             onClick={() => {

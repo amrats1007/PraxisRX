@@ -1,0 +1,348 @@
+.app-shell[data-doctor="true"] .clinical-patient-summary {
+  display: grid;
+  grid-template-columns: minmax(210px, 1.45fr) minmax(0, 5fr);
+  align-items: center;
+  gap: 18px;
+  clear: both;
+  margin-bottom: 16px;
+  padding: 14px 20px;
+  min-height: 100px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.clinical-summary-identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.clinical-summary-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 58px;
+  height: 58px;
+  border-radius: 50%;
+  color: var(--teal);
+  background: var(--teal-soft);
+}
+.clinical-summary-identity strong {
+  display: block;
+  font-size: 23px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.clinical-summary-identity small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+.clinical-summary-facts {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+  min-width: 0;
+}
+.clinical-summary-facts > div {
+  display: block;
+  border-bottom: 0;
+  padding-block: 0;
+  padding-inline: 12px;
+  border-inline-start: 1px solid var(--border);
+  min-width: 0;
+  text-align: center;
+}
+.clinical-summary-facts dt {
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+.clinical-summary-facts dd {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.clinical-summary-facts .badge,
+.clinical-summary-draft {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  padding: 5px 12px;
+  border-radius: 20px;
+}
+.clinical-summary-facts .badge-in_room {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.clinical-summary-date {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+.clinical-summary-date small {
+  display: block;
+  font-size: 12px;
+}
+.clinical-summary-date > span {
+  white-space: nowrap;
+}
+.clinical-summary-draft {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+.clinical-summary-observations {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.clinical-summary-observations summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+.clinical-summary-observations dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+.app-shell[data-doctor="true"] .clinical-workspace > .toolbar {
+  align-items: stretch;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+.app-shell[data-doctor="true"] .clinical-workspace > .toolbar .field {
+  position: relative;
+  gap: 0;
+  min-width: 0;
+}
+.app-shell[data-doctor="true"] .clinical-workspace > .toolbar .field > span {
+  position: absolute;
+  inset-inline: 15px;
+  top: 7px;
+  font-size: 12px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.app-shell[data-doctor="true"] .clinical-workspace > .toolbar select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  min-height: 60px;
+  padding: 24px 14px 7px;
+  font-size: 14px;
+  background: var(--surface);
+}
+.app-shell[data-doctor="true"]
+  .clinical-workspace
+  > .toolbar
+  .field:has(select) {
+  overflow: clip;
+}
+.app-shell[data-doctor="true"]
+  .clinical-workspace
+  > .toolbar
+  .field:has(select:focus-visible) {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+.app-shell[data-doctor="true"]
+  .clinical-workspace
+  > .toolbar
+  .patient-picker
+  > .field:has(input) {
+  order: 3;
+  flex: 1.35;
+}
+.app-shell[data-doctor="true"]
+  .clinical-workspace
+  > .toolbar
+  .patient-picker
+  > .field:has(select) {
+  order: 1;
+}
+.app-shell[data-doctor="true"] .clinical-workspace > .toolbar > .field {
+  order: 2;
+}
+.app-shell[data-doctor="true"]
+  .clinical-workspace
+  > .toolbar
+  .patient-picker
+  > .field:has(input)
+  > span {
+  display: none;
+}
+.app-shell[data-doctor="true"] .clinical-workspace > .toolbar input {
+  min-height: 60px;
+  padding-inline-end: 50px;
+  background: var(--surface);
+  font-size: 14px;
+}
+.clinical-patient-search-icon {
+  position: absolute;
+  inset-inline-end: 18px;
+  top: 19px;
+  color: var(--navy);
+  pointer-events: none;
+}
+.app-shell[data-doctor="true"] .clinical-workflow-tabs {
+  margin-bottom: 18px;
+}
+.app-shell[data-doctor="true"] .clinical-tab-group {
+  padding: 18px;
+}
+.app-shell[data-doctor="true"] .clinical-tab-group > span {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--navy);
+  margin-bottom: 12px;
+}
+.app-shell[data-doctor="true"] .clinical-workflow-tabs.tabs button {
+  min-height: 48px;
+  padding: 9px 13px;
+  font-size: 14px;
+}
+.app-shell[data-doctor="true"] .clinical-note-form > fieldset {
+  gap: 12px;
+}
+.app-shell[data-doctor="true"]
+  .clinical-note-form
+  > fieldset
+  > .clinical-note-field {
+  padding: 16px 18px 12px;
+  gap: 8px;
+}
+.app-shell[data-doctor="true"] .clinical-note-field > span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 700;
+}
+.app-shell[data-doctor="true"] .clinical-note-field .required {
+  margin-inline-start: -5px;
+}
+.app-shell[data-doctor="true"] .clinical-note-field textarea {
+  min-height: 100px;
+  font-size: 14px;
+  line-height: 1.7;
+  padding: 12px 15px;
+}
+.app-shell[data-doctor="true"]
+  .clinical-note-field[data-note-field="instructions"]
+  textarea,
+.app-shell[data-doctor="true"]
+  .clinical-note-field[data-note-field="diagnosis"]
+  input {
+  min-height: 84px;
+  height: 84px;
+}
+.clinical-note-field .clinical-note-count {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: end;
+}
+.app-shell[data-doctor="true"] .clinical-note-form .form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 18px;
+  gap: 16px;
+}
+.clinical-note-form .form-submit-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.clinical-note-form .clinical-assistant-task {
+  margin-inline-start: 16px;
+  padding-inline-start: 18px;
+  border-inline-start: 1px solid var(--border);
+  font-size: 12px;
+}
+.app-shell[data-doctor="true"] .clinical-note-form .form-actions > .primary {
+  min-height: 44px;
+  width: clamp(210px, 21vw, 300px);
+  font-size: 16px;
+}
+@media (min-width: 1200px) {
+  .app-shell[data-doctor="true"] .clinical-workspace {
+    padding-top: 28px;
+  }
+}
+@media (min-width: 1400px) {
+  .app-shell[data-doctor="true"] .clinical-workflow-tabs.tabs {
+    grid-template-columns: 1.1fr 1.55fr 1fr;
+  }
+  .app-shell[data-doctor="true"] .clinical-tab-group:first-child button {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 1199px) {
+  .app-shell[data-doctor="true"] .clinical-patient-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .clinical-summary-facts {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .clinical-summary-facts > div:first-child {
+    border-inline-start: 0;
+  }
+}
+@media (max-width: 850px) {
+  .app-shell[data-doctor="true"] .clinical-workspace > .toolbar .field {
+    flex-basis: calc(50% - 14px);
+  }
+  .app-shell[data-doctor="true"]
+    .clinical-workspace
+    > .toolbar
+    .patient-picker
+    > .field:first-child {
+    flex-basis: 100%;
+  }
+  .clinical-summary-facts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px 0;
+  }
+  .clinical-summary-facts > div:nth-child(4) {
+    border-inline-start: 0;
+  }
+}
+@media (max-width: 599px) {
+  .app-shell[data-doctor="true"] .clinical-patient-summary {
+    padding: 16px;
+    gap: 18px 10px;
+  }
+  .clinical-summary-identity strong {
+    font-size: 18px;
+  }
+  .clinical-summary-avatar {
+    flex-basis: 42px;
+    height: 42px;
+  }
+  .clinical-summary-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .clinical-summary-facts > div:nth-child(odd) {
+    border-inline-start: 0;
+  }
+  .clinical-summary-facts > div:nth-child(4) {
+    border-inline-start: 1px solid var(--border);
+  }
+  .app-shell[data-doctor="true"] .clinical-workflow-tabs.tabs button {
+    font-size: 13px;
+  }
+  .app-shell[data-doctor="true"] .clinical-note-form .form-actions > .primary {
+    width: 100%;
+  }
+}

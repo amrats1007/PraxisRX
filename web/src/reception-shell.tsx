@@ -13,9 +13,14 @@ export function ReceptionShell({ children }: { children: ReactNode }) {
   const ar = lang === "ar";
   const Arrow = ar ? ArrowLeft : ArrowRight;
   const descriptions: Record<string, [string, string]> = {
+    dashboard: ["ملخص اليوم والوصول السريع", "Your day at a glance"],
     reception: [
       "حجز وتسجيل حضور الطفل",
       "Book appointments and record arrivals",
+    ],
+    patients: [
+      "بحث وتسجيل وإدارة بيانات المرضى",
+      "Find, register and manage patients",
     ],
     "patient-file": [
       "بحث وتسجيل وربط ولي الأمر",
@@ -72,7 +77,7 @@ export function ReceptionShell({ children }: { children: ReactNode }) {
         data-page={location.page}
         disabled={receptionAccessPending}
       >
-        {location.page === "reception" ? (
+        {["dashboard", "reception"].includes(location.page) ? (
           children
         ) : (
           <section className="reception-app-page">

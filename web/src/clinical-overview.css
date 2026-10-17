@@ -1,0 +1,406 @@
+.app-shell[data-doctor="true"] .clinical-workspace {
+  padding-top: 0;
+}
+.clinical-overview {
+  display: grid;
+  grid-template-columns: minmax(250px, 27%) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 16px;
+  margin-bottom: 18px;
+  min-width: 0;
+}
+.clinical-room-list,
+.app-shell[data-doctor="true"] .clinical-overview .clinical-patient-summary {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 16px;
+  min-width: 0;
+  margin: 0;
+}
+.app-shell[data-doctor="true"] .clinical-overview .clinical-patient-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: stretch;
+}
+.clinical-overview h2,
+.clinical-overview h3,
+.clinical-overview p {
+  margin: 0;
+}
+.clinical-overview h2 {
+  font-size: 18px;
+  line-height: 1.5;
+}
+.clinical-overview h3 {
+  font-size: 14px;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.clinical-overview svg {
+  flex-shrink: 0;
+}
+.clinical-room-list > header,
+.clinical-overview-history-grid section > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.clinical-room-list > header h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 16px;
+}
+.clinical-room-count {
+  border-radius: 50%;
+  min-width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  background: var(--teal-soft);
+  color: var(--teal);
+  font-weight: 700;
+}
+.clinical-room-items {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  max-height: 430px;
+  overflow: auto;
+}
+.clinical-room-option {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 12px;
+  min-height: 126px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  text-align: start;
+  min-width: 0;
+  color: var(--navy);
+}
+.clinical-room-option[aria-pressed="true"] {
+  border-color: var(--teal);
+}
+.clinical-room-option[data-priority="urgent"] {
+  background: color-mix(in srgb, var(--danger) 4%, var(--surface));
+  border-inline-start: 3px solid var(--danger);
+}
+.clinical-room-option:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+}
+.clinical-room-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.clinical-room-name > strong {
+  flex: 1;
+  min-width: 0;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.clinical-room-avatar,
+.clinical-overview-avatar {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--teal);
+  flex-shrink: 0;
+}
+.clinical-room-avatar {
+  width: 31px;
+  height: 31px;
+}
+.clinical-overview-avatar {
+  width: 44px;
+  height: 44px;
+}
+.clinical-room-selected {
+  color: var(--teal);
+}
+.clinical-room-badges,
+.clinical-overview-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.clinical-room-badges {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.clinical-overview .reception-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+  border-radius: 999px;
+  padding: 3px 7px;
+  min-height: 25px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--navy);
+  border: 1px solid var(--border);
+  vertical-align: middle;
+}
+.clinical-overview .reception-pill > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.clinical-overview .reception-pill svg {
+  width: 14px;
+  height: 14px;
+}
+.clinical-overview .reception-pill[data-tone="danger"] {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 5%, var(--surface));
+  border-color: color-mix(in srgb, var(--danger) 15%, var(--border));
+}
+.clinical-overview-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.clinical-overview-identity > div {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.clinical-overview-identity h2 {
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+}
+.clinical-overview-identity .clinical-overview-badges {
+  flex: 1;
+}
+.clinical-allergies {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 9px 10px;
+  font-size: 12px;
+  min-height: 54px;
+}
+.clinical-allergies > strong {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}
+.clinical-allergies[data-recorded="true"] {
+  border-inline-start: 2px solid var(--danger);
+}
+.clinical-allergies[data-recorded="true"] > strong {
+  color: var(--danger);
+}
+.clinical-overview .clinical-overview-link {
+  min-height: 30px;
+  border: 0;
+  padding: 3px 5px;
+  color: var(--teal);
+  font-size: 12px;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.clinical-complaint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  background: var(--bg);
+}
+.clinical-complaint > div:first-child {
+  min-width: 0;
+  flex: 1 1 220px;
+}
+.clinical-complaint p {
+  font-size: 13px;
+  line-height: 1.7;
+  margin-top: 3px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.clinical-overview-history-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
+}
+.clinical-overview-history-grid > section {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.clinical-overview-vaccines {
+  padding-inline-start: 10px;
+}
+.clinical-overview-test,
+.clinical-overview-vaccine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-block: 6px;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+.clinical-overview-test > strong,
+.clinical-overview-vaccine > strong {
+  min-width: 0;
+  flex: 1 1 50px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.clinical-overview-test > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 7px;
+  border: 1px solid var(--border);
+  color: var(--teal);
+  border-radius: 7px;
+  font-size: 12px;
+  background: var(--surface);
+}
+.clinical-overview-empty {
+  color: var(--muted);
+  font-size: 13px;
+  padding-block: 14px;
+}
+.app-shell[data-doctor="true"] .clinical-overview-placeholder {
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  color: var(--muted);
+  min-height: 250px;
+}
+.clinical-overview-placeholder h2 {
+  font-size: 18px;
+}
+.clinical-overview-placeholder p {
+  font-size: 13px;
+}
+.clinical-result-dialog {
+  max-width: 850px;
+}
+.clinical-result-text {
+  overflow-wrap: anywhere;
+}
+.clinical-history-entry {
+  padding-block: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.clinical-history-entry h3 {
+  margin: 0 0 5px;
+}
+.clinical-history-entry .record-body {
+  margin-top: 12px;
+}
+@media (min-width: 1650px) {
+  .clinical-overview-test {
+    flex-wrap: nowrap;
+  }
+}
+@media (min-width: 1200px) {
+  .clinical-overview h3 {
+    font-size: 16px;
+  }
+  .clinical-overview .clinical-room-name > strong {
+    font-size: 18px;
+  }
+}
+@media (max-width: 1199px) {
+  .clinical-overview {
+    grid-template-columns: minmax(230px, 30%) minmax(0, 1fr);
+  }
+  .clinical-overview-history-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 849px) {
+  .clinical-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .clinical-room-items {
+    display: flex;
+    overflow-x: auto;
+    padding-bottom: 3px;
+    max-height: none;
+  }
+  .clinical-room-option {
+    flex: 0 0 240px;
+  }
+  .clinical-room-name {
+    display: grid;
+    grid-template-columns: 31px minmax(0, 1fr) 17px;
+  }
+  .clinical-room-selected {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .clinical-room-name .reception-pill {
+    grid-column: 2 / -1;
+    justify-self: start;
+  }
+  .clinical-overview-history-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 599px) {
+  .clinical-overview-history-grid {
+    grid-template-columns: 1fr;
+  }
+  .clinical-overview-identity h2 {
+    font-size: 18px;
+  }
+  .clinical-overview .reception-pill {
+    font-size: 12px;
+  }
+  .clinical-complaint {
+    align-items: flex-start;
+  }
+  .clinical-room-option {
+    flex-basis: 225px;
+  }
+  .clinical-overview .clinical-overview-link,
+  .clinical-overview-test > button {
+    min-height: 40px;
+  }
+}

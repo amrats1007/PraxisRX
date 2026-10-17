@@ -64,9 +64,9 @@ func TestReceptionAttendanceMovesBookingOnlyAfterExplicitCommand(t *testing.T) {
 		t.Fatal("arrival discarded booking history", code, history)
 	}
 	h.post("visits", body, "explicit-attendance", 200)
-	for _, table := range []string{"visits", "charges"} {
+	for table, want := range map[string]int{"visits": 1, "charges": 0} {
 		var count int
-		if err := h.db.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&count); err != nil || count != 1 {
+		if err := h.db.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&count); err != nil || count != want {
 			t.Fatal("attendance replay duplicated registration", table, count, err)
 		}
 	}

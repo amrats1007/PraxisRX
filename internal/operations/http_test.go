@@ -126,7 +126,7 @@ func TestGuardianChildRequestDoesNotCreateRegistryAndBindingIsolation(t *testing
 		t.Fatal(out)
 	}
 }
-func TestAttendanceChargesOnceAndExitGeneratesTaskWithoutSigning(t *testing.T) {
+func TestAttendanceHasNoChargeAndExitGeneratesTaskWithoutSigning(t *testing.T) {
 	h := setup(t)
 	out := h.post("appointments", `{"patientId":"p","startAt":"2026-10-06T12:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "book", 200)
 	appointment := out["data"].(map[string]any)["id"].(string)
@@ -137,7 +137,7 @@ func TestAttendanceChargesOnceAndExitGeneratesTaskWithoutSigning(t *testing.T) {
 	h.post("visits", body, "another", 409)
 	var charges int
 	h.db.QueryRow("SELECT COUNT(*) FROM charges").Scan(&charges)
-	if charges != 1 {
+	if charges != 0 {
 		t.Fatal(charges)
 	}
 	h.db.Exec(`INSERT INTO records(id,patient_id,visit_id,kind,body,created_by,created_at) VALUES('r','p',?,'vaccine_plan','{"postTask":{"kind":"vaccine","title":"Administer","productId":"product","quantity":1}}','s','2026-10-06T09:00:00Z')`, visit)

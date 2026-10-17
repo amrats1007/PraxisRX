@@ -1,0 +1,126 @@
+import { expect, test } from "@playwright/test";
+import { buildSync } from "esbuild";
+test.use({ serviceWorkers: "block" });
+const bundle = buildSync({
+  stdin: {
+    resolveDir: process.cwd(),
+    loader: "tsx",
+    contents: `
+import React,{useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import {AppContext} from './src/ui';
+import {dictionary} from './src/i18n';
+import {QueuePanel} from './src/reception-queue';
+import {VisitPreparation} from './src/visit-preparation';
+const row={id:'visit-a',kind:'visit',visitId:'visit-a',appointmentId:'booking-a',patientId:'child-a',canonicalPatientId:'child-a',patientName:'Synthetic child',dob:'2022-01-01',version:1,status:'waiting',operatingDay:'2030-01-15',queueOrder:1,visitType:'exam',priority:'normal',source:'staff',notes:'',slotAt:'2030-01-15T09:00:00Z',paymentMode:'later',readiness:{paymentStatus:'unpaid',preparationStatus:'complete'}};
+const drafts={current:{}};
+function Fixture(){
+ const [focus,setFocus]=useState(null),[closed,setClosed]=useState(0);
+ const actor={id:'staff-a',portal:'staff',permissions:['queue.read','queue.manage']};
+ const context={lang:'en',t:k=>dictionary.en[k]||k,actor,online:true,refresh:0,epochs:{},accessRevision:0,receptionDrafts:drafts,receptionAccessPending:false,drafts:{current:{}},changed:()=>{},notify:()=>{}};
+ return <AppContext.Provider value={context}><QueuePanel day={{day:'2030-01-15',rows:[row],room:null,counts:{waiting:1}}} onAction={(row,action)=>setFocus(action)}/><button onClick={()=>setFocus('payment')}>Open payment method</button><output aria-label="Saved">{closed}</output>{focus&&<VisitPreparation clinic={{}} visit={row} focus={focus} onClose={()=>{setClosed(x=>x+1);setFocus(null)}}/>}</AppContext.Provider>
+}
+createRoot(document.getElementById('root')).render(<Fixture/>);
+`,
+  },
+  bundle: true,
+  format: "iife",
+  platform: "browser",
+  jsx: "automatic",
+  loader: { ".css": "empty" },
+  write: false,
+}).outputFiles[0].text;
+
+test("reception records a method after attendance without collection controls or permissions", async ({
+  page,
+}) => {
+  const writes: any[] = [];
+  await page.route("https://method-only.praxisrx.invalid/**", async (route) => {
+    const req = route.request(),
+      path = new URL(req.url()).pathname;
+    if (!path.startsWith("/api/"))
+      return route.fulfill({
+        contentType: "text/html",
+        body: '<div id="root"></div>',
+      });
+    if (req.method() !== "GET") {
+      writes.push({
+        path,
+        body: req.postDataJSON(),
+        key: req.headers()["idempotency-key"],
+      });
+      return route.fulfill({ json: { data: { id: "visit-a", version: 2 } } });
+    }
+    expect(path).toBe("/api/v1/staff/reception/visits/visit-a/preparation");
+    await route.fulfill({
+      json: {
+        data: {
+          visit: {
+            id: "visit-a",
+            kind: "visit",
+            visitId: "visit-a",
+            patientId: "child-a",
+            canonicalPatientId: "child-a",
+            patientName: "Synthetic child",
+            dob: "2022-01-01",
+            version: 1,
+            status: "waiting",
+            operatingDay: "2030-01-15",
+            visitType: "exam",
+            priority: "normal",
+            source: "staff",
+            paymentMode: "later",
+            readiness: {
+              paymentStatus: "unpaid",
+              preparationStatus: "complete",
+            },
+          },
+        },
+      },
+    });
+  });
+  await page.goto("https://method-only.praxisrx.invalid");
+  await page.addScriptTag({ content: bundle });
+  await expect(
+    page.getByRole("button", { name: "Enter room", exact: true }),
+  ).toBeEnabled();
+  await expect(
+    page.getByText(/Refund|Fees settled|Outstanding fee|Review fee/),
+  ).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Open payment method", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByRole("heading", { name: "Payment method", exact: true }),
+  ).toBeVisible();
+  await dialog
+    .getByRole("combobox", { name: "Payment treatment", exact: true })
+    .selectOption("transfer");
+  await dialog
+    .getByRole("combobox", { name: "Transfer type", exact: true })
+    .selectOption("wallet");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(writes).toHaveLength(1);
+  expect(writes[0].path).toBe("/api/v1/staff/visits/visit-a/payment-choice");
+  expect(writes[0].body).toEqual({
+    version: 1,
+    paymentMode: "transfer",
+    transferType: "wallet",
+  });
+  expect(writes[0].key).toBeTruthy();
+  // Reopening retains the persisted method until fresh server data changes it.
+  await page
+    .getByRole("button", { name: "Open payment method", exact: true })
+    .click();
+  await dialog
+    .getByRole("combobox", { name: "Payment treatment", exact: true })
+    .selectOption("cash");
+  await expect(
+    dialog.getByRole("combobox", { name: "Transfer type", exact: true }),
+  ).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(writes[1].body).toEqual({ version: 1, paymentMode: "cash" });
+});

@@ -87,7 +87,7 @@ func (s *Service) putReceptionPreferences(w http.ResponseWriter, r *http.Request
 			return err
 		}
 		for _, key := range required {
-			if key == "payment" && !receptionFinancialRead(current) || key == "preparation" && !receptionPreparationRead(current) {
+			if key == "payment" && !receptionPaymentChoiceRead(current) || key == "preparation" && !receptionPreparationRead(current) {
 				return core.E("forbidden", 403)
 			}
 		}
@@ -129,7 +129,7 @@ func (s *Service) validateReceptionPreferences(r *http.Request, in ReceptionPref
 			return invalid
 		}
 		columns[column] = true
-		if column == "payment" && !receptionFinancialRead(actor) || column == "preparation" && !receptionPreparationRead(actor) {
+		if column == "payment" && !receptionPaymentChoiceRead(actor) || column == "preparation" && !receptionPreparationRead(actor) {
 			return core.E("forbidden", 403)
 		}
 	}
@@ -150,10 +150,10 @@ func (s *Service) validateReceptionPreferences(r *http.Request, in ReceptionPref
 					return invalid
 				}
 			case "payment":
-				if !receptionFinancialRead(actor) {
+				if !receptionPaymentChoiceRead(actor) {
 					return core.E("forbidden", 403)
 				}
-				if !receptionChoice(value, "all", "settled", "outstanding", "transfer_pending") {
+				if !receptionChoice(value, "all", "paid", "unpaid", "settled", "outstanding", "transfer_pending") {
 					return invalid
 				}
 			case "preparation":

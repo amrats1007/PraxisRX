@@ -257,7 +257,7 @@ for (const lang of ["ar", "en"] as const) {
                 ? surface
                 : "public",
           );
-          const hasSidebar = surface === "staff" || surface === "guardian";
+          const hasSidebar = surface === "guardian";
           await expect(page.locator(".sidebar")).toHaveCount(
             hasSidebar ? 1 : 0,
           );
@@ -372,7 +372,7 @@ for (const surface of ["public", "staff", "guardian", "admin"] as const) {
   });
 }
 
-for (const surface of ["staff", "guardian"] as const) {
+for (const surface of ["guardian"] as const) {
   test(`${surface} mobile menu fills the viewport and closes before or after scrolling`, async ({
     page,
   }) => {
@@ -432,7 +432,8 @@ test("shared staff header switches administration only with actual account grant
   ).toHaveCount(0);
   await show("staff", "/staff/admin/clinic?section=contact");
   await expect(page).toHaveURL(/\/staff\/dashboard$/);
-  await expect(page.locator(".sidebar")).toHaveCount(1);
+  await expect(page.locator(".sidebar")).toHaveCount(0);
+  await expect(page.locator(".doctor-app-cards")).toBeVisible();
   expect(
     requests.some((request) =>
       /\/staff\/(settings|users)(?:\/|$)/.test(request.path),
@@ -440,7 +441,7 @@ test("shared staff header switches administration only with actual account grant
   ).toBe(false);
 });
 
-test("shared header returns an authorized clinician from administration to the work sidebar", async ({
+test("shared header returns an authorized clinician from administration to the application cards", async ({
   page,
 }) => {
   const { show } = await fixture(page);
@@ -461,7 +462,8 @@ test("shared header returns an authorized clinician from administration to the w
     .getByRole("button", { name: labels.en.return, exact: true })
     .click();
   await expect(page).toHaveURL(/\/staff\/dashboard$/);
-  await expect(page.locator(".sidebar")).toHaveCount(1);
+  await expect(page.locator(".sidebar")).toHaveCount(0);
+  await expect(page.locator(".doctor-app-cards")).toBeVisible();
 });
 
 for (const surface of ["staff", "guardian", "admin"] as const) {

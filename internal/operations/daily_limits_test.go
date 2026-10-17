@@ -269,7 +269,7 @@ func TestStaffDailyLimitsAllowConcurrentBookings(t *testing.T) {
 	}
 }
 
-func TestStaffDailyLimitsWalkinNeedsNoOverrideAndChargesOnce(t *testing.T) {
+func TestStaffDailyLimitsWalkinNeedsNoOverrideOrCharge(t *testing.T) {
 	h := setup(t)
 	setDailyLimits(t, h, `[{"day":2,"normal":0}]`)
 	body := `{"patientId":"p","slotAt":"2026-10-06T12:00:00+03:00","visitType":"consult","priority":"normal"}`
@@ -279,7 +279,7 @@ func TestStaffDailyLimitsWalkinNeedsNoOverrideAndChargesOnce(t *testing.T) {
 	h.db.QueryRow("SELECT COUNT(*) FROM charges").Scan(&charges)
 	h.db.QueryRow("SELECT COUNT(*) FROM appointments").Scan(&appointments)
 	h.db.QueryRow("SELECT COUNT(*) FROM registry_history").Scan(&histories)
-	if charges != 1 || appointments != 1 || histories != 0 {
+	if charges != 0 || appointments != 1 || histories != 0 {
 		t.Fatalf("charges=%d appointments=%d histories=%d", charges, appointments, histories)
 	}
 }

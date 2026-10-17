@@ -1,8 +1,11 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/misktech/praxisrx/internal/clinic"
+	"github.com/misktech/praxisrx/internal/core"
 	"strings"
 	"sync"
 	"testing"
@@ -20,7 +23,7 @@ func financeAppFixture(t *testing.T) (*App, fileClient) {
 	execFixture(t, a, `INSERT INTO payments(id,patient_id,method,amount_minor,actor_id,created_at) VALUES('receipt','child','cash',12000,'cashier','now')`)
 	return a, worker
 }
-func TestAdvanceAttendanceAllocatesExactlyOnce(t *testing.T) {
+func TestAttendanceDoesNotAllocateHistoricalAdvance(t *testing.T) {
 	a, w := financeAppFixture(t)
 	body := `{"paymentId":"receipt","amountMinor":12000,"reason":"advance"}`
 	fileStatus(t, fileJSON(t, a, w, "POST", "/api/v1/staff/appointments/booking/advance-payments", "hold", body), 200)
@@ -34,16 +37,16 @@ func TestAdvanceAttendanceAllocatesExactlyOnce(t *testing.T) {
 	}
 	wg.Wait()
 	var amount, count, payments int64
-	if err := a.Engine.DB.QueryRow(`SELECT COALESCE(SUM(amount_minor),0),COUNT(*) FROM payment_allocations`).Scan(&amount, &count); err != nil || amount != 10000 || count != 1 {
+	if err := a.Engine.DB.QueryRow(`SELECT COALESCE(SUM(amount_minor),0),COUNT(*) FROM payment_allocations`).Scan(&amount, &count); err != nil || amount != 0 || count != 0 {
 		t.Fatal(amount, count, err)
 	}
 	if err := a.Engine.DB.QueryRow(`SELECT COUNT(*) FROM payments`).Scan(&payments); err != nil || payments != 1 {
 		t.Fatal(payments, err)
 	}
-	response := fileJSON(t, a, w, "GET", "/api/v1/staff/reception/day?payment=settled", "", "")
+	response := fileJSON(t, a, w, "GET", "/api/v1/staff/reception/day?payment=unpaid", "", "")
 	fileStatus(t, response, 200)
 	rows := fileData(t, response)["rows"].([]any)
-	if len(rows) != 1 || rows[0].(map[string]any)["readiness"].(map[string]any)["settled"] != true {
+	if len(rows) != 1 || rows[0].(map[string]any)["readiness"].(map[string]any)["paymentStatus"] != "unpaid" {
 		t.Fatal(rows)
 	}
 }
@@ -79,6 +82,7 @@ func TestAdvanceLinkedTransferVerificationReservesBeforeOtherVisit(t *testing.T)
 			id := fileData(t, report)["id"].(string)
 			if attend {
 				fileStatus(t, fileJSON(t, a, w, "POST", "/api/v1/staff/visits", "arrive", `{"patientId":"child","appointmentId":"booking"}`), 200)
+				seedHistoricalConsultation(t, a)
 			}
 			verify := fileJSON(t, a, w, "POST", "/api/v1/staff/transfer-reports/"+id+"/verify", "verify", `{}`)
 			fileStatus(t, verify, 200)
@@ -104,7 +108,7 @@ func TestZeroPriceVisitRequiresNoReceipt(t *testing.T) {
 	execFixture(t, a, `DELETE FROM payments`)
 	execFixture(t, a, `UPDATE appointments SET price_minor=0`)
 	fileStatus(t, fileJSON(t, a, w, "POST", "/api/v1/staff/visits", "arrive", `{"patientId":"child","appointmentId":"booking"}`), 200)
-	response := fileJSON(t, a, w, "GET", "/api/v1/staff/reception/day?payment=settled", "", "")
+	response := fileJSON(t, a, w, "GET", "/api/v1/staff/reception/day?payment=unpaid", "", "")
 	fileStatus(t, response, 200)
 	if rows := fileData(t, response)["rows"].([]any); len(rows) != 1 {
 		t.Fatal(rows)
@@ -115,7 +119,7 @@ func TestZeroPriceVisitRequiresNoReceipt(t *testing.T) {
 	}
 }
 
-func TestAdvancePendingRefundPreservesExistingHoldAtAttendance(t *testing.T) {
+func TestHistoricalAdvancePendingRefundPreservesExistingAllocation(t *testing.T) {
 	a, w := financeAppFixture(t)
 	fileStatus(t, fileJSON(t, a, w, "POST", "/api/v1/staff/register/open", "open", `{"openingMinor":0}`), 200)
 	fileStatus(t, fileJSON(t, a, w, "POST", "/api/v1/staff/appointments/booking/advance-payments", "hold", `{"paymentId":"receipt","amountMinor":10000,"reason":"already promised"}`), 200)
@@ -125,6 +129,7 @@ func TestAdvancePendingRefundPreservesExistingHoldAtAttendance(t *testing.T) {
 	fileStatus(t, fileJSON(t, a, w, "POST", "/api/v1/staff/appointments/booking/advance-payments", "new-hold", `{"paymentId":"receipt","amountMinor":1,"reason":"competing promise"}`), 409)
 	fileStatus(t, fileJSON(t, a, w, "POST", "/api/v1/staff/refunds/"+id+"/approve", "approve", `{"version":1}`), 200)
 	fileStatus(t, fileJSON(t, a, w, "POST", "/api/v1/staff/visits", "arrive", `{"patientId":"child","appointmentId":"booking"}`), 200)
+	seedHistoricalConsultation(t, a)
 	var charge string
 	var allocated, held int64
 	if err := a.Engine.DB.QueryRow(`SELECT id FROM charges WHERE description='consultation'`).Scan(&charge); err != nil {
@@ -143,43 +148,36 @@ func TestAdvancePendingRefundPreservesExistingHoldAtAttendance(t *testing.T) {
 		t.Fatal(held, err)
 	}
 }
-func TestReadinessMissingConsultationIsRowLocalAndNeverSettled(t *testing.T) {
+func TestReceptionReadinessDoesNotRequireConsultationCharge(t *testing.T) {
 	a, w := financeAppFixture(t)
-	execFixture(t, a, `INSERT INTO visits(id,patient_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,created_at,status) VALUES('broken','child','consult','normal','2026-10-06T09:00:00Z','2026-10-06T09:00:00Z',1,'[]','now','in_room')`)
-	execFixture(t, a, `INSERT INTO room_sessions(id,visit_id,entered_at,entered_by) VALUES('room','broken','now','cashier')`)
-	response := fileJSON(t, a, w, "GET", "/api/v1/staff/reception/day?status=expected", "", "")
-	fileStatus(t, response, 200)
-	data := fileData(t, response)
-	if len(data["rows"].([]any)) != 1 {
-		t.Fatal(data)
-	}
-	readiness := data["room"].(map[string]any)["readiness"].(map[string]any)
-	if readiness["paymentStatus"] != "unavailable" || readiness["reason"] != "consultation_charge_missing" {
-		t.Fatal(readiness)
-	}
-	for _, key := range []string{"settled", "payment"} {
-		if _, ok := readiness[key]; ok {
-			t.Fatal("unavailable claimed money", readiness)
-		}
-	}
-	for _, filter := range []string{"settled", "outstanding"} {
-		response = fileJSON(t, a, w, "GET", "/api/v1/staff/reception/day?payment="+filter, "", "")
+	execFixture(t, a, `INSERT INTO visits(id,patient_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,created_at,status) VALUES('legacy','child','consult','normal','2026-10-06T09:00:00Z','2026-10-06T09:00:00Z',1,'[]','now','waiting')`)
+	for _, filter := range []string{"paid", "unpaid"} {
+		response := fileJSON(t, a, w, "GET", "/api/v1/staff/reception/day?attendedOnly=true&payment="+filter, "", "")
 		fileStatus(t, response, 200)
-		for _, r := range fileData(t, response)["rows"].([]any) {
-			if r.(map[string]any)["visitId"] == "broken" {
-				t.Fatal(filter, r)
+		rows := fileData(t, response)["rows"].([]any)
+		want := 0
+		if filter == "unpaid" {
+			want = 1
+		}
+		if len(rows) != want {
+			t.Fatal(filter, rows)
+		}
+		if want > 0 {
+			readiness := rows[0].(map[string]any)["readiness"].(map[string]any)
+			if readiness["paymentStatus"] != "unpaid" || readiness["payment"] != nil || readiness["reason"] != nil {
+				t.Fatal(readiness)
 			}
 		}
 	}
 }
-
-func TestAdvanceFundingFiltersBeforePaginationAndRedactsMoney(t *testing.T) {
+func TestMethodFiltersBeforePaginationAndOmitsFinancialDetails(t *testing.T) {
 	a, w := financeAppFixture(t)
 	execFixture(t, a, `INSERT INTO appointments(id,patient_id,start_at,end_at,visit_type,priority,source,price_minor,actor_id,created_at) VALUES('later','child','2026-10-06T11:00:00Z','2026-10-06T11:20:00Z','consult','normal','phone',10000,'cashier','now'),('free','child','2026-10-06T12:00:00Z','2026-10-06T12:20:00Z','consult','normal','phone',0,'cashier','now')`)
 	fileStatus(t, fileJSON(t, a, w, "POST", "/api/v1/staff/appointments/later/advance-payments", "hold", `{"paymentId":"receipt","amountMinor":10000,"reason":"later booking"}`), 200)
 	report := fileJSON(t, a, w, "POST", "/api/v1/staff/transfer-reports", "report", `{"patientId":"child","appointmentId":"later","amountMinor":1000,"channelId":"bank","reference":"pending-covered","transferredAt":"2026-10-06T08:00:00Z"}`)
 	fileStatus(t, report, 200)
 	fileStatus(t, fileJSON(t, a, w, "POST", "/api/v1/staff/transfer-reports", "general", `{"patientId":"child","amountMinor":1000,"channelId":"bank","reference":"general","transferredAt":"2026-10-06T08:00:00Z"}`), 200)
+	execFixture(t, a, `INSERT INTO appointment_payment_choices(appointment_id,payment_mode) VALUES('later','cash'),('free','cash')`)
 	for _, endpoint := range []string{"reception/day", "appointments"} {
 		read := func(query string) []any {
 			t.Helper()
@@ -194,22 +192,21 @@ func TestAdvanceFundingFiltersBeforePaginationAndRedactsMoney(t *testing.T) {
 			}
 			return envelope["data"].(map[string]any)["rows"].([]any)
 		}
-		first := read("?sort=slot&payment=settled&limit=1")
-		second := read("?sort=slot&payment=settled&limit=1&offset=1")
+		first := read("?sort=slot&payment=paid&limit=1")
+		second := read("?sort=slot&payment=paid&limit=1&offset=1")
 		if len(first) != 1 || len(second) != 1 {
 			t.Fatal(endpoint, first, second)
 		}
-		f := first[0].(map[string]any)["appointmentFunding"].(map[string]any)
-		if f["status"] != "covered" || f["heldMinor"] != float64(10000) || f["hasPendingTransfer"] != true {
-			t.Fatal(f)
+		for _, item := range append(first, second...) {
+			row := item.(map[string]any)
+			if row["paymentMode"] != "cash" || row["appointmentFunding"] != nil {
+				t.Fatal(row)
+			}
 		}
-		if second[0].(map[string]any)["appointmentFunding"].(map[string]any)["status"] != "no_fee" {
-			t.Fatal(second)
-		}
-		if pending := read("?payment=transfer_pending"); len(pending) != 1 {
+		if pending := read("?payment=transfer_pending"); len(pending) != 0 {
 			t.Fatal("general report inferred", pending)
 		}
-		if outstanding := read("?payment=outstanding"); len(outstanding) != 1 {
+		if outstanding := read("?payment=unpaid"); len(outstanding) != 1 {
 			t.Fatal(outstanding)
 		}
 	}
@@ -270,6 +267,7 @@ func TestAdvanceFundingEventsFollowAdjustmentWithoutAnAdvance(t *testing.T) {
 	a, w := financeAppFixture(t)
 	visit := fileJSON(t, a, w, "POST", "/api/v1/staff/visits", "arrive", `{"patientId":"child","appointmentId":"booking"}`)
 	fileStatus(t, visit, 200)
+	seedHistoricalConsultation(t, a)
 	execFixture(t, a, `DELETE FROM outbox`)
 	var charge string
 	if err := a.Engine.DB.QueryRow(`SELECT id FROM charges WHERE appointment_id='booking' AND original_id IS NULL`).Scan(&charge); err != nil {
@@ -300,20 +298,26 @@ func TestAdvanceVerificationRollsBackIfOriginalConsultationMissing(t *testing.T)
 		t.Fatal(status, err)
 	}
 }
-func TestReadinessSettledStillMatchesExactPendingTransfer(t *testing.T) {
+func TestRecordedMethodIgnoresHistoricalPendingTransfer(t *testing.T) {
 	a, w := financeAppFixture(t)
 	fileStatus(t, fileJSON(t, a, w, "POST", "/api/v1/staff/appointments/booking/advance-payments", "hold", `{"paymentId":"receipt","amountMinor":10000,"reason":"advance"}`), 200)
 	fileStatus(t, fileJSON(t, a, w, "POST", "/api/v1/staff/transfer-reports", "report", `{"patientId":"child","appointmentId":"booking","amountMinor":1000,"channelId":"bank","reference":"pending","transferredAt":"2026-10-06T08:00:00Z"}`), 200)
-	fileStatus(t, fileJSON(t, a, w, "POST", "/api/v1/staff/visits", "arrive", `{"patientId":"child","appointmentId":"booking"}`), 200)
-	for _, filter := range []string{"settled", "transfer_pending"} {
+	fileStatus(t, fileJSON(t, a, w, "POST", "/api/v1/staff/visits", "arrive", `{"patientId":"child","appointmentId":"booking","paymentMode":"cash"}`), 200)
+	for _, filter := range []string{"paid", "transfer_pending"} {
 		response := fileJSON(t, a, w, "GET", "/api/v1/staff/reception/day?payment="+filter, "", "")
 		fileStatus(t, response, 200)
 		rows := fileData(t, response)["rows"].([]any)
+		if filter == "transfer_pending" {
+			if len(rows) != 0 {
+				t.Fatal(rows)
+			}
+			continue
+		}
 		if len(rows) != 1 {
 			t.Fatal(rows)
 		}
 		r := rows[0].(map[string]any)["readiness"].(map[string]any)
-		if r["settled"] != true || r["hasPendingTransfer"] != true {
+		if r["paymentStatus"] != "paid" || r["hasPendingTransfer"] != nil {
 			t.Fatal(r)
 		}
 	}
@@ -322,5 +326,28 @@ func TestReadinessSettledStillMatchesExactPendingTransfer(t *testing.T) {
 	fileStatus(t, response, 200)
 	if strings.Contains(response.Body.String(), "chargeId") || strings.Contains(response.Body.String(), "allocatedMinor") {
 		t.Fatal(response.Body.String())
+	}
+}
+
+// Explicitly reconstruct an archived consultation for tests of historical finance APIs.
+// Current registration must never create or allocate this ledger.
+func seedHistoricalConsultation(t *testing.T, a *App) {
+	t.Helper()
+	execFixture(t, a, `INSERT INTO charges(id,patient_id,visit_id,appointment_id,description,amount_minor,actor_id,created_at) SELECT 'legacy-charge',patient_id,id,appointment_id,'consultation',10000,'cashier','2026-10-06T09:00:00Z' FROM visits WHERE appointment_id='booking'`)
+	ctx := core.WithActor(context.Background(), core.Actor{ID: "cashier", Portal: "staff", Permissions: []string{"*"}})
+	tx, err := a.Engine.DB.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	var visit string
+	if err = tx.QueryRowContext(ctx, "SELECT id FROM visits WHERE appointment_id='booking'").Scan(&visit); err != nil {
+		t.Fatal(err)
+	}
+	if err = clinic.New(a.Engine).ApplyAppointmentAdvancesTx(ctx, tx, "booking", visit); err != nil {
+		t.Fatal(err)
+	}
+	if err = tx.Commit(); err != nil {
+		t.Fatal(err)
 	}
 }

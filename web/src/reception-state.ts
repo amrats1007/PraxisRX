@@ -28,6 +28,7 @@ export type ReceptionCommandStage =
   | "booking_request.cancel"
   | "visit.arrive"
   | "visit.registration.financial"
+  | "visit.payment-choice"
   | "visit.registration"
   | "visit.carry"
   | "visit.exit"
@@ -75,6 +76,7 @@ export function receptionCommandPermissions(
     "visit.arrive": c.queueManage,
     "visit.registration.financial": c.queueManage && c.recordPayment,
     "visit.registration": c.queueManage,
+    "visit.payment-choice": c.queueManage,
     "visit.carry": c.queueManage,
     "visit.room": c.queueManage,
     "visit.exit": c.queueManage,
@@ -166,6 +168,7 @@ export function sanitizeReceptionDrafts(
     arrival: commands["visit.arrive"],
     registrationFinancial: commands["visit.registration.financial"],
     registration: commands["visit.registration"],
+    paymentChoice: commands["visit.payment-choice"],
     carry: commands["visit.carry"],
     room: commands["visit.room"],
     exit: commands["visit.exit"],

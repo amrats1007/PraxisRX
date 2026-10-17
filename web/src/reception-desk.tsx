@@ -16,19 +16,20 @@ import { RegistrationDialog } from "./registration-dialog";
 import { api, list, type Row } from "./api";
 import "./reception-list-design.css";
 import { useApp, useResource, State } from "./ui";
-import { Finance } from "./finance";
 import { Results } from "./clinical";
 import { AppointmentsPanel } from "./reception-appointments";
 import { QueueCounts, QueuePanel } from "./reception-queue";
 import { ReceptionPagination } from "./reception-pagination";
-import { useReceptionToday } from "./reception-day-clock";
+import {
+  useReceptionDayRefresh,
+  useReceptionToday,
+} from "./reception-day-clock";
 import {
   defaultReceptionPreferences,
   projectReceptionFilters,
   projectReceptionPreferences,
   receptionCapabilities,
   receptionLabel,
-  receptionFinanceAccess,
   receptionPreferencesAccess,
   receptionAppointmentDay,
   type ReceptionDay,
@@ -42,7 +43,7 @@ export function ReceptionDesk({
   section,
 }: {
   clinic: Row;
-  section?: "intake" | "payments" | "results";
+  section?: "intake" | "results";
 }) {
   const {
     actor,
@@ -56,17 +57,8 @@ export function ReceptionDesk({
   const c = receptionCapabilities(actor),
     ar = lang === "ar";
   const canDay = c.queueRead || c.intake;
-  const canFilterPayment = !!actor?.permissions.some((permission) =>
-    [
-      "*",
-      "payments.record",
-      "payments.verify",
-      "refunds.request",
-      "refunds.approve",
-      "refunds.execute",
-      "reports.read",
-    ].includes(permission),
-  );
+  const canFilterPayment =
+    c.queueRead || c.booking || c.intake || c.clinicalRead;
   const canFilterPreparation = c.intake || c.clinicalRead;
   const readinessRights = useRef({
     payment: canFilterPayment,
@@ -172,53 +164,8 @@ export function ReceptionDesk({
       : null,
     "page",
   );
-  const reloadDay = useRef(day.reload);
   const today = useReceptionToday(day.data);
-  reloadDay.current = day.reload;
-  const clock = useRef({
-    receivedAt: 0,
-    serverNow: 0,
-    nextDayAt: 0,
-    lastRefresh: 0,
-  });
-  useEffect(() => {
-    if (!day.data) return;
-    const snapshot = {
-      receivedAt: Date.now(),
-      serverNow: Date.parse(day.data.serverNow),
-      nextDayAt: Date.parse(day.data.nextDayAt),
-      lastRefresh: 0,
-    };
-    clock.current = snapshot;
-    const refresh = () => {
-      if (clock.current !== snapshot || snapshot.lastRefresh) return;
-      snapshot.lastRefresh = Date.now();
-      reloadDay.current();
-    };
-    const delay = snapshot.nextDayAt - snapshot.serverNow;
-    const timer =
-      Number.isFinite(delay) && delay > 0
-        ? setTimeout(refresh, Math.min(delay, 2147483647))
-        : undefined;
-    const wake = () => {
-      if (document.visibilityState !== "visible") return;
-      const elapsed = Date.now() - snapshot.receivedAt;
-      if (
-        elapsed >= 30000 ||
-        snapshot.serverNow + elapsed >= snapshot.nextDayAt
-      )
-        refresh();
-    };
-    document.addEventListener("visibilitychange", wake);
-    window.addEventListener("pageshow", wake);
-    window.addEventListener("focus", wake);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", wake);
-      window.removeEventListener("pageshow", wake);
-      window.removeEventListener("focus", wake);
-    };
-  }, [day.data]);
+  useReceptionDayRefresh(day.data, day.reload);
   const [registration, setRegistration] = useState<{
     mode: "arrival" | "booking";
     appointment?: Row;
@@ -748,29 +695,18 @@ export function ReceptionDesk({
                 <div className="reception-filter-fields">
                   {canFilterPayment && (
                     <label>
-                      <span>
-                        {ar ? "حالة رسوم الزيارة" : "Visit fee status"}
-                      </span>
+                      <span>{ar ? "حالة الدفع" : "Payment status"}</span>
                       <select
-                        aria-label={
-                          ar ? "حالة رسوم الزيارة" : "Visit fee status"
-                        }
+                        aria-label={ar ? "حالة الدفع" : "Payment status"}
                         value={filters.payment || "all"}
                         onChange={(event) =>
                           setFilter("payment", event.target.value)
                         }
                       >
                         <option value="all">{t("all")}</option>
-                        <option value="settled">
-                          {ar ? "مسددة" : "Settled"}
-                        </option>
-                        <option value="outstanding">
-                          {ar ? "غير مكتملة" : "Outstanding"}
-                        </option>
-                        <option value="transfer_pending">
-                          {ar
-                            ? "تحويل بنكي قيد المراجعة"
-                            : "Transfer pending review"}
+                        <option value="paid">{ar ? "تم الدفع" : "Paid"}</option>
+                        <option value="unpaid">
+                          {ar ? "غير مدفوع" : "Unpaid"}
                         </option>
                       </select>
                     </label>
@@ -1021,9 +957,6 @@ export function ReceptionDesk({
           </section>
         )}
       </div>
-      {section === "payments" && receptionFinanceAccess(actor) && (
-        <Finance clinic={clinic} />
-      )}
       {section === "results" && c.captureResults && <Results />}
       {preparation && (
         <VisitPreparation

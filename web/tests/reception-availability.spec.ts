@@ -25,8 +25,9 @@ const removedPages = [
   "chat",
 ];
 
-test("reception navigation retains only the desk and patient applications", () => {
+test("reception navigation has home, the desk and patient applications", () => {
   expect(workspaceNavigation(assistant, "work").map(({ id }) => id)).toEqual([
+    "dashboard",
     "reception",
     "patient-file",
     "patient-merge",
@@ -36,7 +37,7 @@ test("reception navigation retains only the desk and patient applications", () =
       resolveWorkspaceLocation(assistant, { surface: "work", page }),
     ).toEqual({
       surface: "work",
-      page: "reception",
+      page: ["tasks", "chat"].includes(page) ? "reception" : "dashboard",
     });
 });
 
@@ -50,7 +51,7 @@ test("removed app grants retain access to the permitted patient workspace", () =
           page: "dashboard",
         },
       ),
-    ).toEqual({ surface: "work", page: "patient-file" });
+    ).toEqual({ surface: "work", page: "dashboard" });
 });
 
 for (const [lang, width] of [
@@ -67,7 +68,7 @@ for (const [lang, width] of [
     const nav = page.getByRole("navigation", {
       name: lang === "ar" ? "تطبيقات الاستقبال" : "Reception applications",
     });
-    await expect(nav.getByRole("button")).toHaveCount(3);
+    await expect(nav.getByRole("button")).toHaveCount(4);
     for (const name of lang === "ar"
       ? ["طلبات أولياء الأمور", "مهام المساعدة", "رسائل العائلات"]
       : ["Booking request review", "Assistant tasks", "Family messages"])
@@ -87,8 +88,13 @@ for (const [lang, width] of [
     });
     for (const pageName of removedPages) {
       await page.goto(`/staff/${pageName}`, { waitUntil: "domcontentloaded" });
-      await expect(page).toHaveURL(/\/staff\/reception$/);
-      await expect(page.locator(".reception-desk")).toBeVisible();
+      const legacyDesk = ["tasks", "chat"].includes(pageName);
+      await expect(page).toHaveURL(
+        legacyDesk ? /\/staff\/reception$/ : /\/staff\/dashboard$/,
+      );
+      await expect(
+        page.locator(legacyDesk ? ".reception-desk" : ".reception-home"),
+      ).toBeVisible();
     }
     expect(
       fixture.requests.filter((path) =>

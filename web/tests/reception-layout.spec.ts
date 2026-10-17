@@ -9,7 +9,7 @@ test.use({ serviceWorkers: "block" });
 test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 for (const lang of ["en", "ar"])
   for (const theme of ["light", "dark"])
-    for (const width of [320, 390, 736, 1024])
+    for (const width of [320, 390, 736, 1024, 1920])
       test(`desk ${lang} ${theme} at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });
         await receptionFixture(page, {
@@ -18,18 +18,48 @@ for (const lang of ["en", "ar"])
           theme,
         });
         await expect(page.locator(".reception-desk")).toBeVisible();
+        const alignment = await page
+          .locator(".system-header")
+          .evaluate((bar) => {
+            const bounds = bar.getBoundingClientRect(),
+              style = getComputedStyle(bar),
+              content = document
+                .querySelector(".reception-app-cards")!
+                .getBoundingClientRect();
+            return {
+              barLeft: bounds.left,
+              barRight: bounds.right,
+              contentLeft: content.left,
+              contentRight: content.right,
+              headerLeft: bounds.left + parseFloat(style.paddingLeft),
+              headerRight: bounds.right - parseFloat(style.paddingRight),
+            };
+          });
         expect(
-          await page
-            .locator(".reception-desk")
-            .evaluate((e) => e.getBoundingClientRect().width / innerWidth),
-        ).toBeGreaterThan(0.9);
+          Math.abs(alignment.headerLeft - alignment.contentLeft),
+        ).toBeLessThanOrEqual(1);
+        expect(
+          Math.abs(alignment.headerRight - alignment.contentRight),
+        ).toBeLessThanOrEqual(1);
+        expect(alignment.barLeft).toBe(0);
+        expect(alignment.barRight).toBe(width);
+        if (width <= 1600)
+          expect(
+            await page
+              .locator(".reception-desk")
+              .evaluate((e) => e.getBoundingClientRect().width / innerWidth),
+          ).toBeGreaterThanOrEqual(0.9);
         expect(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth,
           ),
         ).toBe(true);
         if (width === 320) {
-          await expect(page.locator(".reception-view-buttons")).toBeVisible();
+          await expect(
+            page.getByLabel(lang === "ar" ? "عرض المكتب" : "Desk view", {
+              exact: true,
+            }),
+          ).toBeVisible();
           await expect(page.locator(".reception-panel:visible")).toHaveCount(2);
         }
         await page.screenshot({

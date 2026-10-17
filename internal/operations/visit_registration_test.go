@@ -19,40 +19,31 @@ func registrationCall(t *testing.T, h *harness, method, path, body, key string, 
 	json.Unmarshal(w.Body.Bytes(), &out)
 	return w.Code, out
 }
-func TestRegistrationEditRequiresWaitingVersionAndFinancialConsent(t *testing.T) {
+func TestRegistrationEditRequiresWaitingVersionWithoutFinancialConsent(t *testing.T) {
 	h := setup(t)
 	ap := booking(t, h, "p", "2026-10-06T13:00:00+03:00", "book")
-	v := arrival(t, h, "p", ap, "arrive")
-	id := v["id"].(string)
-	body := `{"version":1,"visitType":"consult","priority":"urgent","source":"desk","notes":"updated","reason":"priority correction","priceAdjustmentMinor":2000}`
-	for _, tc := range []struct {
-		body  string
-		perms []string
-		want  int
-		key   string
-	}{
-		{strings.Replace(body, `"version":1`, `"version":0`, 1), []string{"*"}, 409, "stale"},
-		{body, []string{"queue.manage"}, 403, "no-finance"},
-		{strings.Replace(body, `,"priceAdjustmentMinor":2000`, "", 1), []string{"*"}, 409, "no-consent"},
-		{strings.Replace(body, `2000`, `1000`, 1), []string{"*"}, 409, "wrong-consent"},
-		{body, []string{"queue.manage", "payments.record"}, 200, "edit"},
-	} {
-		code, out := registrationCall(t, h, "POST", "visits/"+id+"/registration", tc.body, tc.key, tc.perms...)
-		if code != tc.want {
-			t.Fatalf("%s want%d got%d %v", tc.key, tc.want, code, out)
-		}
+	id := arrival(t, h, "p", ap, "arrive")["id"].(string)
+	body := `{"version":1,"visitType":"consult","priority":"urgent","source":"desk","notes":"updated","reason":"priority correction"}`
+	code, out := registrationCall(t, h, "POST", "visits/"+id+"/registration", strings.Replace(body, `"version":1`, `"version":0`, 1), "stale", "queue.manage")
+	if code != 409 {
+		t.Fatal(code, out)
 	}
-	var original, total, count int
-	if err := h.db.QueryRow(`SELECT (SELECT amount_minor FROM charges WHERE visit_id=? AND original_id IS NULL),SUM(amount_minor),COUNT(*) FROM charges WHERE visit_id=?`, id, id).Scan(&original, &total, &count); err != nil || original != 10000 || total != 12000 || count != 2 {
-		t.Fatal(original, total, count, err)
+	h.post("visits/"+id+"/registration", strings.TrimSuffix(body, "}")+`,"priceAdjustmentMinor":2000}`, "old-finance", 400)
+	code, out = registrationCall(t, h, "POST", "visits/"+id+"/registration", body, "edit", "queue.manage")
+	if code != 200 {
+		t.Fatal(code, out)
+	}
+	var n int
+	if err := h.db.QueryRow("SELECT COUNT(*) FROM charges").Scan(&n); err != nil || n != 0 {
+		t.Fatal("metadata edit created charge", n, err)
 	}
 	var start, end string
-	h.db.QueryRow(`SELECT start_at,end_at FROM appointments WHERE id=?`, ap).Scan(&start, &end)
+	h.db.QueryRow("SELECT start_at,end_at FROM appointments WHERE id=?", ap).Scan(&start, &end)
 	if start != "2026-10-06T10:00:00Z" || end != "2026-10-06T10:20:00Z" {
 		t.Fatal(start, end)
 	}
 	h.post("visits/"+id+"/registration", body, "edit", 200)
-	h.db.Exec(`UPDATE users SET permissions='["queue.manage"]' WHERE id='s'`)
+	h.db.Exec(`UPDATE users SET permissions='["queue.read"]' WHERE id='s'`)
 	h.post("visits/"+id+"/registration", body, "edit", 403)
 	h.db.Exec(`UPDATE users SET permissions='["*"]' WHERE id='s'`)
 	h.db.Exec(`UPDATE visits SET status='in_room' WHERE id=?`, id)
@@ -137,19 +128,16 @@ func TestRegistrationAndCarryForwardReplayRetainCurrentQueueAuthority(t *testing
 		}
 	}
 }
-func TestRegistrationNegativeDifferenceUsesSignedAdjustment(t *testing.T) {
+func TestRegistrationPriorityChangesLeaveHistoricalChargesUntouched(t *testing.T) {
 	h := setup(t)
 	ap := booking(t, h, "p", "2026-10-06T13:00:00+03:00", "book")
-	v := arrival(t, h, "p", ap, "arrive")
-	id := v["id"].(string)
-	up := `{"version":1,"visitType":"consult","priority":"urgent","source":"desk","notes":"","reason":"urgent","priceAdjustmentMinor":2000}`
-	h.post("visits/"+id+"/registration", up, "urgent", 200)
-	down := `{"version":2,"visitType":"consult","priority":"normal","source":"desk","notes":"","reason":"normal","priceAdjustmentMinor":-2000}`
-	h.post("visits/"+id+"/registration", down, "normal", 200)
-	var originals, adjustments, total int
-	h.db.QueryRow(`SELECT SUM(original_id IS NULL),SUM(original_id IS NOT NULL),SUM(amount_minor) FROM charges WHERE visit_id=?`, id).Scan(&originals, &adjustments, &total)
-	if originals != 1 || adjustments != 2 || total != 10000 {
-		t.Fatal(originals, adjustments, total)
+	id := arrival(t, h, "p", ap, "arrive")["id"].(string)
+	seedConsultation(t, h, id, 10000, true)
+	h.post("visits/"+id+"/registration", `{"version":1,"visitType":"consult","priority":"urgent","source":"desk","reason":"urgent"}`, "urgent", 200)
+	h.post("visits/"+id+"/registration", `{"version":2,"visitType":"consult","priority":"normal","source":"desk","reason":"normal"}`, "normal", 200)
+	var count, total int
+	if err := h.db.QueryRow("SELECT COUNT(*),SUM(amount_minor) FROM charges WHERE visit_id=?", id).Scan(&count, &total); err != nil || count != 1 || total != 10000 {
+		t.Fatal(count, total, err)
 	}
 }
 func TestPreparationProjectsOnlyAuthorizedMeasurementDefinitions(t *testing.T) {

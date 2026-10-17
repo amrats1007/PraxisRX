@@ -1,0 +1,56 @@
+import { useState } from "react";
+import type { ReceptionRow } from "./reception-model";
+import { useApp } from "./ui";
+import { PreparationForm, usePreparationDraft } from "./visit-preparation-form";
+import { VisitPaymentChoice } from "./visit-payment-choice";
+
+export function VisitPaymentMethod({
+  visit,
+  draftKey,
+  onSaved,
+}: {
+  visit: ReceptionRow;
+  draftKey: string;
+  onSaved: () => void;
+}) {
+  const { lang } = useApp(),
+    ar = lang === "ar";
+  const draft = usePreparationDraft(draftKey);
+  const [, render] = useState(0);
+  const initial = {
+    paymentMode: visit.paymentMode || "later",
+    transferType: visit.transferType || "instapay",
+  };
+  const fields = draft.sections.paymentChoice || initial;
+  const edit = (change: Record<string, string>) => {
+    draft.sections.paymentChoice = { ...fields, ...change };
+    draft.versions["dirty:paymentChoice"] = 1;
+    render((x) => x + 1);
+  };
+  return (
+    <PreparationForm
+      draftKey={draftKey}
+      stage="visit.payment-choice"
+      section="paymentChoice"
+      initial={initial}
+      version={visit.version}
+      path={"/staff/visits/" + visit.visitId + "/payment-choice"}
+      label={ar ? "حفظ" : "Save"}
+      onSaved={onSaved}
+      body={(v) => ({
+        version: v.__version,
+        paymentMode: v.paymentMode,
+        ...(v.paymentMode === "transfer"
+          ? { transferType: v.transferType }
+          : {}),
+      })}
+    >
+      <VisitPaymentChoice
+        mode={fields.paymentMode}
+        transferType={fields.transferType === "wallet" ? "wallet" : "instapay"}
+        onModeChange={(paymentMode) => edit({ paymentMode })}
+        onTransferTypeChange={(transferType) => edit({ transferType })}
+      />
+    </PreparationForm>
+  );
+}

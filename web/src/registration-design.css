@@ -489,6 +489,13 @@
   border-block-start: 1px solid var(--border);
 }
 
+#reception-registration-dialog.registration-design .registration-payment {
+  margin-block: 2px 0;
+  padding: 13px 16px;
+  border-radius: 9px;
+  background: var(--bg);
+}
+
 #reception-registration-dialog.registration-design
   .registration-section-heading {
   margin-block-end: 12px;

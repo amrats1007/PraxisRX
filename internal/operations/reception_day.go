@@ -81,7 +81,7 @@ func (s *Service) receptionDay(w http.ResponseWriter, r *http.Request) {
 	}
 	// An explicit filter requires its permission, including explicit "all".
 	a := core.ActorFrom(r.Context())
-	if q.Has("payment") && !receptionFinancialRead(a) || q.Has("preparation") && !receptionPreparationRead(a) {
+	if q.Has("payment") && !receptionPaymentChoiceRead(a) || q.Has("preparation") && !receptionPreparationRead(a) {
 		core.Fail(w, r, core.E("forbidden", 403))
 		return
 	}
@@ -107,10 +107,10 @@ func (s *Service) validateReceptionFilters(ctx context.Context, a core.Actor, f 
 			return invalid
 		}
 	}
-	if f.Payment != "" && !receptionFinancialRead(a) || f.Preparation != "" && !receptionPreparationRead(a) {
+	if f.Payment != "" && !receptionPaymentChoiceRead(a) || f.Preparation != "" && !receptionPreparationRead(a) {
 		return core.E("forbidden", 403)
 	}
-	if !receptionChoice(f.Payment, "", "all", "settled", "outstanding", "transfer_pending") || !receptionChoice(f.Preparation, "", "all", "needs_preparation", "not_started", "incomplete", "complete") {
+	if !receptionChoice(f.Payment, "", "all", "paid", "unpaid", "settled", "outstanding", "transfer_pending") || !receptionChoice(f.Preparation, "", "all", "needs_preparation", "not_started", "incomplete", "complete") {
 		return invalid
 	}
 	if f.Source != "" && (strings.TrimSpace(f.Source) != f.Source || utf8.RuneCountInString(f.Source) > 100) {

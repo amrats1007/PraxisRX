@@ -316,7 +316,7 @@ for (const mode of ["arrival", "booking"] as const) {
         height: { value: 96, unit: "cm", posture: "standing" },
       });
       await expect(
-        queue.getByRole("button", { name: f.patient.name, exact: true }),
+        queue.locator(".reception-child").filter({ hasText: f.patient.name }),
       ).toHaveCount(1);
       await expect(
         bookings.getByRole("button", { name: f.patient.name, exact: true }),
@@ -327,7 +327,7 @@ for (const mode of ["arrival", "booking"] as const) {
         bookings.getByRole("button", { name: f.patient.name, exact: true }),
       ).toHaveCount(1);
       await expect(
-        queue.getByRole("button", { name: f.patient.name, exact: true }),
+        queue.locator(".reception-child").filter({ hasText: f.patient.name }),
       ).toHaveCount(0);
       expect(f.day().counts.waiting).toBe(1);
     }

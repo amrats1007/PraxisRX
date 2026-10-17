@@ -35,6 +35,7 @@ type visitInput struct {
 }
 
 func (s *Service) visits(m *http.ServeMux, mw core.Middleware) {
+	s.route(m, mw, "POST", "staff/visits/{id}/payment-choice", "queue.manage|visits.manage", s.visitPaymentChoice)
 	s.route(m, mw, "POST", "staff/visits/{id}/registration", "queue.manage|visits.manage", s.registration)
 	s.route(m, mw, "POST", "staff/visits/{id}/carry-forward", "queue.manage|visits.manage", s.carryForward)
 	s.route(m, mw, "GET", "staff/reception/visits/{id}/preparation", preparationPermission, s.preparation)
@@ -147,7 +148,7 @@ func visitRow(ctx context.Context, q queryer, id string) (map[string]any, error)
 }
 func (s *Service) visitList(w http.ResponseWriter, r *http.Request) {
 	where, args := "1=1", []any{}
-	for field, col := range map[string]string{"patientId": "v.patient_id", "id": "v.id"} {
+	for field, col := range map[string]string{"patientId": "v.patient_id", "id": "v.id", "status": "v.status"} {
 		if v := r.URL.Query().Get(field); v != "" {
 			if field == "patientId" {
 				root, err := canonicalPatient(r.Context(), s.e.DB, v)
@@ -163,7 +164,7 @@ func (s *Service) visitList(w http.ResponseWriter, r *http.Request) {
 			args = append(args, v)
 		}
 	}
-	out, err := pageRows(w, r, s.e.DB, "SELECT v.*,p.name AS patient_name,"+patientNumberFields+visitPaymentFields+" FROM visits v JOIN patients p ON p.id=v.patient_id WHERE "+where+" ORDER BY v.created_at DESC,v.id DESC", args...)
+	out, err := pageRows(w, r, s.e.DB, "SELECT v.*,p.name AS patient_name,p.dob AS patient_dob,"+patientNumberFields+visitPaymentFields+" FROM visits v JOIN patients p ON p.id=v.patient_id WHERE "+where+" ORDER BY v.created_at DESC,v.id DESC", args...)
 	projectVisits(out, core.ActorFrom(r.Context()))
 	core.Handle(w, r, out, err)
 }
@@ -218,7 +219,6 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 		if appointment != "" {
 			registrationOrigin = "booking"
 		}
-		var price int64
 		var slot, kind, priority, end, status string
 		if appointment == "" {
 			ap, err := s.reserveTx(ctx, tx, a, appointmentInput{PatientID: in.PatientID, StartAt: in.SlotAt, VisitType: in.VisitType, Priority: in.Priority, Source: "walk-in", CapacityOverride: in.CapacityOverride}, reservationOptions{WalkIn: true})
@@ -226,7 +226,6 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 				return nil, err
 			}
 			appointment = ap["id"].(string)
-			price = ap["priceMinor"].(int64)
 			slot = ap["startAt"].(string)
 			kind = ap["visitType"].(string)
 			priority = ap["priority"].(string)
@@ -236,7 +235,7 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 			var patient string
 			var appointmentVersion int64
 			var arrived sql.NullString
-			err := tx.QueryRowContext(ctx, "SELECT patient_id,price_minor,start_at,end_at,visit_type,priority,status,arrived_at,version FROM appointments WHERE id=?", appointment).Scan(&patient, &price, &slot, &end, &kind, &priority, &status, &arrived, &appointmentVersion)
+			err := tx.QueryRowContext(ctx, "SELECT patient_id,start_at,end_at,visit_type,priority,status,arrived_at,version FROM appointments WHERE id=?", appointment).Scan(&patient, &slot, &end, &kind, &priority, &status, &arrived, &appointmentVersion)
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil, core.E("not_found", 404)
 			}
@@ -256,7 +255,7 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 				return nil, core.E("appointment_unavailable", 409)
 			}
 			// The canonical selection is an operational equality check only; the
-			// visit and charge remain anchored to the appointment's original child.
+			// visit remains anchored to the appointment's original child.
 			in.PatientID = patient
 			if in.VisitType != "" && in.VisitType != kind || in.Priority != "" && in.Priority != priority {
 				return nil, core.E("appointment_mismatch", 400)
@@ -359,12 +358,6 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if _, err = tx.ExecContext(ctx, "UPDATE appointments SET arrived_at=?,status=?,notes=notes||?,version=version+1 WHERE id=?", stamp, newStatus, note, appointment); err != nil {
-			return nil, err
-		}
-		if _, err = tx.ExecContext(ctx, "INSERT INTO charges(id,patient_id,visit_id,appointment_id,description,amount_minor,actor_id,created_at) VALUES(?,?,?,?,'consultation',?,?,?)", core.ID(), in.PatientID, id, appointment, price, a.ID, stamp); err != nil {
-			return nil, err
-		}
-		if err = clinic.New(s.e).ApplyAppointmentAdvancesTx(ctx, tx, appointment, id); err != nil {
 			return nil, err
 		}
 		return visitRow(ctx, tx, id)
@@ -495,13 +488,6 @@ func (s *Service) RoomEntry(ctx context.Context, a core.Actor, key, id string, v
 		}
 		if head != id {
 			return nil, core.E("visit_not_next", 409)
-		}
-		payment, err := clinic.New(s.e).VisitPaymentReadinessTx(ctx, tx, id)
-		if err != nil {
-			return nil, err
-		}
-		if !payment.Settled {
-			return nil, core.E("visit_payment_incomplete", 409)
 		}
 		var keys []string
 		var values map[string]Measurement

@@ -24,7 +24,7 @@ export async function receptionFixture(
     permissions,
     lang = "en",
     theme = "light",
-    path = "/staff",
+    path = "/staff/reception",
     role = "assistant",
     portal = "staff",
   }: {

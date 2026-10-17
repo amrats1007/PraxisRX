@@ -23,6 +23,7 @@ export function VisitPaymentChoice({
       <label className="field">
         <span>{ar ? "تسجيل الدفع" : "Payment treatment"}</span>
         <select
+          name="paymentMode"
           aria-label={ar ? "تسجيل الدفع" : "Payment treatment"}
           value={mode}
           disabled={disabled}
@@ -39,6 +40,7 @@ export function VisitPaymentChoice({
         <label className="field">
           <span>{ar ? "نوع التحويل" : "Transfer type"}</span>
           <select
+            name="transferType"
             aria-label={ar ? "نوع التحويل" : "Transfer type"}
             value={transferType}
             disabled={disabled}
@@ -55,6 +57,23 @@ export function VisitPaymentChoice({
       )}
     </div>
   );
+}
+
+export function visitPaymentLabel(
+  value: { paymentMode?: string; transferType?: string },
+  lang: string,
+) {
+  const ar = lang === "ar";
+  if (value.paymentMode === "cash") return ar ? "كاش" : "Cash";
+  if (value.paymentMode === "transfer")
+    return value.transferType === "wallet"
+      ? ar
+        ? "محفظة الكترونية"
+        : "Electronic wallet"
+      : ar
+        ? "انستاباى"
+        : "InstaPay";
+  return ar ? "غير مدفوع" : "Unpaid";
 }
 
 export function configuredTransferType(

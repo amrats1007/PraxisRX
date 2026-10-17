@@ -7,6 +7,45 @@ export function nextReceptionDay(day: string) {
   return date.toISOString().slice(0, 10);
 }
 
+export function useReceptionDayRefresh(
+  data: Pick<ReceptionDay, "serverNow" | "nextDayAt"> | null,
+  reload: () => void,
+) {
+  const reloadDay = useRef(reload);
+  reloadDay.current = reload;
+  useEffect(() => {
+    if (!data) return;
+    const receivedAt = Date.now();
+    const serverNow = Date.parse(data.serverNow);
+    const nextDayAt = Date.parse(data.nextDayAt);
+    let refreshed = false;
+    const refresh = () => {
+      if (refreshed) return;
+      refreshed = true;
+      reloadDay.current();
+    };
+    const delay = nextDayAt - serverNow;
+    const timer =
+      Number.isFinite(delay) && delay > 0
+        ? setTimeout(refresh, Math.min(delay, 2147483647))
+        : undefined;
+    const wake = () => {
+      if (document.visibilityState !== "visible") return;
+      const elapsed = Date.now() - receivedAt;
+      if (elapsed >= 30000 || serverNow + elapsed >= nextDayAt) refresh();
+    };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("pageshow", wake);
+    window.addEventListener("focus", wake);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("pageshow", wake);
+      window.removeEventListener("focus", wake);
+    };
+  }, [data]);
+}
+
 export function useReceptionToday(
   clock?: Pick<ReceptionDay, "serverNow" | "nextDayAt"> | null,
 ) {

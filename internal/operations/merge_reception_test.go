@@ -109,7 +109,7 @@ func TestMergeSourceAppointmentRemainsAttendable(t *testing.T) {
 		t.Fatal(v)
 	}
 	var original string
-	for _, q := range []string{`SELECT patient_id FROM appointments WHERE id=?`, `SELECT patient_id FROM visits WHERE appointment_id=?`, `SELECT patient_id FROM charges WHERE appointment_id=?`} {
+	for _, q := range []string{`SELECT patient_id FROM appointments WHERE id=?`, `SELECT patient_id FROM visits WHERE appointment_id=?`} {
 		if err := h.db.QueryRow(q, id).Scan(&original); err != nil || original != "p" {
 			t.Fatal(q, original, err)
 		}

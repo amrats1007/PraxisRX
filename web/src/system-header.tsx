@@ -4,6 +4,8 @@ import { SystemBrand } from "./system-brand";
 export function SystemHeader({
   dark,
   surface,
+  reception = false,
+  doctor = false,
   homeLabel,
   onHome,
   marker,
@@ -12,6 +14,8 @@ export function SystemHeader({
 }: {
   dark: boolean;
   surface: "public" | "work" | "guardian" | "admin";
+  reception?: boolean;
+  doctor?: boolean;
   homeLabel?: string;
   onHome?: () => void;
   marker?: ReactNode;
@@ -42,6 +46,8 @@ export function SystemHeader({
         (surface === "admin" ? " administration-header" : "")
       }
       data-header-surface={surface}
+      data-reception={reception || undefined}
+      data-doctor={doctor || undefined}
     >
       <div className="system-header-identity">
         {menu}

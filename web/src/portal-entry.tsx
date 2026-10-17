@@ -154,6 +154,7 @@ export function PortalEntry({
           </p>
           <CommandForm
             reset={false}
+            notifySuccess={false}
             submitLabel={t("login")}
             onSubmit={async (values) =>
               onLogin(await api(`/${portal}/auth/login`, "POST", values))

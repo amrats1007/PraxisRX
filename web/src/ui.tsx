@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   LoaderCircle,
   RefreshCw,
+  Search,
 } from "lucide-react";
 import { api, type Actor, type Row, field } from "./api";
 import { displayLocale, type Lang, type T } from "./i18n";
@@ -473,19 +474,27 @@ export function CommandForm({
   onSubmit,
   submitLabel,
   reset = true,
+  notifySuccess = true,
+  disabled = false,
   className = "",
   draft,
   onDraft,
   onCancel,
+  submitHint,
+  submitIcon,
 }: {
   children: ReactNode;
   onSubmit: (v: Record<string, string>, form: HTMLFormElement) => Promise<any>;
   submitLabel?: string;
   reset?: boolean;
+  notifySuccess?: boolean;
+  disabled?: boolean;
   className?: string;
   draft?: Record<string, string>;
   onDraft?: (fields: Record<string, string>) => void;
   onCancel?: () => void;
+  submitHint?: ReactNode;
+  submitIcon?: ReactNode;
 }) {
   const { online, notify, t, changed } = useApp();
   const [busy, setBusy] = useState(false);
@@ -511,7 +520,7 @@ export function CommandForm({
     setBusy(true);
     try {
       await onSubmit(values(form), form);
-      notify(t("success"));
+      if (notifySuccess) notify(t("success"));
       if (reset) form.reset();
       changed();
     } catch (e) {
@@ -527,14 +536,15 @@ export function CommandForm({
       onSubmit={submit}
       className={`form-grid ${className}`}
     >
-      <fieldset disabled={busy || !online}>
+      <fieldset disabled={busy || !online || disabled}>
         {children}
         <div className="form-actions">
+          {submitHint && <div className="form-submit-hint">{submitHint}</div>}
           <button className="primary" type="submit">
             {busy ? (
               <LoaderCircle size={18} className="spin" />
             ) : (
-              <CheckCircle2 size={17} />
+              submitIcon || <CheckCircle2 size={17} />
             )}{" "}
             {submitLabel || t("save")}
           </button>
@@ -594,12 +604,18 @@ export function SelectPatient({
   onChange,
   name,
   required = false,
+  clinical = false,
+  searchable = true,
+  selectRef,
 }: {
   patients: Row[];
   value: string;
   onChange: (id: string) => void;
   name?: string;
   required?: boolean;
+  clinical?: boolean;
+  searchable?: boolean;
+  selectRef?: React.Ref<HTMLSelectElement>;
 }) {
   const { t, lang, actor } = useApp();
   const [search, setSearch] = useState("");
@@ -609,12 +625,14 @@ export function SelectPatient({
     return () => clearTimeout(timer);
   }, [search]);
   const results = useResource<Row[]>(
-    actor?.portal === "staff" && query
+    actor?.portal === "staff" && searchable && query
       ? "/staff/patients?search=" + encodeURIComponent(query)
       : null,
   );
   const options =
-    query && actor?.portal === "staff" ? results.data || [] : patients;
+    searchable && query && actor?.portal === "staff"
+      ? results.data || []
+      : patients;
   const selected = patients.find((patient) => patient.id === value);
   const choices =
     selected && !options.some((patient) => patient.id === value)
@@ -622,7 +640,7 @@ export function SelectPatient({
       : options;
   return (
     <div className="patient-picker">
-      {actor?.portal === "staff" && (
+      {actor?.portal === "staff" && searchable && (
         <label className="field">
           <span>{lang === "ar" ? "بحث عن طفل" : "Find a child"}</span>
           <input
@@ -636,12 +654,26 @@ export function SelectPatient({
                 : "Name, phone or record ID"
             }
           />
+          {clinical && (
+            <Search
+              className="clinical-patient-search-icon"
+              size={22}
+              aria-hidden="true"
+            />
+          )}
           {results.error && <small role="alert">{results.error}</small>}
         </label>
       )}
       <label className="field">
-        <span>{t("patient")}</span>
+        <span>
+          {clinical
+            ? lang === "ar"
+              ? "اختر مريض"
+              : "Select a patient"
+            : t("patient")}
+        </span>
         <select
+          ref={selectRef}
           aria-label={t("patient")}
           name={name}
           required={required}
@@ -652,11 +684,14 @@ export function SelectPatient({
           {choices.map((p) => (
             <option key={p.id} value={p.id}>
               {field(p, "name")}
+              {clinical && p.patientNumber
+                ? ` (${lang === "ar" ? "ملف" : "Record"} ${p.patientNumber})`
+                : ""}
             </option>
           ))}
         </select>
       </label>
-      {query && (
+      {searchable && query && (
         <More
           resource={results}
           label={
@@ -673,14 +708,23 @@ export function Rows({
   rows,
   columns,
   onSelect,
+  selectedId,
+  scrollLabel,
 }: {
   rows: Row[];
   columns: { key: string; title: string; render?: (r: Row) => ReactNode }[];
   onSelect?: (r: Row) => void;
+  selectedId?: string;
+  scrollLabel?: string;
 }) {
   if (!rows.length) return <Empty />;
   return (
-    <div className="table-wrap">
+    <div
+      className="table-wrap"
+      role={scrollLabel ? "region" : undefined}
+      aria-label={scrollLabel}
+      tabIndex={scrollLabel ? 0 : undefined}
+    >
       <table>
         <thead>
           <tr>
@@ -693,7 +737,15 @@ export function Rows({
           {rows.map((r, i) => (
             <tr
               key={r.id || i}
-              onClick={() => onSelect?.(r)}
+              onClick={(event) => {
+                if (
+                  (event.target as HTMLElement).closest(
+                    "button, input, textarea, select, summary, a, form",
+                  )
+                )
+                  return;
+                onSelect?.(r);
+              }}
               className={onSelect ? "selectable" : ""}
             >
               {columns.map((c, index) => (
@@ -701,6 +753,11 @@ export function Rows({
                   {onSelect && index === 0 ? (
                     <button
                       className="row-select"
+                      aria-pressed={
+                        selectedId === undefined
+                          ? undefined
+                          : selectedId === r.id
+                      }
                       aria-label={String(
                         field(
                           r,

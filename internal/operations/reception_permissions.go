@@ -19,6 +19,9 @@ func receptionQueueManage(a core.Actor) bool {
 func receptionFinancialRead(a core.Actor) bool {
 	return canAny(a, "payments.record|payments.verify|refunds.request|refunds.approve|refunds.execute|reports.read")
 }
+func receptionPaymentChoiceRead(a core.Actor) bool {
+	return a.Portal == "staff" && canAny(a, "queue.read|queue.manage|visits.manage|appointments.manage|visits.intake|clinical.read")
+}
 func receptionPreparationRead(a core.Actor) bool {
 	return a.Can("visits.intake") || a.Can("clinical.read")
 }

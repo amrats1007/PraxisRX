@@ -27,16 +27,16 @@ func settleConsultation(t *testing.T, h *harness, id string) {
 		t.Fatal(err)
 	}
 }
-func TestRoomEntryRechecksPaymentTurnAndOperatingDay(t *testing.T) {
+func TestRoomEntryRechecksTurnAndOperatingDayIndependentlyOfPayment(t *testing.T) {
 	for _, tc := range []struct {
 		name, day, want string
 		order, amount   int
 		paid, charge    bool
 	}{
-		{"unpaid", "2026-10-06", "visit_payment_incomplete", 1, 10000, false, true},
+		{"unpaid", "2026-10-06", "", 1, 10000, false, true},
 		{"non-head", "2026-10-06", "visit_not_next", 2, 10000, true, true},
 		{"prior", "2026-10-05", "visit_operating_day_mismatch", 1, 10000, true, true},
-		{"missing", "2026-10-06", "consultation_charge_missing", 1, 0, false, false},
+		{"missing", "2026-10-06", "", 1, 0, false, false},
 		{"free", "2026-10-06", "", 1, 0, false, true},
 		{"settled", "2026-10-06", "", 1, 10000, true, true},
 	} {
@@ -149,7 +149,7 @@ func TestPreparationFiltersBeforePageAndScopedProjection(t *testing.T) {
 		permission      string
 		intake, payment bool
 		status          int
-	}{{"queue.read", false, false, 200}, {"visits.intake", true, false, 200}, {"clinical.read", true, false, 200}, {"clinical.write", false, false, 200}, {"results.capture", false, false, 200}, {"payments.record", false, true, 200}, {"patients.read", false, false, 403}, {"appointments.manage", false, false, 403}} {
+	}{{"queue.read", false, false, 200}, {"visits.intake", true, false, 200}, {"clinical.read", true, false, 200}, {"clinical.write", false, false, 200}, {"results.capture", false, false, 200}, {"payments.record", false, false, 200}, {"patients.read", false, false, 403}, {"appointments.manage", false, false, 403}} {
 		code, out := registrationCall(t, h, "GET", "reception/visits/complete/preparation", "", "", tc.permission)
 		if code != tc.status {
 			t.Fatal(tc, code, out)
@@ -216,16 +216,16 @@ func TestQueueEditsAndArrivalIsolatePreviousCohort(t *testing.T) {
 	}
 	h.post("visits/old/queue", `{"version":1,"queueOrder":1,"reason":"old"}`, "old-reorder", 409)
 }
-func TestRoomEntrySettledPendingTransferAndCurrentAuthority(t *testing.T) {
+func TestRoomEntryIgnoresLegacyPendingTransferAndRechecksAuthority(t *testing.T) {
 	h := setup(t)
 	seedReceptionVisit(t, h, "v", "p", "waiting", "2026-10-06T08:00:00Z", 1)
 	seedConsultation(t, h, "v", 10000, true)
 	if _, err := h.db.Exec(`INSERT INTO payment_reports(id,patient_id,visit_id,amount_minor,channel_id,channel_snapshot,reference,transferred_at,created_by,created_at) VALUES('pending','p','v',10000,'bank','{}','pending','2026-10-06T08:00:00Z','s','2026-10-06T08:00:00Z')`); err != nil {
 		t.Fatal(err)
 	}
-	data := receptionData(t, h, "?payment=settled", "queue.read", "payments.record")
+	data := receptionData(t, h, "?payment=unpaid", "queue.read")
 	r := data["rows"].([]any)[0].(map[string]any)["readiness"].(map[string]any)
-	if r["settled"] != true || r["hasPendingTransfer"] != true {
+	if r["paymentStatus"] != "unpaid" || r["settled"] != nil || r["hasPendingTransfer"] != nil {
 		t.Fatal(r)
 	}
 	h.post("visits/v/room-entry", `{"version":1}`, "enter", 200)
@@ -259,7 +259,7 @@ func TestPreparationScopedReadIdentityHistoryAndNoWrites(t *testing.T) {
 		t.Fatal(row)
 	}
 	readiness := row["readiness"].(map[string]any)
-	if readiness["paymentStatus"] != "unavailable" || readiness["reason"] != "consultation_charge_missing" {
+	if readiness["paymentStatus"] != "unpaid" || readiness["reason"] != nil {
 		t.Fatal(readiness)
 	}
 	for _, field := range []string{"settled", "payment", "adjustedMinor"} {

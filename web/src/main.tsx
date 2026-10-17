@@ -30,7 +30,7 @@ import "@fontsource/inter/latin-600.css";
 import "@fontsource/inter/latin-700.css";
 import { api, setCSRF, setLanguage, field, type Actor, type Row } from "./api";
 import { dictionary, displayLocale, type Lang } from "./i18n";
-import { AppContext, State, useResource } from "./ui";
+import { AppContext, State, useApp, useResource } from "./ui";
 import { Login, PasswordChange, Setup, PolicyAcknowledgement } from "./auth";
 import { Appointments, Patients, Queue } from "./operations";
 import { PatientFile } from "./patient-file";
@@ -53,6 +53,8 @@ import { AdministrationHome } from "./administration-home";
 import { AdministrationApplication } from "./administration-application";
 import { StaffHome } from "./staff-home";
 import { ReceptionShell } from "./reception-shell";
+import { ReceptionHome } from "./reception-home";
+import { DoctorApplications } from "./doctor-shell";
 import { ReceptionDesk } from "./reception-desk";
 import { receptionAliases } from "./reception-model";
 import {
@@ -177,6 +179,10 @@ function App() {
     actor?.portal === "staff" &&
     staffWorkspaceRole(actor) === "assistant" &&
     !administrative;
+  const doctor =
+    actor?.portal === "staff" &&
+    staffWorkspaceRole(actor) === "doctor" &&
+    !administrative;
   const t = (key: string) => (dictionary[lang] as Row)[key] || key;
   const notify = (message: string, isError = false) =>
     setToast({ message, error: isError });
@@ -227,7 +233,8 @@ function App() {
       if (
         !administrative &&
         staffWorkspaceRole(actor) === "doctor" &&
-        (context.newEntry || (page === "clinical" && workflowContext == null))
+        workflowContext == null &&
+        (context.newEntry || page === "clinical")
       ) {
         updateWorkflowContext(context);
         setView({ surface: "work", page: "clinical" });
@@ -250,7 +257,7 @@ function App() {
       setWorkflowContext(null);
       historyContexts.current.clear();
     },
-    !administrative && staffWorkspaceRole(actor) !== "admin",
+    !administrative && staffWorkspaceRole(actor) === "doctor",
   );
   useEffect(() => {
     const unauthorized = (event: Event) => {
@@ -538,6 +545,8 @@ function App() {
     <SystemHeader
       dark={dark}
       surface={actor ? location.surface : "public"}
+      reception={reception}
+      doctor={doctor}
       homeLabel={
         lang === "ar"
           ? administrative
@@ -575,6 +584,7 @@ function App() {
       menu={
         actor &&
         !administrative &&
+        !doctor &&
         !reception && (
           <button
             className="menu-button"
@@ -711,8 +721,9 @@ function App() {
             className="app-shell"
             data-workspace={location.surface}
             data-reception={reception || undefined}
+            data-doctor={doctor || undefined}
           >
-            {!administrative && !reception && (
+            {!administrative && !reception && !doctor && (
               <>
                 <div
                   className={"mobile-overlay " + (mobile ? "show" : "")}
@@ -791,7 +802,9 @@ function App() {
                       : "Development mode — isolated test data; do not use real patient information"}
                   </p>
                 )}
+                {doctor && <DoctorApplications />}
                 {!reception &&
+                  !(doctor && (active === "dashboard" || active === "clinical")) &&
                   (!administrative || active === "administration") && (
                     <div className="page-heading">
                       <div>
@@ -804,6 +817,32 @@ function App() {
                           </p>
                         )}
                         <h1>{pageTitle}</h1>
+                        {doctor && active !== "dashboard" && (
+                          <p className="doctor-page-description">
+                            {
+                              (
+                                {
+                                  clinical:
+                                    lang === "ar"
+                                      ? "راجع ملف الطفل ووثّق الرعاية وتابع زيارته."
+                                      : "Review the child’s history, document care and follow up.",
+                                  patients:
+                                    lang === "ar"
+                                      ? "ابحث عن الطفل واختر ملفه لعرض بياناته وإدارة زيارته."
+                                      : "Find a child and open their file to review details and manage their visit.",
+                                  appointments:
+                                    lang === "ar"
+                                      ? "عرض المواعيد لليوم المختار وإدارة حضور المرضى."
+                                      : "Review appointments for the selected day and manage arrivals.",
+                                  chat:
+                                    lang === "ar"
+                                      ? "محادثات داخل العيادة مرتبطة بالمرضى."
+                                      : "Patient-related conversations within the clinic.",
+                                } as Record<string, string>
+                              )[active]
+                            }
+                          </p>
+                        )}
                       </div>
                     </div>
                   )}
@@ -895,6 +934,7 @@ function Content({
   administrative: boolean;
   section?: string;
 }) {
+  const { actor } = useApp();
   if (administrative && page !== "administration")
     return (
       <AdministrationApplication id={page} section={section} clinic={clinic} />
@@ -904,7 +944,7 @@ function Content({
       return (
         <ReceptionDesk
           clinic={clinic}
-          section={section as "intake" | "payments" | "results" | undefined}
+          section={section as "intake" | "results" | undefined}
         />
       );
     case "patient-file":
@@ -912,7 +952,11 @@ function Content({
     case "patient-merge":
       return <PatientMerge />;
     case "dashboard":
-      return <StaffHome clinic={clinic} />;
+      return staffWorkspaceRole(actor) === "assistant" ? (
+        <ReceptionHome />
+      ) : (
+        <StaffHome clinic={clinic} />
+      );
     case "administration":
       return <AdministrationHome />;
     case "home":

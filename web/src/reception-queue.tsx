@@ -8,6 +8,7 @@ import {
   type ReceptionDay,
   type ReceptionRow,
 } from "./reception-model";
+import { visitPaymentLabel } from "./visit-payment-choice";
 import type { Row } from "./api";
 import { useApp } from "./ui";
 import { useReceptionListReorder } from "./reception-list-reorder";
@@ -15,7 +16,6 @@ import { displayLocale } from "./i18n";
 import {
   Ruler,
   FlaskConical,
-  Undo2,
   CalendarX2,
   Pencil,
   Clock3,
@@ -46,7 +46,12 @@ const visitActions = [
     en: "Test results",
     Icon: FlaskConical,
   },
-  { action: "refund", ar: "استرداد", en: "Refund", Icon: Undo2 },
+  {
+    action: "payment",
+    ar: "طريقة الدفع",
+    en: "Payment method",
+    Icon: CreditCard,
+  },
   {
     action: "cancel",
     ar: "إلغاء الزيارة",
@@ -64,7 +69,7 @@ const labels: Record<string, [string, string]> = {
   queueOrder: ["الدور", "Queue"],
   age: ["العمر", "Age"],
   identity: ["الملف", "Identity"],
-  payment: ["رسوم الزيارة", "Visit fee"],
+  payment: ["طريقة الدفع", "Payment method"],
 };
 export function QueuePanel({
   day,
@@ -164,33 +169,19 @@ export function QueuePanel({
       </ReceptionFact>
     );
   };
-  const paymentBadge = (row: ReceptionRow) => {
-    if (row.kind !== "visit") return null;
-    const status = row.readiness?.paymentStatus;
-    if (!status) return null;
-    const text: Record<string, [string, string]> = {
-      settled: ["رسوم الزيارة مسددة", "Fees settled"],
-      outstanding: ["رسوم الزيارة غير مكتملة", "Outstanding fee"],
-      unavailable: ["راجع رسوم الزيارة", "Review visit fee"],
-    };
-    const label = text[status]?.[lang === "ar" ? 0 : 1] || "—";
-    const compactPayment: Record<string, [string, string]> = {
-      settled: ["مسدد", "Settled"],
-      outstanding: ["غير مكتمل", "Outstanding"],
-      unavailable: ["راجع الرسوم", "Review fee"],
-    };
-    return (
-      <ReceptionPill
-        className={status}
-        Icon={CreditCard}
-        tone={status === "settled" ? "teal" : "warning"}
-        title={label}
-        label={label}
-      >
-        {compactPayment[status]?.[lang === "ar" ? 0 : 1] || label}
-      </ReceptionPill>
-    );
-  };
+  const paymentBadge = (row: ReceptionRow) => (
+    <ReceptionPill
+      Icon={CreditCard}
+      tone={
+        row.paymentMode === "cash" || row.paymentMode === "transfer"
+          ? "teal"
+          : "neutral"
+      }
+      label={visitPaymentLabel(row, lang)}
+    >
+      {visitPaymentLabel(row, lang)}
+    </ReceptionPill>
+  );
   const rank = (row: ReceptionRow) => (
     <span
       className="reception-rank"
@@ -301,7 +292,7 @@ export function QueuePanel({
       !!onAction &&
       row.kind === "visit" &&
       !!row.visitId &&
-      ["waiting", "in_room"].includes(row.status);
+      ["waiting", "in_room", "post_consultation"].includes(row.status);
     const actionButton = (item: (typeof visitActions)[number]) => {
       const { action, ar, en, Icon } = item;
       const label = lang === "ar" ? ar : en;
@@ -330,7 +321,13 @@ export function QueuePanel({
       );
     };
     const extra = canAct
-      ? visitActions.filter(({ action }) => actionPermissions[action])
+      ? visitActions.filter(
+          ({ action }) =>
+            actionPermissions[action] &&
+            (row.status !== "post_consultation" ||
+              action === "payment" ||
+              action === "results"),
+        )
       : [];
     return (
       <div className="reception-row-actions">
@@ -344,8 +341,6 @@ export function QueuePanel({
               disabled={
                 receptionAccessPending ||
                 !!day.room ||
-                (row.readiness?.paymentStatus != null &&
-                  row.readiness.paymentStatus !== "settled") ||
                 (row.readiness?.preparationStatus != null &&
                   row.readiness.preparationStatus !== "complete")
               }
@@ -359,25 +354,27 @@ export function QueuePanel({
               <DoorOpen size={18} aria-hidden="true" />
             </button>
           )}
-        {canAct && actionPermissions.exit && (
-          <button
-            type="button"
-            className="reception-icon-action reception-room-exit-action"
-            aria-label={lang === "ar" ? "خروج من الغرفة" : "Exit room"}
-            title={
-              lang === "ar"
-                ? "تسجيل خروج المريض من الغرفة"
-                : "Record patient room exit"
-            }
-            disabled={receptionAccessPending || row.status !== "in_room"}
-            onClick={(event) => {
-              event.currentTarget.focus();
-              onAction?.(row, "exit");
-            }}
-          >
-            <LogOut size={18} aria-hidden="true" />
-          </button>
-        )}
+        {canAct &&
+          row.status !== "post_consultation" &&
+          actionPermissions.exit && (
+            <button
+              type="button"
+              className="reception-icon-action reception-room-exit-action"
+              aria-label={lang === "ar" ? "خروج من الغرفة" : "Exit room"}
+              title={
+                lang === "ar"
+                  ? "تسجيل خروج المريض من الغرفة"
+                  : "Record patient room exit"
+              }
+              disabled={receptionAccessPending || row.status !== "in_room"}
+              onClick={(event) => {
+                event.currentTarget.focus();
+                onAction?.(row, "exit");
+              }}
+            >
+              <LogOut size={18} aria-hidden="true" />
+            </button>
+          )}
         {(extra.length > 0 || onOpenFile) && (
           <ReceptionActionMenu
             label={lang === "ar" ? "مزيد من الإجراءات" : "More actions"}

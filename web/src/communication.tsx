@@ -29,9 +29,11 @@ function ReactMetric({ label, value }: { label: string; value: any }) {
 export function Chat({ guardian = false }: { guardian?: boolean }) {
   const { t, lang, actor, accessRevision } = useApp();
   const prefix = guardian ? "/guardian" : "/staff";
-  const lookup = (permission: string) => guardian || hasPermission(actor, permission);
+  const lookup = (permission: string) =>
+    guardian || hasPermission(actor, permission);
   const [selected, setSelected] = useState<Row | null>(null);
   const [newPatient, setNewPatient] = useState("");
+  const [threadSearch, setThreadSearch] = useState("");
   useEffect(() => {
     setSelected(null);
     setNewPatient("");
@@ -57,15 +59,19 @@ export function Chat({ guardian = false }: { guardian?: boolean }) {
       : null,
   );
   const [create, setCreate] = useState(false);
+  const doctor = !guardian && staffWorkspaceRole(actor) === "doctor";
+  const newConversation = (!guardian || children(patients.data).length > 0) && (
+    <button
+      className="primary"
+      aria-expanded={create}
+      onClick={() => setCreate(!create)}
+    >
+      {t("new")} {lang === "ar" ? "محادثة" : "thread"}
+    </button>
+  );
   return (
-    <>
-      <div className="toolbar">
-        {(!guardian || children(patients.data).length > 0) && (
-          <button className="primary" onClick={() => setCreate(!create)}>
-            {t("new")} {lang === "ar" ? "محادثة" : "thread"}
-          </button>
-        )}
-      </div>
+    <div className={doctor ? "doctor-chat" : ""}>
+      {!doctor && <div className="toolbar">{newConversation}</div>}
       {create && (
         <Card title={lang === "ar" ? "محادثة جديدة" : "New conversation"}>
           <CommandForm
@@ -130,108 +136,179 @@ export function Chat({ guardian = false }: { guardian?: boolean }) {
       )}
       <div className="chat-layout">
         <Card title={t("chat")}>
+          {doctor && (
+            <>
+              <div className="toolbar">{newConversation}</div>
+              <label className="field thread-search">
+                <span>
+                  {lang === "ar"
+                    ? "البحث في المحادثات"
+                    : "Search conversations"}
+                </span>
+                <input
+                  type="search"
+                  value={threadSearch}
+                  onChange={(e) => setThreadSearch(e.target.value)}
+                />
+              </label>
+            </>
+          )}
           <State resource={threads}>
-            {(threads.data || []).map((thread) => (
-              <button
-                key={thread.id}
-                className={
-                  "thread " + (selected?.id === thread.id ? "active" : "")
-                }
-                onClick={() => setSelected(thread)}
-              >
-                <strong>{thread.title}</strong>
-                <small>{date(field(thread, "createdAt"), lang)}</small>
-              </button>
-            ))}
-            {!(threads.data || []).length && <Empty />}
+            {(threads.data || [])
+              .filter(
+                (thread) =>
+                  !doctor ||
+                  String(thread.title || "")
+                    .toLocaleLowerCase()
+                    .includes(threadSearch.toLocaleLowerCase()),
+              )
+              .map((thread) => (
+                <button
+                  key={thread.id}
+                  className={
+                    "thread " + (selected?.id === thread.id ? "active" : "")
+                  }
+                  aria-pressed={selected?.id === thread.id}
+                  onClick={() => setSelected(thread)}
+                >
+                  <strong>{thread.title}</strong>
+                  <small>{date(field(thread, "createdAt"), lang)}</small>
+                </button>
+              ))}
+            {!(threads.data || []).filter(
+              (thread) =>
+                !doctor ||
+                String(thread.title || "")
+                  .toLocaleLowerCase()
+                  .includes(threadSearch.toLocaleLowerCase()),
+            ).length && <Empty />}
           </State>
         </Card>
-        {selected ? <Conversation key={selected.id} thread={selected} guardian={guardian}/> : <Card title={t("chat")}><Empty/></Card>}
+        {selected ? (
+          <Conversation
+            key={selected.id}
+            thread={{
+              ...selected,
+              patientName:
+                children(patients.data).find(
+                  (patient) => patient.id === selected.patientId,
+                )?.name || selected.patientName,
+            }}
+            guardian={guardian}
+          />
+        ) : (
+          <Card className="conversation-card" title={t("chat")}>
+            <p className="muted">
+              {lang === "ar"
+                ? "اختر محادثة لعرض الرسائل والمرفقات."
+                : "Select a conversation to view messages and attachments."}
+            </p>
+          </Card>
+        )}
       </div>
-    </>
+    </div>
   );
 }
-export function Conversation({thread,patientId,guardian=false,reception=false}:{thread:Row;patientId?:string;guardian?:boolean;reception?:boolean}){
- const{actor,lang,t}=useApp(),prefix=guardian?"/guardian":"/staff";
- const messages=useResource<Row[]>(`${prefix}/chat/${encodeURIComponent(thread.id)}/messages`);
- return <Card title={thread.title||t("chat")}>
-            <>
-              <State resource={messages}>
-                <div className="messages">
-                  {(messages.data || []).map((m) => (
-                    <article
-                      key={m.id}
-                      className={
-                        "message " +
-                        (field(m, "actorId") === actor!.id ? "own" : "")
-                      }
-                    >
-                      <p>{m.body}</p>
-                      <small>{date(field(m, "createdAt"), lang)}</small>
-                      {!guardian && hasPermission(actor,"clinical.write") && (
-                        <details>
-                          <summary>
-                            {lang === "ar"
-                              ? "حفظ كمصدر سريري"
-                              : "Save as clinical source"}
-                          </summary>
-                          <CommandForm
-                            onSubmit={(v) =>
-                              api(
-                                "/staff/chat/" + thread.id + "/save-clinical",
-                                "POST",
-                                {
-                                  messageId: m.id,
-                                  kind: v.kind,
-                                  visitId: v.visitId || undefined,
-                                },
-                              )
-                            }
-                          >
-                            <Field
-                              name="kind"
-                              label={
-                                lang === "ar" ? "نوع السجل" : "Record kind"
-                              }
-                              required
-                              options={[
-                                { value: "note", label: t("clinicalNote") },
-                                { value: "followup", label: t("followup") },
-                              ]}
-                            />
-                            <Field
-                              name="visitId"
-                              label={
-                                lang === "ar"
-                                  ? "رقم الزيارة إن وجد"
-                                  : "Visit ID, if applicable"
-                              }
-                            />
-                          </CommandForm>
-                        </details>
-                      )}
-                    </article>
-                  ))}
-                </div>
-              </State>
-              {reception ? <FamilyMessageComposer thread={thread}/> : (
-              <CommandForm
-                submitLabel={t("send")}
-                onSubmit={(v) =>
-                  api(prefix + "/chat/" + thread.id + "/messages", "POST", v)
+export function Conversation({
+  thread,
+  patientId,
+  guardian = false,
+  reception = false,
+}: {
+  thread: Row;
+  patientId?: string;
+  guardian?: boolean;
+  reception?: boolean;
+}) {
+  const { actor, lang, t } = useApp(),
+    prefix = guardian ? "/guardian" : "/staff";
+  const messages = useResource<Row[]>(
+    `${prefix}/chat/${encodeURIComponent(thread.id)}/messages`,
+  );
+  return (
+    <Card className="conversation-card" title={thread.title || t("chat")}>
+      <>
+        {!guardian && !reception && thread.patientName && (
+          <p className="conversation-context">
+            {t("patient")}: {thread.patientName}
+          </p>
+        )}
+        <State resource={messages}>
+          <div className="messages">
+            {(messages.data || []).map((m) => (
+              <article
+                key={m.id}
+                className={
+                  "message " + (field(m, "actorId") === actor!.id ? "own" : "")
                 }
               >
-                <Field name="body" label={t("chat")} type="textarea" required />
-              </CommandForm>
-              )}
-              <Attachments
-                patientId={field(thread, "patientId")}
-                threadId={thread.id}
-                guardian={guardian}
-                readOnly={reception && !hasPermission(actor,"attachments.upload")}
-              />
-            </>
- </Card>
+                <p>{m.body}</p>
+                <small>{date(field(m, "createdAt"), lang)}</small>
+                {!guardian && hasPermission(actor, "clinical.write") && (
+                  <details>
+                    <summary>
+                      {lang === "ar"
+                        ? "حفظ كمصدر سريري"
+                        : "Save as clinical source"}
+                    </summary>
+                    <CommandForm
+                      onSubmit={(v) =>
+                        api(
+                          "/staff/chat/" + thread.id + "/save-clinical",
+                          "POST",
+                          {
+                            messageId: m.id,
+                            kind: v.kind,
+                            visitId: v.visitId || undefined,
+                          },
+                        )
+                      }
+                    >
+                      <Field
+                        name="kind"
+                        label={lang === "ar" ? "نوع السجل" : "Record kind"}
+                        required
+                        options={[
+                          { value: "note", label: t("clinicalNote") },
+                          { value: "followup", label: t("followup") },
+                        ]}
+                      />
+                      <Field
+                        name="visitId"
+                        label={
+                          lang === "ar"
+                            ? "رقم الزيارة إن وجد"
+                            : "Visit ID, if applicable"
+                        }
+                      />
+                    </CommandForm>
+                  </details>
+                )}
+              </article>
+            ))}
+          </div>
+        </State>
+        {reception ? (
+          <FamilyMessageComposer thread={thread} />
+        ) : (
+          <CommandForm
+            submitLabel={t("send")}
+            onSubmit={(v) =>
+              api(prefix + "/chat/" + thread.id + "/messages", "POST", v)
+            }
+          >
+            <Field name="body" label={t("chat")} type="textarea" required />
+          </CommandForm>
+        )}
+        <Attachments
+          patientId={field(thread, "patientId")}
+          threadId={thread.id}
+          guardian={guardian}
+          readOnly={reception && !hasPermission(actor, "attachments.upload")}
+        />
+      </>
+    </Card>
+  );
 }
 export function Attachments({
   patientId,
@@ -251,12 +328,19 @@ export function Attachments({
   const { t, lang } = useApp();
   const prefix = guardian ? "/guardian" : "/staff";
   const r = useResource<Row[]>(
-    patientId ? prefix + "/attachments?patientId=" + encodeURIComponent(patientId) + (threadId ? "&threadId="+encodeURIComponent(threadId) : "") : null,
+    patientId
+      ? prefix +
+          "/attachments?patientId=" +
+          encodeURIComponent(patientId) +
+          (threadId ? "&threadId=" + encodeURIComponent(threadId) : "")
+      : null,
   );
   if (!patientId) return null;
   return (
     <details>
-      <summary>{readOnly ? (lang==="ar"?"المرفقات":"Attachments") : t("upload")}</summary>
+      <summary>
+        {readOnly ? (lang === "ar" ? "المرفقات" : "Attachments") : t("upload")}
+      </summary>
       <State resource={r}>
         <Rows
           rows={(r.data || []).filter((file) =>
@@ -290,45 +374,47 @@ export function Attachments({
           ]}
         />
       </State>
-      {!readOnly && <CommandForm
-        submitLabel={t("upload")}
-        onSubmit={async (v, form) => {
-          const input = form.elements.namedItem("file") as HTMLInputElement;
-          const file = input.files?.[0];
-          if (!file) throw new Error("Select file");
-          const data = new FormData();
-          data.append("file", file);
-          data.append("patientId", patientId);
-          if (recordId) data.append("recordId", recordId);
-          if (testOrderId) data.append("testOrderId", testOrderId);
-          if (testOrderId && v.reason) data.append("reason", v.reason);
-          if (threadId) data.append("threadId", threadId);
-          return api(prefix + "/attachments", "POST", data);
-        }}
-      >
-        <Field
-          name="file"
-          label={lang === "ar" ? "ملف المرفق" : "Attachment file"}
-          type="file"
-          required
-        />
-        {testOrderId && (
+      {!readOnly && (
+        <CommandForm
+          submitLabel={t("upload")}
+          onSubmit={async (v, form) => {
+            const input = form.elements.namedItem("file") as HTMLInputElement;
+            const file = input.files?.[0];
+            if (!file) throw new Error("Select file");
+            const data = new FormData();
+            data.append("file", file);
+            data.append("patientId", patientId);
+            if (recordId) data.append("recordId", recordId);
+            if (testOrderId) data.append("testOrderId", testOrderId);
+            if (testOrderId && v.reason) data.append("reason", v.reason);
+            if (threadId) data.append("threadId", threadId);
+            return api(prefix + "/attachments", "POST", data);
+          }}
+        >
           <Field
-            name="reason"
-            label={
-              lang === "ar"
-                ? "سبب إضافة أو تصحيح مستند النتيجة"
-                : "Additional/revised result-document reason"
-            }
-            type="textarea"
-            help={
-              lang === "ar"
-                ? "مطلوب عند رفع مستند إضافي أو نتيجة مصححة؛ يعاد انتظار مراجعة الطبيب."
-                : "Required for additional or corrected documents. Physician review is required again."
-            }
+            name="file"
+            label={lang === "ar" ? "ملف المرفق" : "Attachment file"}
+            type="file"
+            required
           />
-        )}
-      </CommandForm>}
+          {testOrderId && (
+            <Field
+              name="reason"
+              label={
+                lang === "ar"
+                  ? "سبب إضافة أو تصحيح مستند النتيجة"
+                  : "Additional/revised result-document reason"
+              }
+              type="textarea"
+              help={
+                lang === "ar"
+                  ? "مطلوب عند رفع مستند إضافي أو نتيجة مصححة؛ يعاد انتظار مراجعة الطبيب."
+                  : "Required for additional or corrected documents. Physician review is required again."
+              }
+            />
+          )}
+        </CommandForm>
+      )}
     </details>
   );
 }

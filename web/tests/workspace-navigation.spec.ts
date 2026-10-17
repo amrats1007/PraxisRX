@@ -1,6 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 test.use({ serviceWorkers: "block" });
+test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
 async function workspace(
   page: Page,
@@ -58,8 +60,9 @@ test("doctor keeps administration separate and returns to the clinical workspace
     "users.manage",
     "chat.use",
   ]);
-  const nav = page.locator(".sidebar nav");
-  await expect(page.locator(".sidebar")).toBeVisible();
+  const nav = page.locator(".doctor-app-cards");
+  await expect(page.locator(".sidebar")).toHaveCount(0);
+  await expect(page.locator(".doctor-app-cards")).toBeVisible();
   await expect(
     nav.getByRole("button", { name: "Settings", exact: true }),
   ).toHaveCount(0);
@@ -80,7 +83,8 @@ test("doctor keeps administration separate and returns to the clinical workspace
     .getByRole("button", { name: "Return to my workspace", exact: true })
     .click();
   await expect(page).toHaveURL(/\/staff\/dashboard$/);
-  await expect(page.locator(".sidebar")).toBeVisible();
+  await expect(page.locator(".sidebar")).toHaveCount(0);
+  await expect(page.locator(".doctor-app-cards")).toBeVisible();
   await expect(
     nav.getByRole("button", { name: "Settings", exact: true }),
   ).toHaveCount(0);
@@ -99,7 +103,7 @@ test("unauthorized administrative deep link canonicalizes without administrative
     ["patients.read", "appointments.manage"],
     "/staff/admin/settings",
   );
-  await expect(page).toHaveURL(/\/staff\/reception$/);
+  await expect(page).toHaveURL(/\/staff\/dashboard$/);
   await expect(
     page.getByRole("button", {
       name: "Open administration workspace",
@@ -124,7 +128,7 @@ test("dedicated administrator lands in administration with no operational naviga
   ]);
   await expect(page).toHaveURL(/\/staff\/admin$/);
   await expect(page.locator(".sidebar")).toHaveCount(0);
-  const nav = page.locator(".sidebar nav");
+  const nav = page.locator(".doctor-app-cards");
   await expect(
     nav.getByRole("button", { name: "Patients", exact: true }),
   ).toHaveCount(0);
@@ -194,7 +198,8 @@ test("legacy full-capability doctor keeps clinical workspace and administrative 
   page,
 }) => {
   await workspace(page, "", ["*"]);
-  await expect(page.locator(".sidebar")).toBeVisible();
+  await expect(page.locator(".sidebar")).toHaveCount(0);
+  await expect(page.locator(".doctor-app-cards")).toBeVisible();
   await expect(
     page.getByRole("button", {
       name: "Open administration workspace",
@@ -203,7 +208,7 @@ test("legacy full-capability doctor keeps clinical workspace and administrative 
   ).toBeVisible();
   await expect(
     page
-      .locator(".sidebar nav")
+      .locator(".doctor-app-cards")
       .getByRole("button", { name: "Clinical workspace", exact: true }),
   ).toBeVisible();
 });

@@ -325,8 +325,12 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
     .getByRole("button", { name: "تسجيل الدخول", exact: true })
     .click();
   await expect(
-    secretary.getByRole("heading", { name: "مكتب الاستقبال", level: 1 }),
+    secretary.getByRole("heading", { name: "متابعة اليوم في لمحة", level: 1 }),
   ).toBeVisible();
+  await secretary
+    .locator(".reception-app-cards")
+    .getByRole("button", { name: "مكتب حجز وتسجيل", exact: true })
+    .click();
   await expect(secretary.locator(".sidebar")).toHaveCount(0);
   const todayResponse = await page.request.get("/api/v1/staff/reception/day");
   const today = (await todayResponse.json()).data.day;
@@ -434,8 +438,8 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
     patient.id,
     { timeout: 2000 },
   );
-  await expect(page.getByLabel("العيادة والسجل", { exact: true })).toHaveValue(
-    visit.id,
+  await expect(page.locator(".clinical-patient-summary")).toContainText(
+    "Synthetic journey complaint",
     { timeout: 2000 },
   );
   await page.screenshot({
@@ -568,10 +572,17 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
   await expect(page.getByLabel("الفحص السريري", { exact: true })).toHaveCount(
     0,
   );
-  await page.getByLabel("المريض", { exact: true }).selectOption(patient.id);
   await page
-    .getByLabel("العيادة والسجل", { exact: true })
-    .selectOption(visit.id);
+    .locator(".doctor-app-cards")
+    .getByRole("button", { name: "الرئيسية", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "متابعة الزيارة", exact: true })
+    .click();
+  await page
+    .locator(".tabs")
+    .getByRole("button", { name: "التوثيق السريري", exact: true })
+    .click();
   await expect(note.getByLabel("الفحص السريري", { exact: true })).toHaveValue(
     "Synthetic examination, directly entered by the physician",
   );
@@ -847,10 +858,10 @@ test("staff register actual patient and offline form does not submit", async ({
   await page.getByLabel("كلمة المرور", { exact: true }).fill(password);
   await page.getByRole("button", { name: "تسجيل الدخول", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "يوم العمل", exact: true }),
+    page.getByRole("heading", { name: "رعاية مرضاك، خطوة بخطوة", exact: true }),
   ).toBeVisible();
   await page
-    .locator(".sidebar")
+    .locator(".doctor-app-cards")
     .getByRole("button", { name: "المرضى", exact: true })
     .click();
   await page.getByRole("button", { name: "إضافة المريض", exact: true }).click();
@@ -1829,7 +1840,6 @@ test("clinical timeline loads older actual records without reversing the newest-
       auth.csrf,
     );
   await page.goto("/staff/clinical");
-  await page.getByLabel("بحث عن طفل", { exact: true }).fill(patient.name);
   await expect(
     page
       .getByLabel("المريض", { exact: true })

@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"github.com/misktech/praxisrx/internal/clinic"
 	"github.com/misktech/praxisrx/internal/core"
 	"net/http"
 	"strings"
@@ -67,15 +66,11 @@ func (s *Service) registration(w http.ResponseWriter, r *http.Request) {
 	}
 	a := core.ActorFrom(r.Context())
 	id := r.PathValue("id")
-	if in.PriceAdjustmentMinor != nil && !a.Can("payments.record") {
-		core.Fail(w, r, core.E("forbidden", 403))
-		return
-	}
 	ctx := receptionCommandAuthority(r.Context(), a, "queue.manage|visits.manage")
-	if in.PriceAdjustmentMinor != nil {
-		ctx = receptionCommandAuthority(ctx, a, "queue.manage|visits.manage", "payments.record")
-	}
 	result, err := s.e.Command(ctx, a, core.Key(r), "visit.registration", id, in, func(tx *sql.Tx) (any, error) {
+		if in.PriceAdjustmentMinor != nil {
+			return nil, core.E("invalid_input", 400)
+		}
 		if err := core.Version(tx, ctx, "visits", id, in.Version); err != nil {
 			return nil, err
 		}
@@ -100,45 +95,19 @@ func (s *Service) registration(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		_, _, price, err := visitPrice(c, in.VisitType, in.Priority)
+		_, _, _, err = visitPrice(c, in.VisitType, in.Priority)
 		if err != nil {
 			return nil, err
 		}
 		required := old["requirements"]
-		changed := old["visitType"] != in.VisitType || old["priority"] != in.Priority
 		if old["visitType"] != in.VisitType {
 			required, err = s.requiredFields(ctx, tx, in.VisitType)
 			if err != nil {
 				return nil, err
 			}
 		}
-		var difference int64
-		if changed {
-			payment, err := clinic.New(s.e).VisitPaymentReadinessTx(ctx, tx, id)
-			if err != nil {
-				return nil, err
-			}
-			difference = price - payment.AdjustedMinor
-		}
-		if difference != 0 {
-			current, err := receptionStoredActor(ctx, tx, a.ID)
-			if err != nil {
-				return nil, err
-			}
-			if !a.Can("payments.record") || !current.Can("payments.record") {
-				return nil, core.E("forbidden", 403)
-			}
-			if in.PriceAdjustmentMinor == nil || *in.PriceAdjustmentMinor != difference {
-				return nil, core.E("visit_price_confirmation_required", 409)
-			}
-			if _, err = clinic.New(s.e).AdjustConsultationTx(ctx, tx, id, difference, in.Reason); err != nil {
-				return nil, err
-			}
-		} else if in.PriceAdjustmentMinor != nil && *in.PriceAdjustmentMinor != 0 {
-			return nil, core.E("visit_price_confirmation_required", 409)
-		}
 		reg := old["registration"].(map[string]any)
-		if err = s.history(ctx, tx, old["patientId"].(string), map[string]any{"action": "visit_registration", "visitId": id, "reason": in.Reason, "before": map[string]any{"visitType": old["visitType"], "priority": old["priority"], "requirements": old["requirements"], "registration": reg}, "after": map[string]any{"visitType": in.VisitType, "priority": in.Priority, "requirements": required, "source": in.Source, "notes": in.Notes}, "priceAdjustmentMinor": difference}); err != nil {
+		if err = s.history(ctx, tx, old["patientId"].(string), map[string]any{"action": "visit_registration", "visitId": id, "reason": in.Reason, "before": map[string]any{"visitType": old["visitType"], "priority": old["priority"], "requirements": old["requirements"], "registration": reg}, "after": map[string]any{"visitType": in.VisitType, "priority": in.Priority, "requirements": required, "source": in.Source, "notes": in.Notes}}); err != nil {
 			return nil, err
 		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO visit_registration(visit_id,operating_day,source,notes) VALUES(?,?,?,?) ON CONFLICT(visit_id) DO UPDATE SET source=excluded.source,notes=excluded.notes`, id, reg["operatingDay"], in.Source, in.Notes); err != nil {
@@ -283,7 +252,7 @@ func (s *Service) preparation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	loc := start.Location()
-	rs, err := tx.QueryContext(ctx, receptionCandidates+` WHERE c.visit_id=? AND c.status IN ('waiting','in_room')`, day, day, core.Time(start), core.Time(next), day, core.Time(start), core.Time(next), r.PathValue("id"))
+	rs, err := tx.QueryContext(ctx, receptionCandidates+` WHERE c.visit_id=? AND c.status IN ('waiting','in_room','post_consultation')`, day, day, core.Time(start), core.Time(next), day, core.Time(start), core.Time(next), r.PathValue("id"))
 	if err != nil {
 		core.Fail(w, r, err)
 		return

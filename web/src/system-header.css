@@ -33,7 +33,11 @@ html {
   );
 }
 
-.system-header.topbar[data-header-surface="admin"] {
+.system-header.topbar:is(
+    [data-header-surface="admin"],
+    [data-reception="true"],
+    [data-doctor="true"]
+  ) {
   padding-inline: max(
     var(--workspace-content-gutter),
     calc(

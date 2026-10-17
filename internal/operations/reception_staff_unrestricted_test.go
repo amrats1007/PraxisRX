@@ -28,7 +28,7 @@ func TestStaffReceptionArrivalDefaultsToServerNowAndReplays(t *testing.T) {
 	var visits, charges int
 	h.db.QueryRow("SELECT COUNT(*) FROM visits").Scan(&visits)
 	h.db.QueryRow("SELECT COUNT(*) FROM charges").Scan(&charges)
-	if visits != 1 || charges != 1 {
+	if visits != 1 || charges != 0 {
 		t.Fatalf("replay created visits=%d charges=%d", visits, charges)
 	}
 }

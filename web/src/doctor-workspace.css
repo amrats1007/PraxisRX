@@ -1,0 +1,533 @@
+.app-shell[data-doctor="true"] > .workspace {
+  margin-inline-start: 0;
+  width: 100%;
+  min-width: 0;
+}
+.app-shell[data-doctor="true"] .workspace-main {
+  padding-top: 30px;
+}
+.doctor-app-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  min-width: 0;
+  margin-bottom: 20px;
+}
+.doctor-app-card {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  width: max-content;
+  max-width: 100%;
+  min-width: 0;
+  padding: 6px 10px;
+  gap: 6px;
+  text-align: start;
+  justify-content: flex-start;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--navy);
+}
+.doctor-app-card > svg {
+  flex-shrink: 0;
+}
+.doctor-app-card > svg:first-child {
+  width: 20px;
+  height: 20px;
+  color: var(--teal);
+}
+.doctor-app-card > svg:last-child {
+  margin-inline-start: auto;
+  width: 14px;
+  height: 14px;
+}
+.doctor-app-card-copy {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.doctor-app-card-copy strong {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.doctor-app-card-copy small {
+  font-size: 11px;
+  line-height: 1.4;
+  font-weight: 400;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.doctor-app-card[aria-current="page"] {
+  background: var(--teal-soft);
+  border-color: var(--teal);
+}
+.doctor-app-card[aria-current="page"] > svg:first-child {
+  color: var(--teal);
+}
+.doctor-app-card:hover {
+  border-color: var(--teal);
+}
+.doctor-app-card:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+}
+.app-shell[data-doctor="true"] .page-heading {
+  margin-bottom: 20px;
+}
+.app-shell[data-doctor="true"] .page-heading > div {
+  width: 100%;
+}
+.app-shell[data-doctor="true"] .page-heading h1 {
+  font-size: clamp(1.6rem, 2.3vw, 2.15rem);
+  margin-block: 2px 6px;
+}
+.app-shell[data-doctor="true"] .page-heading p {
+  font-size: 13px;
+}
+.app-shell[data-doctor="true"] .page-heading .doctor-page-description {
+  font-size: 15px;
+  margin-top: 6px;
+}
+.app-shell[data-doctor="true"] .card {
+  border-radius: 12px;
+  box-shadow: none;
+  min-width: 0;
+}
+.app-shell[data-doctor="true"] .card-title h2 {
+  font-size: 17px;
+}
+.app-shell[data-doctor="true"] table {
+  font-size: 14px;
+}
+.app-shell[data-doctor="true"] th {
+  font-weight: 500;
+}
+.app-shell[data-doctor="true"] td {
+  padding-block: 18px;
+}
+.app-shell[data-doctor="true"] .row-select {
+  color: var(--navy);
+  font-weight: 700;
+}
+.app-shell[data-doctor="true"] .staff-home-eyebrow,
+.app-shell[data-doctor="true"] .staff-home-date {
+  display: none;
+}
+.app-shell[data-doctor="true"] .staff-home-intro h1 {
+  margin-top: 0;
+  margin-bottom: 0.5rem;
+  font-size: 22px;
+}
+.app-shell[data-doctor="true"] .staff-home-intro {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+.app-shell[data-doctor="true"] .staff-home-stats > div {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.app-shell[data-doctor="true"] .staff-home-stats > div > svg {
+  color: var(--teal);
+  grid-column: 1;
+  grid-row: 1 / 3;
+  align-self: center;
+}
+.app-shell[data-doctor="true"] .staff-home-stats > div > span,
+.app-shell[data-doctor="true"] .staff-home-stats > div > strong {
+  grid-column: 2;
+}
+.app-shell[data-doctor="true"] .staff-home-primary-grid > .card:first-child {
+  border-top: 1px solid var(--border);
+}
+.doctor-patients tr:has([aria-pressed="true"]) {
+  background: var(--teal-soft);
+}
+.app-shell[data-doctor="true"] .staff-home-stats {
+  border: 0;
+  background: transparent;
+  gap: 14px;
+}
+.app-shell[data-doctor="true"] .staff-home-stats > div {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 16px 22px;
+}
+.app-shell[data-doctor="true"] .staff-home-stats strong {
+  color: var(--teal);
+  order: 2;
+}
+.app-shell[data-doctor="true"] .staff-home-primary-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.app-shell[data-doctor="true"] .staff-home-current {
+  background: var(--teal-soft);
+  border-radius: 12px;
+  padding: 20px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.app-shell[data-doctor="true"] .staff-home-current > svg {
+  display: none;
+}
+.app-shell[data-doctor="true"] .staff-home-current > h3,
+.app-shell[data-doctor="true"] .staff-home-current > p {
+  grid-column: 1 / -1;
+}
+.app-shell[data-doctor="true"] .staff-home-current > .primary {
+  width: auto;
+}
+.app-shell[data-doctor="true"] .staff-home-primary-grid > .card,
+.app-shell[data-doctor="true"] .staff-home > .card {
+  padding: 18px;
+  margin-bottom: 0;
+}
+.app-shell[data-doctor="true"] .staff-home-person {
+  padding-block: 9px;
+}
+.app-shell[data-doctor="true"] .staff-home .card-title {
+  margin-bottom: 14px;
+}
+.app-shell[data-doctor="true"] .staff-home-shortcuts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.app-shell[data-doctor="true"] .staff-home-shortcuts small {
+  display: none;
+}
+.app-shell[data-doctor="true"] .staff-home-shortcuts > button {
+  padding: 12px;
+}
+.app-shell[data-doctor="true"] .staff-home-workflow {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+}
+.app-shell[data-doctor="true"] .clinical-context {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 26px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  text-align: start;
+}
+.app-shell[data-doctor="true"] .clinical-context > strong {
+  font-size: 21px;
+  margin-inline-end: auto;
+}
+.app-shell[data-doctor="true"] .clinical-context > p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.app-shell[data-doctor="true"] .clinical-context > small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.app-shell[data-doctor="true"] .clinical-context > span {
+  font-size: 14px;
+}
+.app-shell[data-doctor="true"] .clinical-documentation-card {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.app-shell[data-doctor="true"] .clinical-documentation-card > .card-title {
+  display: none;
+}
+.app-shell[data-doctor="true"] .clinical-workflow-tabs {
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.app-shell[data-doctor="true"] .clinical-tab-group {
+  border-radius: 12px;
+  background: var(--surface);
+}
+.app-shell[data-doctor="true"] .clinical-tab-group > span,
+.app-shell[data-doctor="true"] .clinical-workflow-tabs.tabs button {
+  font-size: 12px;
+}
+.app-shell[data-doctor="true"] .clinical-note-form {
+  gap: 14px;
+}
+.app-shell[data-doctor="true"] .clinical-note-form > fieldset > .field {
+  grid-column: auto;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.app-shell[data-doctor="true"] .clinical-note-form > fieldset > .field > span {
+  font-weight: 700;
+}
+.app-shell[data-doctor="true"] .clinical-note-form textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+.app-shell[data-doctor="true"] .clinical-note-form .form-actions {
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  justify-content: flex-end;
+}
+.doctor-patients .master-detail {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+}
+.doctor-patients .patient-directory {
+  min-height: 520px;
+}
+.doctor-patients .patient-directory > .card-title {
+  display: none;
+}
+.doctor-patients .search {
+  min-width: 0;
+  flex: 1;
+}
+.doctor-patients .search button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.doctor-patients .patient-profile .row-actions > button {
+  flex: 1;
+  min-width: 120px;
+}
+.doctor-patients .patient-profile .row-actions > button:nth-child(2) {
+  background: var(--teal);
+  color: var(--surface);
+  border-color: var(--teal);
+}
+.app-shell[data-doctor="true"] .clinical-note-form > fieldset {
+  gap: 14px;
+}
+.app-shell[data-doctor="true"] .page-heading > div {
+  position: relative;
+}
+.app-shell[data-doctor="true"] .page-heading > div > p:first-child {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 18px;
+}
+.app-shell[data-doctor="true"] .page-heading h1 {
+  padding-inline-end: 220px;
+}
+.doctor-patients .patient-directory table thead {
+  background: var(--bg);
+}
+.doctor-patients .patient-profile-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 20px 0;
+}
+.doctor-patients .patient-profile-tabs button {
+  flex: 1;
+}
+.doctor-patients .patient-profile-tabs [aria-pressed="true"] {
+  background: var(--teal-soft);
+  color: var(--teal);
+  border-color: var(--teal);
+}
+.doctor-patients .patient-profile-summary dd {
+  margin-inline-start: 0;
+  overflow-wrap: anywhere;
+}
+.doctor-patients .patient-profile-summary > div {
+  padding-block: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.doctor-patients .patient-profile-summary dt {
+  color: var(--muted);
+}
+.doctor-patients .patient-profile-tools {
+  margin-top: 18px;
+}
+.doctor-appointments .appointments-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2.5fr) minmax(270px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.doctor-appointments .appointment-directory {
+  min-height: 500px;
+}
+.doctor-appointments table {
+  white-space: normal;
+}
+.app-shell[data-doctor="true"] .clinical-workspace > .toolbar {
+  justify-content: flex-start;
+  gap: 14px;
+}
+.app-shell[data-doctor="true"] .clinical-workspace > .toolbar .patient-picker {
+  display: contents;
+}
+.app-shell[data-doctor="true"] .clinical-workspace > .toolbar .field {
+  flex: 1;
+  min-width: 180px;
+}
+.doctor-appointments .appointment-detail {
+  grid-column: 2;
+  grid-row: 1;
+}
+html[dir="rtl"] .doctor-appointments .appointments-layout {
+  direction: ltr;
+}
+html[dir="rtl"] .doctor-appointments .appointments-layout > * {
+  direction: rtl;
+}
+.doctor-appointments .appointment-booking {
+  grid-column: 1 / -1;
+}
+.doctor-appointments .toolbar {
+  padding: 14px 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.doctor-appointments .toolbar > button {
+  margin-inline-start: auto;
+}
+.doctor-appointments .appointment-detail dl > div {
+  grid-template-columns: 1fr;
+  padding-block: 12px;
+}
+.doctor-appointments .appointment-detail dt {
+  color: var(--muted);
+}
+.doctor-appointments .appointment-detail dd {
+  margin: 4px 0 0;
+}
+.doctor-appointments tr:has([aria-pressed="true"]) {
+  background: var(--teal-soft);
+}
+.doctor-chat .chat-layout {
+  grid-template-columns: minmax(250px, 0.8fr) minmax(0, 2fr);
+  align-items: stretch;
+}
+.doctor-chat .thread-search {
+  margin-bottom: 14px;
+}
+.doctor-chat .chat-layout > .card:first-child > .card-title {
+  display: none;
+}
+.doctor-chat .toolbar > .primary {
+  width: 100%;
+}
+.doctor-chat .thread {
+  border-radius: 10px;
+  padding: 20px 12px;
+}
+.doctor-chat .thread.active {
+  border: 1px solid var(--teal);
+}
+.doctor-chat .conversation-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 520px;
+}
+.doctor-chat .conversation-card > .messages {
+  flex: 1;
+  min-height: 260px;
+}
+.doctor-chat .messages {
+  max-height: 520px;
+  padding: 20px 4px;
+}
+.doctor-chat .message {
+  border: 0;
+  max-width: 85%;
+}
+.doctor-chat .message p {
+  font-size: 14px;
+}
+.doctor-chat .conversation-card > .form-grid > fieldset {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+.doctor-chat .conversation-card > .form-grid > fieldset > .field {
+  grid-column: 1;
+}
+.doctor-chat .conversation-card > .form-grid > fieldset > .form-actions {
+  grid-column: 2;
+  margin: 0;
+  padding: 0;
+}
+.doctor-chat .conversation-card > .form-grid textarea {
+  min-height: 76px;
+}
+.doctor-chat .conversation-context {
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+}
+@media (min-width: 1280px) {
+  .doctor-app-cards {
+    gap: 10px;
+  }
+}
+@media (max-width: 1199px) {
+  .doctor-patients .master-detail {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+  .doctor-appointments .appointments-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .doctor-appointments .appointment-detail {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+@media (max-width: 850px) {
+  .app-shell[data-doctor="true"] .staff-home-primary-grid,
+  .doctor-patients .master-detail,
+  .doctor-chat .chat-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-shell[data-doctor="true"] .staff-home-shortcuts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .doctor-chat .chat-layout > .card:first-child {
+    max-height: none;
+  }
+}
+@media (max-width: 599px) {
+  .app-shell[data-doctor="true"] .workspace-main {
+    padding-top: 16px;
+  }
+  .app-shell[data-doctor="true"] .clinical-note-form > fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-shell[data-doctor="true"] .page-heading > div > p:first-child {
+    position: static;
+  }
+  .app-shell[data-doctor="true"] .page-heading h1 {
+    padding-inline-end: 0;
+  }
+  .app-shell[data-doctor="true"] .staff-home-shortcuts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-shell[data-doctor="true"] .staff-home-current {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .doctor-chat .conversation-card > .form-grid > fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .doctor-chat .conversation-card > .form-grid > fieldset > .form-actions {
+    grid-column: 1;
+  }
+}

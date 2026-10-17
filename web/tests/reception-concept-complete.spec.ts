@@ -510,7 +510,7 @@ test("all three reception applications are reachable without removed application
   page,
 }) => {
   const fixture = await conceptFixture(page);
-  await expect(page.locator(".reception-app-cards > button")).toHaveCount(3);
+  await expect(page.locator(".reception-app-cards > button")).toHaveCount(4);
   for (const [name, route, panel] of apps) {
     await app(page, name).click();
     await expect(page).toHaveURL(new RegExp(`/staff/${route}$`));
@@ -764,7 +764,7 @@ test("pending badges never issue protected list reads for a queue-only account",
   page,
 }) => {
   const fixture = await conceptFixture(page, { permissions: ["queue.read"] });
-  await expect(page.locator(".reception-app-cards > button")).toHaveCount(1);
+  await expect(page.locator(".reception-app-cards > button")).toHaveCount(2);
   await expect(page.locator(".reception-app-count")).toHaveCount(0);
   expect(
     fixture.calls.filter((call) => /booking-requests|\/tasks/.test(call.path)),
@@ -1069,7 +1069,7 @@ test.describe("complete reference captures", () => {
           await conceptFixture(page, { theme });
           await expect(
             page.locator(".reception-app-cards > button"),
-          ).toHaveCount(3);
+          ).toHaveCount(4);
           await openCaptureState(page, state);
           const application = (
             Object.keys({

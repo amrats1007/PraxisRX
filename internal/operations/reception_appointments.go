@@ -30,7 +30,7 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 	}
 	q := r.URL.Query()
 	f := receptionFilters{Status: q.Get("status"), VisitType: q.Get("visitType"), Priority: q.Get("priority"), Source: q.Get("source"), Search: q.Get("search"), FromTime: q.Get("fromTime"), ToTime: q.Get("toTime"), Payment: q.Get("payment"), Preparation: q.Get("preparation"), Sort: q.Get("sort")}
-	if q.Has("payment") && !receptionFinancialRead(a) || q.Has("preparation") && !receptionPreparationRead(a) {
+	if q.Has("payment") && !receptionPaymentChoiceRead(a) || q.Has("preparation") && !receptionPreparationRead(a) {
 		core.Fail(w, r, core.E("forbidden", 403))
 		return
 	}
@@ -147,7 +147,7 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 	filterMoney := (f.Payment != "" && f.Payment != "all") || (f.Preparation != "" && f.Preparation != "all")
 	var candidates []map[string]any
 	if filterMoney {
-		candidates, err = rows(r.Context(), tx, familyProjection+" SELECT a.id,v.id AS visit_id"+joinProjection+where+" ORDER BY "+ordering, args...)
+		candidates, err = rows(r.Context(), tx, familyProjection+" SELECT a.id,v.id AS visit_id"+appointmentPaymentFields+joinProjection+where+" ORDER BY "+ordering, args...)
 	} else {
 		// Preserve SQL paging for ordinary views; enrich only the returned page.
 		candidates, err = pageRows(w, r, tx, projection+where+" ORDER BY "+ordering, args...)
@@ -161,6 +161,8 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 	for _, item := range candidates {
 		row := ReceptionRow{AppointmentID: item["id"].(string)}
 		row.VisitID, _ = item["visitId"].(string)
+		row.PaymentMode, _ = item["paymentMode"].(string)
+		row.TransferType, _ = item["transferType"].(string)
 		if err = s.receptionFinanceTx(r.Context(), tx, a, &row); err != nil {
 			core.Fail(w, r, err)
 			return
