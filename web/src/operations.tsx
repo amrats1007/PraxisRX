@@ -15,6 +15,7 @@ import { api, field, list, children, parse, type Row } from "./api";
 import { hasPermission, staffWorkspaceRole } from "./workspace-model";
 import { receptionIntakeDrafts } from "./reception-state";
 import { receptionPatientReference } from "./reception-model";
+import { AppointmentSchedule } from "./appointment-schedule";
 import {
   Action,
   Badge,
@@ -65,7 +66,11 @@ export function BindingReview({ patientId }: { patientId: string }) {
     </details>
   );
 }
-export function GuardianCredentialRecovery({ guardians }: { guardians: Row[] }) {
+export function GuardianCredentialRecovery({
+  guardians,
+}: {
+  guardians: Row[];
+}) {
   const { t, lang } = useApp();
   const [id, setId] = useState("");
   const selected = guardians.find((user) => user.id === id);
@@ -110,8 +115,13 @@ export function VerifyBinding({
     patientId || !canReadPatients ? null : "/staff/patients?search=",
   );
   const visits = useResource<Row[]>(
-    selectedPatient && (canReadPatients || hasPermission(actor,"guardians.manage"))
-      ? canReadPatients ? "/staff/visits?patientId=" + encodeURIComponent(selectedPatient) : "/staff/patients/" + encodeURIComponent(selectedPatient) + "/attended-visits?limit=25"
+    selectedPatient &&
+      (canReadPatients || hasPermission(actor, "guardians.manage"))
+      ? canReadPatients
+        ? "/staff/visits?patientId=" + encodeURIComponent(selectedPatient)
+        : "/staff/patients/" +
+          encodeURIComponent(selectedPatient) +
+          "/attended-visits?limit=25"
       : null,
   );
   return (
@@ -298,7 +308,7 @@ export function ProvisionGuardian() {
     </Card>
   );
 }
-export function ChildRequestReview({patientId}:{patientId?:string} = {}) {
+export function ChildRequestReview({ patientId }: { patientId?: string } = {}) {
   const { t, lang, actor } = useApp();
   const allowed =
     actor?.permissions.includes("*") ||
@@ -864,8 +874,10 @@ function LegacyAppointments({
               columns={[
                 {
                   key: "startAt",
-                  title: t("time"),
-                  render: (r) => date(field(r, "startAt"), lang),
+                  title: lang === "ar" ? "الحجز" : "Booking",
+                  render: (r) => (
+                    <AppointmentSchedule appointment={r} lang={lang} />
+                  ),
                 },
                 {
                   key: "patientName",
@@ -1328,8 +1340,8 @@ export function Queue({ clinic }: { clinic: Row }) {
           {visit.clinicalFinalizedAt && (
             <p className="callout">
               {lang === "ar"
-                ? "تم التوقيع السريري. راجع خروج الغرفة وأوامر الطبيب والتحصيل كلٌ على حدة."
-                : "Clinical work is signed. Review room exit, doctor tasks and payment separately."}
+                ? "تم التوقيع السريري. راجع خروج الغرفة وأوامر الطبيب."
+                : "Clinical work is signed. Review room exit and doctor tasks."}
             </p>
           )}
           {intakeChangedRemotely && (

@@ -9,6 +9,8 @@ export interface ModalProps {
   onClose: () => void;
   closeLabel: string;
   id?: string;
+  className?: string;
+  footer?: ReactNode;
 }
 
 export default function Modal({
@@ -18,6 +20,8 @@ export default function Modal({
   onClose,
   closeLabel,
   id,
+  className,
+  footer,
 }: ModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -37,7 +41,7 @@ export default function Modal({
     <dialog
       ref={dialog}
       id={id}
-      className="app-modal"
+      className={className ? `app-modal ${className}` : "app-modal"}
       aria-modal="true"
       aria-labelledby={titleId}
       onCancel={(event) => {
@@ -99,6 +103,7 @@ export default function Modal({
       <div className="modal-content" tabIndex={0}>
         {children}
       </div>
+      {footer}
     </dialog>
   );
 }

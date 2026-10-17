@@ -1,8 +1,6 @@
 import type { ReactNode } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import type { Row } from "./api";
-import { useApp, useResource } from "./ui";
-import { receptionCapabilities } from "./reception-model";
+import { useApp } from "./ui";
 import {
   readWorkspaceLocation,
   workspaceNavigation,
@@ -12,21 +10,12 @@ import "./reception.css";
 export function ReceptionShell({ children }: { children: ReactNode }) {
   const { actor, lang, t, navigate, receptionAccessPending } = useApp();
   const location = readWorkspaceLocation();
-  const c = receptionCapabilities(actor);
   const ar = lang === "ar";
   const Arrow = ar ? ArrowLeft : ArrowRight;
   const descriptions: Record<string, [string, string]> = {
     reception: [
       "حجز وتسجيل حضور الطفل",
       "Book appointments and record arrivals",
-    ],
-    "booking-review": [
-      "مراجعة طلبات الحجز وتأكيد المواعيد",
-      "Review booking requests and confirm appointments",
-    ],
-    "assistant-tasks": [
-      "تنفيذ أوامر الطبيب وتوثيقها",
-      "Carry out and document doctor orders",
     ],
     "patient-file": [
       "بحث وتسجيل وربط ولي الأمر",
@@ -36,21 +25,7 @@ export function ReceptionShell({ children }: { children: ReactNode }) {
       "مراجعة السجلات المكررة ودمجها",
       "Review and merge duplicate records",
     ],
-    "family-messages": [
-      "رسائل ومرفقات مرتبطة بالطفل",
-      "Child-related messages and attachments",
-    ],
   };
-  const requests = useResource<Row[]>(
-    c.review && !receptionAccessPending
-      ? "/staff/booking-requests?status=pending&limit=200"
-      : null,
-  );
-  const tasks = useResource<Row[]>(
-    c.tasks && !receptionAccessPending
-      ? "/staff/tasks?status=pending&limit=200"
-      : null,
-  );
   return (
     <>
       <nav
@@ -60,12 +35,6 @@ export function ReceptionShell({ children }: { children: ReactNode }) {
         }
       >
         {workspaceNavigation(actor, "work").map((item) => {
-          const count =
-            item.id === "booking-review"
-              ? requests
-              : item.id === "assistant-tasks"
-                ? tasks
-                : null;
           const title = workspacePageTitle(item.id, lang, t);
           return (
             <button
@@ -79,22 +48,6 @@ export function ReceptionShell({ children }: { children: ReactNode }) {
               <span className="reception-app-card-copy">
                 <strong>
                   <span title={title}>{title}</span>
-                  {count?.data && !count.error && !receptionAccessPending && (
-                    <span
-                      className="reception-app-count"
-                      aria-hidden="true"
-                      title={
-                        count.hasMore
-                          ? ar
-                            ? "يوجد المزيد من العناصر"
-                            : "More items are available"
-                          : undefined
-                      }
-                    >
-                      {count.data.length}
-                      {count.hasMore ? "+" : ""}
-                    </span>
-                  )}
                 </strong>
                 <small title={descriptions[item.id]?.[ar ? 0 : 1]}>
                   {descriptions[item.id]?.[ar ? 0 : 1]}

@@ -3,7 +3,9 @@ import {
   openReceptionFilters,
   receptionFixture,
 } from "./helpers/reception-fixture";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 test.use({ serviceWorkers: "block" });
+test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 test("approved desk presents patient rows and guards room review", async ({
   page,
 }) => {
@@ -37,7 +39,13 @@ test("approved desk presents patient rows and guards room review", async ({
   fixture.setDay({
     ...snapshot,
     rows,
-    counts: { expected: 2, waiting: 2, inRoom: 0, previous: 0 },
+    counts: {
+      expected: 2,
+      waiting: 2,
+      inRoom: 0,
+      postConsultation: 0,
+      previous: 0,
+    },
   });
   await page.route("**/api/v1/staff/appointments?**", (route) =>
     route.fulfill({
@@ -178,7 +186,7 @@ test("new patient opens standalone demographics after an existing visit draft", 
   ).toHaveCount(0);
   await expect(
     patientDialog.getByRole("button", {
-      name: "Save patient",
+      name: "Save",
       exact: true,
     }),
   ).toBeVisible();
@@ -294,9 +302,7 @@ test("legacy assistant links preserve child context", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Little Nour", exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".reception-selection")).toContainText(
-    "Little Nour",
-  );
+  await expect(page.locator(".reception-selection")).toHaveCount(0);
   expect(
     await page.evaluate(() => JSON.stringify(history.state)),
   ).not.toContain("p1");
@@ -333,7 +339,7 @@ test("booking browser date and operating day survive live room refresh", async (
     permissions: ["queue.read", "appointments.manage", "clinical.read"],
   });
   await openReceptionFilters(page, "appointments");
-  await page.getByLabel("Appointment date", { exact: true }).fill("2026-10-14");
+  await page.getByLabel("Booking date", { exact: true }).fill("2026-10-14");
   await page.getByText("More appointment filters", { exact: true }).click();
   await expect
     .poll(() =>
@@ -358,9 +364,9 @@ test("booking browser date and operating day survive live room refresh", async (
       () => f.requests.filter((path) => path.includes("reception/day")).length,
     )
     .toBeGreaterThan(before);
-  await expect(
-    page.getByLabel("Appointment date", { exact: true }),
-  ).toHaveValue("2026-10-14");
+  await expect(page.getByLabel("Booking date", { exact: true })).toHaveValue(
+    "2026-10-14",
+  );
   await expect(page).toHaveURL(/\/staff\/reception$/);
   await expect(
     page.locator(".reception-queue-panel .reception-row-identity"),
@@ -452,7 +458,7 @@ test("wake refresh coalesces visibility and focus without changing appointment d
   });
   await expect(page.getByText("Little Nour", { exact: true })).toBeVisible();
   await openReceptionFilters(page, "appointments");
-  await page.getByLabel("Appointment date", { exact: true }).fill("2026-10-14");
+  await page.getByLabel("Booking date", { exact: true }).fill("2026-10-14");
   const before = f.requests.filter((path) =>
     path.includes("reception/day"),
   ).length;
@@ -467,18 +473,18 @@ test("wake refresh coalesces visibility and focus without changing appointment d
       () => f.requests.filter((path) => path.includes("reception/day")).length,
     )
     .toBe(before + 1);
-  await expect(
-    page.getByLabel("Appointment date", { exact: true }),
-  ).toHaveValue("2026-10-14");
+  await expect(page.getByLabel("Booking date", { exact: true })).toHaveValue(
+    "2026-10-14",
+  );
 });
 
-test("task registry and messaging only accounts default to their real work", async ({
+test("task registry and messaging only accounts default to patient files", async ({
   page,
 }) => {
   for (const profile of [
-    { permissions: ["tasks.manage"], path: "assistant-tasks" },
+    { permissions: ["tasks.manage"], path: "patient-file" },
     { permissions: ["patients.read"], path: "patient-file" },
-    { permissions: ["chat.use"], path: "family-messages" },
+    { permissions: ["chat.use"], path: "patient-file" },
   ]) {
     const f = await receptionFixture(page, {
       permissions: profile.permissions,
@@ -492,7 +498,10 @@ test("task registry and messaging only accounts default to their real work", asy
         ),
       ),
     ).toEqual([]);
-    if (profile.path !== "patient-file")
+    expect(
+      f.requests.filter((path) => /\/(tasks|chat)(\?|$)/.test(path)),
+    ).toEqual([]);
+    if (!profile.permissions.includes("patients.read"))
       expect(
         f.requests.filter((path) => /\/patients(\?|$)/.test(path)),
       ).toEqual([]);
@@ -532,7 +541,7 @@ test("stored appointment view restores server filters columns and density withou
   });
   await page.reload();
   await openReceptionFilters(page, "appointments");
-  await page.getByLabel("Appointment date", { exact: true }).fill("2026-10-14");
+  await page.getByLabel("Booking date", { exact: true }).fill("2026-10-14");
   await page.getByText("More appointment filters", { exact: true }).click();
   await page
     .getByLabel("Search appointments", { exact: true })
@@ -540,9 +549,9 @@ test("stored appointment view restores server filters columns and density withou
   await page
     .getByRole("button", { name: "Urgent bookings", exact: true })
     .click();
-  await expect(
-    page.getByLabel("Appointment date", { exact: true }),
-  ).toHaveValue("2026-10-14");
+  await expect(page.getByLabel("Booking date", { exact: true })).toHaveValue(
+    "2026-10-14",
+  );
   await expect(
     page.getByLabel("Search appointments", { exact: true }),
   ).toHaveValue("");
@@ -594,9 +603,7 @@ test("appointment filters reset the server page without a queue mutation", async
     permissions: ["queue.read", "appointments.manage"],
   });
   await openReceptionFilters(page, "appointments");
-  await expect(
-    page.getByLabel("Appointment date", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByLabel("Booking date", { exact: true })).toBeVisible();
   f.setAppointmentHasMore(true);
   f.pushEvent("appointment.book");
   const next = page

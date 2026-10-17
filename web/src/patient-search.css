@@ -1,0 +1,215 @@
+.patient-search[data-result-presentation="reception"] > [role="listbox"] {
+  gap: 3px;
+  max-height: min(320px, 50vh);
+  overflow-y: auto;
+  padding: 4px;
+  overscroll-behavior: contain;
+  scroll-padding-block: 4px;
+}
+
+.patient-search[data-result-presentation="reception"]
+  > [role="listbox"]:has(> .patient-search-new-option) {
+  scroll-padding-block-end: 48px;
+}
+
+.patient-search[data-result-presentation="reception"]
+  [role="option"]:not(.patient-search-new-option) {
+  width: 100%;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-inline-start-width: 3px;
+  border-radius: 8px;
+  text-align: start;
+}
+
+.patient-search[data-result-presentation="reception"]
+  [role="option"]:not(.patient-search-new-option):hover {
+  background: var(--bg);
+  border-color: var(--border);
+}
+
+.patient-search[data-result-presentation="reception"]
+  [role="option"][aria-selected="true"]:not(.patient-search-new-option) {
+  background: var(--teal-soft);
+  border-color: var(--teal);
+}
+
+.patient-search-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  width: 100%;
+  min-width: 0;
+}
+
+.patient-search-result-avatar {
+  display: inline-grid;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  margin-block-start: 1px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+
+.patient-search-result-body {
+  display: grid;
+  flex: 1;
+  gap: 7px;
+  min-width: 0;
+}
+
+.patient-search-result-name {
+  min-width: 0;
+  color: var(--navy);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.patient-search-result-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 5px 6px;
+  min-width: 0;
+}
+
+.patient-search-result-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 25px;
+  padding: 3px 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.patient-search-result-detail > svg {
+  flex: 0 0 auto;
+}
+
+.patient-search-result-label {
+  flex: 0 0 auto;
+}
+
+.patient-search-result-detail > bdi {
+  min-width: 0;
+  color: var(--text);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.patient-search-result-detail > bdi[dir="ltr"] {
+  white-space: nowrap;
+}
+
+.patient-search-result-detail[data-field="file"] {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+
+.patient-search-result-detail[data-field="file"] > bdi {
+  color: inherit;
+  font-weight: 700;
+}
+
+.patient-search-result-contacts {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding-block-start: 7px;
+  border-block-start: 1px dashed var(--border);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.patient-search-result-contacts-label,
+.patient-search-result-contact,
+.patient-search-contact-detail {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.patient-search-result-contacts-label {
+  font-weight: 500;
+}
+
+.patient-search-result-contact {
+  flex-wrap: wrap;
+  column-gap: 9px;
+  row-gap: 3px;
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid var(--border);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.patient-search-contact-name {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.patient-search-contact-relationship {
+  padding-inline: 5px;
+  border-radius: 4px;
+  background: var(--bg);
+}
+
+.patient-search-contact-detail {
+  max-width: 100%;
+}
+
+.patient-search-contact-detail > svg,
+.patient-search-result-contacts-label > svg {
+  flex: 0 0 auto;
+}
+
+.patient-search-contact-detail > bdi {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.patient-search-contact-detail > bdi[dir="ltr"] {
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .patient-search[data-result-presentation="reception"]
+    [role="option"]:not(.patient-search-new-option) {
+    padding: 9px 8px;
+  }
+
+  .patient-search-result {
+    gap: 8px;
+  }
+
+  .patient-search-result-avatar {
+    flex-basis: 30px;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
+
+  .patient-search-result-name {
+    font-size: 13px;
+  }
+}

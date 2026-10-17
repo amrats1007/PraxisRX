@@ -12,27 +12,29 @@ import (
 )
 
 type BookingRequest struct {
-	ID                     string `json:"id"`
-	PatientID              string `json:"patientId"`
-	PatientNumber          string `json:"patientNumber"`
-	CanonicalPatientNumber string `json:"canonicalPatientNumber"`
-	GuardianID             string `json:"guardianId"`
-	StartAt                string `json:"startAt"`
-	VisitType              string `json:"visitType"`
-	Priority               string `json:"priority"`
-	ChiefComplaint         string `json:"chiefComplaint"`
-	Notes                  string `json:"notes"`
-	Status                 string `json:"status"`
-	EffectiveStatus        string `json:"effectiveStatus"`
-	AppointmentID          string `json:"appointmentId,omitempty"`
-	AppointmentStatus      string `json:"appointmentStatus,omitempty"`
-	AppointmentStartAt     string `json:"appointmentStartAt,omitempty"`
-	Reason                 string `json:"reason"`
-	Version                int64  `json:"version"`
-	CreatedAt              string `json:"createdAt"`
-	UpdatedAt              string `json:"updatedAt"`
-	PatientName            string `json:"patientName"`
-	GuardianName           string `json:"guardianName"`
+	ID                      string `json:"id"`
+	PatientID               string `json:"patientId"`
+	PatientNumber           string `json:"patientNumber"`
+	CanonicalPatientNumber  string `json:"canonicalPatientNumber"`
+	GuardianID              string `json:"guardianId"`
+	StartAt                 string `json:"startAt"`
+	VisitType               string `json:"visitType"`
+	Priority                string `json:"priority"`
+	ChiefComplaint          string `json:"chiefComplaint"`
+	Notes                   string `json:"notes"`
+	Status                  string `json:"status"`
+	EffectiveStatus         string `json:"effectiveStatus"`
+	AppointmentID           string `json:"appointmentId,omitempty"`
+	AppointmentStatus       string `json:"appointmentStatus,omitempty"`
+	AppointmentStartAt      string `json:"appointmentStartAt,omitempty"`
+	AppointmentBookingDay   string `json:"appointmentBookingDay,omitempty"`
+	AppointmentBookingOrder *int64 `json:"appointmentBookingOrder,omitempty"`
+	Reason                  string `json:"reason"`
+	Version                 int64  `json:"version"`
+	CreatedAt               string `json:"createdAt"`
+	UpdatedAt               string `json:"updatedAt"`
+	PatientName             string `json:"patientName"`
+	GuardianName            string `json:"guardianName"`
 }
 
 type bookingRequestInput struct {
@@ -44,21 +46,24 @@ type bookingRequestInput struct {
 	Notes          string `json:"notes"`
 }
 type bookingRequestDecisionInput struct {
-	Version int64  `json:"version"`
-	StartAt string `json:"startAt,omitempty"`
-	Reason  string `json:"reason"`
+	PaymentMode  *string `json:"paymentMode,omitempty"`
+	TransferType string  `json:"transferType,omitempty"`
+	Version      int64   `json:"version"`
+	StartAt      string  `json:"startAt,omitempty"`
+	Reason       string  `json:"reason"`
 }
 
 // Version-one history preserves the immutable original identity. Reads and
 // commands never reinterpret a retained source as the canonical target.
-const bookingRequestSelect = `SELECT r.id,r.patient_id,r.guardian_id,r.start_at,r.visit_type,r.priority,r.chief_complaint,r.notes,r.status,coalesce(r.appointment_id,''),r.reason,r.version,r.created_at,r.updated_at,p.name,g.name,coalesce(a.status,''),coalesce(a.start_at,''),` + patientNumberFields + `
+const bookingRequestSelect = `SELECT r.id,r.patient_id,r.guardian_id,r.start_at,r.visit_type,r.priority,r.chief_complaint,r.notes,r.status,coalesce(r.appointment_id,''),r.reason,r.version,r.created_at,r.updated_at,p.name,g.name,coalesce(a.status,''),coalesce(a.start_at,''),coalesce(bp.booking_day,''),bp.booking_order,` + patientNumberFields + `
  FROM booking_requests r JOIN booking_request_history origin ON origin.request_id=r.id AND origin.version=1 AND origin.patient_id=r.patient_id AND origin.guardian_id=r.guardian_id
- JOIN patients p ON p.id=r.patient_id JOIN users g ON g.id=r.guardian_id LEFT JOIN appointments a ON a.id=r.appointment_id`
+ JOIN patients p ON p.id=r.patient_id JOIN users g ON g.id=r.guardian_id LEFT JOIN appointments a ON a.id=r.appointment_id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id`
 
 func scanBookingRequest(scanner interface{ Scan(...any) error }, now time.Time, expirePending bool) (BookingRequest, error) {
 	var row BookingRequest
 	var canonicalNumber sql.NullString
-	err := scanner.Scan(&row.ID, &row.PatientID, &row.GuardianID, &row.StartAt, &row.VisitType, &row.Priority, &row.ChiefComplaint, &row.Notes, &row.Status, &row.AppointmentID, &row.Reason, &row.Version, &row.CreatedAt, &row.UpdatedAt, &row.PatientName, &row.GuardianName, &row.AppointmentStatus, &row.AppointmentStartAt, &row.PatientNumber, &canonicalNumber)
+	var order sql.NullInt64
+	err := scanner.Scan(&row.ID, &row.PatientID, &row.GuardianID, &row.StartAt, &row.VisitType, &row.Priority, &row.ChiefComplaint, &row.Notes, &row.Status, &row.AppointmentID, &row.Reason, &row.Version, &row.CreatedAt, &row.UpdatedAt, &row.PatientName, &row.GuardianName, &row.AppointmentStatus, &row.AppointmentStartAt, &row.AppointmentBookingDay, &order, &row.PatientNumber, &canonicalNumber)
 	if errors.Is(err, sql.ErrNoRows) {
 		return row, core.E("not_found", 404)
 	}
@@ -66,6 +71,9 @@ func scanBookingRequest(scanner interface{ Scan(...any) error }, now time.Time, 
 		return row, err
 	}
 	row.CanonicalPatientNumber = canonicalNumber.String
+	if order.Valid {
+		row.AppointmentBookingOrder = &order.Int64
+	}
 	row.EffectiveStatus = row.Status
 	if expirePending && row.Status == "pending" {
 		start, err := timeValue(row.StartAt)
@@ -379,7 +387,7 @@ func (s *Service) decideBookingRequest(target string) http.HandlerFunc {
 					start = in.StartAt
 				}
 				origin := core.Actor{ID: request.GuardianID, Portal: "guardian"}
-				ap, reserveErr := s.reserveTx(r.Context(), tx, origin, appointmentInput{PatientID: request.PatientID, StartAt: start, VisitType: request.VisitType, Priority: request.Priority, Source: "guardian", Notes: request.Notes}, reservationOptions{})
+				ap, reserveErr := s.reserveTx(r.Context(), tx, origin, appointmentInput{PatientID: request.PatientID, StartAt: start, VisitType: request.VisitType, Priority: request.Priority, Source: "guardian", Notes: request.Notes, PaymentMode: in.PaymentMode, TransferType: in.TransferType}, reservationOptions{})
 				if reserveErr != nil {
 					return nil, reserveErr
 				}

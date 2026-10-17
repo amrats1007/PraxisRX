@@ -89,7 +89,7 @@
 }
 @media (min-width: 1280px) {
   .reception-app-cards {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
   }
 }
@@ -432,17 +432,6 @@
   color: var(--muted);
   display: block;
 }
-.reception-selection {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  align-items: center;
-  padding: 14px 18px;
-  margin-block: 18px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface);
-}
 .reception-stage-note {
   color: var(--muted);
   padding: 18px;
@@ -698,6 +687,8 @@
 .reception-patient-search .patient-search-new-option {
   position: sticky;
   bottom: 0;
+  justify-content: center;
+  text-align: center;
   color: var(--teal);
   border-color: var(--border);
   background: var(--surface);
@@ -1204,7 +1195,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 15px 0 0;
+  margin: 15px;
   color: var(--muted);
   font-size: 12px;
 }
@@ -1297,6 +1288,7 @@
     display: none;
   }
   .reception-desk[data-layout="split"] .reception-panel:not([hidden]),
+  .reception-desk[data-layout="stacked"] .reception-panel:not([hidden]),
   .reception-desk[data-layout="bookings-overlay"]
     .reception-panel:not([hidden]),
   .reception-desk[data-layout="queue-overlay"] .reception-panel:not([hidden]) {

@@ -188,8 +188,8 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
                 ? "ابدأ بالطفل الموجود في الغرفة، ثم راجع المنتظرين والنتائج والمتابعة."
                 : "Start with the child in the room, then review waiting children, results and follow-up."
               : lang === "ar"
-                ? "الحجز والحضور والقياسات ومهام الطبيب والتحصيل، مع انتقال مباشر بملف الطفل."
-                : "Bookings, arrivals, measurements, doctor tasks and receipts with the child's context carried forward."}
+                ? "الحجز والحضور والقياسات ومهام الطبيب، مع انتقال مباشر بملف الطفل."
+                : "Bookings, arrivals, measurements and doctor tasks with the child's context carried forward."}
           </p>
         </div>
         <span className="staff-home-date">

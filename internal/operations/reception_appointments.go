@@ -63,8 +63,8 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 			core.Fail(w, r, err)
 			return
 		}
-		where += " AND julianday(a.start_at)>=julianday(?) AND julianday(a.start_at)<julianday(?)"
-		args = append(args, core.Time(start), core.Time(next))
+		where += " AND (bp.booking_day=? OR (bp.appointment_id IS NULL AND julianday(a.start_at)>=julianday(?) AND julianday(a.start_at)<julianday(?)))"
+		args = append(args, day, core.Time(start), core.Time(next))
 	}
 	if f.FromTime != "" || f.ToTime != "" {
 		if start.IsZero() {
@@ -120,14 +120,16 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 	}
 	// Missing operational values sort after present values; every tie ends in the
 	// stable appointment ID. No read order issues a queue mutation.
-	ordering := map[string]string{"": "CASE WHEN julianday(a.start_at) IS NULL THEN 1 ELSE 0 END,julianday(a.start_at),a.id", "slot": "CASE WHEN julianday(a.start_at) IS NULL THEN 1 ELSE 0 END,julianday(a.start_at),a.id", "name": "p.name COLLATE NOCASE,a.id", "queue": "CASE WHEN v.queue_order IS NULL THEN 1 ELSE 0 END,v.queue_order,CASE WHEN julianday(a.start_at) IS NULL THEN 1 ELSE 0 END,julianday(a.start_at),a.id", "arrival": "CASE WHEN julianday(COALESCE(v.arrived_at,a.arrived_at)) IS NULL THEN 1 ELSE 0 END,julianday(COALESCE(v.arrived_at,a.arrived_at)),CASE WHEN julianday(a.start_at) IS NULL THEN 1 ELSE 0 END,julianday(a.start_at),a.id"}[f.Sort]
+	bookingOrder := "CASE WHEN bp.booking_day IS NULL THEN 1 ELSE 0 END,bp.booking_day,bp.booking_order,CASE WHEN julianday(a.start_at) IS NULL THEN 1 ELSE 0 END,julianday(a.start_at),a.id"
+	ordering := map[string]string{"": bookingOrder, "slot": bookingOrder, "name": "p.name COLLATE NOCASE,a.id", "queue": bookingOrder, "arrival": "CASE WHEN julianday(COALESCE(v.arrived_at,a.arrived_at)) IS NULL THEN 1 ELSE 0 END,julianday(COALESCE(v.arrived_at,a.arrived_at))," + bookingOrder}[f.Sort]
 	const familyProjection = `WITH RECURSIVE family(root_id,id) AS (SELECT id,id FROM patients WHERE canonical_id IS NULL UNION SELECT f.root_id,p.id FROM patients p JOIN family f ON p.canonical_id=f.id)`
-	const detailsProjection = `SELECT a.*,p.name AS patient_name,p.dob,p.dob_estimated,f.root_id AS canonical_patient_id,
+	const detailsProjection = `SELECT a.*` + appointmentPaymentFields + `,bp.booking_day,bp.booking_order,p.name AS patient_name,p.dob,p.dob_estimated,f.root_id AS canonical_patient_id,
  CAST((SELECT number FROM patient_numbers WHERE patient_id=p.id) AS TEXT) AS patient_number,
  CAST((SELECT number FROM patient_numbers WHERE patient_id=f.root_id) AS TEXT) AS canonical_patient_number,
  v.id AS visit_id,v.queue_order,COALESCE(v.arrived_at,a.arrived_at) AS reception_arrived_at,
  CASE WHEN v.id IS NOT NULL THEN v.status WHEN a.status<>'cancelled' THEN 'expected' ELSE a.status END AS operating_status`
 	const joinProjection = ` FROM appointments a JOIN patients p ON p.id=a.patient_id LEFT JOIN family f ON f.id=p.id
+ LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id
  LEFT JOIN visits v ON v.id=(SELECT linked.id FROM visits linked WHERE linked.appointment_id=a.id ORDER BY linked.created_at DESC,linked.id DESC LIMIT 1)
  LEFT JOIN visit_registration reg ON reg.visit_id=v.id LEFT JOIN patient_search_terms t ON t.patient_id=f.root_id`
 	const projection = familyProjection + " " + detailsProjection + joinProjection
@@ -188,6 +190,10 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 		}
 
 		matched++
+	}
+	if err = addAppointmentComplaints(r.Context(), tx, a, out); err != nil {
+		core.Fail(w, r, err)
+		return
 	}
 	if err = tx.Commit(); err != nil {
 		core.Fail(w, r, err)

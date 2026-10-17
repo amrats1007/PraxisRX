@@ -59,6 +59,7 @@ export async function bookingRequestFixture(
     version: 1,
   };
   const posts: { path: string; body: any; key: string }[] = [];
+  const reads: string[] = [];
   let slotsRead = 0,
     failed = false;
   const receipts = new Map<string, any>();
@@ -67,6 +68,7 @@ export async function bookingRequestFixture(
       url = new URL(req.url()),
       path = url.pathname.replace("/api/v1", "");
     let data: any = [];
+    if (req.method() === "GET") reads.push(path + url.search);
     if (req.method() !== "GET") {
       const body = req.postDataJSON();
       posts.push({ path, body, key: req.headers()["idempotency-key"] });
@@ -278,7 +280,13 @@ export async function bookingRequestFixture(
         serverNow: "2030-01-14T06:00:00Z",
         nextDayAt: "2030-01-14T22:00:00Z",
         rows: [],
-        counts: { expected: 0, waiting: 0, inRoom: 0, previous: 0 },
+        counts: {
+          expected: 0,
+          waiting: 0,
+          inRoom: 0,
+          postConsultation: 0,
+          previous: 0,
+        },
         room: null,
         hasMore: false,
       };
@@ -318,5 +326,5 @@ export async function bookingRequestFixture(
   await page.goto(
     options.guardian ? "/guardian/appointments" : "/staff/booking-review",
   );
-  return { posts, slotReads: () => slotsRead, current: () => booking };
+  return { posts, reads, slotReads: () => slotsRead, current: () => booking };
 }

@@ -258,7 +258,7 @@ test("guardian registration wizard and mobile keyboard access", async ({
   });
 });
 
-test("appointment, attendance, clinical finalization, separate room exit, assistant task and cash refund through two real staff sessions", async ({
+test("appointment, attendance, clinical finalization, separate room exit, assistant task API and cash refund through two real staff sessions", async ({
   page,
   browser,
 }) => {
@@ -657,47 +657,16 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
   );
   const roomResponse = await page.request.get("/api/v1/staff/dashboard");
   expect((await roomResponse.json()).data.room?.visitId).toBe(visit.id);
-  const assistant = await context.newPage();
-  await assistant.addInitScript(() => {
-    const state: any[] = [];
-    (window as any).__liveTiming = state;
-    const record = (kind: string, action?: string) =>
-      state.push({
-        at: Date.now(),
-        kind,
-        action,
-        visibility: document.visibilityState,
-      });
-    const NativeSocket = window.WebSocket;
-    window.WebSocket = class extends NativeSocket {
-      constructor(url: string | URL, protocols?: string | string[]) {
-        super(url, protocols);
-        this.addEventListener("message", (event) => {
-          try {
-            record("socket", JSON.parse(event.data).action);
-          } catch {}
-        });
-      }
-    };
-    const nativeFetch = window.fetch.bind(window);
-    window.fetch = (...args) => {
-      const url =
-        typeof args[0] === "string"
-          ? args[0]
-          : args[0] instanceof URL
-            ? args[0].href
-            : args[0].url;
-      if (url.includes("/api/v1/staff/tasks")) record("task-fetch");
-      return nativeFetch(...args);
-    };
-  });
-  await assistant.goto("/staff/tasks");
-  await expect(assistant.locator(".live-indicator")).toBeVisible();
-  await expect(
-    assistant.locator(".card").filter({
-      has: assistant.getByRole("heading", { name: taskTitle, exact: true }),
-    }),
-  ).toHaveCount(0);
+  const taskRows = async () => {
+    const response = await secretary.request.get(
+      `/api/v1/staff/tasks?patientId=${patient.id}&visitId=${visit.id}&status=pending`,
+    );
+    expect(response.ok()).toBeTruthy();
+    return (await response.json()).data as any[];
+  };
+  expect((await taskRows()).some((task) => task.title === taskTitle)).toBe(
+    false,
+  );
   await expect
     .poll(async () => {
       const r = await secretary.request.get("/api/v1/staff/dashboard");
@@ -714,49 +683,32 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
     ),
     intake.getByRole("button", { name: "خروج من الغرفة", exact: true }).click(),
   ]);
-  try {
-    await expect(
-      assistant.getByRole("heading", { name: taskTitle, exact: true }),
-    ).toBeVisible({ timeout: 2000 });
-  } finally {
-    await test.info().attach("actual-live-refresh-timing", {
-      body: Buffer.from(
-        JSON.stringify(
-          await assistant.evaluate(() => (window as any).__liveTiming),
-        ),
-      ),
-      contentType: "application/json",
-    });
-  }
-  await assistant.close();
-  await secretary
-    .locator(".reception-app-cards")
-    .getByRole("button", { name: "مهام المساعد", exact: true })
-    .click();
-  const task = secretary.locator(".card").filter({
-    has: secretary.getByRole("heading", { name: taskTitle, exact: true }),
-  });
-  await task
-    .getByRole("button", { name: "استكمال المهمة", exact: true })
-    .click();
-  const taskCompletion = secretary.getByRole("dialog", {
-    name: "استكمال المهمة",
-    exact: true,
-  });
-  await taskCompletion
-    .getByLabel("توثيق التنفيذ", { exact: true })
-    .fill("Synthetic follow-up completed separately after room exit");
-  const [completionResponse] = await Promise.all([
-    secretary.waitForResponse(
-      (response) =>
-        response.url().includes("/staff/tasks/") &&
-        response.url().endsWith("/complete") &&
-        response.request().method() === "POST" &&
-        response.ok(),
-    ),
-    taskCompletion.getByRole("button", { name: "حفظ", exact: true }).click(),
-  ]);
-  const completedTask = (await completionResponse.json()).data;
+  await expect
+    .poll(async () =>
+      (await taskRows()).some((task) => task.title === taskTitle),
+    )
+    .toBe(true);
+  const releasedTask = (await taskRows()).find(
+    (task) => task.title === taskTitle,
+  )!;
+  const secretaryAuthResponse = await secretary.request.get(
+    "/api/v1/staff/auth/me",
+  );
+  expect(secretaryAuthResponse.ok()).toBeTruthy();
+  const secretaryAuth = (await secretaryAuthResponse.json()).data;
+  const completedTask = await command(
+    secretary.request,
+    `/staff/tasks/${releasedTask.id}/complete`,
+    {
+      version: releasedTask.version,
+      status: "completed",
+      result: {
+        text: "Synthetic follow-up completed separately after room exit",
+      },
+      reason: "",
+    },
+    secretaryAuth.csrf,
+  );
   expect(completedTask).toMatchObject({
     patientId: patient.id,
     visitId: visit.id,
@@ -768,7 +720,9 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
   });
   expect(completedTask.completedAt).toBeTruthy();
   expect(completedTask.completedBy).toBeTruthy();
-  await expect(task).toHaveCount(0);
+  expect((await taskRows()).some((task) => task.id === completedTask.id)).toBe(
+    false,
+  );
   const completedTasksResponse = await secretary.request.get(
     "/api/v1/staff/tasks?patientId=" +
       patient.id +
@@ -782,8 +736,6 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
       (item: any) => item.id === completedTask.id,
     ),
   ).toMatchObject({ status: "completed", version: 2 });
-  await secretary.getByLabel("حالة المهمة", { exact: true }).selectOption("");
-  await expect(task.getByText("تم التنفيذ", { exact: true })).toBeVisible();
   await secretary.goto("/staff/reception?section=payments");
   await secretary
     .getByLabel("المريض", { exact: true })

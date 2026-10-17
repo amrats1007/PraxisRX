@@ -43,8 +43,7 @@ export async function preparationFixture(
     "results.capture",
     "payments.record",
   ],
-  results: boolean | "payments" | "clinical" = false,
-  paymentVisitId?: string,
+  results: boolean | "clinical" = false,
 ) {
   const calls: { path: string; method: string; body: any; key: string }[] = [];
   let current: any = structuredClone(row);
@@ -78,7 +77,13 @@ export async function preparationFixture(
         serverNow: "2030-01-14T10:00:00Z",
         nextDayAt: "2030-01-14T22:00:00Z",
         rows: [current],
-        counts: { waiting: 1, expected: 0, inRoom: 0, previous: 0 },
+        counts: {
+          waiting: 1,
+          expected: 0,
+          inRoom: 0,
+          postConsultation: 0,
+          previous: 0,
+        },
         hasMore: false,
       };
     if (path.endsWith("/preparation"))
@@ -125,7 +130,7 @@ export async function preparationFixture(
   });
   const code = buildSync({
     stdin: {
-      contents: `import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {ReceptionDesk} from './src/reception-desk';import {Results,Clinical} from './src/clinical';import {VisitPayments} from './src/visit-payments';import {AppContext} from './src/ui';import {dictionary} from './src/i18n';import {sanitizeReceptionDrafts} from './src/reception-state';const drafts={current:{}};function Fixture(){const [actor,setActor]=useState({id:'synthetic',portal:'staff',permissions:${JSON.stringify(permissions)}}),[refresh,setRefresh]=useState(0),[lang,setLang]=useState('en'),[workflow,setWorkflow]=useState({patientId:'source-child',patientName:'Maya Synthetic',visitId:'visit-a'}),[paymentContext,setPaymentContext]=useState({patientId:'source-child',appointmentId:'appointment-a',visitId:${JSON.stringify(paymentVisitId || "")}});window.preparationPaymentContext=setPaymentContext;window.preparationLanguage=setLang;window.preparationRefresh=()=>setRefresh(x=>x+1);window.preparationPermissions=p=>{const a={...actor,permissions:p};sanitizeReceptionDrafts(drafts,a);setActor(a)};return <AppContext.Provider value={{actor,lang,t:k=>dictionary[lang][k]||k,online:true,refresh,epochs:{},accessRevision:0,receptionAccessPending:false,receptionDrafts:drafts,drafts:{current:{}},workflowContext:workflow,updateWorkflowContext:setWorkflow,changed:()=>setRefresh(x=>x+1),notify:()=>{}}}><button onClick={()=>{const a={...actor,permissions:['queue.read']};sanitizeReceptionDrafts(drafts,a);setActor(a)}}>Revoke work</button>${results === "payments" ? `<VisitPayments {...paymentContext} clinic={{}} draftKey="booking-pay"/>` : results === "clinical" ? "<Clinical/>" : results ? "<Results/>" : '<ReceptionDesk clinic={{visitTypes:[{id:"exam",nameEn:"Examination",nameAr:"كشف",enabled:true,priceMinor:2500}],vitalFields:[{key:"weight",nameEn:"Weight",nameAr:"الوزن",unit:"kg"}]}}/>'}</AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);window.preparationDrafts=drafts;`,
+      contents: `import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {ReceptionDesk} from './src/reception-desk';import {Results,Clinical} from './src/clinical';import {AppContext} from './src/ui';import {dictionary} from './src/i18n';import {sanitizeReceptionDrafts} from './src/reception-state';const drafts={current:{}};function Fixture(){const [actor,setActor]=useState({id:'synthetic',portal:'staff',permissions:${JSON.stringify(permissions)}}),[refresh,setRefresh]=useState(0),[lang,setLang]=useState('en'),[workflow,setWorkflow]=useState({patientId:'source-child',patientName:'Maya Synthetic',visitId:'visit-a'});window.preparationLanguage=setLang;window.preparationRefresh=()=>setRefresh(x=>x+1);window.preparationPermissions=p=>{const a={...actor,permissions:p};sanitizeReceptionDrafts(drafts,a);setActor(a)};return <AppContext.Provider value={{actor,lang,t:k=>dictionary[lang][k]||k,online:true,refresh,epochs:{},accessRevision:0,receptionAccessPending:false,receptionDrafts:drafts,drafts:{current:{}},workflowContext:workflow,updateWorkflowContext:setWorkflow,changed:()=>setRefresh(x=>x+1),notify:()=>{}}}><button onClick={()=>{const a={...actor,permissions:['queue.read']};sanitizeReceptionDrafts(drafts,a);setActor(a)}}>Revoke work</button>${results === "clinical" ? "<Clinical/>" : results ? "<Results/>" : '<ReceptionDesk clinic={{visitTypes:[{id:"exam",nameEn:"Examination",nameAr:"كشف",enabled:true,priceMinor:2500}],vitalFields:[{key:"weight",nameEn:"Weight",nameAr:"الوزن",unit:"kg"}]}}/>'}</AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);window.preparationDrafts=drafts;`,
       loader: "tsx",
       resolveDir: process.cwd(),
     },

@@ -1,4 +1,5 @@
 import type { Actor, Row } from "./api";
+import { formatQuantity } from "./i18n";
 export type ReceptionCapabilities = {
   queueRead: boolean;
   queueManage: boolean;
@@ -49,7 +50,7 @@ export function receptionFinanceAccess(actor: Actor | null) {
   );
 }
 export type ReceptionVisitAction =
-  "measurements" | "results" | "refund" | "cancel" | "edit";
+  "measurements" | "results" | "refund" | "cancel" | "edit" | "entry" | "exit";
 
 export function receptionVisitActionPermissions(actor: Actor | null) {
   const c = receptionCapabilities(actor);
@@ -62,6 +63,8 @@ export function receptionVisitActionPermissions(actor: Actor | null) {
     refund: !!can("refunds.request"),
     cancel: c.queueManage,
     edit: c.queueManage || c.registryWrite,
+    entry: c.queueManage,
+    exit: c.queueManage,
   };
 }
 export function receptionPreferencesAccess(actor: Actor | null) {
@@ -117,10 +120,15 @@ export type ReceptionRow = {
   dob: string;
   dobEstimated?: boolean;
   appointmentId?: string;
+  registrationOrigin?: "direct" | "booking";
+  paymentMode?: "later" | "cash" | "transfer";
+  transferType?: "instapay" | "wallet";
   visitId?: string;
   version: number;
   status: string;
   slotAt: string;
+  bookingDay?: string;
+  bookingOrder?: number;
   arrivedAt?: string;
   operatingDay: string;
   queueOrder?: number;
@@ -140,6 +148,7 @@ export type ReceptionDay = {
     expected: number;
     waiting: number;
     inRoom: number;
+    postConsultation: number;
     previous: number;
   };
   room: ReceptionRow | null;
@@ -156,7 +165,12 @@ export type SavedReceptionView = {
 export type ReceptionPreferences = {
   version: number;
   layout:
-    "split" | "queue" | "appointments" | "bookings-overlay" | "queue-overlay";
+    | "split"
+    | "stacked"
+    | "queue"
+    | "appointments"
+    | "bookings-overlay"
+    | "queue-overlay";
   queueShare: number;
   density: "comfortable" | "compact";
   columns: string[];
@@ -167,15 +181,7 @@ export const defaultReceptionPreferences: ReceptionPreferences = {
   layout: "split",
   queueShare: 55,
   density: "comfortable",
-  columns: [
-    "name",
-    "status",
-    "slot",
-    "arrival",
-    "visitType",
-    "priority",
-    "source",
-  ],
+  columns: ["name", "status", "slot", "arrival", "visitType", "source"],
   views: [],
 };
 export const receptionAliases: Record<
@@ -188,16 +194,13 @@ export const receptionAliases: Record<
   patients: { page: "patient-file" },
   results: { page: "reception", section: "results" },
   finance: { page: "reception", section: "payments" },
-  tasks: { page: "assistant-tasks" },
-  chat: { page: "family-messages" },
+  tasks: { page: "reception" },
+  chat: { page: "reception" },
 };
 export const receptionTitles: Record<string, [string, string]> = {
   reception: ["مكتب حجز وتسجيل", "Booking and registration desk"],
-  "booking-review": ["طلبات أولياء الأمور", "Booking request review"],
-  "assistant-tasks": ["مهام المساعدة", "Assistant tasks"],
   "patient-file": ["ملفات المرضى", "Patient files"],
   "patient-merge": ["دمج المرضى", "Merge patient files"],
-  "family-messages": ["رسائل العائلات", "Family messages"],
 };
 export function receptionLabel(value: string, lang: string) {
   const labels: Record<string, [string, string]> = {
@@ -247,6 +250,8 @@ export type BookingRequest = {
   appointmentId?: string;
   appointmentStatus?: string;
   appointmentStartAt?: string;
+  appointmentBookingDay?: string;
+  appointmentBookingOrder?: number;
   createdAt?: string;
   updatedAt?: string;
 };
@@ -260,6 +265,17 @@ export function requestBookingDay(value: string) {
   const find = (key: string) =>
     parts.find((part) => part.type === key)?.value || "";
   return `${find("year")}-${find("month")}-${find("day")}`;
+}
+
+export function receptionAppointmentDay(appointment: {
+  bookingDay?: string;
+  startAt?: string;
+  slotAt?: string;
+}) {
+  const timestamp = appointment.startAt || appointment.slotAt;
+  return (
+    appointment.bookingDay || (timestamp ? requestBookingDay(timestamp) : "")
+  );
 }
 
 export type AssistantTask = Row & {
@@ -285,6 +301,8 @@ export type AssistantTask = Row & {
     id: string;
     patientId: string;
     startAt: string;
+    bookingDay?: string;
+    bookingOrder?: number;
     endAt?: string;
     status: string;
     version?: number;
@@ -349,13 +367,13 @@ export function receptionAge(
       (Date.UTC(todayYear, todayMonth - 1, todayDate) - parsed.getTime()) /
         86400000,
     );
-    return `${days} ${ar ? "أيام" : "days"}`;
+    return formatQuantity(days, "day", lang);
   }
   const years = Math.floor(total / 12),
     months = total % 12;
   return [
-    years ? `${years} ${ar ? "سنوات" : "years"}` : "",
-    months ? `${months} ${ar ? "أشهر" : "months"}` : "",
+    years ? formatQuantity(years, "year", lang) : "",
+    months ? formatQuantity(months, "month", lang) : "",
   ]
     .filter(Boolean)
     .join(ar ? " و" : " ");

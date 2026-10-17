@@ -283,7 +283,7 @@ func (s *Service) preparation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	loc := start.Location()
-	rs, err := tx.QueryContext(ctx, receptionCandidates+` WHERE c.visit_id=? AND c.status IN ('waiting','in_room')`, day, core.Time(start), core.Time(next), day, core.Time(start), core.Time(next), r.PathValue("id"))
+	rs, err := tx.QueryContext(ctx, receptionCandidates+` WHERE c.visit_id=? AND c.status IN ('waiting','in_room')`, day, day, core.Time(start), core.Time(next), day, core.Time(start), core.Time(next), r.PathValue("id"))
 	if err != nil {
 		core.Fail(w, r, err)
 		return

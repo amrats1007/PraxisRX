@@ -156,6 +156,20 @@ test("Arabic administration tool counts use Western digits", () => {
   expect(html).not.toMatch(easternDigits);
 });
 
+test("administration counts use dual and plural Arabic labels for restricted accounts", () => {
+  for (const [permissions, label] of [
+    [["users.manage"], "أداتان إداريتان"],
+    [["refunds.approve"], "3 أدوات إدارية"],
+    [["backup.manage"], "4 أدوات إدارية"],
+  ] as const) {
+    const html = markup(createElement(AdministrationHome), "ar", [
+      ...permissions,
+    ]);
+    expect(html).toContain(label);
+    expect(html).not.toMatch(easternDigits);
+  }
+});
+
 test("legacy clinic phone numbers display Western digits without changing their descriptions or stored values", () => {
   const clinic = {
     phones: [{ number: "+٢٠١٠ ۱۲۳۴۵۶۷۸", kind: "mobile", labelAr: "حجز ٢" }],

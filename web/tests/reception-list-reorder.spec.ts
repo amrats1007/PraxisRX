@@ -1,11 +1,13 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { buildSync } from "esbuild";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import {
   openReceptionFilters,
   receptionFixture,
 } from "./helpers/reception-fixture";
 
 test.use({ serviceWorkers: "block" });
+test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
 async function fixture(
   page: Page,
@@ -70,7 +72,13 @@ async function fixture(
         status: "expected",
       },
     ],
-    counts: { expected: 1, waiting: 4, inRoom: 1, previous: 1 },
+    counts: {
+      expected: 1,
+      waiting: 4,
+      inRoom: 1,
+      postConsultation: 0,
+      previous: 1,
+    },
   };
   let appointments: any[] = waiting.map((row, index) => ({
     id: `a${index + 1}`,
@@ -216,7 +224,7 @@ async function showFixtureBookingDay(page: Page) {
   await openReceptionFilters(page, "appointments");
   await page
     .locator(".reception-booking-panel")
-    .getByLabel("Appointment date", { exact: true })
+    .getByLabel("Booking date", { exact: true })
     .fill("2026-10-14");
 }
 
@@ -577,7 +585,7 @@ import {AppContext,useResource} from './src/ui';
 import {sanitizeReceptionDrafts} from './src/reception-state';
 import {dictionary} from './src/i18n';
 const drafts={current:{}};
-function List(){const r=useResource('/staff/reception/day?sort=queue','page');return r.data?<QueuePanel day={r.data} onSelect={()=>{}} reorderFetching={r.fetching} reorderError={r.error} onReordered={r.reload}/>:<p>Loading current list</p>}
+function List(){const r=useResource('/staff/reception/day?sort=queue','page');return r.data?<QueuePanel day={r.data} reorderFetching={r.fetching} reorderError={r.error} onReordered={r.reload}/>:<p>Loading current list</p>}
 function Fixture(){
  const [actor,setActor]=useState({id:'synthetic-reorder',portal:'staff',permissions:['*']}),[access,setAccess]=useState(0),[refresh,setRefresh]=useState(0);
  const change=permissions=>{const next={...actor,permissions};sanitizeReceptionDrafts(drafts,next);setActor(next);setAccess(value=>value+1)};
@@ -601,7 +609,13 @@ test("revocation drops the old move and regrant requires a completed fresh-list 
 }) => {
   let day: any = {
     day: "2026-10-13",
-    counts: { expected: 0, waiting: 2, inRoom: 0, previous: 0 },
+    counts: {
+      expected: 0,
+      waiting: 2,
+      inRoom: 0,
+      postConsultation: 0,
+      previous: 0,
+    },
     room: null,
     rows: ["Nour", "Adam"].map((name, index) => ({
       id: `visit:v${index + 1}`,

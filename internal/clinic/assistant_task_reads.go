@@ -160,7 +160,7 @@ func (s *Service) projectAssistantTask(ctx context.Context, tx *sql.Tx, task map
 			}
 		}
 	}
-	links, err := rows(ctx, tx, `SELECT a.id,a.patient_id,a.start_at,a.end_at,a.status,a.version FROM task_appointments ta JOIN appointments a ON a.id=ta.appointment_id AND a.patient_id=ta.appointment_patient_id WHERE ta.task_id=? AND ta.active=1`, owner)
+	links, err := rows(ctx, tx, `SELECT a.id,a.patient_id,a.start_at,a.end_at,a.status,a.version,bp.booking_day,bp.booking_order FROM task_appointments ta JOIN appointments a ON a.id=ta.appointment_id AND a.patient_id=ta.appointment_patient_id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id WHERE ta.task_id=? AND ta.active=1`, owner)
 	if err != nil {
 		return err
 	}
@@ -252,7 +252,7 @@ func (s *Service) assistantTaskHistory(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	out, err := rows(r.Context(), tx, `SELECT h.id,h.task_version,h.event,h.source_patient_id,h.source_visit_id,h.record_id,h.review_record_id,h.reason,h.created_at,h.appointment_id,a.status AS appointment_status,a.start_at AS appointment_start_at FROM task_booking_history h LEFT JOIN appointments a ON a.id=h.appointment_id AND a.patient_id=h.appointment_patient_id WHERE h.task_id=? ORDER BY h.created_at DESC,h.id DESC LIMIT ? OFFSET ?`, owner, limit+1, offset)
+	out, err := rows(r.Context(), tx, `SELECT h.id,h.task_version,h.event,h.source_patient_id,h.source_visit_id,h.record_id,h.review_record_id,h.reason,h.created_at,h.appointment_id,a.status AS appointment_status,a.start_at AS appointment_start_at,bp.booking_day AS appointment_booking_day,bp.booking_order AS appointment_booking_order FROM task_booking_history h LEFT JOIN appointments a ON a.id=h.appointment_id AND a.patient_id=h.appointment_patient_id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id WHERE h.task_id=? ORDER BY h.created_at DESC,h.id DESC LIMIT ? OFFSET ?`, owner, limit+1, offset)
 	if err != nil {
 		core.Fail(w, r, err)
 		return

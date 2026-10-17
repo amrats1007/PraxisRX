@@ -55,6 +55,9 @@ func ReportData(ctx context.Context, e *core.Engine, from, to string) (map[strin
 const reportFamilies = "WITH RECURSIVE family(root_id,id) AS (SELECT id,id FROM patients WHERE canonical_id IS NULL UNION SELECT f.root_id,p.id FROM patients p JOIN family f ON p.canonical_id=f.id) "
 const periodCreated = "substr(created_at,1,19)>=substr(?,1,19) AND substr(created_at,1,19)<substr(?,1,19)"
 
+const reportAppointments = " FROM appointments a LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id WHERE "
+const periodAppointments = "((bp.booking_day>=? AND bp.booking_day<=?) OR (bp.appointment_id IS NULL AND substr(a.start_at,1,19)>=substr(?,1,19) AND substr(a.start_at,1,19)<substr(?,1,19)))"
+
 func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Time, from, to string) (map[string]any, error) {
 	a, b := coreTime(start), coreTime(end)
 	out := map[string]any{"from": from, "to": to, "asOf": s.stamp()}
@@ -66,10 +69,10 @@ func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Ti
 		{"visits", "SELECT COUNT(*) FROM visits WHERE substr(arrived_at,1,19)>=substr(?,1,19) AND substr(arrived_at,1,19)<substr(?,1,19)", []any{a, b}},
 		{"patientVolume", reportFamilies + "SELECT COUNT(DISTINCT f.root_id) FROM visits v JOIN family f ON f.id=v.patient_id WHERE substr(v.arrived_at,1,19)>=substr(?,1,19) AND substr(v.arrived_at,1,19)<substr(?,1,19)", []any{a, b}},
 		{"patientsRegistered", "SELECT COUNT(*) FROM patients WHERE " + periodCreated, []any{a, b}},
-		{"appointmentCount", "SELECT COUNT(*) FROM appointments WHERE substr(start_at,1,19)>=substr(?,1,19) AND substr(start_at,1,19)<substr(?,1,19)", []any{a, b}},
-		{"cancelledAppointments", "SELECT COUNT(*) FROM appointments WHERE status='cancelled' AND substr(start_at,1,19)>=substr(?,1,19) AND substr(start_at,1,19)<substr(?,1,19)", []any{a, b}},
-		{"noShows", "SELECT COUNT(*) FROM appointments WHERE status IN ('no_show','noshow') AND substr(start_at,1,19)>=substr(?,1,19) AND substr(start_at,1,19)<substr(?,1,19)", []any{a, b}},
-		{"lateArrivals", "SELECT COUNT(*) FROM appointments WHERE status IN ('no_show','noshow') AND arrived_at IS NOT NULL AND substr(start_at,1,19)>=substr(?,1,19) AND substr(start_at,1,19)<substr(?,1,19)", []any{a, b}},
+		{"appointmentCount", "SELECT COUNT(*)" + reportAppointments + periodAppointments, []any{from, to, a, b}},
+		{"cancelledAppointments", "SELECT COUNT(*)" + reportAppointments + "a.status='cancelled' AND " + periodAppointments, []any{from, to, a, b}},
+		{"noShows", "SELECT COUNT(*)" + reportAppointments + "a.status IN ('no_show','noshow') AND " + periodAppointments, []any{from, to, a, b}},
+		{"lateArrivals", "SELECT COUNT(*)" + reportAppointments + "a.status IN ('no_show','noshow') AND a.arrived_at IS NOT NULL AND " + periodAppointments, []any{from, to, a, b}},
 		{"receiptsMinor", "SELECT COALESCE(SUM(amount_minor),0) FROM payments WHERE " + periodCreated, []any{a, b}},
 		{"refundsMinor", "SELECT COALESCE(SUM(amount_minor),0) FROM refunds WHERE status='executed' AND substr(executed_at,1,19)>=substr(?,1,19) AND substr(executed_at,1,19)<substr(?,1,19)", []any{a, b}},
 		{"chargesMinor", "SELECT COALESCE(SUM(amount_minor),0) FROM charges WHERE " + periodCreated, []any{a, b}},

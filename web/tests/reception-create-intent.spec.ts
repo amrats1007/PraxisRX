@@ -10,7 +10,7 @@ import {createRoot} from 'react-dom/client';
 import {ReceptionDesk} from './src/reception-desk';
 import {AppContext} from './src/ui';
 import {dictionary} from './src/i18n';
-const drafts={current:{}};
+const drafts={current:{}};window.legacyReceptionDrafts=drafts;
 const actor={id:'synthetic-reception',portal:'staff',permissions:document.body.dataset.queueonly==='true'?['patients.read','patients.register','queue.read','queue.manage']:['*']};
 const clinic={visitTypes:[{id:'exam',nameEn:'Examination',nameAr:'كشف',enabled:true,priceMinor:2500}]};
 function Fixture(){
@@ -152,7 +152,13 @@ async function fixture(
           serverNow: "2030-01-15T09:00:00Z",
           nextDayAt: "2030-01-15T22:00:00Z",
           rows: [...visits.values()],
-          counts: { expected: 0, waiting: visits.size, inRoom: 0, previous: 0 },
+          counts: {
+            expected: 0,
+            waiting: visits.size,
+            inRoom: 0,
+            postConsultation: 0,
+            previous: 0,
+          },
           room: null,
           hasMore: false,
         };
@@ -192,11 +198,26 @@ async function openRegistration(page: Page) {
   return dialog;
 }
 
+// Older saved generic-registration drafts may contain a creation intent. The
+// removed new-child button is not needed to recover those drafts safely.
 async function beginNewChild(dialog: Locator, query: string) {
-  await dialog
-    .getByRole("combobox", { name: "Search child", exact: true })
-    .fill(query);
-  await dialog.getByRole("button", { name: "New child", exact: true }).click();
+  const page = dialog.page();
+  await expect(
+    dialog.getByRole("button", { name: "New child", exact: true }),
+  ).toHaveCount(0);
+  await dialog.press("Escape");
+  await page.evaluate(() => {
+    const current = (window as any).legacyReceptionDrafts.current;
+    current["registration:new"] = {
+      key: "registration:new",
+      context: {},
+      completedStages: [],
+      versions: {},
+      attempts: {},
+      sections: { patient: { name: "", dob: "", phone: "", gender: "" } },
+    };
+  });
+  await openRegistration(page);
   await expect(dialog.locator('[name="name"]')).toBeVisible();
 }
 
@@ -237,22 +258,14 @@ for (const entry of ["generic", "search"] as const)
     await first
       .getByLabel("Payment treatment", { exact: true })
       .selectOption("cash");
-    await first
-      .getByRole("button", { name: "Register in waiting", exact: true })
-      .click();
+    await first.getByRole("button", { name: "Save", exact: true }).click();
     await expect(
       first.getByRole("heading", { name: "First inline child", exact: true }),
     ).toBeVisible();
     await expect(first.locator(".registration-patient-record dd")).toHaveText(
       "1",
     );
-    await first
-      .getByLabel("Result attachments", { exact: true })
-      .setInputFiles({
-        name: "first-child-unsaved.txt",
-        mimeType: "text/plain",
-        buffer: Buffer.from("Synthetic first child attachment"),
-      });
+    await expect(first.locator("input[type=file]")).toHaveCount(0);
     await first
       .getByRole("button", {
         name: "Register another visit / booking",
@@ -263,13 +276,11 @@ for (const entry of ["generic", "search"] as const)
       0,
     );
     await expect(
-      first.getByRole("combobox", { name: "Search child", exact: true }),
+      first.getByRole("combobox", { name: "Search patient", exact: true }),
     ).toBeVisible();
+    await expect(first.locator("input[type=file]")).toHaveCount(0);
     await expect(
-      first.getByLabel("Result attachments", { exact: true }),
-    ).toHaveValue("");
-    await expect(
-      first.getByRole("button", { name: "Register in waiting", exact: true }),
+      first.getByRole("button", { name: "Save", exact: true }),
     ).toBeDisabled();
     expect(f.patients.size).toBe(1);
     expect(f.visits.size).toBe(1);
@@ -279,9 +290,7 @@ for (const entry of ["generic", "search"] as const)
       first.getByLabel("Payment treatment", { exact: true }),
     ).toHaveValue("later");
     await fillIdentity(first, "Second inline child", "01000000004");
-    await first
-      .getByRole("button", { name: "Register in waiting", exact: true })
-      .click();
+    await first.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(f.patients.size).toBe(2);
     expect([...f.visits.values()].map((visit) => visit.patientId)).toEqual([
@@ -303,9 +312,7 @@ test("search registration leaves arrival time to the server without booking perm
   const f = await fixture(page, "success", { queueOnly: true });
   await page.clock.setFixedTime(new Date("2031-01-15T22:02:00Z"));
   const dialog = await registerFromSearch(page);
-  await dialog
-    .getByRole("button", { name: "Register in waiting", exact: true })
-    .click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.locator(".reception-queue-panel tbody")).toContainText(
     "New synthetic arrival",
@@ -328,9 +335,7 @@ for (const availability of ["empty", "failed"] as const)
       queueOnly: true,
     });
     const dialog = await registerFromSearch(page);
-    await dialog
-      .getByRole("button", { name: "Register in waiting", exact: true })
-      .click();
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     expect(f.writes.map((write) => write.path)).toEqual([
       "/api/v1/staff/patients",
@@ -341,16 +346,14 @@ for (const availability of ["empty", "failed"] as const)
     expect(f.visits.size).toBe(1);
   });
 
-test("a completed generic new-child arrival does not become the next registration intent", async ({
+test("a completed legacy generic new-child arrival does not become the next registration intent", async ({
   page,
 }) => {
   const f = await fixture(page);
   const first = await openRegistration(page);
   await beginNewChild(first, "First synthetic child");
   await fillIdentity(first, "First synthetic child", "01000000001");
-  await first
-    .getByRole("button", { name: "Register in waiting", exact: true })
-    .click();
+  await first.getByRole("button", { name: "Save", exact: true }).click();
   await expect(first).toHaveCount(0);
   expect(f.writes.map((write) => write.path)).toEqual([
     "/api/v1/staff/patients",
@@ -366,9 +369,7 @@ test("a completed generic new-child arrival does not become the next registratio
   await beginNewChild(next, "Second synthetic child");
   await expect(next.locator('[name="name"]')).toHaveValue("");
   await fillIdentity(next, "Second synthetic child", "01000000002");
-  await next
-    .getByRole("button", { name: "Register in waiting", exact: true })
-    .click();
+  await next.getByRole("button", { name: "Save", exact: true }).click();
   await expect(next).toHaveCount(0);
   expect(f.patients.size).toBe(2);
   expect([...f.visits.values()].map((visit) => visit.patientId)).toEqual([
@@ -384,9 +385,7 @@ test("explicit new-patient search starts blank after a patient succeeded and its
   const first = await openRegistration(page);
   await beginNewChild(first, "First synthetic child");
   await fillIdentity(first, "First synthetic child", "01000000001");
-  await first
-    .getByRole("button", { name: "Register in waiting", exact: true })
-    .click();
+  await first.getByRole("button", { name: "Save", exact: true }).click();
   await expect(first.getByRole("alert")).toContainText(
     "Selected arrival time is unavailable",
   );
@@ -407,9 +406,7 @@ test("explicit new-patient search starts blank after a patient succeeded and its
   await expect(next.locator('[name="phone"]')).toHaveValue("");
   await expect(next).not.toContainText("First synthetic child");
   await fillIdentity(next, "Second synthetic child", "01000000002");
-  await next
-    .getByRole("button", { name: "Register in waiting", exact: true })
-    .click();
+  await next.getByRole("button", { name: "Save", exact: true }).click();
   await expect(next).toHaveCount(0);
   expect(f.patients.size).toBe(2);
   expect([...f.visits.values()].map((visit) => visit.patientId)).toEqual([
@@ -424,9 +421,7 @@ test("reopening a known rejected arrival continues its confirmed patient until f
   const first = await openRegistration(page);
   await beginNewChild(first, "Continuation synthetic child");
   await fillIdentity(first, "Continuation synthetic child", "01000000003");
-  await first
-    .getByRole("button", { name: "Register in waiting", exact: true })
-    .click();
+  await first.getByRole("button", { name: "Save", exact: true }).click();
   await expect(first.getByRole("alert")).toContainText(
     "Selected arrival time is unavailable",
   );
@@ -443,9 +438,7 @@ test("reopening a known rejected arrival continues its confirmed patient until f
   await continuation
     .getByLabel("Time", { exact: true })
     .fill("2030-01-15T12:15");
-  await continuation
-    .getByRole("button", { name: "Register in waiting", exact: true })
-    .click();
+  await continuation.getByRole("button", { name: "Save", exact: true }).click();
   await expect(continuation).toHaveCount(0);
   expect(
     f.writes.filter((write) => write.path.endsWith("/patients")),
@@ -464,9 +457,7 @@ test("an uncertain new-child arrival reopens its exact command without creating 
   const first = await openRegistration(page);
   await beginNewChild(first, "Uncertain synthetic child");
   await fillIdentity(first, "Uncertain synthetic child", "01000000004");
-  await first
-    .getByRole("button", { name: "Register in waiting", exact: true })
-    .click();
+  await first.getByRole("button", { name: "Save", exact: true }).click();
   await expect
     .poll(
       () => f.writes.filter((write) => write.path.endsWith("/visits")).length,
@@ -486,7 +477,7 @@ test("an uncertain new-child arrival reopens its exact command without creating 
   ).toBeVisible();
   await expect(
     continuation.getByRole("button", {
-      name: "Register in waiting",
+      name: "Save",
       exact: true,
     }),
   ).toBeDisabled();
@@ -503,7 +494,7 @@ test("an uncertain new-child arrival reopens its exact command without creating 
   expect(f.visits.size).toBe(1);
 });
 
-test("an unsaved generic new-child intent reopens its entered identity before saving", async ({
+test("an unsaved legacy generic new-child intent reopens its entered identity before saving", async ({
   page,
 }) => {
   const f = await fixture(page);
@@ -521,9 +512,7 @@ test("an unsaved generic new-child intent reopens its entered identity before sa
     "01000000005",
   );
   expect(f.writes).toHaveLength(0);
-  await continuation
-    .getByRole("button", { name: "Register in waiting", exact: true })
-    .click();
+  await continuation.getByRole("button", { name: "Save", exact: true }).click();
   await expect(continuation).toHaveCount(0);
   expect(f.patients.size).toBe(1);
   expect(f.visits.size).toBe(1);
@@ -536,9 +525,7 @@ test("exact patient-create recovery does not silently create a visit until regis
   const first = await openRegistration(page);
   await beginNewChild(first, "Recovered synthetic child");
   await fillIdentity(first, "Recovered synthetic child", "01000000006");
-  await first
-    .getByRole("button", { name: "Register in waiting", exact: true })
-    .click();
+  await first.getByRole("button", { name: "Save", exact: true }).click();
   await expect(first.getByRole("alert")).toBeVisible();
   await page.keyboard.press("Escape");
   const continuation = await openRegistration(page);
@@ -559,9 +546,7 @@ test("exact patient-create recovery does not silently create a visit until regis
   expect(creations[1]).toEqual(creations[0]);
   expect(f.patients.size).toBe(1);
   expect(f.visits.size).toBe(0);
-  await continuation
-    .getByRole("button", { name: "Register in waiting", exact: true })
-    .click();
+  await continuation.getByRole("button", { name: "Save", exact: true }).click();
   await expect(continuation).toHaveCount(0);
   expect(f.visits.size).toBe(1);
   expect(

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, type Row } from "./api";
-import { date, money, timestamp, useApp, useResource } from "./ui";
+import { money, timestamp, useApp, useResource } from "./ui";
 import Modal from "./modal";
 import {
   commandAttempt,
@@ -18,7 +18,8 @@ import {
   requestBookingDay,
 } from "./reception-model";
 import { PatientIdentity } from "./patient-search";
-import { VisitPayments } from "./visit-payments";
+import { VisitPaymentChoice } from "./visit-payment-choice";
+import { AppointmentSchedule } from "./appointment-schedule";
 export function FollowupBookingDialog({
   clinic,
   task,
@@ -63,8 +64,7 @@ export function FollowupBookingDialog({
   const [, render] = useState(0),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [notice, setNotice] = useState(""),
-    [savedBooking, setSavedBooking] = useState<Row | null>(null);
+    [notice, setNotice] = useState("");
   const mounted = useRef(true),
     live = useRef({ actor, c, receptionAccessPending });
   live.current = { actor, c, receptionAccessPending };
@@ -198,6 +198,13 @@ export function FollowupBookingDialog({
       priority: fields.priority || "normal",
       source: fields.source || "doctor-followup",
       notes: fields.notes || "",
+      paymentMode: fields.paymentMode || "later",
+      ...(fields.paymentMode === "transfer"
+        ? {
+            transferType:
+              fields.transferType === "wallet" ? "wallet" : "instapay",
+          }
+        : {}),
     };
     const action = exact
       ? draft.attempts["task.book"]
@@ -233,9 +240,7 @@ export function FollowupBookingDialog({
           appointmentId: result.appointment.id,
           taskId: task.id,
         };
-        if (fields.paymentMode && fields.paymentMode !== "later")
-          setSavedBooking(context);
-        else onSaved(context);
+        onSaved(context);
         return;
       }
       draft.versions["reviewRequired:task.book"] = 1;
@@ -315,10 +320,11 @@ export function FollowupBookingDialog({
       {active && (
         <p className="callout">
           {ar ? "الموعد المرتبط الحالي: " : "Current linked appointment: "}
-          {date(active.startAt, lang)} · {receptionLabel(active.status, lang)}
+          <AppointmentSchedule appointment={active} lang={lang} /> ·{" "}
+          {receptionLabel(active.status, lang)}
         </p>
       )}
-      {review && !unresolved && !savedBooking && (
+      {review && !unresolved && (
         <p className="callout">
           {ar
             ? "تغيّرت المهمة أو يتطلب مصدرها مراجعة. أغلق النافذة وراجع سجل المهمة؛ لا يُنشأ حجز بديل تلقائيًا."
@@ -348,9 +354,7 @@ export function FollowupBookingDialog({
           {ar ? "حجز موعد" : "Book appointment"}
         </button>
       </div>
-      <fieldset
-        disabled={busy || unresolved || review || !!active || !!savedBooking}
-      >
+      <fieldset disabled={busy || unresolved || review || !!active}>
         <div className="form-grid">
           <label className="field">
             <span>{ar ? "تاريخ الموعد" : "Appointment date"}</span>
@@ -454,50 +458,28 @@ export function FollowupBookingDialog({
             )}
           </strong>
         </div>
-        <select
-          aria-label={ar ? "تسجيل الدفع" : "Payment treatment"}
-          disabled={!c.recordPayment || busy || unresolved || !!savedBooking}
-          value={fields.paymentMode || "later"}
-          onChange={(e) => patch({ paymentMode: e.target.value })}
-        >
-          <option value="later">{ar ? "غير مدفوع" : "Unpaid"}</option>
-          {c.recordPayment && (
-            <>
-              <option value="cash">
-                {ar ? "دفع نقدي الآن" : "Cash payment now"}
-              </option>
-              <option value="transfer">
-                {ar ? "تحويل بانتظار التحقق" : "Transfer awaiting verification"}
-              </option>
-            </>
-          )}
-        </select>
+        <VisitPaymentChoice
+          disabled={busy || !!unresolved}
+          mode={fields.paymentMode || "later"}
+          transferType={
+            fields.transferType === "wallet" ? "wallet" : "instapay"
+          }
+          onModeChange={(paymentMode) => patch({ paymentMode })}
+          onTransferTypeChange={(transferType) => patch({ transferType })}
+        />
       </div>
       <p className="muted">
         {ar
           ? "اختيار الموعد يحجز الزيارة ويكمل مهمة المتابعة معًا؛ لا يُثبت حضور الطفل."
           : "Confirming reserves the appointment and completes the follow-up task together. Arrival is recorded when the child attends."}
       </p>
-      {savedBooking && (
-        <VisitPayments
-          patientId={savedBooking.patientId}
-          appointmentId={savedBooking.appointmentId}
-          clinic={clinic}
-          draftKey={key + ":payment"}
-          preferredMethod={fields.paymentMode}
-        />
-      )}
       <div className="reception-dialog-footer">
         <small>
           {ar
             ? "الحجز لا يُثبت الحضور"
             : "Arrival is recorded when the child attends"}
         </small>
-        {savedBooking ? (
-          <button className="primary" onClick={() => onSaved(savedBooking)}>
-            {ar ? "تم" : "Done"}
-          </button>
-        ) : unresolved ? (
+        {unresolved ? (
           <button disabled={busy || !online} onClick={() => execute(true)}>
             {ar ? "إعادة نفس محاولة الحجز" : "Retry same booking"}
           </button>

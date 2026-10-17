@@ -8,14 +8,19 @@ import (
 )
 
 type appointmentUpdateInput struct {
-	Version          int64  `json:"version"`
-	StartAt          string `json:"startAt"`
-	VisitType        string `json:"visitType"`
-	Priority         string `json:"priority"`
-	Source           string `json:"source"`
-	Notes            string `json:"notes"`
-	Reason           string `json:"reason"`
-	CapacityOverride bool   `json:"capacityOverride,omitempty"`
+	Version          int64   `json:"version"`
+	StartAt          string  `json:"startAt"`
+	Day              string  `json:"day,omitempty"`
+	BookingOrder     *int64  `json:"bookingOrder,omitempty"`
+	VisitType        string  `json:"visitType"`
+	Priority         string  `json:"priority"`
+	Source           string  `json:"source"`
+	Notes            string  `json:"notes"`
+	ChiefComplaint   *string `json:"chiefComplaint,omitempty"`
+	PaymentMode      *string `json:"paymentMode,omitempty"`
+	TransferType     string  `json:"transferType,omitempty"`
+	Reason           string  `json:"reason"`
+	CapacityOverride bool    `json:"capacityOverride,omitempty"`
 }
 
 func (s *Service) updateAppointment(w http.ResponseWriter, r *http.Request) {
@@ -60,15 +65,17 @@ func (s *Service) updateAppointment(w http.ResponseWriter, r *http.Request) {
 		if err = tx.QueryRowContext(ctx, `SELECT portal FROM users WHERE id=?`, actor).Scan(&portal); err != nil {
 			return nil, err
 		}
-		old, err := one(ctx, tx, `SELECT * FROM appointments WHERE id=?`, id)
+		old, err := appointmentWithPosition(ctx, tx, id)
 		if err != nil {
 			return nil, err
 		}
-		result, err := s.reserveTx(ctx, tx, core.Actor{ID: actor, Portal: portal}, appointmentInput{PatientID: patient, StartAt: in.StartAt, VisitType: in.VisitType, Priority: in.Priority, Source: in.Source, Notes: in.Notes, CapacityOverride: in.CapacityOverride}, reservationOptions{ExcludeAppointmentID: id})
+		result, err := s.reserveTx(ctx, tx, core.Actor{ID: actor, Portal: portal}, appointmentInput{PatientID: patient, StartAt: in.StartAt, Day: in.Day, BookingOrder: in.BookingOrder, VisitType: in.VisitType, Priority: in.Priority, Source: in.Source, Notes: in.Notes, ChiefComplaint: in.ChiefComplaint, PaymentMode: in.PaymentMode, TransferType: in.TransferType, CapacityOverride: in.CapacityOverride}, reservationOptions{ExcludeAppointmentID: id})
 		if err != nil {
 			return nil, err
 		}
-		if err = s.history(ctx, tx, patient, map[string]any{"action": "appointment_update", "appointmentId": id, "reason": in.Reason, "before": old, "after": result}); err != nil {
+		// Registry history is operational; intake remains in its private table
+		// and immutable command receipts rather than this general patient log.
+		if err = s.history(ctx, tx, patient, map[string]any{"action": "appointment_update", "appointmentId": id, "reason": in.Reason, "before": old, "after": projectAppointmentComplaint(result, core.Actor{})}); err != nil {
 			return nil, err
 		}
 		return result, nil

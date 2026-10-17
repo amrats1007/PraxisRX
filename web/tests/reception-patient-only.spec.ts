@@ -106,7 +106,12 @@ async function fillPatient(page: Page) {
   const fields = page.locator("#registration-new-patient-fields");
   await fields.locator('[name="name"]').fill("Synthetic child");
   await fields.locator('[name="dob"]').fill("2023-02-15");
-  await fields.locator('[name="gender"]').selectOption("male");
+  const gender = fields.locator('select[name="gender"]');
+  if (await gender.count()) await gender.selectOption("male");
+  else
+    await fields
+      .locator('input[type="radio"][name="gender"][value="male"]')
+      .check();
   await fields.locator('[name="phone"]').fill("01000000001");
   await fields.locator('[name="address"]').fill("Patient home address");
 }
@@ -145,7 +150,7 @@ for (const lang of ["ar", "en"] as const) {
       .fill("Contact's own address");
     await dialog
       .getByRole("button", {
-        name: lang === "ar" ? "حفظ المريض" : "Save patient",
+        name: lang === "ar" ? "حفظ" : "Save",
         exact: true,
       })
       .click();
@@ -189,10 +194,10 @@ test("patient-only mode skips visit resources even with every capability and rej
   const f = await fixture(page, { permissions: ["*"] });
   await page.evaluate(() => (window as any).seedTemporary());
   await page.getByRole("button", { name: "Open patient registration" }).click();
-  await page.getByRole("button", { name: "Save patient", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   expect(f.writes).toHaveLength(0);
   await fillPatient(page);
-  await page.getByRole("button", { name: "Save patient", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("dialog")).not.toBeVisible();
   expect(f.writes[0].body).toMatchObject({
     temporary: false,
@@ -211,7 +216,7 @@ test("uncertain patient creation reopens and retries the same request without a 
   const f = await fixture(page, { uncertain: true });
   await page.getByRole("button", { name: "Open patient registration" }).click();
   await fillPatient(page);
-  await page.getByRole("button", { name: "Save patient", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     page.getByText(
       "The save outcome is uncertain. Replay the same request before editing.",
@@ -241,9 +246,7 @@ for (const change of ["revokeRegistration", "changeActor"] as const) {
       .getByRole("button", { name: "Open patient registration" })
       .click();
     await fillPatient(page);
-    await page
-      .getByRole("button", { name: "Save patient", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(() => f.writes.length).toBe(1);
     await page.evaluate((name) => (window as any)[name](), change);
     const response = page.waitForResponse(
@@ -270,7 +273,7 @@ test("a patient save confirmed while closed is adopted on reopening without anot
   const f = await fixture(page, { delayed: true });
   await page.getByRole("button", { name: "Open patient registration" }).click();
   await fillPatient(page);
-  await page.getByRole("button", { name: "Save patient", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => f.writes.length).toBe(1);
   await page.keyboard.press("Escape");
   const response = page.waitForResponse(
@@ -306,9 +309,7 @@ test("combined booking and registration still creates the patient then the visit
   ).toBeVisible();
   await expect(page.locator('[name="temporary"]')).toHaveCount(0);
   await fillPatient(page);
-  await page
-    .getByRole("button", { name: "Register in waiting", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("dialog")).not.toBeVisible();
   expect(f.writes.map((write) => write.path)).toEqual([
     "/api/v1/staff/patients",

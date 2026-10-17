@@ -70,14 +70,16 @@ async function fixture(
 
 async function fillIdentity(dialog: Locator) {
   await dialog.locator('[name="name"]').fill("Synthetic age patient");
-  await dialog.locator('[name="gender"]').selectOption("male");
+  await dialog
+    .locator('input[type="radio"][name="gender"][value="male"]')
+    .check();
   await dialog.locator('[name="phone"]').fill("01000000001");
 }
 
 async function savePatient(dialog: Locator, lang: "ar" | "en" = "en") {
   await dialog
     .getByRole("button", {
-      name: lang === "ar" ? "حفظ المريض" : "Save patient",
+      name: lang === "ar" ? "حفظ" : "Save",
       exact: true,
     })
     .click();

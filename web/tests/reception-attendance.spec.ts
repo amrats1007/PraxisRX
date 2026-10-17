@@ -49,6 +49,7 @@ async function attendanceFixture(page: Page, uncertain = false) {
             expected: rows.some((row) => row.kind === "expected") ? 1 : 0,
             waiting: visit ? 1 : 0,
             inRoom: 0,
+            postConsultation: 0,
             previous: 0,
           },
         },

@@ -16,6 +16,10 @@ import Modal from "./modal";
 import { commandAttempt, type CommandAttempt } from "./reception-state";
 import { runReceptionAttempt } from "./reception-command";
 import { receptionLabel, type BookingRequest } from "./reception-model";
+import {
+  AppointmentSchedule,
+  LinkedAppointmentSchedule,
+} from "./appointment-schedule";
 
 function GuardianBookingCancellation({
   row,
@@ -109,7 +113,12 @@ function GuardianBookingCancellation({
       closeLabel={t("close")}
     >
       <p>
-        {row.patientName} · {date(row.startAt, lang)}
+        {row.patientName} ·{" "}
+        {request ? (
+          date(row.startAt, lang)
+        ) : (
+          <AppointmentSchedule appointment={row} lang={lang} />
+        )}
       </p>
       {error && <p role="alert">{error}</p>}
       <label className="field">
@@ -452,7 +461,11 @@ export function GuardianBookingRequests({
                           {receptionLabel(
                             r.appointmentStatus || "",
                             lang,
-                          )} · {date(r.appointmentStartAt || r.startAt, lang)}
+                          )} ·{" "}
+                          <LinkedAppointmentSchedule
+                            appointment={r}
+                            lang={lang}
+                          />
                         </small>
                       )}
                       {r.reason && <small>{r.reason}</small>}
@@ -496,8 +509,10 @@ export function GuardianBookingRequests({
                 { key: "patientName", title: ar ? "الطفل" : "Child" },
                 {
                   key: "startAt",
-                  title: t("time"),
-                  render: (r) => date(r.startAt, lang),
+                  title: ar ? "الحجز" : "Booking",
+                  render: (r) => (
+                    <AppointmentSchedule appointment={r} lang={lang} />
+                  ),
                 },
                 {
                   key: "status",

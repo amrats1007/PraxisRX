@@ -414,9 +414,15 @@ test("reception journey covers request approval arrival preparation room and fol
       )
     ).filter((a: any) => a.status === "scheduled"),
   ).toHaveLength(0);
-  await expect(
-    sessions.review.page.getByText(patient.name, { exact: true }),
-  ).toBeVisible();
+  await expect(sessions.review.page).toHaveURL(/\/staff\/patient-file$/);
+  await expect(sessions.review.page.locator(".booking-review")).toHaveCount(0);
+  expect(
+    (
+      await get(sessions.review.context.request, "/staff/booking-requests")
+    ).some(
+      (item: any) => item.id === requested.id && item.status === "pending",
+    ),
+  ).toBe(true);
   await denied(
     sessions.review.context.request,
     `/staff/booking-requests/${requested.id}/approve`,

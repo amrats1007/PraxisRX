@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { buildSync } from "esbuild";
 import { preparationFixture, row } from "./reception-preparation-fixture";
 
@@ -11,6 +11,61 @@ const actions = [
   ["cancel", "إلغاء الزيارة", "Cancel visit"],
   ["edit", "تعديل", "Edit"],
 ] as const;
+
+async function rowAction(
+  page: Page,
+  scope: Locator,
+  action: string,
+  label: string,
+) {
+  if (
+    ["measurements", "results", "refund", "cancel", "edit"].includes(action)
+  ) {
+    const menu = scope.locator("details.reception-action-menu").first();
+    if (!(await menu.evaluate((node: HTMLDetailsElement) => node.open)))
+      await menu.locator(":scope > summary").click();
+    return page
+      .locator(".reception-action-menu-items")
+      .getByRole("button", { name: label, exact: true });
+  }
+  return scope.getByRole("button", { name: label, exact: true });
+}
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} waiting patient name and visit row do not open a general preparation dialog`, async ({
+    page,
+  }) => {
+    const calls = await preparationFixture(page);
+    await page.evaluate(
+      (value) => (window as any).preparationLanguage(value),
+      lang,
+    );
+    const visit = page.locator(".reception-queue-panel tbody tr").first();
+    await visit.locator(".reception-child").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await visit
+      .locator(".reception-row-secondary")
+      .click({ position: { x: 5, y: 5 } });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(calls.filter((call) => call.path.endsWith("/preparation"))).toEqual(
+      [],
+    );
+    expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
+    const measurements = await rowAction(
+      page,
+      visit,
+      "measurements",
+      lang === "ar" ? "القياسات" : "Measurements",
+    );
+    await measurements.click();
+    await expect(
+      page.getByRole("dialog", {
+        name: lang === "ar" ? "الشكوى والقياسات" : "Complaint and measurements",
+        exact: true,
+      }),
+    ).toBeVisible();
+  });
+}
 
 async function measurementsFixture(page: Page, permissions: string[]) {
   const calls = await preparationFixture(page, permissions);
@@ -122,7 +177,7 @@ async function queueFixture(
 const base={kind:'visit',patientId:'source-child',canonicalPatientId:'source-child',patientNumber:'1234',patientName:'Current child',dob:'2020-01-01',version:3,status:'waiting',slotAt:'2030-01-14T09:00:00Z',operatingDay:'2030-01-14',queueOrder:1,visitType:'exam',priority:'normal',source:'staff',notes:''};
 const rows=[{...base,id:'current',visitId:'current'}, {...base,id:'previous',visitId:'previous',patientId:'previous-child',canonicalPatientId:'previous-child',patientName:'Previous child',operatingDay:'2030-01-13'}, {...base,id:'room',visitId:'room',patientName:'Room child',status:'in_room'}, {...base,id:'expected',kind:'expected',visitId:undefined,appointmentId:'expected',patientName:'Expected child',status:'expected'}, {...base,id:'finished',visitId:'finished',patientName:'Finished child',status:'completed'}];
 window.rowActionCalls=[];window.rowSelectionCalls=[];
-function Fixture(){const [actor,setActor]=useState({id:'synthetic',portal:'staff',permissions:${JSON.stringify(permissions)}}),[pending,setPending]=useState(false);window.rowActionPermissions=p=>setActor({...actor,permissions:p});window.rowActionPending=setPending;return <AppContext.Provider value={{actor,lang:${JSON.stringify(lang)},t:k=>dictionary[${JSON.stringify(lang)}][k]||k,online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:pending,receptionDrafts:{current:{}},drafts:{current:{}},changed:()=>{},notify:()=>{}}}><QueuePanel day={{day:'2030-01-14',serverNow:'2030-01-14T10:00:00Z',nextDayAt:'2030-01-14T22:00:00Z',rows,room:rows[2],counts:{waiting:2,expected:1,inRoom:1,previous:1},hasMore:false}} onSelect={row=>window.rowSelectionCalls.push(row.visitId||row.id)} onAction={(row,action)=>window.rowActionCalls.push({visitId:row.visitId,patientId:row.patientId,action})}/></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
+function Fixture(){const [actor,setActor]=useState({id:'synthetic',portal:'staff',permissions:${JSON.stringify(permissions)}}),[pending,setPending]=useState(false);window.rowActionPermissions=p=>setActor({...actor,permissions:p});window.rowActionPending=setPending;return <AppContext.Provider value={{actor,lang:${JSON.stringify(lang)},t:k=>dictionary[${JSON.stringify(lang)}][k]||k,online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:pending,receptionDrafts:{current:{}},drafts:{current:{}},changed:()=>{},notify:()=>{}}}><QueuePanel day={{day:'2030-01-14',serverNow:'2030-01-14T10:00:00Z',nextDayAt:'2030-01-14T22:00:00Z',rows,room:rows[2],counts:{waiting:2,expected:1,inRoom:1, postConsultation: 0,previous:1},hasMore:false}} onAction={(row,action)=>window.rowActionCalls.push({visitId:row.visitId,patientId:row.patientId,action})}/></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
       resolveDir: process.cwd(),
       loader: "tsx",
     },
@@ -135,22 +190,29 @@ function Fixture(){const [actor,setActor]=useState({id:'synthetic',portal:'staff
   }).outputFiles[0].text;
   await page.addScriptTag({ content: code });
   await expect(
-    page.getByRole("button", { name: "Current child", exact: true }),
+    page.locator(".reception-child", { hasText: "Current child" }),
   ).toBeVisible();
   return requests;
 }
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} waiting patient action icons have accessible labels and dispatch the exact visit`, async ({
+  test(`${lang} waiting patient menu actions have accessible labels and dispatch the exact visit`, async ({
     page,
   }) => {
     const requests = await queueFixture(page, lang);
     const current = page.locator("tbody tr").filter({
-      has: page.getByRole("button", { name: "Current child", exact: true }),
+      has: page.locator(".reception-child", { hasText: "Current child" }),
     });
+    for (const [, ar, en] of actions.slice(0, 2))
+      await expect(
+        current.getByRole("button", {
+          name: lang === "ar" ? ar : en,
+          exact: true,
+        }),
+      ).toHaveCount(0);
     for (const [action, ar, en] of actions) {
       const label = lang === "ar" ? ar : en;
-      const button = current.getByRole("button", { name: label, exact: true });
+      const button = await rowAction(page, current, action, label);
       await expect(button).toBeVisible();
       await expect(button).toHaveAttribute("title", label);
       await expect(button.locator("svg")).toHaveCount(1);
@@ -174,6 +236,54 @@ for (const lang of ["ar", "en"] as const) {
       await page.evaluate(() => (window as any).rowSelectionCalls),
     ).toEqual([]);
     expect(requests).toEqual([]);
+  });
+
+  test(`${lang} room exit shortcut is enabled only for an authorized in-room visit`, async ({
+    page,
+  }) => {
+    await queueFixture(page, lang);
+    const label = lang === "ar" ? "خروج من الغرفة" : "Exit room";
+    const waiting = page.locator("tbody tr").filter({
+      has: page.locator(".reception-child", { hasText: "Current child" }),
+    });
+    const room = page.locator("tbody tr").filter({
+      has: page.locator(".reception-child", { hasText: "Room child" }),
+    });
+    await expect(
+      waiting.getByRole("button", { name: label, exact: true }),
+    ).toBeDisabled();
+    const exit = room.getByRole("button", { name: label, exact: true });
+    await expect(exit).toBeEnabled();
+    await expect(exit.locator("svg")).toHaveCount(1);
+    await exit.click();
+    await expect
+      .poll(() => page.evaluate(() => (window as any).rowActionCalls.at(-1)))
+      .toEqual({ visitId: "room", patientId: "source-child", action: "exit" });
+    for (const patientName of ["Expected child", "Finished child"])
+      await expect(
+        page
+          .locator("tbody tr")
+          .filter({
+            has: page.locator(".reception-child", { hasText: patientName }),
+          })
+          .getByRole("button", { name: label, exact: true }),
+      ).toHaveCount(0);
+    await page.evaluate(() => (window as any).rowActionPending(true));
+    await expect(exit).toBeDisabled();
+    await page.evaluate(() => {
+      (window as any).rowActionPending(false);
+      (window as any).rowActionPermissions([
+        "queue.read",
+        "visits.intake",
+        "results.capture",
+      ]);
+    });
+    await expect(
+      page.getByRole("button", { name: label, exact: true }),
+    ).toHaveCount(0);
+    expect(
+      await page.evaluate(() => (window as any).rowSelectionCalls),
+    ).toEqual([]);
   });
 
   test(`${lang} desk routes each patient icon directly to its section without writing`, async ({
@@ -209,9 +319,9 @@ for (const lang of ["ar", "en"] as const) {
       }),
     ).toHaveCount(0);
     for (const [action, ar, en] of actions) {
-      await queue
-        .getByRole("button", { name: lang === "ar" ? ar : en, exact: true })
-        .click();
+      await (
+        await rowAction(page, queue, action, lang === "ar" ? ar : en)
+      ).click();
       const dialog = page.getByRole("dialog", {
         name:
           action === "measurements"
@@ -263,6 +373,18 @@ for (const lang of ["ar", "en"] as const) {
           ),
         ).toHaveCount(0);
       } else if (action === "results") {
+        await expect(dialog.locator(".reception-dialog-identity")).toHaveCount(
+          0,
+        );
+        await expect(dialog.locator("[data-readiness]")).toHaveCount(0);
+        await expect(
+          dialog.locator(".registration-results-details"),
+        ).toHaveCount(0);
+        await expect(
+          dialog.getByText(
+            /معرّف المريض الحالي|Current patient identifier|يوم التشغيل|Operating day|نتائج الفحوصات والمرفقات|Test results and attachments/,
+          ),
+        ).toHaveCount(0);
         await expect(
           dialog.getByRole("heading", {
             name:
@@ -289,7 +411,7 @@ for (const lang of ["ar", "en"] as const) {
       } else {
         await expect(dialog.locator('select[name="visitType"]')).toBeVisible();
       }
-      if (action !== "measurements")
+      if (action !== "measurements" && action !== "results")
         await expect(
           dialog
             .locator(".reception-dialog-identity")
@@ -348,6 +470,227 @@ for (const lang of ["ar", "en"] as const) {
   });
 }
 
+test("room entry opens only its confirmation and requires reviewed retry after a version conflict", async ({
+  page,
+}) => {
+  const calls = await preparationFixture(page, ["queue.read", "queue.manage"]);
+  let version = 8;
+  const writes: { body: any; key: string | undefined }[] = [];
+  const waiting = {
+    ...row,
+    canonicalPatientId: row.patientId,
+    readiness: {
+      ...row.readiness,
+      paymentStatus: "settled",
+      preparationStatus: "complete",
+    },
+  };
+  await page.route(/\/api\/v1\/staff\/reception\/day(?:\?.*)?$/, (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          day: row.operatingDay,
+          serverNow: "2030-01-14T10:00:00Z",
+          nextDayAt: "2030-01-14T22:00:00Z",
+          rows: [waiting],
+          counts: {
+            waiting: 1,
+            inRoom: 0,
+            expected: 0,
+            postConsultation: 0,
+            previous: 0,
+          },
+          room: null,
+          hasMore: false,
+        },
+      },
+    }),
+  );
+  await page.route(
+    "**/api/v1/staff/reception/visits/visit-a/preparation",
+    (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            visit: { ...waiting, version },
+          },
+        },
+      }),
+  );
+  await page.route("**/api/v1/staff/visits/visit-a/room-entry", (route) => {
+    writes.push({
+      body: route.request().postDataJSON(),
+      key: route.request().headers()["idempotency-key"],
+    });
+    if (writes.length === 1) {
+      version = 9;
+      return route.fulfill({
+        status: 409,
+        json: {
+          error: { code: "conflict", message: "Record version changed" },
+        },
+      });
+    }
+    return route.fulfill({
+      json: { data: { ...waiting, status: "in_room", version: 10 } },
+    });
+  });
+  await page.evaluate(() => (window as any).preparationRefresh());
+  const queue = page.locator(".reception-queue-panel");
+  await queue.getByRole("button", { name: "Enter room", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Enter room", exact: true });
+  await expect(
+    dialog.getByText(row.patientName, { exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText(
+      "Confirm that the patient can enter the consultation room?",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(
+    dialog.locator(
+      "input, textarea, select, details, .reception-dialog-identity",
+    ),
+  ).toHaveCount(0);
+  expect(writes).toEqual([]);
+  const confirm = dialog.getByRole("button", {
+    name: "Enter room",
+    exact: true,
+  });
+  await confirm.click();
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Record version changed",
+  );
+  expect(writes).toHaveLength(1);
+  expect(writes[0].body).toEqual({ version: 8 });
+  expect(writes[0].key).toBeTruthy();
+  await page.evaluate(() => (window as any).preparationRefresh());
+  await dialog
+    .getByRole("button", { name: "Use reviewed current version", exact: true })
+    .click();
+  expect(writes).toHaveLength(1);
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  expect(writes).toHaveLength(2);
+  expect(writes[1].body).toEqual({ version: 9 });
+  expect(writes[1].key).not.toBe(writes[0].key);
+  expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
+});
+
+test("room exit shortcut confirms the exact visit and requires reviewed retry after a version conflict", async ({
+  page,
+}) => {
+  const calls = await preparationFixture(page, ["queue.read", "queue.manage"]);
+  let version = 8,
+    finished = false;
+  const writes: { body: any; key: string }[] = [];
+  const inRoom = {
+    ...row,
+    canonicalPatientId: row.patientId,
+    status: "in_room",
+    version: 7,
+  };
+  await page.route(/\/api\/v1\/staff\/reception\/day(?:\?.*)?$/, (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          day: row.operatingDay,
+          serverNow: "2030-01-14T10:00:00Z",
+          nextDayAt: "2030-01-14T22:00:00Z",
+          rows:
+            !finished &&
+            new URL(route.request().url()).searchParams.get("status") ===
+              "in_room"
+              ? [inRoom]
+              : [],
+          room: finished ? null : inRoom,
+          counts: {
+            waiting: 0,
+            inRoom: finished ? 0 : 1,
+            postConsultation: finished ? 1 : 0,
+            expected: 0,
+            previous: 0,
+          },
+          hasMore: false,
+        },
+      },
+    }),
+  );
+  await page.route(
+    "**/api/v1/staff/reception/visits/visit-a/preparation",
+    (route) =>
+      route.fulfill({ json: { data: { visit: { ...inRoom, version } } } }),
+  );
+  await page.route("**/api/v1/staff/visits/visit-a/room-exit", (route) => {
+    writes.push({
+      body: route.request().postDataJSON(),
+      key: route.request().headers()["idempotency-key"],
+    });
+    if (writes.length === 1) {
+      version = 9;
+      return route.fulfill({
+        status: 409,
+        json: {
+          error: { code: "conflict", message: "Record version changed" },
+        },
+      });
+    }
+    finished = true;
+    return route.fulfill({
+      json: { data: { ...inRoom, status: "post_consultation", version: 10 } },
+    });
+  });
+  await page.evaluate(() => (window as any).preparationRefresh());
+  await page
+    .locator(".reception-queue-counts")
+    .getByRole("button", { name: /In room/ })
+    .click();
+  const queue = page.locator(".reception-queue-panel");
+  await queue.getByRole("button", { name: "Exit room", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Exit room", exact: true });
+  await expect(
+    dialog.getByText("Maya Synthetic", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText(
+      "Confirm that the patient has left the consultation room?",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(dialog.locator("input, textarea, select")).toHaveCount(0);
+  expect(writes).toEqual([]);
+  const confirm = dialog.getByRole("button", {
+    name: "Exit room",
+    exact: true,
+  });
+  await confirm.click();
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Record version changed",
+  );
+  expect(writes).toHaveLength(1);
+  expect(writes[0].body).toEqual({ version: 8 });
+  expect(writes[0].key).toBeTruthy();
+  await page.evaluate(() => (window as any).preparationRefresh());
+  const review = dialog.getByRole("button", {
+    name: "Use reviewed current version",
+    exact: true,
+  });
+  await expect(review).toBeVisible();
+  expect(writes).toHaveLength(1);
+  await review.click();
+  expect(writes).toHaveLength(1);
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    queue.getByRole("button", { name: "Exit room", exact: true }),
+  ).toHaveCount(0);
+  expect(writes).toHaveLength(2);
+  expect(writes[1].body).toEqual({ version: 9 });
+  expect(writes[1].key).not.toBe(writes[0].key);
+  expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
+});
+
 test("switching focused patient actions preserves unsaved measurements for the same visit", async ({
   page,
 }) => {
@@ -357,9 +700,7 @@ test("switching focused patient actions preserves unsaved measurements for the s
     "results.capture",
   ]);
   const queue = page.locator(".reception-queue-panel");
-  await queue
-    .getByRole("button", { name: "Measurements", exact: true })
-    .click();
+  await (await rowAction(page, queue, "measurements", "Measurements")).click();
   const measurements = page.getByRole("dialog", {
     name: "Complaint and measurements",
     exact: true,
@@ -371,9 +712,7 @@ test("switching focused patient actions preserves unsaved measurements for the s
   await measurements
     .getByRole("button", { name: "Close", exact: true })
     .click();
-  await queue
-    .getByRole("button", { name: "Test results", exact: true })
-    .click();
+  await (await rowAction(page, queue, "results", "Test results")).click();
   const results = page.getByRole("dialog", {
     name: "Test results",
     exact: true,
@@ -385,9 +724,7 @@ test("switching focused patient actions preserves unsaved measurements for the s
     }),
   ).toBeVisible();
   await results.getByRole("button", { name: "Close", exact: true }).click();
-  await queue
-    .getByRole("button", { name: "Measurements", exact: true })
-    .click();
+  await (await rowAction(page, queue, "measurements", "Measurements")).click();
   await expect(
     measurements.getByLabel("Chief complaint", { exact: true }),
   ).toHaveValue("Synthetic draft retained while checking results");
@@ -406,9 +743,7 @@ test("focused measurements save and cancellation confirmation target the current
     "visits.intake",
   ]);
   const queue = page.locator(".reception-queue-panel");
-  await queue
-    .getByRole("button", { name: "Measurements", exact: true })
-    .click();
+  await (await rowAction(page, queue, "measurements", "Measurements")).click();
   const measurements = page.getByRole("dialog", {
     name: "Complaint and measurements",
     exact: true,
@@ -458,9 +793,7 @@ test("focused measurements save and cancellation confirmation target the current
   await measurements
     .getByRole("button", { name: "Close", exact: true })
     .click();
-  await queue
-    .getByRole("button", { name: "Measurements", exact: true })
-    .click();
+  await (await rowAction(page, queue, "measurements", "Measurements")).click();
   await expect(
     measurements.getByLabel("Chief complaint", { exact: true }),
   ).toHaveValue("Synthetic saved intake");
@@ -499,9 +832,7 @@ test("focused measurements save and cancellation confirmation target the current
   await measurements
     .getByRole("button", { name: "Close", exact: true })
     .click();
-  await queue
-    .getByRole("button", { name: "Cancel visit", exact: true })
-    .click();
+  await (await rowAction(page, queue, "cancel", "Cancel visit")).click();
   const cancellation = page.getByRole("dialog", {
     name: "Cancel visit",
     exact: true,
@@ -533,13 +864,11 @@ test("previous waiting patients retain row actions while expected and completed 
 }) => {
   await queueFixture(page, "en");
   const previous = page.locator("tbody tr").filter({
-    has: page.getByRole("button", { name: "Previous child", exact: true }),
+    has: page.locator(".reception-child", { hasText: "Previous child" }),
   });
-  for (const [, , label] of actions)
-    await expect(
-      previous.getByRole("button", { name: label, exact: true }),
-    ).toBeVisible();
-  await previous.getByRole("button", { name: "Edit", exact: true }).click();
+  for (const [action, , label] of actions)
+    await expect(await rowAction(page, previous, action, label)).toBeVisible();
+  await (await rowAction(page, previous, "edit", "Edit")).click();
   await expect
     .poll(() => page.evaluate(() => (window as any).rowActionCalls.at(-1)))
     .toEqual({
@@ -549,7 +878,7 @@ test("previous waiting patients retain row actions while expected and completed 
     });
   for (const patientName of ["Expected child", "Finished child"]) {
     const row = page.locator("tbody tr").filter({
-      has: page.getByRole("button", { name: patientName, exact: true }),
+      has: page.locator(".reception-child", { hasText: patientName }),
     });
     for (const [, , label] of actions)
       await expect(
@@ -557,15 +886,15 @@ test("previous waiting patients retain row actions while expected and completed 
       ).toHaveCount(0);
   }
   const room = page.locator("tbody tr").filter({
-    has: page.getByRole("button", { name: "Room child", exact: true }),
+    has: page.locator(".reception-child", { hasText: "Room child" }),
   });
   await expect(
-    room.getByRole("button", { name: "Cancel visit", exact: true }),
+    await rowAction(page, room, "cancel", "Cancel visit"),
   ).toBeDisabled();
-  for (const [, , label] of actions.filter(([action]) => action !== "cancel"))
-    await expect(
-      room.getByRole("button", { name: label, exact: true }),
-    ).toBeEnabled();
+  for (const [action, , label] of actions.filter(
+    ([action]) => action !== "cancel",
+  ))
+    await expect(await rowAction(page, room, action, label)).toBeEnabled();
 });
 
 test("row actions follow permissions and disappear while access is being refreshed", async ({
@@ -580,7 +909,12 @@ test("row actions follow permissions and disappear while access is being refresh
     (window as any).rowActionPermissions(["queue.read", "visits.intake"]),
   );
   await expect(
-    page.getByRole("button", { name: "Measurements", exact: true }).first(),
+    await rowAction(
+      page,
+      page.locator("tbody tr").first(),
+      "measurements",
+      "Measurements",
+    ),
   ).toBeVisible();
   for (const [, , label] of actions.filter(
     ([action]) => action !== "measurements",
@@ -592,7 +926,12 @@ test("row actions follow permissions and disappear while access is being refresh
     (window as any).rowActionPermissions(["queue.read", "results.capture"]),
   );
   await expect(
-    page.getByRole("button", { name: "Test results", exact: true }).first(),
+    await rowAction(
+      page,
+      page.locator("tbody tr").first(),
+      "results",
+      "Test results",
+    ),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Measurements", exact: true }),
@@ -601,7 +940,7 @@ test("row actions follow permissions and disappear while access is being refresh
     (window as any).rowActionPermissions(["queue.read", "patients.register"]),
   );
   await expect(
-    page.getByRole("button", { name: "Edit", exact: true }).first(),
+    await rowAction(page, page.locator("tbody tr").first(), "edit", "Edit"),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Cancel visit", exact: true }),
@@ -609,9 +948,10 @@ test("row actions follow permissions and disappear while access is being refresh
   await expect(
     page.getByRole("button", { name: "Test results", exact: true }),
   ).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await page.evaluate(() => (window as any).rowActionPermissions(["*"]));
   await expect(
-    page.getByRole("button", { name: "Refund", exact: true }).first(),
+    await rowAction(page, page.locator("tbody tr").first(), "refund", "Refund"),
   ).toBeVisible();
   await page.evaluate(() => (window as any).rowActionPending(true));
   for (const [, , label] of actions) {

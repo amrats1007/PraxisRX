@@ -253,11 +253,11 @@ test("inline another registration clears the resolved identity and child drafts 
     })
     .click();
   await expect(
-    page.getByRole("combobox", { name: "Search child", exact: true }),
+    page.getByRole("combobox", { name: "Search patient", exact: true }),
   ).toBeVisible();
   await expect(page.locator(".reception-registration-identity")).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Confirm booking", exact: true }),
+    page.getByRole("button", { name: "Save", exact: true }),
   ).toBeDisabled();
   await expect(page.getByLabel("Saved context", { exact: true })).toBeEmpty();
   const remaining = await page.evaluate(
@@ -314,7 +314,7 @@ test("reopening an unfinished next registration shows the selected patient's ide
     })
     .click();
   await page
-    .getByRole("combobox", { name: "Search child", exact: true })
+    .getByRole("combobox", { name: "Search patient", exact: true })
     .fill("Second synthetic child");
   await page
     .getByRole("option")

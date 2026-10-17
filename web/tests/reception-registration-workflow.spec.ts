@@ -1,0 +1,496 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { registrationDesignFixture } from "./helpers/registration-design-fixture";
+
+test.use({ serviceWorkers: "block", baseURL: "http://127.0.0.1:8080" });
+
+async function selectedPatient(page: Page, lang: "ar" | "en") {
+  const f = await registrationDesignFixture(page, {
+    lang,
+    extraPermissions: [
+      "visits.intake",
+      "results.capture",
+      "attachments.upload",
+    ],
+  });
+  await page
+    .locator(".reception-heading-actions")
+    .getByRole("button", {
+      name: f.ar ? "تسجيل/حجز زيارة" : "Register / book visit",
+      exact: true,
+    })
+    .click();
+  const dialog = page.getByRole("dialog"),
+    search = dialog.getByRole("combobox", {
+      name: f.ar ? "البحث عن المريض" : "Search patient",
+      exact: true,
+    });
+  await search.fill("Nour");
+  await dialog.getByRole("option").filter({ hasText: f.patient.name }).click();
+  return { ...f, dialog, search };
+}
+
+async function openSection(section: Locator) {
+  if (!(await section.evaluate((node: HTMLDetailsElement) => node.open)))
+    await section.locator(":scope > summary").click();
+}
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} search copy and removed registration controls stay consistent in both modes`, async ({
+    page,
+  }) => {
+    const f = await selectedPatient(page, lang);
+    await expect(f.search).toHaveAttribute(
+      "placeholder",
+      f.ar
+        ? "اسم الطفل، رقم المريض، الهاتف أو العنوان"
+        : "Child name, patient number, phone or address",
+    );
+    await expect(
+      f.dialog.getByRole("button", {
+        name: f.ar ? "طفل جديد" : "New child",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await expect(f.dialog.locator('input[type="file"]')).toHaveCount(0);
+    await expect(f.dialog.locator(".registration-results-details")).toHaveCount(
+      0,
+    );
+    await expect(
+      f.dialog.getByText(
+        f.ar
+          ? "بيانات المريض وتفاصيل الزيارة والحجز"
+          : "Patient details, visit registration and booking",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(
+      f.dialog.getByText(
+        f.ar
+          ? "مراجعة المريض والحجز والتجهيز في نافذة واحدة"
+          : "Review the patient, booking and preparation in one window",
+        { exact: true },
+      ),
+    ).toHaveCount(0);
+    const save = f.dialog.getByRole("button", {
+      name: f.ar ? "حفظ" : "Save",
+      exact: true,
+    });
+    await expect(save).toBeVisible();
+    await expect(
+      f.dialog.getByText(
+        f.ar
+          ? "الرسوم والبيانات المطلوبة تُستكمل قبل الدخول لغرفة الكشف. النتائج اختيارية."
+          : "Complete required intake and fees before room entry. Results are optional.",
+        { exact: true },
+      ),
+    ).toHaveCount(0);
+    await f.dialog
+      .getByRole("button", {
+        name: f.ar ? "حجز زيارة" : "Book visit",
+        exact: true,
+      })
+      .click();
+    await expect(save).toBeVisible();
+    await expect(
+      f.dialog.getByText(
+        f.ar
+          ? "الحجز لا يثبت الحضور. يبدأ الدور عند حضور المريض في يوم الموعد."
+          : "Booking does not record arrival. Queue order starts when the patient attends.",
+        { exact: true },
+      ),
+    ).toHaveCount(0);
+    await expect(f.dialog.locator(".registration-results-details")).toHaveCount(
+      0,
+    );
+    expect(f.mutations).toEqual([]);
+  });
+
+  test(`${lang} mode switching preserves complaint and measurements while booking submits only complaint`, async ({
+    page,
+  }) => {
+    const f = await selectedPatient(page, lang),
+      complaint = f.dialog.locator(".registration-complaint-details"),
+      measurements = f.dialog.locator(".registration-measurements-details"),
+      complaintInput = f.dialog.getByLabel(
+        f.ar ? "الشكوى الرئيسية" : "Chief complaint",
+        { exact: true },
+      );
+    await openSection(complaint);
+    await complaintInput.fill("Synthetic complaint retained across modes");
+    await openSection(measurements);
+    const weight = f.dialog.getByLabel(f.ar ? "الوزن" : "Weight", {
+        exact: true,
+      }),
+      temperature = f.dialog.getByLabel(f.ar ? "درجة الحرارة" : "Temperature", {
+        exact: true,
+      }),
+      height = f.dialog.getByLabel(f.ar ? "الطول" : "Height", { exact: true }),
+      posture = f.dialog.getByLabel(
+        f.ar ? "وضع قياس الطول" : "Height posture",
+        { exact: true },
+      );
+    await weight.fill("15");
+    await temperature.fill("37.2");
+    await height.fill("98");
+    await posture.selectOption("recumbent");
+    const labels = await measurements
+      .locator("input, select")
+      .evaluateAll((nodes) =>
+        nodes.map((node) => node.getAttribute("aria-label")),
+      );
+    expect(labels).toEqual(
+      f.ar
+        ? ["الوزن", "درجة الحرارة", "الطول", "وضع قياس الطول"]
+        : ["Weight", "Temperature", "Height", "Height posture"],
+    );
+    await expect(complaint.locator("input[type=number]")).toHaveCount(0);
+    await expect(
+      measurements.getByLabel(f.ar ? "الشكوى الرئيسية" : "Chief complaint", {
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await f.dialog
+      .getByRole("button", {
+        name: f.ar ? "حجز زيارة" : "Book visit",
+        exact: true,
+      })
+      .click();
+    await expect(measurements).toHaveCount(0);
+    await openSection(complaint);
+    await expect(complaintInput).toHaveValue(
+      "Synthetic complaint retained across modes",
+    );
+    await f.dialog
+      .getByRole("button", {
+        name: f.ar ? "تسجيل زيارة" : "Register visit",
+        exact: true,
+      })
+      .click();
+    await openSection(measurements);
+    await expect(weight).toHaveValue("15");
+    await expect(temperature).toHaveValue("37.2");
+    await expect(height).toHaveValue("98");
+    await expect(posture).toHaveValue("recumbent");
+    await f.dialog
+      .getByRole("button", {
+        name: f.ar ? "حجز زيارة" : "Book visit",
+        exact: true,
+      })
+      .click();
+    await f.dialog
+      .getByLabel(f.ar ? "التاريخ" : "Date", { exact: true })
+      .fill("2026-10-20");
+    await f.dialog
+      .getByLabel(f.ar ? "الدور" : "Booking position", { exact: true })
+      .fill("2");
+    const bookings: { body: any; key?: string }[] = [];
+    await page.route("**/api/v1/staff/appointments", (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      bookings.push({
+        body: route.request().postDataJSON(),
+        key: route.request().headers()["idempotency-key"],
+      });
+      return route.fulfill({
+        json: {
+          data: {
+            ...bookings[0].body,
+            id: "complaint-booking",
+            bookingDay: bookings[0].body.day,
+            bookingOrder: bookings[0].body.bookingOrder || 3,
+            startAt: "",
+            status: "scheduled",
+            version: 1,
+          },
+        },
+      });
+    });
+    await f.dialog
+      .getByRole("button", { name: f.ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(f.dialog).toHaveCount(0);
+    expect(bookings).toHaveLength(1);
+    expect(bookings[0].key).toBeTruthy();
+    expect(bookings[0].body).toMatchObject({
+      patientId: f.patient.id,
+      chiefComplaint: "Synthetic complaint retained across modes",
+    });
+    for (const field of [
+      "observations",
+      "arrivedAt",
+      "attendance",
+      "appointmentId",
+      "slotAt",
+    ])
+      expect(bookings[0].body).not.toHaveProperty(field);
+    expect(f.mutations).toEqual([]);
+  });
+}
+
+// This test verifies command selection and that the desk renders the resulting
+// server projections. Backend tests separately prove attendance/list semantics.
+for (const mode of ["arrival", "booking"] as const) {
+  test(`${mode} save issues one correct command and refreshes its corresponding desk list`, async ({
+    page,
+  }) => {
+    const f = await selectedPatient(page, "ar"),
+      writes: { path: string; body: any; key?: string }[] = [];
+    await openSection(f.dialog.locator(".registration-complaint-details"));
+    await f.dialog
+      .getByLabel("الشكوى الرئيسية", { exact: true })
+      .fill("شكوى اصطناعية للتحقق");
+    let booked: any;
+    await page.route("**/api/v1/staff/appointments?**", (route) =>
+      route.fulfill({
+        json: { data: booked ? [booked] : [] },
+        headers: { "X-Has-More": "false" },
+      }),
+    );
+    for (const resource of ["visits", "appointments"]) {
+      await page.route(`**/api/v1/staff/${resource}`, (route) => {
+        if (route.request().method() !== "POST") return route.fallback();
+        const body = route.request().postDataJSON();
+        writes.push({
+          path: new URL(route.request().url()).pathname,
+          body,
+          key: route.request().headers()["idempotency-key"],
+        });
+        let saved: any = { ...body, patientName: f.patient.name, version: 1 };
+        if (resource === "visits") {
+          saved = {
+            ...saved,
+            id: "workflow-visit",
+            visitId: "workflow-visit",
+            kind: "visit",
+            status: "waiting",
+            arrivedAt: f.day().serverNow,
+            operatingDay: f.day().day,
+            queueOrder: 2,
+          };
+          f.setDay({
+            ...f.day(),
+            rows: [...f.day().rows, saved],
+            counts: { ...f.day().counts, waiting: 2 },
+          });
+        } else {
+          saved = booked = {
+            ...saved,
+            id: "workflow-booking",
+            status: "confirmed",
+            bookingDay: body.day,
+            bookingOrder: body.bookingOrder || 3,
+            startAt: "",
+          };
+        }
+        return route.fulfill({ json: { data: saved } });
+      });
+    }
+    if (mode === "booking") {
+      await f.dialog
+        .getByRole("button", { name: "حجز زيارة", exact: true })
+        .click();
+      await f.dialog.getByLabel("التاريخ", { exact: true }).fill("2026-10-13");
+      await f.dialog.getByLabel("الدور", { exact: true }).fill("2");
+    } else {
+      await openSection(f.dialog.locator(".registration-measurements-details"));
+      await f.dialog.getByLabel("الوزن", { exact: true }).fill("14");
+      await f.dialog.getByLabel("درجة الحرارة", { exact: true }).fill("37");
+      await f.dialog.getByLabel("الطول", { exact: true }).fill("96");
+    }
+    await f.dialog.getByRole("button", { name: "حفظ", exact: true }).click();
+    await expect(f.dialog).toHaveCount(0);
+    expect(writes).toHaveLength(1);
+    expect(writes[0].path).toBe(
+      `/api/v1/staff/${mode === "arrival" ? "visits" : "appointments"}`,
+    );
+    expect(writes[0].key).toBeTruthy();
+    expect(writes[0].body).toMatchObject({
+      patientId: f.patient.id,
+      chiefComplaint: "شكوى اصطناعية للتحقق",
+    });
+    const queue = page.locator(".reception-queue-panel tbody"),
+      bookings = page.locator(".reception-booking-panel tbody");
+    if (mode === "arrival") {
+      expect(writes[0].body.observations).toMatchObject({
+        weight: { value: 14, unit: "kg" },
+        temperature: { value: 37, unit: "°C" },
+        height: { value: 96, unit: "cm", posture: "standing" },
+      });
+      await expect(
+        queue.getByRole("button", { name: f.patient.name, exact: true }),
+      ).toHaveCount(1);
+      await expect(
+        bookings.getByRole("button", { name: f.patient.name, exact: true }),
+      ).toHaveCount(0);
+    } else {
+      expect(writes[0].body).not.toHaveProperty("observations");
+      await expect(
+        bookings.getByRole("button", { name: f.patient.name, exact: true }),
+      ).toHaveCount(1);
+      await expect(
+        queue.getByRole("button", { name: f.patient.name, exact: true }),
+      ).toHaveCount(0);
+      expect(f.day().counts.waiting).toBe(1);
+    }
+    expect(f.mutations).toEqual([]);
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`Arabic ${width}px new-patient contacts start open with accessible add/remove controls`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: width === 1440 ? 1024 : 844 });
+    await registrationDesignFixture(page);
+    const search = page.locator(".reception-patient-search");
+    await search
+      .getByRole("combobox")
+      .fill("Synthetic new patient visual check");
+    await search
+      .getByRole("option", { name: "تسجيل مريض جديد", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog"),
+      contacts = dialog.locator(".registration-contact-details");
+    await expect(
+      dialog.getByRole("heading", {
+        name: "بيانات المريض الجديد",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await expect(
+      dialog.locator("#registration-new-patient-fields > legend"),
+    ).toHaveCount(0);
+    await expect(contacts).toHaveAttribute("open", "");
+    for (const name of ["الاسم 1", "الهاتف 1", "صلة القرابة 1", "العنوان 1"])
+      await expect(contacts.getByLabel(name, { exact: true })).toBeVisible();
+    await expect(
+      contacts.getByRole("button", { name: "حذف جهة اتصال 1", exact: true }),
+    ).toBeVisible();
+    await expect(
+      contacts.getByRole("button", { name: "إضافة جهة اتصال", exact: true }),
+    ).toBeVisible();
+    await dialog.screenshot({
+      path: test.info().outputPath(`new-patient-${width}.png`),
+    });
+    await contacts.scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: test.info().outputPath(`contacts-${width}.png`),
+      fullPage: true,
+    });
+  });
+
+  test(`Arabic ${width}px selected patient split sections remain reachable in arrival and booking`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: width === 1440 ? 1024 : 844 });
+    const f = await selectedPatient(page, "ar"),
+      complaint = f.dialog.locator(".registration-complaint-details"),
+      measurements = f.dialog.locator(".registration-measurements-details");
+    await f.dialog.screenshot({
+      path: test.info().outputPath(`selected-patient-${width}.png`),
+    });
+    await openSection(complaint);
+    await f.dialog
+      .getByLabel("الشكوى الرئيسية", { exact: true })
+      .fill("شكوى اصطناعية للمعاينة");
+    await openSection(measurements);
+    const posture = f.dialog.getByLabel("وضع قياس الطول", { exact: true });
+    await posture.scrollIntoViewIfNeeded();
+    await expect(posture).toBeInViewport();
+    expect(
+      await f.dialog
+        .locator(".modal-content")
+        .evaluate((node) => node.scrollWidth - node.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    await page.screenshot({
+      path: test.info().outputPath(`arrival-sections-${width}.png`),
+      fullPage: true,
+    });
+    await f.dialog
+      .getByRole("button", { name: "حجز زيارة", exact: true })
+      .click();
+    await openSection(complaint);
+    await complaint.scrollIntoViewIfNeeded();
+    await expect(
+      f.dialog.getByLabel("الشكوى الرئيسية", { exact: true }),
+    ).toHaveValue("شكوى اصطناعية للمعاينة");
+    await expect(measurements).toHaveCount(0);
+    await page.screenshot({
+      path: test.info().outputPath(`booking-complaint-${width}.png`),
+      fullPage: true,
+    });
+  });
+}
+
+test("editing a booking preloads its complaint and preserves the edited draft until saving", async ({
+  page,
+}) => {
+  const f = await registrationDesignFixture(page, {
+      lang: "ar",
+      extraPermissions: ["visits.intake"],
+    }),
+    appointment = {
+      id: "prefill-appointment",
+      patientId: f.patient.id,
+      patientName: f.patient.name,
+      startAt: "2026-10-13T10:30:00Z",
+      status: "confirmed",
+      visitType: "exam",
+      priority: "normal",
+      source: "staff",
+      notes: "",
+      version: 3,
+      chiefComplaint: "شكوى محفوظة مع الحجز",
+    };
+  await page.route("**/api/v1/staff/appointments?**", (route) =>
+    route.fulfill({
+      json: { data: [appointment] },
+      headers: { "X-Has-More": "false" },
+    }),
+  );
+  await page.reload();
+  const edit = page
+    .locator(".reception-booking-panel tbody tr")
+    .filter({ hasText: f.patient.name })
+    .getByRole("button", { name: "مراجعة / تعديل", exact: true });
+  await edit.click();
+  const dialog = page.getByRole("dialog"),
+    complaint = dialog.locator(".registration-complaint-details"),
+    input = dialog.getByLabel("الشكوى الرئيسية", { exact: true });
+  await openSection(complaint);
+  await expect(input).toHaveValue(appointment.chiefComplaint);
+  await input.fill("تحديث الشكوى قبل موعد الزيارة");
+  await dialog.press("Escape");
+  await edit.click();
+  await openSection(complaint);
+  await expect(input).toHaveValue("تحديث الشكوى قبل موعد الزيارة");
+  await dialog
+    .getByLabel("سبب تعديل الحجز", { exact: true })
+    .fill("استكمال الشكوى من ولي الأمر");
+  const writes: { method: string; body: any; key?: string }[] = [];
+  await page.route(
+    "**/api/v1/staff/appointments/prefill-appointment",
+    (route) => {
+      const req = route.request();
+      if (req.method() !== "PUT") return route.fallback();
+      writes.push({
+        method: req.method(),
+        body: req.postDataJSON(),
+        key: req.headers()["idempotency-key"],
+      });
+      return route.fulfill({
+        json: { data: { ...appointment, ...writes[0].body, version: 4 } },
+      });
+    },
+  );
+  await dialog.locator(".registration-save").click();
+  await expect(dialog).toHaveCount(0);
+  expect(writes).toHaveLength(1);
+  expect(writes[0].method).toBe("PUT");
+  expect(writes[0].key).toBeTruthy();
+  expect(writes[0].body).toMatchObject({
+    chiefComplaint: "تحديث الشكوى قبل موعد الزيارة",
+    version: 3,
+  });
+  expect(writes[0].body).not.toHaveProperty("observations");
+  expect(f.mutations).toEqual([]);
+});

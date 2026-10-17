@@ -1,0 +1,125 @@
+package operations
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/misktech/praxisrx/internal/core"
+)
+
+func TestRegistrationPaymentChoicePersistsWithoutCollection(t *testing.T) {
+	for _, mode := range []string{"later", "cash", "instapay", "wallet"} {
+		for _, arrival := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/arrival=%t", mode, arrival), func(t *testing.T) {
+				h := setup(t)
+				choice := map[string]any{"paymentMode": mode}
+				if mode == "instapay" || mode == "wallet" {
+					choice["paymentMode"], choice["transferType"] = "transfer", mode
+				}
+				body := map[string]any{"patientId": "p", "visitType": "consult", "priority": "normal", "source": "staff"}
+				path := "appointments"
+				if arrival {
+					path = "visits"
+					delete(body, "source")
+				} else {
+					body["day"] = "2026-10-06"
+				}
+				for key, value := range choice {
+					body[key] = value
+				}
+				result := h.post(path, core.JSON(body), "save", 200)["data"].(map[string]any)
+				if result["paymentMode"] != choice["paymentMode"] || (choice["transferType"] != nil && result["transferType"] != choice["transferType"]) {
+					t.Fatal("payment choice was not returned", result)
+				}
+				// An exact retry returns the same registration without a second record.
+				replay := h.post(path, core.JSON(body), "save", 200)["data"].(map[string]any)
+				if replay["id"] != result["id"] || replay["paymentMode"] != result["paymentMode"] {
+					t.Fatal("registration replay changed its payment choice", replay)
+				}
+				var count int
+				for _, table := range []string{"payments", "payment_reports", "appointment_advances"} {
+					if err := h.db.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&count); err != nil || count != 0 {
+						t.Fatal("method-only registration created collection data", table, count, err)
+					}
+				}
+				if !arrival {
+					code, out := h.call("staff", "GET", "appointments?day=2026-10-06&status=scheduled", "", "")
+					if code != 200 || out["data"].([]any)[0].(map[string]any)["paymentMode"] != choice["paymentMode"] {
+						t.Fatal("booking list lost payment choice", code, out)
+					}
+					visit := h.post("visits", core.JSON(map[string]any{"patientId": "p", "appointmentId": result["id"], "appointmentVersion": 1}), "arrive", 200)["data"].(map[string]any)
+					if visit["paymentMode"] != choice["paymentMode"] {
+						t.Fatal("attendance lost booking payment choice", visit)
+					}
+				}
+				rows := receptionData(t, h, "?attendedOnly=true", "queue.read")["rows"].([]any)
+				if rows[0].(map[string]any)["paymentMode"] != choice["paymentMode"] {
+					t.Fatal("queue lost registration payment choice", rows)
+				}
+			})
+		}
+	}
+}
+
+func TestRegistrationPaymentChoiceUpdatePreservesOmittedChoice(t *testing.T) {
+	h := setup(t)
+	body := strings.TrimSuffix(complaintBookingBody, "}") + `,"paymentMode":"transfer","transferType":"wallet"}`
+	id := h.post("appointments", body, "book", 200)["data"].(map[string]any)["id"].(string)
+	for i, extra := range []string{"", `,"paymentMode":"cash"`, `,"paymentMode":"later"`} {
+		want := []string{"transfer", "cash", "later"}[i]
+		update := strings.TrimSuffix(updateBody(i+1, "2026-10-06T14:00:00+03:00"), "}") + extra + "}"
+		code, out := h.call("staff", "PUT", "appointments/"+id, update, fmt.Sprint(i))
+		if code != 200 || out["data"].(map[string]any)["paymentMode"] != want {
+			t.Fatal("booking payment method update failed", code, out)
+		}
+		if i > 0 && out["data"].(map[string]any)["transferType"] != "" {
+			t.Fatal("changing method retained an old transfer subtype", out)
+		}
+	}
+}
+
+func TestRegistrationPaymentChoiceRejectsInvalidValuesAtomically(t *testing.T) {
+	for _, extra := range []string{`"paymentMode":"card"`, `"paymentMode":"transfer"`, `"paymentMode":"cash","transferType":"wallet"`, `"transferType":"wallet"`, `"paymentMode":"transfer","transferType":"bank"`} {
+		t.Run(extra, func(t *testing.T) {
+			h := setup(t)
+			body := `{"patientId":"p","day":"2026-10-06","visitType":"consult","priority":"normal","source":"staff",` + extra + `}`
+			h.post("appointments", body, "invalid", 400)
+			var count int
+			if err := h.db.QueryRow("SELECT COUNT(*) FROM appointments").Scan(&count); err != nil || count != 0 {
+				t.Fatal("invalid choice left a booking behind", count, err)
+			}
+		})
+	}
+}
+
+func TestRegistrationPaymentChoiceNeedsRegistrationRightsNotCollectionRights(t *testing.T) {
+	h := setup(t)
+	actor := core.Actor{ID: "s", Portal: "staff", Permissions: []string{"appointments.manage", "queue.manage"}}
+	if _, err := h.db.Exec(`UPDATE users SET permissions=? WHERE id='s'`, core.JSON(actor.Permissions)); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"patientId":"p","day":"2026-10-06","visitType":"consult","priority":"normal","source":"staff","paymentMode":"transfer","transferType":"wallet"}`
+	code, out := bookingCallAs(h, actor, "POST", "appointments", body, "book")
+	if code != 200 || out["data"].(map[string]any)["paymentMode"] != "transfer" {
+		t.Fatal("registration staff cannot record the method", code, out)
+	}
+	id := out["data"].(map[string]any)["id"].(string)
+	code, out = bookingCallAs(h, actor, "POST", "visits", fmt.Sprintf(`{"patientId":"p","appointmentId":%q}`, id), "arrive")
+	if code != 200 || out["data"].(map[string]any)["transferType"] != "wallet" {
+		t.Fatal("attendance did not retain the recorded method", code, out)
+	}
+}
+
+func TestGuardianBookingStillRequiresReviewWithPaymentChoice(t *testing.T) {
+	h := setup(t)
+	body := `{"patientId":"p","startAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal","source":"guardian","paymentMode":"cash"}`
+	code, out := h.call("guardian", "POST", "appointments", body, "guardian")
+	if code != 409 || out["error"].(map[string]any)["code"] != "booking_review_required" {
+		t.Fatal("payment choice bypassed guardian booking review", code, out)
+	}
+	var count int
+	if err := h.db.QueryRow(`SELECT COUNT(*) FROM appointments`).Scan(&count); err != nil || count != 0 {
+		t.Fatal("rejected guardian metadata left a reservation", count, err)
+	}
+}

@@ -19,6 +19,8 @@ const password = "Synthetic-Live-Create-2026!";
 const typeId = "live-create-consult";
 const digest = (data: Buffer) =>
   createHash("sha256").update(data).digest("hex");
+const decoded = (value: any) =>
+  typeof value === "string" ? JSON.parse(value) : value;
 
 test.use({ baseURL: origin, serviceWorkers: "block" });
 
@@ -45,7 +47,7 @@ async function command(
 }
 
 for (const lang of ["ar", "en"] as const) {
-  test(`live ${lang} combined new-child arrival creates one patient visit and charge per intent`, async ({
+  test(`live ${lang} full unpaid after-search registration creates one patient visit and charge per intent`, async ({
     page,
     request,
   }, info) => {
@@ -56,7 +58,7 @@ for (const lang of ["ar", "en"] as const) {
     // The development CSRF origin allowlist explicitly permits this port.
     expect(url.port).toBe("8080");
     const run = resolve(
-      "../.local/reception-create-live-20261015",
+      "../.local/reception-create-live-20261016",
       `${info.project.name}-${lang}-${Date.now()}-${randomUUID()}`,
     );
     await mkdir(run, { recursive: true });
@@ -95,6 +97,17 @@ for (const lang of ["ar", "en"] as const) {
     const requests = new Map<Request, (typeof writes)[number]>();
     const snapshots: any[] = [];
     try {
+      // Never mistake another local server for this test's owned process.
+      await expect
+        .poll(
+          () => {
+            if (child.exitCode !== null)
+              throw new Error("Synthetic server exited: " + logs);
+            return logs.includes('"msg":"PraxisRX listeners ready"');
+          },
+          { timeout: 15000, intervals: [100, 250, 500] },
+        )
+        .toBe(true);
       await expect
         .poll(
           async () => {
@@ -159,6 +172,14 @@ for (const lang of ["ar", "en"] as const) {
         password,
       });
       const settings = await get(request, "/staff/settings");
+      expect(settings.vitals.fields.map((field: any) => field.key)).toEqual(
+        expect.arrayContaining([
+          "chiefComplaint",
+          "weight",
+          "temperature",
+          "height",
+        ]),
+      );
       await command(
         request,
         "/staff/settings/schedule",
@@ -223,7 +244,9 @@ for (const lang of ["ar", "en"] as const) {
         const path = new URL(req.url()).pathname;
         if (
           req.method() !== "POST" ||
-          !/^\/api\/v1\/staff\/(patients|visits)$/.test(path)
+          !/^\/api\/v1\/staff\/(patients|visits|payments|transfer-reports)(\/|$)/.test(
+            path,
+          )
         )
           return;
         const write = {
@@ -250,6 +273,15 @@ for (const lang of ["ar", "en"] as const) {
       const selectedVisits: string[] = [];
       for (let index = 1; index <= 2; index++) {
         const name = `Synthetic live child ${lang} ${index} ${Date.now()}`;
+        const fullIntake = index === 1;
+        const contact = {
+          name: `Synthetic relative ${lang}`,
+          phone: "01055555555",
+          relationship: "mother",
+          address: "Synthetic contact address",
+        };
+        const chiefComplaint = "Synthetic cough reported by guardian";
+        const notes = "Synthetic urgent phone registration note";
         if (index === 1) {
           await page
             .getByRole("combobox", {
@@ -281,9 +313,21 @@ for (const lang of ["ar", "en"] as const) {
             dialog.locator(".patient-search"),
             `Intent ${index} must start without a prior confirmed patient/visit`,
           ).toBeVisible();
-          await dialog
-            .getByRole("button", {
+          await expect(
+            dialog.getByRole("button", {
               name: lang === "ar" ? "طفل جديد" : "New child",
+              exact: true,
+            }),
+          ).toHaveCount(0);
+          await dialog.press("Escape");
+          await page
+            .locator(".reception-patient-search")
+            .getByRole("combobox")
+            .fill(name);
+          await page
+            .locator(".reception-patient-search")
+            .getByRole("option", {
+              name: lang === "ar" ? "تسجيل مريض جديد" : "Register new patient",
               exact: true,
             })
             .click();
@@ -308,9 +352,81 @@ for (const lang of ["ar", "en"] as const) {
             exact: true,
           })
           .selectOption(typeId);
+        const payment = dialog.getByLabel(
+          lang === "ar" ? "تسجيل الدفع" : "Payment treatment",
+          { exact: true },
+        );
+        await payment.selectOption("later");
+        await expect(payment).toHaveValue("later");
+        await expect(payment.locator("option:checked")).toHaveText(
+          lang === "ar" ? "غير مدفوع" : "Unpaid",
+        );
+        if (fullIntake) {
+          const contacts = fields.locator(".registration-contact-details");
+          await expect(contacts).toHaveAttribute("open", "");
+          await contacts
+            .getByRole("button", {
+              name: lang === "ar" ? "إضافة جهة اتصال" : "Add contact person",
+              exact: true,
+            })
+            .click();
+          for (const [key, labelAr, labelEn] of [
+            ["name", "الاسم", "Name"],
+            ["phone", "الهاتف", "Phone"],
+            ["relationship", "صلة القرابة", "Relationship"],
+            ["address", "العنوان", "Address"],
+          ] as const)
+            await contacts
+              .getByLabel(`${lang === "ar" ? labelAr : labelEn} 1`, {
+                exact: true,
+              })
+              .fill(contact[key]);
+          await dialog
+            .getByLabel(lang === "ar" ? "الأولوية" : "Priority", {
+              exact: true,
+            })
+            .selectOption("urgent");
+          await dialog
+            .getByLabel(
+              lang === "ar"
+                ? "مصدر التسجيل / الحجز"
+                : "Registration / booking source",
+              { exact: true },
+            )
+            .selectOption("phone");
+          await dialog
+            .getByLabel(lang === "ar" ? "ملاحظات" : "Organizational notes", {
+              exact: true,
+            })
+            .fill(notes);
+          const complaint = dialog.locator(".registration-complaint-details");
+          await complaint.locator("summary").click();
+          await complaint
+            .getByLabel(lang === "ar" ? "الشكوى الرئيسية" : "Chief complaint", {
+              exact: true,
+            })
+            .fill(chiefComplaint);
+          const measurements = dialog.locator(
+            ".registration-measurements-details",
+          );
+          await measurements.locator("summary").click();
+          for (const [labelAr, labelEn, value] of [
+            ["الوزن", "Weight", "14"],
+            ["درجة الحرارة", "Temperature", "37.1"],
+            ["الطول", "Height", "98"],
+          ])
+            await measurements
+              .getByLabel(lang === "ar" ? labelAr : labelEn, { exact: true })
+              .fill(value);
+          await measurements
+            .getByLabel(lang === "ar" ? "وضع قياس الطول" : "Height posture", {
+              exact: true,
+            })
+            .selectOption("standing");
+        }
         await expect(
           dialog.getByRole("button", {
-            name: lang === "ar" ? "زيارة اليوم" : "Today visit",
+            name: lang === "ar" ? "تسجيل زيارة" : "Register visit",
             exact: true,
           }),
         ).toHaveAttribute("aria-pressed", "true");
@@ -320,7 +436,7 @@ for (const lang of ["ar", "en"] as const) {
         });
         await dialog
           .getByRole("button", {
-            name: lang === "ar" ? "تسجيل في الانتظار" : "Register in waiting",
+            name: lang === "ar" ? "حفظ" : "Save",
             exact: true,
           })
           .click();
@@ -350,18 +466,65 @@ for (const lang of ["ar", "en"] as const) {
           ),
         ).toHaveLength(1);
         expect(charges).toHaveLength(1);
+        expect(charges[0]).toMatchObject({
+          amountMinor: fullIntake ? 35000 : 25000,
+          outstandingMinor: fullIntake ? 35000 : 25000,
+          allocatedMinor: 0,
+        });
+        const payments = await get(
+          request,
+          "/staff/payments?patientId=" + encodeURIComponent(patient.id),
+        );
+        const transfers = await get(
+          request,
+          "/staff/transfer-reports?patientId=" + encodeURIComponent(patient.id),
+        );
+        expect(payments).toEqual([]);
+        expect(transfers).toEqual([]);
         const day = await get(request, "/staff/reception/day");
-        expect(
-          day.rows.some(
-            (row: any) =>
-              row.patientId === patient.id &&
-              row.visitId === visits[0].id &&
-              row.status === "waiting",
-          ),
-        ).toBe(true);
+        const waiting = day.rows.filter(
+          (row: any) =>
+            row.patientId === patient.id &&
+            row.visitId === visits[0].id &&
+            row.status === "waiting",
+        );
+        expect(waiting).toHaveLength(1);
+        if (fullIntake) {
+          expect(decoded(patient.contacts)).toEqual([contact]);
+          expect(visits[0]).toMatchObject({
+            chiefComplaint,
+            priority: "urgent",
+            visitType: typeId,
+            status: "waiting",
+          });
+          expect(decoded(visits[0].observations)).toMatchObject({
+            weight: { value: 14, unit: "kg" },
+            temperature: { value: 37.1, unit: "°C" },
+            height: { value: 98, unit: "cm", posture: "standing" },
+          });
+          expect(waiting[0]).toMatchObject({
+            source: "phone",
+            notes,
+            priority: "urgent",
+          });
+          await expect(
+            page.locator(".reception-queue-panel tbody").getByRole("button", {
+              name,
+              exact: true,
+            }),
+          ).toHaveCount(1);
+        }
         selectedPatients.push(patient.id);
         selectedVisits.push(visits[0].id);
-        snapshots.push({ intent: index, patient, visits, charges });
+        snapshots.push({
+          intent: index,
+          patient,
+          visits,
+          charges,
+          payments,
+          transfers,
+          waiting,
+        });
         expect(new Set(selectedPatients).size).toBe(index);
         expect(new Set(selectedVisits).size).toBe(index);
         expect(
@@ -370,7 +533,14 @@ for (const lang of ["ar", "en"] as const) {
         expect(
           writes.filter((write) => write.path.endsWith("/visits")),
         ).toHaveLength(index);
-        expect(writes.every((write) => write.status === 200)).toBe(true);
+        expect(
+          writes.filter((write) =>
+            /\/(payments|transfer-reports)(\/|$)/.test(write.path),
+          ),
+        ).toEqual([]);
+        await expect
+          .poll(() => writes.every((write) => write.status === 200))
+          .toBe(true);
         await writeFile(
           resolve(run, "results.json"),
           JSON.stringify({ manifest, writes, snapshots }, null, 2),

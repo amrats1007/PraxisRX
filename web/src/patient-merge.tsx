@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, type Row } from "./api";
-import { Card, State, date, useApp, useResource } from "./ui";
+import { Card, State, useApp, useResource } from "./ui";
 import { PatientSearch, PatientIdentity } from "./patient-search";
 import { patientBirthDate } from "./patient-birth";
+import { AppointmentSchedule } from "./appointment-schedule";
 import { receptionCapabilities, receptionLabel } from "./reception-model";
 import { commandAttempt, type ReceptionDraft } from "./reception-state";
 import {
@@ -384,7 +385,8 @@ export function PatientMerge() {
                   : ar
                     ? "المرجع أو ملف سابق"
                     : "Reference or prior file"}{" "}
-                · {date(a.startAt, lang)} · {receptionLabel(a.status, lang)}
+                · <AppointmentSchedule appointment={a} lang={lang} /> ·{" "}
+                {receptionLabel(a.status, lang)}
               </p>
             ))}
             <h3>{ar ? "الزيارات المفتوحة" : "Open visits"}</h3>

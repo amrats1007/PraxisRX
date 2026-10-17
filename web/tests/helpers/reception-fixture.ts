@@ -10,7 +10,7 @@ export async function openReceptionFilters(
       panel === "queue" ? ".reception-queue-panel" : ".reception-booking-panel",
     )
     .getByRole("button", {
-      name: lang === "ar" ? "الفلاتر" : "Filters",
+      name: lang === "ar" ? "تصفية" : "Filters",
       exact: true,
     });
   if ((await toggle.getAttribute("aria-expanded")) === "false")
@@ -80,7 +80,13 @@ export async function receptionFixture(
         notes: "",
       },
     ],
-    counts: { expected: 0, waiting: 1, inRoom: 0, previous: 0 },
+    counts: {
+      expected: 0,
+      waiting: 1,
+      inRoom: 0,
+      postConsultation: 0,
+      previous: 0,
+    },
     room: null,
     hasMore: false,
   };
@@ -140,6 +146,11 @@ export async function receptionFixture(
         csrf: "fixture",
       };
     else if (path.endsWith("/reception/day")) data = day;
+    else if (path.endsWith("/reception/booking-position"))
+      data = {
+        day: url.searchParams.get("day") || day.day,
+        nextBookingOrder: 3,
+      };
     else if (path.endsWith("/reception/slots"))
       data = [
         {

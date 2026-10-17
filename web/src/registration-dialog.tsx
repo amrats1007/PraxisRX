@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { westernDigits } from "./i18n";
 import {
+  CalendarDays,
+  CalendarClock,
   CheckCircle2,
   ClipboardPlus,
+  Eraser,
   Pencil,
+  Plus,
+  Search,
+  Trash2,
   UserRound,
-  UserRoundPlus,
+  UsersRound,
 } from "lucide-react";
 import { BookingRequestDialog } from "./booking-request-dialog";
 import { FollowupBookingDialog } from "./followup-booking-dialog";
@@ -13,11 +19,7 @@ import type { BookingRequest } from "./reception-model";
 import { api, ApiError, field, list, parse, type Row } from "./api";
 import { useApp, useResource, day, date, money, timestamp } from "./ui";
 import Modal from "./modal";
-import {
-  PatientSearch,
-  PatientIdentity,
-  usePatientMatches,
-} from "./patient-search";
+import { PatientSearch, PatientIdentity } from "./patient-search";
 import { PatientDemographics } from "./patient-demographics";
 import {
   PatientBirthFields,
@@ -25,10 +27,9 @@ import {
   patientBirthDate,
 } from "./patient-birth";
 import { VisitIntake } from "./visit-intake";
-import { VisitResults } from "./visit-results";
-import { VisitPayments } from "./visit-payments";
 import { VisitPaymentChoice } from "./visit-payment-choice";
 import "./reception-dialogs.css";
+import "./registration-design.css";
 import {
   commandAttempt,
   receptionCommandPermissions,
@@ -44,7 +45,7 @@ import {
   receptionCapabilities,
   receptionLabel,
   receptionPatientReference,
-  requestBookingDay,
+  receptionAppointmentDay,
   type ReceptionRow,
 } from "./reception-model";
 function contactHasDetails(contact: Row) {
@@ -66,6 +67,7 @@ type RegistrationDialogProps = {
   onSaved: (context: Row) => void;
 };
 export function RegistrationDialog(props: RegistrationDialogProps) {
+  const [resetRevision, setResetRevision] = useState(0);
   return !props.patientOnly && props.followupTask ? (
     <FollowupBookingDialog
       clinic={props.clinic}
@@ -81,149 +83,14 @@ export function RegistrationDialog(props: RegistrationDialogProps) {
       onSaved={props.onSaved}
     />
   ) : (
-    <RegularRegistrationDialog {...props} />
+    <RegularRegistrationDialog
+      {...props}
+      key={resetRevision}
+      onClear={() => setResetRevision((current) => current + 1)}
+    />
   );
 }
 
-function RegistrationResultsFields({
-  patientId,
-  fields,
-  onChange,
-  onFiles,
-  locked,
-}: {
-  patientId?: string;
-  fields: Row;
-  onChange: (patch: Row) => void;
-  onFiles: (files: File[]) => void;
-  locked: boolean;
-}) {
-  const { actor, lang, receptionAccessPending } = useApp(),
-    ar = lang === "ar",
-    c = receptionCapabilities(actor);
-  const orders = useResource<Row[]>(
-    patientId && c.captureResults && !receptionAccessPending
-      ? "/staff/test-orders?patientId=" + encodeURIComponent(patientId)
-      : null,
-  );
-  return (
-    <details className="registration-results-details">
-      <summary>
-        {ar ? "نتائج الفحوصات والمرفقات" : "Test results and attachments"}
-        <span className="reception-dialog-pill">
-          {ar ? "اختياري" : "Optional"}
-        </span>
-      </summary>
-      <div className="reception-dialog-fields">
-        <label className="field">
-          <span>{ar ? "مصدر النتيجة" : "Result source"}</span>
-          <select
-            aria-label={ar ? "مصدر النتيجة" : "Result source"}
-            disabled={locked}
-            value={fields.source || "patient"}
-            onChange={(e) =>
-              onChange({ source: e.target.value, order: undefined, name: "" })
-            }
-          >
-            <option value="patient">
-              {ar ? "نتيجة أحضرها المريض" : "Result brought by patient"}
-            </option>
-            <option value="doctor" disabled={!patientId}>
-              {ar ? "طلب سابق من الطبيب" : "Previous doctor order"}
-            </option>
-          </select>
-        </label>
-        {fields.source === "doctor" ? (
-          <label className="field">
-            <span>{ar ? "طلب الفحص" : "Test order"}</span>
-            <select
-              aria-label={ar ? "طلب الفحص" : "Test order"}
-              disabled={locked}
-              value={fields.order?.id || ""}
-              onChange={(e) => {
-                const order = (orders.data || []).find(
-                  (row) => row.id === e.target.value,
-                );
-                onChange({
-                  order: order ? structuredClone(order) : undefined,
-                  name: order?.name || "",
-                });
-              }}
-            >
-              <option value="">
-                {ar ? "اختر طلب الطبيب" : "Choose doctor order"}
-              </option>
-              {(orders.data || [])
-                .filter((row) => row.status !== "cancelled")
-                .map((row) => (
-                  <option value={row.id} key={row.id}>
-                    {row.name} · {row.status}
-                  </option>
-                ))}
-            </select>
-          </label>
-        ) : (
-          <label className="field">
-            <span>{ar ? "اسم الفحص" : "Test name"}</span>
-            <input
-              aria-label={ar ? "اسم الفحص" : "Test name"}
-              disabled={locked}
-              placeholder={
-                ar ? "اسم الفحص المستلم" : "Name of the received test"
-              }
-              value={fields.name || ""}
-              onChange={(e) => onChange({ name: e.target.value })}
-            />
-          </label>
-        )}
-        <label className="field wide">
-          <span>{ar ? "نص النتيجة" : "Result text"}</span>
-          <textarea
-            aria-label={ar ? "نص النتيجة" : "Result text"}
-            disabled={locked}
-            value={fields.text || ""}
-            onChange={(e) => onChange({ text: e.target.value })}
-          />
-        </label>
-        {fields.source === "doctor" && fields.order?.status !== "ordered" && (
-          <label className="field wide">
-            <span>
-              {ar
-                ? "سبب إضافة أو تصحيح النتيجة"
-                : "Result addition or correction reason"}
-            </span>
-            <input
-              aria-label={
-                ar
-                  ? "سبب إضافة أو تصحيح النتيجة"
-                  : "Result addition or correction reason"
-              }
-              value={fields.reason || ""}
-              onChange={(e) => onChange({ reason: e.target.value })}
-            />
-          </label>
-        )}
-        {c.uploadAttachments && (
-          <label className="field wide">
-            <span>{ar ? "مرفقات النتيجة" : "Result attachments"}</span>
-            <input
-              type="file"
-              multiple
-              aria-label={ar ? "مرفقات النتيجة" : "Result attachments"}
-              onChange={(e) => onFiles(Array.from(e.target.files || []))}
-            />
-          </label>
-        )}
-      </div>
-      {orders.error && <p role="alert">{orders.error}</p>}
-      <p className="reception-dialog-note">
-        {ar
-          ? "تُحفظ النتيجة والمرفقات في سياقها الأصلي؛ مراجعة الطبيب منفصلة عن استلام النتيجة."
-          : "Results and attachments retain their original context; physician review is separate from receipt."}
-      </p>
-    </details>
-  );
-}
 function RegularRegistrationDialog({
   clinic,
   patient,
@@ -232,6 +99,7 @@ function RegularRegistrationDialog({
   initialMode,
   newPatient = false,
   patientOnly = false,
+  onClear,
   onClose,
   onSaved,
 }: {
@@ -242,6 +110,7 @@ function RegularRegistrationDialog({
   initialMode: "arrival" | "booking";
   newPatient?: boolean;
   patientOnly?: boolean;
+  onClear: () => void;
   onClose: () => void;
   onSaved: (context: Row) => void;
 }) {
@@ -305,9 +174,7 @@ function RegularRegistrationDialog({
               patientNumber: appointment.patientNumber,
               patientName: appointment.patientName,
               appointmentId: appointment.id,
-              appointmentDay: appointment.startAt
-                ? requestBookingDay(appointment.startAt)
-                : "",
+              appointmentDay: receptionAppointmentDay(appointment),
             }
           : {}),
         ...(visit
@@ -327,7 +194,31 @@ function RegularRegistrationDialog({
     receptionDrafts.current[key] = stored;
     return stored;
   });
-  const [mode, setMode] = useState(initialMode),
+  const [mode, setMode] = useState<"arrival" | "booking">(() => {
+      const stages = [
+        "visit.arrive",
+        "appointment.book",
+        "appointment.update",
+      ] as const;
+      const saved = stages.filter((stage) => draft.attempts[stage]);
+      const resume =
+        stages.find((stage) => {
+          const attempt = draft.attempts[stage];
+          return (
+            attempt &&
+            (attempt.status === "uncertain" ||
+              isReceptionAttemptRunning(attempt))
+          );
+        }) ||
+        stages.find((stage) => draft.versions["reviewRequired:" + stage]) ||
+        stages.find((stage) => draft.attempts[stage]?.status === "confirmed") ||
+        (saved.length === 1 ? saved[0] : undefined);
+      return resume
+        ? resume === "visit.arrive"
+          ? "arrival"
+          : "booking"
+        : initialMode;
+    }),
     [selected, setSelected] = useState<Row | null>(() =>
       patient && patient.id === draft.context.patientId ? patient : null,
     ),
@@ -360,9 +251,10 @@ function RegularRegistrationDialog({
     target?.scrollIntoView({ block: "nearest" });
   }, [error, busy]);
   const patientFields = draft.sections.patient || {};
-  const matches = usePatientMatches(
-    creating ? String(patientFields.phone || patientFields.name || "") : "",
-  );
+  const patientContacts =
+    patientFields.contacts === undefined
+      ? [{ name: "", phone: "", relationship: "", address: "" }]
+      : list(patientFields.contacts);
   const patientEdited = (patch: Row) => {
     if (!c.registryWrite) return;
     draft.sections.patient = { ...draft.sections.patient, ...patch };
@@ -417,10 +309,12 @@ function RegularRegistrationDialog({
       draft.sections.booking = {
         visitType: appointment.visitType,
         priority: appointment.priority,
-        day: requestBookingDay(appointment.startAt || appointment.slotAt),
-        startAt: appointment.startAt || appointment.slotAt,
+        day: receptionAppointmentDay(appointment),
+        bookingOrder: appointment.bookingOrder,
         source: appointment.source || "staff",
         notes: appointment.notes || "",
+        paymentMode: appointment.paymentMode || "later",
+        transferType: appointment.transferType,
       };
       draft.versions.appointment = appointment.version;
       setRevision((r) => r + 1);
@@ -432,6 +326,8 @@ function RegularRegistrationDialog({
         visitType: appointment.visitType,
         priority: appointment.priority,
         slotAt: appointment.startAt || appointment.slotAt,
+        paymentMode: appointment.paymentMode || "later",
+        transferType: appointment.transferType,
       };
       draft.versions.appointment = appointment.version;
       setRevision((r) => r + 1);
@@ -459,18 +355,38 @@ function RegularRegistrationDialog({
       fields.visitType ||
       types.find((type) => type.enabled !== false)?.id ||
       "",
-    priority = fields.priority || "normal",
-    bookingDay =
-      fields.day ??
-      (fields.startAt ? requestBookingDay(fields.startAt) : day());
-  const bookingTime = fields.startAt
-    ? new Intl.DateTimeFormat("en-GB", {
-        timeZone: "Africa/Cairo",
-        hour: "2-digit",
-        minute: "2-digit",
-        hourCycle: "h23",
-      }).format(new Date(fields.startAt))
+    priority = fields.priority || "normal";
+  const bookingPosition = useResource<Row>(
+    !patientOnly &&
+      c.booking &&
+      !receptionAccessPending &&
+      mode === "booking" &&
+      !visit &&
+      fields.day !== ""
+      ? "/staff/reception/booking-position" +
+          (fields.day ? "?day=" + encodeURIComponent(fields.day) : "")
+      : null,
+  );
+  const bookingDay = fields.day ?? bookingPosition.data?.day ?? day();
+  useEffect(() => {
+    if (
+      mode === "booking" &&
+      fields.day === undefined &&
+      bookingPosition.data?.day
+    )
+      edited({ day: bookingPosition.data.day });
+  }, [mode, fields.day, bookingPosition.data?.day]);
+  const bookingPositionCurrent =
+    bookingPosition.data?.day === bookingDay &&
+    Number.isInteger(bookingPosition.data?.nextBookingOrder) &&
+    Number(bookingPosition.data?.nextBookingOrder) > 0;
+  const suggestedBookingOrder = bookingPositionCurrent
+    ? bookingPosition.data!.nextBookingOrder
     : "";
+  const bookingDescription = (row: Row) =>
+    row.bookingDay
+      ? `${row.bookingDay} · ${ar ? "الدور" : "Booking position"} ${row.bookingOrder}`
+      : date(row.startAt || row.slotAt, lang);
   const queueDay = useResource<Row>(
     !patientOnly &&
       c.queueManage &&
@@ -503,11 +419,6 @@ function RegularRegistrationDialog({
     if (input) input.value = "";
   }, [actor?.id, c.captureResults, c.uploadAttachments, owner]);
   const resultFields = draft.sections.results || {};
-  const resultEdited = (patch: Row) => {
-    if (!c.captureResults) return;
-    draft.sections.results = { ...draft.sections.results, ...patch };
-    setRevision((r) => r + 1);
-  };
   const bookingReviewRequired =
     !!draft.versions["reviewRequired:appointment.update"];
   const relatedDrafts = () =>
@@ -585,6 +496,19 @@ function RegularRegistrationDialog({
     draft.sections.intakeManual = { ...draft.sections.intakeManual, ...patch };
     setRevision((r) => r + 1);
   };
+  useEffect(() => {
+    if (
+      appointment &&
+      c.intake &&
+      appointment.chiefComplaint !== undefined &&
+      !draft.sections.intakeManual
+    ) {
+      draft.sections.intakeManual = {
+        chiefComplaint: appointment.chiefComplaint,
+      };
+      setRevision((r) => r + 1);
+    }
+  }, [appointment?.id, appointment?.chiefComplaint, c.intake]);
   const nextQueue =
     Math.max(
       0,
@@ -681,11 +605,93 @@ function RegularRegistrationDialog({
     : mode === "booking"
       ? c.booking
       : c.queueManage;
+  const canClearRegistration = () =>
+    allowed &&
+    !visit &&
+    !pinned &&
+    !registered &&
+    !busy &&
+    !flow.current &&
+    !live.current.receptionAccessPending &&
+    live.current.actor?.id === owner &&
+    receptionDrafts.current[key] === draft &&
+    relatedDrafts().every(
+      ([, current]) =>
+        !current.context.visitId &&
+        !current.context.appointmentId &&
+        current.completedStages.length === 0 &&
+        !Object.keys(current.versions).some((name) =>
+          name.startsWith("reviewRequired:"),
+        ) &&
+        Object.values(current.attempts).every(
+          (attempt) =>
+            attempt.status === "pending" && !isReceptionAttemptRunning(attempt),
+        ),
+    );
+  const clearRegistration = () => {
+    if (
+      !canClearRegistration() ||
+      !ownsStage(
+        patientOnly
+          ? "patient.create"
+          : mode === "booking"
+            ? "appointment.book"
+            : "visit.arrive",
+      )
+    )
+      return;
+    // Remount from the original entry props, including local search/input state.
+    // Saved or unresolved commands above must retain their recovery metadata.
+    for (const [name, current] of relatedDrafts())
+      if (receptionDrafts.current[name] === current)
+        delete receptionDrafts.current[name];
+    resultFiles.current = [];
+    onClear();
+  };
+  const preventPatientChange = () => {
+    const hasPatientData =
+      draft.legacyIntake ||
+      resultFiles.current.length > 0 ||
+      Object.entries(draft.sections).some(
+        ([section, values]) =>
+          !["arrival", "booking"].includes(section) &&
+          Object.values(values).some(
+            (value) => String(value ?? "").trim() !== "",
+          ),
+      ) ||
+      draft.completedStages.length > 0 ||
+      Object.keys(draft.attempts).length > 0 ||
+      Object.keys(draft.versions).some((name) =>
+        name.startsWith("reviewRequired:"),
+      ) ||
+      relatedDrafts().some(
+        ([name, current]) => name !== key && !isResolvedDraft(current),
+      );
+    if (!draft.context.patientId || !hasPatientData) return false;
+    setError(
+      ar
+        ? "أكمل التسجيل الحالي أو أغلق النافذة قبل تغيير المريض؛ توجد بيانات مرتبطة بالمريض المختار."
+        : "There is data linked to the selected patient. Complete the current registration or close this window before changing the patient.",
+    );
+    return true;
+  };
   const choose = (row: Row) => {
-    if (uncertain) return;
+    if (
+      uncertain ||
+      busy ||
+      flow.current ||
+      receptionAccessPending ||
+      !online ||
+      actor?.id !== owner ||
+      receptionDrafts.current[key] !== draft
+    )
+      return false;
+    const samePatient = draft.context.patientId === row.id;
+    if (!samePatient && preventPatientChange()) return false;
     setSelected(row);
     setCreating(false);
     draft.context = {
+      ...(samePatient ? draft.context : {}),
       patientId: row.id,
       patientNumber: row.patientNumber,
       patientName: row.name,
@@ -696,6 +702,7 @@ function RegularRegistrationDialog({
       setRecoveryRows(null);
     }
     setError("");
+    return true;
   };
   const recoveryNeeded = (
     [
@@ -722,6 +729,7 @@ function RegularRegistrationDialog({
       registered
     )
       return;
+    if (preventPatientChange()) return;
     if (
       recoveryNeeded ||
       Object.keys(draft.versions).some((name) =>
@@ -858,6 +866,8 @@ function RegularRegistrationDialog({
               "status",
               "startAt",
               "slotAt",
+              "bookingDay",
+              "bookingOrder",
               "version",
               "visitType",
             ].includes(key),
@@ -875,13 +885,13 @@ function RegularRegistrationDialog({
   };
   const adoptRecord = (row: Row) => {
     if (!recoveryStage) return;
-    delete draft.versions["reviewRequired:" + recoveryStage];
     if (recoveryStage === "patient.create") {
-      choose(row);
+      if (!choose(row)) return;
       setRecoveryStage(null);
       setRecoveryRows(null);
       if (patientOnly) complete();
     } else {
+      delete draft.versions["reviewRequired:" + recoveryStage];
       finish(recoveryStage, row);
       if (
         ["visit.arrive", "appointment.book", "appointment.update"].includes(
@@ -936,8 +946,8 @@ function RegularRegistrationDialog({
         ? { visitId: result.id }
         : {
             appointmentId: result.id,
-            ...(result.startAt
-              ? { appointmentDay: requestBookingDay(result.startAt) }
+            ...(receptionAppointmentDay(result)
+              ? { appointmentDay: receptionAppointmentDay(result) }
               : {}),
           }),
     };
@@ -1013,15 +1023,14 @@ function RegularRegistrationDialog({
         )
       ) {
         const needsContinuation =
-          (mode === "arrival" &&
-            (!!fields.queueOrder ||
-              fields.notes !== undefined ||
-              (!!fields.source &&
-                fields.source !== (pinned?.source || "walk-in")) ||
-              !!resultFields.order?.id ||
-              !!resultFields.name ||
-              resultFiles.current.length > 0)) ||
-          (!!fields.paymentMode && fields.paymentMode !== "later");
+          mode === "arrival" &&
+          (!!fields.queueOrder ||
+            fields.notes !== undefined ||
+            (!!fields.source &&
+              fields.source !== (pinned?.source || "walk-in")) ||
+            !!resultFields.order?.id ||
+            !!resultFields.name ||
+            resultFiles.current.length > 0);
         if (!needsContinuation) complete();
       }
       return result;
@@ -1128,12 +1137,25 @@ function RegularRegistrationDialog({
         patientId: draft.context.patientId,
         visitType,
         priority,
+        paymentMode: fields.paymentMode || "later",
+        ...(fields.paymentMode === "transfer"
+          ? {
+              transferType:
+                fields.transferType === "wallet" ? "wallet" : "instapay",
+            }
+          : {}),
       };
       if (mode === "booking")
         Object.assign(body, {
-          startAt: fields.startAt,
+          day: bookingDay,
+          ...(fields.bookingOrder != null
+            ? { bookingOrder: Number(fields.bookingOrder) }
+            : {}),
           source: fields.source || "staff",
           notes: fields.notes || "",
+          ...(c.intake && intakeFields.chiefComplaint !== undefined
+            ? { chiefComplaint: intakeFields.chiefComplaint }
+            : {}),
           ...(editingBooking
             ? {
                 version: draft.versions.appointment ?? appointment!.version,
@@ -1398,10 +1420,6 @@ function RegularRegistrationDialog({
           if (!uploaded || !ownsStage(uploadStage)) return;
         }
       }
-      if (fields.paymentMode && fields.paymentMode !== "later") {
-        setRevision((r) => r + 1);
-        return;
-      }
       complete();
     } catch (e) {
       if (mounted.current) setError((e as Error).message);
@@ -1423,6 +1441,9 @@ function RegularRegistrationDialog({
   if (owner !== actor?.id || receptionDrafts.current[key] !== draft)
     return null;
   const hasSaveFooter = !visit && allowed && !editing;
+  const showPatientLookup =
+    !patientOnly && !visit && !pinned && !creating && !editing && !registered;
+  const needsPatientSelection = showPatientLookup && !draft.context.patientId;
   const errorFeedback = error && (
     <p
       ref={feedback}
@@ -1433,9 +1454,282 @@ function RegularRegistrationDialog({
       {error}
     </p>
   );
+  const patientIdentity = draft.context.patientId ? (
+    <section
+      className={`reception-registration-identity${showPatientLookup ? " registration-identity-compact" : ""}`}
+      aria-label={ar ? "بيانات المريض المختار" : "Selected patient details"}
+    >
+      <div className="registration-patient-heading">
+        <div className="registration-patient-title">
+          <span className="registration-patient-icon">
+            <UserRound size={20} aria-hidden="true" />
+          </span>
+          <div>
+            <span className="registration-patient-caption">
+              {ar ? "بيانات المريض" : "Patient details"}
+            </span>
+            <h3>{draft.context.patientName}</h3>
+          </div>
+        </div>
+        {c.registryWrite &&
+          !showPatientLookup &&
+          (editing ? (
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(null);
+                setEditReview(null);
+                delete draft.sections.patientEdit;
+                delete draft.versions.patientEdit;
+                setError("");
+              }}
+            >
+              {ar ? "إلغاء التعديل" : "Cancel edit"}
+            </button>
+          ) : (
+            <button type="button" onClick={() => void loadEdit()}>
+              <Pencil size={14} aria-hidden="true" />
+              {ar ? "تعديل بيانات المريض" : "Edit patient details"}
+            </button>
+          ))}
+      </div>
+      {identity && c.registryRead && !editing && (
+        <dl className="registration-patient-details">
+          <div>
+            <dt>{ar ? "العمر" : "Age"}</dt>
+            <dd>{receptionAge(identity.dob, day(), lang)}</dd>
+          </div>
+          <div>
+            <dt>{t("dob")}</dt>
+            <dd>
+              <span>{patientBirthDate(identity, lang)}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>{t("gender")}</dt>
+            <dd>
+              {["male", "female"].includes(identity.gender)
+                ? t(identity.gender)
+                : "—"}
+            </dd>
+          </div>
+          <div>
+            <dt>{t("phone")}</dt>
+            <dd>
+              <bdi dir="ltr">{westernDigits(identity.phone) || "—"}</bdi>
+            </dd>
+          </div>
+          <div className="registration-patient-record">
+            <dt>{ar ? "رقم المريض" : "Patient number"}</dt>
+            <dd>
+              <bdi dir="ltr">{receptionPatientReference(identity)}</bdi>
+            </dd>
+          </div>
+          <div className="registration-patient-address">
+            <dt>{t("address")}</dt>
+            <dd>{identity.address || "—"}</dd>
+          </div>
+        </dl>
+      )}
+      {!registered && draft.completedStages.includes("patient.create") && (
+        <p role="status" className="registration-patient-status">
+          {ar
+            ? mode === "booking"
+              ? "تم حفظ المريض. الحجز لم يُسجَّل بعد؛ أكمل تسجيله من الزر بالأسفل."
+              : "تم حفظ المريض. الزيارة لم تُسجَّل بعد؛ أكمل تسجيلها من الزر بالأسفل."
+            : mode === "booking"
+              ? "Patient saved. The booking has not been registered yet; complete registration below."
+              : "Patient saved. The visit has not been registered yet; complete registration below."}
+        </p>
+      )}
+      {c.registryWrite && !c.registryRead && (
+        <p className="reception-dialog-note">
+          {ar
+            ? "يلزم إذن قراءة المرضى لتحرير الهوية الحالية كاملة"
+            : "Patient-read access is required to edit the complete current identity"}
+        </p>
+      )}
+      {(editing || editReview) && (
+        <div className="registration-patient-edit">
+          {editing && c.registryWrite && c.registryRead && (
+            <PatientDemographics
+              hideIdentityStatus
+              submitLabel={ar ? "حفظ التعديلات" : "Save changes"}
+              key={editing.id + "|" + editing.version}
+              patient={editing}
+              draft={draft.sections.patientEdit?.fields}
+              onDraft={(fields) => {
+                if (ownsStage("patient.update"))
+                  draft.sections.patientEdit = {
+                    snapshot: editing,
+                    fields,
+                  };
+              }}
+              onSubmit={(values) =>
+                execute(
+                  "patient.update",
+                  "/staff/patients/" +
+                    encodeURIComponent(draft.context.patientId),
+                  {
+                    ...values,
+                    temporary: values.temporary === "true",
+                    version: editing.version,
+                  },
+                  false,
+                  "PUT",
+                )
+              }
+            />
+          )}
+          {editReview && c.registryRead && c.registryWrite && (
+            <section>
+              <p className="registration-selected-name">
+                {ar
+                  ? "تغيرت الهوية. راجع النسخة الحالية قبل حفظ إدخالك"
+                  : "Identity changed. Review the current version before saving your input"}
+              </p>
+              <PatientIdentity patient={editReview} />
+              <p>
+                {t("gender")}: {t(editReview.gender)} · {t("dob")}:{" "}
+                {patientBirthDate(editReview, lang)}
+              </p>
+              {list(parse(editReview.contacts)).map((contact, index) => (
+                <p key={"contact-" + index}>
+                  {contact.name} · <bdi dir="ltr">{contact.phone}</bdi> ·{" "}
+                  {contact.relationship}
+                  {contact.address && <> · {contact.address}</>}
+                </p>
+              ))}
+              {list(parse(editReview.guardians)).map((guardian, index) => (
+                <p key={"guardian-" + index}>
+                  {guardian.name} · <bdi dir="ltr">{guardian.phone}</bdi> ·{" "}
+                  {guardian.relationship}
+                </p>
+              ))}
+              <button
+                onClick={() => {
+                  draft.sections.patientEdit = {
+                    snapshot: editReview,
+                    fields: draft.sections.patientEdit?.fields || {},
+                  };
+                  draft.versions.patientEdit = editReview.version;
+                  setEditing(editReview);
+                  setEditReview(null);
+                }}
+              >
+                {ar
+                  ? "راجعت الهوية الحالية — الاحتفاظ بإدخالي"
+                  : "Use reviewed identity version — keep my input"}
+              </button>
+            </section>
+          )}
+        </div>
+      )}
+    </section>
+  ) : undefined;
+  const saveFooter = hasSaveFooter ? (
+    <div className="reception-dialog-footer">
+      {errorFeedback}
+      <small>
+        {busy
+          ? ar
+            ? "جارٍ حفظ البيانات…"
+            : "Saving…"
+          : ar
+            ? "تُحفظ المسودة حتى اكتمال الخطوات"
+            : "Your draft is retained until the steps are complete"}
+      </small>
+      <div className="registration-footer-actions">
+        {registered && !error && !uncertain && (
+          <button
+            type="button"
+            onClick={complete}
+            disabled={busy || receptionAccessPending || !online}
+          >
+            {ar ? "تم" : "Done"}
+          </button>
+        )}
+        {canStartAnother && (
+          <button
+            type="button"
+            disabled={busy || !!uncertain || receptionAccessPending}
+            onClick={startAnother}
+          >
+            {ar ? "تسجيل زيارة / حجز آخر" : "Register another visit / booking"}
+          </button>
+        )}
+        <button
+          className="primary registration-save"
+          type="button"
+          disabled={
+            busy ||
+            !!uncertain ||
+            receptionAccessPending ||
+            !online ||
+            bookingReviewRequired ||
+            (!creating && !draft.context.patientId) ||
+            (!patientOnly && !visitType) ||
+            (!patientOnly &&
+              mode === "booking" &&
+              (!bookingDay ||
+                (fields.bookingOrder == null && !bookingPositionCurrent) ||
+                (editingBooking && !String(fields.reason || "").trim())))
+          }
+          onClick={() => void save()}
+        >
+          <ClipboardPlus size={17} aria-hidden="true" />
+          {patientOnly
+            ? ar
+              ? "حفظ"
+              : "Save"
+            : registered
+              ? ar
+                ? "استكمال التسجيل"
+                : "Continue registration"
+              : mode === "booking"
+                ? editingBooking
+                  ? ar
+                    ? "حفظ تعديل الحجز"
+                    : "Save booking changes"
+                  : ar
+                    ? "حفظ"
+                    : "Save"
+                : pinned
+                  ? ar
+                    ? "إثبات الحضور وتحديد الدور"
+                    : "Confirm arrival and queue"
+                  : ar
+                    ? "حفظ"
+                    : "Save"}
+        </button>
+        {!registered && !pinned && (
+          <button
+            type="button"
+            className="registration-clear"
+            disabled={!canClearRegistration()}
+            onClick={clearRegistration}
+          >
+            <Eraser size={16} aria-hidden="true" />
+            {ar ? "تفريغ" : "Clear"}
+          </button>
+        )}
+        {!registered && (
+          <button
+            type="button"
+            disabled={busy || receptionAccessPending}
+            onClick={onClose}
+          >
+            {ar ? "إلغاء" : "Cancel"}
+          </button>
+        )}
+      </div>
+    </div>
+  ) : undefined;
   return (
     <Modal
       id="reception-registration-dialog"
+      footer={saveFooter}
+      className={`registration-design${patientOnly ? " registration-design--patient-only" : ""}`}
       title={
         patientOnly
           ? ar
@@ -1469,8 +1763,8 @@ function RegularRegistrationDialog({
             ? "حفظ بيانات المريض وجهات الاتصال"
             : "Save patient and contact details"
           : ar
-            ? "مراجعة المريض والحجز والتجهيز في نافذة واحدة"
-            : "Review the patient, booking and preparation in one window"
+            ? "بيانات المريض وتفاصيل الزيارة والحجز"
+            : "Patient details, visit registration and booking"
       }
     >
       {!hasSaveFooter && errorFeedback}
@@ -1505,8 +1799,8 @@ function RegularRegistrationDialog({
                 <span>
                   {" "}
                   {row.name || row.patientName}{" "}
-                  {row.slotAt || row.startAt
-                    ? date(row.slotAt || row.startAt, lang)
+                  {row.bookingDay || row.slotAt || row.startAt
+                    ? bookingDescription(row)
                     : ""}{" "}
                   {receptionLabel(row.status, lang)}
                 </span>
@@ -1522,6 +1816,10 @@ function RegularRegistrationDialog({
               value=""
               onSelect={adoptRecord}
               onNew={beginNewPatient}
+              label={ar ? "البحث عن المريض" : "Search patient"}
+              maxResults={10}
+              resultPresentation="reception"
+              showNew={false}
             />
           )}
           <p>
@@ -1580,30 +1878,67 @@ function RegularRegistrationDialog({
         className="registration-content-fields"
         disabled={busy || !!uncertain || receptionAccessPending || !online}
       >
-        {!patientOnly &&
-          !visit &&
-          !pinned &&
-          !creating &&
-          !editing &&
-          !draft.context.patientId &&
-          !registered && (
-            <PatientSearch value="" onSelect={choose} onNew={beginNewPatient} />
-          )}
+        {showPatientLookup && (
+          <section className="registration-search-section">
+            {!patient && (
+              <>
+                <Search
+                  className="registration-search-icon"
+                  size={19}
+                  aria-hidden="true"
+                />
+                <PatientSearch
+                  value=""
+                  onSelect={choose}
+                  onNew={beginNewPatient}
+                  label={ar ? "البحث عن المريض" : "Search patient"}
+                  maxResults={10}
+                  resultPresentation="reception"
+                  showNew={false}
+                  placeholder={
+                    ar
+                      ? "اسم الطفل، رقم المريض، الهاتف أو العنوان"
+                      : "Child name, patient number, phone or address"
+                  }
+                />
+              </>
+            )}
+            {needsPatientSelection ? (
+              <div className="registration-search-empty" role="status">
+                <UsersRound size={28} aria-hidden="true" />
+                <p>
+                  {ar
+                    ? "اختر المريض لاستكمال التسجيل"
+                    : "Select a patient to continue registration"}
+                </p>
+              </div>
+            ) : (
+              patientIdentity
+            )}
+          </section>
+        )}
         {creating && c.registryWrite && (
           <fieldset
             id="registration-new-patient-fields"
             className="registration-new-fields"
+            aria-label={ar ? "بيانات المريض" : "Patient details"}
           >
-            <legend>
-              <UserRoundPlus size={17} aria-hidden="true" />
-              {ar ? "بيانات المريض الجديد" : "New patient details"}
-            </legend>
-            <div className="reception-dialog-fields">
-              <label className="field">
-                <span>{t("name")}</span>
+            <div className="reception-dialog-fields registration-new-grid">
+              <label className="field registration-name-field">
+                <span>
+                  {t("name")}{" "}
+                  <span className="registration-required" aria-hidden="true">
+                    *
+                  </span>
+                </span>
                 <input
                   name="name"
                   aria-label={t("name")}
+                  placeholder={
+                    ar
+                      ? "أدخل الاسم الكامل للمريض"
+                      : "Enter the patient's full name"
+                  }
                   required
                   value={patientFields.name || ""}
                   onChange={(e) => patientEdited({ name: e.target.value })}
@@ -1613,570 +1948,468 @@ function RegularRegistrationDialog({
                 values={patientFields}
                 onChange={patientEdited}
                 referenceDay={queueDay.data?.day}
+                compactAge
+                hideDateLabel
               />
-              <label className="field">
-                <span>{t("phone")}</span>
+              <label className="field registration-phone-field">
+                <span>
+                  {t("phone")}{" "}
+                  <span className="registration-required" aria-hidden="true">
+                    *
+                  </span>
+                </span>
                 <input
                   name="phone"
                   aria-label={t("phone")}
                   type="tel"
                   lang="en"
+                  placeholder={
+                    ar ? "أدخل رقم الهاتف" : "Enter the phone number"
+                  }
                   required
                   value={patientFields.phone || ""}
                   onChange={(e) => patientEdited({ phone: e.target.value })}
                 />
               </label>
-              <label className="field">
-                <span>{t("address")}</span>
+              <label className="field registration-address-field">
+                <span>
+                  {t("address")}{" "}
+                  <small className="registration-disclosure-hint">
+                    ({ar ? "اختياري" : "Optional"})
+                  </small>
+                </span>
                 <input
                   name="address"
                   aria-label={t("address")}
+                  placeholder={
+                    ar ? "أدخل عنوان السكن" : "Enter the home address"
+                  }
                   value={patientFields.address || ""}
                   onChange={(e) => patientEdited({ address: e.target.value })}
                 />
               </label>
-              <label className="field">
-                <span>{t("gender")}</span>
-                <select
-                  name="gender"
+              {patientOnly ? (
+                <fieldset
+                  className="registration-gender-field"
+                  role="radiogroup"
                   aria-label={t("gender")}
-                  required
-                  value={
-                    ["male", "female"].includes(patientFields.gender)
-                      ? patientFields.gender
-                      : ""
-                  }
-                  onChange={(e) => patientEdited({ gender: e.target.value })}
                 >
-                  <option value="" disabled>
-                    {ar ? "اختر النوع" : "Select gender"}
-                  </option>
-                  {["male", "female"].map((value) => (
-                    <option key={value} value={value}>
-                      {t(value)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            {matches.rows.length > 0 && (
-              <div className="registration-duplicates" role="status">
-                <strong>
-                  {ar
-                    ? "سجلات مشابهة — راجع الهوية؛ قد يشترك الإخوة في الهاتف"
-                    : "Similar records — review identities; siblings may share a phone"}
-                </strong>
-                {matches.rows.map((row) => (
-                  <button
-                    type="button"
-                    key={row.id}
-                    onClick={() => choose(row)}
-                  >
-                    <PatientIdentity patient={row} />
-                  </button>
-                ))}
-                <label className="field">
+                  <legend>
+                    {t("gender")}{" "}
+                    <span className="registration-required" aria-hidden="true">
+                      *
+                    </span>
+                  </legend>
+                  <div className="registration-gender-choice">
+                    {(["male", "female"] as const).map((value) => {
+                      return (
+                        <label key={value}>
+                          <input
+                            type="radio"
+                            name="gender"
+                            value={value}
+                            aria-label={t(value)}
+                            required
+                            checked={patientFields.gender === value}
+                            onChange={() => patientEdited({ gender: value })}
+                          />
+                          <span>{t(value)}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              ) : (
+                <label className="field registration-gender-field">
                   <span>
-                    {ar
-                      ? "سبب التسجيل إذا ظهرت بيانات مكررة"
-                      : "Registration reason if duplicates are detected"}
+                    {t("gender")}{" "}
+                    <span className="registration-required" aria-hidden="true">
+                      *
+                    </span>
                   </span>
-                  <input
-                    name="duplicateReason"
-                    aria-label={
-                      ar
-                        ? "سبب التسجيل إذا ظهرت بيانات مكررة"
-                        : "Registration reason if duplicates are detected"
+                  <select
+                    name="gender"
+                    aria-label={t("gender")}
+                    required
+                    value={
+                      ["male", "female"].includes(patientFields.gender)
+                        ? patientFields.gender
+                        : ""
                     }
-                    value={patientFields.duplicateReason || ""}
-                    onChange={(e) =>
-                      patientEdited({ duplicateReason: e.target.value })
-                    }
-                  />
+                    onChange={(e) => patientEdited({ gender: e.target.value })}
+                  >
+                    <option value="" disabled>
+                      {ar ? "اختر النوع" : "Select gender"}
+                    </option>
+                    {["male", "female"].map((value) => (
+                      <option key={value} value={value}>
+                        {t(value)}
+                      </option>
+                    ))}
+                  </select>
                 </label>
-              </div>
-            )}
-            <details
-              className="registration-contact-details"
-              onToggle={(event) => {
-                if (
-                  event.currentTarget.open &&
-                  patientFields.contacts === undefined &&
-                  ownsStage("patient.create") &&
-                  !busy &&
-                  !flow.current &&
-                  !uncertain &&
-                  !recoveryNeeded &&
-                  !Object.keys(draft.versions).some((name) =>
-                    name.startsWith("reviewRequired:"),
-                  ) &&
-                  online
-                )
-                  patientEdited({
-                    contacts: [
-                      { name: "", phone: "", relationship: "", address: "" },
-                    ],
-                  });
-              }}
-            >
+              )}
+            </div>
+            <details className="registration-contact-details" open>
               <summary>
-                {ar ? "جهات الاتصال والأسرة" : "Contact persons and family"}
+                <UsersRound size={18} aria-hidden="true" />
+                <span>
+                  {ar ? "جهات الاتصال والأسرة" : "Contact persons and family"}
+                </span>
+                <small className="registration-disclosure-hint">
+                  {ar ? "اختياري" : "Optional"}
+                </small>
               </summary>
-              {list(patientFields.contacts).map((contact, index) => (
-                <div className="reception-dialog-fields" key={index}>
-                  {["name", "phone", "relationship", "address"].map((name) => (
-                    <label className="field" key={name}>
-                      <span>{t(name)}</span>
-                      <input
-                        required={
-                          (name === "name" || name === "relationship") &&
-                          contactHasDetails(contact)
+              <div className="registration-contact-list">
+                {patientContacts.map((contact, index) => (
+                  <div className="registration-contact-card" key={index}>
+                    <div className="registration-contact-heading">
+                      <span className="registration-contact-title">
+                        <UserRound size={16} aria-hidden="true" />
+                        {ar
+                          ? `جهة اتصال ${index + 1}`
+                          : `Contact person ${index + 1}`}
+                      </span>
+                      <button
+                        className="registration-contact-remove"
+                        type="button"
+                        aria-label={
+                          ar
+                            ? `حذف جهة اتصال ${index + 1}`
+                            : `Remove contact person ${index + 1}`
                         }
-                        aria-label={`${t(name)} ${index + 1}`}
-                        type={name === "phone" ? "tel" : "text"}
-                        value={contact[name] || ""}
-                        onChange={(e) =>
+                        onClick={() =>
                           patientEdited({
-                            contacts: list(patientFields.contacts).map(
-                              (item, i) =>
-                                i === index
-                                  ? { ...item, [name]: e.target.value }
-                                  : item,
+                            contacts: patientContacts.filter(
+                              (_, i) => i !== index,
                             ),
                           })
                         }
-                      />
-                    </label>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      patientEdited({
-                        contacts: list(patientFields.contacts).filter(
-                          (_, i) => i !== index,
+                      >
+                        <Trash2 size={15} aria-hidden="true" />
+                        {ar ? "حذف" : "Remove"}
+                      </button>
+                    </div>
+                    <div className="reception-dialog-fields registration-contact-fields">
+                      {["name", "phone", "relationship", "address"].map(
+                        (name) => (
+                          <label className="field" key={name}>
+                            <span>{t(name)}</span>
+                            <input
+                              required={
+                                (name === "name" || name === "relationship") &&
+                                contactHasDetails(contact)
+                              }
+                              aria-label={`${t(name)} ${index + 1}`}
+                              type={name === "phone" ? "tel" : "text"}
+                              placeholder={
+                                ar
+                                  ? {
+                                      name: "اسم جهة الاتصال",
+                                      phone: "رقم الهاتف",
+                                      relationship: "مثل: الأب أو الأم",
+                                      address: "عنوان جهة الاتصال",
+                                    }[name]
+                                  : {
+                                      name: "Contact person's name",
+                                      phone: "Phone number",
+                                      relationship:
+                                        "For example, father or mother",
+                                      address: "Contact address",
+                                    }[name]
+                              }
+                              value={contact[name] || ""}
+                              onChange={(e) =>
+                                patientEdited({
+                                  contacts: patientContacts.map((item, i) =>
+                                    i === index
+                                      ? { ...item, [name]: e.target.value }
+                                      : item,
+                                  ),
+                                })
+                              }
+                            />
+                          </label>
                         ),
-                      })
-                    }
-                  >
-                    {ar ? "حذف" : "Remove"}
-                  </button>
-                </div>
-              ))}
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
               <button
+                className="registration-contact-add"
                 type="button"
                 onClick={() =>
                   patientEdited({
                     contacts: [
-                      ...list(patientFields.contacts),
+                      ...patientContacts,
                       { name: "", phone: "", relationship: "", address: "" },
                     ],
                   })
                 }
               >
+                <Plus size={16} aria-hidden="true" />
                 {ar ? "إضافة جهة اتصال" : "Add contact person"}
               </button>
             </details>
           </fieldset>
         )}
-        {draft.context.patientId && (
-          <section
-            className="reception-registration-identity"
-            aria-label={
-              ar ? "بيانات المريض المختار" : "Selected patient details"
-            }
-          >
-            <div className="registration-patient-heading">
-              <div className="registration-patient-title">
-                <span className="registration-patient-icon">
-                  <UserRound size={20} aria-hidden="true" />
-                </span>
-                <div>
-                  <span className="registration-patient-caption">
-                    {ar ? "بيانات المريض" : "Patient details"}
-                  </span>
-                  <h3>{draft.context.patientName}</h3>
-                </div>
+        {!showPatientLookup && patientIdentity}
+        {!patientOnly && !visit && (
+          <section className="registration-visit-section" data-mode={mode}>
+            {creating && (
+              <div className="registration-section-heading">
+                <h3>
+                  <CalendarDays size={20} aria-hidden="true" />
+                  {ar ? "تفاصيل الزيارة" : "Visit details"}
+                </h3>
               </div>
-              {c.registryWrite &&
-                (editing ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditing(null);
-                      setEditReview(null);
-                      delete draft.sections.patientEdit;
-                      delete draft.versions.patientEdit;
-                      setError("");
-                    }}
-                  >
-                    {ar ? "إلغاء التعديل" : "Cancel edit"}
-                  </button>
-                ) : (
-                  <button type="button" onClick={() => void loadEdit()}>
-                    <Pencil size={14} aria-hidden="true" />
-                    {ar ? "تعديل بيانات المريض" : "Edit patient details"}
-                  </button>
-                ))}
-            </div>
-            {identity && c.registryRead && !editing && (
-              <dl className="registration-patient-details">
-                <div>
-                  <dt>{ar ? "العمر" : "Age"}</dt>
-                  <dd>{receptionAge(identity.dob, day(), lang)}</dd>
-                </div>
-                <div>
-                  <dt>{t("dob")}</dt>
-                  <dd>
-                    <span>{patientBirthDate(identity, lang)}</span>
-                  </dd>
-                </div>
-                <div>
-                  <dt>{t("gender")}</dt>
-                  <dd>
-                    {["male", "female"].includes(identity.gender)
-                      ? t(identity.gender)
-                      : "—"}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{t("phone")}</dt>
-                  <dd>
-                    <bdi dir="ltr">{westernDigits(identity.phone) || "—"}</bdi>
-                  </dd>
-                </div>
-                <div className="registration-patient-record">
-                  <dt>{ar ? "رقم المريض" : "Patient number"}</dt>
-                  <dd>
-                    <bdi dir="ltr">{receptionPatientReference(identity)}</bdi>
-                  </dd>
-                </div>
-                <div className="registration-patient-address">
-                  <dt>{t("address")}</dt>
-                  <dd>{identity.address || "—"}</dd>
-                </div>
-              </dl>
             )}
-            {!registered &&
-              draft.completedStages.includes("patient.create") && (
-                <p role="status" className="registration-patient-status">
-                  {ar
-                    ? mode === "booking"
-                      ? "تم حفظ المريض. الحجز لم يُسجَّل بعد؛ أكمل تسجيله من الزر بالأسفل."
-                      : "تم حفظ المريض. الزيارة لم تُسجَّل بعد؛ أكمل تسجيلها من الزر بالأسفل."
-                    : mode === "booking"
-                      ? "Patient saved. The booking has not been registered yet; complete registration below."
-                      : "Patient saved. The visit has not been registered yet; complete registration below."}
-                </p>
+            <div className="row-actions registration-mode-choice">
+              {c.queueManage && (
+                <button
+                  type="button"
+                  disabled={!!uncertain || busy || !!pinned || registered}
+                  aria-pressed={mode === "arrival"}
+                  onClick={() => setMode("arrival")}
+                >
+                  <CalendarDays size={17} aria-hidden="true" />
+                  {ar ? "تسجيل زيارة" : "Register visit"}
+                </button>
               )}
-            {c.registryWrite && !c.registryRead && (
-              <p className="reception-dialog-note">
-                {ar
-                  ? "يلزم إذن قراءة المرضى لتحرير الهوية الحالية كاملة"
-                  : "Patient-read access is required to edit the complete current identity"}
-              </p>
-            )}
-            {(editing || editReview) && (
-              <div className="registration-patient-edit">
-                {editing && c.registryWrite && c.registryRead && (
-                  <PatientDemographics
-                    hideIdentityStatus
-                    submitLabel={ar ? "حفظ التعديلات" : "Save changes"}
-                    key={editing.id + "|" + editing.version}
-                    patient={editing}
-                    draft={draft.sections.patientEdit?.fields}
-                    onDraft={(fields) => {
-                      if (ownsStage("patient.update"))
-                        draft.sections.patientEdit = {
-                          snapshot: editing,
-                          fields,
-                        };
-                    }}
-                    onSubmit={(values) =>
-                      execute(
-                        "patient.update",
-                        "/staff/patients/" +
-                          encodeURIComponent(draft.context.patientId),
-                        {
-                          ...values,
-                          temporary: values.temporary === "true",
-                          version: editing.version,
-                        },
-                        false,
-                        "PUT",
-                      )
+              {c.booking && (
+                <button
+                  type="button"
+                  disabled={
+                    !!uncertain ||
+                    busy ||
+                    (!!pinned && !editingBooking) ||
+                    registered
+                  }
+                  aria-pressed={mode === "booking"}
+                  onClick={() => setMode("booking")}
+                >
+                  <CalendarClock size={17} aria-hidden="true" />
+                  {ar ? "حجز زيارة" : "Book visit"}
+                </button>
+              )}
+            </div>
+            {allowed && !editing && !registered && (
+              <div className="form-grid registration-visit-fields">
+                <label>
+                  {t("visitType")}
+                  <select
+                    aria-label={t("visitType")}
+                    value={visitType}
+                    disabled={!!pinned && !editingBooking}
+                    onChange={(e) => edited({ visitType: e.target.value })}
+                  >
+                    <option value="">—</option>
+                    {types
+                      .filter((type) => type.enabled !== false)
+                      .map((type) => (
+                        <option key={type.id} value={type.id}>
+                          {type[ar ? "nameAr" : "nameEn"] || type.id}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <label>
+                  {t("priority")}
+                  <select
+                    aria-label={t("priority")}
+                    value={priority}
+                    disabled={!!pinned && !editingBooking}
+                    onChange={(e) => edited({ priority: e.target.value })}
+                  >
+                    {["normal", "urgent"].map((v) => (
+                      <option key={v} value={v}>
+                        {receptionLabel(v, lang)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {mode === "booking" ? (
+                  <>
+                    <label>
+                      {t("date")}
+                      <input
+                        type="date"
+                        lang="en"
+                        aria-label={t("date")}
+                        required
+                        value={bookingDay}
+                        onChange={(e) =>
+                          edited({
+                            day: e.target.value,
+                            bookingOrder: undefined,
+                          })
+                        }
+                      />
+                    </label>
+                    <label className="field">
+                      <span>{ar ? "الدور" : "Booking position"}</span>
+                      <input
+                        type="number"
+                        lang="en"
+                        min={1}
+                        max={100000}
+                        step={1}
+                        aria-label={ar ? "الدور" : "Booking position"}
+                        required
+                        value={fields.bookingOrder ?? suggestedBookingOrder}
+                        onChange={(e) =>
+                          edited({
+                            bookingOrder: e.target.value,
+                          })
+                        }
+                      />
+                      <small>
+                        {ar
+                          ? "ترتيب المريض في قائمة الحجز لليوم المحدد"
+                          : "The patient's position in the selected day's booking list"}
+                      </small>
+                      {bookingPosition.error && (
+                        <span role="alert">
+                          {ar
+                            ? "تعذر تحميل الدور المقترح"
+                            : "Could not load the suggested booking position"}{" "}
+                          <button
+                            type="button"
+                            onClick={bookingPosition.reload}
+                          >
+                            {ar ? "إعادة المحاولة" : "Retry"}
+                          </button>
+                        </span>
+                      )}
+                    </label>
+                  </>
+                ) : pinned ? (
+                  <div>
+                    <p>{bookingDescription(pinned)}</p>
+                    <p>{pinned.notes}</p>
+                  </div>
+                ) : null}
+                <label className="field registration-source-field">
+                  <span>
+                    {ar
+                      ? "مصدر التسجيل / الحجز"
+                      : "Registration / booking source"}
+                  </span>
+                  <select
+                    aria-label={
+                      ar
+                        ? "مصدر التسجيل / الحجز"
+                        : "Registration / booking source"
+                    }
+                    value={
+                      fields.source ||
+                      pinned?.source ||
+                      (mode === "booking" ? "staff" : "walk-in")
+                    }
+                    onChange={(e) => edited({ source: e.target.value })}
+                  >
+                    {[
+                      "walk-in",
+                      "phone",
+                      "guardian",
+                      "staff",
+                      "doctor-followup",
+                    ].map((value) => (
+                      <option key={value} value={value}>
+                        {value === "doctor-followup"
+                          ? ar
+                            ? "إعادة الطبيب"
+                            : "Doctor follow-up"
+                          : receptionLabel(value, lang)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {mode === "arrival" && (
+                  <label className="field registration-queue-field">
+                    <span>{ar ? "الدور" : "Queue position"}</span>
+                    <input
+                      type="number"
+                      lang="en"
+                      min={1}
+                      max={100000}
+                      aria-label={ar ? "الدور" : "Queue position"}
+                      value={fields.queueOrder ?? nextQueue}
+                      onChange={(e) => edited({ queueOrder: e.target.value })}
+                    />
+                    <small>
+                      {ar
+                        ? "يؤكد الخادم الدور عند الحفظ"
+                        : "The server confirms queue order on save"}
+                    </small>
+                  </label>
+                )}
+                <label className="field wide registration-notes-field">
+                  <span>{ar ? "ملاحظات" : "Organizational notes"}</span>
+                  <input
+                    aria-label={ar ? "ملاحظات" : "Organizational notes"}
+                    placeholder={
+                      ar
+                        ? "ملاحظات تنظيمية للزيارة"
+                        : "Organizational visit notes"
+                    }
+                    value={fields.notes ?? pinned?.notes ?? ""}
+                    onChange={(e) => edited({ notes: e.target.value })}
+                  />
+                </label>
+                {editingBooking && (
+                  <label className="field wide">
+                    <span>
+                      {ar ? "سبب تعديل الحجز" : "Booking change reason"}
+                    </span>
+                    <input
+                      required
+                      aria-label={
+                        ar ? "سبب تعديل الحجز" : "Booking change reason"
+                      }
+                      value={fields.reason || ""}
+                      onChange={(e) => edited({ reason: e.target.value })}
+                    />
+                  </label>
+                )}
+                <div className="registration-price wide">
+                  <div>
+                    <small>{ar ? "رسوم الكشف" : "Visit fee"}</small>
+                    <strong>
+                      {pinned &&
+                      pinned.priceMinor == null &&
+                      pinned.price_minor == null
+                        ? ar
+                          ? "الرسوم المثبتة في الموعد"
+                          : "Fee recorded in the appointment"
+                        : money(
+                            pinned
+                              ? (pinned.priceMinor ?? pinned.price_minor)
+                              : effectivePrice,
+                            lang,
+                          )}
+                    </strong>
+                  </div>
+                  <VisitPaymentChoice
+                    mode={fields.paymentMode || "later"}
+                    transferType={
+                      fields.transferType === "wallet" ? "wallet" : "instapay"
+                    }
+                    onModeChange={(paymentMode) => edited({ paymentMode })}
+                    onTransferTypeChange={(transferType) =>
+                      edited({ transferType })
                     }
                   />
-                )}
-                {editReview && c.registryRead && c.registryWrite && (
-                  <section>
-                    <p className="registration-selected-name">
-                      {ar
-                        ? "تغيرت الهوية. راجع النسخة الحالية قبل حفظ إدخالك"
-                        : "Identity changed. Review the current version before saving your input"}
-                    </p>
-                    <PatientIdentity patient={editReview} />
-                    <p>
-                      {t("gender")}: {t(editReview.gender)} · {t("dob")}:{" "}
-                      {patientBirthDate(editReview, lang)}
-                    </p>
-                    {list(parse(editReview.contacts)).map((contact, index) => (
-                      <p key={"contact-" + index}>
-                        {contact.name} · <bdi dir="ltr">{contact.phone}</bdi> ·{" "}
-                        {contact.relationship}
-                        {contact.address && <> · {contact.address}</>}
-                      </p>
-                    ))}
-                    {list(parse(editReview.guardians)).map(
-                      (guardian, index) => (
-                        <p key={"guardian-" + index}>
-                          {guardian.name} ·{" "}
-                          <bdi dir="ltr">{guardian.phone}</bdi> ·{" "}
-                          {guardian.relationship}
-                        </p>
-                      ),
-                    )}
-                    <button
-                      onClick={() => {
-                        draft.sections.patientEdit = {
-                          snapshot: editReview,
-                          fields: draft.sections.patientEdit?.fields || {},
-                        };
-                        draft.versions.patientEdit = editReview.version;
-                        setEditing(editReview);
-                        setEditReview(null);
-                      }}
-                    >
-                      {ar
-                        ? "راجعت الهوية الحالية — الاحتفاظ بإدخالي"
-                        : "Use reviewed identity version — keep my input"}
-                    </button>
-                  </section>
-                )}
+                </div>
               </div>
             )}
           </section>
         )}
-        {!patientOnly && !visit && (
-          <div className="row-actions registration-mode-choice">
-            {c.queueManage && (
-              <button
-                type="button"
-                disabled={!!uncertain || busy || !!pinned || registered}
-                aria-pressed={mode === "arrival"}
-                onClick={() => setMode("arrival")}
-              >
-                {ar ? "زيارة اليوم" : "Today visit"}
-              </button>
-            )}
-            {c.booking && (
-              <button
-                type="button"
-                disabled={
-                  !!uncertain ||
-                  busy ||
-                  (!!pinned && !editingBooking) ||
-                  registered
-                }
-                aria-pressed={mode === "booking"}
-                onClick={() => setMode("booking")}
-              >
-                {ar ? "حجز موعد" : "Book appointment"}
-              </button>
-            )}
-          </div>
-        )}
-        {!patientOnly && !visit && allowed && !editing && !registered && (
-          <div className="form-grid registration-visit-fields">
-            <label>
-              {t("visitType")}
-              <select
-                aria-label={t("visitType")}
-                value={visitType}
-                disabled={!!pinned && !editingBooking}
-                onChange={(e) => edited({ visitType: e.target.value })}
-              >
-                <option value="">—</option>
-                {types
-                  .filter((type) => type.enabled !== false)
-                  .map((type) => (
-                    <option key={type.id} value={type.id}>
-                      {type[ar ? "nameAr" : "nameEn"] || type.id}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label>
-              {t("priority")}
-              <select
-                aria-label={t("priority")}
-                value={priority}
-                disabled={!!pinned && !editingBooking}
-                onChange={(e) => edited({ priority: e.target.value })}
-              >
-                {["normal", "urgent"].map((v) => (
-                  <option key={v} value={v}>
-                    {receptionLabel(v, lang)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {mode === "booking" ? (
-              <>
-                <label>
-                  {t("date")}
-                  <input
-                    type="date"
-                    lang="en"
-                    aria-label={t("date")}
-                    required
-                    value={bookingDay}
-                    onChange={(e) =>
-                      edited({
-                        day: e.target.value,
-                        startAt:
-                          e.target.value && bookingTime
-                            ? timestamp(`${e.target.value}T${bookingTime}`)
-                            : "",
-                      })
-                    }
-                  />
-                </label>
-                <label className="field">
-                  <span>{ar ? "الميعاد" : "Appointment time"}</span>
-                  <input
-                    type="time"
-                    lang="en"
-                    aria-label={ar ? "الميعاد" : "Appointment time"}
-                    required
-                    value={bookingTime}
-                    onChange={(e) =>
-                      edited({
-                        startAt:
-                          e.target.value && bookingDay
-                            ? timestamp(`${bookingDay}T${e.target.value}`)
-                            : "",
-                      })
-                    }
-                  />
-                </label>
-              </>
-            ) : pinned ? (
-              <div>
-                <p>{date(pinned.startAt || pinned.slotAt, lang)}</p>
-                <p>{pinned.notes}</p>
-              </div>
-            ) : null}
-            <label className="field">
-              <span>
-                {ar ? "مصدر التسجيل / الحجز" : "Registration / booking source"}
-              </span>
-              <select
-                aria-label={
-                  ar ? "مصدر التسجيل / الحجز" : "Registration / booking source"
-                }
-                value={
-                  fields.source ||
-                  pinned?.source ||
-                  (mode === "booking" ? "staff" : "walk-in")
-                }
-                onChange={(e) => edited({ source: e.target.value })}
-              >
-                {[
-                  "walk-in",
-                  "phone",
-                  "guardian",
-                  "staff",
-                  "doctor-followup",
-                ].map((value) => (
-                  <option key={value} value={value}>
-                    {value === "doctor-followup"
-                      ? ar
-                        ? "إعادة الطبيب"
-                        : "Doctor follow-up"
-                      : receptionLabel(value, lang)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {mode === "arrival" && (
-              <label className="field">
-                <span>{ar ? "الدور" : "Queue position"}</span>
-                <input
-                  type="number"
-                  lang="en"
-                  min={1}
-                  max={100000}
-                  aria-label={ar ? "الدور" : "Queue position"}
-                  value={fields.queueOrder ?? nextQueue}
-                  onChange={(e) => edited({ queueOrder: e.target.value })}
-                />
-                <small>
-                  {ar
-                    ? "يؤكد الخادم الدور عند الحفظ"
-                    : "The server confirms queue order on save"}
-                </small>
-              </label>
-            )}
-            <label className="field wide">
-              <span>{ar ? "ملاحظات" : "Organizational notes"}</span>
-              <input
-                aria-label={ar ? "ملاحظات" : "Organizational notes"}
-                placeholder={
-                  ar ? "ملاحظات تنظيمية للزيارة" : "Organizational visit notes"
-                }
-                value={fields.notes ?? pinned?.notes ?? ""}
-                onChange={(e) => edited({ notes: e.target.value })}
-              />
-            </label>
-            {editingBooking && (
-              <label className="field wide">
-                <span>{ar ? "سبب تعديل الحجز" : "Booking change reason"}</span>
-                <input
-                  required
-                  aria-label={ar ? "سبب تعديل الحجز" : "Booking change reason"}
-                  value={fields.reason || ""}
-                  onChange={(e) => edited({ reason: e.target.value })}
-                />
-              </label>
-            )}
-            <div className="registration-price wide">
-              <div>
-                <small>{ar ? "رسوم الكشف" : "Visit fee"}</small>
-                <strong>
-                  {pinned &&
-                  pinned.priceMinor == null &&
-                  pinned.price_minor == null
-                    ? ar
-                      ? "الرسوم المثبتة في الموعد"
-                      : "Fee recorded in the appointment"
-                    : money(
-                        pinned
-                          ? (pinned.priceMinor ?? pinned.price_minor)
-                          : effectivePrice,
-                        lang,
-                      )}
-                </strong>
-              </div>
-              <VisitPaymentChoice
-                disabled={!c.recordPayment}
-                mode={fields.paymentMode || "later"}
-                transferType={
-                  fields.transferType === "wallet" ? "wallet" : "instapay"
-                }
-                onModeChange={(paymentMode) => edited({ paymentMode })}
-                onTransferTypeChange={(transferType) =>
-                  edited({ transferType })
-                }
-              />
-            </div>
-          </div>
-        )}
-        {!patientOnly && !visit && mode === "arrival" && !registered && (
-          <details className="registration-intake-details">
+        {!patientOnly && !visit && !registered && (
+          <details className="registration-complaint-details">
             <summary>
-              {ar
-                ? "الشكوى والبيانات قبل الكشف"
-                : "Complaint and pre-visit details"}
+              {ar ? "الشكوى" : "Complaint"}
               <span className="reception-dialog-pill pending">
                 {ar ? "يمكن استكمالها لاحقًا" : "Can be completed later"}
               </span>
@@ -2198,6 +2431,26 @@ function RegularRegistrationDialog({
                     }
                   />
                 </label>
+              </div>
+            ) : (
+              <p className="muted">
+                {ar
+                  ? "استكمال الشكوى بواسطة حساب مخوّل بالتجهيز"
+                  : "An authorized intake colleague can complete the complaint"}
+              </p>
+            )}
+          </details>
+        )}
+        {!patientOnly && !visit && mode === "arrival" && !registered && (
+          <details className="registration-measurements-details">
+            <summary>
+              {ar ? "القياسات" : "Measurements"}
+              <span className="reception-dialog-pill pending">
+                {ar ? "يمكن استكمالها لاحقًا" : "Can be completed later"}
+              </span>
+            </summary>
+            {c.intake ? (
+              <div className="reception-dialog-fields">
                 {[
                   {
                     key: "weight",
@@ -2208,20 +2461,20 @@ function RegularRegistrationDialog({
                     max: 300,
                   },
                   {
-                    key: "height",
-                    ar: "الطول",
-                    en: "Height",
-                    unit: "cm",
-                    min: 0.01,
-                    max: 250,
-                  },
-                  {
                     key: "temperature",
                     ar: "درجة الحرارة",
                     en: "Temperature",
                     unit: "°C",
                     min: 25,
                     max: 45,
+                  },
+                  {
+                    key: "height",
+                    ar: "الطول",
+                    en: "Height",
+                    unit: "cm",
+                    min: 0.01,
+                    max: 250,
                   },
                 ].map((measurement) => (
                   <label className="field" key={measurement.key}>
@@ -2262,22 +2515,11 @@ function RegularRegistrationDialog({
             ) : (
               <p className="muted">
                 {ar
-                  ? "استكمال الشكوى والقياسات بواسطة حساب مخوّل بالتجهيز"
-                  : "An authorized intake colleague can complete complaint and measurements"}
+                  ? "استكمال القياسات بواسطة حساب مخوّل بالتجهيز"
+                  : "An authorized intake colleague can complete measurements"}
               </p>
             )}
           </details>
-        )}
-        {!patientOnly && !visit && mode === "arrival" && c.captureResults && (
-          <RegistrationResultsFields
-            patientId={draft.context.patientId}
-            fields={resultFields}
-            onChange={resultEdited}
-            onFiles={(files) => {
-              resultFiles.current = files;
-            }}
-            locked={draft.attempts["result.capture"]?.status === "confirmed"}
-          />
         )}
         {!patientOnly &&
           !visit &&
@@ -2316,142 +2558,17 @@ function RegularRegistrationDialog({
               ? "تم حفظ الموعد"
               : "Appointment saved"
             : ar
-              ? "تم تسجيل الحضور؛ يمكن استكمال التجهيز والتحصيل هنا"
-              : "Arrival saved; complete preparation and payment here"}
+              ? "تم تسجيل الحضور"
+              : "Arrival saved"}
         </p>
       )}
       {registered && mode === "arrival" && (c.intake || c.clinicalRead) && (
         <details className="registration-intake-details">
           <summary>
-            {ar
-              ? "الشكوى والبيانات قبل الكشف"
-              : "Complaint and pre-visit details"}
+            {ar ? "الشكوى والقياسات" : "Complaint and measurements"}
           </summary>
           <VisitIntake visitId={draft.context.visitId} draftKey={key} />
         </details>
-      )}
-      {registered &&
-        mode === "arrival" &&
-        (c.captureResults || c.clinicalRead) && (
-          <details className="registration-results-details">
-            <summary>
-              {ar
-                ? "النتائج والمرفقات المحفوظة"
-                : "Saved results and attachments"}
-            </summary>
-            <VisitResults
-              patientId={draft.context.patientId}
-              visitId={draft.context.visitId}
-              draftKey={key}
-            />
-          </details>
-        )}
-      {registered &&
-        c.recordPayment &&
-        fields.paymentMode &&
-        fields.paymentMode !== "later" && (
-          <VisitPayments
-            patientId={draft.context.patientId}
-            visitId={mode === "arrival" ? draft.context.visitId : undefined}
-            appointmentId={
-              mode === "booking" ? draft.context.appointmentId : undefined
-            }
-            clinic={clinic}
-            draftKey={key}
-            preferredMethod={fields.paymentMode}
-            preferredTransferType={
-              fields.transferType === "wallet" ? "wallet" : "instapay"
-            }
-            feeMinor={effectivePrice}
-          />
-        )}
-      {!patientOnly && !visit && (
-        <p className="reception-dialog-note">
-          {mode === "booking"
-            ? ar
-              ? "الحجز لا يثبت الحضور. يبدأ الدور عند حضور المريض في يوم الموعد."
-              : "Booking does not record arrival. Queue order starts when the patient attends."
-            : ar
-              ? "الرسوم والبيانات المطلوبة تُستكمل قبل الدخول لغرفة الكشف. النتائج اختيارية."
-              : "Complete required intake and fees before room entry. Results are optional."}
-        </p>
-      )}
-      {hasSaveFooter && (
-        <div className="reception-dialog-footer">
-          {errorFeedback}
-          <small>
-            {busy
-              ? ar
-                ? "جارٍ حفظ البيانات…"
-                : "Saving…"
-              : ar
-                ? "تُحفظ المسودة حتى اكتمال الخطوات"
-                : "Your draft is retained until the steps are complete"}
-          </small>
-          {registered && !error && !uncertain && (
-            <button
-              type="button"
-              onClick={complete}
-              disabled={busy || receptionAccessPending || !online}
-            >
-              {ar ? "تم" : "Done"}
-            </button>
-          )}
-          {canStartAnother && (
-            <button
-              type="button"
-              disabled={busy || !!uncertain || receptionAccessPending}
-              onClick={startAnother}
-            >
-              {ar
-                ? "تسجيل زيارة / حجز آخر"
-                : "Register another visit / booking"}
-            </button>
-          )}
-          <button
-            className="primary registration-save"
-            type="button"
-            disabled={
-              busy ||
-              !!uncertain ||
-              receptionAccessPending ||
-              !online ||
-              bookingReviewRequired ||
-              (!creating && !draft.context.patientId) ||
-              (!patientOnly && !visitType) ||
-              (!patientOnly &&
-                mode === "booking" &&
-                (!fields.startAt ||
-                  (editingBooking && !String(fields.reason || "").trim())))
-            }
-            onClick={() => void save()}
-          >
-            <ClipboardPlus size={17} aria-hidden="true" />
-            {patientOnly
-              ? ar
-                ? "حفظ المريض"
-                : "Save patient"
-              : registered
-                ? ar
-                  ? "استكمال التسجيل"
-                  : "Continue registration"
-                : mode === "booking"
-                  ? editingBooking
-                    ? ar
-                      ? "حفظ تعديل الحجز"
-                      : "Save booking changes"
-                    : ar
-                      ? "تأكيد الحجز"
-                      : "Confirm booking"
-                  : pinned
-                    ? ar
-                      ? "إثبات الحضور وتحديد الدور"
-                      : "Confirm arrival and queue"
-                    : ar
-                      ? "تسجيل في الانتظار"
-                      : "Register in waiting"}
-          </button>
-        </div>
       )}
       {pinned &&
         error &&
@@ -2528,7 +2645,7 @@ function RegularRegistrationDialog({
       {review && (c.queueManage || (editingBooking && c.booking)) && (
         <div role="status">
           <p>
-            {date(review.startAt, lang)} ·{" "}
+            {bookingDescription(review)} ·{" "}
             {types.find((type) => type.id === review.visitType)?.[
               ar ? "nameAr" : "nameEn"
             ] || review.visitType}{" "}
@@ -2554,8 +2671,8 @@ function RegularRegistrationDialog({
                 slotAt: review.startAt,
                 ...(editingBooking
                   ? {
-                      day: fields.day || requestBookingDay(review.startAt),
-                      startAt: fields.startAt || review.startAt,
+                      day: fields.day || receptionAppointmentDay(review),
+                      bookingOrder: fields.bookingOrder ?? review.bookingOrder,
                     }
                   : {}),
               };

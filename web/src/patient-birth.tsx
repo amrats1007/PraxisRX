@@ -46,12 +46,16 @@ export function PatientBirthFields({
   onChange,
   required = true,
   referenceDay,
+  compactAge = false,
+  hideDateLabel = false,
 }: {
   values: Row;
   patient?: Row;
   onChange: (patch: Row) => void;
   required?: boolean;
   referenceDay?: string;
+  compactAge?: boolean;
+  hideDateLabel?: boolean;
 }) {
   const { lang, t } = useApp();
   const ar = lang === "ar";
@@ -63,7 +67,7 @@ export function PatientBirthFields({
   const estimated = values.dobEstimated ?? patient?.dobEstimated;
   return (
     <div
-      className="patient-birth-fields wide"
+      className={`patient-birth-fields wide${compactAge ? " patient-birth-fields--compact-age" : ""}`}
       onChange={(event) => event.stopPropagation()}
     >
       <div
@@ -106,7 +110,7 @@ export function PatientBirthFields({
       </div>
       {mode === "dob" ? (
         <label className="field">
-          <span>{t("dob")}</span>
+          {!hideDateLabel && <span>{t("dob")}</span>}
           <input
             id={id + "-dob"}
             name="dob"
@@ -130,7 +134,11 @@ export function PatientBirthFields({
           )}
         </label>
       ) : (
-        <div role="group" aria-label={ar ? "السن" : "Age"}>
+        <div
+          role="group"
+          aria-label={ar ? "السن" : "Age"}
+          aria-describedby={compactAge ? id + "-age-hint" : undefined}
+        >
           <div className="patient-age-values">
             {[
               ["ageYears", "السنوات", "Years", 150],
@@ -149,7 +157,9 @@ export function PatientBirthFields({
                   max={Number(max)}
                   step={1}
                   required={required && !ageEntered && key === "ageYears"}
-                  placeholder="0"
+                  placeholder={
+                    compactAge ? String(ar ? labelAr : labelEn) : "0"
+                  }
                   value={values[key] ?? ""}
                   onChange={(event) =>
                     onChange({
@@ -161,7 +171,10 @@ export function PatientBirthFields({
               </label>
             ))}
           </div>
-          <small>
+          <small
+            id={id + "-age-hint"}
+            className={compactAge ? "patient-age-hint-compact" : undefined}
+          >
             {ar
               ? "يُحسب تاريخ ميلاد تقريبي من السن المُدخل."
               : "An estimated birth date is calculated from the entered age."}

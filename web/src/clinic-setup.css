@@ -136,6 +136,31 @@
   padding-inline: 30px;
   font-weight: 600;
 }
+.clinic-services {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.clinic-service-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  min-width: 0;
+}
+.clinic-service-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.clinic-service-add {
+  justify-self: start;
+}
 .logo-picker {
   display: flex;
   gap: 20px;
@@ -204,6 +229,10 @@
   }
 }
 @media (max-width: 600px) {
+  .clinic-service-row {
+    grid-template-columns: 1fr;
+    padding: 14px;
+  }
   .setup-heading h1 {
     font-size: 25px;
   }

@@ -7,11 +7,8 @@ test.use({ serviceWorkers: "block" });
 
 const apps = [
   ["مكتب حجز وتسجيل", "reception", ".reception-desk"],
-  ["طلبات أولياء الأمور", "booking-review", ".booking-review"],
-  ["مهام المساعدة", "assistant-tasks", ".assistant-tasks"],
   ["ملفات المرضى", "patient-file", ".patient-file"],
   ["دمج المرضى", "patient-merge", ".patient-merge"],
-  ["رسائل العائلات", "family-messages", ".family-messages"],
 ] as const;
 
 async function conceptFixture(
@@ -137,7 +134,7 @@ async function conceptFixture(
       visitType: "exam",
       priority: "normal",
       chiefComplaint: "مراجعة الحرارة",
-      notes: "يرجى التواصل لتأكيد الحجز",
+      notes: "يرجى التواصل لحفظ",
       status: "pending",
       effectiveStatus: "pending",
       version: 3,
@@ -315,7 +312,13 @@ async function conceptFixture(
         nextDayAt: "2026-10-13T21:00:00Z",
         rows: [visit, expected],
         room: null,
-        counts: { waiting: 1, expected: 1, inRoom: 0, previous: 0 },
+        counts: {
+          waiting: 1,
+          expected: 1,
+          inRoom: 0,
+          postConsultation: 0,
+          previous: 0,
+        },
         hasMore: false,
       };
     else if (path === "/staff/patients" && method === "GET")
@@ -326,6 +329,11 @@ async function conceptFixture(
       );
     else if (/^\/staff\/patients\/[^/]+$/.test(path))
       data = patients.find((patient) => patient.id === path.split("/")[3]);
+    else if (path === "/staff/reception/booking-position")
+      data = {
+        day: url.searchParams.get("day") || "2026-10-13",
+        nextBookingOrder: 3,
+      };
     else if (
       path === "/staff/appointments/slots" ||
       path === "/staff/reception/slots"
@@ -498,17 +506,11 @@ function app(page: Page, name: string) {
     .getByRole("button", { name, exact: true });
 }
 
-test("all six approved applications are reachable with real pending badges", async ({
+test("all three reception applications are reachable without removed application badges", async ({
   page,
 }) => {
-  await conceptFixture(page);
-  await expect(page.locator(".reception-app-cards > button")).toHaveCount(6);
-  await expect(
-    app(page, "طلبات أولياء الأمور").locator(".reception-app-count"),
-  ).toHaveText("2");
-  await expect(
-    app(page, "مهام المساعدة").locator(".reception-app-count"),
-  ).toHaveText("3");
+  const fixture = await conceptFixture(page);
+  await expect(page.locator(".reception-app-cards > button")).toHaveCount(3);
   for (const [name, route, panel] of apps) {
     await app(page, name).click();
     await expect(page).toHaveURL(new RegExp(`/staff/${route}$`));
@@ -519,6 +521,12 @@ test("all six approved applications are reachable with real pending badges", asy
       fullPage: true,
     });
   }
+  await expect(page.locator(".reception-app-count")).toHaveCount(0);
+  expect(
+    fixture.requests.filter((path) =>
+      /booking-requests|\/tasks|\/chat/.test(path),
+    ),
+  ).toEqual([]);
 });
 
 for (const theme of ["light", "dark"])
@@ -545,7 +553,7 @@ for (const theme of ["light", "dark"])
     });
     await page
       .locator(".reception-view-buttons")
-      .getByRole("button", { name: "الحجوزات فقط", exact: true })
+      .getByRole("button", { name: "الحجز فقط", exact: true })
       .click();
     await expect(bookings).toBeVisible();
     await expect(queue).toBeHidden();
@@ -574,7 +582,7 @@ test("booking count follows the actual list and each row exposes review and canc
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("ليلى عمر");
   await expect(
-    dialog.getByRole("button", { name: /حفظ.*(موعد|حجز)|تأكيد الحجز/ }),
+    dialog.getByRole("button", { name: /حفظ.*(موعد|حجز)|حفظ/ }),
   ).toBeVisible();
   await expect(
     dialog.getByRole("button", { name: "حفظ الحضور", exact: true }),
@@ -683,7 +691,9 @@ test("new patient opens demographics without a visit or identity-status selector
   await expect(
     dialog.getByLabel("تاريخ الميلاد", { exact: true }),
   ).toBeVisible();
-  await expect(dialog.getByLabel("النوع", { exact: true })).toBeVisible();
+  await expect(
+    dialog.getByRole("radiogroup", { name: "النوع", exact: true }),
+  ).toBeVisible();
   await expect(dialog.getByLabel("الهاتف", { exact: true })).toBeVisible();
   await expect(dialog.getByLabel("العنوان", { exact: true })).toBeVisible();
   await expect(dialog.locator(".registration-new-fields")).toBeVisible();
@@ -702,102 +712,6 @@ test("new patient opens demographics without a visit or identity-status selector
     path: test.info().outputPath("concept-new-patient.png"),
     fullPage: true,
   });
-});
-
-test("guardian review approves the original request and updates its pending badge", async ({
-  page,
-}) => {
-  const fixture = await conceptFixture(page);
-  await app(page, "طلبات أولياء الأمور").click();
-  await page
-    .locator(".booking-review")
-    .getByRole("button", { name: /مراجعة.*(طلب|حجز)/ })
-    .first()
-    .click();
-  const dialog = page.locator("#reception-booking-request-dialog");
-  await expect(dialog).toContainText("ليلى عمر");
-  await expect(dialog).toContainText("عمر ليلى");
-  await expect(dialog).toContainText("مراجعة الحرارة");
-  await expect(dialog.locator(".booking-request-summary")).toBeVisible();
-  await page.screenshot({
-    path: test.info().outputPath("concept-guardian-review.png"),
-    fullPage: true,
-  });
-  await dialog
-    .getByRole("button", { name: /اعتماد.*الحجز|تأكيد.*الحجز|موافقة.*الطلب/ })
-    .click();
-  await expect
-    .poll(
-      () =>
-        fixture.calls.filter(
-          (call) =>
-            call.path === "/staff/booking-requests/r1/approve" &&
-            call.method === "POST",
-        ).length,
-    )
-    .toBe(1);
-  const approval = fixture.calls.find(
-    (call) => call.path === "/staff/booking-requests/r1/approve",
-  )!;
-  expect(approval.body.version).toBe(3);
-  expect(approval.key).toBeTruthy();
-  await expect(dialog).toHaveCount(0);
-  await expect(
-    app(page, "طلبات أولياء الأمور").locator(".reception-app-count"),
-  ).toHaveText("1");
-});
-
-test("doctor followup books through the task command and refreshes task count", async ({
-  page,
-}) => {
-  const fixture = await conceptFixture(page);
-  await app(page, "مهام المساعدة").click();
-  await page
-    .locator(".assistant-tasks")
-    .getByRole("button", { name: /حجز.*(متابعة|إعادة)/ })
-    .first()
-    .click();
-  const dialog = page.locator("#reception-followup-dialog");
-  await expect(dialog).toContainText("سليم أحمد");
-  await expect(dialog).toContainText("مراجعة التنفس");
-  await expect(
-    dialog.getByRole("combobox", { name: "نوع الزيارة", exact: true }),
-  ).toHaveValue("review");
-  await dialog
-    .getByRole("combobox", { name: "نوع الزيارة", exact: true })
-    .selectOption("review");
-  await dialog.getByLabel("وقت الموعد", { exact: true }).fill("12:00");
-  await page.screenshot({
-    path: test.info().outputPath("concept-doctor-followup.png"),
-    fullPage: true,
-  });
-  await dialog
-    .getByRole("button", { name: "تأكيد حجز المتابعة", exact: true })
-    .click();
-  await expect
-    .poll(
-      () =>
-        fixture.calls.filter(
-          (call) =>
-            call.path === "/staff/tasks/followup/book" &&
-            call.method === "POST",
-        ).length,
-    )
-    .toBe(1);
-  const booked = fixture.calls.find(
-    (call) => call.path === "/staff/tasks/followup/book",
-  )!;
-  expect(booked.body.version).toBe(2);
-  expect(booked.key).toBeTruthy();
-  expect(
-    fixture.mutations.filter(
-      (call) =>
-        call.path.endsWith("/staff/appointments") && call.method === "POST",
-    ),
-  ).toHaveLength(0);
-  await expect(
-    app(page, "مهام المساعدة").locator(".reception-app-count"),
-  ).toHaveText("2");
 });
 
 test("patient file overview contains all four approved information groups", async ({
@@ -823,46 +737,6 @@ test("patient file overview contains all four approved information groups", asyn
     ).toBeVisible();
   await page.screenshot({
     path: test.info().outputPath("concept-patient-overview.png"),
-    fullPage: true,
-  });
-});
-
-test("family composer sends into the selected linked thread", async ({
-  page,
-}) => {
-  const fixture = await conceptFixture(page);
-  await app(page, "رسائل العائلات").click();
-  await page
-    .locator(".family-messages")
-    .getByRole("button", { name: /محادثة أسرة سليم أحمد/ })
-    .click();
-  const composer = page.locator(".family-message-composer");
-  await expect(composer).toBeVisible();
-  await composer.locator("textarea").fill("تأكيد موعد الإعادة للأسرة المصطنعة");
-  await composer.getByRole("button", { name: /إرسال/ }).click();
-  await expect
-    .poll(
-      () =>
-        fixture.calls.filter(
-          (call) =>
-            call.path === "/staff/chat/thread1/messages" &&
-            call.method === "POST",
-        ).length,
-    )
-    .toBe(1);
-  const sent = fixture.calls.find(
-    (call) =>
-      call.path === "/staff/chat/thread1/messages" && call.method === "POST",
-  )!;
-  expect(sent.body.body).toBe("تأكيد موعد الإعادة للأسرة المصطنعة");
-  expect(sent.key).toBeTruthy();
-  await expect(
-    page
-      .locator(".family-messages")
-      .getByText("تأكيد موعد الإعادة للأسرة المصطنعة", { exact: true }),
-  ).toBeVisible();
-  await page.screenshot({
-    path: test.info().outputPath("concept-family-message.png"),
     fullPage: true,
   });
 });
@@ -900,7 +774,7 @@ test("pending badges never issue protected list reads for a queue-only account",
   ).toHaveLength(0);
 });
 
-test("future booking exposes date slots and notes while hiding today's intake", async ({
+test("future booking exposes date position notes and complaint while hiding measurements", async ({
   page,
 }) => {
   await conceptFixture(page);
@@ -911,7 +785,7 @@ test("future booking exposes date slots and notes while hiding today's intake", 
   const dialog = page.locator("#reception-registration-dialog");
   await dialog
     .locator(".registration-mode-choice")
-    .getByRole("button", { name: "حجز موعد", exact: true })
+    .getByRole("button", { name: "حجز زيارة", exact: true })
     .click();
   await dialog
     .getByRole("combobox", { name: "نوع الزيارة", exact: true })
@@ -919,15 +793,17 @@ test("future booking exposes date slots and notes while hiding today's intake", 
   await expect(
     dialog.locator('.registration-visit-fields input[type="date"]'),
   ).toBeVisible();
-  const slot = dialog.getByRole("combobox", { name: "الميعاد", exact: true });
+  const slot = dialog.getByLabel("الدور", { exact: true });
   await expect(slot).toBeVisible();
-  await expect(
-    slot.locator('option[value="2026-10-14T09:00:00Z"]'),
-  ).toHaveCount(1);
+  await expect(slot).toHaveAttribute("type", "number");
+  await slot.fill("3");
   await expect(dialog.getByLabel("ملاحظات", { exact: true })).toBeVisible();
-  await expect(dialog.locator(".registration-intake-details")).toHaveCount(0);
   await expect(
-    dialog.getByRole("button", { name: "تأكيد الحجز", exact: true }),
+    dialog.locator(".registration-measurements-details"),
+  ).toHaveCount(0);
+  await expect(dialog.locator(".registration-complaint-details")).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "حفظ", exact: true }),
   ).toBeVisible();
   await page.screenshot({
     path: test.info().outputPath("concept-future-booking.png"),
@@ -952,17 +828,17 @@ test("expected arrival stays pinned to the original appointment and child", asyn
   await expect(
     dialog
       .locator(".registration-mode-choice")
-      .getByRole("button", { name: "زيارة اليوم", exact: true }),
+      .getByRole("button", { name: "تسجيل زيارة", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(
     dialog
       .locator(".registration-mode-choice")
-      .getByRole("button", { name: "حجز موعد", exact: true }),
+      .getByRole("button", { name: "حجز زيارة", exact: true }),
   ).toBeDisabled();
   await expect(
     dialog.getByRole("combobox", { name: "نوع الزيارة", exact: true }),
   ).toBeDisabled();
-  await expect(dialog.getByLabel("الدور", { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel("الميعاد", { exact: true })).toBeVisible();
   await page.screenshot({
     path: test.info().outputPath("concept-expected-arrival.png"),
     fullPage: true,
@@ -1098,18 +974,13 @@ test("booking cancellation documents reason and preserves appointment version", 
 
 const captureStates = [
   "desk",
-  "requests",
-  "tasks",
   "patients",
   "merge",
-  "messages",
   "new-patient",
   "today",
   "future",
   "prepare",
   "arrive",
-  "review",
-  "followup",
   "edit",
 ] as const;
 
@@ -1119,11 +990,8 @@ async function openCaptureState(
 ) {
   const tab = {
     desk: "مكتب حجز وتسجيل",
-    requests: "طلبات أولياء الأمور",
-    tasks: "مهام المساعدة",
     patients: "ملفات المرضى",
     merge: "دمج المرضى",
-    messages: "رسائل العائلات",
   };
   if (state in tab) await app(page, tab[state as keyof typeof tab]).click();
   if (state === "patients") {
@@ -1142,11 +1010,6 @@ async function openCaptureState(
     await source.getByRole("combobox").fill("سليم");
     await source.getByRole("option").filter({ hasText: "سليم أحمد" }).click();
   }
-  if (state === "messages")
-    await page
-      .locator(".family-messages")
-      .getByRole("button", { name: /محادثة أسرة سليم أحمد/ })
-      .click();
   if (state === "new-patient")
     await page.getByRole("button", { name: "مريض جديد", exact: true }).click();
   if (state === "today" || state === "future") {
@@ -1158,18 +1021,18 @@ async function openCaptureState(
     if (state === "future") {
       await page
         .locator(".registration-mode-choice")
-        .getByRole("button", { name: "حجز موعد", exact: true })
+        .getByRole("button", { name: "حجز زيارة", exact: true })
         .click();
       await page
         .locator('.registration-visit-fields input[type="date"]')
         .fill("2026-10-14");
       await page
         .getByRole("dialog")
-        .getByRole("combobox", { name: "الميعاد", exact: true })
-        .selectOption("2026-10-14T09:00:00Z");
+        .getByLabel("الدور", { exact: true })
+        .fill("2");
       await expect(
         page.getByRole("dialog").getByRole("button", {
-          name: "تأكيد الحجز",
+          name: "حفظ",
           exact: true,
         }),
       ).toBeEnabled();
@@ -1187,22 +1050,6 @@ async function openCaptureState(
       .filter({ hasText: "ليلى عمر" })
       .getByRole("button", { name: "إثبات حضور ومراجعة", exact: true })
       .click();
-  if (state === "review") {
-    await app(page, "طلبات أولياء الأمور").click();
-    await page
-      .locator(".booking-review")
-      .getByRole("button", { name: /مراجعة.*(طلب|حجز)/ })
-      .first()
-      .click();
-  }
-  if (state === "followup") {
-    await app(page, "مهام المساعدة").click();
-    await page
-      .locator(".assistant-tasks")
-      .getByRole("button", { name: /حجز.*(متابعة|إعادة)/ })
-      .first()
-      .click();
-  }
   if (state === "edit")
     await page
       .locator(".reception-booking-panel")
@@ -1221,20 +1068,14 @@ test.describe("complete reference captures", () => {
           page.on("pageerror", (error) => pageErrors.push(error.message));
           await conceptFixture(page, { theme });
           await expect(
-            app(page, "طلبات أولياء الأمور").locator(".reception-app-count"),
-          ).toHaveText("2");
-          await expect(
-            app(page, "مهام المساعدة").locator(".reception-app-count"),
-          ).toHaveText("3");
+            page.locator(".reception-app-cards > button"),
+          ).toHaveCount(3);
           await openCaptureState(page, state);
           const application = (
             Object.keys({
               desk: 1,
-              requests: 1,
-              tasks: 1,
               patients: 1,
               merge: 1,
-              messages: 1,
             }) as string[]
           ).includes(state);
           const surface = application

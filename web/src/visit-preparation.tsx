@@ -15,13 +15,7 @@ import {
 import { RegistrationDialog } from "./registration-dialog";
 import { PreparationForm } from "./visit-preparation-form";
 import { VisitIntake } from "./visit-intake";
-import { VisitPayments } from "./visit-payments";
-import {
-  VisitPaymentChoice,
-  type VisitPaymentMode,
-  type VisitTransferType,
-} from "./visit-payment-choice";
-import { isReceptionAttemptRunning } from "./reception-command";
+import { VisitRefunds } from "./visit-refunds";
 import { VisitResults } from "./visit-results";
 import { PatientIdentity } from "./patient-search";
 export function VisitPreparation({
@@ -32,7 +26,7 @@ export function VisitPreparation({
 }: {
   clinic: Row;
   visit: ReceptionRow;
-  focus?: ReceptionVisitAction;
+  focus: ReceptionVisitAction;
   onClose: () => void;
 }) {
   const { actor, lang, receptionAccessPending, receptionDrafts } = useApp(),
@@ -40,9 +34,6 @@ export function VisitPreparation({
     c = receptionCapabilities(actor),
     can = (p: string) => !!actor?.permissions.some((x) => x === "*" || x === p),
     [identity, setIdentity] = useState(false),
-    [paymentMode, setPaymentMode] = useState<VisitPaymentMode>("later"),
-    [transferType, setTransferType] = useState<VisitTransferType>("instapay"),
-    [choiceRevision, setChoiceRevision] = useState(0),
     [saveTarget, setSaveTarget] = useState<HTMLElement | null>(null),
     [roomTarget, setRoomTarget] = useState<HTMLElement | null>(null);
   const eligible = [
@@ -87,20 +78,17 @@ export function VisitPreparation({
     ),
   );
   const patient = useResource<Row>(
-    c.registryRead && !receptionAccessPending
+    c.registryRead &&
+      !receptionAccessPending &&
+      ["edit", "refund", "cancel"].includes(focus)
       ? "/staff/patients/" + encodeURIComponent(current.patientId)
       : null,
   );
-  const paymentChoiceLocked = () =>
-    ["payment.record", "transfer.report"].some((stage) => {
-      const attempt = receptionDrafts.current[key]?.attempts[stage];
-      return (
-        attempt &&
-        (attempt.status === "uncertain" || isReceptionAttemptRunning(attempt))
-      );
-    });
-  const show = (section: ReceptionVisitAction) => !focus || focus === section;
+  const show = (section: ReceptionVisitAction) => focus === section;
   const measurementsOnly = focus === "measurements";
+  const resultsOnly = focus === "results";
+  const entryOnly = focus === "entry";
+  const exitOnly = focus === "exit";
   const intakeForm = (
     <VisitIntake
       visitId={current.visitId!}
@@ -110,38 +98,34 @@ export function VisitPreparation({
       measurementsOnly={measurementsOnly}
     />
   );
+  const resultsSection = (
+    <VisitResults
+      patientId={current.patientId}
+      visitId={current.visitId}
+      draftKey={key}
+    />
+  );
   const titles: Record<ReceptionVisitAction, [string, string]> = {
     measurements: ["الشكوى والقياسات", "Complaint and measurements"],
     results: ["نتائج الفحوصات", "Test results"],
     refund: ["استرداد", "Refund"],
     cancel: ["إلغاء الزيارة", "Cancel visit"],
     edit: ["تعديل الزيارة", "Edit visit"],
+    entry: ["دخول الغرفة", "Enter room"],
+    exit: ["خروج من الغرفة", "Exit room"],
   };
   if (
     receptionAccessPending ||
     !eligible ||
-    (focus && !receptionVisitActionPermissions(actor)[focus])
+    !focus ||
+    !receptionVisitActionPermissions(actor)[focus]
   )
     return null;
   return (
     <Modal
       id="reception-preparation-dialog"
-      title={
-        focus
-          ? titles[focus][ar ? 0 : 1]
-          : ar
-            ? "استكمال بيانات قبل الكشف"
-            : "Complete pre-visit details"
-      }
-      subtitle={
-        measurementsOnly
-          ? undefined
-          : focus
-            ? current.patientName
-            : ar
-              ? "مراجعة المريض والتسجيل والتجهيز في نافذة واحدة"
-              : "Review the patient, registration and preparation in one window"
-      }
+      title={titles[focus][ar ? 0 : 1]}
+      subtitle={measurementsOnly ? undefined : current.patientName}
       closeLabel={ar ? "إغلاق" : "Close"}
       onClose={onClose}
     >
@@ -149,7 +133,7 @@ export function VisitPreparation({
         className="visit-preparation"
         key={actor?.id + ":" + actor?.permissions.join(",")}
       >
-        {!measurementsOnly && (
+        {!measurementsOnly && !resultsOnly && !entryOnly && !exitOnly && (
           <>
             <div className="reception-dialog-identity">
               {patient.data ? (
@@ -432,7 +416,7 @@ export function VisitPreparation({
         {show("cancel") &&
           c.queueManage &&
           r.data &&
-          (!focus || current.status === "waiting") && (
+          current.status === "waiting" && (
             <details
               className="reception-preparation-cancel"
               open={focus === "cancel" || undefined}
@@ -465,128 +449,64 @@ export function VisitPreparation({
               : "Only waiting visits can be cancelled."}
           </p>
         )}
-        {!focus && receptionFinanceAccess(actor) && (
-          <div className="registration-price">
-            <div>
-              <small>{ar ? "رسوم الكشف" : "Visit fee"}</small>
-              <strong>
-                {r.data?.payment?.adjustedMinor == null &&
-                ready?.payment?.adjustedMinor == null
-                  ? ar
-                    ? "تحتاج الرسوم إلى مراجعة مالية"
-                    : "Visit fee needs financial review"
-                  : money(
-                      r.data?.payment?.adjustedMinor ??
-                        ready?.payment?.adjustedMinor,
-                      lang,
-                    )}
-              </strong>
-            </div>
-            <VisitPaymentChoice
-              mode={paymentMode}
-              transferType={transferType}
-              disabled={!c.recordPayment || paymentChoiceLocked()}
-              onModeChange={(mode) => {
-                if (!paymentChoiceLocked()) setPaymentMode(mode);
-                else setChoiceRevision(choiceRevision + 1);
-              }}
-              onTransferTypeChange={(type) => {
-                if (!paymentChoiceLocked()) setTransferType(type);
-                else setChoiceRevision(choiceRevision + 1);
-              }}
-            />
-          </div>
-        )}
-        {show("measurements") &&
-          (c.intake || c.clinicalRead) &&
-          (measurementsOnly ? (
-            intakeForm
-          ) : (
-            <details className="registration-intake-details" open>
-              <summary>
-                {ar
-                  ? "الشكوى والبيانات قبل الكشف"
-                  : "Complaint and pre-visit details"}
-                <span className="reception-dialog-pill pending">
-                  {ar ? "حسب المطلوب للكشف" : "Visit requirements"}
-                </span>
-              </summary>
-              {intakeForm}
-            </details>
-          ))}{" "}
-        {show("refund") && receptionFinanceAccess(actor) && (
-          <VisitPayments
+        {show("measurements") && (c.intake || c.clinicalRead) && intakeForm}{" "}
+        {show("refund") && receptionFinanceAccess(actor) && current.visitId && (
+          <VisitRefunds
             patientId={current.patientId}
             visitId={current.visitId}
-            clinic={clinic}
             draftKey={key}
-            preferredMethod={paymentMode}
-            preferredTransferType={transferType}
-            collapseAdministration
-            refundOnly={focus === "refund"}
           />
         )}{" "}
         {show("results") &&
-          (c.captureResults || c.clinicalRead || can("clinical.sign")) && (
-            <details
-              className="registration-results-details"
-              open={focus === "results" || undefined}
+          (c.captureResults || c.clinicalRead || can("clinical.sign")) &&
+          resultsSection}
+        {entryOnly &&
+          c.queueManage &&
+          current.status === "waiting" &&
+          r.data && (
+            <PreparationForm
+              formId={"reception-room-" + current.visitId}
+              submitTarget={roomTarget}
+              draftKey={key}
+              stage="visit.room"
+              section="room"
+              version={current.version}
+              path={"/staff/visits/" + current.visitId + "/room-entry"}
+              label={ar ? "دخول الغرفة" : "Enter room"}
+              body={(v) => ({ version: v.__version })}
+              onSaved={onClose}
             >
-              <summary>
+              <p>
                 {ar
-                  ? "نتائج الفحوصات والمرفقات"
-                  : "Test results and attachments"}
-                <span className="reception-dialog-pill">
-                  {ar ? "اختياري" : "Optional"}
-                </span>
-              </summary>
-              <VisitResults
-                patientId={current.patientId}
-                visitId={current.visitId}
-                draftKey={key}
-              />
-            </details>
+                  ? "تأكيد دخول المريض إلى غرفة الكشف؟"
+                  : "Confirm that the patient can enter the consultation room?"}
+              </p>
+            </PreparationForm>
           )}
-        {!focus && (
-          <p>
-            {ar
-              ? "الدخول يتأكد من الخادم: البيانات المطلوبة وتسوية الرسوم والدور ويوم التشغيل وخلو الغرفة. النتائج اختيارية."
-              : "Server entry checks required intake, settlement, queue turn, operating day and room availability. Results are optional."}
-          </p>
-        )}
-        {!focus && c.queueManage && current.status === "waiting" && r.data && (
-          <PreparationForm
-            formId={"reception-room-" + current.visitId}
-            submitTarget={roomTarget}
-            draftKey={key}
-            stage="visit.room"
-            section="room"
-            version={current.version}
-            path={"/staff/visits/" + current.visitId + "/room-entry"}
-            label={ar ? "دخول الغرفة" : "Enter room"}
-            body={(v) => ({ version: v.__version })}
-            onSaved={() => r.reload()}
-          >
-            <span />
-          </PreparationForm>
-        )}
-        {!focus && c.queueManage && current.status === "in_room" && r.data && (
-          <PreparationForm
-            formId={"reception-exit-" + current.visitId}
-            submitTarget={roomTarget}
-            draftKey={key}
-            stage="visit.exit"
-            section="exit"
-            version={current.version}
-            path={"/staff/visits/" + current.visitId + "/room-exit"}
-            label={ar ? "خروج من الغرفة" : "Exit room"}
-            body={(v) => ({ version: v.__version })}
-            onSaved={() => onClose()}
-          >
-            <span />
-          </PreparationForm>
-        )}
-        {(!focus || focus === "measurements") && (
+        {exitOnly &&
+          c.queueManage &&
+          current.status === "in_room" &&
+          r.data && (
+            <PreparationForm
+              formId={"reception-exit-" + current.visitId}
+              submitTarget={roomTarget}
+              draftKey={key}
+              stage="visit.exit"
+              section="exit"
+              version={current.version}
+              path={"/staff/visits/" + current.visitId + "/room-exit"}
+              label={ar ? "خروج من الغرفة" : "Exit room"}
+              body={(v) => ({ version: v.__version })}
+              onSaved={() => onClose()}
+            >
+              <p>
+                {ar
+                  ? "تأكيد تسجيل خروج المريض من غرفة الكشف؟"
+                  : "Confirm that the patient has left the consultation room?"}
+              </p>
+            </PreparationForm>
+          )}
+        {(measurementsOnly || entryOnly || exitOnly) && (
           <div className="reception-dialog-footer reception-preparation-footer">
             <div
               className="reception-preparation-secondary-actions"

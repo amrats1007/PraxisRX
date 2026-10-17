@@ -22,7 +22,7 @@ type Selection = {
   index: number;
 };
 type Options = {
-  kind: "queue" | "appointments";
+  kind: "queue" | "appointments" | "booking-order";
   day: string;
   scope: string;
   rows: MoveRow[];
@@ -33,7 +33,7 @@ type Options = {
   onReload: () => void;
 };
 
-function failureMessage(failure: unknown, ar: boolean) {
+function failureMessage(failure: unknown, ar: boolean, bookingOrder: boolean) {
   const messages: Record<string, [string, string]> = {
     conflict: [
       "تغيّرت القائمة. راجع القائمة الحالية ثم حاول مجددًا.",
@@ -52,20 +52,30 @@ function failureMessage(failure: unknown, ar: boolean) {
       "Past appointment times cannot be swapped.",
     ],
     appointment_already_attended: [
-      "تم إثبات حضور أحد الحجزين؛ لم يعد تبديل موعده متاحًا.",
+      bookingOrder
+        ? "تم إثبات حضور أحد الحجزين؛ لم يعد تعديل ترتيبه متاحًا."
+        : "تم إثبات حضور أحد الحجزين؛ لم يعد تبديل موعده متاحًا.",
       "One booking has already arrived and can no longer be moved.",
     ],
     appointment_unavailable: [
-      "أحد الحجزين لم يعد متاحًا لتبديل الموعد.",
-      "One booking is no longer available for a time swap.",
+      bookingOrder
+        ? "أحد الحجزين لم يعد متاحًا لتعديل الترتيب."
+        : "أحد الحجزين لم يعد متاحًا لتبديل الموعد.",
+      bookingOrder
+        ? "One booking is no longer available for reordering."
+        : "One booking is no longer available for a time swap.",
     ],
     visit_operating_day_mismatch: [
       "تغيّر يوم العمل. راجع القائمة الحالية قبل إعادة الترتيب.",
       "The operating day changed. Review the current list before reordering.",
     ],
     appointment_day_mismatch: [
-      "تغيّر يوم الحجز. راجع القائمة الحالية قبل تبديل المواعيد.",
-      "The booking day changed. Review the current list before swapping times.",
+      bookingOrder
+        ? "تغيّر يوم الحجز. راجع القائمة الحالية قبل إعادة الترتيب."
+        : "تغيّر يوم الحجز. راجع القائمة الحالية قبل تبديل المواعيد.",
+      bookingOrder
+        ? "The booking day changed. Review the current list before reordering."
+        : "The booking day changed. Review the current list before swapping times.",
     ],
     visit_not_waiting: [
       "أحد المريضين لم يعد في الانتظار. راجع القائمة الحالية.",
@@ -81,8 +91,18 @@ export function useReceptionListReorder(options: Options) {
   const app = useApp(),
     ar = app.lang === "ar",
     queue = options.kind === "queue",
-    stage = queue ? "visit.queue" : "appointment.swap",
-    section = queue ? "queue" : "appointmentSwap",
+    bookingOrder = options.kind === "booking-order",
+    positioned = queue || bookingOrder,
+    stage = queue
+      ? "visit.queue"
+      : bookingOrder
+        ? "appointment.reorder"
+        : "appointment.swap",
+    section = queue
+      ? "queue"
+      : bookingOrder
+        ? "appointmentReorder"
+        : "appointmentSwap",
     key = `list-reorder:${options.kind}`;
   const owner = useRef(app.actor?.id).current;
   const allowed =
@@ -262,13 +282,17 @@ export function useReceptionListReorder(options: Options) {
           ? ar
             ? "تم حفظ ترتيب الانتظار."
             : "Queue order saved."
-          : ar
-            ? "تم تبديل توقيتي الحجزين فقط."
-            : "Only the two appointment times were swapped.",
+          : bookingOrder
+            ? ar
+              ? "تم حفظ ترتيب قائمة الحجز."
+              : "Booking list order saved."
+            : ar
+              ? "تم تبديل توقيتي الحجزين فقط."
+              : "Only the two appointment times were swapped.",
       );
     } catch (failure) {
       if (!owns(current)) return;
-      setError(failureMessage(failure, ar));
+      setError(failureMessage(failure, ar, bookingOrder));
       if (current.status !== "uncertain") {
         delete live.current.draft!.attempts[stage];
         delete live.current.draft!.sections[section];
@@ -303,7 +327,9 @@ export function useReceptionListReorder(options: Options) {
       undefined,
       queue
         ? `/staff/visits/${source.id}/queue/reorder`
-        : `/staff/appointments/${source.id}/swap`,
+        : bookingOrder
+          ? `/staff/appointments/${source.id}/reorder`
+          : `/staff/appointments/${source.id}/swap`,
       "POST",
       queue
         ? {
@@ -319,7 +345,10 @@ export function useReceptionListReorder(options: Options) {
             targetAppointmentId: target.id,
             targetVersion: target.version,
             day: now.options.day,
-            reason: "Drag and drop appointment time swap",
+            ...(bookingOrder ? { placement: move.placement } : {}),
+            reason: bookingOrder
+              ? "Drag and drop booking list reorder"
+              : "Drag and drop appointment time swap",
           },
     );
     now.draft.attempts[stage] = current;
@@ -353,7 +382,7 @@ export function useReceptionListReorder(options: Options) {
         return {
           sourceId,
           targetId: row.id,
-          placement: queue
+          placement: positioned
             ? index < sourceIndex
               ? "before"
               : "after"
@@ -373,7 +402,7 @@ export function useReceptionListReorder(options: Options) {
           target = options.rows.find(
             (row) => row.id === selection.targetId,
           )?.name;
-        return queue
+        return positioned
           ? ar
             ? `نقل ${source} ${selection.placement === "before" ? "قبل" : "بعد"} ${target}.`
             : `Move ${source} ${selection.placement} ${target}.`
@@ -395,7 +424,7 @@ export function useReceptionListReorder(options: Options) {
       "data-reorder-source": selection?.sourceId === id ? "true" : undefined,
       "data-reorder-placement":
         selection?.targetId === id
-          ? queue
+          ? positioned
             ? selection.placement
             : "swap"
           : undefined,
@@ -407,9 +436,13 @@ export function useReceptionListReorder(options: Options) {
         ? ar
           ? `إعادة ترتيب ${row.name}`
           : `Reorder ${row.name}`
-        : ar
-          ? `تبديل موعد ${row.name}`
-          : `Swap appointment time for ${row.name}`;
+        : bookingOrder
+          ? ar
+            ? `إعادة ترتيب حجز ${row.name}`
+            : `Reorder booking for ${row.name}`
+          : ar
+            ? `تبديل موعد ${row.name}`
+            : `Swap appointment time for ${row.name}`;
       return (
         <button
           type="button"
@@ -533,67 +566,84 @@ export function useReceptionListReorder(options: Options) {
         </button>
       );
     },
-    feedback: (
-      <>
-        <p id={instructions} className="reception-reorder-instructions">
-          {ar
-            ? "اسحب من المقبض داخل القائمة. بالكيبورد: مسافة أو إدخال للاختيار، سهم لأعلى أو لأسفل لتحديد الصف، إدخال للتنفيذ، وهروب للإلغاء."
-            : "Drag the grip within this list. Keyboard: Space or Enter to pick up, Up or Down to target, Enter to apply, Escape to cancel."}
-        </p>
-        {allowed && (
-          <div className="reception-reorder-feedback">
-            <p role="status" aria-live="polite" aria-atomic="true">
-              {pending ? (
-                <>
-                  <LoaderCircle size={14} className="spin" aria-hidden="true" />{" "}
-                  {ar ? "جارٍ حفظ النقل…" : "Saving move…"}
-                </>
-              ) : uncertain ? (
-                ar ? (
-                  "نتيجة النقل غير مؤكدة. إعادة المحاولة تستخدم نفس الطلب."
+    feedback:
+      options.rows.length ||
+      pending ||
+      uncertain ||
+      recovery ||
+      message ||
+      error ? (
+        <>
+          <p id={instructions} className="reception-reorder-instructions">
+            {bookingOrder
+              ? ar
+                ? "اسحب من المقبض لتعديل دور المريض في قائمة الحجز لنفس اليوم. بالكيبورد: مسافة أو إدخال للاختيار، سهم لأعلى أو لأسفل لتحديد الصف، إدخال للتنفيذ، وهروب للإلغاء."
+                : "Drag the grip to change the booking position within the same day. Keyboard: Space or Enter to pick up, Up or Down to target, Enter to apply, Escape to cancel."
+              : ar
+                ? "اسحب من المقبض داخل القائمة. بالكيبورد: مسافة أو إدخال للاختيار، سهم لأعلى أو لأسفل لتحديد الصف، إدخال للتنفيذ، وهروب للإلغاء."
+                : "Drag the grip within this list. Keyboard: Space or Enter to pick up, Up or Down to target, Enter to apply, Escape to cancel."}
+          </p>
+          {allowed && (
+            <div
+              className="reception-reorder-feedback"
+              data-reorder-kind={options.kind}
+            >
+              <p role="status" aria-live="polite" aria-atomic="true">
+                {pending ? (
+                  <>
+                    <LoaderCircle
+                      size={14}
+                      className="spin"
+                      aria-hidden="true"
+                    />{" "}
+                    {ar ? "جارٍ حفظ النقل…" : "Saving move…"}
+                  </>
+                ) : uncertain ? (
+                  ar ? (
+                    "نتيجة النقل غير مؤكدة. إعادة المحاولة تستخدم نفس الطلب."
+                  ) : (
+                    "The move outcome is unconfirmed. Retry uses the same request."
+                  )
+                ) : recovery ? (
+                  ar ? (
+                    "راجع القائمة الحالية بعد تغيّر الصلاحيات قبل إجراء نقل جديد."
+                  ) : (
+                    "Review the current list after the access change before making a new move."
+                  )
                 ) : (
-                  "The move outcome is unconfirmed. Retry uses the same request."
-                )
-              ) : recovery ? (
-                ar ? (
-                  "راجع القائمة الحالية بعد تغيّر الصلاحيات قبل إجراء نقل جديد."
-                ) : (
-                  "Review the current list after the access change before making a new move."
-                )
-              ) : (
-                description
+                  description
+                )}
+              </p>
+              {error && <p role="alert">{error}</p>}
+              {uncertain && (
+                <button
+                  type="button"
+                  disabled={pending || !app.online || options.fetching}
+                  onClick={() => attempt && void execute(attempt)}
+                >
+                  <RefreshCw size={14} aria-hidden="true" />
+                  {ar ? "إعادة نفس طلب النقل" : "Retry same move"}
+                </button>
               )}
-            </p>
-            {error && <p role="alert">{error}</p>}
-            {uncertain && (
-              <button
-                type="button"
-                disabled={pending || !app.online || options.fetching}
-                onClick={() => attempt && void execute(attempt)}
-              >
-                <RefreshCw size={14} aria-hidden="true" />
-                {ar ? "إعادة نفس طلب النقل" : "Retry same move"}
-              </button>
-            )}
-            {recovery && (
-              <button
-                type="button"
-                disabled={!app.online || options.fetching || !!review}
-                onClick={() => {
-                  setReview({
-                    snapshot: options.snapshot,
-                    scope: options.scope,
-                    access: app.accessRevision,
-                  });
-                  options.onReload();
-                }}
-              >
-                {ar ? "مراجعة القائمة الحالية" : "Review current list"}
-              </button>
-            )}
-          </div>
-        )}
-      </>
-    ),
+              {recovery && (
+                <button
+                  type="button"
+                  disabled={!app.online || options.fetching || !!review}
+                  onClick={() => {
+                    setReview({
+                      snapshot: options.snapshot,
+                      scope: options.scope,
+                      access: app.accessRevision,
+                    });
+                    options.onReload();
+                  }}
+                >
+                  {ar ? "مراجعة القائمة الحالية" : "Review current list"}
+                </button>
+              )}
+            </div>
+          )}
+        </>
+      ) : null,
   };
 }

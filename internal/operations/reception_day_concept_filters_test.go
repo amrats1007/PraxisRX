@@ -29,8 +29,8 @@ func TestReceptionArrivedFilterIncludesOperationalVisitStatesBeforePagination(t 
 			t.Fatal("out-of-range page retained rows", rows)
 		}
 		counts := data["counts"].(map[string]any)
-		if counts["expected"] != float64(0) || counts["waiting"] != float64(2) || counts["previous"] != float64(1) || counts["inRoom"] != float64(1) {
-			t.Fatal("counts must include all matching visit states", offset, counts)
+		if counts["expected"] != float64(1) || counts["waiting"] != float64(2) || counts["previous"] != float64(1) || counts["inRoom"] != float64(1) {
+			t.Fatal("status-independent counts must include every matching cohort", offset, counts)
 		}
 		if data["hasMore"] != (offset < len(want)-1) || data["room"].(map[string]any)["visitId"] != "room" {
 			t.Fatal("pagination or independent occupied room changed", offset, data)

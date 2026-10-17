@@ -21,6 +21,7 @@ export type ReceptionCommandStage =
   | "appointment.update"
   | "appointment.cancel"
   | "appointment.swap"
+  | "appointment.reorder"
   | "task.book"
   | "booking_request.approve"
   | "booking_request.reject"
@@ -66,6 +67,7 @@ export function receptionCommandPermissions(
     "appointment.update": c.booking,
     "appointment.cancel": c.booking,
     "appointment.swap": c.booking,
+    "appointment.reorder": c.booking,
     "task.book": c.tasks && c.booking,
     "booking_request.approve": c.review && c.booking,
     "booking_request.reject": c.review,
@@ -145,6 +147,7 @@ export function sanitizeReceptionDrafts(
     booking: commands["appointment.book"],
     appointmentCancel: commands["appointment.cancel"],
     appointmentSwap: commands["appointment.swap"],
+    appointmentReorder: commands["appointment.reorder"],
     requestReview: c.review,
     taskReview: c.tasks,
     taskFilters: c.tasks,

@@ -1,7 +1,9 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { receptionFixture } from "./helpers/reception-fixture";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 test.use({ serviceWorkers: "block" });
+test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
 async function fixture(
   page: Page,
@@ -77,8 +79,16 @@ async function searchFor(
 
 async function expectEmptyPatientFields(dialog: Locator) {
   const fields = dialog.locator("#registration-new-patient-fields");
-  for (const name of ["name", "dob", "phone", "address", "gender"])
+  for (const name of ["name", "dob", "phone", "address"])
     await expect(fields.locator(`[name="${name}"]`)).toHaveValue("");
+  const gender = fields.locator('select[name="gender"]');
+  if (await gender.count()) await expect(gender).toHaveValue("");
+  else {
+    const radios = fields.locator('input[type="radio"][name="gender"]');
+    await expect(radios).toHaveCount(2);
+    for (const radio of await radios.all())
+      await expect(radio).not.toBeChecked();
+  }
 }
 
 async function expectCombinedRegistration(page: Page, ar: boolean) {
@@ -90,7 +100,7 @@ async function expectCombinedRegistration(page: Page, ar: boolean) {
   await expectEmptyPatientFields(dialog);
   await expect(
     dialog.getByRole("combobox", {
-      name: ar ? "البحث عن الطفل" : "Search child",
+      name: ar ? "البحث عن المريض" : "Search patient",
       exact: true,
     }),
   ).toHaveCount(0);
@@ -102,13 +112,13 @@ async function expectCombinedRegistration(page: Page, ar: boolean) {
   ).toHaveCount(0);
   await expect(
     dialog.getByRole("button", {
-      name: ar ? "زيارة اليوم" : "Today visit",
+      name: ar ? "تسجيل زيارة" : "Register visit",
       exact: true,
     }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(
     dialog.getByRole("button", {
-      name: ar ? "حجز موعد" : "Book appointment",
+      name: ar ? "حجز زيارة" : "Book visit",
       exact: true,
     }),
   ).toBeVisible();
@@ -120,7 +130,7 @@ async function expectCombinedRegistration(page: Page, ar: boolean) {
   ).toBeVisible();
   await expect(
     dialog.getByRole("button", {
-      name: ar ? "تسجيل في الانتظار" : "Register in waiting",
+      name: ar ? "حفظ" : "Save",
       exact: true,
     }),
   ).toBeVisible();
@@ -190,7 +200,7 @@ for (const lang of ["ar", "en"] as const) {
       await fillNewPatientIdentity(dialog, f.ar);
       await dialog
         .getByRole("button", {
-          name: f.ar ? "تسجيل في الانتظار" : "Register in waiting",
+          name: f.ar ? "حفظ" : "Save",
           exact: true,
         })
         .click();
@@ -211,7 +221,7 @@ for (const lang of ["ar", "en"] as const) {
     await expectCombinedRegistration(page, f.ar);
     const dialog = page.locator("#reception-registration-dialog");
     await fillNewPatientIdentity(dialog, f.ar);
-    const intake = dialog.locator(".registration-intake-details"),
+    const intake = dialog.locator(".registration-measurements-details"),
       weight = intake.getByRole("spinbutton", {
         name: f.ar ? "الوزن" : "Weight",
         exact: true,
@@ -221,7 +231,7 @@ for (const lang of ["ar", "en"] as const) {
     await intake.locator("summary").click();
     await expect(intake).not.toHaveAttribute("open", "");
     const save = dialog.getByRole("button", {
-      name: f.ar ? "تسجيل في الانتظار" : "Register in waiting",
+      name: f.ar ? "حفظ" : "Save",
       exact: true,
     });
     await save.scrollIntoViewIfNeeded();
@@ -304,7 +314,7 @@ for (const lang of ["ar", "en"] as const) {
       .locator('input[type="datetime-local"]')
       .fill("2026-01-15T09:00");
     const save = dialog.getByRole("button", {
-      name: f.ar ? "تسجيل في الانتظار" : "Register in waiting",
+      name: f.ar ? "حفظ" : "Save",
       exact: true,
     });
     await save.scrollIntoViewIfNeeded();
@@ -454,7 +464,7 @@ for (const lang of ["ar", "en"] as const) {
     ).toHaveCount(0);
     await expect(
       dialog.getByRole("button", {
-        name: f.ar ? "حفظ المريض" : "Save patient",
+        name: f.ar ? "حفظ" : "Save",
         exact: true,
       }),
     ).toBeVisible();
@@ -467,7 +477,7 @@ for (const lang of ["ar", "en"] as const) {
   });
 }
 
-test("staff booking accepts an arbitrary past off-grid time without reading configured slots", async ({
+test("staff booking accepts a selected day and explicit position without reading configured slots", async ({
   page,
 }) => {
   const f = await fixture(page, "en");
@@ -489,6 +499,13 @@ test("staff booking accepts an arbitrary past off-grid time without reading conf
         json: {
           data: {
             ...body,
+            ...(endpoint === "appointments"
+              ? {
+                  bookingDay: body.day,
+                  bookingOrder: body.bookingOrder || 3,
+                  startAt: "",
+                }
+              : {}),
             id: endpoint === "patients" ? "free-patient" : "free-booking",
             version: 1,
             status: "scheduled",
@@ -500,21 +517,19 @@ test("staff booking accepts an arbitrary past off-grid time without reading conf
   await f.action.click();
   const dialog = await expectCombinedRegistration(page, false);
   await fillNewPatientIdentity(dialog, false);
-  await dialog
-    .getByRole("button", { name: "Book appointment", exact: true })
-    .click();
+  await dialog.getByRole("button", { name: "Book visit", exact: true }).click();
   await dialog.getByLabel("Date", { exact: true }).fill("2020-01-02");
-  await dialog.getByLabel("Appointment time", { exact: true }).fill("03:17");
-  await dialog
-    .getByRole("button", { name: "Confirm booking", exact: true })
-    .click();
+  await dialog.getByLabel("Booking position", { exact: true }).fill("2");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(slotReads).toBe(0);
   expect(writes.map((write) => write.path)).toEqual([
     "patients",
     "appointments",
   ]);
-  expect(writes[1].body.startAt).toBe("2020-01-02T01:17:00.000Z");
+  expect(writes[1].body).toMatchObject({ day: "2020-01-02", bookingOrder: 2 });
+  expect(writes[1].body).not.toHaveProperty("startAt");
+  expect(writes[1].body).not.toHaveProperty("slotAt");
 });
 
 test("Arabic after-search registration creates one new patient and its waiting visit", async ({
@@ -593,9 +608,7 @@ test("Arabic after-search registration creates one new patient and its waiting v
   for (const name of ["name", "dob", "phone", "address"] as const)
     await fields.locator(`[name="${name}"]`).fill(patient[name]);
   await fields.locator('[name="gender"]').selectOption(patient.gender);
-  await dialog
-    .getByRole("button", { name: "تسجيل في الانتظار", exact: true })
-    .click();
+  await dialog.getByRole("button", { name: "حفظ", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(
     page

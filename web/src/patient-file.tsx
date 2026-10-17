@@ -8,11 +8,13 @@ import {
   State,
   More,
   date,
+  day,
   money,
   useApp,
   useResource,
 } from "./ui";
 import { PatientSearch } from "./patient-search";
+import { AppointmentSchedule } from "./appointment-schedule";
 import { patientBirthDate } from "./patient-birth";
 import { PatientVisitHistory } from "./patient-visit-history";
 import {
@@ -25,6 +27,7 @@ import { ProfileSummary } from "./clinical-history";
 import { hasPermission } from "./workspace-model";
 import {
   receptionCapabilities,
+  receptionAge,
   receptionFinanceAccess,
   receptionLabel,
   receptionPatientReference,
@@ -286,7 +289,7 @@ export function PatientFile({ clinic }: { clinic: Row }) {
                 {c.registryRead && patient.data && (
                   <p>
                     {patientBirthDate(patient.data, lang)} ·{" "}
-                    {patientAge(patient.data.dob, ar)} ·{" "}
+                    {receptionAge(patient.data.dob, day(), lang)} ·{" "}
                     {westernDigits(patient.data.phone) || "—"}
                   </p>
                 )}
@@ -738,7 +741,7 @@ function PatientAppointments({
           {
             key: "startAt",
             title: ar ? "الموعد" : "Appointment",
-            render: (r) => date(r.startAt, lang),
+            render: (r) => <AppointmentSchedule appointment={r} lang={lang} />,
           },
           {
             key: "visitType",
@@ -872,8 +875,11 @@ function PatientTasks({ patientId }: { patientId: string }) {
           {task.activeAppointment && (
             <p>
               {ar ? "الموعد المرتبط الحالي: " : "Current linked appointment: "}
-              {date(task.activeAppointment.startAt, lang)} ·{" "}
-              {receptionLabel(task.activeAppointment.status, lang)}
+              <AppointmentSchedule
+                appointment={task.activeAppointment}
+                lang={lang}
+              />{" "}
+              · {receptionLabel(task.activeAppointment.status, lang)}
             </p>
           )}
         </Card>
@@ -1037,40 +1043,4 @@ function PatientMessages({ patientId }: { patientId: string }) {
       )}
     </>
   );
-}
-
-function patientAge(dob: string | undefined, ar: boolean) {
-  if (!dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob))
-    return ar ? "تاريخ الميلاد غير مسجل" : "Birth date not recorded";
-  const parts = new Intl.DateTimeFormat("en", {
-    timeZone: "Africa/Cairo",
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-  }).formatToParts(new Date());
-  const part = (type: string) =>
-      Number(parts.find((p) => p.type === type)?.value),
-    [year, month, day] = dob.split("-").map(Number);
-  const total =
-    (part("year") - year) * 12 +
-    part("month") -
-    month -
-    (part("day") < day ? 1 : 0);
-  if (total < 0) return ar ? "راجع تاريخ الميلاد" : "Review birth date";
-  if (total === 0) {
-    const days = Math.floor(
-      (Date.UTC(part("year"), part("month") - 1, part("day")) -
-        Date.UTC(year, month - 1, day)) /
-        86400000,
-    );
-    return `${days} ${ar ? "أيام" : "days"}`;
-  }
-  const years = Math.floor(total / 12),
-    months = total % 12;
-  return [
-    years ? `${years} ${ar ? "سنوات" : "years"}` : "",
-    months ? `${months} ${ar ? "أشهر" : "months"}` : "",
-  ]
-    .filter(Boolean)
-    .join(ar ? " و" : " ");
 }

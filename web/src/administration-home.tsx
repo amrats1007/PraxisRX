@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, Search, ShieldCheck } from "lucide-react";
 import { useApp } from "./ui";
-import { displayLocale } from "./i18n";
+import { formatQuantity } from "./i18n";
 import {
   administrationGroups,
   visibleAdministrationApplications,
@@ -50,9 +50,7 @@ export function AdministrationHome() {
           <ShieldCheck size={34} aria-hidden="true" />
           <strong>{ar ? "مساحة الإدارة" : "Administration workspace"}</strong>
           <span>
-            {ar
-              ? `${visible.length.toLocaleString(displayLocale(lang))} أداة إدارية`
-              : `${visible.length} administrative tools`}
+            {formatQuantity(visible.length, "administrativeTool", lang)}
           </span>
         </div>
       </section>

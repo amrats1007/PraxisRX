@@ -41,8 +41,17 @@ func (s *Service) autoOrderWaiting(ctx context.Context, tx *sql.Tx) error {
 	list = waiting
 	sort.SliceStable(list, func(i, j int) bool {
 		for _, key := range []string{"slotAt", "arrivedAt"} {
-			a, _ := time.Parse(time.RFC3339Nano, list[i][key].(string))
-			b, _ := time.Parse(time.RFC3339Nano, list[j][key].(string))
+			iValue, jValue := list[i][key].(string), list[j][key].(string)
+			if key == "slotAt" {
+				if iValue == "" {
+					iValue = list[i]["arrivedAt"].(string)
+				}
+				if jValue == "" {
+					jValue = list[j]["arrivedAt"].(string)
+				}
+			}
+			a, _ := time.Parse(time.RFC3339Nano, iValue)
+			b, _ := time.Parse(time.RFC3339Nano, jValue)
 			if !a.Equal(b) {
 				return a.Before(b)
 			}

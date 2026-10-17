@@ -1,3 +1,265 @@
+# Reception lists — final acceptance of selected concepts 1 and 2 — 2026-10-16
+
+final result: passed
+
+The final production build is `index-B_jXFsaD.js` / `index-g9ddqvpj.css`. Concept 1 supplies the compact horizontal lists; concept 2 supplies the stacked ledger. Both retain the existing white/teal product tokens and independent waiting/booking workflows. The layout controls persist the employee's selection.
+
+## Final visual comparison
+
+The selected concepts and final actual list regions were physically combined and inspected in `.local/reception-lists-qa/critical-final-split-1440-comparison.png` and `critical-final-stacked-1440-comparison.png`; native-size final captures were also inspected for readable text. The manifest `critical-final-manifest.json` records source dimensions, capture paths, viewports, crops and matching 1920px boards. The source concepts are 1586 × 992 raster references without a specified CSS viewport; final desktop captures use 1440 × 1080 and 1920 × 1080 CSS viewports, DPR 1, synthetic APIs and blocked service workers. Fixture record counts and long example names differ intentionally.
+
+No actionable P0/P1/P2 remains. Each desktop visit uses two text bands. Patient names remain on one line with full accessible titles, identity remains on the second line, and row actions stay alongside those bands. Capsule colors/icons retain the reference idea within normal product typography. The ledger's named column budgets and nonshrinking urgency badge preserve full status, time, priority, fee and preparation text. Preparation uses concise state words under its own column heading while keeping full accessible labels. Neutral long source text uses contained ellipsis with a full title. There are no required raster assets inside these list panels; existing standard icons remain crisp.
+
+The earlier full-width cell and overflow-menu spacing P1 findings are resolved. The later source-bleed and critical-label truncation P2 findings are also resolved; the historical blocked review below describes the preceding build, not the accepted current state. The small final English Normal priority pill padding overflow was corrected by increasing the priority column from 80px to 90px.
+
+## Verification and limits
+
+Final affected checks passed: Chromium 4/4 Arabic/English at 1440/1920, Firefox Arabic1440 1/1 and WebKit Arabic1440 1/1. All 84 critical inner spans are unclipped, ledger capsule overflow is 0px, compact cells fill their table width and the minimum desktop name width is 142.59px. Reports are `.local/reception-list-design-critical-{final,firefox,webkit}.json`; each matching `.last-run.json` is passed. The production build, focused source formatting and `git diff --check` pass. Earlier behavior checks cover saved layout/retry, explicit attendance, permissions and row actions; the final width change does not alter those handlers. Backend preference version/idempotency integration tests passed separately.
+
+The earlier 390px responsive check passed; phone rows may wrap to preserve readable controls. This final acceptance concerns the changed light-mode list surfaces and synthetic/local evidence, not installer freshness, clinic-device acceptance or real patient data. No new dark-mode or physical printing acceptance is claimed.
+
+Final actual user-facing screenshots: `.local/reception-lists-qa/final-horizontal.png` and `.local/reception-lists-qa/final-vertical.png`.
+
+---
+
+# Reception lists — previous critical-width review (superseded) — 2026-10-16
+
+final result: blocked
+
+The user selected both the compact side-by-side lists (concept 1) and the stacked ledger (concept 2), with a switch between them. This review covers the waiting/booking panels and their rows, not the unchanged system header, fixture population or surrounding workspaces. Earlier QA reports remain below as historical evidence.
+
+## Current findings
+
+- **[P2, open] Ledger clipping now hides the meaning of preparation, arrival time and urgency.** In the final 1440px stacked screenshot, the broad capsule width cap correctly contains the long source label but also renders preparation as `التجهيز…`, clips arrival time, and compresses the urgent badge to partial text. The complete/incomplete distinction must remain visible in the list. Location: ledger fixed-column widths and capsule flex sizing in `web/src/reception-list-design.css`. Evidence: `.local/reception-list-design-final-verified/reception-list-design-ar-1-b0f9a-g-patient-rows-in-two-bands-chromium/lists-stacked-1440.png`; selected concept 2 displays complete preparation/state labels and times. Fix: budget widths for critical state/time columns and prevent urgency badge flex shrink; reserve ellipsis for neutral descriptive metadata such as a long custom source. Rebuild and recapture this same state before passing.
+
+The compact view's earlier P1 is resolved: both panels now use their full widths, patient names retain useful visible space, critical payment/preparation capsules are visible before optional metadata, and the action rail occupies the two text bands without introducing a third row. Mobile retains both independent panels with readable wrapping cards and reachable actions. There is no remaining source bleed between ledger cells; the open issue above is loss of critical meaning through excessive truncation.
+
+## Selected visual truth and rendered state
+
+Both selected generated references are 1586 × 992 pixels:
+
+- Compact: `C:/MiskTech/PraxisRX-Pediatrics/.local/reception-list-concepts-20261016/option-1.png`, list crop `(34,326,1552,882)`.
+- Ledger: `C:/MiskTech/PraxisRX-Pediatrics/.local/reception-list-concepts-20261016/option-2.png`, list crop `(28,150,1559,925)`.
+
+These raster concepts have no independently specified CSS viewport or DPR. They contain four sample rows per panel; the actual fixture contains two deliberately long names and source values. Row counts, fixture names, date values and the existing system shell are not fidelity defects. The source lists are normalized proportionally to 1100px width for combined comparison. The rendered panel crops are independently normalized to the same width without stretching.
+
+Actual screenshots use the production build `index-DbTMcFTl.js` / `index-BY31Jlv1.css`, Arabic/light, mocked synthetic APIs, blocked service workers and default DPR 1. CSS viewports are 1440 × 1080 and 1920 × 1080; stacked full-page images are 1090px high due the surrounding page/footer. Wide captures:
+
+- `.local/reception-list-design-final-verified/reception-list-design-ar-1-b0f9a-g-patient-rows-in-two-bands-chromium/lists-split-1440.png` — 1440 × 1080.
+- `.local/reception-list-design-final-verified/reception-list-design-ar-1-b0f9a-g-patient-rows-in-two-bands-chromium/lists-stacked-1440.png` — 1440 × 1090.
+- `.local/reception-list-design-final-verified/reception-list-design-ar-1-0bbac-g-patient-rows-in-two-bands-chromium/lists-split-1920.png` — 1920 × 1080.
+- `.local/reception-list-design-final-verified/reception-list-design-ar-1-0bbac-g-patient-rows-in-two-bands-chromium/lists-stacked-1920.png` — 1920 × 1090.
+- Mobile same-build evidence: `.local/reception-list-design-final/reception-list-design-390p-9f27f-wport-and-actions-reachable-chromium/lists-mobile-390.png` — 390 × 2135 full page, CSS viewport 390 × 844. There is no mobile source reference; this is a responsive adaptation rather than an invented exact mobile target.
+
+For panel-region comparison, actual 1440px captures use `(34,374,1406,675)` compact / `(34,374,1406,1008)` ledger; 1920px uses `(194,374,1726,675)` / `(194,374,1726,1008)`. The product content max width explains the larger 1920px gutters. Exact source/capture/crop records are in `.local/reception-lists-qa/final-manifest.json`. Source and actual are physically combined, opened and inspected in `final-split-1440-comparison.png`, `final-split-1920-comparison.png`, `final-stacked-1440-comparison.png`, and `final-stacked-1920-comparison.png` under `.local/reception-lists-qa/`. The earlier `width-fixed-*` boards preserve the preceding iteration. Native-size captures supplement the overview boards for readable labels and the reported clipping.
+
+## Required fidelity surfaces
+
+- **Fonts/typography:** Existing bundled Noto Sans Arabic and Inter, normal navy headings and compact 11–14px row text retain the product's established typography. Long patient names occupy one line with ellipsis and a full accessible title; the reference's short names do not imply fixed record strings. Identity occupies the second line. The open P2 concerns critical token truncation, not a font-family mismatch.
+- **Spacing/layout:** Both panels remain independent and visible. Compact rows use a rank cell, two content bands and a separate icon rail; the old full-width action band is gone. Ledger restores aligned headers and patient identity in two lines. The selected references' larger mock icons and decorative density are normalized to the existing product controls. Mobile permits additional metadata wrapping and 44px actions instead of enforcing the desktop two-line constraint at phone width.
+- **Colors/tokens:** Shared white, pale gray, navy and teal tokens are retained. Neutral icon capsules, teal confirmed/settled states, blue operational states, amber pending states and restrained red urgency are coherent with the supplied label references. Icon and text accompany color. Booking confirmation is not styled as recorded attendance or visit readiness.
+- **Image quality/assets:** No raster imagery is required inside these panels. Existing standard Lucide icons remain crisp; no CSS art, custom-drawn SVG, emoji or fake image asset replaces a reference asset. The surrounding product brand remains unchanged and outside this scoped list comparison.
+- **Copy/content:** Normal list titles and action semantics remain. The two layout controls show `أفقي` and `رأسي`. Compact payment labels are concise while the full meaning remains in accessible labels/titles. Optional long source text can scroll in the compact metadata band and has its full title. Actual visits alone receive authorized visit fee/preparation badges. The open P2 must be fixed before critical ledger state labels can be considered faithful to the selected target.
+
+## Comparison history
+
+1. **[P1, resolved] Compact record cells inherited `td { max-width:310px }`.** Despite a much wider panel, the record grid was limited to 310px; root measurements found only about 68px available for content. Names became effectively unreadable. The scoped compact record cell now has `max-width:none`; current full-width captures and browser geometry checks confirm useful name width and full table coverage.
+2. **[P1, resolved] Overflow menus inherited generic details spacing.** Generic `margin-top:12px` and `padding:17px 0` inflated the action menu and row, creating a false third band. The scoped menu now resets margin, padding, border and background. Current screenshots show actions centered alongside the two content bands. Name/status/slot occupy the first band; identity and critical readiness lead the second, followed by optional facts.
+3. **[P2, resolved] Long custom source labels bled into ledger fee/preparation cells.** Earlier width-fixed captures showed the source capsule running across neighboring columns. Ledger facts/capsules are now bounded to the cell, and text ellipsis/full titles prevent this bleed. Current capture confirms cell containment. The broad cap revealed the separate open P2: equal narrow critical columns now truncate meaningful state/time text, which needs a width/flex correction and recapture.
+
+## Interaction/semantic evidence and limits
+
+This is saved-render visual QA. Separate focused browser tests cover layout switching, persisted preferences/version behavior, wide two-band geometry, long-name accessible titles, page/panel overflow, compact critical readiness visibility, optional metadata scrolling, full source titles and ledger fact bounds. Those geometry assertions do not establish that a truncated state label remains meaningful; visual inspection identified the open P2 despite geometric containment passing. Backend/permission/attendance semantics are verified separately by the integration owner. This report does not establish installer freshness, clinic-device acceptance, real patient/financial data, physical printing or a separately inspected dark-mode state.
+
+## Remaining implementation checklist
+
+- Preserve full readable preparation state, arrival/slot time and urgency in the 1440px ledger.
+- Keep long neutral source ellipsis/full titles and compact two-band behavior.
+- Rebuild and capture the same final desktop/mobile states.
+- Open selected concept plus revised rendering together, then update this current result to passed only when no P0/P1/P2 remains.
+
+---
+
+# Registration workflow refinements QA — 2026-10-16
+
+final result: passed
+
+This current pass compares the user's annotated production screenshots with the actual updated registration dialogs. The target is the same chosen white/teal design with the user's requested copy, removals, open contacts, split clinical sections and booking complaint. It is not an additional design proposal. Earlier reports are preserved below as historical evidence; their statements about retained copy/results describe those earlier iterations only.
+
+## Current findings
+
+No actionable P0/P1/P2 visual differences remain after the patient-heading correction. Desktop and mobile comparisons show no overlapping labels, clipped controls or horizontal overflow inside the modal. The fixed save footer remains visible while the form content scrolls. Contacts are open by default and use compact soft-background cards, clear row titles, a small remove action, white inputs and a teal add action. The lookup spans the available width with no New child action, and the selected-patient card remains in its existing compact area beneath it.
+
+The revised subtitle is `بيانات المريض وتفاصيل الزيارة والحجز`. The visible new-patient heading is gone. The lookup label is `البحث عن المريض`, and source/test inspection confirms the exact placeholder `اسم الطفل، رقم المريض، الهاتف أو العنوان`; the selected screenshots contain a query so do not themselves display the placeholder. Mode controls read `تسجيل زيارة` and `حجز زيارة`, with `حفظ` as their normal save action. The arrival capture shows separate `الشكوى` and `القياسات` disclosures, weight/temperature first and height/posture second. Booking retains the complaint section without measurement controls. Results/attachments and both requested explanatory notes are absent. Normal incomplete-booking validation still explains the disabled save state through the required date/time inputs.
+
+## Current source visual truth
+
+| Target region | Exact user source | Source pixels |
+| --- | --- | --- |
+| New patient heading, subtitle and mode copy | `C:/Users/amrat/AppData/Local/Temp/codex-clipboard-28b24a3a-7044-481a-b516-074a089ca82e.png` | 1102 × 828 |
+| Family/contact design | `C:/Users/amrat/AppData/Local/Temp/codex-clipboard-b2b969ef-a665-4116-aacd-9ff1e9b782c0.png` | 1055 × 409 |
+| Complaint/measurement split and field swap | `C:/Users/amrat/AppData/Local/Temp/codex-clipboard-30bb4be9-e11b-4823-9102-0a93621136de.png` | 1075 × 804 |
+| Selected lookup, modes and save copy | `C:/Users/amrat/AppData/Local/Temp/codex-clipboard-cac75811-d08a-4b0a-a1c3-7c962717cee3.png` | 1091 × 874 |
+
+The annotations and written request define intentional changes to the source images. Old copy, closed contact state, combined clinical content and removed actions are not fidelity requirements. The source screenshots are desktop crops with unknown original CSS viewport/DPR. They provide no mobile reference; the 390px captures are reviewed as a responsive adaptation, not as a pixel-identical mobile reconstruction.
+
+## Current implementation evidence and normalization
+
+Production build inspected in `web/dist/index.html`: `index-Cjm0kfCM.js` and `index-uO7iAMiC.css`. Captures use actual `web/dist` rendering, synthetic APIs, Arabic/light, blocked service workers, and the Playwright default `deviceScaleFactor: 1`. CSS viewports are 1440 × 1024 and 390 × 844. The source images are proportionally normalized to 880px width for the comparison boards. Desktop implementation modal crops remain 880 × 992; mobile remains 370 × 824 at native captured density. No implementation screenshot has been stretched to a desktop shape.
+
+| State | Exact desktop implementation path | Exact mobile implementation path |
+| --- | --- | --- |
+| New patient, no visible heading, date mode, contacts initially open | `.local/registration-workflow-final-affected/reception-registration-wor-5d381-essible-add-remove-controls-chromium/new-patient-1440.png` | `.local/registration-workflow-final-affected/reception-registration-wor-32354-essible-add-remove-controls-chromium/new-patient-390.png` |
+| Open contacts with all fields and add/remove controls | `.local/registration-workflow-final-affected/reception-registration-wor-5d381-essible-add-remove-controls-chromium/contacts-1440.png` | `.local/registration-workflow-final-affected/reception-registration-wor-32354-essible-add-remove-controls-chromium/contacts-390.png` |
+| Selected patient, persistent full-width lookup, arrival mode | `.local/registration-workflow-final-chromium/reception-registration-wor-57637-able-in-arrival-and-booking-chromium/selected-patient-1440.png` | `.local/registration-workflow-final-chromium/reception-registration-wor-0f812-able-in-arrival-and-booking-chromium/selected-patient-390.png` |
+| Arrival, both clinical disclosures expanded, bottom content and footer | `.local/registration-workflow-final-chromium/reception-registration-wor-57637-able-in-arrival-and-booking-chromium/arrival-sections-1440.png` | `.local/registration-workflow-final-chromium/reception-registration-wor-0f812-able-in-arrival-and-booking-chromium/arrival-sections-390.png` |
+| Booking, complaint expanded, required time still empty | `.local/registration-workflow-final-chromium/reception-registration-wor-57637-able-in-arrival-and-booking-chromium/booking-complaint-1440.png` | `.local/registration-workflow-final-chromium/reception-registration-wor-0f812-able-in-arrival-and-booking-chromium/booking-complaint-390.png` |
+
+Modal-only implementation captures are 880 × 992 / 370 × 824. Full-page desktop captures are 1440 × 1024 and are cropped to `(280,16,1160,1008)` for comparison. Full-page mobile contacts are 390 × 1360, and clinical/booking captures are 390 × 1410 because the page behind the fixed dialog is taller than the viewport; they are cropped to `(10,10,380,834)` so the background is not counted as dialog overflow. The complete per-image paths, pixels and crops are in `.local/registration-workflow-qa/manifest.json`.
+
+## Combined comparison inspection
+
+The source and final implementation are physically combined in each board and were opened together for this review. All boards are in `.local/registration-workflow-qa/`:
+
+- Full modal comparisons: `new-patient-1440-comparison.png`, `new-patient-390-comparison.png`, `contacts-1440-comparison.png`, `contacts-390-comparison.png`, `selected-patient-1440-comparison.png`, `selected-patient-390-comparison.png`, `arrival-sections-1440-comparison.png`, `arrival-sections-390-comparison.png`, `booking-complaint-1440-comparison.png`, and `booking-complaint-390-comparison.png`.
+- Readable focused controls: `contacts-focused-comparison.png` compares the former ungrouped contacts with the final card/title/inputs/actions. `legend-correction-history.png` compares the pre-fix replacement patient heading against the corrected same-viewport form.
+- Board construction: `compare.py` uses Pillow for QA contact sheets only. The underlying browser-rendered screenshots remain unchanged. There is no generated-image substitution for implementation evidence.
+
+## Required fidelity surfaces — current pass
+
+- **Fonts and typography:** Existing bundled Noto Sans Arabic/Inter, navy headings and readable medium-weight field labels remain consistent with the selected design. Desktop title/body hierarchy and 16px mobile form controls are readable in the combined and focused boards. Arabic shaping, label wrapping, unit notation, contact row titles and selected-patient values show no collision or truncation. The intentionally removed patient heading no longer leaves a redundant title row.
+- **Spacing and layout rhythm:** The existing 880px modal, modest gutters, thin dividers and fixed footer are retained. Contact cards group the four inputs without the former full-width delete row; desktop uses two columns and mobile a single column. The user explicitly requested open contacts, so the first view contains more family fields and later visit details scroll lower. This is expected information exposure, not unintended density drift. Clinical disclosures are independently bounded, and the changed temperature/height order is clear in both widths.
+- **Colors and tokens:** Existing white surface, pale background, navy text and normal teal tokens are retained. The active visit mode, outlined add action, enabled and disabled save states remain distinct. Existing amber optional-completion hints still identify deferred preparation; no extra warning palette, gradient or decorative surface was added.
+- **Image quality and assets:** These form interiors contain no required raster artwork. Existing Lucide icons remain sharp, consistently sized and appropriate for search, person, contacts, calendar, add, remove and save. The small white person icon tile is the existing selected-identity treatment. No logo, image asset or icon was substituted with custom CSS art, hand-drawn SVG, text glyphs or generated placeholders.
+- **Copy and content:** The exact requested terms, removals and separate complaint/measurement headings are visible where the captured state exposes them. Subtitle and save copy are shorter and coherent independently of the prompt. Synthetic names, zero test fee and sample query differ from the user's records and do not imply production patient data or fee acceptance. Pinned attendance/edit recovery retains contextual actions outside the two renamed normal save flows.
+
+## Current comparison history
+
+1. **[P2, resolved] A visible replacement patient heading remained after the requested heading removal.** The first capture in `.local/registration-workflow-final-chromium/.../new-patient-1440.png` still displayed `بيانات المريض` in place of the removed `بيانات المريض الجديد`, adding an unwanted title row. The implementation owner removed the legend and kept the fieldset's accessible name via `aria-label`. Final evidence is the two `.local/registration-workflow-final-affected/.../new-patient-*.png` captures. `legend-correction-history.png` and the final new-patient comparison boards show no visible replacement heading, on desktop or mobile. No other visual fix was needed after this recapture.
+2. **[P2 workflow, resolved in source] Untouched rescheduling could erase an approved guardian's complaint.** Independent backend review found that an absent private complaint was initially projected as an empty string, which the new edit field could submit as an intentional clear. The backend now reads the original approved guardian submission when no staff override exists, omits an absent complaint, and preserves explicit private empty overrides. Added regressions cover untouched schedule edit then attendance, staff replacement/clear precedence and original provenance. This is a functional review finding, not a screenshot claim; the integration owner reports execution separately.
+
+## Current interaction evidence and limits
+
+The capture/spec source exercises lookup selection, switches arrival/booking, opens complaint/measurement disclosures, enters a complaint, exposes the contact fields and captures reachable save actions. Source review confirms the unedited virtual contact row is not persisted, partial contact details require name and relationship, booking submits only complaint, and arrival submits complaint plus the named measurements. The workflow tests separately assert one correct endpoint and refreshed desk panel for each save mode; screenshots alone cannot prove server queue membership or complaint persistence. Runtime test totals and final backend results are intentionally left to the integration verification record instead of inventing a new combined pass count here.
+
+This visual pass covers saved Chromium Arabic/light desktop and mobile captures. It does not independently claim a dark-mode, browser-console, clinic-device, installer, production-data or physical-printing acceptance check. The final frontend assets match the integration owner's latest stated build; subsequent backend-only corrections do not alter these pixels. No unresolved visual decision or P3 polish item is required for this annotated iteration.
+
+## Current implementation checklist
+
+- Annotated source and actual final browser screenshots opened together in combined inputs.
+- Desktop and mobile modal regions normalized without stretching responsive layouts.
+- Header removal, exact copy, full-width lookup, absent new-child action and compact selected card checked.
+- Open contact cards, clear add/remove controls and all four mobile fields checked.
+- Separate complaint/measurement sections, temperature/height swap, booking complaint and removed results/notes checked.
+- Enabled/disabled save states and persistent reachable footer inspected.
+- Earlier visual finding documented, fixed and compared again; no actionable P0/P1/P2 visual issue remains.
+
+---
+
+# Registration dialog design QA — 2026-10-16
+
+final result: passed
+
+This review covers the user's selected designs **1, 4, and 7** and their subsequent requests: compact age units inside the inputs; a compact selected-patient card replacing the empty state beneath the persistent patient lookup; no similar-records block in patient creation; and no edit action inside that compact card. The historical reviews below are preserved unchanged.
+
+## Findings
+
+No actionable P0/P1/P2 issues remain in the compared captures. The final mobile age capture visibly separates the segmented age/date selector from all three age inputs. The selected-patient capture preserves the lookup row, replaces its empty-state region with a compact read-only identity, and keeps every identity detail readable.
+
+The implementation preserves existing product copy, permission-dependent sections, shared tokens and responsive form behavior. It is an implementation of the selected visual directions in the existing product rather than a replacement of its registration workflow.
+
+## Workflow integrity follow-up
+
+The final review identified a P2 introduced by leaving the lookup visible: a staff member could switch the selected patient while clinical data, files, or command state still belonged to the previous patient. A shared guard now preserves the patient, draft, files and recovery markers in that condition, including the New child action. Clean changes with neutral booking options and same-patient reselection remain available. Recovery adoption checks the guarded selection before clearing its marker.
+
+The new regressions first produced three expected failures and one clean-switch pass. After the fix, all 12 unique browser cases passed across Chromium, Firefox and WebKit in separate runs, plus 18 existing Chromium selection, pinned identity, retry, recovery-adoption and patient-only cases. Firefox required an approved retry after a sandbox browser-launch denial; the retry passed. The final source build passed with `index-Bj7pWg-c.js` and unchanged visual CSS `index-zcJAxkHo.css`. The guard changes no normal-state visual layout, so the compared screenshots remain applicable.
+
+## Source visual truth and normalization
+
+All three generated references are 1487 × 1058 pixels. Their browser backdrops and synthetic surrounding pages are excluded from this comparison. Approximate modal crops are recorded as `(left, top, right, bottom)`:
+
+| Selection | Exact source path | Modal crop | Cropped pixels |
+| --- | --- | --- | --- |
+| 1, new patient plus visit | `C:/Users/amrat/.codex/generated_images/01a14476-9185-7c23-b36f-b8d717546d8f/exec-7874feb2-8d9f-4682-97f4-ee366757ba9a.png` | `(292,17,1195,1040)` | 903 × 1023 |
+| 4, patient lookup plus visit | `C:/Users/amrat/.codex/generated_images/01a1447c-0bdd-7301-9dfd-6bf536bef2e4/exec-c46610e6-6e47-4a30-a99a-4201f164fdc7.png` | `(317,49,1170,1031)` | 853 × 982 |
+| 7, patient-only creation | `C:/Users/amrat/.codex/generated_images/01a1447c-20e5-7471-a7f2-4d3730de4e04/exec-43f43db1-5d34-4963-aac6-c7ce7e77d97c.png` | `(320,147,1169,955)` | 849 × 808 |
+
+The sources are raster design concepts with no independently specified CSS viewport or DPR. Source modal crops and rendered modal captures were placed together in each comparison input, normalized to equal modal width with the aspect ratio preserved. Full desktop boards use 760-pixel columns; mobile boards use 370-pixel columns. Focused boards normalize the source to the implementation's modal width before extracting the compared control region. This avoids treating generated backdrop proportions or image density as UI defects.
+
+Rendered evidence comes from the actual production `web/dist` build with mocked, synthetic API responses and blocked service workers. Desktop CSS viewport: **1440 × 1024**, default **deviceScaleFactor 1**. Mobile CSS viewport: **390 × 844**, default **deviceScaleFactor 1**. Full-page mobile screenshots can be 390 × 1360 because the page behind the dialog is taller than the viewport; modal-only captures remain 370 × 824, except the shorter patient-only capture at 370 × 816. The modal regions, rather than the full-page backdrop, are the fidelity evidence.
+
+Current rebuilt asset references were inspected in `web/dist/index.html`: `index-Bj7pWg-c.js` and `index-zcJAxkHo.css`.
+
+## Rendered evidence and state
+
+All paths in this section are relative to `.local/registration-design-20261016/evidence/`.
+
+| State | Desktop modal pixels / path | Mobile modal pixels / path |
+| --- | --- | --- |
+| Design 1, Arabic/light, new-patient form with visit, date mode, filled synthetic fields | 880 × 992, `design1-new-patient-1440-modal.png` | 370 × 824, `design1-new-patient-390-modal.png` |
+| Design 4, Arabic/light, no selected patient, empty lookup state, arrival mode, save disabled | 880 × 972, `design4-search-1440-modal.png` | 370 × 824, `design4-search-390-modal.png` |
+| Design 7, Arabic/light, patient-only form, date mode, female selection, filled synthetic fields | 760 × 616, `design7-patient-only-1440-modal.png` | 370 × 816, `design7-patient-only-390-modal.png` |
+| Subsequent user request, Arabic/light, selected read-only patient under persistent lookup | 880 × 988, `design4-selected-patient-1440-modal.png` | 370 × 824, `design4-selected-patient-390-modal.png` |
+| Subsequent user request, Arabic/light, compact age mode and aligned name | 880 × 992, `age-after.png` | 370 × 824, `age-mobile-after.png` |
+
+The evidence manifest is `manifest.json`. Capture scripts are `.local/registration-design-20261016/capture.mjs` and `age-capture.mjs`; comparison construction is `compare-evidence.py`. The scripts serve the production build and synthetic fixtures, not a separate visual recreation.
+
+### Full-view comparisons opened and inspected together
+
+- `comparison-design1-desktop.png` and `comparison-design1-mobile.png` pair the selected reference with the rendered combined creation form.
+- `comparison-design4-desktop.png` and `comparison-design4-mobile.png` pair the selected reference with the rendered lookup/empty state.
+- `comparison-design7-desktop.png` and `comparison-design7-mobile.png` pair the selected reference with the rendered patient-only form.
+- `comparison-selected-desktop.png` and `comparison-selected-mobile.png` pair the earlier selected-patient layout with the final compact replacement.
+- `comparison-age-desktop.png` and `comparison-age-mobile.png` pair the earlier age layout with the corrected layout.
+
+### Focused comparisons opened and inspected together
+
+`comparison-design1-focused.png`, `comparison-design4-focused.png`, and `comparison-design7-focused.png` show the reference and implementation controls, Arabic type hierarchy, segmented choices, native date fields, label rhythm and selected states at a readable scale. `comparison-age-mobile-focused.png` shows the earlier mobile selector/input collision next to the final clear separation. These focused views supplement the full-modal inspection; the report does not rely on tiny full-view text alone.
+
+## Required fidelity surfaces
+
+- **Fonts and typography:** Existing bundled Noto Sans Arabic and Inter are retained. Arabic shapes, numerals, medium-weight labels and bold titles are clear in the focused comparisons. Production hierarchy uses 20px desktop/18px mobile dialog titles, 14px body and 12–13px labels, with 16px mobile text inputs. The production typography is deliberately calmer and denser than some oversized generated reference glyphs; it remains consistent with the rest of PraxisRX. Selected-patient details retain readable labels/values and wrap on mobile. No text collision or clipped field value was observed. Native date formatting follows the browser rather than a painted `dd/mm/yyyy` placeholder.
+- **Spacing and layout rhythm:** Modal widths are 880px combined and 760px patient-only, with 22px desktop content gutters, compact section separators and restrained rounded corners. Design 1 preserves the two-column patient grid; design 7 preserves the full-width name and the gender/date grouping. Visit fields use the shared production grid and become single-column at narrow widths. The lookup row and empty/selected content occupy one consistent region. The footer is outside the content scroll region and remains visible in every mobile capture. Additional permitted preparation content scrolls normally. The final age fields are aligned on desktop and have a visible 8px mobile clearance below the selector.
+- **Colors and visual tokens:** White `--surface`, pale `--bg`, navy text, shared `--teal`/`--teal-soft`, muted secondary labels and existing border tokens carry the chosen references' white/teal direction. Active choices, primary actions and radio selections are visibly distinct. Optional preparation hints retain the product's existing semantic warning token. No new palette, decorative gradient or background artwork was added. This pixel review covers light mode; broader dark-mode behavior is supported by the existing shared variable contract and automated checks rather than being claimed as a separately inspected dark capture here.
+- **Image quality and asset fidelity:** These modal interiors need no raster artwork. Existing standard Lucide icons remain sharp at the captured density and appropriate to the controls. Patient/registration icons use the product's current icon family; the generated baby and gender symbols are not required visual assets for these native form controls. No custom SVG drawing, CSS artwork, emoji illustration, generated placeholder image, or reconstructed logo was introduced. The backdrop product logo is outside the compared modal region.
+- **Copy and content:** Original Arabic titles and workflow labels are retained, including `تسجيل/حجز زيارة` for the generic lookup path, despite the generated design 4 title saying `حجز وتسجيل`. Required asterisks and optional field hints reflect the real product contract. The age units appear as requested inside the empty fields; visible redundant labels/helper copy are suppressed while accessible names remain. The compact selected-patient state retains name, age, date of birth, gender, phone, patient reference and address, without an edit action. Similar-record creation UI is absent according to the user's subsequent request. Dynamic sample names, queue values and monetary values differ between the generated mock and fixture captures; they are synthetic fixture data, not hardcoded product copy or a fee calculation acceptance claim. Permission-dependent results sections remain governed by the existing product permissions.
+
+## Interaction and accessibility evidence
+
+The production-rendered capture setup opens all three entry paths and the selected-patient path, fills the new-patient fields, changes the gender radio, focuses the heading, waits for bundled fonts, and resets the modal content scroll to its top. Related browser checks cover the persistent lookup, selection, disabled save state, read-only identity, safe close/reopen, exact uncertain replay, the age/date radio group, compact unit placeholders with accessible labels, payload preservation and no selector/input overlap. Native inputs and radios, their focus styling and the fixed footer remain in use. The root's separate in-app browser review inspected the working local preview and its controls; this report's visual comparisons are based on the saved browser-rendered production-build captures above.
+
+Automated verification reported for this iteration: the larger 57-case run initially had 51 passes and 6 mobile age-overlap failures; after the targeted CSS correction, all **15/15 age checks** passed across Chromium, Firefox and WebKit, including all six previously failing cases. The separate existing-flow regression owner reported **7/7** selected-patient cases and **8/8** registration/removal/edit-guard cases in Chromium. Earlier baseline counts belong to their own runs and are not added into a new single-suite total. Browser console status is not independently reasserted by this screenshot-only review; no runtime console capture was generated by the comparison script.
+
+## Comparison history
+
+1. **[P2, resolved] Age mode broke the desktop first-row alignment.** Before: the name input started at y=196.578125px and the age inputs at y=224.578125px, a 28px difference. The original visible unit labels/helper expanded the age group. Fix: retain semantic labels, present the units as placeholders, suppress redundant visible age labels/helper in the compact registration presentation and align the age row. After: the name input starts at y=196.578125px and all age inputs at y=197.140625px, a 0.5625px difference. Visual evidence: `comparison-age-desktop.png`; measured evidence: `.local/registration-design-20261016/age-before.log` and `age-after.log`.
+2. **[P2, resolved] Selected identity occupied excessive space and displaced the lookup.** Earlier desktop identity height measured by the implementation owner was approximately 251.7px. Fix: render the selected identity in the same region that held the empty placeholder, retain the lookup row, reduce the identity to a 110px desktop target, remove the edit action, and use compact inline label/value rows. After: the saved desktop capture shows the compact card beneath the retained lookup and all six details. Mobile grows naturally to retain readable details. Visual evidence: `comparison-selected-desktop.png` and `comparison-selected-mobile.png`; no fixed clipping height is applied to long content.
+3. **[P2, resolved] Mobile compact age inputs touched/overlapped the segmented selector.** The first compact-age mobile capture placed the input top at y=265.953125px while the later measured selector bottom was y=269.953125px. Fix: apply the mobile compact-age row padding below the absolutely positioned selector. After: selector bottom y=269.953125px; all three input tops y=277.953125px; clearance 8px. Visual evidence: `comparison-age-mobile.png` and `comparison-age-mobile-focused.png`; measured evidence: `.local/registration-design-20261016/age-mobile-before.log` and `age-mobile-after.log`. The post-fix 15-case cross-browser check covers the overlap regression.
+
+The final comparison found no further P0/P1/P2 issue and triggered no additional production changes from this QA pass.
+
+## Open questions and practical limits
+
+No visual decision remains open for these selected designs and the user's later adjustments. The generated references do not provide mobile layouts, so mobile evidence validates a readable responsive adaptation, not a fictional pixel-identical mobile reference. Desktop mock 4 uses two visit columns and a solid selected tab while the production family uses a consistent three-column desktop visit grid and soft teal selected choices, as requested for the implementation. Native semantics, existing Arabic titles and permission-controlled content take precedence over generated decorative details.
+
+This is local visual/workflow evidence against synthetic data. It does not establish clinic-device installation, data retention, production patient records, financial acceptance, LAN trust, physical printing or installer freshness.
+
+## Implementation checklist
+
+- Selected source paths resolved and inspected against the actual modal captures in combined inputs.
+- Desktop and mobile full-modal views and readable focused control regions inspected.
+- Typography, layout rhythm, colors, assets and product copy checked explicitly.
+- Compact age baseline, mobile selector clearance and compact selected identity verified after fixes.
+- Persistent lookup, one placeholder/card region and read-only selected state checked.
+- Required footer remains visible while the modal content scrolls.
+- No actionable P0/P1/P2 finding remains; no further production CSS/source change was made during this final review.
+
+Follow-up polish: none required for acceptance. Larger placeholder copy may be shortened editorially in a separate request if desired; single-line search inputs naturally clip long placeholders at narrow widths while their persistent labels remain readable.
+
+final result: passed
+
+---
+
 # Installer design QA — PraxisRX 1.0.0 and historical revisions
 
 Latest review date: 2026-10-13. The latest review covers public header/footer alignment, Arabic time-period placement, the footer release and native Chrome installation eligibility. Product version remains 1.0.0 and canonical installer output remains `bin/installers`. Following sections preserve historical screenshot/artifact evidence. The chosen monogram remains beside the exact name `PraxisRX`; browser tabs use the system symbol, while the native titlebar policy remains unchanged.

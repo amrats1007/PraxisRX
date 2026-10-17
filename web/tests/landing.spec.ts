@@ -304,26 +304,73 @@ test("homepage omits a policy section when policies exist only in another langua
   ).toHaveCount(0);
 });
 
-for (const external of ["guardian", "staff"] as const) {
-  test(`homepage preserves the configured external ${external} portal URL`, async ({
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} homepage disables guardian entry and explains availability on hover and keyboard focus`, async ({
     page,
-  }, testInfo) => {
-    const localOrigin = new URL(testInfo.project.use.baseURL as string).origin;
+  }) => {
     await landing(page, {
-      staffOrigin:
-        external === "staff" ? "https://staff.example.test" : localOrigin,
-      guardianOrigin:
-        external === "guardian" ? "https://guardian.example.test" : localOrigin,
+      lang,
+      guardianOrigin: "https://guardian.example.test",
     });
     const homepage = page.locator(".landing");
-    await expect(homepage.locator(`a[href$="/${external}"]`)).toHaveAttribute(
-      "href",
-      external === "guardian"
-        ? "https://guardian.example.test/guardian"
-        : "https://staff.example.test/staff",
-    );
+    const guardian = homepage.getByRole("button", {
+      name: lang === "ar" ? "بوابة ولي الأمر" : "Guardian portal",
+      exact: true,
+    });
+    const staff = homepage.getByRole("link", {
+      name: lang === "ar" ? "بوابة الفريق" : "Staff portal",
+      exact: true,
+    });
+    const tooltip = homepage.getByRole("tooltip");
+    const availability = lang === "ar" ? "سيتم إتاحته قريبًا" : "Coming soon";
+    const homepageURL = page.url();
+    await expect(homepage.locator('a[href$="/guardian"]')).toHaveCount(0);
+    await expect(guardian).toBeDisabled();
+    await expect(guardian).toHaveAccessibleDescription(availability);
+    await expect(staff).toHaveAttribute("href", "/staff");
+    await expect(tooltip).toBeHidden();
+    await staff.focus();
+    await guardian.hover();
+    await expect(tooltip).toBeVisible();
+    await expect(staff).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(tooltip).toBeHidden();
+    await expect(staff).toBeFocused();
+    await page.mouse.move(0, 0);
+    await guardian.hover();
+    await expect(tooltip).toHaveText(availability);
+    await expect(tooltip).toBeVisible();
+    await guardian.click({ force: true });
+    await expect(page).toHaveURL(homepageURL);
+    await page.mouse.move(0, 0);
+    await expect(tooltip).toBeHidden();
+    await staff.focus();
+    await page.keyboard.press("Shift+Tab");
+    await expect(guardian).toBeFocused();
+    await expect(tooltip).toBeVisible();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Space");
+    await expect(page).toHaveURL(homepageURL);
+    await page.keyboard.press("Escape");
+    await expect(tooltip).toBeHidden();
+    await page.keyboard.press("Tab");
+    await expect(guardian).not.toBeFocused();
   });
 }
+
+test("homepage preserves the configured external staff portal URL", async ({
+  page,
+}, testInfo) => {
+  const localOrigin = new URL(testInfo.project.use.baseURL as string).origin;
+  await landing(page, {
+    staffOrigin: "https://staff.example.test",
+    guardianOrigin: localOrigin,
+  });
+  await expect(page.locator('.landing a[href$="/staff"]')).toHaveAttribute(
+    "href",
+    "https://staff.example.test/staff",
+  );
+});
 
 test("Arabic mobile homepage keeps contacts and hours readable without horizontal overflow", async ({
   page,

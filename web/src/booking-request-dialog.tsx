@@ -3,7 +3,8 @@ import { api, ApiError, type Row } from "./api";
 import { date, money, State, timestamp, useApp, useResource } from "./ui";
 import Modal from "./modal";
 import { PatientIdentity } from "./patient-search";
-import { VisitPayments } from "./visit-payments";
+import { VisitPaymentChoice } from "./visit-payment-choice";
+import { LinkedAppointmentSchedule } from "./appointment-schedule";
 import {
   receptionCapabilities,
   receptionLabel,
@@ -69,7 +70,6 @@ export function BookingRequestDialog({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
-    [savedBooking, setSavedBooking] = useState<Row | null>(null),
     [, render] = useState(0);
   const mounted = useRef(false),
     live = useRef({ actor, receptionAccessPending });
@@ -181,6 +181,17 @@ export function BookingRequestDialog({
     const body: Row = {
       version: draft.versions.request,
       reason: disposition.reason || "",
+      ...(action === "approve"
+        ? {
+            paymentMode: fields.paymentMode || "later",
+            ...(fields.paymentMode === "transfer"
+              ? {
+                  transferType:
+                    fields.transferType === "wallet" ? "wallet" : "instapay",
+                }
+              : {}),
+          }
+        : {}),
       ...(action === "approve" && alternative
         ? { startAt: selectedStart }
         : {}),
@@ -234,9 +245,7 @@ export function BookingRequestDialog({
             appointmentId: fresh.appointmentId,
             status: fresh.appointmentStatus,
           };
-          if (fields.paymentMode && fields.paymentMode !== "later")
-            setSavedBooking(context);
-          else onSaved(context);
+          onSaved(context);
           return;
         }
         setNotice(
@@ -354,12 +363,12 @@ export function BookingRequestDialog({
         <p role="status">
           {ar ? "حالة الموعد الحالي: " : "Current appointment state: "}
           {receptionLabel(snapshot.appointmentStatus || "", lang)} ·{" "}
-          {date(snapshot.appointmentStartAt || snapshot.startAt, lang)}
+          <LinkedAppointmentSchedule appointment={snapshot} lang={lang} />
         </p>
       )}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
-      {reviewRequired && !savedBooking && (
+      {reviewRequired && (
         <section className="callout">
           <p>
             {ar
@@ -512,28 +521,19 @@ export function BookingRequestDialog({
                 )}
               </strong>
             </div>
-            <select
-              aria-label={ar ? "تسجيل الدفع" : "Payment treatment"}
-              disabled={!c.recordPayment}
-              value={fields.paymentMode || "later"}
-              onChange={(e) =>
-                patch("requestApproval", { paymentMode: e.target.value })
+            <VisitPaymentChoice
+              disabled={busy}
+              mode={fields.paymentMode || "later"}
+              transferType={
+                fields.transferType === "wallet" ? "wallet" : "instapay"
               }
-            >
-              <option value="later">{ar ? "غير مدفوع" : "Unpaid"}</option>
-              {c.recordPayment && (
-                <>
-                  <option value="cash">
-                    {ar ? "دفع نقدي الآن" : "Cash payment now"}
-                  </option>
-                  <option value="transfer">
-                    {ar
-                      ? "تحويل بانتظار التحقق"
-                      : "Transfer awaiting verification"}
-                  </option>
-                </>
-              )}
-            </select>
+              onModeChange={(paymentMode) =>
+                patch("requestApproval", { paymentMode })
+              }
+              onTransferTypeChange={(transferType) =>
+                patch("requestApproval", { transferType })
+              }
+            />
           </div>
           <div className="row-actions reception-dialog-footer">
             {c.booking && (
@@ -570,23 +570,6 @@ export function BookingRequestDialog({
             </button>
           </div>
         </fieldset>
-      )}
-      {savedBooking && (
-        <>
-          <VisitPayments
-            patientId={savedBooking.patientId}
-            appointmentId={savedBooking.appointmentId}
-            clinic={clinic}
-            draftKey={key + ":payment"}
-            preferredMethod={fields.paymentMode}
-          />
-          <div className="reception-dialog-footer">
-            <small>{ar ? "تم اعتماد الحجز" : "Booking approved"}</small>
-            <button className="primary" onClick={() => onSaved(savedBooking)}>
-              {ar ? "تم" : "Done"}
-            </button>
-          </div>
-        </>
       )}
     </Modal>
   );

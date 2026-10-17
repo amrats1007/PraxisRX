@@ -1,14 +1,11 @@
 import {
   CalendarPlus,
   CalendarDays,
-  ClipboardCheck,
   ContactRound,
   GitMerge,
   House,
   LayoutDashboard,
   MessageCircle,
-  MessagesSquare,
-  ListChecks,
   Settings,
   ShieldCheck,
   Stethoscope,
@@ -108,15 +105,12 @@ function receptionNavigation(actor: Actor | null): WorkspaceItem[] {
     receptionFinanceAccess(actor);
   const items: WorkspaceItem[] = [
     ...(desk ? [{ id: "reception", icon: CalendarPlus }] : []),
-    ...(c.review ? [{ id: "booking-review", icon: ClipboardCheck }] : []),
-    ...(c.tasks ? [{ id: "assistant-tasks", icon: ListChecks }] : []),
     ...(patientFileAccess(actor)
       ? [{ id: "patient-file", icon: ContactRound }]
       : []),
     ...(c.registryRead && c.merge
       ? [{ id: "patient-merge", icon: GitMerge }]
       : []),
-    ...(c.messaging ? [{ id: "family-messages", icon: MessagesSquare }] : []),
   ];
   return items.length ? items : [{ id: "reception", icon: LayoutDashboard }];
 }
@@ -193,14 +187,9 @@ export function resolveWorkspaceLocation(
   const page = nav.some((item) => item.id === requested)
     ? requested
     : (reception
-        ? [
-            "reception",
-            "booking-review",
-            "assistant-tasks",
-            "family-messages",
-            "patient-file",
-            "patient-merge",
-          ].find((id) => nav.some((item) => item.id === id))
+        ? ["reception", "patient-file", "patient-merge"].find((id) =>
+            nav.some((item) => item.id === id),
+          )
         : nav[0]?.id) || "dashboard";
   const application =
     surface === "admin" ? administrationApplication(page) : undefined;
@@ -268,8 +257,8 @@ export function workspaceTitle(
       ? "مساحة الطبيب"
       : "Doctor workspace"
     : lang === "ar"
-      ? "مساحة الاستقبال والمساعدة"
-      : "Reception & assistant workspace";
+      ? "مساحة الاستقبال"
+      : "Reception workspace";
 }
 export function workspacePageTitle(
   page: string,
@@ -284,7 +273,7 @@ export function workspacePageTitle(
     dashboard: ["يوم العمل", "My workday"],
     home: ["الرئيسية", "Home"],
     administration: ["الإدارة", "Administration"],
-    clinical: ["مساحة الكشف", "Clinical workspace"],
+    clinical: ["الكشف على المرضى", "Clinical workspace"],
   };
   return titles[page]?.[lang === "ar" ? 0 : 1] || translate(page);
 }

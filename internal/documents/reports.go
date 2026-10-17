@@ -14,19 +14,21 @@ import (
 func (s *Service) exportReport(ctx context.Context, kind string, start, end time.Time, from, to string) (string, []string, [][]string, error) {
 	var title, query string
 	var heads []string
+	args := []any{core.Time(start), core.Time(end)}
 	bounds := func(column string) string {
 		return "substr(" + column + ",1,19)>=substr(?,1,19) AND substr(" + column + ",1,19)<substr(?,1,19)"
 	}
 	switch kind {
 	case "appointments", "no-shows", "noShows":
 		title = "المواعيد / Appointments"
-		heads = []string{"المريض / Patient", "الموعد / Start", "النوع / Type", "الحالة / Status", "جنيه / EGP"}
+		heads = []string{"المريض / Patient", "التاريخ أو الموعد / Date or start", "النوع / Type", "الحالة / Status", "جنيه / EGP", "دور الحجز / Booking position"}
 		filter := ""
 		if kind != "appointments" {
 			title = "التغيب / No-shows"
 			filter = " AND a.status IN ('no_show','noshow')"
 		}
-		query = "SELECT p.name,a.start_at,a.visit_type,a.status,printf('%.2f',a.price_minor/100.0) FROM appointments a JOIN patients p ON p.id=a.patient_id WHERE " + bounds("a.start_at") + filter + " ORDER BY a.start_at,a.id"
+		query = "SELECT p.name,CASE WHEN bp.appointment_id IS NOT NULL THEN bp.booking_day ELSE a.start_at END,a.visit_type,a.status,printf('%.2f',a.price_minor/100.0),COALESCE(CAST(bp.booking_order AS TEXT),'') FROM appointments a JOIN patients p ON p.id=a.patient_id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id WHERE ((bp.booking_day>=? AND bp.booking_day<=?) OR (bp.appointment_id IS NULL AND " + bounds("a.start_at") + "))" + filter + " ORDER BY COALESCE(bp.booking_day,a.start_at),bp.booking_order,a.id"
+		args = []any{from, to, core.Time(start), core.Time(end)}
 	case "visits":
 		title = "الزيارات / Visits"
 		heads = []string{"المريض / Patient", "الحضور / Arrival", "النوع / Type", "الحالة / Status"}
@@ -53,7 +55,7 @@ func (s *Service) exportReport(ctx context.Context, kind string, start, end time
 		query = "SELECT p.name,a.created_at,a.payment_id,a.charge_id,printf('%.2f',a.amount_minor/100.0),a.reason FROM payment_allocations a JOIN payments pay ON pay.id=a.payment_id JOIN patients p ON p.id=pay.patient_id WHERE " + bounds("a.created_at") + " ORDER BY a.created_at,a.id"
 	}
 	if query != "" {
-		rows, err := s.e.DB.QueryContext(ctx, query+" LIMIT 10001", core.Time(start), core.Time(end))
+		rows, err := s.e.DB.QueryContext(ctx, query+" LIMIT 10001", args...)
 		if err != nil {
 			return "", nil, nil, err
 		}

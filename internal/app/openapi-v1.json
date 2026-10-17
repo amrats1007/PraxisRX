@@ -4375,7 +4375,7 @@
             }
           }
         },
-        "description": "Staff booking accepts any valid timestamp independently of schedule hours, duration windows, time grids, past/future dates, overlaps and configured quotas. Patient/type/fee, permission and idempotency validation remains. Guardian self-service retains its separate configured constraints."
+        "description": "Staff daily booking accepts day and optional bookingOrder without a time. Omission appends using the current server position within the command transaction; an explicit position shifts following active bookings and increments their versions. The response includes bookingDay and bookingOrder, with startAt/endAt empty. Booking does not record attendance or a waiting queue position. Timed API bookings remain supported with startAt instead of day; guardian scheduling retains its separate configured constraints."
       }
     },
     "/api/v1/staff/appointments/{id}/cancel": {
@@ -20775,7 +20775,7 @@
         "tags": [
           "staff"
         ],
-        "summary": "Current Cairo reception day with separate expected, waiting, in-room and previous cohorts",
+        "summary": "Current Cairo reception day with status-filtered rows and status-independent cohort counts",
         "security": [
           {
             "StaffSession": []
@@ -25078,7 +25078,7 @@
             }
           }
         },
-        "description": "Both appointments must be scheduled and unattended with current versions and authorized staff management. Calendar dates, clinic hours, time grids, overlaps and quotas do not gate staff swaps. Stored durations, prices, identity and financial anchors are preserved. Both patients receive transactional invalidations; exact replay never swaps twice."
+        "description": "Both appointments must be scheduled and unattended with current versions and authorized staff management. Calendar dates, clinic hours, time grids, overlaps and quotas do not gate staff swaps. Stored durations, prices, identity and financial anchors are preserved. Both patients receive transactional invalidations; exact replay never swaps twice. Daily bookings without times must use the dedicated reorder command."
       }
     },
     "/api/v1/staff/visits/{id}/refund-options": {
@@ -25464,6 +25464,357 @@
         },
         "description": "Creates requested ledger rows across eligible consultation allocations in one idempotent transaction. Neither approves nor executes money movement. Full amount must equal current capacity. Current stored permission is rechecked before replay.",
         "x-command": "refund.visit.request"
+      }
+    },
+    "/api/v1/staff/appointments/{id}": {
+      "put": {
+        "operationId": "PUT_api_v1_staff_appointments_id",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Update an unattended scheduled booking day and position",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "appointments.manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/operations.updateAppointment"
+              }
+            }
+          }
+        },
+        "description": "Requires the current appointment version and a reason. Daily bookings may move within or between Cairo dates, shifting affected positions atomically. Attendance and no-show preserve their original booking position; an attended booking cannot be edited. Exact retries return their original receipt."
+      }
+    },
+    "/api/v1/staff/appointments/{id}/reorder": {
+      "post": {
+        "operationId": "POST_api_v1_staff_appointments_id_reorder",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Move a daily booking before or after another booking in the same day",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Source or target resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "appointments.manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/operations.appointmentReorder"
+              }
+            }
+          }
+        },
+        "description": "Requires both current versions, the matching Cairo day and a reason. Moves a positioned, scheduled unattended booking relative to another positioned booking, shifting intermediate positions and incrementing all affected appointment versions atomically. Does not change appointment times, prices, financial anchors, attendance or waiting queue order. Cancellation releases its position without compacting the remaining numbers; attendance and no-show retain theirs. Exact replay never moves twice."
+      }
+    },
+    "/api/v1/staff/reception/booking-position": {
+      "get": {
+        "operationId": "GET_api_v1_staff_reception_booking_position",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Suggest the next booking position for a Cairo day",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "day",
+                        "nextBookingOrder"
+                      ],
+                      "properties": {
+                        "day": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "nextBookingOrder": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "appointments.manage",
+        "description": "Returns data.day and data.nextBookingOrder from all active positioned bookings for that date, independently of list filtering and pagination. Omitting day uses the current server Cairo date. This read reserves no position; the create command performs the actual append atomically."
       }
     }
   },
@@ -27055,6 +27406,23 @@
           },
           "visitType": {
             "type": "string"
+          },
+          "paymentMode": {
+            "type": "string",
+            "enum": [
+              "later",
+              "cash",
+              "transfer"
+            ],
+            "description": "Staff registration payment-method metadata only. Creates no receipt, transfer report, allocation or settlement. Omission preserves an existing choice."
+          },
+          "transferType": {
+            "type": "string",
+            "enum": [
+              "instapay",
+              "wallet"
+            ],
+            "description": "Required only when paymentMode is transfer; omitted for later or cash. No payment-channel or transfer-reference entry is required."
           }
         },
         "type": "object"
@@ -27083,9 +27451,75 @@
           },
           "visitType": {
             "type": "string"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "description": "Cairo civil date for a daily booking without an appointment time. Mutually exclusive with startAt."
+          },
+          "bookingOrder": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000,
+            "description": "Optional position within this day. Omit to append atomically; an explicit position inserts and shifts following active bookings. Independent of the attendance queue."
+          },
+          "chiefComplaint": {
+            "type": "string",
+            "maxLength": 10000,
+            "description": "Requires current intake permission when supplied."
+          },
+          "paymentMode": {
+            "type": "string",
+            "enum": [
+              "later",
+              "cash",
+              "transfer"
+            ],
+            "description": "Staff registration payment-method metadata only. Creates no receipt, transfer report, allocation or settlement. Omission preserves an existing choice."
+          },
+          "transferType": {
+            "type": "string",
+            "enum": [
+              "instapay",
+              "wallet"
+            ],
+            "description": "Required only when paymentMode is transfer; omitted for later or cash. No payment-channel or transfer-reference entry is required."
           }
         },
-        "type": "object"
+        "type": "object",
+        "required": [
+          "patientId",
+          "visitType",
+          "priority",
+          "source"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "day"
+            ],
+            "not": {
+              "required": [
+                "startAt"
+              ]
+            }
+          },
+          {
+            "required": [
+              "startAt"
+            ],
+            "not": {
+              "required": [
+                "day"
+              ]
+            }
+          }
+        ],
+        "dependentRequired": {
+          "bookingOrder": [
+            "day"
+          ]
+        }
       },
       "operations.cancelAppointment": {
         "additionalProperties": false,
@@ -27800,6 +28234,23 @@
           },
           "appointmentFunding": {
             "type": "object"
+          },
+          "paymentMode": {
+            "type": "string",
+            "enum": [
+              "later",
+              "cash",
+              "transfer"
+            ],
+            "description": "Staff registration payment-method metadata only. Creates no receipt, transfer report, allocation or settlement. Omission preserves an existing choice."
+          },
+          "transferType": {
+            "type": "string",
+            "enum": [
+              "instapay",
+              "wallet"
+            ],
+            "description": "Required only when paymentMode is transfer; omitted for later or cash. No payment-channel or transfer-reference entry is required."
           }
         },
         "required": [
@@ -27852,6 +28303,11 @@
                 "type": "integer",
                 "minimum": 0
               },
+              "postConsultation": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Visits in post_consultation within the current reception cohort before pagination, ignoring only status selection. Other authorized list filters still apply. Room exit is sufficient; clinical finalization/signature is not required. This is not an exit-date aggregate."
+              },
               "previous": {
                 "type": "integer",
                 "minimum": 0
@@ -27861,6 +28317,7 @@
               "expected",
               "waiting",
               "inRoom",
+              "postConsultation",
               "previous"
             ]
           },
@@ -27887,7 +28344,7 @@
           "room",
           "hasMore"
         ],
-        "description": "Current Cairo civil day only. nextDayAt uses the next Cairo civil date, including DST; counts and the occupied room are independent of pagination. Previous waiting visits remain a separate cohort until explicitly carried forward."
+        "description": "Current Cairo civil day only. nextDayAt uses the next Cairo civil date, including DST. Counts are status facets before pagination: they ignore only status, preserving attendedOnly, authorization, search, visit type, priority, source, Cairo time range and explicit payment/preparation filters. Status still scopes rows and hasMore; the occupied room is independent of pagination and filters. postConsultation counts post_consultation visits without requiring clinical finalization or signature. Previous waiting visits remain a separate cohort until explicitly carried forward."
       },
       "SavedReceptionView": {
         "type": "object",
@@ -28197,6 +28654,23 @@
           "reason": {
             "type": "string",
             "minLength": 1
+          },
+          "paymentMode": {
+            "type": "string",
+            "enum": [
+              "later",
+              "cash",
+              "transfer"
+            ],
+            "description": "Staff registration payment-method metadata only. Creates no receipt, transfer report, allocation or settlement. Omission preserves an existing choice."
+          },
+          "transferType": {
+            "type": "string",
+            "enum": [
+              "instapay",
+              "wallet"
+            ],
+            "description": "Required only when paymentMode is transfer; omitted for later or cash. No payment-channel or transfer-reference entry is required."
           }
         },
         "required": [
@@ -28235,6 +28709,23 @@
           "capacityOverride": {
             "type": "boolean",
             "description": "Legacy staff field retained for command/replay compatibility. Staff booking and registration do not require a capacity override or scheduling confirmation. Guardian self-service cannot request a true override."
+          },
+          "paymentMode": {
+            "type": "string",
+            "enum": [
+              "later",
+              "cash",
+              "transfer"
+            ],
+            "description": "Staff registration payment-method metadata only. Creates no receipt, transfer report, allocation or settlement. Omission preserves an existing choice."
+          },
+          "transferType": {
+            "type": "string",
+            "enum": [
+              "instapay",
+              "wallet"
+            ],
+            "description": "Required only when paymentMode is transfer; omitted for later or cash. No payment-channel or transfer-reference entry is required."
           }
         },
         "required": [
@@ -28611,6 +29102,153 @@
           "status",
           "requests"
         ]
+      },
+      "operations.updateAppointment": {
+        "additionalProperties": false,
+        "properties": {
+          "capacityOverride": {
+            "description": "Legacy staff field retained for command/replay compatibility. Staff booking and registration do not require a capacity override or scheduling confirmation. Guardian self-service cannot request a true override.",
+            "type": "boolean"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "startAt": {
+            "type": "string"
+          },
+          "visitType": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "description": "Cairo civil date for a daily booking without an appointment time. Mutually exclusive with startAt."
+          },
+          "bookingOrder": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000,
+            "description": "Optional position within this day. Omit to append atomically; an explicit position inserts and shifts following active bookings. Independent of the attendance queue."
+          },
+          "chiefComplaint": {
+            "type": "string",
+            "maxLength": 10000,
+            "description": "Requires current intake permission when supplied."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          },
+          "paymentMode": {
+            "type": "string",
+            "enum": [
+              "later",
+              "cash",
+              "transfer"
+            ],
+            "description": "Staff registration payment-method metadata only. Creates no receipt, transfer report, allocation or settlement. Omission preserves an existing choice."
+          },
+          "transferType": {
+            "type": "string",
+            "enum": [
+              "instapay",
+              "wallet"
+            ],
+            "description": "Required only when paymentMode is transfer; omitted for later or cash. No payment-channel or transfer-reference entry is required."
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "visitType",
+          "priority",
+          "source",
+          "reason"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "day"
+            ],
+            "not": {
+              "required": [
+                "startAt"
+              ]
+            }
+          },
+          {
+            "required": [
+              "startAt"
+            ],
+            "not": {
+              "required": [
+                "day"
+              ]
+            }
+          }
+        ],
+        "dependentRequired": {
+          "bookingOrder": [
+            "day"
+          ]
+        }
+      },
+      "operations.appointmentReorder": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "targetAppointmentId",
+          "targetVersion",
+          "day",
+          "reason",
+          "placement"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "targetAppointmentId": {
+            "type": "string",
+            "minLength": 1,
+            "format": "uuid"
+          },
+          "targetVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          },
+          "placement": {
+            "type": "string",
+            "enum": [
+              "before",
+              "after"
+            ]
+          }
+        }
       }
     }
   }

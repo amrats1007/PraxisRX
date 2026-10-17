@@ -356,6 +356,7 @@ for (const lang of ["ar", "en"] as const) {
       "setup-identity",
       "setup-contact",
       "setup-hours",
+      "setup-services",
       "setup-admin",
     ]);
     expect(html).toContain(

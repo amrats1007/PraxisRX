@@ -33,11 +33,8 @@ import { dictionary, displayLocale, type Lang } from "./i18n";
 import { AppContext, State, useResource } from "./ui";
 import { Login, PasswordChange, Setup, PolicyAcknowledgement } from "./auth";
 import { Appointments, Patients, Queue } from "./operations";
-import { BookingReview } from "./booking-review";
-import { AssistantTasks } from "./assistant-tasks";
 import { PatientFile } from "./patient-file";
 import { PatientMerge } from "./patient-merge";
-import { FamilyMessages } from "./family-messages";
 import { Clinical, Tasks, Results } from "./clinical";
 import { Finance, Stock } from "./finance";
 import { Chat, GuardianChildren, Profile, Reports } from "./communication";
@@ -910,16 +907,10 @@ function Content({
           section={section as "intake" | "payments" | "results" | undefined}
         />
       );
-    case "booking-review":
-      return <BookingReview clinic={clinic} />;
-    case "assistant-tasks":
-      return <AssistantTasks clinic={clinic} />;
     case "patient-file":
       return <PatientFile clinic={clinic} />;
     case "patient-merge":
       return <PatientMerge />;
-    case "family-messages":
-      return <FamilyMessages clinic={clinic} />;
     case "dashboard":
       return <StaffHome clinic={clinic} />;
     case "administration":

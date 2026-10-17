@@ -73,7 +73,15 @@ async function fixture(page: Page, lang: "ar" | "en" = "en") {
         if (path.endsWith("/patients"))
           data = { ...body, id: "patient-created", version: 1 };
         if (path.endsWith("/appointments"))
-          data = { ...body, id: "booking-created", version: 1 };
+          data = {
+            ...body,
+            id: "booking-created",
+            bookingDay: body.day,
+            bookingOrder: body.bookingOrder || 3,
+            startAt: "",
+            status: "scheduled",
+            version: 1,
+          };
         if (path.endsWith("/transfer-reports")) {
           data = {
             ...body,
@@ -86,6 +94,11 @@ async function fixture(page: Page, lang: "ar" | "en" = "en") {
         return route.fulfill({ json: { data } });
       }
       let data: any = [];
+      if (path.endsWith("/reception/booking-position"))
+        data = {
+          day: new URL(req.url()).searchParams.get("day") || "2030-01-15",
+          nextBookingOrder: 3,
+        };
       if (path.endsWith("/reception/day"))
         data = { day: "2030-01-15", rows: [] };
       if (path.endsWith("/slots"))
@@ -153,12 +166,10 @@ for (const mode of ["arrival", "booking"] as const)
       page.getByRole("combobox", { name: "Payment treatment", exact: true }),
     ).toHaveValue("later");
     if (mode === "booking")
-      await page
-        .getByRole("combobox", { name: "Appointment time", exact: true })
-        .selectOption("2030-01-15T09:00:00Z");
+      await page.getByLabel("Booking position", { exact: true }).fill("2");
     await page
       .getByRole("button", {
-        name: mode === "arrival" ? "Register in waiting" : "Confirm booking",
+        name: mode === "arrival" ? "Save" : "Save",
         exact: true,
       })
       .click();
@@ -177,89 +188,65 @@ for (const mode of ["arrival", "booking"] as const)
     ).toBe(false);
   });
 
-test("selecting cash opens receipt preparation without automatically recording money", async ({
-  page,
-}) => {
-  const f = await fixture(page);
-  await page.getByRole("button", { name: "Open arrival", exact: true }).click();
-  await page
-    .getByRole("combobox", { name: "Payment treatment", exact: true })
-    .selectOption("cash");
-  await page
-    .getByRole("button", { name: "Register in waiting", exact: true })
-    .click();
-  await expect(
-    page.getByRole("button", { name: "Record cash receipt", exact: true }),
-  ).toBeVisible();
-  expect(f.writes.map((write) => write.path)).toEqual(["/api/v1/staff/visits"]);
-});
-
-for (const type of ["instapay", "wallet"] as const)
-  test(`${type} registration carries the selected transfer subtype to its configured payment channel`, async ({
-    page,
-  }) => {
-    const f = await fixture(page);
-    await page
-      .getByRole("button", { name: "Open arrival", exact: true })
-      .click();
-    await page
-      .getByRole("combobox", { name: "Payment treatment", exact: true })
-      .selectOption("transfer");
-    await page
-      .getByRole("combobox", { name: "Transfer type", exact: true })
-      .selectOption(type);
-    await page
-      .getByRole("button", { name: "Register in waiting", exact: true })
-      .click();
-    const channel = page.getByRole("combobox", {
-      name: "Payment channel",
-      exact: true,
-    });
-    await expect(channel).toBeVisible();
-    expect(
-      await channel
-        .locator("option")
-        .evaluateAll((options) =>
-          options
-            .map((option) => (option as HTMLOptionElement).value)
-            .filter(Boolean),
+for (const mode of ["arrival", "booking"] as const)
+  for (const method of ["cash", "instapay", "wallet"] as const)
+    test(`${method} ${mode} saves only its payment choice and closes the dialog`, async ({
+      page,
+    }) => {
+      const f = await fixture(page);
+      await page
+        .getByRole("button", {
+          name: mode === "arrival" ? "Open arrival" : "Open booking",
+          exact: true,
+        })
+        .click();
+      await page
+        .getByRole("combobox", { name: "Payment treatment", exact: true })
+        .selectOption(method === "cash" ? "cash" : "transfer");
+      if (method !== "cash")
+        await page
+          .getByRole("combobox", { name: "Transfer type", exact: true })
+          .selectOption(method);
+      await expect(
+        page.getByRole("combobox", { name: "Payment channel", exact: true }),
+      ).toHaveCount(0);
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      expect(f.writes).toHaveLength(1);
+      expect(f.writes[0].path).toBe(
+        `/api/v1/staff/${mode === "arrival" ? "visits" : "appointments"}`,
+      );
+      expect(f.writes[0].body).toMatchObject({
+        paymentMode: method === "cash" ? "cash" : "transfer",
+      });
+      if (method !== "cash") expect(f.writes[0].body.transferType).toBe(method);
+      else expect(f.writes[0].body).not.toHaveProperty("transferType");
+      expect(
+        f.requests.filter((request) =>
+          /payments|transfer-reports|\/register(?:\/|$)|\/room-entry/.test(
+            request,
+          ),
         ),
-    ).toEqual([type + "-1"]);
-    await channel.selectOption(type + "-1");
-    expect(f.writes.map((write) => write.path)).toEqual([
-      "/api/v1/staff/visits",
-    ]);
-    const report = page.locator("form").filter({ has: channel });
-    await report
-      .getByLabel("Transfer reference", { exact: true })
-      .fill("Synthetic " + type + " reference");
-    await report
-      .getByLabel("Transfer time", { exact: true })
-      .fill("2030-01-15T11:00");
-    await report
-      .getByRole("button", { name: "Submit for verification", exact: true })
-      .click();
-    await expect
-      .poll(
-        () =>
-          f.writes.filter((write) => write.path.endsWith("/transfer-reports"))
-            .length,
-      )
-      .toBe(1);
-    expect(
-      f.writes.find((write) => write.path.endsWith("/transfer-reports"))?.body,
-    ).toMatchObject({
-      patientId: "child-a",
-      visitId: "visit-created",
-      channelId: type + "-1",
-      amountMinor: 2500,
+      ).toEqual([]);
+      await page
+        .getByRole("button", {
+          name: mode === "arrival" ? "Open arrival" : "Open booking",
+          exact: true,
+        })
+        .click();
+      await expect(
+        page.getByRole("button", { name: "Save", exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("combobox", { name: "Payment treatment", exact: true }),
+      ).toHaveValue("later");
+      await expect(
+        page.getByRole("heading", {
+          name: "Payments and settlement",
+          exact: true,
+        }),
+      ).toHaveCount(0);
     });
-    expect(
-      f.writes.some((write) =>
-        /\/payments\/cash|\/verify$|\/room-entry$/.test(write.path),
-      ),
-    ).toBe(false);
-  });
 
 test("registration gender requires an explicit male or female choice even for a stale unknown draft", async ({
   page,
@@ -269,22 +256,34 @@ test("registration gender requires an explicit male or female choice even for a 
   await page
     .getByRole("button", { name: "Open patient registration", exact: true })
     .click();
-  const gender = page.getByRole("combobox", { name: "Gender", exact: true });
-  await expect(gender).toHaveAttribute("required", "");
-  await expect(gender).toHaveValue("");
+  const gender = page.getByRole("radiogroup", { name: "Gender", exact: true });
+  const male = gender.getByRole("radio", { name: "Male", exact: true });
+  const female = gender.getByRole("radio", { name: "Female", exact: true });
+  await expect(male).toHaveAttribute("required", "");
+  await expect(female).toHaveAttribute("required", "");
+  await expect(male).not.toBeChecked();
+  await expect(female).not.toBeChecked();
+  expect(
+    await male.evaluate(
+      (radio: HTMLInputElement) => radio.validity.valueMissing,
+    ),
+  ).toBe(true);
+  expect(
+    await female.evaluate(
+      (radio: HTMLInputElement) => radio.validity.valueMissing,
+    ),
+  ).toBe(true);
   expect(
     await gender
-      .locator("option")
-      .evaluateAll((options) =>
-        options
-          .map((option) => (option as HTMLOptionElement).value)
-          .filter(Boolean),
+      .getByRole("radio")
+      .evaluateAll((radios) =>
+        radios.map((radio) => (radio as HTMLInputElement).value),
       ),
   ).toEqual(["male", "female"]);
-  await page.getByRole("button", { name: "Save patient", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   expect(f.writes).toHaveLength(0);
-  await gender.selectOption("female");
-  await page.getByRole("button", { name: "Save patient", exact: true }).click();
+  await female.check();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(f.writes[0].body.gender).toBe("female");
 });
@@ -299,9 +298,7 @@ test("registration omits a late-arrival field and discards a reason retained by 
     page.getByLabel("Late arrival reason", { exact: true }),
   ).toHaveCount(0);
   await expect(page.locator(".registration-late-arrival")).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Register in waiting", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(f.writes[0].path).toBe("/api/v1/staff/visits");
   expect(f.writes[0].body).not.toHaveProperty("lateArrivalReason");

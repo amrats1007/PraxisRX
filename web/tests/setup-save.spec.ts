@@ -105,6 +105,53 @@ function expectDeferredSetupRules(payload: any) {
 }
 
 for (const lang of ["ar", "en"] as const) {
+  test(`${lang} initial setup saves optional bilingual clinic services and retains drafts after rejection`, async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      (value) => localStorage.setItem("praxisrx-language", value),
+      lang,
+    );
+    const calls = await initialSetupFixture(page, { rejectedSaves: 1 });
+    await fillInitialSetup(page);
+    const section = page.locator("#setup-services");
+    await expect(section).toContainText(
+      lang === "ar" ? "خدمات العيادة (اختياري)" : "Clinic services (optional)",
+    );
+    const add = section.getByRole("button", {
+      name: lang === "ar" ? "إضافة خدمة" : "Add service",
+      exact: true,
+    });
+    await add.click();
+    await add.click();
+    const rows = section.getByRole("group");
+    for (const [index, nameAr, nameEn] of [
+      [0, " فحص حديثي الولادة ", " Newborn care "],
+      [1, " متابعة النمو ", " Growth monitoring "],
+    ] as const) {
+      await rows.nth(index).locator('input[type="text"]').nth(0).fill(nameAr);
+      await rows.nth(index).locator('input[type="text"]').nth(1).fill(nameEn);
+    }
+    await rows.nth(1).getByRole("checkbox").uncheck();
+    await page.locator('button[type="submit"]').click();
+    await expect(page.getByRole("alert")).toContainText(
+      "Synthetic save rejected",
+    );
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(1).locator('input[type="text"]').nth(1)).toHaveValue(
+      " Growth monitoring ",
+    );
+    await expect(rows.nth(1).getByRole("checkbox")).not.toBeChecked();
+    await page.locator('button[type="submit"]').click();
+    await expect(page.locator(".setup-page")).toHaveCount(0);
+    expect(calls).toHaveLength(2);
+    for (const call of calls)
+      expect(call.body.clinic.services).toEqual([
+        { nameAr: "فحص حديثي الولادة", nameEn: "Newborn care", enabled: true },
+        { nameAr: "متابعة النمو", nameEn: "Growth monitoring", enabled: false },
+      ]);
+  });
+
   test(`${lang} initial setup saves each contact description in its own language`, async ({
     page,
   }) => {
@@ -432,6 +479,7 @@ for (const development of [false, true]) {
     await expect(page.locator(".app-shell")).toBeVisible();
     expect(calls.map((call) => call.path)).toEqual(["/api/v1/setup"]);
     expect(calls[0].body.clinic).not.toHaveProperty("logo");
+    expect(calls[0].body.clinic).not.toHaveProperty("services");
     expect(calls[0].body.clinic).toMatchObject({
       nameAr: "عيادة الاختبار",
       nameEn: "Test clinic",
@@ -472,6 +520,27 @@ test("setup without a logo retains entered details after rejection and completes
   }
 });
 
+test("removing an incomplete optional service allows setup to complete", async ({
+  page,
+}) => {
+  const calls = await initialSetupFixture(page);
+  await fillInitialSetup(page);
+  const section = page.locator("#setup-services");
+  await section
+    .getByRole("button", { name: "إضافة خدمة", exact: true })
+    .click();
+  const row = section.getByRole("group");
+  await row.locator('input[type="text"]').first().fill("فحص الطفل");
+  await page.locator('button[type="submit"]').click();
+  expect(calls).toHaveLength(0);
+  await row.getByRole("button", { name: "حذف الخدمة 1", exact: true }).click();
+  await expect(section.getByRole("group")).toHaveCount(0);
+  await page.locator('button[type="submit"]').click();
+  await expect(page.locator(".setup-page")).toHaveCount(0);
+  expect(calls).toHaveLength(1);
+  expect(calls[0].body.clinic).not.toHaveProperty("services");
+});
+
 for (const [lang, theme, width] of [
   ["ar", "light", 1366],
   ["en", "light", 1366],
@@ -506,7 +575,11 @@ for (const [lang, theme, width] of [
     await expect(
       page.locator("#setup-visits, #setup-booking, #setup-clinical"),
     ).toHaveCount(0);
-    await expect(page.locator(".setup-outline nav a")).toHaveCount(4);
+    await expect(page.locator(".setup-outline nav a")).toHaveCount(5);
+    await page.locator("#setup-services button").click();
+    await expect(
+      page.locator("#setup-services").getByRole("group"),
+    ).toHaveCount(1);
     await expect(
       page.locator(
         '.setup-outline a[href="#setup-visits"], .setup-outline a[href="#setup-booking"], .setup-outline a[href="#setup-clinical"]',

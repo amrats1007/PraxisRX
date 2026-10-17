@@ -6,6 +6,87 @@ export const westernDigits = (value: unknown) =>
   String(value ?? "").replace(/[٠-٩۰-۹]/g, (digit) =>
     String(digit.charCodeAt(0) - (digit <= "٩" ? 0x0660 : 0x06f0)),
   );
+
+const quantityLabels = {
+  day: {
+    ar: {
+      one: "يوم واحد",
+      two: "يومان",
+      few: "{count} أيام",
+      other: "{count} يوم",
+    },
+    en: { one: "{count} day", other: "{count} days" },
+  },
+  month: {
+    ar: {
+      one: "شهر واحد",
+      two: "شهران",
+      few: "{count} أشهر",
+      other: "{count} شهر",
+    },
+    en: { one: "{count} month", other: "{count} months" },
+  },
+  year: {
+    ar: {
+      one: "سنة واحدة",
+      two: "سنتان",
+      few: "{count} سنوات",
+      other: "{count} سنة",
+    },
+    en: { one: "{count} year", other: "{count} years" },
+  },
+  administrativeTool: {
+    ar: {
+      one: "أداة إدارية واحدة",
+      two: "أداتان إداريتان",
+      few: "{count} أدوات إدارية",
+      other: "{count} أداة إدارية",
+    },
+    en: {
+      one: "{count} administrative tool",
+      other: "{count} administrative tools",
+    },
+  },
+};
+const arabicQuantityRules = new Intl.PluralRules("ar", {
+  maximumFractionDigits: 20,
+});
+const quantityNumbers = {
+  ar: new Intl.NumberFormat(displayLocale("ar"), {
+    maximumFractionDigits: 20,
+    useGrouping: false,
+  }),
+  en: new Intl.NumberFormat(displayLocale("en"), {
+    maximumFractionDigits: 20,
+    useGrouping: false,
+  }),
+};
+
+export function formatQuantity(
+  count: number,
+  unit: keyof typeof quantityLabels,
+  lang: string,
+) {
+  if (!Number.isFinite(count)) return "—";
+  const language = lang === "ar" ? "ar" : "en";
+  const labels = quantityLabels[unit];
+  // Arabic one/two are complete phrases; zero, many and fractions use the singular noun.
+  const category = arabicQuantityRules.select(count);
+  const phrase =
+    language === "ar"
+      ? count === 1
+        ? labels.ar.one
+        : count === 2
+          ? labels.ar.two
+          : category === "few"
+            ? labels.ar.few
+            : labels.ar.other
+      : count === 1
+        ? labels.en.one
+        : labels.en.other;
+  return phrase.replace("{count}", quantityNumbers[language].format(count));
+}
+
 export const dictionary = {
   ar: {
     systemName: "PraxisRX",

@@ -7,6 +7,10 @@ import { RegistrationDialog } from "./registration-dialog";
 import Modal from "./modal";
 import { PatientIdentity } from "./patient-search";
 import {
+  AppointmentSchedule,
+  LinkedAppointmentSchedule,
+} from "./appointment-schedule";
+import {
   receptionCapabilities,
   receptionLabel,
   receptionPatientReference,
@@ -256,7 +260,11 @@ export function AssistantTasks({ clinic }: { clinic: Row }) {
               {task.activeAppointment && (
                 <p className="callout">
                   {ar ? "الموعد المرتبط: " : "Linked appointment: "}
-                  {date(task.activeAppointment.startAt, lang)} ·{" "}
+                  <AppointmentSchedule
+                    appointment={task.activeAppointment}
+                    lang={lang}
+                  />{" "}
+                  ·{" "}
                   <Badge status={task.activeAppointment.status}>
                     {receptionLabel(task.activeAppointment.status, lang)}
                   </Badge>
@@ -348,7 +356,9 @@ export function AssistantTasks({ clinic }: { clinic: Row }) {
                 {row.appointmentId && (
                   <p>
                     {ar ? "الموعد: " : "Appointment: "}
-                    {row.appointmentId} · {date(row.appointmentStartAt, lang)} ·{" "}
+                    {row.appointmentId} ·{" "}
+                    <LinkedAppointmentSchedule appointment={row} lang={lang} />{" "}
+                    ·{" "}
                     <Badge status={row.appointmentStatus}>
                       {receptionLabel(row.appointmentStatus, lang)}
                     </Badge>

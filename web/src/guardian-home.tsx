@@ -14,8 +14,12 @@ import {
 } from "lucide-react";
 import { children, field, list, type Row } from "./api";
 import { ClinicContactDetails } from "./clinic-presentation";
-import { Badge, Card, date, day, State, useApp, useResource } from "./ui";
+import { Badge, Card, day, State, useApp, useResource } from "./ui";
 import { displayLocale } from "./i18n";
+import {
+  AppointmentSchedule,
+  compareAppointmentSchedule,
+} from "./appointment-schedule";
 import "./guardian-home.css";
 
 export function GuardianHome({ clinic }: { clinic: Row }) {
@@ -32,11 +36,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
   const requests = list(childResource.data?.requests);
   const today = list(appointments.data)
     .slice()
-    .sort(
-      (a, b) =>
-        new Date(field(a, "startAt")).getTime() -
-        new Date(field(b, "startAt")).getTime(),
-    );
+    .sort(compareAppointmentSchedule);
   const Arrow = arabic ? ArrowLeft : ArrowRight;
   const go = (page: string, patient?: Row) => {
     const context = patient
@@ -249,8 +249,15 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                   return (
                     <article key={appointment.id}>
                       <div className="guardian-appointment-time">
-                        <Clock3 size={18} aria-hidden="true" />
-                        <span>{date(field(appointment, "startAt"), lang)}</span>
+                        {appointment.bookingDay ? (
+                          <CalendarDays size={18} aria-hidden="true" />
+                        ) : (
+                          <Clock3 size={18} aria-hidden="true" />
+                        )}
+                        <AppointmentSchedule
+                          appointment={appointment}
+                          lang={lang}
+                        />
                       </div>
                       <h3>
                         {field(

@@ -27,6 +27,8 @@ type visitInput struct {
 	SlotAt             string                 `json:"slotAt"`
 	ChiefComplaint     string                 `json:"chiefComplaint"`
 	Observations       map[string]Measurement `json:"observations"`
+	PaymentMode        *string                `json:"paymentMode,omitempty"`
+	TransferType       string                 `json:"transferType,omitempty"`
 	// Kept for older clients and exact replays of their saved command payloads.
 	LateArrivalReason string `json:"lateArrivalReason"`
 	CapacityOverride  bool   `json:"capacityOverride,omitempty"`
@@ -141,7 +143,7 @@ func (s *Service) validateMeasurements(values map[string]Measurement) error {
 	return nil
 }
 func visitRow(ctx context.Context, q queryer, id string) (map[string]any, error) {
-	return one(ctx, q, "SELECT v.*,p.name AS patient_name,"+patientNumberFields+" FROM visits v JOIN patients p ON p.id=v.patient_id WHERE v.id=?", id)
+	return one(ctx, q, "SELECT v.*,COALESCE(origin.origin,'') AS registration_origin,bp.booking_day,bp.booking_order,p.name AS patient_name,"+patientNumberFields+visitPaymentFields+" FROM visits v JOIN patients p ON p.id=v.patient_id LEFT JOIN visit_registration_origins origin ON origin.visit_id=v.id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=v.appointment_id WHERE v.id=?", id)
 }
 func (s *Service) visitList(w http.ResponseWriter, r *http.Request) {
 	where, args := "1=1", []any{}
@@ -161,7 +163,7 @@ func (s *Service) visitList(w http.ResponseWriter, r *http.Request) {
 			args = append(args, v)
 		}
 	}
-	out, err := pageRows(w, r, s.e.DB, "SELECT v.*,p.name AS patient_name,"+patientNumberFields+" FROM visits v JOIN patients p ON p.id=v.patient_id WHERE "+where+" ORDER BY v.created_at DESC,v.id DESC", args...)
+	out, err := pageRows(w, r, s.e.DB, "SELECT v.*,p.name AS patient_name,"+patientNumberFields+visitPaymentFields+" FROM visits v JOIN patients p ON p.id=v.patient_id WHERE "+where+" ORDER BY v.created_at DESC,v.id DESC", args...)
 	projectVisits(out, core.ActorFrom(r.Context()))
 	core.Handle(w, r, out, err)
 }
@@ -212,6 +214,10 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 			return nil, core.E("patient_already_arrived", 409)
 		}
 		appointment := in.AppointmentID
+		registrationOrigin := "direct"
+		if appointment != "" {
+			registrationOrigin = "booking"
+		}
 		var price int64
 		var slot, kind, priority, end, status string
 		if appointment == "" {
@@ -262,18 +268,30 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 				return nil, core.E("attendance_exists", 409)
 			}
 		}
-		if _, err := timeValue(slot); err != nil {
+		if err = saveRegistrationPayment(ctx, tx, appointment, in.PaymentMode, in.TransferType); err != nil {
 			return nil, err
+		}
+		var dailyBooking int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM appointment_booking_positions WHERE appointment_id=? AND active=1`, appointment).Scan(&dailyBooking); err != nil {
+			return nil, err
+		}
+		if dailyBooking == 0 {
+			if _, err := timeValue(slot); err != nil {
+				return nil, err
+			}
 		}
 		loc, err := time.LoadLocation("Africa/Cairo")
 		if err != nil {
 			return nil, err
 		}
-		ends, err := timeValue(end)
-		if err != nil {
-			return nil, err
+		late := false
+		if dailyBooking == 0 {
+			ends, err := timeValue(end)
+			if err != nil {
+				return nil, err
+			}
+			late = !s.e.Now().Before(ends)
 		}
-		late := !s.e.Now().Before(ends)
 		required, err := s.requiredFields(ctx, tx, kind)
 		if err != nil {
 			return nil, err
@@ -298,12 +316,24 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 		if sourceErr != nil && !errors.Is(sourceErr, sql.ErrNoRows) {
 			return nil, sourceErr
 		}
-		if sourceErr == nil && in.ChiefComplaint == "" {
-			in.ChiefComplaint = originalComplaint
+		if in.ChiefComplaint == "" {
+			// Carry already authorized booking intake without requiring the queue
+			// operator to submit a new clinical write when recording attendance.
+			var saved bool
+			in.ChiefComplaint, saved, err = appointmentComplaint(ctx, tx, appointment)
+			if err != nil {
+				return nil, err
+			}
+			if !saved && sourceErr == nil {
+				in.ChiefComplaint = originalComplaint
+			}
 		}
 		id := core.ID()
 		stamp := s.now()
 		if _, err = tx.ExecContext(ctx, "INSERT INTO visits(id,patient_id,appointment_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,observations,chief_complaint,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", id, in.PatientID, appointment, kind, priority, slot, stamp, order, core.JSON(required), core.JSON(in.Observations), in.ChiefComplaint, stamp); err != nil {
+			return nil, err
+		}
+		if _, err = tx.ExecContext(ctx, `INSERT INTO visit_registration_origins(visit_id,origin) VALUES(?,?)`, id, registrationOrigin); err != nil {
 			return nil, err
 		}
 		if sourceRequest != "" {
@@ -652,6 +682,9 @@ func (s *Service) cancelVisit(w http.ResponseWriter, r *http.Request) {
 			if _, err := tx.ExecContext(ctx, "UPDATE appointments SET status='cancelled',cancelled_reason=?,version=version+1 WHERE id=?", in.Reason, appointment.String); err != nil {
 				return nil, err
 			}
+			if err := deactivateBookingPosition(ctx, tx, appointment.String); err != nil {
+				return nil, err
+			}
 			if err := clinic.New(s.e).ReopenBookingTaskTx(ctx, tx, appointment.String, in.Reason); err != nil {
 				return nil, err
 			}
@@ -675,14 +708,23 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	day := s.e.Now().In(loc)
-	start := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, loc)
-	a, b := core.Time(start), core.Time(start.AddDate(0, 0, 1))
+	start, err := clinicDay(day.Format("2006-01-02"))
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	next, err := nextClinicDay(start)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	a, b := core.Time(start), core.Time(next)
 	out := map[string]any{}
 	showFinancials := canAny(core.ActorFrom(ctx), "payments.record|payments.verify|refunds.request|refunds.approve|refunds.execute|reports.read")
 	for _, query := range []struct {
 		Key, SQL string
 		Args     []any
-	}{{"patients", "SELECT COUNT(*) FROM patients WHERE canonical_id IS NULL", nil}, {"appointmentsToday", "SELECT COUNT(*) FROM appointments WHERE status<>'cancelled' AND substr(start_at,1,19)>=substr(?,1,19) AND substr(start_at,1,19)<substr(?,1,19)", []any{a, b}}, {"waiting", "SELECT COUNT(*) FROM visits WHERE status='waiting'", nil}, {"inRoom", "SELECT COUNT(*) FROM room_sessions WHERE exited_at IS NULL", nil}, {"completedToday", "SELECT COUNT(*) FROM room_sessions WHERE substr(exited_at,1,19)>=substr(?,1,19) AND substr(exited_at,1,19)<substr(?,1,19)", []any{a, b}}, {"outstandingMinor", "WITH RECURSIVE family(root_id,id) AS (SELECT id,id FROM patients WHERE canonical_id IS NULL UNION SELECT f.root_id,p.id FROM patients p JOIN family f ON p.canonical_id=f.id) SELECT COALESCE(SUM(MAX(balance,0)),0) FROM (SELECT f.root_id,SUM(COALESCE((SELECT SUM(amount_minor) FROM charges c WHERE c.patient_id=f.id),0)-COALESCE((SELECT SUM(amount_minor) FROM payments pay WHERE pay.patient_id=f.id),0)+COALESCE((SELECT SUM(r.amount_minor) FROM refunds r JOIN payments pay ON pay.id=r.payment_id WHERE pay.patient_id=f.id AND r.status='executed'),0)) AS balance FROM family f GROUP BY f.root_id)", nil}} {
+	}{{"patients", "SELECT COUNT(*) FROM patients WHERE canonical_id IS NULL", nil}, {"appointmentsToday", "SELECT COUNT(*) FROM appointments a" + bookingPositionJoin + " WHERE a.status<>'cancelled' AND (bp.booking_day=? OR (bp.appointment_id IS NULL AND substr(a.start_at,1,19)>=substr(?,1,19) AND substr(a.start_at,1,19)<substr(?,1,19)))", []any{day.Format("2006-01-02"), a, b}}, {"waiting", "SELECT COUNT(*) FROM visits WHERE status='waiting'", nil}, {"inRoom", "SELECT COUNT(*) FROM room_sessions WHERE exited_at IS NULL", nil}, {"completedToday", "SELECT COUNT(*) FROM room_sessions WHERE substr(exited_at,1,19)>=substr(?,1,19) AND substr(exited_at,1,19)<substr(?,1,19)", []any{a, b}}, {"outstandingMinor", "WITH RECURSIVE family(root_id,id) AS (SELECT id,id FROM patients WHERE canonical_id IS NULL UNION SELECT f.root_id,p.id FROM patients p JOIN family f ON p.canonical_id=f.id) SELECT COALESCE(SUM(MAX(balance,0)),0) FROM (SELECT f.root_id,SUM(COALESCE((SELECT SUM(amount_minor) FROM charges c WHERE c.patient_id=f.id),0)-COALESCE((SELECT SUM(amount_minor) FROM payments pay WHERE pay.patient_id=f.id),0)+COALESCE((SELECT SUM(r.amount_minor) FROM refunds r JOIN payments pay ON pay.id=r.payment_id WHERE pay.patient_id=f.id AND r.status='executed'),0)) AS balance FROM family f GROUP BY f.root_id)", nil}} {
 		var n int64
 		if query.Key == "outstandingMinor" && !showFinancials {
 			continue

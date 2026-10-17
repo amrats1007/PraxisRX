@@ -152,7 +152,13 @@ async function fixture(
             dob: patient.dob,
           },
         ],
-        counts: { expected: 0, waiting: 1, inRoom: 0, previous: 0 },
+        counts: {
+          expected: 0,
+          waiting: 1,
+          inRoom: 0,
+          postConsultation: 0,
+          previous: 0,
+        },
         room: null,
         hasMore: false,
       };
@@ -323,14 +329,7 @@ test("hidden tab never requests its resource before selection", async ({
       ),
     ),
   ).toBe(false);
-  for (const path of f.reads.filter((read) =>
-    read.startsWith("/staff/tasks?"),
-  )) {
-    const query = new URL(path, "http://clinic").searchParams;
-    expect(query.has("patientId")).toBe(false);
-    expect(query.get("status")).toBe("pending");
-    expect(query.get("limit")).toBe("200");
-  }
+  expect(f.reads.some((path) => path.startsWith("/staff/tasks?"))).toBe(false);
   await page.getByRole("tab", { name: "Appointments", exact: true }).click();
   await expect
     .poll(() => f.reads.some((p) => p.startsWith("/staff/appointments?")))

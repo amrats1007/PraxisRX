@@ -1,6 +1,7 @@
 export function resourceScope(path: string | null) {
   if (!path) return "";
   if (path.includes("/reception/preferences")) return "reception-preferences";
+  if (path.includes("/reception/booking-position")) return "appointments";
   if (path.includes("/reception/visits/")) return "reception";
   if (path.includes("/external-results")) return "external-results";
   if (path.includes("/booking-requests")) return "booking-requests";

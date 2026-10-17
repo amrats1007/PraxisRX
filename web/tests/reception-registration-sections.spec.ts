@@ -1,7 +1,9 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { receptionFixture } from "./helpers/reception-fixture";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 test.use({ serviceWorkers: "block" });
+test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
 async function fixture(page: Page, lang: "ar" | "en", combined = false) {
   const f = await receptionFixture(page, {
@@ -48,24 +50,24 @@ async function fixture(page: Page, lang: "ar" | "en", combined = false) {
     });
   });
   const ar = lang === "ar";
-  await page
-    .locator(".reception-heading-actions")
-    .getByRole("button", {
-      name: combined
-        ? ar
-          ? "تسجيل/حجز زيارة"
-          : "Register / book visit"
-        : ar
-          ? "مريض جديد"
-          : "New patient",
-      exact: true,
-    })
-    .click();
-  if (combined)
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: ar ? "طفل جديد" : "New child", exact: true })
+  if (combined) {
+    const search = page.locator(".reception-patient-search");
+    await search.getByRole("combobox").fill("No match for sections patient");
+    await search
+      .getByRole("option", {
+        name: ar ? "تسجيل مريض جديد" : "Register new patient",
+        exact: true,
+      })
       .click();
+  } else {
+    await page
+      .locator(".reception-heading-actions")
+      .getByRole("button", {
+        name: ar ? "مريض جديد" : "New patient",
+        exact: true,
+      })
+      .click();
+  }
   const dialog = page.getByRole("dialog", {
       name: combined
         ? ar
@@ -85,16 +87,21 @@ async function fillPatient(dialog: Locator) {
   const fields = dialog.locator("#registration-new-patient-fields");
   await fields.locator('[name="name"]').fill("Synthetic sections patient");
   await fields.locator('[name="dob"]').fill("2023-05-01");
-  await fields.locator('[name="gender"]').selectOption("female");
+  const gender = fields.locator('select[name="gender"]');
+  if (await gender.count()) await gender.selectOption("female");
+  else
+    await fields
+      .locator('input[type="radio"][name="gender"][value="female"]')
+      .check();
   await fields.locator('[name="phone"]').fill("01099999999");
 }
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} first opening contact section displays its optional first row`, async ({
+  test(`${lang} default-open contact section displays its optional first row`, async ({
     page,
   }) => {
     const f = await fixture(page, lang);
-    await f.contacts.locator("summary").click();
+    await expect(f.contacts).toHaveAttribute("open", "");
     await expect(f.contacts.locator("input")).toHaveCount(4);
     for (const label of f.ar
       ? ["الاسم 1", "الهاتف 1", "صلة القرابة 1", "العنوان 1"]
@@ -104,7 +111,10 @@ for (const lang of ["ar", "en"] as const) {
     await f.contacts.locator("summary").click();
     await expect(f.contacts.locator("input")).toHaveCount(4);
     await f.contacts
-      .getByRole("button", { name: f.ar ? "حذف" : "Remove", exact: true })
+      .getByRole("button", {
+        name: f.ar ? "حذف جهة اتصال 1" : "Remove contact person 1",
+        exact: true,
+      })
       .click();
     await expect(f.contacts.locator("input")).toHaveCount(0);
     await f.contacts.locator("summary").click();
@@ -118,7 +128,7 @@ for (const lang of ["ar", "en"] as const) {
     page,
   }) => {
     const f = await fixture(page, lang);
-    await f.contacts.locator("summary").click();
+    await expect(f.contacts).toHaveAttribute("open", "");
     await f.contacts
       .getByLabel(f.ar ? "الاسم 1" : "Name 1", { exact: true })
       .fill("Synthetic relative");
@@ -136,7 +146,7 @@ for (const lang of ["ar", "en"] as const) {
         exact: true,
       })
       .click();
-    await f.contacts.locator("summary").click();
+    await expect(f.contacts).toHaveAttribute("open", "");
     await expect(f.contacts.locator("input")).toHaveCount(4);
     await expect(
       f.contacts.getByLabel(f.ar ? "الاسم 1" : "Name 1", { exact: true }),
@@ -151,12 +161,12 @@ for (const lang of ["ar", "en"] as const) {
     page,
   }) => {
     const f = await fixture(page, lang);
-    await f.contacts.locator("summary").click();
+    await expect(f.contacts).toHaveAttribute("open", "");
     await expect(f.contacts.locator("input")).toHaveCount(4);
     await fillPatient(f.dialog);
     await f.dialog
       .getByRole("button", {
-        name: f.ar ? "حفظ المريض" : "Save patient",
+        name: f.ar ? "حفظ" : "Save",
         exact: true,
       })
       .click();
@@ -171,7 +181,7 @@ for (const lang of ["ar", "en"] as const) {
     page,
   }) => {
     const f = await fixture(page, lang);
-    await f.contacts.locator("summary").click();
+    await expect(f.contacts).toHaveAttribute("open", "");
     await fillPatient(f.dialog);
     const name = f.contacts.getByLabel(f.ar ? "الاسم 1" : "Name 1", {
         exact: true,
@@ -181,7 +191,7 @@ for (const lang of ["ar", "en"] as const) {
         { exact: true },
       ),
       save = f.dialog.getByRole("button", {
-        name: f.ar ? "حفظ المريض" : "Save patient",
+        name: f.ar ? "حفظ" : "Save",
         exact: true,
       });
     await f.contacts
@@ -217,14 +227,16 @@ for (const lang of ["ar", "en"] as const) {
     await expect(time).toBeVisible();
     const order = await f.dialog.evaluate((dialog) => {
       const time = dialog.querySelector(".registration-arrival-time")!,
-        intake = dialog.querySelector(".registration-intake-details")!,
-        results = dialog.querySelector(".registration-results-details")!,
+        complaint = dialog.querySelector(".registration-complaint-details")!,
+        measurements = dialog.querySelector(
+          ".registration-measurements-details",
+        )!,
         footer = dialog.querySelector(".reception-dialog-footer")!,
         before = (a: Node, b: Node) =>
           !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
       return {
-        afterIntake: before(intake, time),
-        afterResults: before(results, time),
+        afterComplaint: before(complaint, time),
+        afterMeasurements: before(measurements, time),
         beforeFooter: before(time, footer),
         laterEditableFields: Array.from(
           dialog.querySelectorAll("input, select, textarea"),
@@ -234,8 +246,8 @@ for (const lang of ["ar", "en"] as const) {
       };
     });
     expect(order).toEqual({
-      afterIntake: true,
-      afterResults: true,
+      afterComplaint: true,
+      afterMeasurements: true,
       beforeFooter: true,
       laterEditableFields: [],
     });
@@ -249,7 +261,7 @@ for (const lang of ["ar", "en"] as const) {
     await time.locator('input[type="datetime-local"]').fill(chosen);
     await f.dialog
       .getByRole("button", {
-        name: f.ar ? "تسجيل في الانتظار" : "Register in waiting",
+        name: f.ar ? "حفظ" : "Save",
         exact: true,
       })
       .click();

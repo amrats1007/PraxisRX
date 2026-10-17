@@ -3,7 +3,10 @@ import {
   openReceptionFilters,
   receptionFixture,
 } from "./helpers/reception-fixture";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+
 test.use({ serviceWorkers: "block" });
+test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 for (const lang of ["en", "ar"])
   for (const theme of ["light", "dark"])
     for (const width of [320, 390, 736, 1024])
@@ -81,11 +84,11 @@ for (const lang of ["ar", "en"] as const) {
       const queue = page.locator(".reception-queue-panel"),
         bookings = page.locator(".reception-booking-panel"),
         queueToggle = queue.getByRole("button", {
-          name: ar ? "الفلاتر" : "Filters",
+          name: ar ? "تصفية" : "Filters",
           exact: true,
         }),
         bookingToggle = bookings.getByRole("button", {
-          name: ar ? "الفلاتر" : "Filters",
+          name: ar ? "تصفية" : "Filters",
           exact: true,
         }),
         arrival = queue.getByRole("combobox", {
@@ -104,7 +107,7 @@ for (const lang of ["ar", "en"] as const) {
       ).toBeVisible();
       await expect(
         bookings.getByRole("heading", {
-          name: ar ? "قائمة الحجوزات" : "Booking list",
+          name: ar ? "قائمة الحجز" : "Booking list",
           exact: true,
         }),
       ).toBeVisible();
@@ -112,37 +115,43 @@ for (const lang of ["ar", "en"] as const) {
         [queue, queueToggle],
         [bookings, bookingToggle],
       ] as const) {
-        const heading = (await panel
-            .getByRole("heading")
-            .first()
-            .boundingBox())!,
-          collapse = (await panel
-            .locator(":scope > header > button")
+        const collapse = (await panel
+            .locator(":scope > header .reception-panel-header-actions > button")
             .last()
             .boundingBox())!,
           button = (await toggle.boundingBox())!,
-          gapStart =
-            heading.x < collapse.x
-              ? heading.x + heading.width
-              : collapse.x + collapse.width,
-          gapEnd = heading.x < collapse.x ? collapse.x : heading.x;
+          gap =
+            Math.max(button.x, collapse.x) -
+            Math.min(button.x + button.width, collapse.x + collapse.width);
         expect(
-          Math.abs(button.x + button.width / 2 - (gapStart + gapEnd) / 2),
+          Math.abs(
+            button.y + button.height / 2 - collapse.y - collapse.height / 2,
+          ),
         ).toBeLessThanOrEqual(2);
+        expect(gap).toBeGreaterThanOrEqual(-1);
+        expect(gap).toBeLessThanOrEqual(12);
         const controls = await panel
           .locator(":scope > header > *")
           .evaluateAll((items) =>
-            items
-              .map((item) => {
-                const { x, width } = item.getBoundingClientRect();
-                return { x, width };
-              })
-              .sort((a, b) => a.x - b.x),
+            items.map((item) => {
+              const { x, y, width, height } = item.getBoundingClientRect();
+              return { x, y, width, height };
+            }),
           );
         for (let index = 1; index < controls.length; index++)
-          expect(controls[index].x).toBeGreaterThanOrEqual(
-            controls[index - 1].x + controls[index - 1].width - 1,
-          );
+          for (let before = 0; before < index; before++)
+            expect(
+              Math.min(
+                Math.min(
+                  controls[index].x + controls[index].width,
+                  controls[before].x + controls[before].width,
+                ) - Math.max(controls[index].x, controls[before].x),
+                Math.min(
+                  controls[index].y + controls[index].height,
+                  controls[before].y + controls[before].height,
+                ) - Math.max(controls[index].y, controls[before].y),
+              ),
+            ).toBeLessThanOrEqual(1);
       }
       for (const toggle of [queueToggle, bookingToggle]) {
         await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -318,7 +327,7 @@ test("RTL keyboard resize and old overlay preferences retain reachable list layo
         Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x),
       ).toBeLessThanOrEqual(1);
       await expect(
-        page.getByRole("button", { name: "القائمتان", exact: true }),
+        page.getByRole("button", { name: "الانتظار والحجز", exact: true }),
       ).toHaveAttribute("aria-pressed", "true");
     }
     expect(

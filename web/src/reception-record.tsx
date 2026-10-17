@@ -1,0 +1,358 @@
+import {
+  Children,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
+import {
+  ChevronLeft,
+  ChevronRight,
+  MoreHorizontal,
+  StickyNote,
+  type LucideIcon,
+} from "lucide-react";
+
+export type ReceptionPresentation = "compact" | "ledger";
+export type ReceptionTone = "neutral" | "teal" | "blue" | "warning" | "danger";
+
+export function ReceptionPill({
+  children,
+  Icon,
+  tone = "neutral",
+  title,
+  label,
+  className = "",
+}: {
+  children: ReactNode;
+  Icon?: LucideIcon;
+  tone?: ReceptionTone;
+  title?: string;
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <span
+      className={`reception-status reception-pill ${className}`}
+      data-tone={tone}
+      title={title}
+      aria-label={label}
+    >
+      {Icon && <Icon size={14} aria-hidden="true" />}
+      <span>{children}</span>
+    </span>
+  );
+}
+
+export function ReceptionFact({
+  children,
+  Icon,
+  title,
+  className = "",
+}: {
+  children: ReactNode;
+  Icon?: LucideIcon;
+  title?: string;
+  className?: string;
+}) {
+  return (
+    <span
+      className={`reception-fact ${className}`}
+      title={title ?? (typeof children === "string" ? children : undefined)}
+    >
+      {Icon && <Icon size={14} aria-hidden="true" />}
+      <span>{children}</span>
+    </span>
+  );
+}
+
+export function ReceptionVisitNotes({
+  notes,
+  lang,
+}: {
+  notes: unknown;
+  lang: string;
+}) {
+  const text = typeof notes === "string" ? notes.trim() : "";
+  if (!text) return null;
+  const label = lang === "ar" ? "ملاحظات" : "Notes";
+  return (
+    <div className="reception-row-notes" role="note" aria-label={label}>
+      <ReceptionFact
+        Icon={StickyNote}
+        className="reception-visit-notes"
+        title={text}
+      >
+        {label}: <bdi dir="auto">{text}</bdi>
+      </ReceptionFact>
+    </div>
+  );
+}
+
+export function ReceptionBadgeStrip({
+  children,
+  lang,
+}: {
+  children: ReactNode;
+  lang: string;
+}) {
+  const id = useId(),
+    shell = useRef<HTMLDivElement>(null),
+    viewport = useRef<HTMLDivElement>(null);
+  const badges = Children.toArray(children),
+    rtl = lang === "ar";
+  const widths = useRef<number[]>([]);
+  const [page, setPage] = useState({
+    start: 0,
+    end: badges.length,
+    overflow: false,
+  });
+  useLayoutEffect(() => {
+    const root = shell.current!,
+      row = viewport.current!;
+    let active = true;
+    const measure = () => {
+      if (!active || !root.clientWidth) return;
+      const items = Array.from(row.children) as HTMLElement[];
+      // Measure intrinsic badge sizes before choosing whole badges for this page.
+      // Hidden badges stay measurable, but do not take space or enter the accessibility tree.
+      for (const item of items) {
+        item.style.width = "max-content";
+        item.style.maxWidth = "none";
+      }
+      const sizes = items.map((item) => item.getBoundingClientRect().width);
+      for (const item of items) {
+        item.style.removeProperty("width");
+        item.style.removeProperty("max-width");
+      }
+      widths.current = sizes;
+      const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+      const total =
+        sizes.reduce((sum, size) => sum + size, 0) +
+        Math.max(0, sizes.length - 1) * gap;
+      const overflow = total > root.clientWidth + 1;
+      const rootStyle = getComputedStyle(root);
+      const available =
+        root.clientWidth -
+        (overflow
+          ? 2 *
+            ((parseFloat(
+              rootStyle.getPropertyValue("--reception-badge-arrow-size"),
+            ) || 24) +
+              (parseFloat(rootStyle.columnGap) || 0))
+          : 0);
+      const start = overflow
+        ? Math.min(page.start, Math.max(0, sizes.length - 1))
+        : 0;
+      let end = start,
+        used = 0;
+      while (end < sizes.length) {
+        const next = sizes[end] + (end > start ? gap : 0);
+        if (end > start && used + next > available + 1) break;
+        used += next;
+        end++;
+      }
+      setPage((current) =>
+        current.start === start &&
+        current.end === end &&
+        current.overflow === overflow
+          ? current
+          : { start, end, overflow },
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(root);
+    observer.observe(row);
+    document.fonts.ready.then(measure);
+    document.fonts.addEventListener("loadingdone", measure);
+    return () => {
+      active = false;
+      observer.disconnect();
+      document.fonts.removeEventListener("loadingdone", measure);
+    };
+  }, [children, lang, page.start]);
+  const advance = () =>
+    setPage((current) => ({ ...current, start: current.end }));
+  const back = () => {
+    const row = viewport.current!;
+    const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+    let start = page.start - 1,
+      used = widths.current[start] || 0;
+    while (
+      start > 0 &&
+      used + gap + widths.current[start - 1] <= row.clientWidth + 1
+    ) {
+      used += gap + widths.current[--start];
+    }
+    setPage((current) => ({ ...current, start: Math.max(0, start) }));
+  };
+  const arrow = (left: boolean) => {
+    const next = left === rtl;
+    const label = rtl
+      ? left
+        ? "إظهار الشارات جهة اليسار"
+        : "إظهار الشارات جهة اليمين"
+      : left
+        ? "Show badges to the left"
+        : "Show badges to the right";
+    const Icon = left ? ChevronLeft : ChevronRight;
+    return (
+      <button
+        type="button"
+        className={`reception-badge-arrow reception-badge-arrow--${left ? "left" : "right"}`}
+        aria-label={label}
+        title={label}
+        aria-controls={id}
+        disabled={next ? page.end >= badges.length : page.start === 0}
+        onClick={next ? advance : back}
+      >
+        <Icon size={14} aria-hidden="true" />
+      </button>
+    );
+  };
+  return (
+    <div
+      ref={shell}
+      className="reception-badge-strip"
+      data-overflow={page.overflow}
+    >
+      {page.overflow && arrow(true)}
+      <div
+        ref={viewport}
+        id={id}
+        className="reception-row-secondary"
+        dir={rtl ? "rtl" : "ltr"}
+      >
+        {badges.map((badge, index) => (
+          <span
+            key={(badge as { key?: string }).key ?? index}
+            className="reception-badge-item"
+            data-visible={index >= page.start && index < page.end}
+            aria-hidden={index < page.start || index >= page.end || undefined}
+            inert={index < page.start || index >= page.end}
+          >
+            {badge}
+          </span>
+        ))}
+      </div>
+      {page.overflow && arrow(false)}
+    </div>
+  );
+}
+
+// Keep the disclosure anchored to its row while its panel escapes table scroll
+// clipping. Native summary keyboard behavior and ordinary buttons remain usable.
+export function ReceptionActionMenu({
+  children,
+  label,
+}: {
+  children: ReactNode;
+  label: string;
+}) {
+  const id = useId();
+  const trigger = useRef<HTMLDetailsElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState({ top: 0, left: 0 });
+  const close = (restoreFocus = false) => {
+    setOpen(false);
+    if (restoreFocus) trigger.current?.querySelector("summary")?.focus();
+  };
+  useEffect(() => {
+    if (!open) return;
+    const anchor = trigger.current?.getBoundingClientRect();
+    const menu = panel.current?.getBoundingClientRect();
+    if (anchor && menu) {
+      setPosition({
+        left: Math.max(
+          8,
+          Math.min(anchor.right - menu.width, innerWidth - menu.width - 8),
+        ),
+        top:
+          anchor.bottom + menu.height + 8 <= innerHeight
+            ? anchor.bottom + 5
+            : Math.max(8, anchor.top - menu.height - 5),
+      });
+    }
+    panel.current
+      ?.querySelector<HTMLButtonElement>("button:not(:disabled)")
+      ?.focus();
+    const outside = (event: PointerEvent | FocusEvent) => {
+      const target = event.target;
+      if (
+        target instanceof Node &&
+        !trigger.current?.contains(target) &&
+        !panel.current?.contains(target)
+      )
+        close();
+    };
+    const move = (event: Event) => {
+      if (event.target instanceof Node && panel.current?.contains(event.target))
+        return;
+      close();
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("scroll", move, true);
+    window.addEventListener("resize", move);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("scroll", move, true);
+      window.removeEventListener("resize", move);
+    };
+  }, [open]);
+  return (
+    <details ref={trigger} className="reception-action-menu" open={open}>
+      <summary
+        aria-label={label}
+        title={label}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={(event) => {
+          event.preventDefault();
+          setOpen((current) => !current);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            setOpen(true);
+          }
+          if (event.key === "Escape") close(true);
+        }}
+      >
+        <MoreHorizontal size={18} aria-hidden="true" />
+      </summary>
+      {open &&
+        createPortal(
+          <div
+            id={id}
+            ref={panel}
+            className="reception-action-menu-items"
+            role="group"
+            aria-label={label}
+            style={{ position: "fixed", ...position }}
+            dir={document.documentElement.dir || "ltr"}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                close(true);
+              }
+            }}
+            onClick={(event) => {
+              if ((event.target as Element).closest("button:not(:disabled)"))
+                close();
+            }}
+          >
+            {children}
+          </div>,
+          document.body,
+        )}
+    </details>
+  );
+}

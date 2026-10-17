@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import {
   openReceptionFilters,
   receptionFixture,
@@ -57,7 +58,7 @@ async function fixture(
     panel,
     reads,
     date: page.getByLabel(
-      options.lang === "ar" ? "تاريخ المواعيد" : "Appointment date",
+      options.lang === "ar" ? "تاريخ الحجز" : "Booking date",
       { exact: true },
     ),
   };
@@ -355,41 +356,46 @@ test("server rollover retains an open cancellation for its selected booking day"
   expect(f.mutations).toHaveLength(0);
 });
 
-test("rollover retains a booking advance after its editor has already closed", async ({
-  page,
-}) => {
-  const f = await fixture(page);
-  await f.date.fill("2026-10-12");
-  await f.date.fill("2026-10-13");
-  await expect(f.panel).toContainText("Nour 2026-10-13");
-  await f.panel
-    .getByRole("button", { name: "Nour 2026-10-13", exact: true })
-    .click();
-  await expect(page.locator("#reception-registration-dialog")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.locator("#reception-registration-dialog")).toHaveCount(0);
-  const collect = page.getByRole("button", {
-    name: "Collect booking advance",
-    exact: true,
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} closing a booking editor and day rollover never expose booking collection`, async ({
+    page,
+  }) => {
+    await serveRegistrationBuild(page);
+    const f = await fixture(page, { lang });
+    await f.date.fill("2026-10-12");
+    await f.date.fill("2026-10-13");
+    await expect(f.panel).toContainText("Nour 2026-10-13");
+    await f.panel
+      .getByRole("button", { name: "Nour 2026-10-13", exact: true })
+      .click();
+    await expect(page.locator("#reception-registration-dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#reception-registration-dialog")).toHaveCount(0);
+    const collect = page.getByRole("button", {
+      name: lang === "ar" ? "تحصيل مقدم الموعد" : "Collect booking advance",
+      exact: true,
+    });
+    const advance = page.getByRole("dialog", {
+      name: lang === "ar" ? "مقدم الموعد" : "Booking advance",
+      exact: true,
+    });
+    await expect(collect).toHaveCount(0);
+    await expect(advance).toHaveCount(0);
+    await expect(page.locator(".reception-selection")).toHaveCount(0);
+    f.setDay({
+      ...f.day(),
+      day: "2026-10-14",
+      serverNow: "2026-10-13T21:00:01Z",
+      nextDayAt: "2026-10-14T21:00:00Z",
+    });
+    await f.pushEvent("reception.queue.changed");
+    await expect(collect).toHaveCount(0);
+    await expect(advance).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.locator(".reception-selection")).toHaveCount(0);
+    if (lang === "ar")
+      await page.locator(".reception-desk").screenshot({
+        path: test.info().outputPath("booking-without-collection-ar.png"),
+      });
+    expect(f.mutations).toHaveLength(0);
   });
-  await expect(collect).toBeVisible();
-  await collect.click();
-  const advance = page.getByRole("dialog", {
-    name: "Booking advance",
-    exact: true,
-  });
-  await expect(advance).toBeVisible();
-  f.setDay({
-    ...f.day(),
-    day: "2026-10-14",
-    serverNow: "2026-10-13T21:00:01Z",
-    nextDayAt: "2026-10-14T21:00:00Z",
-  });
-  await f.pushEvent("reception.queue.changed");
-  await expect(advance).toBeVisible();
-  await expect(collect).toHaveCount(1);
-  await expect(page.locator(".reception-selection")).toContainText(
-    "Nour 2026-10-13",
-  );
-  expect(f.mutations).toHaveLength(0);
-});

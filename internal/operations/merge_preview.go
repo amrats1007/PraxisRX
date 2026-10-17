@@ -40,7 +40,7 @@ func mergeReview(ctx context.Context, q queryer, source, target string) (map[str
 		return nil, err
 	}
 	family := "(patient_id IN " + staffPatientFamily + " OR patient_id IN " + staffPatientFamily + ")"
-	appointments, err := rows(ctx, q, "SELECT id,patient_id,start_at,end_at,visit_type,priority,status,version FROM appointments WHERE "+family+" AND status='scheduled' ORDER BY start_at,id LIMIT 1001", source, target)
+	appointments, err := rows(ctx, q, "SELECT a.id,a.patient_id,a.start_at,a.end_at,a.visit_type,a.priority,a.status,a.version,"+bookingPositionFields+" FROM appointments a"+bookingPositionJoin+" WHERE "+family+" AND a.status='scheduled' ORDER BY COALESCE(bp.booking_day,a.start_at),bp.booking_order,a.id LIMIT 1001", source, target)
 	if err != nil {
 		return nil, err
 	}

@@ -4,11 +4,13 @@ import {
   openReceptionFilters,
   receptionFixture,
 } from "./helpers/reception-fixture";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 // Synthetic routes require the same worker isolation as reception-layout tests.
 test.use({ serviceWorkers: "block" });
+test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 const code = buildSync({
   stdin: {
-    contents: `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{RegistrationDialog}from'./src/registration-dialog';import{ExternalResultCard}from'./src/external-result-form';import{QueuePanel}from'./src/reception-queue';import{AppContext}from'./src/ui';import{dictionary}from'./src/i18n';const which=document.body.dataset.case;const actor={id:'synthetic',portal:'staff',permissions:which==='external'?['clinical.sign']:['*']};function Fixture(){const[ready,setReady]=useState(false);window.reviewReady=()=>setReady(true);const context={lang:'en',t:k=>dictionary.en[k]||k,actor,online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:{current:{}},receptionDrafts:{current:{}},changed:()=>{},notify:()=>{}};const patient={id:'original-child',name:'Synthetic Child',dob:'2022-01-01',phone:'01000000000'};const appointment={id:'original-appointment',patientId:patient.id,patientName:patient.name,version:3,visitType:'exam',priority:'normal',status:'no_show',startAt:'2020-01-14T09:00:00Z',endAt:'2020-01-14T09:05:00Z',priceMinor:2500};const row={id:'visit:visit-a',kind:'visit',patientId:patient.id,canonicalPatientId:patient.id,patientName:patient.name,dob:patient.dob,visitId:'visit-a',version:1,status:'waiting',operatingDay:'2026-10-14',visitType:'exam',priority:'normal',source:'staff',readiness:{paymentStatus:ready?'settled':'outstanding',preparationStatus:ready?'complete':'incomplete',settled:ready,hasPendingTransfer:false}};return <AppContext.Provider value={context}>{which==='external'?<ExternalResultCard id='external-a'/>:which==='queue'?<QueuePanel day={{day:'2026-10-14',rows:[row],counts:{expected:0,waiting:1,inRoom:0,previous:0},room:null}} columns={['name'] } onSelect={()=>{}}/>:<RegistrationDialog clinic={{visitTypes:[{id:'exam',nameEn:'Examination',enabled:true,priceMinor:2500}]}} patient={patient} appointment={appointment} initialMode='arrival' onClose={()=>{}} onSaved={c=>{window.reviewSaved=c;}}/>}</AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
+    contents: `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{RegistrationDialog}from'./src/registration-dialog';import{ExternalResultCard}from'./src/external-result-form';import{QueuePanel}from'./src/reception-queue';import{AppContext}from'./src/ui';import{dictionary}from'./src/i18n';const which=document.body.dataset.case;const actor={id:'synthetic',portal:'staff',permissions:which==='external'?['clinical.sign']:['*']};function Fixture(){const[ready,setReady]=useState(false);window.reviewReady=()=>setReady(true);const context={lang:'en',t:k=>dictionary.en[k]||k,actor,online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:{current:{}},receptionDrafts:{current:{}},changed:()=>{},notify:()=>{}};const patient={id:'original-child',name:'Synthetic Child',dob:'2022-01-01',phone:'01000000000'};const appointment={id:'original-appointment',patientId:patient.id,patientName:patient.name,version:3,visitType:'exam',priority:'normal',status:'no_show',startAt:'2020-01-14T09:00:00Z',endAt:'2020-01-14T09:05:00Z',priceMinor:2500};const row={id:'visit:visit-a',kind:'visit',patientId:patient.id,canonicalPatientId:patient.id,patientName:patient.name,dob:patient.dob,visitId:'visit-a',version:1,status:'waiting',operatingDay:'2026-10-14',visitType:'exam',priority:'normal',source:'staff',readiness:{paymentStatus:ready?'settled':'outstanding',preparationStatus:ready?'complete':'incomplete',settled:ready,hasPendingTransfer:false}};return <AppContext.Provider value={context}>{which==='external'?<ExternalResultCard id='external-a'/>:which==='queue'?<QueuePanel day={{day:'2026-10-14',rows:[row],counts:{expected:0,waiting:1,inRoom:0, postConsultation: 0,previous:0},room:null}} columns={['name'] } onSelect={()=>{}}/>:<RegistrationDialog clinic={{visitTypes:[{id:'exam',nameEn:'Examination',enabled:true,priceMinor:2500}]}} patient={patient} appointment={appointment} initialMode='arrival' onClose={()=>{}} onSaved={c=>{window.reviewSaved=c;}}/>}</AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
     resolveDir: process.cwd(),
     loader: "tsx",
   },
@@ -146,22 +148,28 @@ test("review fix signing-only staff can inspect the exact uploaded report", asyn
     ),
   ).toBe(false);
 });
-test("review fix queue readiness remains visible with old saved columns and live changes", async ({
+test("review fix queue fee remains visible without preparation badges across live changes", async ({
   page,
 }) => {
   await fixture(page, "queue");
   await expect(
-    page.getByText("Outstanding fee", { exact: true }),
+    page.getByLabel("Outstanding fee", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText("Preparation incomplete", { exact: true }),
-  ).toBeVisible();
+    page.getByLabel("Preparation incomplete", { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Enter room", exact: true }),
+  ).toBeDisabled();
   await page.evaluate(() => (window as any).reviewReady());
-  await expect(page.getByText("Fees settled", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Fees settled", { exact: true })).toBeVisible();
   await expect(
-    page.getByText("Preparation complete", { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByText("Outstanding fee", { exact: true })).toHaveCount(
+    page.getByLabel("Preparation complete", { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Enter room", exact: true }),
+  ).toBeEnabled();
+  await expect(page.getByLabel("Outstanding fee", { exact: true })).toHaveCount(
     0,
   );
 });
@@ -236,7 +244,7 @@ for (const permission of ["none", "payments.record", "visits.intake"])
     ).toHaveCount(permission === "payments.record" ? 1 : 0);
     await expect(
       queue.getByRole("columnheader", { name: "Preparation", exact: true }),
-    ).toHaveCount(permission === "visits.intake" ? 1 : 0);
+    ).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "Customize desk", exact: true }),
     ).toHaveCount(0);

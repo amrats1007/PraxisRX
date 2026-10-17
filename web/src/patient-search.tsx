@@ -1,13 +1,23 @@
 import { useEffect, useId, useRef, useState } from "react";
+import {
+  CalendarDays,
+  createLucideIcon,
+  Folder,
+  MapPin,
+  Phone,
+  UserRound,
+  UsersRound,
+} from "lucide-react";
+import "./patient-search.css";
 import { westernDigits } from "./i18n";
-import { api, type Row } from "./api";
+import { api, list, parse, type Row } from "./api";
 import { day, useApp } from "./ui";
 import {
   receptionAge,
   receptionCapabilities,
   receptionPatientReference,
 } from "./reception-model";
-export function usePatientMatches(query: string) {
+export function usePatientMatches(query: string, maxResults?: number) {
   const { actor, receptionAccessPending } = useApp();
   const c = receptionCapabilities(actor);
   const [rows, setRows] = useState<Row[]>([]),
@@ -21,7 +31,9 @@ export function usePatientMatches(query: string) {
     if (!query.trim() || !c.registryRead || receptionAccessPending) return;
     const timer = setTimeout(() => {
       api<Row[]>(
-        "/staff/patients?search=" + encodeURIComponent(query.trim()),
+        "/staff/patients?search=" +
+          encodeURIComponent(query.trim()) +
+          (maxResults === undefined ? "" : "&limit=" + maxResults),
         "GET",
         undefined,
         undefined,
@@ -30,7 +42,9 @@ export function usePatientMatches(query: string) {
       )
         .then((data) => {
           if (current === generation.current && !controller.signal.aborted)
-            setRows(data);
+            setRows(
+              maxResults === undefined ? data : data.slice(0, maxResults),
+            );
         })
         .catch((e) => {
           if (!controller.signal.aborted && current === generation.current)
@@ -41,7 +55,7 @@ export function usePatientMatches(query: string) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, c.registryRead, receptionAccessPending]);
+  }, [query, maxResults, c.registryRead, receptionAccessPending]);
   return { rows, error };
 }
 export function PatientIdentity({ patient }: { patient: Row }) {
@@ -63,12 +77,184 @@ export function PatientIdentity({ patient }: { patient: Row }) {
     </span>
   );
 }
+const MaleIcon = createLucideIcon("Mars", [
+  ["circle", { cx: "10", cy: "14", r: "6", key: "circle" }],
+  ["path", { d: "m14.5 9.5 6-6M15 3h6v6", key: "arrow" }],
+]);
+const FemaleIcon = createLucideIcon("Venus", [
+  ["circle", { cx: "12", cy: "8", r: "5", key: "circle" }],
+  ["path", { d: "M12 13v8m-3-3h6", key: "cross" }],
+]);
+function PatientSearchResult({ patient }: { patient: Row }) {
+  const { lang, t } = useApp();
+  const ar = lang === "ar";
+  const gender =
+    patient.gender === "male" || patient.gender === "female"
+      ? patient.gender
+      : "unknown";
+  const GenderIcon =
+    gender === "male" ? MaleIcon : gender === "female" ? FemaleIcon : UserRound;
+  const dob = typeof patient.dob === "string" ? patient.dob : "";
+  const parsedDob = /^\d{4}-\d{2}-\d{2}$/.test(dob)
+    ? new Date(dob + "T00:00:00Z")
+    : null;
+  const birthDate =
+    parsedDob &&
+    !isNaN(parsedDob.getTime()) &&
+    parsedDob.toISOString().slice(0, 10) === dob &&
+    dob <= day()
+      ? (patient.dobEstimated ? "≈ " : "") + dob.split("-").reverse().join("/")
+      : "";
+  const contacts = list(parse(patient.contacts))
+    .filter(
+      (contact) =>
+        contact && typeof contact === "object" && !Array.isArray(contact),
+    )
+    .map((contact) => ({
+      name: typeof contact.name === "string" ? contact.name.trim() : "",
+      relationship:
+        typeof contact.relationship === "string"
+          ? contact.relationship.trim()
+          : "",
+      phone:
+        typeof contact.phone === "string"
+          ? westernDigits(contact.phone).trim()
+          : "",
+      address:
+        typeof contact.address === "string" ? contact.address.trim() : "",
+    }))
+    .filter((contact) => Object.values(contact).some(Boolean));
+  const details = [
+    {
+      field: "file",
+      label: ar ? "الملف" : "File",
+      value: receptionPatientReference(patient),
+      Icon: Folder,
+    },
+    {
+      field: "age",
+      label: ar ? "العمر" : "Age",
+      value:
+        (patient.dobEstimated ? "≈ " : "") +
+        receptionAge(patient.dob, day(), lang),
+      Icon: CalendarDays,
+    },
+    {
+      field: "dob",
+      label: ar ? "تاريخ الميلاد" : "Birth date",
+      value: birthDate,
+      Icon: CalendarDays,
+    },
+    {
+      field: "gender",
+      label: ar ? "النوع" : "Gender",
+      value:
+        patient.gender === "male" ||
+        patient.gender === "female" ||
+        patient.gender === "unknown"
+          ? t(patient.gender)
+          : ar
+            ? "غير مسجل"
+            : "Not recorded",
+      Icon: GenderIcon,
+    },
+    {
+      field: "phone",
+      label: ar ? "الهاتف" : "Phone",
+      value: westernDigits(patient.phone).trim(),
+      Icon: Phone,
+    },
+    {
+      field: "address",
+      label: ar ? "العنوان" : "Address",
+      value: String(patient.address ?? "").trim(),
+      Icon: MapPin,
+    },
+  ].filter(({ value }) => value);
+  return (
+    <span className="patient-search-result">
+      <span
+        className="patient-search-result-avatar"
+        data-gender={gender}
+        aria-hidden="true"
+      >
+        <GenderIcon size={20} />
+      </span>
+      <span className="patient-search-result-body">
+        <strong className="patient-search-result-name">
+          <bdi dir="auto">{patient.name || patient.patientName}</bdi>
+        </strong>
+        <span className="patient-search-result-meta">
+          {details.map(({ field, label, value, Icon }) => (
+            <span
+              className="patient-search-result-detail"
+              data-field={field}
+              key={field}
+              title={value}
+            >
+              <Icon size={13} aria-hidden="true" />
+              <span className="patient-search-result-label">{label}</span>{" "}
+              <bdi
+                dir={
+                  field === "file" || field === "phone" || field === "dob"
+                    ? "ltr"
+                    : "auto"
+                }
+              >
+                {value}
+              </bdi>
+            </span>
+          ))}
+        </span>
+        {contacts.length > 0 && (
+          <span className="patient-search-result-contacts">
+            <span className="patient-search-result-contacts-label">
+              <UsersRound size={13} aria-hidden="true" />
+              {ar ? "جهات الاتصال" : "Contact persons"}
+            </span>
+            {contacts.map((contact, index) => (
+              <span className="patient-search-result-contact" key={index}>
+                {contact.name && (
+                  <bdi className="patient-search-contact-name" dir="auto">
+                    {contact.name}
+                  </bdi>
+                )}
+                {contact.relationship && (
+                  <bdi
+                    className="patient-search-contact-relationship"
+                    dir="auto"
+                  >
+                    {contact.relationship}
+                  </bdi>
+                )}
+                {contact.phone && (
+                  <span className="patient-search-contact-detail">
+                    <Phone size={12} aria-hidden="true" />
+                    <bdi dir="ltr">{contact.phone}</bdi>
+                  </span>
+                )}
+                {contact.address && (
+                  <span className="patient-search-contact-detail">
+                    <MapPin size={12} aria-hidden="true" />
+                    <bdi dir="auto">{contact.address}</bdi>
+                  </span>
+                )}
+              </span>
+            ))}
+          </span>
+        )}
+      </span>
+    </span>
+  );
+}
 export function PatientSearch({
   value,
   onSelect,
   onNew,
   label,
   placeholder,
+  maxResults,
+  resultPresentation,
   showNew = true,
   newLabel,
   newAfterSearch = false,
@@ -78,6 +264,8 @@ export function PatientSearch({
   onNew: () => void;
   label?: string;
   placeholder?: string;
+  maxResults?: number;
+  resultPresentation?: "reception";
   showNew?: boolean;
   newLabel?: string;
   newAfterSearch?: boolean;
@@ -89,7 +277,8 @@ export function PatientSearch({
     [open, setOpen] = useState(false),
     [active, setActive] = useState(-1);
   const id = useId(),
-    matches = usePatientMatches(query);
+    matches = usePatientMatches(query, maxResults);
+  const container = useRef<HTMLDivElement>(null);
   const canCreate = c.registryWrite && showNew && !receptionAccessPending;
   const createInResults = canCreate && newAfterSearch && !!query.trim();
   const optionCount = matches.rows.length + Number(createInResults);
@@ -100,6 +289,29 @@ export function PatientSearch({
   useEffect(() => {
     setActive(-1);
   }, [matches.rows]);
+  useEffect(() => {
+    if (resultPresentation !== "reception" || !resultsOpen || active < 0)
+      return;
+    container.current
+      ?.querySelector('[role="option"][aria-selected="true"]')
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [active, resultsOpen, resultPresentation]);
+  useEffect(() => {
+    if (!open) return;
+    const dismissOutside = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        container.current &&
+        !container.current.contains(event.target)
+      ) {
+        setOpen(false);
+        setActive(-1);
+      }
+    };
+    document.addEventListener("pointerdown", dismissOutside, true);
+    return () =>
+      document.removeEventListener("pointerdown", dismissOutside, true);
+  }, [open]);
   const choose = (row: Row) => {
     setOpen(false);
     onSelect(row);
@@ -110,7 +322,11 @@ export function PatientSearch({
     onNew();
   };
   return (
-    <div className="patient-search">
+    <div
+      className="patient-search"
+      data-result-presentation={resultPresentation}
+      ref={container}
+    >
       <label>
         {label || (ar ? "البحث عن الطفل" : "Search child")}
         <input
@@ -181,7 +397,11 @@ export function PatientSearch({
               key={row.id}
               onClick={() => choose(row)}
             >
-              <PatientIdentity patient={row} />
+              {resultPresentation === "reception" ? (
+                <PatientSearchResult patient={row} />
+              ) : (
+                <PatientIdentity patient={row} />
+              )}
             </button>
           ))}
           {createInResults && (

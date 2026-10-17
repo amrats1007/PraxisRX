@@ -1,0 +1,1302 @@
+.reception-desk {
+  --reception-info: #246b8d;
+  --reception-info-soft: #eaf5fc;
+  --reception-urgent-bg: color-mix(in srgb, var(--danger) 12%, var(--surface));
+}
+
+html[data-theme="dark"] .reception-desk {
+  --reception-info: #8accf0;
+  --reception-info-soft: #243c4a;
+  --reception-urgent-bg: color-mix(in srgb, var(--danger) 18%, var(--surface));
+}
+
+.reception-desk .reception-arrangement-buttons {
+  margin-inline-start: 4px;
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--border);
+}
+
+.reception-desk[data-layout="stacked"] .reception-panels {
+  flex-direction: column;
+  gap: 16px;
+}
+
+.reception-desk[data-layout="stacked"] .reception-panel {
+  flex: auto;
+  width: 100%;
+}
+
+.reception-desk .reception-panel {
+  container: reception-list / inline-size;
+}
+
+.reception-desk .reception-panel:has(.reception-list-table) {
+  overflow: visible;
+}
+
+.reception-desk
+  :is(.reception-filters, .reception-booking-tools):not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  padding: 12px 14px;
+}
+
+.reception-desk :is(.reception-filters, .reception-booking-tools) > details {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 8px 0 0;
+}
+
+.reception-desk
+  :is(.reception-filters, .reception-booking-tools)
+  > details
+  > summary {
+  padding-block: 3px;
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reception-desk .reception-filter-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  padding-top: 10px;
+}
+
+.reception-desk :is(.reception-filters, .reception-booking-tools) label {
+  min-width: 0;
+  margin: 0;
+  gap: 5px;
+}
+
+.reception-desk
+  :is(.reception-filters, .reception-booking-tools)
+  :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 9px;
+}
+
+@container reception-list (min-width: 640px) {
+  .reception-desk .reception-filter-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container reception-list (min-width: 1100px) {
+  .reception-desk .reception-filter-fields {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container reception-list (max-width: 359px) {
+  .reception-desk
+    :is(.reception-filters, .reception-booking-tools):not([hidden]),
+  .reception-desk .reception-filter-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (pointer: coarse) {
+  .reception-desk
+    :is(.reception-filters, .reception-booking-tools)
+    :is(input, select) {
+    min-height: 44px;
+  }
+}
+
+.reception-desk .reception-panel > header {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  min-height: 60px;
+  padding: 12px 14px;
+}
+
+.reception-desk .reception-panel > header > h2 {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.reception-desk .reception-panel-header-actions {
+  display: flex;
+  grid-column: 3;
+  grid-row: 1;
+  align-items: center;
+  justify-self: end;
+  gap: 6px;
+}
+
+.reception-desk
+  .reception-panel-header-actions
+  > button:not(.reception-panel-filters-toggle) {
+  width: 34px;
+  padding: 5px;
+}
+
+.reception-desk .reception-panel > header > .reception-queue-counts {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+  flex-wrap: nowrap;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+}
+
+.reception-desk .reception-panel > header > .reception-queue-counts > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  gap: 6px;
+  min-height: 32px;
+  padding: 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--teal);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.reception-desk
+  .reception-panel
+  > header
+  > .reception-queue-counts
+  > button[aria-pressed="true"] {
+  background: var(--teal-soft);
+  border-color: var(--teal);
+  font-weight: 600;
+}
+
+.reception-desk .reception-queue-counts > button:hover {
+  background: var(--teal-soft);
+}
+
+.reception-desk .reception-queue-counts > button:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .reception-desk .reception-panel > header > .reception-queue-counts > button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+@container reception-list (max-width: 540px) {
+  .reception-desk .reception-panel > header {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .reception-desk .reception-panel-header-actions {
+    grid-column: 2;
+  }
+
+  .reception-desk .reception-panel > header > .reception-queue-counts {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+.reception-desk .reception-panel h2 {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.reception-desk .reception-panel-count {
+  display: inline-grid;
+  min-width: 25px;
+  min-height: 24px;
+  place-items: center;
+  padding-inline: 6px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.reception-desk .reception-list-table .reception-pill,
+.reception-desk .reception-list-table .reception-fact {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.6;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.reception-desk .reception-list-table .reception-pill svg,
+.reception-desk .reception-list-table .reception-fact svg {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+}
+
+.reception-desk
+  .reception-queue-panel
+  .reception-list-table
+  .reception-visit-time-badge {
+  flex: 0 0 auto;
+  min-height: 24px;
+  max-width: none;
+  white-space: nowrap;
+}
+
+.reception-desk
+  .reception-queue-panel
+  .reception-list-table
+  .reception-visit-time-badge
+  > span {
+  flex: 0 0 auto;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.reception-desk
+  .reception-queue-panel
+  .reception-list-table
+  .reception-visit-time-label {
+  font-weight: 600;
+}
+
+.reception-desk
+  .reception-queue-panel
+  .reception-list-table
+  .reception-visit-time-direct {
+  border-color: color-mix(in srgb, var(--reception-info) 14%, transparent);
+  background: var(--reception-info-soft);
+  color: var(--reception-info);
+}
+
+.reception-desk
+  .reception-queue-panel
+  .reception-list-table
+  .reception-visit-time-arrival {
+  border-color: color-mix(in srgb, var(--teal) 14%, transparent);
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+
+.reception-desk .reception-list-table .reception-pill[data-tone="teal"] {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+
+.reception-desk .reception-list-table .reception-pill[data-tone="blue"] {
+  background: var(--reception-info-soft);
+  color: var(--reception-info);
+}
+
+.reception-desk .reception-list-table .reception-pill[data-tone="warning"] {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+
+.reception-desk .reception-list-table .reception-pill[data-tone="danger"] {
+  background: color-mix(in srgb, var(--danger) 11%, var(--surface));
+  color: var(--danger);
+}
+
+.reception-desk .reception-list-table .reception-child {
+  display: block;
+  min-width: 0;
+  min-height: 26px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--navy);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.7;
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+}
+
+.reception-desk .reception-queue-panel .reception-child {
+  cursor: default;
+}
+
+.reception-desk .reception-list-table .reception-row-primary,
+.reception-desk .reception-list-table .reception-row-secondary {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  min-width: 0;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+
+.reception-desk .reception-list-table .reception-row-primary {
+  min-height: 27px;
+}
+
+.reception-desk
+  .reception-list-table
+  .reception-row-primary
+  > .reception-child {
+  flex: 1 1 auto;
+}
+
+.reception-desk
+  .reception-list-table
+  .reception-row-primary
+  > .reception-child-heading {
+  flex: 1 1 auto;
+}
+
+.reception-desk .reception-list-table .reception-row-primary > .reception-pill {
+  flex: 0 0 auto;
+}
+
+.reception-desk .reception-list-table .reception-row-secondary {
+  min-height: 25px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.reception-desk .reception-list-table .reception-row-secondary > * {
+  flex-shrink: 0;
+}
+
+.reception-desk .reception-list-table .reception-row-notes {
+  display: flex;
+  min-width: 0;
+  margin-top: 5px;
+}
+
+.reception-desk .reception-list-table .reception-visit-notes {
+  min-width: 0;
+  max-width: 100%;
+  justify-content: flex-start;
+  border-radius: 6px;
+}
+
+.reception-desk .reception-list-table .reception-visit-notes > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reception-desk .reception-list-table .reception-row-identity {
+  display: inline;
+  min-width: 0;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.7;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.reception-desk .reception-list-table .reception-row-identity > * + * {
+  margin-inline-start: 5px;
+}
+
+.reception-desk .reception-list-table .reception-ledger-patient {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.reception-desk .reception-list-table .reception-ledger-patient > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.reception-desk .reception-list-table .reception-rank {
+  position: static;
+  display: inline-grid;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.reception-desk .reception-list-table .reception-child-heading {
+  min-width: 0;
+  gap: 4px;
+}
+
+.reception-desk
+  .reception-list-table
+  .reception-child-heading
+  > .reception-child {
+  flex: 1 1 auto;
+}
+
+.reception-desk
+  .reception-list-table
+  .reception-child-heading
+  > :is(.reception-pill, .reception-patient-reference) {
+  flex: 0 0 auto;
+}
+
+.reception-desk .reception-list-table .reception-reorder-grip {
+  flex-basis: 22px;
+  width: 22px;
+  min-height: 28px;
+  padding: 2px;
+}
+
+.reception-desk .reception-list-table .reception-actions-cell,
+.reception-desk .reception-list-table .reception-row-actions {
+  margin: 0;
+}
+
+.reception-desk .reception-list-table .reception-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  gap: 5px;
+}
+
+.reception-desk .reception-list-table .reception-visit-icon-actions {
+  flex-wrap: nowrap;
+  gap: 5px;
+}
+
+.reception-desk .reception-list-table .reception-row-actions button,
+.reception-desk .reception-list-table .reception-action-menu > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  gap: 5px;
+  min-width: 34px;
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--teal);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.reception-desk
+  .reception-list-table
+  .reception-row-actions
+  .reception-icon-action,
+.reception-desk .reception-list-table .reception-action-menu > summary {
+  flex-basis: 36px;
+  width: 36px;
+  padding: 0;
+}
+
+.reception-desk .reception-list-table .reception-row-actions button:disabled {
+  color: var(--muted);
+  opacity: 0.5;
+}
+
+.reception-desk
+  .reception-list-table
+  .reception-row-actions
+  button:enabled:hover,
+.reception-desk .reception-list-table .reception-action-menu > summary:hover {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+
+.reception-desk
+  .reception-list-table
+  .reception-row-actions
+  .reception-icon-action-danger {
+  color: var(--danger);
+}
+
+.reception-desk .reception-list-table .reception-action-menu {
+  position: relative;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.reception-desk .reception-list-table .reception-action-menu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.reception-desk
+  .reception-list-table
+  .reception-action-menu
+  > summary::-webkit-details-marker {
+  display: none;
+}
+
+.reception-desk .reception-list-table :is(button, summary):focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 3px;
+}
+
+.reception-action-menu-items {
+  z-index: 80;
+  display: grid;
+  gap: 3px;
+  min-width: 170px;
+  max-width: min(280px, calc(100vw - 24px));
+  max-height: min(360px, calc(100dvh - 24px));
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px #17334e24;
+  overflow: auto;
+}
+
+.reception-action-menu-items button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 10px;
+  border-color: transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  text-align: start;
+}
+
+.reception-action-menu-items button:hover,
+.reception-action-menu-items button:focus-visible {
+  background: var(--teal-soft);
+}
+
+.reception-action-menu-items button:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+}
+
+.reception-action-menu-items .reception-icon-action-danger,
+.reception-action-menu-items [data-tone="danger"] {
+  color: var(--danger);
+}
+
+/* The split view has two content bands and a separate, always reachable rail. */
+.reception-desk .reception-table-scroll:has([data-presentation="compact"]) {
+  overflow: visible;
+}
+
+.reception-desk .reception-list-table[data-presentation="compact"],
+.reception-desk .reception-list-table[data-presentation="compact"] tbody {
+  display: block;
+  width: 100%;
+}
+
+.reception-desk .reception-list-table[data-presentation="compact"] tbody tr {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-block-end: 1px solid var(--border);
+}
+
+.reception-desk
+  .reception-list-table[data-presentation="compact"]
+  tbody
+  tr:last-child {
+  border-block-end: 0;
+}
+
+.reception-desk
+  .reception-list-table[data-presentation="compact"]
+  td.reception-record-cell {
+  display: block;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+}
+
+.reception-desk
+  .reception-list-table[data-presentation="compact"]
+  .reception-record {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 53px;
+}
+
+.reception-desk
+  .reception-list-table[data-presentation="compact"]
+  .reception-record:not(:has(> .reception-rank)) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.reception-desk .reception-list-table .reception-record-content {
+  min-width: 0;
+}
+
+.reception-desk
+  .reception-list-table[data-presentation="compact"]
+  .reception-row-primary
+  > .reception-child-heading {
+  min-width: 100px;
+}
+
+.reception-desk
+  .reception-queue-panel
+  .reception-list-table[data-presentation="compact"]
+  .reception-row-primary
+  > .reception-child-heading {
+  flex: 0 1 auto;
+}
+
+.reception-desk
+  .reception-list-table[data-presentation="compact"]
+  .reception-row-primary
+  > .reception-record-slot {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+
+.reception-desk
+  .reception-list-table[data-presentation="compact"]
+  .reception-row-secondary {
+  overflow: hidden;
+}
+
+.reception-desk .reception-badge-strip {
+  --reception-badge-arrow-size: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  column-gap: 4px;
+  min-width: 0;
+  direction: ltr;
+}
+
+.reception-desk .reception-badge-strip[data-overflow="true"] {
+  grid-template-columns: var(--reception-badge-arrow-size) minmax(0, 1fr) var(
+      --reception-badge-arrow-size
+    );
+}
+
+.reception-desk
+  .reception-list-table[data-presentation="compact"]
+  .reception-badge-strip
+  .reception-row-secondary {
+  position: relative;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.reception-desk .reception-badge-item {
+  display: inline-flex;
+  align-items: center;
+  width: max-content;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.reception-desk .reception-badge-item > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.reception-desk .reception-badge-item[data-visible="false"] {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.reception-desk
+  .reception-list-table
+  .reception-badge-item
+  :is(.reception-fact, .reception-pill) {
+  max-width: 100%;
+}
+
+.reception-desk
+  .reception-list-table
+  .reception-badge-item
+  :is(.reception-fact, .reception-pill)
+  > span {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reception-desk
+  .reception-list-table
+  .reception-badge-strip
+  > .reception-badge-arrow {
+  display: inline-grid;
+  place-items: center;
+  width: var(--reception-badge-arrow-size);
+  min-width: 0;
+  min-height: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--teal);
+}
+
+.reception-desk .reception-badge-arrow:enabled:hover {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+
+.reception-desk .reception-badge-arrow:disabled {
+  opacity: 0.35;
+}
+
+@media (pointer: coarse) {
+  .reception-desk .reception-badge-strip {
+    --reception-badge-arrow-size: 44px;
+  }
+  .reception-desk
+    .reception-list-table
+    .reception-badge-strip
+    > .reception-badge-arrow {
+    min-height: 44px;
+    height: 44px;
+  }
+}
+
+.reception-desk
+  .reception-list-table[data-presentation="compact"]
+  .reception-row-actions {
+  align-self: stretch;
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--border);
+}
+
+.reception-desk
+  .reception-list-table[data-presentation="compact"].compact
+  td.reception-record-cell {
+  padding-block: 7px;
+}
+
+/* The stacked view restores semantic table layout and stable column headings. */
+.reception-desk .reception-table-scroll:has([data-presentation="ledger"]) {
+  max-width: 100%;
+  overflow: auto;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"] {
+  display: table;
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  thead {
+  position: static;
+  display: table-header-group;
+  width: auto;
+  height: auto;
+  padding: 0;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  tbody {
+  display: table-row-group;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  tr {
+  display: table-row;
+  padding: 0;
+  border: 0;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  th,
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  td,
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"].compact
+  td {
+  position: static;
+  display: table-cell;
+  width: auto;
+  margin: 0;
+  padding: 9px 8px;
+  border: 0;
+  border-block-end: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.7;
+  text-align: start;
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  th {
+  padding-block: 8px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  tbody
+  tr:last-child
+  td {
+  border-block-end: 0;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  :is(th, td)[data-column="name"] {
+  width: 25%;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  :is(th, td).reception-actions-cell,
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  :is(th, td)[data-column="actions"] {
+  width: 190px;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  :is(th, td)[data-column="status"] {
+  width: 90px;
+}
+
+.reception-desk
+  .reception-list-table.reception-appointments-table[data-presentation="ledger"]
+  :is(th, td)[data-column="status"] {
+  width: 150px;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  :is(th, td):is(
+    [data-column="slot"],
+    [data-column="arrival"],
+    [data-column="visitType"],
+    [data-column="payment"]
+  ) {
+  width: 100px;
+}
+
+.reception-desk
+  .reception-queue-panel
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  :is(th, td)[data-column="slot"] {
+  width: 180px;
+}
+
+.reception-desk
+  .reception-booking-panel
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  :is(th, td)[data-column="arrival"] {
+  width: 180px;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  :is(th, td):is([data-column="source"], [data-column="preparation"]) {
+  width: 110px;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  .reception-patient-cell
+  .reception-row-primary {
+  position: relative;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  .reception-patient-cell
+  .reception-rank {
+  flex-basis: 28px;
+  width: 28px;
+  height: 28px;
+  margin-inline-end: 4px;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  :is(td[data-column="arrival"], td[data-column="queueOrder"])::before {
+  content: none;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  :is(td[data-column="slot"], td[data-column="arrival"]) {
+  color: var(--teal);
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  .reception-row-secondary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  :is(.reception-pill, .reception-fact) {
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  :is(.reception-pill, .reception-fact)
+  > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  td:is(
+    [data-column="status"],
+    [data-column="slot"],
+    [data-column="arrival"],
+    [data-column="payment"],
+    [data-column="preparation"]
+  )
+  :is(.reception-pill, .reception-fact),
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  .reception-child-heading
+  > .reception-pill {
+  max-width: none;
+  overflow: visible;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  td:is(
+    [data-column="status"],
+    [data-column="slot"],
+    [data-column="arrival"],
+    [data-column="payment"],
+    [data-column="preparation"]
+  )
+  :is(.reception-pill, .reception-fact)
+  > span,
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  .reception-child-heading
+  > .reception-pill
+  > span {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.reception-desk .reception-list-table .reception-readiness-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 5px;
+  margin: 0;
+}
+
+.reception-desk .reception-list-table tbody tr[data-priority="urgent"] {
+  background: var(--reception-urgent-bg);
+}
+
+.reception-desk .reception-list-table tbody tr[data-reorder-source="true"] {
+  opacity: 0.65;
+}
+
+.reception-desk
+  .reception-list-table
+  tbody
+  tr[data-reorder-placement="before"] {
+  box-shadow: inset 0 3px var(--teal);
+}
+
+.reception-desk .reception-list-table tbody tr[data-reorder-placement="after"] {
+  box-shadow: inset 0 -3px var(--teal);
+}
+
+.reception-desk .reception-list-table tbody tr[data-reorder-placement="swap"] {
+  background: var(--teal-soft);
+  box-shadow: inset 0 0 0 2px var(--teal);
+}
+
+@container reception-list (max-width: 660px) {
+  .reception-desk
+    .reception-list-table[data-presentation="compact"]
+    .reception-pill,
+  .reception-desk
+    .reception-list-table[data-presentation="compact"]
+    .reception-fact {
+    gap: 4px;
+    padding-inline: 6px;
+    font-size: 10px;
+  }
+
+  .reception-desk
+    .reception-list-table[data-presentation="compact"]
+    .reception-record {
+    gap: 7px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .reception-desk
+    .reception-list-table.reception-queue-table[data-presentation="ledger"] {
+    min-width: 800px;
+  }
+}
+
+@media (max-width: 720px) {
+  .reception-desk .reception-panel > header {
+    min-height: 56px;
+    padding: 10px 12px;
+  }
+
+  .reception-desk
+    .reception-list-table[data-presentation="compact"]
+    .reception-record {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .reception-desk
+    .reception-list-table[data-presentation="compact"]
+    .reception-record:not(:has(> .reception-rank)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reception-desk
+    .reception-list-table[data-presentation="compact"]
+    .reception-row-secondary {
+    flex-wrap: wrap;
+    gap: 5px;
+    overflow: visible;
+  }
+
+  .reception-desk
+    .reception-list-table[data-presentation="compact"]
+    .reception-record-source,
+  .reception-desk
+    .reception-list-table[data-presentation="compact"]
+    .reception-record-source
+    .reception-fact {
+    max-width: 100%;
+  }
+
+  .reception-desk
+    .reception-list-table[data-presentation="compact"]
+    .reception-record-source
+    .reception-fact
+    > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .reception-desk
+    .reception-list-table[data-presentation="compact"]
+    .reception-row-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    padding-block-start: 7px;
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+
+  .reception-desk .reception-list-table .reception-row-actions button,
+  .reception-desk .reception-list-table .reception-action-menu > summary {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .reception-desk
+    .reception-list-table
+    .reception-row-actions
+    .reception-icon-action,
+  .reception-desk .reception-list-table .reception-action-menu > summary {
+    flex-basis: 44px;
+    width: 44px;
+  }
+
+  .reception-desk .reception-list-table .reception-reorder-grip {
+    flex-basis: 44px;
+    width: 44px;
+    min-height: 44px;
+  }
+
+  .reception-desk .reception-table-scroll:has([data-presentation="ledger"]) {
+    overflow: visible;
+  }
+
+  .reception-desk
+    .reception-list-table.reception-queue-table[data-presentation="ledger"],
+  .reception-desk
+    .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    tbody {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .reception-desk
+    .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .reception-desk
+    .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    tbody
+    tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 12px;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .reception-desk
+    .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    tbody
+    tr:last-child {
+    border-block-end: 0;
+  }
+
+  .reception-desk
+    .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    td,
+  .reception-desk
+    .reception-list-table.reception-queue-table[data-presentation="ledger"].compact
+    td {
+    display: block;
+    order: 0;
+    min-width: 0;
+    width: auto;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+  }
+
+  .reception-desk
+    .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    td[data-column="name"] {
+    grid-column: 1 / -1;
+    order: -1;
+    width: auto;
+  }
+
+  .reception-desk
+    .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    td.reception-actions-cell,
+  .reception-desk
+    .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    td[data-column="actions"] {
+    grid-column: 1 / -1;
+    width: auto;
+    padding-block-start: 6px;
+  }
+
+  .reception-desk
+    .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    .reception-row-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .reception-action-menu-items button {
+    min-height: 44px;
+  }
+}
+
+@media (pointer: coarse) {
+  .reception-desk .reception-list-table .reception-row-actions button,
+  .reception-desk .reception-list-table .reception-action-menu > summary,
+  .reception-action-menu-items button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .reception-desk
+    .reception-list-table
+    .reception-row-actions
+    .reception-icon-action,
+  .reception-desk .reception-list-table .reception-action-menu > summary {
+    flex-basis: 44px;
+    width: 44px;
+  }
+
+  .reception-desk .reception-list-table .reception-reorder-grip {
+    flex-basis: 44px;
+    width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  .reception-desk .reception-list-table .reception-pill,
+  .reception-desk .reception-list-table .reception-fact {
+    border-color: CanvasText;
+  }
+}

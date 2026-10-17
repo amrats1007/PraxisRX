@@ -1,6 +1,18 @@
 import { test, expect, type Page, type WebSocketRoute } from "@playwright/test";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 test.use({ serviceWorkers: "block" });
+
+async function openWaitingMeasurements(page: Page) {
+  const menu = page
+    .locator(".reception-queue-panel .reception-action-menu > summary")
+    .first();
+  await menu.click();
+  await page
+    .locator(".reception-action-menu-items")
+    .getByRole("button", { name: "Measurements", exact: true })
+    .click();
+}
 
 async function workflow(
   page: Page,
@@ -107,7 +119,13 @@ async function workflow(
             notes: "",
           },
         ],
-        counts: { expected: 0, waiting: 1, inRoom: 0, previous: 0 },
+        counts: {
+          expected: 0,
+          waiting: 1,
+          inRoom: 0,
+          postConsultation: 0,
+          previous: 0,
+        },
         room: null,
         hasMore: false,
       };
@@ -229,19 +247,16 @@ async function workflow(
 test("assistant carries the child and visit from waiting through intake to payment", async ({
   page,
 }) => {
+  await serveRegistrationBuild(page);
   await workflow(page, "assistant", [
     "patients.read",
     "visits.manage",
     "visits.intake",
     "payments.record",
   ]);
-  await page
-    .getByRole("button", { name: "Workflow child", exact: true })
-    .click();
+  await openWaitingMeasurements(page);
   const intake = page.getByRole("dialog");
-  await expect(intake.locator(".reception-dialog-identity strong")).toHaveText(
-    "Workflow child",
-  );
+  await expect(intake).toHaveAccessibleName("Complaint and measurements");
   await intake
     .getByLabel("Chief complaint", { exact: true })
     .fill("Intake retained across sections");
@@ -271,9 +286,7 @@ test("assistant carries the child and visit from waiting through intake to payme
     history.pushState(state, "", "/staff/reception");
     dispatchEvent(new PopStateEvent("popstate", { state }));
   });
-  await page
-    .getByRole("button", { name: "Continue preparation", exact: true })
-    .click();
+  await openWaitingMeasurements(page);
   await expect(
     intake.getByLabel("Chief complaint", { exact: true }),
   ).toHaveValue("Intake retained across sections");
@@ -285,16 +298,14 @@ test("assistant carries the child and visit from waiting through intake to payme
 test("live visit refresh retains intake edits and submits the version the staff edited", async ({
   page,
 }) => {
+  await serveRegistrationBuild(page);
   const fixture = await workflow(
     page,
     "assistant",
     ["patients.read", "visits.manage", "visits.intake"],
     "/staff/queue",
   );
-  await page
-    .locator(".reception-queue-table")
-    .getByRole("button", { name: fixture.patient.name, exact: true })
-    .click();
+  await openWaitingMeasurements(page);
   const intake = page.getByRole("dialog");
   await intake
     .getByLabel("Chief complaint", { exact: true })
@@ -313,11 +324,9 @@ test("live visit refresh retains intake edits and submits the version the staff 
   await expect(intake.getByLabel("Weight · kg", { exact: true })).toHaveValue(
     "18.5",
   );
+
   await intake
-    .getByLabel("Correction reason", { exact: true })
-    .fill("Reviewed intake correction");
-  await intake
-    .getByRole("button", { name: "Save intake", exact: true })
+    .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect(
     page.getByRole("alert").filter({ hasText: "Visit changed" }),
@@ -341,11 +350,9 @@ test("live visit refresh retains intake edits and submits the version the staff 
   await expect(intake.getByLabel("Weight · kg", { exact: true })).toHaveValue(
     "18.5",
   );
+
   await intake
-    .getByLabel("Correction reason", { exact: true })
-    .fill("Reviewed intake correction");
-  await intake
-    .getByRole("button", { name: "Save intake", exact: true })
+    .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect
     .poll(
@@ -360,16 +367,14 @@ test("live visit refresh retains intake edits and submits the version the staff 
 test("passive live intake refresh uses the latest fields before the first staff edit", async ({
   page,
 }) => {
+  await serveRegistrationBuild(page);
   const fixture = await workflow(
     page,
     "assistant",
     ["patients.read", "visits.manage", "visits.intake"],
     "/staff/queue",
   );
-  await page
-    .locator(".reception-queue-table")
-    .getByRole("button", { name: fixture.patient.name, exact: true })
-    .click();
+  await openWaitingMeasurements(page);
   const intake = page.getByRole("dialog");
   await expect(
     intake.getByLabel("Chief complaint", { exact: true }),
@@ -387,11 +392,9 @@ test("passive live intake refresh uses the latest fields before the first staff 
   await intake
     .getByLabel("Chief complaint", { exact: true })
     .fill("Staff edit after refresh");
+
   await intake
-    .getByLabel("Correction reason", { exact: true })
-    .fill("Reviewed intake correction");
-  await intake
-    .getByRole("button", { name: "Save intake", exact: true })
+    .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect
     .poll(
@@ -616,6 +619,7 @@ test("explicitly clearing the clinical patient does not restore the live room se
 test("reception intake survives collapse and admin switch then loses only revoked editing", async ({
   page,
 }) => {
+  await serveRegistrationBuild(page);
   const base = [
     "patients.read",
     "visits.manage",
@@ -623,10 +627,7 @@ test("reception intake survives collapse and admin switch then loses only revoke
     "settings.manage",
   ];
   const fixture = await workflow(page, "assistant", [...base], "/staff/queue");
-  await page
-    .locator(".reception-queue-table")
-    .getByRole("button", { name: fixture.patient.name, exact: true })
-    .click();
+  await openWaitingMeasurements(page);
   const intake = page.getByRole("dialog");
   await intake
     .getByLabel("Chief complaint", { exact: true })
@@ -639,9 +640,7 @@ test("reception intake survives collapse and admin switch then loses only revoke
   await page
     .getByRole("button", { name: "Restore queue", exact: true })
     .click();
-  await page
-    .getByRole("button", { name: "Continue preparation", exact: true })
-    .click();
+  await openWaitingMeasurements(page);
   await expect(
     intake.getByLabel("Chief complaint", { exact: true }),
   ).toHaveValue("Reception retained draft");
@@ -652,27 +651,28 @@ test("reception intake survives collapse and admin switch then loses only revoke
   await page
     .getByRole("button", { name: "Return to my workspace", exact: true })
     .click();
-  await page
-    .getByRole("button", { name: "Continue preparation", exact: true })
-    .click();
+  await openWaitingMeasurements(page);
   await expect(
     intake.getByLabel("Chief complaint", { exact: true }),
   ).toHaveValue("Reception retained draft");
   await fixture.updatePermissions(base.filter((p) => p !== "visits.intake"));
-  await expect(
-    page
-      .locator(".reception-queue-table")
-      .getByRole("button", { name: "Measurements", exact: true }),
-  ).toHaveCount(0);
-  await fixture.updatePermissions(base);
-  await expect(
-    page
-      .locator(".reception-queue-table")
-      .getByRole("button", { name: "Measurements", exact: true }),
-  ).toBeEnabled();
+  await page.keyboard.press("Escape");
   await page
-    .getByRole("button", { name: "Continue preparation", exact: true })
+    .locator(".reception-queue-table .reception-action-menu > summary")
+    .first()
     .click();
+  const measurementsAction = page
+    .locator(".reception-action-menu-items")
+    .getByRole("button", { name: "Measurements", exact: true });
+  await expect(measurementsAction).toHaveCount(0);
+  await fixture.updatePermissions(base);
+  const menu = page
+    .locator(".reception-queue-table .reception-action-menu > summary")
+    .first();
+  if ((await menu.getAttribute("aria-expanded")) !== "true") await menu.click();
+  await expect(measurementsAction).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await openWaitingMeasurements(page);
   await expect(
     intake.getByLabel("Chief complaint", { exact: true }),
   ).toHaveValue("Initial complaint");

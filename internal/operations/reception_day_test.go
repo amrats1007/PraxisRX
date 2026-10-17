@@ -182,6 +182,180 @@ func TestReceptionDayHidesExpectedFromIntakeOnly(t *testing.T) {
 		t.Fatal(code)
 	}
 }
+
+func TestReceptionDayPostConsultationCountUsesCurrentCohortBeforePaging(t *testing.T) {
+	h := setup(t)
+	for i, row := range []struct{ id, status, at string }{
+		{"done-unsigned", "post_consultation", "2026-10-06T08:00:00Z"},
+		{"done-signed", "post_consultation", "2026-10-06T08:10:00Z"},
+		{"waiting", "waiting", "2026-10-06T08:20:00Z"},
+		{"room", "in_room", "2026-10-06T08:30:00Z"},
+		{"cancelled", "cancelled", "2026-10-06T08:40:00Z"},
+		{"yesterday-done", "post_consultation", "2026-10-05T08:00:00Z"},
+		{"yesterday-waiting", "waiting", "2026-10-05T08:10:00Z"},
+	} {
+		seedReceptionVisit(t, h, row.id, "p", row.status, row.at, i+1)
+	}
+	// Clinical finalization is independent from leaving the room: an unsigned
+	// post-consultation visit counts; a finalized in-room visit does not.
+	if _, err := h.db.Exec(`UPDATE visits SET clinical_finalized_at='2026-10-06T09:00:00Z' WHERE id IN ('done-signed','room')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.db.Exec(`INSERT INTO room_sessions(id,visit_id,entered_at,entered_by) VALUES('facet-room','room','2026-10-06T08:30:00Z','s')`); err != nil {
+		t.Fatal(err)
+	}
+	for _, offset := range []int{0, 1, 20} {
+		for _, tc := range []struct {
+			status string
+			total  int
+		}{{"", 5}, {"all", 5}, {"arrived", 5}, {"waiting", 2}, {"in_room", 1}, {"post_consultation", 2}, {"previous", 1}} {
+			status := tc.status
+			query := fmt.Sprintf("?attendedOnly=true&limit=1&offset=%d&status=%s", offset, status)
+			data := receptionData(t, h, query, "queue.read")
+			counts := data["counts"].(map[string]any)
+			if counts["expected"] != float64(0) || counts["postConsultation"] != float64(2) || counts["waiting"] != float64(2) || counts["previous"] != float64(1) || counts["inRoom"] != float64(1) {
+				t.Fatal("status selection changed facet counts", query, counts)
+			}
+			rows := data["rows"].([]any)
+			wantRows := 0
+			if offset < tc.total {
+				wantRows = 1
+			}
+			if len(rows) != wantRows || data["hasMore"] != (offset+wantRows < tc.total) {
+				t.Fatal("status selection did not scope pagination", query, data)
+			}
+			if len(rows) > 0 {
+				row := rows[0].(map[string]any)
+				if status == "previous" {
+					if row["status"] != "waiting" || row["operatingDay"] != "2026-10-05" {
+						t.Fatal("previous selection leaked other visits", query, row)
+					}
+				} else if status != "" && status != "all" && status != "arrived" && row["status"] != status {
+					t.Fatal("status selection leaked other visits", query, row)
+				}
+			}
+			if data["room"].(map[string]any)["visitId"] != "room" {
+				t.Fatal("status selection changed occupied room", query, data)
+			}
+		}
+	}
+	data := receptionData(t, h, "?attendedOnly=true&status=waiting", "visits.intake")
+	if data["counts"].(map[string]any)["postConsultation"] != float64(2) || len(data["rows"].([]any)) != 2 {
+		t.Fatal("intake-only facet scope changed", data)
+	}
+}
+
+func TestReceptionDayStatusFacetsRetainNonStatusFilters(t *testing.T) {
+	h := setup(t)
+	for i, row := range []struct{ id, patient, status, at, visitType, priority, source string }{
+		{"matching-waiting", "p", "waiting", "2026-10-06T08:10:00Z", "consult", "urgent", "phone"},
+		{"matching-room", "p", "in_room", "2026-10-06T08:20:00Z", "consult", "urgent", "phone"},
+		{"matching-post", "p", "post_consultation", "2026-10-06T08:30:00Z", "consult", "urgent", "phone"},
+		{"different-patient", "q", "in_room", "2026-10-06T08:10:00Z", "consult", "urgent", "phone"},
+		{"different-time", "p", "in_room", "2026-10-06T09:10:00Z", "consult", "urgent", "phone"},
+		{"different-type", "p", "in_room", "2026-10-06T08:10:00Z", "followup", "urgent", "phone"},
+		{"different-priority", "p", "in_room", "2026-10-06T08:10:00Z", "consult", "normal", "phone"},
+		{"different-source", "p", "in_room", "2026-10-06T08:10:00Z", "consult", "urgent", "walk-in"},
+		{"future-waiting", "p", "waiting", "2026-10-07T08:10:00Z", "consult", "urgent", "phone"},
+	} {
+		seedReceptionVisit(t, h, row.id, row.patient, row.status, row.at, i+1)
+		if _, err := h.db.Exec(`UPDATE visits SET visit_type=?,priority=? WHERE id=?`, row.visitType, row.priority, row.id); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.db.Exec(`INSERT INTO visit_registration(visit_id,operating_day,source,notes) VALUES(?,substr(?,1,10),?,'')`, row.id, row.at, row.source); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tx, err := h.db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, patient := range []string{"p", "q"} {
+		if err = identity.RefreshPatientSearch(context.Background(), tx, patient); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	for _, status := range []string{"waiting", "in_room", "post_consultation"} {
+		query := "?attendedOnly=true&search=Child&visitType=consult&priority=urgent&source=phone&fromTime=11:00&toTime=11:59&status=" + status
+		data := receptionData(t, h, query, "queue.read")
+		counts := data["counts"].(map[string]any)
+		if counts["expected"] != float64(0) || counts["waiting"] != float64(1) || counts["inRoom"] != float64(1) || counts["postConsultation"] != float64(1) || counts["previous"] != float64(0) {
+			t.Fatal("facets ignored a non-status filter or Cairo cohort", query, counts)
+		}
+		rows := data["rows"].([]any)
+		if len(rows) != 1 || rows[0].(map[string]any)["status"] != status || data["hasMore"] != false {
+			t.Fatal("rows ignored selected status", query, data)
+		}
+	}
+}
+
+func TestReceptionDayStatusFacetsRetainFinancialAndPreparationFilters(t *testing.T) {
+	h := setup(t)
+	order := 0
+	for _, status := range []string{"waiting", "in_room", "post_consultation"} {
+		for _, variant := range []string{"matching", "unpaid", "unprepared"} {
+			order++
+			id := status + "-" + variant
+			seedReceptionVisit(t, h, id, "p", status, "2026-10-06T08:00:00Z", order)
+			amount := 0
+			if variant == "unpaid" {
+				amount = 10000
+			}
+			seedConsultation(t, h, id, amount, false)
+			if variant == "unprepared" {
+				if _, err := h.db.Exec(`UPDATE visits SET requirements='["chiefComplaint"]',chief_complaint='' WHERE id=?`, id); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+	}
+	for _, tc := range []struct {
+		filter string
+		count  float64
+	}{
+		{"payment=settled", 2},
+		{"preparation=complete", 2},
+		{"payment=settled&preparation=complete", 1},
+	} {
+		for _, status := range []string{"waiting", "in_room", "post_consultation"} {
+			for _, offset := range []int{0, 1, 20} {
+				query := fmt.Sprintf("?attendedOnly=true&status=%s&limit=1&offset=%d&%s", status, offset, tc.filter)
+				data := receptionData(t, h, query, "queue.read", "payments.record", "visits.intake")
+				counts := data["counts"].(map[string]any)
+				if counts["waiting"] != tc.count || counts["inRoom"] != tc.count || counts["postConsultation"] != tc.count || counts["expected"] != float64(0) {
+					t.Fatal("facets ignored explicit readiness filters", query, counts)
+				}
+				rows := data["rows"].([]any)
+				wantRows := 0
+				if offset < int(tc.count) {
+					wantRows = 1
+				}
+				if len(rows) != wantRows || data["hasMore"] != (offset+wantRows < int(tc.count)) {
+					t.Fatal("readiness status page changed", query, data)
+				}
+				if len(rows) > 0 && rows[0].(map[string]any)["status"] != status {
+					t.Fatal("readiness page leaked other statuses", query, rows)
+				}
+			}
+		}
+	}
+	for _, permissions := range [][]string{{"queue.read"}, {"visits.intake"}} {
+		for _, filter := range []string{"payment=all", "payment=settled", "payment=settled&preparation=complete"} {
+			code, out := receptionGET(t, h, "?status=waiting&"+filter, permissions...)
+			if code != 403 || out["error"].(map[string]any)["code"] != "forbidden" {
+				t.Fatal("facet count bypassed financial filter authority", permissions, filter, code, out)
+			}
+		}
+	}
+	data := receptionData(t, h, "?status=waiting&preparation=complete", "visits.intake")
+	counts := data["counts"].(map[string]any)
+	if counts["waiting"] != float64(2) || counts["inRoom"] != float64(2) || counts["postConsultation"] != float64(2) || counts["expected"] != float64(0) {
+		t.Fatal("intake-only readiness facet scope changed", data)
+	}
+}
 func TestReceptionDayFiltersNormalizedSearchAndValidation(t *testing.T) {
 	h := setup(t)
 	booking(t, h, "p", "2026-10-06T13:00:00+03:00", "p")

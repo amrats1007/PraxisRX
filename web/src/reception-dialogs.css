@@ -1,11 +1,11 @@
 .app-modal[id^="reception-"],
-.app-modal:has(.reception-visit-payments) {
+.app-modal:has(.reception-visit-refunds) {
   width: min(700px, calc(100% - 32px));
   max-height: calc(100dvh - 48px);
   margin-block: 24px auto;
 }
 .app-modal[id^="reception-"] .modal-heading,
-.app-modal:has(.reception-visit-payments) .modal-heading {
+.app-modal:has(.reception-visit-refunds) .modal-heading {
   padding: 15px 19px;
   gap: 12px;
 }
@@ -15,21 +15,21 @@
   font-size: 12px;
 }
 .app-modal[id^="reception-"] .modal-content,
-.app-modal:has(.reception-visit-payments) .modal-content {
+.app-modal:has(.reception-visit-refunds) .modal-content {
   padding: 18px;
 }
 .app-modal[id^="reception-"] :is(button, input, select, textarea),
-.app-modal:has(.reception-visit-payments) :is(button, input, select, textarea) {
+.app-modal:has(.reception-visit-refunds) :is(button, input, select, textarea) {
   font-size: 14px;
 }
 .app-modal[id^="reception-"] :is(input, select, textarea),
-.app-modal:has(.reception-visit-payments) :is(input, select, textarea) {
+.app-modal:has(.reception-visit-refunds) :is(input, select, textarea) {
   width: 100%;
   padding: 9px 11px;
 }
 .app-modal[id^="reception-"] .field,
 .app-modal[id^="reception-"] .registration-visit-fields > label,
-.app-modal:has(.reception-visit-payments) .field {
+.app-modal:has(.reception-visit-refunds) .field {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -268,7 +268,7 @@
   max-width: 235px;
 }
 .app-modal[id^="reception-"] details,
-.reception-visit-payments details {
+.reception-visit-refunds details {
   border: 0;
   border-top: 1px solid var(--border);
   border-radius: 0;
@@ -277,7 +277,7 @@
   min-width: 0;
 }
 .app-modal[id^="reception-"] summary,
-.reception-visit-payments summary {
+.reception-visit-refunds summary {
   cursor: pointer;
   font-size: 13px;
   font-weight: 600;
@@ -381,22 +381,22 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-.reception-visit-payments > h3,
+.reception-visit-refunds > h3,
 .app-modal[id^="reception-"] .visit-preparation h3 {
   font-size: 15px;
 }
-.reception-visit-payments .form-grid {
+.reception-visit-refunds .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
-.reception-visit-payments .form-grid > fieldset {
+.reception-visit-refunds .form-grid > fieldset {
   display: contents;
 }
-.reception-visit-payments .form-grid button[type="submit"] {
+.reception-visit-refunds .form-grid button[type="submit"] {
   grid-column: 1 / -1;
 }
-.reception-visit-payments .registration-price {
+.reception-visit-refunds .registration-price {
   background: var(--bg);
   border-radius: 9px;
   padding: 12px;
@@ -410,7 +410,7 @@
   }
   .app-modal[id^="reception-"]
     :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
-  .app-modal:has(.reception-visit-payments)
+  .app-modal:has(.reception-visit-refunds)
     :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
     font-size: 16px;
   }
@@ -420,7 +420,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .app-modal[id^="reception-"],
-  .app-modal:has(.reception-visit-payments) {
+  .app-modal:has(.reception-visit-refunds) {
     width: calc(100% - 20px);
     max-height: calc(100dvh - 20px);
     margin-block: 10px auto;
@@ -431,7 +431,7 @@
   .reception-dialog-fields,
   .app-modal[id^="reception-"] .registration-visit-fields,
   .app-modal[id^="reception-"] .form-grid,
-  .reception-visit-payments .form-grid {
+  .reception-visit-refunds .form-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .app-modal[id^="reception-"] .registration-price {
@@ -452,7 +452,7 @@
 @media (pointer: coarse) {
   .app-modal[id^="reception-"]
     :is(button, input:not([type="checkbox"]):not([type="radio"]), select),
-  .app-modal:has(.reception-visit-payments)
+  .app-modal:has(.reception-visit-refunds)
     :is(button, input:not([type="checkbox"]):not([type="radio"]), select) {
     min-height: 44px;
   }

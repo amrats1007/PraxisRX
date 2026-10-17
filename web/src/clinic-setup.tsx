@@ -1,5 +1,11 @@
 import { useRef, useState, type ReactNode } from "react";
-import { Building2, MapPin, Clock3, ShieldCheck } from "lucide-react";
+import {
+  Building2,
+  MapPin,
+  Clock3,
+  Stethoscope,
+  ShieldCheck,
+} from "lucide-react";
 import { api } from "./api";
 import { LogoPicker, uploadClinicLogo } from "./branding";
 import {
@@ -13,6 +19,10 @@ import {
   workingDays,
 } from "./clinic-setup-fields";
 import { CommandForm, Field, useApp } from "./ui";
+import {
+  ClinicServiceFields,
+  type ClinicServiceDraft,
+} from "./clinic-service-fields";
 import "./clinic-setup.css";
 
 function SetupSection({
@@ -57,12 +67,17 @@ export function Setup({
   const ar = lang === "ar";
   const [days, setDays] = useState(() => workingDays());
   const [phones, setPhones] = useState(() => clinicPhones());
+  const [services, setServices] = useState<ClinicServiceDraft[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const uploaded = useRef<{ file: File; url: string } | null>(null);
   const sections = [
     ["setup-identity", ar ? "هوية العيادة" : "Clinic identity"],
     ["setup-contact", ar ? "العنوان والتواصل" : "Address & contacts"],
     ["setup-hours", ar ? "مواعيد العمل" : "Working hours"],
+    [
+      "setup-services",
+      ar ? "خدمات العيادة (اختياري)" : "Clinic services (optional)",
+    ],
     ["setup-admin", ar ? "حساب المدير" : "Administrator account"],
   ];
   return (
@@ -106,6 +121,21 @@ export function Setup({
           onSubmit={async (v) => {
             const contact = clinicContactValue(phones, v.mapsUrl, lang);
             const schedule = weeklyScheduleValue(days, lang);
+            const clinicServices = services.map(
+              ({ nameAr, nameEn, enabled }) => {
+                if (!nameAr.trim() || !nameEn.trim())
+                  throw new Error(
+                    ar
+                      ? "أدخل اسم كل خدمة بالعربية والإنجليزية، أو احذف الخدمة لإكمال الإعداد بدونها."
+                      : "Enter each service name in Arabic and English, or remove the service to continue without it.",
+                  );
+                return {
+                  nameAr: nameAr.trim(),
+                  nameEn: nameEn.trim(),
+                  enabled,
+                };
+              },
+            );
             let logo =
               uploaded.current?.file === file ? uploaded.current.url : "";
             if (file && !logo) {
@@ -131,6 +161,7 @@ export function Setup({
                   address: v.address,
                   addressEn: v.addressEn,
                   ...contact,
+                  services: clinicServices.length ? clinicServices : undefined,
                 },
                 schedule,
               }),
@@ -189,8 +220,20 @@ export function Setup({
             <WeeklyHoursEditor days={days} onChange={setDays} />
           </SetupSection>
           <SetupSection
-            id="setup-admin"
+            id="setup-services"
             title={sections[3][1]}
+            help={
+              ar
+                ? "يمكنك إضافة الخدمات التي تقدمها العيادة الآن، أو تركها فارغة وإضافتها لاحقًا من إعدادات العيادة."
+                : "Add the services your clinic offers now, or leave this empty and add them later in clinic Settings."
+            }
+            icon={<Stethoscope size={22} />}
+          >
+            <ClinicServiceFields services={services} onChange={setServices} />
+          </SetupSection>
+          <SetupSection
+            id="setup-admin"
+            title={sections[4][1]}
             help={
               ar
                 ? "بيانات الطبيب وحساب الدخول الرئيسي لإدارة العيادة."

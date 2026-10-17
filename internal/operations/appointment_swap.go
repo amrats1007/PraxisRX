@@ -85,6 +85,13 @@ func readSwapBooking(ctx context.Context, tx *sql.Tx, id string, version int64) 
 		return out, err
 	}
 	out.row = row
+	var positioned int
+	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM appointment_booking_positions WHERE appointment_id=?`, id).Scan(&positioned); err != nil {
+		return out, err
+	}
+	if positioned > 0 {
+		return out, core.E("timed_appointment_required", 409)
+	}
 	if out.start, err = timeValue(row["startAt"].(string)); err != nil {
 		return out, err
 	}

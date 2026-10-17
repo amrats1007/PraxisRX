@@ -1,0 +1,1393 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import {
+  receptionFixture,
+  openReceptionFilters,
+} from "./helpers/reception-fixture";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+
+test.use({ serviceWorkers: "block", baseURL: "http://127.0.0.1:8080" });
+
+async function listFixture(
+  page: Page,
+  {
+    lang = "ar",
+    permissions = ["*"],
+    notes = [],
+  }: { lang?: "ar" | "en"; permissions?: string[]; notes?: string[] } = {},
+) {
+  await page.clock.install({ time: new Date("2026-10-13T09:00:00Z") });
+  await serveRegistrationBuild(page);
+  const f = await receptionFixture(page, { permissions, lang });
+  const ar = lang === "ar",
+    names = ar
+      ? [
+          "محمد عبد الرحمن مصطفى محمود إبراهيم عبد العزيز للاختبار",
+          "ليلى أحمد محمد محمود عبد الرحمن للاختبار",
+        ]
+      : [
+          "Alexander Christopher Montgomery Richardson Synthetic",
+          "Charlotte Elizabeth Montgomery Richardson Synthetic",
+        ];
+  let rows = names.map((patientName, i) => ({
+    id: `list-visit-${i + 1}`,
+    kind: "visit",
+    visitId: `list-visit-${i + 1}`,
+    appointmentId: `list-${i ? "booked" : "internal-direct"}-appointment`,
+    registrationOrigin: i ? "booking" : "direct",
+    patientId: `list-patient-${i + 1}`,
+    canonicalPatientId: `list-patient-${i + 1}`,
+    patientNumber: String(4001 + i),
+    patientName,
+    dob: "2023-05-01",
+    version: i + 2,
+    status: "waiting",
+    slotAt: "2026-10-13T09:00:00Z",
+    arrivedAt: "2026-10-13T08:50:00Z",
+    operatingDay: "2026-10-13",
+    queueOrder: i + 1,
+    visitType: "exam",
+    priority: i ? "normal" : "urgent",
+    source: ar
+      ? "إحالة من عيادة الأطفال الخارجية ومتابعة الأسرة للاختبار"
+      : "Referral from community pediatric clinic and family follow-up",
+    notes: notes[i] || "",
+    readiness: {
+      paymentStatus: "settled",
+      preparationStatus: "complete",
+      settled: true,
+      payment: { settled: true, outstandingMinor: 0 },
+    },
+  }));
+  let appointments: any[] = names.map((patientName, i) => ({
+    id: `list-booking-${i + 1}`,
+    patientId: `list-booked-patient-${i + 1}`,
+    patientNumber: String(5001 + i),
+    patientName: `${patientName} ${ar ? "حجز" : "Booking"}`,
+    dob: "2022-02-15",
+    version: i + 4,
+    status: "scheduled",
+    startAt: `2026-10-13T${10 + i}:00:00Z`,
+    createdAt: `2026-10-12T06:${35 + i}:00Z`,
+    visitType: "exam",
+    priority: i ? "normal" : "urgent",
+    source: ar
+      ? "حجز هاتفي من الأسرة ومتابعة العيادة للاختبار"
+      : "Telephone family booking with community clinic follow-up",
+    notes: notes[i] || "",
+  }));
+  const initialAppointments = structuredClone(appointments);
+  const writes: { path: string; method: string; body: any; key?: string }[] =
+      [],
+    requests: string[] = [];
+  page.on("request", (req) => {
+    if (
+      req.method() === "GET" &&
+      new URL(req.url()).pathname.startsWith("/api/")
+    )
+      requests.push(new URL(req.url()).pathname + new URL(req.url()).search);
+    if (
+      new URL(req.url()).pathname.startsWith("/api/") &&
+      !["GET", "HEAD", "OPTIONS"].includes(req.method())
+    )
+      writes.push({
+        path: new URL(req.url()).pathname,
+        method: req.method(),
+        body: req.postDataJSON(),
+        key: req.headers()["idempotency-key"],
+      });
+  });
+  await page.route("**/api/v1/staff/reception/day?**", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          ...f.day(),
+          rows,
+          counts: {
+            expected: 0,
+            waiting: rows.length,
+            inRoom: 0,
+            postConsultation: 0,
+            previous: 0,
+          },
+        },
+      },
+      headers: { "X-Has-More": "false" },
+    }),
+  );
+  await page.route("**/api/v1/staff/appointments?**", (route) =>
+    route.fulfill({
+      json: { data: appointments },
+      headers: { "X-Has-More": "false" },
+    }),
+  );
+  await page.route("**/api/v1/staff/patients/list-*", (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").at(-1);
+    const row = [...rows, ...appointments].find(
+      (item) => item.patientId === id,
+    );
+    return route.fulfill({
+      json: {
+        data: row
+          ? {
+              id,
+              name: row.patientName,
+              patientNumber: row.patientNumber,
+              dob: row.dob,
+              phone: "01011111111",
+              gender: "female",
+              version: 1,
+            }
+          : null,
+      },
+    });
+  });
+  await page.route("**/api/v1/staff/visits", (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const body = route.request().postDataJSON(),
+      booking = appointments.find((row) => row.id === body.appointmentId)!;
+    const saved = {
+      ...booking,
+      id: "list-arrived-visit",
+      visitId: "list-arrived-visit",
+      appointmentId: booking.id,
+      registrationOrigin: "booking",
+      canonicalPatientId: booking.patientId,
+      kind: "visit",
+      slotAt: booking.startAt,
+      arrivedAt: "2026-10-13T09:00:00Z",
+      operatingDay: "2026-10-13",
+      status: "waiting",
+      queueOrder: rows.length + 1,
+      version: 1,
+    };
+    rows = [...rows, saved];
+    appointments = appointments.filter((row) => row.id !== booking.id);
+    return route.fulfill({ json: { data: saved } });
+  });
+  await page.route("**/api/v1/staff/visits/*/queue/reorder", (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").at(-3)!,
+      body = route.request().postDataJSON();
+    const moving = rows.find((row) => row.visitId === id)!;
+    rows = rows.filter((row) => row.visitId !== id);
+    const anchor = rows.findIndex((row) => row.visitId === body.anchorVisitId);
+    rows.splice(anchor + (body.placement === "after" ? 1 : 0), 0, moving);
+    rows = rows.map((row, index) => ({
+      ...row,
+      queueOrder: index + 1,
+      version: row.version + 1,
+    }));
+    return route.fulfill({
+      json: { data: rows.find((row) => row.visitId === id) },
+    });
+  });
+  f.setPreferences({ ...f.preferences(), version: 7 });
+  f.requests.length = 0;
+  await page.reload();
+  await expect(page.locator(".reception-desk")).toBeVisible();
+  return {
+    ...f,
+    requests,
+    ar,
+    names,
+    initialAppointments,
+    queueSource: rows[0].source,
+    bookingSource: appointments[0].source,
+    writes,
+  };
+}
+
+async function arrangement(page: Page, value: "split" | "stacked", ar = true) {
+  const group = page.getByRole("group", {
+    name: ar ? "ترتيب القائمتين" : "List arrangement",
+    exact: true,
+  });
+  await expect(group).toBeVisible();
+  await group
+    .getByRole("button", {
+      name:
+        value === "split"
+          ? ar
+            ? "أفقي"
+            : "Horizontal"
+          : ar
+            ? "رأسي"
+            : "Vertical",
+      exact: true,
+    })
+    .click();
+  await expect(page.locator(".reception-desk")).toHaveAttribute(
+    "data-layout",
+    value,
+  );
+}
+
+async function visitTimeFixture(page: Page, lang: "ar" | "en") {
+  const f = await listFixture(page, { lang });
+  const cases = [
+    {
+      id: "direct-waiting",
+      appointmentId: "internal-direct-waiting",
+      registrationOrigin: "direct",
+      patientName:
+        lang === "ar" ? "زيارة مباشرة قيد الانتظار" : "Direct waiting visit",
+      source: "phone",
+      status: "waiting",
+      operatingDay: "2026-10-13",
+      slotAt: "2026-10-13T09:15:00Z",
+      arrivedAt: "2026-10-13T10:45:00Z",
+    },
+    {
+      id: "booked-waiting",
+      patientName:
+        lang === "ar" ? "حجز حاضر قيد الانتظار" : "Attended booking waiting",
+      appointmentId: "time-booking-waiting",
+      registrationOrigin: "booking",
+      source: "phone",
+      status: "waiting",
+      operatingDay: "2026-10-13",
+      slotAt: "2026-10-13T08:00:00Z",
+      arrivedAt: "2026-10-13T09:30:00Z",
+    },
+    {
+      id: "direct-previous",
+      appointmentId: "internal-direct-previous",
+      registrationOrigin: "direct",
+      patientName:
+        lang === "ar"
+          ? "زيارة مباشرة من يوم سابق"
+          : "Previous-day direct visit",
+      source: "staff",
+      status: "waiting",
+      operatingDay: "2026-10-12",
+      slotAt: "2026-10-12T15:10:00Z",
+      arrivedAt: "2026-10-12T15:55:00Z",
+    },
+    {
+      id: "booked-in-room",
+      patientName:
+        lang === "ar" ? "حجز حاضر داخل الغرفة" : "Attended booking in room",
+      appointmentId: "time-booking-room",
+      registrationOrigin: "booking",
+      source: "staff",
+      status: "in_room",
+      operatingDay: "2026-10-13",
+      slotAt: "2026-10-13T08:30:00Z",
+      arrivedAt: "2026-10-13T09:20:00Z",
+    },
+    {
+      id: "missing-origin",
+      patientName:
+        lang === "ar"
+          ? "زيارة دون أصل تسجيل مسجل"
+          : "Visit without recorded origin",
+      appointmentId: "missing-origin-appointment",
+      source: "phone",
+      status: "waiting",
+      operatingDay: "2026-10-13",
+      slotAt: "2026-10-13T10:10:00Z",
+      arrivedAt: "2026-10-13T10:55:00Z",
+    },
+  ];
+  const rows = cases.map((item, index) => ({
+    ...item,
+    kind: "visit",
+    visitId: item.id,
+    patientId: `time-patient-${index + 1}`,
+    canonicalPatientId: `time-patient-${index + 1}`,
+    patientNumber: String(6001 + index),
+    dob: "2023-05-01",
+    version: 1,
+    queueOrder: index + 1,
+    priority: "normal",
+    visitType: "exam",
+    readiness: {
+      paymentStatus: "settled",
+      preparationStatus: "complete",
+      payment: { settled: true, outstandingMinor: 0 },
+    },
+  }));
+  await page.route("**/api/v1/staff/reception/day?**", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          ...f.day(),
+          rows,
+          counts: {
+            expected: 0,
+            waiting: 4,
+            inRoom: 1,
+            postConsultation: 0,
+            previous: 1,
+          },
+        },
+      },
+      headers: { "X-Has-More": "false" },
+    }),
+  );
+  const formatted = await page.evaluate(
+    ({ cases, lang }) => {
+      const formatter = new Intl.DateTimeFormat(
+        lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB-u-nu-latn",
+        { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Cairo" },
+      );
+      const fullFormatter = new Intl.DateTimeFormat(
+        lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB-u-nu-latn",
+        { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Cairo" },
+      );
+      return cases.map((item) => ({
+        slot: formatter.format(new Date(item.slotAt)),
+        arrival: formatter.format(new Date(item.arrivedAt)),
+        slotFull: fullFormatter.format(new Date(item.slotAt)),
+        arrivalFull: fullFormatter.format(new Date(item.arrivedAt)),
+      }));
+    },
+    { cases, lang },
+  );
+  return { ...f, cases, formatted };
+}
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} mixed visit time badges follow explicit origin once in both layouts`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1440, height: 1080 });
+    const f = await visitTimeFixture(page, lang),
+      queue = page.locator(".reception-queue-panel"),
+      bookings = page.locator(".reception-booking-panel");
+    for (const timeColumns of [
+      ["slot", "arrival"],
+      ["slot"],
+      ["arrival"],
+      [],
+    ]) {
+      f.setPreferences({
+        ...f.preferences(),
+        version: f.preferences().version + 1,
+        columns: ["name", "status", ...timeColumns, "priority", "source"],
+      });
+      await page.reload();
+      for (const layout of ["split", "stacked"] as const) {
+        await arrangement(page, layout, f.ar);
+        await expect(queue.locator("tbody tr")).toHaveCount(f.cases.length);
+        await expect(bookings.locator("tbody tr")).toHaveCount(2);
+        for (const [index, item] of f.cases.entries()) {
+          const row = queue.locator("tbody tr").filter({
+            has: page.locator(".reception-child", {
+              hasText: item.patientName,
+            }),
+          });
+          const badge = row.locator(
+              ".reception-visit-time-direct, .reception-visit-time-arrival",
+            ),
+            linked = item.registrationOrigin === "booking",
+            label = linked
+              ? f.ar
+                ? "وقت الحضور"
+                : "Arrival time"
+              : f.ar
+                ? "وقت التسجيل"
+                : "Registration time";
+          if (item.registrationOrigin) {
+            await expect(badge).toHaveCount(1);
+            await expect(badge).toContainText(label);
+            await expect(badge).toContainText(
+              f.formatted[index][linked ? "arrival" : "slot"],
+            );
+            await expect(badge).not.toContainText(
+              f.formatted[index][linked ? "slot" : "arrival"],
+            );
+            await expect(badge).toHaveAttribute(
+              "title",
+              `${label}: ${f.formatted[index][linked ? "arrivalFull" : "slotFull"]}`,
+            );
+            await expect(badge).toHaveClass(
+              linked
+                ? /reception-visit-time-arrival/
+                : /reception-visit-time-direct/,
+            );
+            await expect(badge.locator("svg")).toHaveCount(1);
+            if (layout === "split")
+              await expect(
+                row
+                  .locator(".reception-row-secondary")
+                  .locator(
+                    ".reception-visit-time-direct, .reception-visit-time-arrival",
+                  ),
+              ).toHaveCount(1);
+          } else {
+            await expect(badge).toHaveCount(0);
+            await expect(
+              row.locator(".reception-visit-time-badge"),
+            ).toHaveCount(0);
+          }
+          const heading = row.locator(".reception-child-heading");
+          expect(
+            await heading.evaluate((node) => {
+              const reference = node.querySelector(
+                  ".reception-patient-reference",
+                )!,
+                name = node.querySelector(".reception-child")!;
+              return !!(
+                reference.compareDocumentPosition(name) &
+                Node.DOCUMENT_POSITION_FOLLOWING
+              );
+            }),
+          ).toBe(true);
+          await expect(
+            row.locator(
+              '.reception-pill[aria-label*="التجهيز"], .reception-pill[aria-label*="Preparation"], .reception-pill.complete, .reception-pill.incomplete, .reception-pill.not_started',
+            ),
+          ).toHaveCount(0);
+          await expect(
+            row.locator(".reception-patient-reference"),
+          ).toContainText(String(6001 + index));
+        }
+        if (layout === "stacked") {
+          for (const table of await queue.locator("table").all()) {
+            await expect(
+              table.locator('thead th[data-column="slot"]'),
+            ).toHaveCount(1);
+            await expect(
+              table.locator('thead th[data-column="arrival"]'),
+            ).toHaveCount(0);
+          }
+          if (timeColumns.length === 2) {
+            await expect(
+              bookings.locator('thead th[data-column="slot"]'),
+            ).toHaveCount(1);
+            await expect(
+              bookings.locator('thead th[data-column="arrival"]'),
+            ).toHaveCount(1);
+          }
+        }
+        await expect(
+          bookings.locator(
+            ".reception-visit-time-direct, .reception-visit-time-arrival",
+          ),
+        ).toHaveCount(0);
+        if (timeColumns.length === 2) {
+          await page.screenshot({
+            path: test
+              .info()
+              .outputPath(`visit-time-${lang}-${layout}-1440.png`),
+            fullPage: true,
+          });
+          if (lang === "ar")
+            await queue.screenshot({
+              path: test
+                .info()
+                .outputPath(`visit-time-ar-${layout}-panel-1440.png`),
+            });
+        }
+        await noOverflow(page);
+      }
+    }
+    expect(
+      f.writes.filter(
+        (write) => write.path !== "/api/v1/staff/reception/preferences",
+      ),
+    ).toEqual([]);
+  });
+
+async function noOverflow(page: Page) {
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - innerWidth,
+    ),
+  ).toBeLessThanOrEqual(1);
+  for (const panel of await page.locator(".reception-panel:visible").all()) {
+    const bounds = await panel.evaluate((node) => {
+      const edge = node.getBoundingClientRect();
+      return {
+        overflow: node.scrollWidth - node.clientWidth,
+        outside: Array.from(node.querySelectorAll("*"))
+          .filter(
+            (child) => child.getBoundingClientRect().right > edge.right + 1,
+          )
+          .map((child) => ({
+            className: child.getAttribute("class"),
+            text: child.textContent?.slice(0, 100),
+            width: child.getBoundingClientRect().width,
+          })),
+      };
+    });
+    expect(bounds.overflow, JSON.stringify(bounds.outside)).toBeLessThanOrEqual(
+      1,
+    );
+  }
+}
+
+async function twoLineRow(row: Locator) {
+  const data = await row.evaluate((node) => {
+    const rect = (el: Element | null) => el?.getBoundingClientRect();
+    const textLines = (el: Element) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT),
+        centers: number[] = [];
+      for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        if (!text.textContent?.trim()) continue;
+        if (text.parentElement?.closest('[aria-hidden="true"]')) continue;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        for (const box of range.getClientRects())
+          if (box.width > 1 && box.height > 1)
+            centers.push(box.top + box.height / 2);
+      }
+      return centers
+        .sort((a, b) => a - b)
+        .reduce<number[]>((lines, center) => {
+          if (!lines.some((line) => Math.abs(line - center) <= 6))
+            lines.push(center);
+          return lines;
+        }, []).length;
+    };
+    const name = node.querySelector(".reception-child")!,
+      identity = node.querySelector(".reception-row-identity")!;
+    const primary = node.querySelector(".reception-row-primary"),
+      secondary = node.querySelector(".reception-row-secondary"),
+      notes = node.querySelector(".reception-row-notes");
+    const nameBox = rect(name)!,
+      identityBox = rect(identity)!;
+    const actions = [
+      ...node.querySelectorAll(
+        ".reception-row-actions button, .reception-row-actions summary",
+      ),
+    ]
+      .filter((el) => !!(el as HTMLElement).offsetParent)
+      .map((el) => rect(el)!.bottom);
+    const style = getComputedStyle(name);
+    return {
+      height: node.getBoundingClientRect().height,
+      name: {
+        height: nameBox.height,
+        width: nameBox.width,
+        line: parseFloat(style.lineHeight),
+        lines: textLines(name),
+        top: nameBox.top,
+      },
+      identity: {
+        height: identityBox.height,
+        lines: textLines(identity),
+        top: identityBox.top,
+      },
+      recordWidth: rect(node.querySelector(".reception-record-cell"))?.width,
+      tableWidth: rect(node.closest("table"))!.width,
+      bands:
+        primary && secondary
+          ? [rect(primary)!.height, rect(secondary)!.height]
+          : [],
+      bandLines:
+        primary && secondary ? [textLines(primary), textLines(secondary)] : [],
+      columnLines: [
+        ...node.querySelectorAll(
+          "td:not([data-column='name']):not(.reception-actions-cell):not(.reception-record-cell)",
+        ),
+      ].map(textLines),
+      cellOverflows: [
+        ...node.querySelectorAll(".reception-fact, .reception-pill"),
+      ]
+        .filter((el) => !el.closest(".reception-record-cell"))
+        .map((el) => {
+          const cell = el.closest("td")!,
+            box = el.getBoundingClientRect(),
+            bounds = cell.getBoundingClientRect(),
+            padding = getComputedStyle(cell);
+          return {
+            text: el.textContent,
+            left: bounds.left + parseFloat(padding.paddingLeft) - box.left,
+            right: box.right - bounds.right + parseFloat(padding.paddingRight),
+          };
+        }),
+      criticalText: [
+        ...node.querySelectorAll<HTMLElement>(
+          'td:is([data-column="status"], [data-column="slot"], [data-column="arrival"], [data-column="payment"], [data-column="preparation"]) :is(.reception-fact, .reception-pill) > span',
+        ),
+      ].map((el) => ({
+        column: el.closest("td")!.getAttribute("data-column"),
+        text: el.textContent,
+        clientWidth: el.clientWidth,
+        scrollWidth: el.scrollWidth,
+      })),
+      compactViewport: secondary
+        ? (() => {
+            const cell = secondary.closest("td")!.getBoundingClientRect(),
+              viewport = secondary.getBoundingClientRect();
+            return {
+              left: cell.left - viewport.left,
+              right: viewport.right - cell.right,
+              readiness: [
+                ...secondary.querySelectorAll(".reception-pill.settled"),
+              ].map((el) => {
+                const box = el.getBoundingClientRect();
+                return {
+                  text: el.textContent,
+                  left: viewport.left - box.left,
+                  right: box.right - viewport.right,
+                };
+              }),
+            };
+          })()
+        : null,
+      actionsBottom: Math.max(...actions),
+      textBottom: Math.max(
+        nameBox.bottom,
+        identityBox.bottom,
+        rect(secondary)?.bottom || 0,
+        rect(notes)?.bottom || 0,
+      ),
+      chips: [...node.querySelectorAll(".reception-status")]
+        .filter(
+          (el) =>
+            !!(el as HTMLElement).offsetParent &&
+            !el.closest('[aria-hidden="true"]'),
+        )
+        .map((el) => ({
+          height: el.getBoundingClientRect().height,
+          line: parseFloat(getComputedStyle(el).lineHeight),
+          lines: textLines(el),
+        })),
+    };
+  });
+  await test.info().attach("row-metrics.json", {
+    body: JSON.stringify(data, null, 2),
+    contentType: "application/json",
+  });
+  expect(data.name.lines).toBe(1);
+  expect(
+    data.name.width,
+    "A desktop name must retain a readable visible width",
+  ).toBeGreaterThanOrEqual(100);
+  if (data.recordWidth !== undefined)
+    expect(
+      data.tableWidth - data.recordWidth,
+      "Compact record cell must fill its table width",
+    ).toBeLessThanOrEqual(3);
+  expect(data.name.height).toBeLessThanOrEqual(data.name.line + 16);
+  expect(data.identity.top).toBeGreaterThan(data.name.top);
+  expect(data.identity.lines).toBe(1);
+  for (const height of data.bands) expect(height).toBeLessThanOrEqual(40);
+  for (const count of [...data.bandLines, ...data.columnLines])
+    expect(count).toBeLessThanOrEqual(1);
+  for (const fact of data.cellOverflows) {
+    expect(
+      fact.left,
+      `${fact.text} must stay inside its cell's start padding`,
+    ).toBeLessThanOrEqual(2);
+    expect(
+      fact.right,
+      `${fact.text} must stay inside its cell's end padding`,
+    ).toBeLessThanOrEqual(2);
+  }
+  if (data.recordWidth === undefined) {
+    expect(data.criticalText.length).toBeGreaterThan(0);
+    for (const text of data.criticalText)
+      expect(
+        text.scrollWidth - text.clientWidth,
+        `${text.column}: ${text.text} must be fully readable`,
+      ).toBeLessThanOrEqual(1);
+  }
+  if (data.compactViewport) {
+    expect(data.compactViewport.left).toBeLessThanOrEqual(2);
+    expect(data.compactViewport.right).toBeLessThanOrEqual(2);
+    for (const pill of data.compactViewport.readiness) {
+      expect(
+        pill.left,
+        `${pill.text} is initially visible`,
+      ).toBeLessThanOrEqual(2);
+      expect(
+        pill.right,
+        `${pill.text} is initially visible`,
+      ).toBeLessThanOrEqual(2);
+    }
+    if (await row.locator(".reception-record--queue").count())
+      expect(data.compactViewport.readiness).toHaveLength(1);
+  }
+  for (const chip of data.chips) {
+    expect(chip.lines).toBe(1);
+    expect(chip.height).toBeLessThanOrEqual(chip.line + 16);
+  }
+  expect(
+    data.actionsBottom,
+    "Actions stay beside the visit details, including optional notes",
+  ).toBeLessThanOrEqual(data.textBottom + 12);
+}
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} overflowing badges use left and right paging controls without a scrollbar`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 1080 });
+    const f = await listFixture(page, { lang });
+    await arrangement(page, "split", f.ar);
+    if (f.ar)
+      await page.screenshot({
+        path: test.info().outputPath("badge-pages-ar-1440.png"),
+        fullPage: true,
+      });
+    for (const panel of [
+      ".reception-queue-panel",
+      ".reception-booking-panel",
+    ]) {
+      const row = page.locator(`${panel} tbody tr`).first(),
+        strip = row.locator(".reception-badge-strip"),
+        source = strip.locator(".reception-record-source"),
+        next = strip.getByRole("button", {
+          name: f.ar ? "إظهار الشارات جهة اليسار" : "Show badges to the right",
+          exact: true,
+        }),
+        previous = strip.getByRole("button", {
+          name: f.ar ? "إظهار الشارات جهة اليمين" : "Show badges to the left",
+          exact: true,
+        });
+      await expect(strip).toHaveCount(1);
+      await expect(next).toBeEnabled();
+      await expect(previous).toBeDisabled();
+      await expect(source).not.toBeVisible();
+      const before = await row.boundingBox();
+      for (let step = 0; step < 12 && (await next.isEnabled()); step++) {
+        await next.click();
+        if (await source.isVisible()) break;
+      }
+      await expect(source).toBeVisible();
+      await expect(next).toBeDisabled();
+      await expect(previous).toBeEnabled();
+      expect(
+        Math.abs((await row.boundingBox())!.height - before!.height),
+      ).toBeLessThanOrEqual(1);
+      const viewport = strip.locator(".reception-row-secondary");
+      expect(
+        await viewport.evaluate((node) => node.scrollWidth - node.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      expect(
+        await viewport.evaluate((node) => getComputedStyle(node).overflowX),
+      ).toBe("hidden");
+      for (let step = 0; step < 12 && (await previous.isEnabled()); step++) {
+        await previous.focus();
+        await page.keyboard.press("Enter");
+      }
+      await expect(previous).toBeDisabled();
+      await expect(source).not.toBeVisible();
+    }
+    f.setPreferences({
+      ...f.preferences(),
+      layout: "split",
+      columns: ["name", "status"],
+    });
+    await page.reload();
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    const queueStrip = page
+      .locator(".reception-queue-panel tbody tr")
+      .first()
+      .locator(".reception-badge-strip");
+    await expect(queueStrip.locator("button")).toHaveCount(0);
+    await expect(
+      queueStrip.locator('.reception-badge-item[data-visible="false"]'),
+    ).toHaveCount(0);
+    await page.setViewportSize({ width: 390, height: 1080 });
+    await expect(queueStrip.locator("button")).toHaveCount(2);
+    await expect(queueStrip.locator(".reception-row-secondary")).toHaveCSS(
+      "flex-wrap",
+      "nowrap",
+    );
+    if (f.ar)
+      await page.screenshot({
+        path: test.info().outputPath("badge-pages-ar-390.png"),
+        fullPage: true,
+      });
+    await noOverflow(page);
+    expect(
+      f.writes.filter(
+        (write) => !write.path.endsWith("/reception/preferences"),
+      ),
+    ).toEqual([]);
+  });
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} visit notes occupy an optional third line in both lists without overflow`, async ({
+    page,
+  }) => {
+    const note =
+      lang === "ar"
+        ? "ملاحظة اختبار طويلة لمتابعة المريض: يرجى مراجعة البيانات مع الأسرة قبل دخول غرفة الكشف والتأكد من إحضار تقرير المتابعة السابق في الزيارة القادمة."
+        : "Long synthetic visit note: review the patient details with the family before the consultation and bring the previous follow-up report to the next visit.";
+    await page.setViewportSize({ width: 1440, height: 1080 });
+    const f = await listFixture(page, { lang, notes: [note, " \n\t "] });
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1080 });
+      for (const layout of ["split", "stacked"] as const) {
+        await arrangement(page, layout, f.ar);
+        for (const panel of [
+          ".reception-queue-panel",
+          ".reception-booking-panel",
+        ]) {
+          const rows = page.locator(`${panel} tbody tr`),
+            visit = rows.first(),
+            notes = visit.locator(".reception-row-notes"),
+            badge = notes.locator(".reception-visit-notes");
+          await expect(rows).toHaveCount(2);
+          await expect(notes).toHaveCount(1);
+          await expect(badge).toContainText(note);
+          await expect(badge).toHaveAttribute("title", note);
+          await expect(badge.locator("svg")).toHaveCount(1);
+          await expect(rows.nth(1).locator(".reception-row-notes")).toHaveCount(
+            0,
+          );
+          const details = await visit
+              .locator(".reception-row-secondary")
+              .boundingBox(),
+            third = await notes.boundingBox();
+          expect(third!.y).toBeGreaterThanOrEqual(
+            details!.y + details!.height + 3,
+          );
+          expect(third!.height).toBeLessThanOrEqual(28);
+          expect(
+            await badge.evaluate(
+              (node) =>
+                node.getBoundingClientRect().width -
+                node.parentElement!.getBoundingClientRect().width,
+            ),
+          ).toBeLessThanOrEqual(1);
+          expect(
+            await notes.evaluate((node) => node.scrollWidth - node.clientWidth),
+          ).toBeLessThanOrEqual(1);
+          if (width === 1440) {
+            await twoLineRow(visit);
+            await twoLineRow(rows.nth(1));
+          }
+        }
+        await noOverflow(page);
+        if (f.ar)
+          await page.screenshot({
+            path: test
+              .info()
+              .outputPath(`visit-notes-ar-${layout}-${width}.png`),
+            fullPage: true,
+          });
+      }
+    }
+    expect(
+      f.writes.filter(
+        (write) => !write.path.endsWith("/reception/preferences"),
+      ),
+    ).toEqual([]);
+  });
+}
+
+for (const lang of ["ar", "en"] as const)
+  for (const width of [1440, 1600, 1920]) {
+    test(`${lang} ${width}px split and stacked lists keep long patient rows in two bands`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 1080 });
+      const f = await listFixture(page, { lang });
+      for (const layout of ["split", "stacked"] as const) {
+        await arrangement(page, layout, f.ar);
+        const queue = page.locator(".reception-queue-panel"),
+          booking = page.locator(".reception-booking-panel");
+        await expect(queue.locator("tbody tr")).toHaveCount(2);
+        await expect(booking.locator("tbody tr")).toHaveCount(2);
+        for (const [index, row] of (
+          await booking.locator("tbody tr").all()
+        ).entries()) {
+          const bookingTime = row.locator(".reception-booking-time-badge");
+          await expect(bookingTime).toHaveCount(1);
+          await expect(bookingTime).toHaveText(
+            new RegExp(
+              `${f.ar ? "وقت الحجز" : "Booking time"}.*09:${35 + index}`,
+            ),
+          );
+          await expect(bookingTime.locator("time")).toHaveAttribute(
+            "datetime",
+            f.initialAppointments[index].createdAt,
+          );
+          await expect(bookingTime).toHaveAttribute("title", /12.*2026/);
+        }
+        for (const panel of [queue, booking]) {
+          await expect(
+            panel.locator(
+              '.reception-record-priority, [data-column="priority"]',
+            ),
+          ).toHaveCount(0);
+          for (const text of f.ar ? ["عادية", "عاجلة"] : ["Normal", "Urgent"])
+            await expect(
+              panel.locator("tbody").getByText(text, { exact: true }),
+            ).toHaveCount(0);
+          const backgrounds = await panel
+            .locator("tbody tr")
+            .evaluateAll((rows) =>
+              rows.map((row) => getComputedStyle(row).backgroundColor),
+            );
+          expect(backgrounds[0]).not.toBe(backgrounds[1]);
+        }
+        await queue.locator(".reception-child").first().click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(queue.locator("button.reception-child")).toHaveCount(0);
+        if (f.ar && width === 1440) {
+          const row = queue.locator("tbody tr").first();
+          for (const name of ["القياسات", "نتائج الفحوصات"])
+            await expect(
+              row.getByRole("button", { name, exact: true }),
+            ).toHaveCount(0);
+          await expect(
+            row.getByRole("button", { name: "خروج من الغرفة", exact: true }),
+          ).toBeDisabled();
+          await row.locator(".reception-action-menu > summary").click();
+          const items = page.locator(".reception-action-menu-items");
+          for (const name of ["القياسات", "نتائج الفحوصات"])
+            await expect(
+              items.getByRole("button", { name, exact: true }),
+            ).toBeVisible();
+          if (layout === "split")
+            await page.screenshot({
+              path: test.info().outputPath("queue-actions-menu-ar-1440.png"),
+              fullPage: true,
+            });
+          await page.keyboard.press("Escape");
+        }
+        const a = (await queue.boundingBox())!,
+          b = (await booking.boundingBox())!;
+        if ([1440, 1920].includes(width))
+          await page.screenshot({
+            path: test.info().outputPath(`lists-${layout}-${width}.png`),
+            fullPage: true,
+          });
+        if (layout === "split") {
+          expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(2);
+          expect(
+            Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x),
+          ).toBeLessThanOrEqual(1);
+        } else {
+          expect(b.y).toBeGreaterThanOrEqual(a.y + a.height);
+          expect(Math.abs(a.width - b.width)).toBeLessThanOrEqual(2);
+        }
+        for (const row of await page
+          .locator(".reception-panel tbody tr")
+          .all()) {
+          await twoLineRow(row);
+          await expect(row.locator(".reception-child")).toHaveAttribute(
+            "title",
+            /.+/,
+          );
+        }
+        for (const [panel, fullSource] of [
+          [queue, f.queueSource],
+          [booking, f.bookingSource],
+        ] as const) {
+          const sources = panel.locator(
+            layout === "stacked"
+              ? 'td[data-column="source"] .reception-fact'
+              : ".reception-record-source .reception-fact",
+          );
+          await expect(sources).toHaveCount(2);
+          for (const source of await sources.all()) {
+            expect(await source.getAttribute("title")).toContain(fullSource);
+            if (layout === "split") {
+              const strip = source.locator(
+                "xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' reception-badge-strip ')]",
+              );
+              const next = strip.getByRole("button", {
+                name: f.ar
+                  ? "إظهار الشارات جهة اليسار"
+                  : "Show badges to the right",
+                exact: true,
+              });
+              for (
+                let step = 0;
+                step < 12 && !(await source.isVisible());
+                step++
+              )
+                await next.click();
+              await expect(source).toBeVisible();
+              const bounds = await source.evaluate((node) => {
+                const box = node.getBoundingClientRect(),
+                  viewport = node
+                    .closest(".reception-row-secondary")!
+                    .getBoundingClientRect();
+                return {
+                  left: viewport.left - box.left,
+                  right: box.right - viewport.right,
+                };
+              });
+              expect(
+                bounds.left,
+                "Optional source can be reached with the badge arrows",
+              ).toBeLessThanOrEqual(2);
+              expect(
+                bounds.right,
+                "Optional source can be reached with the badge arrows",
+              ).toBeLessThanOrEqual(2);
+            }
+          }
+        }
+        await noOverflow(page);
+      }
+      expect(
+        f.writes.filter(
+          (write) => write.path !== "/api/v1/staff/reception/preferences",
+        ),
+      ).toEqual([]);
+    });
+  }
+
+test("arrangement persists with its version and Both lists restores the remembered arrangement", async ({
+  page,
+}) => {
+  const f = await listFixture(page, { lang: "en" });
+  await arrangement(page, "stacked", false);
+  await expect
+    .poll(
+      () =>
+        f.writes.filter((write) =>
+          write.path.endsWith("/reception/preferences"),
+        ).length,
+    )
+    .toBe(1);
+  const saved = f.writes[0];
+  expect(saved).toMatchObject({
+    method: "PUT",
+    body: { version: 7, layout: "stacked" },
+  });
+  expect(saved.key).toBeTruthy();
+  await page.reload();
+  await expect(page.locator(".reception-desk")).toHaveAttribute(
+    "data-layout",
+    "stacked",
+  );
+  for (const name of ["Queue only", "Bookings only"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    await page.getByRole("button", { name: "Both lists", exact: true }).click();
+    await expect(page.locator(".reception-desk")).toHaveAttribute(
+      "data-layout",
+      "stacked",
+    );
+  }
+  expect(
+    f.writes.filter(
+      (write) => write.path !== "/api/v1/staff/reception/preferences",
+    ),
+  ).toEqual([]);
+});
+
+for (const permissions of [["queue.read"], ["appointments.manage"]]) {
+  test(`${permissions[0]} exposes only its authorized panel without protected reads or actions`, async ({
+    page,
+  }) => {
+    const f = await listFixture(page, { permissions });
+    const queueOnly = permissions[0] === "queue.read";
+    await expect(
+      page.locator(
+        queueOnly ? ".reception-queue-panel" : ".reception-booking-panel",
+      ),
+    ).toBeVisible();
+    await expect(
+      page.locator(
+        queueOnly ? ".reception-booking-panel" : ".reception-queue-panel",
+      ),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("group", { name: "ترتيب القائمتين", exact: true }),
+    ).toHaveCount(0);
+    expect(
+      f.requests.some((path) =>
+        path.includes(
+          queueOnly ? "/staff/appointments" : "/staff/reception/day",
+        ),
+      ),
+    ).toBe(false);
+    if (queueOnly)
+      await expect(
+        page.locator(
+          ".reception-reorder-grip, .reception-action-menu, .reception-appointment-attendance",
+        ),
+      ).toHaveCount(0);
+    expect(f.writes).toEqual([]);
+  });
+}
+
+test("stacked panels keep collapse and filter states independent", async ({
+  page,
+}) => {
+  const f = await listFixture(page, { lang: "en" });
+  await arrangement(page, "stacked", false);
+  await openReceptionFilters(page, "queue");
+  await page
+    .locator(".reception-queue-panel")
+    .getByRole("combobox", { name: "Patient arrival filter", exact: true })
+    .selectOption("arrived");
+  const bookings = page.locator(".reception-booking-panel"),
+    queue = page.locator(".reception-queue-panel");
+  await expect(
+    bookings.getByRole("button", { name: "Filters", exact: true }),
+  ).toHaveAttribute("aria-expanded", "false");
+  await queue
+    .getByRole("button", { name: "Collapse queue", exact: true })
+    .click();
+  await expect(queue).toBeHidden();
+  await expect(bookings).toBeVisible();
+  await openReceptionFilters(page, "appointments");
+  await bookings
+    .getByRole("combobox", { name: "Booking source", exact: true })
+    .selectOption("phone");
+  await page
+    .getByRole("button", { name: "Restore queue", exact: true })
+    .click();
+  await expect(
+    queue.getByRole("combobox", {
+      name: "Patient arrival filter",
+      exact: true,
+    }),
+  ).toHaveValue("arrived");
+  await expect(
+    bookings.getByRole("combobox", { name: "Booking source", exact: true }),
+  ).toHaveValue("phone");
+  await expect
+    .poll(() =>
+      f.requests
+        .filter((path) => path.startsWith("/api/v1/staff/reception/day?"))
+        .at(-1),
+    )
+    .toContain("status=arrived");
+  await expect
+    .poll(() =>
+      f.requests
+        .filter((path) => path.startsWith("/api/v1/staff/appointments?"))
+        .at(-1),
+    )
+    .toContain("source=phone");
+  await arrangement(page, "split", false);
+  await expect(
+    queue.getByRole("button", { name: "Filters", exact: true }),
+  ).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    bookings.getByRole("button", { name: "Filters", exact: true }),
+  ).toHaveAttribute("aria-expanded", "true");
+});
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} consulted badge uses the server total independently of the current page and stays beside queue counts`, async ({
+    page,
+  }) => {
+    const f = await listFixture(page, { lang }),
+      labels = f.ar
+        ? ["منتظر", "بالغرفة", "تم الكشف"]
+        : ["Waiting", "In room", "Consulted"];
+    await page.route("**/api/v1/staff/reception/day?**", (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            ...f.day(),
+            rows: [{ ...f.day().rows[0], patientName: f.names[0] }],
+            counts: {
+              expected: 0,
+              waiting: 19,
+              inRoom: 2,
+              postConsultation: 7,
+              previous: 91,
+            },
+            hasMore: true,
+          },
+        },
+        headers: { "X-Has-More": "true" },
+      }),
+    );
+    await page.reload();
+    const queue = page.locator(".reception-queue-panel"),
+      header = queue.locator(":scope > header"),
+      counts = header.getByRole("group", {
+        name: f.ar ? "حالة الانتظار" : "Queue counts",
+        exact: true,
+      }),
+      badges = counts.getByRole("button");
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const layout of ["split", "stacked"] as const) {
+        await arrangement(page, layout, f.ar);
+        await expect(queue.locator("tbody tr")).toHaveCount(1);
+        await expect(badges).toHaveCount(3);
+        for (const [index, count] of [19, 2, 7].entries()) {
+          await expect(badges.nth(index)).toContainText(labels[index]);
+          await expect(badges.nth(index).locator("b")).toHaveText(
+            String(count),
+          );
+          await expect(badges.nth(index)).toBeVisible();
+        }
+        const h = (await header.boundingBox())!,
+          c = (await counts.boundingBox())!,
+          boxes = await badges.evaluateAll((nodes) =>
+            nodes.map((node) => {
+              const { x, y, width, height } = node.getBoundingClientRect();
+              return { x, y, width, height };
+            }),
+          );
+        expect(
+          Math.abs(c.x + c.width / 2 - h.x - h.width / 2),
+        ).toBeLessThanOrEqual(2);
+        expect(c.x).toBeGreaterThanOrEqual(h.x);
+        expect(c.x + c.width).toBeLessThanOrEqual(h.x + h.width);
+        for (let index = 1; index < boxes.length; index++) {
+          const before = boxes[index - 1],
+            current = boxes[index];
+          expect(
+            Math.abs(
+              current.y + current.height / 2 - before.y - before.height / 2,
+            ),
+          ).toBeLessThanOrEqual(2);
+          expect(
+            Math.min(current.x + current.width, before.x + before.width) -
+              Math.max(current.x, before.x),
+          ).toBeLessThanOrEqual(1);
+        }
+        await noOverflow(page);
+        await header.screenshot({
+          path: test
+            .info()
+            .outputPath(`queue-counts-${lang}-${width}-${layout}.png`),
+        });
+      }
+    }
+    expect(
+      f.writes.filter(
+        (write) => !write.path.endsWith("/reception/preferences"),
+      ),
+    ).toEqual([]);
+  });
+
+test("compact actions menu is keyboard accessible without issuing a visit command", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1080 });
+  const f = await listFixture(page, { lang: "en" }),
+    row = page.locator(".reception-queue-panel tbody tr").first(),
+    menu = row.locator(".reception-action-menu"),
+    summary = menu.locator(":scope > summary");
+  await expect(summary).toHaveAccessibleName("More actions");
+  await summary.focus();
+  await summary.press("Enter");
+  const items = page.locator(".reception-action-menu-items"),
+    edit = items.getByRole("button", { name: "Edit", exact: true });
+  await expect(edit).toBeVisible();
+  await expect(items.getByRole("button").first()).toBeFocused();
+  for (
+    let i = 0;
+    i < 8 && !(await edit.evaluate((node) => node === document.activeElement));
+    i++
+  )
+    await page.keyboard.press("Tab");
+  await expect(edit).toBeFocused();
+  await edit.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(
+    f.writes.filter(
+      (write) => write.path !== "/api/v1/staff/reception/preferences",
+    ),
+  ).toEqual([]);
+});
+
+test("booking entry leaves attendance unchanged until its anchored attendance command", async ({
+  page,
+}) => {
+  const f = await listFixture(page, { lang: "en" }),
+    booking = f.initialAppointments[0];
+  await arrangement(page, "stacked", false);
+  const row = page
+    .locator(".reception-booking-panel tbody tr")
+    .filter({ hasText: booking.patientName });
+  await row
+    .getByRole("button", { name: booking.patientName, exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(
+    f.writes.filter((write) => write.path.endsWith("/visits")),
+  ).toHaveLength(0);
+  await page.getByRole("dialog").press("Escape");
+  await row
+    .getByRole("button", { name: "Record attendance", exact: true })
+    .click();
+  await expect
+    .poll(
+      () => f.writes.filter((write) => write.path.endsWith("/visits")).length,
+    )
+    .toBe(1);
+  const arrival = f.writes.find((write) => write.path.endsWith("/visits"))!;
+  expect(arrival.body).toEqual({
+    patientId: booking.patientId,
+    appointmentId: booking.id,
+    appointmentVersion: booking.version,
+  });
+  expect(arrival.key).toBeTruthy();
+  await expect(
+    page
+      .locator(".reception-queue-panel")
+      .getByRole("button", { name: booking.patientName, exact: true }),
+  ).toBeVisible();
+});
+
+test("two-band row keyboard reordering preserves source and anchor versions", async ({
+  page,
+}) => {
+  const f = await listFixture(page, { lang: "en" });
+  await arrangement(page, "stacked", false);
+  const grip = page
+    .locator(".reception-queue-panel")
+    .getByRole("button", { name: `Reorder ${f.names[0]}`, exact: true });
+  await expect(grip).toBeEnabled();
+  await grip.press("Space");
+  await grip.press("ArrowDown");
+  await grip.press("Enter");
+  await expect
+    .poll(
+      () =>
+        f.writes.filter((write) => write.path.endsWith("/queue/reorder"))
+          .length,
+    )
+    .toBe(1);
+  const move = f.writes.find((write) => write.path.endsWith("/queue/reorder"))!;
+  expect(move.path).toBe("/api/v1/staff/visits/list-visit-1/queue/reorder");
+  expect(move.body).toMatchObject({
+    version: 2,
+    anchorVisitId: "list-visit-2",
+    anchorVersion: 3,
+    placement: "after",
+  });
+  expect(move.key).toBeTruthy();
+  await expect(
+    page.locator(".reception-queue-panel tbody .reception-child"),
+  ).toHaveText([f.names[1], f.names[0]]);
+});
+
+test("390px lists keep long content inside the viewport and actions reachable", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await listFixture(page);
+  for (const layout of ["split", "stacked"] as const) {
+    await arrangement(page, layout);
+    await expect(page.locator(".reception-queue-panel")).toBeVisible();
+    await expect(page.locator(".reception-booking-panel")).toBeVisible();
+    await noOverflow(page);
+  }
+  const queue = page.locator(".reception-queue-panel"),
+    row = queue.locator("tbody tr").first(),
+    summary = row.locator(".reception-action-menu > summary");
+  await summary.scrollIntoViewIfNeeded();
+  await summary.press("Enter");
+  const edit = page
+    .locator(".reception-action-menu-items")
+    .getByRole("button", { name: "تعديل", exact: true });
+  await edit.scrollIntoViewIfNeeded();
+  await expect(edit).toBeInViewport();
+  expect(
+    await edit.evaluate((node) => {
+      const r = node.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        r.x + r.width / 2,
+        r.y + r.height / 2,
+      );
+      return hit === node || (!!hit && node.contains(hit));
+    }),
+  ).toBe(true);
+  await page.screenshot({
+    path: test.info().outputPath("lists-mobile-390.png"),
+    fullPage: true,
+  });
+});
