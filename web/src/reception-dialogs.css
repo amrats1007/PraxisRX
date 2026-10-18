@@ -70,9 +70,13 @@
   min-width: 0;
 }
 .registration-patient-heading {
+  align-items: flex-start;
   justify-content: space-between;
   gap: 10px 14px;
   flex-wrap: wrap;
+}
+.registration-patient-heading > .patient-search-result {
+  flex: 1 1 320px;
 }
 .registration-patient-title {
   flex: 1;
@@ -106,39 +110,6 @@
   gap: 6px;
   padding: 6px 9px;
   font-size: 12px;
-}
-.registration-patient-details {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px 16px;
-  margin: 12px 0 0;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-.registration-patient-details > div {
-  display: block;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-}
-.registration-patient-details dt {
-  margin-bottom: 2px;
-  color: var(--muted);
-  font-size: 11px;
-}
-.registration-patient-details dd {
-  margin: 0;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.registration-patient-record {
-  grid-column: span 2;
-}
-.registration-patient-record dd {
-  font-size: 12px;
-}
-.registration-patient-address {
-  grid-column: 1 / -1;
 }
 .registration-patient-edit {
   min-width: 0;
@@ -402,12 +373,6 @@
   padding: 12px;
 }
 @media (max-width: 600px) {
-  .registration-patient-details {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .registration-patient-record {
-    grid-column: 1 / -1;
-  }
   .app-modal[id^="reception-"]
     :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
   .app-modal:has(.reception-visit-refunds)

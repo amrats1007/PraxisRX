@@ -157,7 +157,7 @@ async function fixture(
           day = {
             ...day,
             rows: rest.map((row: any) =>
-              row.operatingDay === day.day && row.status === "waiting"
+              row.operatingDay <= day.day && row.status === "waiting"
                 ? { ...row, queueOrder: ++rank, version: row.version + 1 }
                 : row,
             ),
@@ -189,7 +189,7 @@ async function fixture(
   await expect(
     page
       .locator(".reception-queue-panel")
-      .getByRole("button", { name: "Nour", exact: true }),
+      .locator(".reception-child", { hasText: "Nour" }),
   ).toBeVisible({ timeout: 15000 });
   return {
     writes,
@@ -298,17 +298,29 @@ async function pointerMove(
   placement: "before" | "after" = "before",
 ) {
   await expect(grip).toBeEnabled();
-  const source = (await grip.boundingBox())!,
-    anchor = (await target.boundingBox())!;
+  const source = (await grip.boundingBox())!;
   await page.mouse.move(
     source.x + source.width / 2,
     source.y + source.height / 2,
   );
   await page.mouse.down();
   await page.mouse.move(
+    source.x + source.width / 2 + 8,
+    source.y + source.height / 2 + 8,
+  );
+  await expect(grip).toHaveAttribute("aria-pressed", "true");
+  // The visible drag instructions can shift the rows, so follow the target's
+  // current position just as a pointer user would.
+  let anchor = (await target.boundingBox())!;
+  await page.mouse.move(
     anchor.x + anchor.width / 2,
     anchor.y + anchor.height * (placement === "before" ? 0.2 : 0.8),
     { steps: 8 },
+  );
+  anchor = (await target.boundingBox())!;
+  await page.mouse.move(
+    anchor.x + anchor.width / 2,
+    anchor.y + anchor.height * (placement === "before" ? 0.2 : 0.8),
   );
   await page.mouse.up();
 }
@@ -371,7 +383,7 @@ test("queue pointer drop onto an earlier row inserts at its position and shifts 
       .locator("tbody tr")
       .filter({ has: page.locator(".reception-reorder-grip") })
       .locator(".reception-child"),
-  ).toHaveText(["Maya", "Nour", "Adam"]);
+  ).toHaveText(["Maya", "Nour", "Adam", "Previous child"]);
 });
 
 test("queue pointer drop onto a later row inserts at its position and shifts every intervening child", async ({
@@ -400,7 +412,7 @@ test("queue pointer drop onto a later row inserts at its position and shifts eve
       .locator("tbody tr")
       .filter({ has: page.locator(".reception-reorder-grip") })
       .locator(".reception-child"),
-  ).toHaveText(["Adam", "Maya", "Nour"]);
+  ).toHaveText(["Adam", "Maya", "Nour", "Previous child"]);
 });
 
 test("grip click and Escape do not mutate; patient action remains usable", async ({
@@ -419,7 +431,11 @@ test("grip click and Escape do not mutate; patient action remains usable", async
   await grip.press("Escape");
   expect(f.writes).toHaveLength(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await panel.getByRole("button", { name: "Nour", exact: true }).click();
+  await panel
+    .locator("tbody tr")
+    .filter({ hasText: "Nour" })
+    .getByRole("button", { name: "Enter room", exact: true })
+    .click();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(f.writes).toHaveLength(0);
 });
@@ -439,25 +455,57 @@ test("a pointer released over the other list never creates a move", async ({
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("only current waiting visits and unarrived scheduled bookings expose grips", async ({
+test("waiting visits retain grips across midnight and attended bookings stay fixed", async ({
   page,
 }) => {
   await fixture(page);
   await showFixtureBookingDay(page);
   await expect(
     page.locator(".reception-queue-panel .reception-reorder-grip"),
-  ).toHaveCount(3);
+  ).toHaveCount(4);
   await expect(
     page.locator(".reception-booking-panel .reception-reorder-grip"),
   ).toHaveCount(3);
   await expect(
-    page.getByRole("button", { name: /Reorder (Previous|Room|Expected)/ }),
+    page.getByRole("button", { name: /Reorder (Room|Expected)/ }),
   ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Reorder Previous child", exact: true }),
+  ).toBeEnabled();
   await expect(
     page.getByRole("button", {
       name: /Swap appointment time for (Attended|Confirmed)/,
     }),
   ).toHaveCount(0);
+});
+
+test("a previous-day waiting visit moves within the same queue", async ({
+  page,
+}) => {
+  const f = await fixture(page),
+    panel = page.locator(".reception-queue-panel");
+  await keyboardMove(
+    panel.getByRole("button", { name: "Reorder Previous child", exact: true }),
+    "ArrowUp",
+  );
+  await expect.poll(() => f.writes.length).toBe(1);
+  expect(f.writes[0]).toMatchObject({
+    path: "/api/v1/staff/visits/old/queue/reorder",
+    body: {
+      version: 1,
+      operatingDay: "2026-10-13",
+      anchorVisitId: "v3",
+      anchorVersion: 3,
+      placement: "before",
+    },
+  });
+  await expect(panel.locator(".reception-child")).toHaveText([
+    "Nour",
+    "Adam",
+    "Previous child",
+    "Maya",
+    "Room child",
+  ]);
 });
 
 test("read-only queue accounts expose no drag controls or booking reads", async ({

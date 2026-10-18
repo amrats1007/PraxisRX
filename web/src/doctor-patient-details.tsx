@@ -1,4 +1,5 @@
 import type { Row } from "./api";
+import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { displayLocale, type Lang } from "./i18n";
 import { patientBirthDate } from "./patient-birth";
 import { receptionAge, receptionPatientReference } from "./reception-model";
@@ -45,6 +46,7 @@ export function DoctorPatientMeta({
         {lang === "ar" ? "ملف" : "Record"}{" "}
         <bdi>{receptionPatientReference(patient)}</bdi>
       </span>
+      <PatientNationalIdBadge patient={patient} />
     </span>
   );
 }

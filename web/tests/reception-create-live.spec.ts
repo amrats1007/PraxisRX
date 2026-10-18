@@ -353,7 +353,7 @@ for (const lang of ["ar", "en"] as const) {
           })
           .selectOption(typeId);
         const payment = dialog.getByLabel(
-          lang === "ar" ? "تسجيل الدفع" : "Payment treatment",
+          lang === "ar" ? "طريقة الدفع" : "Payment treatment",
           { exact: true },
         );
         await payment.selectOption("later");
@@ -399,17 +399,15 @@ for (const lang of ["ar", "en"] as const) {
               exact: true,
             })
             .fill(notes);
-          const complaint = dialog.locator(".registration-complaint-details");
+          const complaint = dialog.locator(".registration-intake-details");
           await complaint.locator("summary").click();
           await complaint
             .getByLabel(lang === "ar" ? "الشكوى الرئيسية" : "Chief complaint", {
               exact: true,
             })
             .fill(chiefComplaint);
-          const measurements = dialog.locator(
-            ".registration-measurements-details",
-          );
-          await measurements.locator("summary").click();
+          const measurements = dialog.locator(".registration-intake-details");
+
           for (const [labelAr, labelEn, value] of [
             ["الوزن", "Weight", "14"],
             ["درجة الحرارة", "Temperature", "37.1"],

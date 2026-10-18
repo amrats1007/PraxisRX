@@ -71,9 +71,13 @@ export function MasterDataSettings({
       }
     >
       <p className="callout">
-        {lang === "ar"
-          ? "اقتراحات أسماء يهيئها الطبيب. تبقى الجرعة والخطة والتشخيص مسؤولية الطبيب وتُدخل يدوياً."
-          : "Physician-configured name suggestions. Dose, treatment and diagnosis remain manually entered clinical decisions."}
+        {activeCategory === "diagnoses"
+          ? lang === "ar"
+            ? "التشخيصات التي يختار منها الطبيب في تابة التشخيص. أضف الأسماء أو عدّلها وحدّد التشخيصات المفعّلة."
+            : "Diagnoses available in the diagnosis tab. Add or edit names and choose which entries are enabled."
+          : lang === "ar"
+            ? "اقتراحات أسماء يهيئها الطبيب. تبقى الجرعة والخطة والتشخيص مسؤولية الطبيب وتُدخل يدوياً."
+            : "Physician-configured name suggestions. Dose, treatment and diagnosis remain manually entered clinical decisions."}
       </p>
       {!isolated && (
         <div className="tabs">
@@ -89,6 +93,10 @@ export function MasterDataSettings({
         </div>
       )}
       <CommandForm
+        editFirst
+        editKey={
+          activeCategory + ":" + (values._versions?.clinicalMasterData ?? 0)
+        }
         reset={false}
         onSubmit={() =>
           api("/staff/settings/clinicalMasterData", "PUT", {
@@ -98,9 +106,12 @@ export function MasterDataSettings({
                   ...values.clinicalMasterData,
                   [activeCategory]: list(catalog[activeCategory]),
                 }
-              : Object.fromEntries(
-                  Object.keys(names).map((key) => [key, list(catalog[key])]),
-                ),
+              : {
+                  ...values.clinicalMasterData,
+                  ...Object.fromEntries(
+                    Object.keys(names).map((key) => [key, list(catalog[key])]),
+                  ),
+                },
           })
         }
       >

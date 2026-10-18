@@ -221,7 +221,7 @@ for (const lang of ["ar", "en"] as const) {
     await expectCombinedRegistration(page, f.ar);
     const dialog = page.locator("#reception-registration-dialog");
     await fillNewPatientIdentity(dialog, f.ar);
-    const intake = dialog.locator(".registration-measurements-details"),
+    const intake = dialog.locator(".registration-intake-details"),
       weight = intake.getByRole("spinbutton", {
         name: f.ar ? "الوزن" : "Weight",
         exact: true,
@@ -519,7 +519,6 @@ test("staff booking accepts a selected day and explicit position without reading
   await fillNewPatientIdentity(dialog, false);
   await dialog.getByRole("button", { name: "Book visit", exact: true }).click();
   await dialog.getByLabel("Date", { exact: true }).fill("2020-01-02");
-  await dialog.getByLabel("Booking position", { exact: true }).fill("2");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(slotReads).toBe(0);
@@ -527,7 +526,8 @@ test("staff booking accepts a selected day and explicit position without reading
     "patients",
     "appointments",
   ]);
-  expect(writes[1].body).toMatchObject({ day: "2020-01-02", bookingOrder: 2 });
+  expect(writes[1].body).toMatchObject({ day: "2020-01-02" });
+  expect(writes[1].body).not.toHaveProperty("bookingOrder");
   expect(writes[1].body).not.toHaveProperty("startAt");
   expect(writes[1].body).not.toHaveProperty("slotAt");
 });

@@ -24,7 +24,7 @@ func queueReorderFixture(t *testing.T) *harness {
 		{"b", "q", "waiting", "2026-10-06T08:10:00Z", 5},
 		{"c", "p", "waiting", "2026-10-06T08:20:00Z", 12},
 		{"d", "q", "waiting", "2026-10-06T08:30:00Z", 20},
-		{"old", "p", "waiting", "2026-10-05T08:00:00Z", 7},
+		{"future", "p", "waiting", "2026-10-07T08:00:00Z", 7},
 		{"room", "q", "in_room", "2026-10-06T08:00:00Z", 8},
 	} {
 		seedReceptionVisit(t, h, item.id, item.patient, item.status, item.at, item.rank)
@@ -98,7 +98,7 @@ func TestQueueReorderUsesFullCohortBehindFilteredPage(t *testing.T) {
 	if code != 200 {
 		t.Fatal(code, out)
 	}
-	want := map[string][2]int64{"a": {1, 1}, "d": {2, 2}, "b": {3, 2}, "c": {4, 2}, "old": {7, 1}, "room": {8, 1}}
+	want := map[string][2]int64{"a": {1, 1}, "d": {2, 2}, "b": {3, 2}, "c": {4, 2}, "future": {7, 1}, "room": {8, 1}}
 	if got := queueReorderRanks(t, h); !reflect.DeepEqual(got, want) {
 		t.Fatal("hidden waiting peers or unrelated cohorts changed incorrectly", got)
 	}
@@ -121,13 +121,75 @@ func TestQueueReorderUsesFullCohortBehindFilteredPage(t *testing.T) {
 	}
 }
 
+func TestQueueReorderKeepsWaitingVisitsUsableAfterMidnight(t *testing.T) {
+	h := queueReorderFixture(t)
+	if _, err := h.db.Exec("INSERT INTO visit_registration(visit_id,operating_day,source,notes) VALUES('d','2026-10-06','staff','')"); err != nil {
+		t.Fatal(err)
+	}
+	h.e.Now = func() time.Time { return time.Date(2026, 10, 6, 21, 1, 0, 0, time.UTC) }
+	body := queueReorderBody("b", "before")
+	body["operatingDay"] = "2026-10-07"
+	code, out := queueReorderCall(t, h, "d", "after-midnight", body)
+	if code != 200 {
+		t.Fatal("waiting visits must remain reorderable after midnight", code, out)
+	}
+	want := map[string][2]int64{"a": {1, 1}, "d": {2, 2}, "b": {3, 2}, "future": {4, 2}, "c": {5, 2}, "room": {8, 1}}
+	if got := queueReorderRanks(t, h); !reflect.DeepEqual(got, want) {
+		t.Fatal("cross-day reorder lost waiting peers", got)
+	}
+	var arrivedAt, operatingDay string
+	if err := h.db.QueryRow("SELECT arrived_at FROM visits WHERE id='d'").Scan(&arrivedAt); err != nil || arrivedAt != "2026-10-06T08:30:00Z" {
+		t.Fatal("reorder changed original arrival", arrivedAt, err)
+	}
+	if err := h.db.QueryRow("SELECT operating_day FROM visit_registration WHERE visit_id='d'").Scan(&operatingDay); err != nil || operatingDay != "2026-10-06" {
+		t.Fatal("reorder changed original operating day", operatingDay, err)
+	}
+}
+
+func TestQueueReorderManualOrderSurvivesMidnightAndNewArrivals(t *testing.T) {
+	h := queueReorderFixture(t)
+	code, out := queueReorderCall(t, h, "d", "manual-before-midnight", queueReorderBody("b", "before"))
+	if code != 200 {
+		t.Fatal(code, out)
+	}
+	h.e.Now = func() time.Time { return time.Date(2026, 10, 6, 21, 1, 0, 0, time.UTC) }
+	seedReceptionVisit(t, h, "new", "q", "waiting", "2026-10-06T21:01:00Z", 9)
+	tx, err := h.db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	cohort, err := New(h.e).currentQueue(t.Context(), tx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := []string{}
+	for _, visit := range cohort {
+		if visit["status"] == "waiting" {
+			ids = append(ids, visit["id"].(string))
+		}
+	}
+	if !reflect.DeepEqual(ids, []string{"a", "d", "b", "c", "future", "new"}) {
+		t.Fatal("midnight dropped active waiting visits", ids)
+	}
+	if err := New(h.e).autoOrderWaiting(t.Context(), tx); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if got := queueReorderRanks(t, h); got["d"] != [2]int64{2, 2} || got["b"] != [2]int64{3, 2} || got["new"] != [2]int64{9, 1} {
+		t.Fatal("new arrival discarded the manual order at midnight", got)
+	}
+}
+
 func TestQueueReorderMovesAfterAnchorAndPreservesManualArrivalOrder(t *testing.T) {
 	h := queueReorderFixture(t)
 	code, out := queueReorderCall(t, h, "a", "move-a-after-c", queueReorderBody("c", "after"))
 	if code != 200 {
 		t.Fatal(code, out)
 	}
-	want := map[string][2]int64{"b": {1, 2}, "c": {2, 2}, "a": {3, 2}, "d": {4, 2}, "old": {7, 1}, "room": {8, 1}}
+	want := map[string][2]int64{"b": {1, 2}, "c": {2, 2}, "a": {3, 2}, "d": {4, 2}, "future": {7, 1}, "room": {8, 1}}
 	if got := queueReorderRanks(t, h); !reflect.DeepEqual(got, want) {
 		t.Fatal(got)
 	}
@@ -191,7 +253,7 @@ func TestQueueReorderShiftedAnchorInvalidatesVersionEvenWhenNumericRankStays(t *
 	if code != 200 {
 		t.Fatal(code, out)
 	}
-	want := map[string][2]int64{"a": {1, 1}, "d": {2, 2}, "b": {3, 2}, "c": {4, 2}, "old": {7, 1}, "room": {8, 1}}
+	want := map[string][2]int64{"a": {1, 1}, "d": {2, 2}, "b": {3, 2}, "c": {4, 2}, "future": {7, 1}, "room": {8, 1}}
 	if got := queueReorderRanks(t, h); !reflect.DeepEqual(got, want) {
 		t.Fatal("logically shifted peers retained stale versions", got)
 	}
@@ -210,8 +272,8 @@ func TestQueueReorderRejectsInvalidOrStaleIntentWithoutWrites(t *testing.T) {
 	}{
 		{"source version", "d", "b", map[string]any{"version": 2}, 409},
 		{"anchor version", "d", "b", map[string]any{"anchorVersion": 2}, 409},
-		{"previous source", "old", "b", nil, 409},
-		{"previous anchor", "d", "old", nil, 409},
+		{"future source", "future", "b", nil, 409},
+		{"future anchor", "d", "future", nil, 409},
 		{"occupied source", "room", "b", nil, 409},
 		{"occupied anchor", "d", "room", nil, 409},
 		{"wrong day", "d", "b", map[string]any{"operatingDay": "2026-10-05"}, 409},

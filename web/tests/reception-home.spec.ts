@@ -17,7 +17,9 @@ for (const lang of ["ar", "en"] as const) {
     });
     await expect(page).toHaveURL(/\/staff\/dashboard$/);
     await expect(page.locator(".reception-home")).toBeVisible();
-    await expect(page.locator(".reception-app-cards button")).toHaveCount(5);
+    await expect(
+      page.locator(".reception-home .reception-app-cards button"),
+    ).toHaveCount(4);
     await expect(page.locator(".sidebar, .reception-desk")).toHaveCount(0);
     fixture.setDay({
       ...fixture.day(),

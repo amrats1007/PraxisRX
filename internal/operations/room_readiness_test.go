@@ -34,8 +34,9 @@ func TestRoomEntryRechecksTurnAndOperatingDayIndependentlyOfPayment(t *testing.T
 		paid, charge    bool
 	}{
 		{"unpaid", "2026-10-06", "", 1, 10000, false, true},
-		{"non-head", "2026-10-06", "visit_not_next", 2, 10000, true, true},
-		{"prior", "2026-10-05", "visit_operating_day_mismatch", 1, 10000, true, true},
+		{"non-head", "2026-10-06", "", 2, 10000, true, true},
+		{"prior", "2026-10-05", "", 1, 10000, true, true},
+		{"future", "2026-10-07", "visit_operating_day_mismatch", 1, 10000, true, true},
 		{"missing", "2026-10-06", "", 1, 0, false, false},
 		{"free", "2026-10-06", "", 1, 0, false, true},
 		{"settled", "2026-10-06", "", 1, 10000, true, true},
@@ -76,7 +77,32 @@ func TestMidnightOccupiedRoomCanExitWithoutCarryForward(t *testing.T) {
 	h.e.Now = func() time.Time { return time.Date(2026, 10, 6, 21, 0, 0, 0, time.UTC) }
 	h.post("visits/v/room-exit", `{"version":2}`, "exit", 200)
 }
-func TestRoomEntryConcurrentAdmissionHasOneWinner(t *testing.T) {
+
+func TestConsultedVisitCanReenterWithoutNewVisitOrCharge(t *testing.T) {
+	h := setup(t)
+	seedReceptionVisit(t, h, "v", "p", "waiting", "2026-10-06T08:00:00Z", 1)
+	seedConsultation(t, h, "v", 10000, true)
+	h.post("visits/v/room-entry", `{"version":1}`, "first-entry", 200)
+	h.post("visits/v/room-exit", `{"version":2}`, "first-exit", 200)
+	seedReceptionVisit(t, h, "next", "q", "waiting", "2026-10-06T08:30:00Z", 2)
+	h.post("visits/v/room-entry", `{"version":3}`, "reentry", 200)
+	h.post("visits/v/room-entry", `{"version":3}`, "reentry", 200)
+	var visits, charges, sessions, active int
+	h.db.QueryRow("SELECT COUNT(*) FROM visits WHERE id='v'").Scan(&visits)
+	h.db.QueryRow("SELECT COUNT(*) FROM charges WHERE visit_id='v'").Scan(&charges)
+	h.db.QueryRow("SELECT COUNT(*),SUM(CASE WHEN exited_at IS NULL THEN 1 ELSE 0 END) FROM room_sessions WHERE visit_id='v'").Scan(&sessions, &active)
+	if visits != 1 || charges != 1 || sessions != 2 || active != 1 {
+		t.Fatal("reentry duplicated visit, fee or active session", visits, charges, sessions, active)
+	}
+	h.post("visits/v/room-exit", `{"version":4}`, "second-exit", 200)
+	h.post("visits/next/room-entry", `{"version":1}`, "next-entry", 200)
+	h.post("visits/v/room-entry", `{"version":5}`, "occupied-reentry", 200)
+	h.post("visits/next/room-exit", `{"version":2}`, "next-exit", 200)
+	h.post("visits/v/room-exit", `{"version":6}`, "third-exit", 200)
+	seedReceptionVisit(t, h, "duplicate", "p", "waiting", "2026-10-06T09:00:00Z", 3)
+	h.post("visits/v/room-entry", `{"version":7}`, "duplicate-active-visit", 409)
+}
+func TestRoomEntryConcurrentDistinctAdmissionsBothSucceed(t *testing.T) {
 	h := setup(t)
 	for i, id := range []string{"p", "q"} {
 		seedReceptionVisit(t, h, id, id, "waiting", "2026-10-06T08:00:00Z", i+1)
@@ -102,12 +128,12 @@ func TestRoomEntryConcurrentAdmissionHasOneWinner(t *testing.T) {
 			t.Fatal(code)
 		}
 	}
-	if wins != 1 {
+	if wins != 2 {
 		t.Fatal(wins)
 	}
 	var n int
 	h.db.QueryRow(`SELECT COUNT(*) FROM room_sessions WHERE exited_at IS NULL`).Scan(&n)
-	if n != 1 {
+	if n != 2 {
 		t.Fatal(n)
 	}
 }
@@ -203,7 +229,7 @@ func TestPreparationAppointmentFilterUsesVisitStateBeforePage(t *testing.T) {
 		t.Fatal(code, out)
 	}
 }
-func TestQueueEditsAndArrivalIsolatePreviousCohort(t *testing.T) {
+func TestQueueEditsIncludePreviousWaitingVisits(t *testing.T) {
 	h := setup(t)
 	seedReceptionVisit(t, h, "old", "p", "waiting", "2026-10-05T08:00:00Z", 2)
 	seedReceptionVisit(t, h, "a", "p", "waiting", "2026-10-06T08:00:00Z", 1)
@@ -211,10 +237,10 @@ func TestQueueEditsAndArrivalIsolatePreviousCohort(t *testing.T) {
 	h.post("visits/b/queue", `{"version":1,"queueOrder":1,"reason":"urgent"}`, "reorder", 200)
 	var order, version int
 	h.db.QueryRow(`SELECT queue_order,version FROM visits WHERE id='old'`).Scan(&order, &version)
-	if order != 2 || version != 1 {
-		t.Fatal("old cohort changed", order, version)
+	if order != 3 || version != 2 {
+		t.Fatal("previous waiting visit was not shifted with the queue", order, version)
 	}
-	h.post("visits/old/queue", `{"version":1,"queueOrder":1,"reason":"old"}`, "old-reorder", 409)
+	h.post("visits/old/queue", `{"version":2,"queueOrder":1,"reason":"old"}`, "old-reorder", 200)
 }
 func TestRoomEntryIgnoresLegacyPendingTransferAndRechecksAuthority(t *testing.T) {
 	h := setup(t)
@@ -297,7 +323,11 @@ func TestCurrentCohortAcrossCairoDST(t *testing.T) {
 			seedReceptionVisit(t, h, "old", "p", "waiting", tc.prior, 1)
 			seedReceptionVisit(t, h, "current", "q", "waiting", tc.current, 2)
 			seedConsultation(t, h, "current", 0, false)
-			h.post("visits/current/room-entry", `{"version":1}`, "enter", 200)
+			h.post("visits/current/room-entry", `{"version":1}`, "not-next", 200)
+			h.post("visits/current/room-exit", `{"version":2,"status":"waiting"}`, "return-to-waiting", 200)
+			h.post("visits/old/room-entry", `{"version":1}`, "enter-old", 200)
+			h.post("visits/old/room-exit", `{"version":2}`, "exit-old", 200)
+			h.post("visits/current/room-entry", `{"version":3}`, "enter", 200)
 			h.post("visits/old/carry-forward", `{"version":0,"reason":"late"}`, "stale", 409)
 		})
 	}

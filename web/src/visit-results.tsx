@@ -59,6 +59,7 @@ export function VisitResults({
             <p>{parse(test.result)?.text}</p>
             {can("results.capture") && test.status !== "cancelled" && (
               <PreparationForm
+                editFirst={test.status !== "ordered"}
                 draftKey={draftKey + ":test:" + test.id}
                 stage="result.capture"
                 recoveryReview={{

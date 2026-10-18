@@ -18,6 +18,10 @@ export function DoctorApplications() {
   const descriptions: Record<string, [string, string]> = {
     dashboard: ["نظرة عامة على يوم العمل", "Your workday at a glance"],
     clinical: ["إجراء الكشف وتسجيل الزيارة", "Examine and document the visit"],
+    "patient-file": [
+      "بحث واستعراض ملف المريض",
+      "Find and review patient files",
+    ],
   };
   return (
     <nav

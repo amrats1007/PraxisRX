@@ -564,7 +564,6 @@ test("compact age booking retains patient age and family contact payloads", asyn
     .fill("Synthetic contact address");
   await dialog.getByRole("button", { name: "Book visit", exact: true }).click();
   await dialog.getByLabel("Date", { exact: true }).fill("2026-10-20");
-  await dialog.getByLabel("Booking position", { exact: true }).fill("2");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.length).toBe(2);
   expect(writes[0].path).toBe("/api/v1/staff/patients");
@@ -589,7 +588,8 @@ test("compact age booking retains patient age and family contact payloads", asyn
   });
   expect(writes[1].body).not.toHaveProperty("chiefComplaint");
   expect(writes[1].body).not.toHaveProperty("observations");
-  expect(writes[1].body).toMatchObject({ day: "2026-10-20", bookingOrder: 2 });
+  expect(writes[1].body).toMatchObject({ day: "2026-10-20" });
+  expect(writes[1].body).not.toHaveProperty("bookingOrder");
   expect(writes[1].body).not.toHaveProperty("startAt");
   expect(writes[1].body).not.toHaveProperty("slotAt");
 });

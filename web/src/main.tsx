@@ -7,6 +7,7 @@ import {
   Download,
   LogOut,
   Menu,
+  MessageCircle,
   Moon,
   ShieldCheck,
   Sun,
@@ -54,7 +55,6 @@ import { AdministrationApplication } from "./administration-application";
 import { StaffHome } from "./staff-home";
 import { ReceptionShell } from "./reception-shell";
 import { ReceptionHome } from "./reception-home";
-import { DoctorApplications } from "./doctor-shell";
 import { ReceptionDesk } from "./reception-desk";
 import { receptionAliases } from "./reception-model";
 import {
@@ -64,6 +64,7 @@ import {
 import { GuardianHome } from "./guardian-home";
 import {
   canUseAdministration,
+  hasPermission,
   readWorkspaceLocation,
   resolveWorkspaceLocation,
   staffWorkspaceRole,
@@ -169,6 +170,7 @@ function App() {
   const [installHelp, setInstallHelp] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [password, setPassword] = useState(false);
+  const [chatOpenFor, setChatOpenFor] = useState<string | null>(null);
   const path = window.location.pathname.split("/").filter(Boolean);
   const portal =
     path[0] === "staff" ? "staff" : path[0] === "guardian" ? "guardian" : null;
@@ -183,6 +185,15 @@ function App() {
     actor?.portal === "staff" &&
     staffWorkspaceRole(actor) === "doctor" &&
     !administrative;
+  const chatScope = actor ? actor.id + ":" + accessRevision : "";
+  const canOpenChat =
+    actor &&
+    !actor.mustChangePassword &&
+    !password &&
+    !receptionAccessPending &&
+    (actor.portal === "guardian"
+      ? policiesAcknowledged
+      : hasPermission(actor, "chat.use"));
   const t = (key: string) => (dictionary[lang] as Row)[key] || key;
   const notify = (message: string, isError = false) =>
     setToast({ message, error: isError });
@@ -204,6 +215,7 @@ function App() {
     setSetup(false);
   };
   const signOutLocal = () => {
+    setChatOpenFor(null);
     setActor(null);
     setCSRF("");
     setClinicalContext(null);
@@ -544,6 +556,8 @@ function App() {
   const header = (
     <SystemHeader
       dark={dark}
+      clinic={actor ? clinic : undefined}
+      lang={lang}
       surface={actor ? location.surface : "public"}
       reception={reception}
       doctor={doctor}
@@ -679,6 +693,21 @@ function App() {
             (actor.portal === "staff" || policiesAcknowledged) && (
               <Notifications />
             )}
+          {canOpenChat && (
+            <button
+              type="button"
+              className="system-chat"
+              title={t("chat")}
+              aria-label={t("chat")}
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                event.currentTarget.focus();
+                setChatOpenFor(chatScope);
+              }}
+            >
+              <MessageCircle size={20} aria-hidden="true" />
+            </button>
+          )}
         </>
       )}
     </SystemHeader>
@@ -802,9 +831,11 @@ function App() {
                       : "Development mode — isolated test data; do not use real patient information"}
                   </p>
                 )}
-                {doctor && <DoctorApplications />}
                 {!reception &&
-                  !(doctor && (active === "dashboard" || active === "clinical")) &&
+                  !(
+                    doctor &&
+                    (active === "dashboard" || active === "clinical")
+                  ) &&
                   (!administrative || active === "administration") && (
                     <div className="page-heading">
                       <div>
@@ -830,6 +861,10 @@ function App() {
                                     lang === "ar"
                                       ? "ابحث عن الطفل واختر ملفه لعرض بياناته وإدارة زيارته."
                                       : "Find a child and open their file to review details and manage their visit.",
+                                  "patient-file":
+                                    lang === "ar"
+                                      ? "ابحث عن المريض واستعرض أقسام ملفه حسب صلاحيات حسابك."
+                                      : "Find a patient and review the file sections available to your account.",
                                   appointments:
                                     lang === "ar"
                                       ? "عرض المواعيد لليوم المختار وإدارة حضور المرضى."
@@ -886,6 +921,16 @@ function App() {
             </div>
           </div>
         </>
+      )}
+      {canOpenChat && chatOpenFor === chatScope && (
+        <Modal
+          id="system-chat-dialog"
+          title={t("chat")}
+          closeLabel={lang === "ar" ? "إغلاق" : "Close"}
+          onClose={() => setChatOpenFor(null)}
+        >
+          <Chat guardian={actor.portal === "guardian"} />
+        </Modal>
       )}
       {installHelp && (
         <Modal

@@ -132,7 +132,7 @@ for (const lang of ["ar", "en"] as const)
         .getByLabel(f.ar ? "التاريخ" : "Date", { exact: true })
         .fill(f.day().day);
       const payment = f.dialog.getByRole("combobox", {
-        name: f.ar ? "تسجيل الدفع" : "Payment treatment",
+        name: f.ar ? "طريقة الدفع" : "Payment treatment",
         exact: true,
       });
       await expect(payment).toBeEnabled();
@@ -210,17 +210,23 @@ for (const lang of ["ar", "en"] as const) {
           (await f.summary.innerText()).split(f.patient.name).length - 1,
       )
       .toBe(1);
-    for (const label of f.ar
-      ? ["رقم المريض", "العمر", "تاريخ الميلاد", "النوع", "الهاتف", "العنوان"]
-      : [
-          "Patient number",
-          "Age",
-          "Date of birth",
-          "Gender",
-          "Phone",
-          "Address",
-        ])
-      await expect(f.summary.getByText(label, { exact: true })).toBeVisible();
+    await expect(f.summary.locator(".patient-search-result")).toHaveCount(1);
+    for (const field of ["file", "age", "dob", "gender", "phone", "address"])
+      await expect(
+        f.summary.locator(
+          `.patient-search-result-detail[data-field="${field}"]`,
+        ),
+      ).toBeVisible();
+    await expect(
+      f.summary.locator(".patient-search-result-avatar"),
+    ).toHaveCount(0);
+    await expect(
+      f.summary.locator(".patient-search-result-contact"),
+    ).toHaveCount(1);
+    for (const value of Object.values(f.patient.contacts[0]))
+      await expect(
+        f.summary.locator(".patient-search-result-contact"),
+      ).toContainText(value);
     for (const value of [
       f.patient.patientNumber,
       f.patient.phone,
@@ -232,10 +238,18 @@ for (const lang of ["ar", "en"] as const) {
     ).toBeVisible();
     expect(f.writes).toEqual([]);
     expect(f.mutations).toEqual([]);
-    if (f.ar)
-      await f.dialog.screenshot({
-        path: test.info().outputPath("patient-selected-without-search-ar.png"),
-      });
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      expect(
+        await f.summary.evaluate((node) => node.scrollWidth - node.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      if (f.ar)
+        await f.dialog.screenshot({
+          path: test
+            .info()
+            .outputPath(`patient-selected-without-search-ar-${width}.png`),
+        });
+    }
   });
 
   test(`${lang} selected patient summary stays read-only without lookup through visit mode changes`, async ({
@@ -420,7 +434,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect.soft(newPatient).toHaveCount(0);
     await expect.soft(notes).toHaveValue("");
     await expect.soft(source).toHaveValue("walk-in");
-    await expect.soft(queue).toHaveValue("2");
+    await expect.soft(queue).toHaveCount(0);
     await dialog.press("Escape");
 
     await f.search.fill("");

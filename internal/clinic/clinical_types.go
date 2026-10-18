@@ -47,7 +47,7 @@ func validateProfile(p map[string]any) error {
 			}
 		}
 	}
-	return nil
+	return validateHistoryProfile(p)
 }
 func validateClinical(kind string, raw string) error {
 	var b map[string]any
@@ -56,6 +56,17 @@ func validateClinical(kind string, raw string) error {
 	}
 	invalid := func() error { return core.E("clinical_fields_required", 409) }
 	switch kind {
+	case "treatment_plan":
+		if !required(textField(b, "instructions")) {
+			return invalid()
+		}
+	case "medical_examination", "diagnosis":
+		if !validEncounter(kind, b) {
+			return invalid()
+		}
+		if kind == "diagnosis" && (!required(textField(b, "diagnosisNameAr")) || !required(textField(b, "diagnosisNameEn"))) {
+			return invalid()
+		}
 	case "longitudinal_history":
 		p, _ := b["profile"].(map[string]any)
 		if validateProfile(p) != nil {
@@ -150,9 +161,6 @@ func (s *Service) registerTypedClinical(mux *http.ServeMux, mw core.Middleware) 
 			return
 		}
 		s.command(w, r, "profile.create", in.PatientID, in, func(tx *sql.Tx) (any, error) {
-			if e := validateProfile(in.Profile); e != nil {
-				return nil, e
-			}
 			if in.SourceID != "" {
 				if !required(in.Reason) {
 					return nil, core.E("reason_required", 400)

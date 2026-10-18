@@ -21,8 +21,11 @@
 .app-shell[data-doctor="true"] .clinical-overview .clinical-patient-summary {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 6px;
   align-items: stretch;
+  align-self: start;
+  padding: 8px;
+  min-height: 0;
 }
 .clinical-overview h2,
 .clinical-overview h3,
@@ -74,19 +77,51 @@
   max-height: 430px;
   overflow: auto;
 }
+.clinical-room-list {
+  align-self: start;
+}
 .clinical-room-option {
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 8px;
-  padding: 12px;
-  min-height: 126px;
+  gap: 4px;
+  padding: 8px 10px;
+  min-height: 0;
   border: 1px solid var(--border);
   border-radius: 9px;
   background: var(--surface);
   text-align: start;
   min-width: 0;
   color: var(--navy);
+}
+.clinical-room-item {
+  position: relative;
+  min-width: 0;
+}
+.clinical-room-item:has(.clinical-finish-action) .clinical-room-option {
+  width: 100%;
+  padding-inline-end: 44px;
+}
+.clinical-finish-action {
+  position: absolute;
+  inset-inline-end: 7px;
+  top: 7px;
+  min-width: 29px;
+  width: 29px;
+  min-height: 29px;
+  height: 29px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--teal);
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+}
+.clinical-finish-action:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
 }
 .clinical-room-option[aria-pressed="true"] {
   border-color: var(--teal);
@@ -108,15 +143,14 @@
 .clinical-room-name > strong {
   flex: 1;
   min-width: 0;
-  font-size: 18px;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  font-size: 14px;
+  line-height: 1.4;
+  white-space: nowrap;
+  display: block;
+  text-overflow: ellipsis;
   overflow: hidden;
 }
-.clinical-room-avatar,
-.clinical-overview-avatar {
+.clinical-room-avatar {
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -125,12 +159,8 @@
   flex-shrink: 0;
 }
 .clinical-room-avatar {
-  width: 31px;
-  height: 31px;
-}
-.clinical-overview-avatar {
-  width: 44px;
-  height: 44px;
+  width: 24px;
+  height: 24px;
 }
 .clinical-room-selected {
   color: var(--teal);
@@ -144,8 +174,16 @@
   min-width: 0;
 }
 .clinical-room-badges {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 4px;
+}
+.clinical-room-badges::-webkit-scrollbar {
+  display: none;
+}
+.clinical-room-badges > * {
+  flex: 0 0 auto;
 }
 .clinical-overview .reception-pill {
   display: inline-flex;
@@ -173,49 +211,112 @@
   width: 14px;
   height: 14px;
 }
+.clinical-overview .clinical-room-badges > .reception-pill {
+  min-height: 22px;
+  padding: 1px 6px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.clinical-overview .clinical-room-badges > .reception-pill > span {
+  white-space: nowrap;
+}
 .clinical-overview .reception-pill[data-tone="danger"] {
   color: var(--danger);
   background: color-mix(in srgb, var(--danger) 5%, var(--surface));
   border-color: color-mix(in srgb, var(--danger) 15%, var(--border));
 }
-.clinical-overview-identity {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.clinical-overview-identity > div {
+.clinical-history-summary-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
   min-width: 0;
-  flex: 1;
-  display: flex;
-  flex-wrap: wrap;
+}
+.clinical-allergies,
+.clinical-chronic-conditions,
+.clinical-intake-summary-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 8px 14px;
-}
-.clinical-overview-identity h2 {
-  font-size: 22px;
-  font-weight: 700;
-  margin-bottom: 0;
-  overflow-wrap: anywhere;
-}
-.clinical-overview-identity .clinical-overview-badges {
-  flex: 1;
-}
-.clinical-allergies {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  flex-wrap: wrap;
+  gap: 4px 12px;
   border: 1px solid var(--border);
   border-radius: 9px;
-  padding: 9px 10px;
+  padding: 4px 8px;
   font-size: 12px;
-  min-height: 54px;
+  line-height: 1.4;
+  min-width: 0;
+  min-height: 0;
 }
-.clinical-allergies > strong {
+.clinical-allergies > strong,
+.clinical-chronic-conditions > strong,
+.clinical-intake-summary-card > strong {
   display: flex;
   gap: 6px;
   align-items: center;
   font-size: 13px;
+  line-height: 1.4;
+}
+.clinical-allergy-assessment,
+.clinical-condition-assessment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+.clinical-allergy-assessments,
+.clinical-allergy-entries,
+.clinical-condition-assessments,
+.clinical-condition-entries {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.clinical-allergy-assessments
+  > .clinical-allergy-assessment
+  + .clinical-allergy-assessment,
+.clinical-allergy-entry + .clinical-allergy-entry,
+.clinical-condition-assessment + .clinical-condition-assessment,
+.clinical-condition-entry + .clinical-condition-entry {
+  border-top: 1px solid var(--border);
+  padding-top: 4px;
+}
+.clinical-allergy-entry,
+.clinical-condition-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.65fr);
+  gap: 4px 12px;
+  margin: 0;
+}
+.clinical-allergy-entry > div,
+.clinical-condition-entry > div {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.clinical-allergy-entry dt,
+.clinical-condition-entry dt {
+  color: var(--muted);
+  font-size: 11px;
+  margin-bottom: 1px;
+  line-height: 1.3;
+}
+.clinical-allergy-entry dd,
+.clinical-condition-entry dd {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.clinical-condition-entry .clinical-condition-notes {
+  grid-column: 1 / -1;
+}
+.clinical-chronic-conditions .clinical-condition-notes dd {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 .clinical-allergies[data-recorded="true"] {
   border-inline-start: 2px solid var(--danger);
@@ -224,51 +325,72 @@
   color: var(--danger);
 }
 .clinical-overview .clinical-overview-link {
-  min-height: 30px;
+  min-height: 24px;
   border: 0;
-  padding: 3px 5px;
+  padding: 1px 3px;
   color: var(--teal);
   font-size: 12px;
   background: transparent;
   text-decoration: underline;
   text-underline-offset: 3px;
+  line-height: 1.4;
 }
-.clinical-complaint {
+.clinical-patient-summary .reception-pill {
+  min-height: 22px;
+  padding: 1px 6px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.clinical-intake-summary-card .clinical-overview-badges {
+  min-width: 0;
+}
+.clinical-complaint-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  vertical-align: middle;
+}
+.clinical-complaint-content {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 9px 10px;
-  border-radius: 9px;
-  background: var(--bg);
+  gap: 8px 16px;
+  min-width: 0;
+  flex: 1 1 420px;
 }
-.clinical-complaint > div:first-child {
+.clinical-complaint-content > p {
   min-width: 0;
   flex: 1 1 220px;
 }
+.clinical-complaint-content > .clinical-overview-badges {
+  max-width: 100%;
+  font-size: 13px;
+}
 .clinical-complaint p {
   font-size: 13px;
-  line-height: 1.7;
-  margin-top: 3px;
+  line-height: 1.4;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .clinical-overview-history-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 14px;
+  gap: 6px;
   min-width: 0;
-  flex: 1;
+  flex: 0 0 auto;
 }
 .clinical-overview-history-grid > section {
   min-width: 0;
-  padding: 10px;
+  padding: 4px 8px;
   border: 1px solid var(--border);
   border-radius: 9px;
 }
 .clinical-overview-vaccines {
-  padding-inline-start: 10px;
+  padding-inline-start: 8px;
+}
+.clinical-overview-history-grid section > header {
+  margin-bottom: 2px;
 }
 .clinical-overview-test,
 .clinical-overview-vaccine {
@@ -276,7 +398,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 5px;
-  padding-block: 6px;
+  padding-block: 2px;
   border-top: 1px solid var(--border);
   min-width: 0;
 }
@@ -291,8 +413,8 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 32px;
-  padding: 4px 7px;
+  min-height: 24px;
+  padding: 2px 6px;
   border: 1px solid var(--border);
   color: var(--teal);
   border-radius: 7px;
@@ -302,7 +424,8 @@
 .clinical-overview-empty {
   color: var(--muted);
   font-size: 13px;
-  padding-block: 14px;
+  padding-block: 0;
+  line-height: 1.4;
 }
 .app-shell[data-doctor="true"] .clinical-overview-placeholder {
   justify-content: center;
@@ -343,12 +466,17 @@
     font-size: 16px;
   }
   .clinical-overview .clinical-room-name > strong {
-    font-size: 18px;
+    font-size: 14px;
   }
 }
 @media (max-width: 1199px) {
   .clinical-overview {
     grid-template-columns: minmax(230px, 30%) minmax(0, 1fr);
+  }
+  .clinical-history-summary-row > section {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 4px;
   }
   .clinical-overview-history-grid {
     grid-template-columns: 1fr;
@@ -364,39 +492,62 @@
     padding-bottom: 3px;
     max-height: none;
   }
-  .clinical-room-option {
+  .clinical-room-item {
     flex: 0 0 240px;
   }
   .clinical-room-name {
     display: grid;
-    grid-template-columns: 31px minmax(0, 1fr) 17px;
+    grid-template-columns: 24px minmax(0, 1fr) 17px;
   }
   .clinical-room-selected {
     grid-column: 3;
     grid-row: 1;
-  }
-  .clinical-room-name .reception-pill {
-    grid-column: 2 / -1;
-    justify-self: start;
   }
   .clinical-overview-history-grid {
     grid-template-columns: 1fr 1fr;
   }
 }
 @media (max-width: 599px) {
+  .clinical-history-summary-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .clinical-overview-history-grid {
     grid-template-columns: 1fr;
-  }
-  .clinical-overview-identity h2 {
-    font-size: 18px;
   }
   .clinical-overview .reception-pill {
     font-size: 12px;
   }
-  .clinical-complaint {
-    align-items: flex-start;
+  .clinical-allergies,
+  .clinical-chronic-conditions,
+  .clinical-intake-summary-card {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .clinical-room-option {
+  .clinical-allergy-assessment,
+  .clinical-condition-assessment {
+    align-items: start;
+    gap: 8px;
+  }
+  .clinical-allergy-entry,
+  .clinical-condition-entry {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .clinical-allergy-entry > div,
+  .clinical-condition-entry > div {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .clinical-allergy-entry dt,
+  .clinical-condition-entry dt {
+    flex: 0 0 45px;
+    margin: 0;
+  }
+  .clinical-allergy-entry dd,
+  .clinical-condition-entry dd {
+    min-width: 0;
+  }
+  .clinical-room-item {
     flex-basis: 225px;
   }
   .clinical-overview .clinical-overview-link,

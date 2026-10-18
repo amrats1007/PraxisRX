@@ -168,7 +168,7 @@ func TestClinicCivilDOBAndSlotGrid(t *testing.T) {
 	}
 	h.post("appointments", `{"patientId":"p","startAt":"`+first+`","visitType":"consult","priority":"normal","source":"phone"}`, "slot", 200)
 }
-func TestSingleRoomAndSecretaryCannotCorrectEnteredIntake(t *testing.T) {
+func TestMultipleRoomVisitsAndSecretaryCannotCorrectEnteredIntake(t *testing.T) {
 	h := setup(t)
 	for _, id := range []string{"v1", "v2"} {
 		patient := "p"
@@ -182,7 +182,7 @@ func TestSingleRoomAndSecretaryCannotCorrectEnteredIntake(t *testing.T) {
 	seedConsultation(t, h, "v1", 10000, true)
 	seedConsultation(t, h, "v2", 10000, true)
 	h.post("visits/v1/room-entry", `{"version":1}`, "enter", 200)
-	h.post("visits/v2/room-entry", `{"version":1}`, "occupied", 409)
+	h.post("visits/v2/room-entry", `{"version":1}`, "occupied", 200)
 	a := core.Actor{ID: "s", Portal: "staff", Permissions: []string{"visits.intake", "visits.manage"}}
 	r := httptest.NewRequest("POST", "/api/v1/staff/visits/v1/observations", strings.NewReader(`{"version":2,"chiefComplaint":"corrected","observations":{},"reason":"entry correction"}`))
 	r = r.WithContext(core.WithActor(r.Context(), a))

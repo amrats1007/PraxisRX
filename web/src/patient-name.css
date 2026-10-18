@@ -1,0 +1,51 @@
+.patient-name-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.patient-name-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--teal);
+  vertical-align: middle;
+}
+.patient-name-icon > svg {
+  flex: 0 0 auto;
+  width: 65%;
+  height: 65%;
+}
+.patient-name-icon:is(.clinical-room-avatar, .guardian-child-avatar) {
+  background: var(--surface);
+  border-radius: 7px;
+}
+.patient-name-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.reception-child .patient-name-label {
+  display: flex;
+}
+.reception-child .patient-name-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.patient-picker-selection {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.patient-picker-selection > select {
+  flex: 1;
+  min-width: 0;
+}

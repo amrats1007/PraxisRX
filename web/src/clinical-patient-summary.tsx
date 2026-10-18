@@ -1,14 +1,11 @@
 import { useState } from "react";
 import {
-  AlertTriangle,
   CalendarDays,
   Check,
   Clock3,
-  DoorOpen,
   Eye,
   FileText,
   FlaskConical,
-  Folder,
   Pencil,
   Ruler,
   Scale,
@@ -16,11 +13,9 @@ import {
   Stethoscope,
   Syringe,
   Thermometer,
-  UserRound,
 } from "lucide-react";
 import { parse, type Row } from "./api";
 import { displayLocale } from "./i18n";
-import { receptionAge, requestBookingDay } from "./reception-model";
 import { ReceptionPill } from "./reception-record";
 import { hasPermission } from "./workspace-model";
 import { More, State, useApp, useResource } from "./ui";
@@ -32,22 +27,17 @@ import {
 } from "./clinical-overview-model";
 import { PatientRecordBody } from "./patient-record-card";
 import { ClinicalTestOrder } from "./clinical-test-order";
+import { ClinicalChronicConditions } from "./clinical-chronic-conditions";
 import Modal from "./modal";
 
 export function ClinicalPatientSummary({
-  patient,
   patientId,
-  patientName,
   visit,
-  visitId,
   tests,
   onOpenTests,
 }: {
-  patient?: Row;
   patientId: string;
-  patientName: string;
   visit?: Row;
-  visitId: string;
   tests: ReturnType<typeof useResource<Row[]>>;
   onOpenTests: () => void;
 }) {
@@ -63,6 +53,13 @@ export function ClinicalPatientSummary({
       ? "/staff/clinical-profiles?patientId=" + encodeURIComponent(patientId)
       : null,
   );
+  const draftProfiles = useResource<Row[]>(
+    clinicalRead
+      ? "/staff/records?patientId=" +
+          encodeURIComponent(patientId) +
+          "&kind=longitudinal_history&status=draft&limit=1"
+      : null,
+  );
   const vaccines = useResource<Row[]>(
     clinicalRead
       ? "/staff/records?patientId=" +
@@ -75,7 +72,9 @@ export function ClinicalPatientSummary({
   const today = useReceptionToday();
   const [order, setOrder] = useState<Row | null>(null),
     [history, setHistory] = useState(false),
-    [allergiesOpen, setAllergiesOpen] = useState(false),
+    [allergiesOpen, setAllergiesOpen] = useState<"signed" | "draft" | null>(
+      null,
+    ),
     [measurementsOpen, setMeasurementsOpen] = useState(false);
   const latestOrder = useResource<Row>(
     order ? "/staff/test-orders/" + encodeURIComponent(order.id) : null,
@@ -99,6 +98,76 @@ export function ClinicalPatientSummary({
     : [];
   const allergyRecorded =
     assessment.allergyAssessment === "recorded" && allergies.length > 0;
+  const draftProfile = draftProfiles.data?.find(
+    (record) =>
+      record.kind === "longitudinal_history" && record.status === "draft",
+  );
+  const parsedDraft = parse(draftProfile?.body);
+  const draftAssessment = parsedDraft?.profile || parsedDraft || {};
+  const draftAllergies = Array.isArray(draftAssessment.allergies)
+    ? draftAssessment.allergies
+    : [];
+  const draftAllergyRecorded =
+    draftAssessment.allergyAssessment === "recorded" &&
+    draftAllergies.length > 0;
+  const openedAllergies =
+    allergiesOpen === "draft" ? draftAllergies : allergies;
+  const renderAssessment = (current: Row, unsigned: boolean) => {
+    const entries: Row[] = Array.isArray(current.allergies)
+      ? current.allergies
+      : [];
+    const recorded =
+      current.allergyAssessment === "recorded" && entries.length > 0;
+    return (
+      <div className="clinical-allergy-assessment">
+        {recorded ? (
+          <>
+            <div className="clinical-allergy-entries">
+              {entries.slice(0, 2).map((allergy, i) => (
+                <dl className="clinical-allergy-entry" key={i}>
+                  <div>
+                    <dt>{ar ? "المسبب" : "Trigger"}</dt>
+                    <dd>
+                      <strong>{allergy.name || "—"}</strong>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{ar ? "التفاعل" : "Reaction"}</dt>
+                    <dd>{allergy.reaction || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>{ar ? "الشدة" : "Severity"}</dt>
+                    <dd>{allergy.severity ? t(allergy.severity) : "—"}</dd>
+                  </div>
+                </dl>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="clinical-overview-link"
+              onClick={() => setAllergiesOpen(unsigned ? "draft" : "signed")}
+            >
+              {ar ? "التفاصيل" : "Details"}
+            </button>
+          </>
+        ) : (
+          <span>
+            {current.allergyAssessment === "none"
+              ? ar
+                ? "لا توجد حساسية حسب التقييم المسجل"
+                : "No allergies in the recorded assessment"
+              : unsigned
+                ? ar
+                  ? "لم يُحدد تقييم الحساسية في المسودة"
+                  : "Allergy assessment not specified in the draft"
+                : ar
+                  ? "الحساسية غير معلومة؛ لم يُسجل تقييم موقع"
+                  : "Allergy status unknown; no signed assessment"}
+          </span>
+        )}
+      </div>
+    );
+  };
   const observations = Object.entries(parse(visit?.observations) || {});
   const allVaccines = vaccinationEntries(vaccines.data || [], today);
   const preview = vaccinationPreview(vaccines.data || [], today);
@@ -146,120 +215,49 @@ export function ClinicalPatientSummary({
       className="clinical-patient-summary"
       aria-label={ar ? "ملخص المريض والزيارة" : "Patient and visit summary"}
     >
-      <header className="clinical-overview-identity">
-        <span className="clinical-overview-avatar">
-          <UserRound size={30} />
-        </span>
-        <div>
-          <h2>{patient?.name || patientName}</h2>
-          <div className="clinical-overview-badges">
-            <ReceptionPill Icon={Folder}>
-              {ar ? "ملف" : "Record"}{" "}
-              {patient?.patientNumber || visit?.patientNumber || "—"}
-            </ReceptionPill>
-            {(patient?.dob || visit?.patientDob) && (
-              <ReceptionPill Icon={UserRound}>
-                {receptionAge(
-                  patient?.dob || visit?.patientDob,
-                  visit?.arrivedAt ? requestBookingDay(visit.arrivedAt) : today,
-                  lang,
-                )}
-              </ReceptionPill>
-            )}
-            {visit?.arrivedAt && (
-              <ReceptionPill Icon={CalendarDays}>
-                {date(visit.arrivedAt)}
-              </ReceptionPill>
-            )}
-            <ReceptionPill Icon={DoorOpen}>
-              {visit
-                ? t(visit.status)
-                : visitId
-                  ? ar
-                    ? "الزيارة المحددة"
-                    : "Selected visit"
-                  : ar
-                    ? "سجل بدون زيارة"
-                    : "Record without visit"}
-            </ReceptionPill>
-            {visit?.priority === "urgent" && (
-              <ReceptionPill Icon={AlertTriangle} tone="danger">
-                {ar ? "عاجل" : "Urgent"}
-              </ReceptionPill>
-            )}
-            <ReceptionPill Icon={visit?.clinicalFinalizedAt ? Check : Pencil}>
-              {visit?.clinicalFinalizedAt
-                ? ar
-                  ? "موقّعة"
-                  : "Signed"
-                : ar
-                  ? "مسودة"
-                  : "Draft"}
-            </ReceptionPill>
-          </div>
-        </div>
-      </header>
-      <section
-        className="clinical-allergies"
-        data-recorded={allergyRecorded}
-        aria-label={ar ? "الحساسية المسجلة" : "Recorded allergies"}
-      >
-        <strong>
-          <ShieldAlert size={18} />
-          {ar ? "الحساسية" : "Allergies"}
-        </strong>
-        {!clinicalRead ? (
-          <span>
-            {ar
-              ? "عرض السجل غير متاح لهذا الحساب"
-              : "Clinical history is not available to this account"}
-          </span>
-        ) : (
-          <State resource={profile}>
-            {allergyRecorded ? (
-              <>
-                <div className="clinical-overview-badges">
-                  {allergies.slice(0, 2).map((allergy: Row, i: number) => (
-                    <ReceptionPill key={i} tone="neutral">
-                      {allergy.name}
-                      {allergy.reaction ? ` · ${allergy.reaction}` : ""}
-                    </ReceptionPill>
-                  ))}
-                  <ReceptionPill Icon={CalendarDays}>
-                    {ar ? "من سجل سابق" : "Previous signed record"}
-                  </ReceptionPill>
-                </div>
-                <button
-                  type="button"
-                  className="clinical-overview-link"
-                  onClick={() => setAllergiesOpen(true)}
-                >
-                  {ar ? "التفاصيل" : "Details"}
-                </button>
-              </>
-            ) : (
-              <span>
-                {assessment.allergyAssessment === "none"
-                  ? ar
-                    ? "لا توجد حساسية حسب التقييم المسجل"
-                    : "No allergies in the recorded assessment"
-                  : ar
-                    ? "الحساسية غير معلومة؛ لم يُسجل تقييم موقع"
-                    : "Allergy status unknown; no signed assessment"}
-              </span>
-            )}
-          </State>
-        )}
-      </section>
-      <section
-        className="clinical-complaint"
+      <div className="clinical-history-summary-row">
+        <section
+          className="clinical-allergies"
+          data-recorded={allergyRecorded || draftAllergyRecorded}
+          aria-label={ar ? "الحساسية المسجلة" : "Recorded allergies"}
+        >
+          <strong>
+            <ShieldAlert size={18} />
+            {ar ? "الحساسية" : "Allergies"}
+          </strong>
+          {!clinicalRead ? (
+            <span>
+              {ar
+                ? "عرض السجل غير متاح لهذا الحساب"
+                : "Clinical history is not available to this account"}
+            </span>
+          ) : (
+            <div className="clinical-allergy-assessments">
+              <State resource={profile}>
+                {(profile.data || !draftProfile) &&
+                  renderAssessment(assessment, false)}
+              </State>
+              <State resource={draftProfiles}>
+                {draftProfile && renderAssessment(draftAssessment, true)}
+              </State>
+            </div>
+          )}
+        </section>
+        <ClinicalChronicConditions
+          profile={profile}
+          draftProfiles={draftProfiles}
+          canRead={clinicalRead}
+        />
+      </div>
+      <div
+        className="clinical-history-summary-row clinical-intake-summary-row"
         aria-label={ar ? "الشكوى والقياسات" : "Complaint and measurements"}
       >
-        <div>
-          <h3>
-            <Stethoscope size={18} />
-            {ar ? "الشكوى والقياسات" : "Complaint and measurements"}
-          </h3>
+        <section className="clinical-complaint clinical-intake-summary-card">
+          <strong className="clinical-complaint-label">
+            <FileText size={16} aria-hidden="true" />
+            {ar ? "الشكوى الرئيسية:" : "Chief complaint:"}
+          </strong>
           <p>
             {!intakeRead
               ? ar
@@ -270,48 +268,54 @@ export function ClinicalPatientSummary({
                   ? "لم تسجل شكوى لهذه الزيارة"
                   : "No complaint recorded for this visit")}
           </p>
-        </div>
-        <div className="clinical-overview-badges">
-          {observations.slice(0, 4).map(([key, value]) => (
-            <ReceptionPill
-              key={key}
-              Icon={
-                key === "temperature"
-                  ? Thermometer
-                  : key === "height"
-                    ? Ruler
-                    : key === "weight"
-                      ? Scale
-                      : Stethoscope
-              }
-            >
-              {measurement(key, value)}
-            </ReceptionPill>
-          ))}
-          {observations.length > 4 && (
-            <button
-              type="button"
-              className="clinical-overview-link"
-              onClick={() => setMeasurementsOpen(true)}
-            >
-              {ar
-                ? `كل القياسات (${observations.length})`
-                : `All measurements (${observations.length})`}
-            </button>
-          )}
-          {!observations.length && (
-            <span className="muted">
-              {!intakeRead
-                ? ar
-                  ? "القياسات غير متاحة لهذا الحساب"
-                  : "Measurements are not available to this account"
-                : ar
-                  ? "لا توجد قياسات مسجلة"
-                  : "No recorded measurements"}
-            </span>
-          )}
-        </div>
-      </section>
+        </section>
+        <section className="clinical-measurements clinical-intake-summary-card">
+          <strong className="clinical-complaint-label">
+            <Ruler size={16} aria-hidden="true" />
+            {ar ? "القياسات:" : "Measurements:"}
+          </strong>
+          <div className="clinical-overview-badges">
+            {observations.slice(0, 4).map(([key, value]) => (
+              <ReceptionPill
+                key={key}
+                Icon={
+                  key === "temperature"
+                    ? Thermometer
+                    : key === "height"
+                      ? Ruler
+                      : key === "weight"
+                        ? Scale
+                        : Stethoscope
+                }
+              >
+                {measurement(key, value)}
+              </ReceptionPill>
+            ))}
+            {observations.length > 4 && (
+              <button
+                type="button"
+                className="clinical-overview-link"
+                onClick={() => setMeasurementsOpen(true)}
+              >
+                {ar
+                  ? `كل القياسات (${observations.length})`
+                  : `All measurements (${observations.length})`}
+              </button>
+            )}
+            {!observations.length && (
+              <span className="muted">
+                {!intakeRead
+                  ? ar
+                    ? "القياسات غير متاحة لهذا الحساب"
+                    : "Measurements are not available to this account"
+                  : ar
+                    ? "لا توجد قياسات مسجلة"
+                    : "No recorded measurements"}
+              </span>
+            )}
+          </div>
+        </section>
+      </div>
       <div className="clinical-overview-history-grid">
         <section className="clinical-overview-tests">
           <header>
@@ -519,9 +523,18 @@ export function ClinicalPatientSummary({
               : "Recorded allergies and triggers"
           }
           closeLabel={ar ? "إغلاق" : "Close"}
-          onClose={() => setAllergiesOpen(false)}
+          onClose={() => setAllergiesOpen(null)}
         >
-          {allergies.map((allergy: Row, i: number) => (
+          <p className="muted">
+            {allergiesOpen === "draft"
+              ? ar
+                ? "مسودة غير موقعة"
+                : "Unsigned draft"
+              : ar
+                ? "تقييم موقع"
+                : "Signed assessment"}
+          </p>
+          {openedAllergies.map((allergy: Row, i: number) => (
             <article className="clinical-history-entry" key={i}>
               <h3>{allergy.name}</h3>
               <p>

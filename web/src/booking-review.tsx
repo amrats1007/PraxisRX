@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PatientName } from "./patient-name";
 import type { Row } from "./api";
 import { Badge, State, date, useApp, useResource } from "./ui";
 import {
@@ -78,7 +79,8 @@ export function BookingReview({ clinic }: { clinic: Row }) {
           {(requests.data || []).map((request) => (
             <article className="reception-app-row" key={request.id}>
               <strong>
-                {request.patientName} · {ar ? "طلب حجز" : "Booking request"}
+                <PatientName>{request.patientName}</PatientName> ·{" "}
+                {ar ? "طلب حجز" : "Booking request"}
               </strong>
               <small>
                 {date(request.startAt, lang)} ·{" "}

@@ -3,6 +3,7 @@ import { api, ApiError, type Row } from "./api";
 import { date, money, State, timestamp, useApp, useResource } from "./ui";
 import Modal from "./modal";
 import { PatientIdentity } from "./patient-search";
+import { PatientName } from "./patient-name";
 import { VisitPaymentChoice } from "./visit-payment-choice";
 import { LinkedAppointmentSchedule } from "./appointment-schedule";
 import {
@@ -306,7 +307,9 @@ export function BookingRequestDialog({
           <PatientIdentity patient={patient.data} />
         ) : (
           <div>
-            <strong>{snapshot.patientName}</strong>
+            <strong>
+              <PatientName>{snapshot.patientName}</PatientName>
+            </strong>
             <p>
               {ar
                 ? "هوية الطفل الأصلية في الطلب: "

@@ -24,6 +24,8 @@ import {
   type ClinicServiceDraft,
 } from "./clinic-service-fields";
 import "./clinic-setup.css";
+import { ClinicEmailFields } from "./clinic-email-fields";
+import { clinicEmailValue } from "./clinic-email";
 
 function SetupSection({
   id,
@@ -67,6 +69,7 @@ export function Setup({
   const ar = lang === "ar";
   const [days, setDays] = useState(() => workingDays());
   const [phones, setPhones] = useState(() => clinicPhones());
+  const [emails, setEmails] = useState([""]);
   const [services, setServices] = useState<ClinicServiceDraft[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const uploaded = useRef<{ file: File; url: string } | null>(null);
@@ -120,6 +123,7 @@ export function Setup({
           submitLabel={ar ? "حفظ وبدء العمل" : "Save and get started"}
           onSubmit={async (v) => {
             const contact = clinicContactValue(phones, v.mapsUrl, lang);
+            const emailContact = clinicEmailValue(emails, lang);
             const schedule = weeklyScheduleValue(days, lang);
             const clinicServices = services.map(
               ({ nameAr, nameEn, enabled }) => {
@@ -161,6 +165,7 @@ export function Setup({
                   address: v.address,
                   addressEn: v.addressEn,
                   ...contact,
+                  ...emailContact,
                   services: clinicServices.length ? clinicServices : undefined,
                 },
                 schedule,
@@ -206,6 +211,7 @@ export function Setup({
             icon={<MapPin size={22} />}
           >
             <ClinicContactFields phones={phones} onPhonesChange={setPhones} />
+            <ClinicEmailFields emails={emails} onChange={setEmails} />
           </SetupSection>
           <SetupSection
             id="setup-hours"

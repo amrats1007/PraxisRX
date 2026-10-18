@@ -7,7 +7,7 @@ import {
   workspacePageTitle,
 } from "./workspace-model";
 import "./reception.css";
-export function ReceptionShell({ children }: { children: ReactNode }) {
+export function ReceptionApplications() {
   const { actor, lang, t, navigate, receptionAccessPending } = useApp();
   const location = readWorkspaceLocation();
   const ar = lang === "ar";
@@ -32,18 +32,20 @@ export function ReceptionShell({ children }: { children: ReactNode }) {
     ],
   };
   return (
-    <>
-      <nav
-        className="reception-app-cards"
-        aria-label={
-          lang === "ar" ? "تطبيقات الاستقبال" : "Reception applications"
-        }
-      >
-        {workspaceNavigation(actor, "work").map((item) => {
+    <nav
+      className="reception-app-cards"
+      aria-label={
+        lang === "ar" ? "تطبيقات الاستقبال" : "Reception applications"
+      }
+    >
+      {workspaceNavigation(actor, "work")
+        .filter((item) => item.id !== "dashboard")
+        .map((item) => {
           const title = workspacePageTitle(item.id, lang, t);
           return (
             <button
               key={item.id}
+              disabled={receptionAccessPending}
               className="reception-app-card"
               aria-label={title}
               aria-current={location.page === item.id ? "page" : undefined}
@@ -66,7 +68,14 @@ export function ReceptionShell({ children }: { children: ReactNode }) {
             </button>
           );
         })}
-      </nav>
+    </nav>
+  );
+}
+export function ReceptionShell({ children }: { children: ReactNode }) {
+  const { lang, t, receptionAccessPending } = useApp();
+  const location = readWorkspaceLocation();
+  return (
+    <>
       {receptionAccessPending && (
         <p role="status">
           {lang === "ar" ? "جارٍ تحديث الصلاحيات…" : "Refreshing access…"}

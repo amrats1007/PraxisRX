@@ -197,6 +197,10 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 		core.Fail(w, r, err)
 		return
 	}
+	if err = addPatientNationalIDs(r.Context(), tx, a, out); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	if err = tx.Commit(); err != nil {
 		core.Fail(w, r, err)
 		return

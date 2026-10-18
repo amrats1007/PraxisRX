@@ -312,6 +312,7 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("forbidden", 403))
 		return
 	}
+	b.Clinic.NormalizeEmails()
 	if b.Clinic.Validate() != nil || strings.TrimSpace(b.Clinic.AddressEn) == "" || b.Schedule.Validate() != nil || strings.TrimSpace(b.DoctorName) == "" || !validUsername(b.Username) || (len(b.Vitals) > 0 && !validateSetting("vitals", b.Vitals)) {
 		core.Fail(w, r, core.E("configuration_required", 400))
 		return
@@ -675,21 +676,34 @@ func (s *Service) saveSetting(w http.ResponseWriter, r *http.Request) {
 	var b struct {
 		Version int64           `json:"version"`
 		Value   json.RawMessage `json:"value"`
+		Section string          `json:"section,omitempty"`
 	}
 	if err := core.Decode(r, &b); err != nil {
 		core.Fail(w, r, err)
 		return
 	}
 	key := r.PathValue("key")
-	if !validateSetting(key, b.Value) {
+	var patch map[string]json.RawMessage
+	valid := false
+	if b.Section != "" {
+		if key == "clinic" {
+			patch, valid = clinicSectionPatch(b.Section, b.Value)
+		}
+	} else {
+		valid = validateSetting(key, b.Value)
+	}
+	if !valid {
 		core.Fail(w, r, core.E("invalid_configuration", 400))
 		return
 	}
-	if key == "clinic" {
+	if key == "clinic" && b.Section == "" {
 		var clinic config.Clinic
 		json.Unmarshal(b.Value, &clinic)
 		if len(clinic.Phones) > 0 {
 			clinic.Phone = strings.TrimSpace(clinic.Phones[0].Number)
+		}
+		if len(clinic.Phones) > 0 || clinic.Emails != nil {
+			clinic.NormalizeEmails()
 			b.Value = json.RawMessage(core.JSON(clinic))
 		}
 	}
@@ -704,7 +718,7 @@ func (s *Service) saveSetting(w http.ResponseWriter, r *http.Request) {
 	}
 	a := core.ActorFrom(r.Context())
 	result, err := s.e.Command(r.Context(), a, core.Key(r), "settings.update", key, b, func(tx *sql.Tx) (any, error) {
-		if key == "clinic" {
+		if key == "clinic" && (b.Section == "" || b.Section == "identity") {
 			var c config.Clinic
 			json.Unmarshal(b.Value, &c)
 			if c.Logo != "" {
@@ -727,8 +741,21 @@ func (s *Service) saveSetting(w http.ResponseWriter, r *http.Request) {
 		if version != b.Version {
 			return nil, core.E("conflict", 409)
 		}
-		_, err = tx.Exec("INSERT INTO settings(key,value,version,updated_at) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,version=excluded.version,updated_at=excluded.updated_at", key, string(b.Value), version+1, core.Time(s.e.Now()))
-		return map[string]any{"version": version + 1, "value": b.Value}, err
+		value := b.Value
+		if patch != nil {
+			var previous string
+			if version != 0 {
+				if err := tx.QueryRow("SELECT value FROM settings WHERE key=?", key).Scan(&previous); err != nil {
+					return nil, err
+				}
+			}
+			value, err = mergeClinicSection(previous, patch)
+			if err != nil {
+				return nil, err
+			}
+		}
+		_, err = tx.Exec("INSERT INTO settings(key,value,version,updated_at) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,version=excluded.version,updated_at=excluded.updated_at", key, string(value), version+1, core.Time(s.e.Now()))
+		return map[string]any{"version": version + 1, "value": value}, err
 	})
 	core.Handle(w, r, result, err)
 }

@@ -8,10 +8,12 @@ export function VisitPaymentMethod({
   visit,
   draftKey,
   onSaved,
+  submitTarget,
 }: {
   visit: ReceptionRow;
   draftKey: string;
   onSaved: () => void;
+  submitTarget?: HTMLElement | null;
 }) {
   const { lang } = useApp(),
     ar = lang === "ar";
@@ -29,6 +31,10 @@ export function VisitPaymentMethod({
   };
   return (
     <PreparationForm
+      editFirst
+      formId={"reception-payment-" + visit.visitId}
+      submitTarget={submitTarget}
+      submitClassName="primary"
       draftKey={draftKey}
       stage="visit.payment-choice"
       section="paymentChoice"
@@ -45,12 +51,16 @@ export function VisitPaymentMethod({
           : {}),
       })}
     >
-      <VisitPaymentChoice
-        mode={fields.paymentMode}
-        transferType={fields.transferType === "wallet" ? "wallet" : "instapay"}
-        onModeChange={(paymentMode) => edit({ paymentMode })}
-        onTransferTypeChange={(transferType) => edit({ transferType })}
-      />
+      <div className="wide">
+        <VisitPaymentChoice
+          mode={fields.paymentMode}
+          transferType={
+            fields.transferType === "wallet" ? "wallet" : "instapay"
+          }
+          onModeChange={(paymentMode) => edit({ paymentMode })}
+          onTransferTypeChange={(transferType) => edit({ transferType })}
+        />
+      </div>
     </PreparationForm>
   );
 }

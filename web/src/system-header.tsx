@@ -1,11 +1,16 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { SystemBrand } from "./system-brand";
+import { ClinicHeaderBrand } from "./clinic-header-brand";
+import type { Row } from "./api";
+import type { Lang } from "./i18n";
 
 export function SystemHeader({
   dark,
   surface,
   reception = false,
   doctor = false,
+  clinic,
+  lang = "ar",
   homeLabel,
   onHome,
   marker,
@@ -16,6 +21,8 @@ export function SystemHeader({
   surface: "public" | "work" | "guardian" | "admin";
   reception?: boolean;
   doctor?: boolean;
+  clinic?: Row;
+  lang?: Lang;
   homeLabel?: string;
   onHome?: () => void;
   marker?: ReactNode;
@@ -23,6 +30,12 @@ export function SystemHeader({
   children: ReactNode;
 }) {
   const header = useRef<HTMLElement>(null);
+  const brand =
+    surface !== "public" && clinic ? (
+      <ClinicHeaderBrand clinic={clinic} lang={lang} />
+    ) : (
+      <SystemBrand dark={dark} />
+    );
   useLayoutEffect(() => {
     const element = header.current;
     if (!element) return;
@@ -52,15 +65,31 @@ export function SystemHeader({
       <div className="system-header-identity">
         {menu}
         {onHome ? (
-          <button className="brand" aria-label={homeLabel} onClick={onHome}>
-            <SystemBrand dark={dark} />
+          <button
+            type="button"
+            className="brand"
+            aria-label={homeLabel}
+            onClick={onHome}
+          >
+            {brand}
           </button>
         ) : (
           <a className="brand" href="/">
-            <SystemBrand dark={dark} />
+            {brand}
           </a>
         )}
-        {marker && <span className="system-header-marker">{marker}</span>}
+        {marker &&
+          ((reception || doctor) && onHome ? (
+            <button
+              type="button"
+              className="system-header-marker system-header-workspace-home"
+              onClick={onHome}
+            >
+              {marker}
+            </button>
+          ) : (
+            <span className="system-header-marker">{marker}</span>
+          ))}
       </div>
       <div className="system-header-actions">{children}</div>
     </header>

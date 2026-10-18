@@ -1,4 +1,37 @@
 import { expect, type Page, type WebSocketRoute } from "@playwright/test";
+export const defaultIntakeSettings = {
+  fields: [
+    {
+      key: "chiefComplaint",
+      nameAr: "الشكوى الرئيسية",
+      nameEn: "Chief complaint",
+      unit: "",
+      required: true,
+    },
+    {
+      key: "weight",
+      nameAr: "الوزن",
+      nameEn: "Weight",
+      unit: "kg",
+      required: true,
+    },
+    {
+      key: "temperature",
+      nameAr: "درجة الحرارة",
+      nameEn: "Temperature",
+      unit: "°C",
+      required: true,
+    },
+    {
+      key: "height",
+      nameAr: "الطول",
+      nameEn: "Height",
+      unit: "cm",
+      required: false,
+    },
+  ],
+  visitTypes: [{ id: "exam", requiredFields: [] }],
+};
 
 export async function openReceptionFilters(
   page: Page,
@@ -146,6 +179,8 @@ export async function receptionFixture(
         csrf: "fixture",
       };
     else if (path.endsWith("/reception/day")) data = day;
+    else if (path.endsWith("/reception/intake-settings"))
+      data = defaultIntakeSettings;
     else if (path.endsWith("/reception/booking-position"))
       data = {
         day: url.searchParams.get("day") || day.day,

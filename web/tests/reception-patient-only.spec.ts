@@ -135,8 +135,9 @@ for (const lang of ["ar", "en"] as const) {
       ),
     ).toHaveCount(0);
     await fillPatient(page);
-    await dialog.locator(".registration-contact-details summary").click();
     const contact = dialog.locator(".registration-contact-details");
+    if (!(await contact.evaluate((el) => el.hasAttribute("open"))))
+      await contact.locator("summary").click();
     await contact
       .getByLabel(lang === "ar" ? "الاسم 1" : "Name 1", { exact: true })
       .fill("Synthetic aunt");

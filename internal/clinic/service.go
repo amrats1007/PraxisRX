@@ -308,6 +308,11 @@ func (s *Service) insertRecord(ctx context.Context, tx *sql.Tx, a core.Actor, in
 	if err := visitPatient(ctx, tx, in.PatientID, in.VisitID); err != nil {
 		return nil, err
 	}
+	var normalizeErr error
+	in.Body, normalizeErr = normalizeEncounter(ctx, tx, in.Kind, in.Body, source)
+	if normalizeErr != nil {
+		return nil, normalizeErr
+	}
 	id := core.ID()
 	_, err := tx.ExecContext(ctx, "INSERT INTO records(id,patient_id,visit_id,kind,body,source_id,created_by,created_at) VALUES(?,?,?,?,?,?,?,?)", id, in.PatientID, nullable(in.VisitID), in.Kind, string(in.Body), nullable(source), a.ID, s.stamp())
 	if err != nil {
@@ -453,12 +458,22 @@ func (s *Service) amendRecord(w http.ResponseWriter, r *http.Request) {
 	})
 }
 func (s *Service) finalize(w http.ResponseWriter, r *http.Request) {
-	var in versionInput
+	var in struct {
+		Version  int64 `json:"version"`
+		ExitRoom bool  `json:"exitRoom,omitempty"`
+	}
 	if err := core.Decode(r, &in); err != nil {
 		core.Fail(w, r, err)
 		return
 	}
 	id := r.PathValue("id")
+	if in.ExitRoom && (core.ActorFrom(r.Context()).Portal != "staff" || !core.ActorFrom(r.Context()).Can("clinical.sign")) {
+		core.Fail(w, r, core.E("forbidden", 403))
+		return
+	}
+	if in.ExitRoom {
+		r = r.WithContext(staffCommandAuthority(r.Context(), "clinical.sign", nil))
+	}
 	s.command(w, r, "visit.finalize", id, in, func(tx *sql.Tx) (any, error) {
 		if err := core.Version(tx, r.Context(), "visits", id, in.Version); err != nil {
 			return nil, err
@@ -468,8 +483,17 @@ func (s *Service) finalize(w http.ResponseWriter, r *http.Request) {
 		if err := tx.QueryRowContext(r.Context(), "SELECT clinical_finalized_at,status FROM visits WHERE id=?", id).Scan(&finalized, &status); err != nil {
 			return nil, err
 		}
-		if finalized.Valid || status == "cancelled" {
+		if (finalized.Valid && !in.ExitRoom) || status == "cancelled" {
 			return nil, core.E("conflict", 409)
+		}
+		var roomSession string
+		if in.ExitRoom {
+			if status != "in_room" {
+				return nil, core.E("visit_not_in_room", 409)
+			}
+			if err := tx.QueryRowContext(r.Context(), "SELECT id FROM room_sessions WHERE visit_id=? AND exited_at IS NULL", id).Scan(&roomSession); err != nil {
+				return nil, core.E("not_in_room", 409)
+			}
 		}
 		drafts, err := rows(r.Context(), tx, "SELECT id,kind,body FROM records WHERE visit_id=? AND status='draft' AND kind NOT IN ('test_result','external_test_result')", id)
 		if err != nil {
@@ -484,8 +508,16 @@ func (s *Service) finalize(w http.ResponseWriter, r *http.Request) {
 		if _, err := tx.ExecContext(r.Context(), "UPDATE records SET status='signed',signed_by=?,signed_at=?,version=version+1 WHERE visit_id=? AND status='draft' AND kind NOT IN ('test_result','external_test_result')", core.ActorFrom(r.Context()).ID, stamp, id); err != nil {
 			return nil, err
 		}
-		if _, err := tx.ExecContext(r.Context(), "UPDATE visits SET clinical_finalized_at=?,version=version+1 WHERE id=?", stamp, id); err != nil {
+		if _, err := tx.ExecContext(r.Context(), "UPDATE visits SET clinical_finalized_at=COALESCE(clinical_finalized_at,?),version=version+1 WHERE id=?", stamp, id); err != nil {
 			return nil, err
+		}
+		if in.ExitRoom {
+			if _, err := tx.ExecContext(r.Context(), "UPDATE room_sessions SET exited_at=?,exited_by=? WHERE id=?", stamp, core.ActorFrom(r.Context()).ID, roomSession); err != nil {
+				return nil, err
+			}
+			if _, err := tx.ExecContext(r.Context(), "UPDATE visits SET status='post_consultation' WHERE id=?", id); err != nil {
+				return nil, err
+			}
 		}
 		for _, draft := range drafts {
 			if err := cancelSourceTasks(r.Context(), tx, s.E, core.ActorFrom(r.Context()), draft["id"].(string), "Superseded by finalized clinical revision"); err != nil {
@@ -495,7 +527,14 @@ func (s *Service) finalize(w http.ResponseWriter, r *http.Request) {
 		if err := EmitPostTasks(r.Context(), tx, s.E, core.ActorFrom(r.Context()), id, false); err != nil {
 			return nil, err
 		}
-		return map[string]any{"id": id, "clinicalFinalizedAt": stamp}, nil
+		if finalized.Valid {
+			stamp = finalized.String
+		}
+		out := map[string]any{"id": id, "clinicalFinalizedAt": stamp, "version": in.Version + 1}
+		if in.ExitRoom {
+			out["status"] = "post_consultation"
+		}
+		return out, nil
 	})
 }
 func (s *Service) createOrder(w http.ResponseWriter, r *http.Request) {

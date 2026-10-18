@@ -227,10 +227,8 @@ for (const lang of ["ar", "en"] as const) {
     await expect(time).toBeVisible();
     const order = await f.dialog.evaluate((dialog) => {
       const time = dialog.querySelector(".registration-arrival-time")!,
-        complaint = dialog.querySelector(".registration-complaint-details")!,
-        measurements = dialog.querySelector(
-          ".registration-measurements-details",
-        )!,
+        complaint = dialog.querySelector(".registration-intake-details")!,
+        measurements = dialog.querySelector(".registration-intake-details")!,
         footer = dialog.querySelector(".reception-dialog-footer")!,
         before = (a: Node, b: Node) =>
           !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);

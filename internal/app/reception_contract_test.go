@@ -27,6 +27,7 @@ func TestPublishedReceptionContractCoversCurrentWorkflow(t *testing.T) {
 		{"post", "staff/appointments/{id}/reorder", "appointments.manage"},
 		{"put", "staff/appointments/{id}", "appointments.manage"},
 		{"get", "staff/reception/booking-position", "appointments.manage"},
+		{"get", "staff/reception/intake-settings", "visits.intake"},
 		{"get", "staff/reception/visits/{id}/preparation", "queue.read|queue.manage|visits.manage|visits.intake|results.capture|payments.record|payments.verify|refunds.request|refunds.approve|refunds.execute|reports.read|clinical.read|clinical.write"},
 		{"put", "staff/reception/preferences", "queue.read|queue.manage|visits.manage|visits.intake|appointments.manage|results.capture|payments.record|payments.verify"},
 		{"post", "guardian/booking-requests", ""},

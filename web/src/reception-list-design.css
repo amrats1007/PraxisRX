@@ -65,6 +65,11 @@ html[data-theme="dark"] .reception-desk {
   padding-top: 10px;
 }
 
+.reception-desk .reception-booking-tools > .reception-filter-fields {
+  grid-column: 1 / -1;
+  padding-top: 0;
+}
+
 .reception-desk :is(.reception-filters, .reception-booking-tools) label {
   min-width: 0;
   margin: 0;
@@ -127,6 +132,36 @@ html[data-theme="dark"] .reception-desk {
   align-items: center;
   justify-self: end;
   gap: 6px;
+}
+
+.reception-desk .reception-booking-header-controls {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  width: max-content;
+  max-width: 100%;
+}
+
+.app-shell[data-reception="true"]
+  .reception-desk
+  .reception-booking-header-controls
+  > input.reception-booking-date {
+  min-width: 0;
+  width: 124px;
+  max-width: 100%;
+  height: 28px;
+  min-height: 28px;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1.3;
 }
 
 .reception-desk
@@ -200,6 +235,32 @@ html[data-theme="dark"] .reception-desk {
   .reception-desk .reception-panel > header > .reception-queue-counts {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+
+  .reception-desk .reception-booking-header-controls {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+@container reception-list (min-width: 541px) and (max-width: 680px) {
+  .reception-desk .reception-booking-panel > header {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .reception-desk .reception-booking-panel .reception-panel-header-actions {
+    grid-column: 2;
+  }
+
+  .reception-desk .reception-booking-header-controls {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 900px) {
+  .reception-desk .reception-panels > .reception-panel {
+    width: 100%;
   }
 }
 
@@ -903,12 +964,70 @@ html[data-theme="dark"] .reception-desk {
 }
 
 .reception-desk
+  .reception-queue-panel
+  .reception-list-table.reception-queue-table[data-presentation="ledger"] {
+  min-width: 1600px;
+}
+
+.reception-desk
+  .reception-queue-panel
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  :is(th, td)[data-column="name"] {
+  width: auto;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  :is(th, td)[data-column="age"] {
+  width: 160px;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  :is(th, td)[data-column="dob"] {
+  width: 112px;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  :is(th, td)[data-column="identity"] {
+  width: 72px;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  :is(th, td)[data-column="nationalId"] {
+  width: 216px;
+}
+
+.reception-desk
   .reception-list-table.reception-queue-table[data-presentation="ledger"]
   :is(th, td).reception-actions-cell,
 .reception-desk
   .reception-list-table.reception-queue-table[data-presentation="ledger"]
   :is(th, td)[data-column="actions"] {
-  width: 190px;
+  width: 160px;
+  text-align: center;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  .reception-actions-cell
+  .reception-row-actions {
+  justify-content: center;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  :is(th, td)[data-column="notes"] {
+  width: 180px;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  td[data-column="notes"]
+  .reception-row-notes {
+  margin: 0;
 }
 
 .reception-desk
@@ -1056,6 +1175,13 @@ html[data-theme="dark"] .reception-desk {
   background: var(--reception-urgent-bg);
 }
 
+.reception-desk
+  .reception-list-table[data-presentation="compact"]
+  tr[data-priority="urgent"]
+  .reception-row-actions {
+  border-inline-start-color: var(--muted);
+}
+
 .reception-desk .reception-list-table tbody tr[data-reorder-source="true"] {
   opacity: 0.65;
 }
@@ -1188,6 +1314,9 @@ html[data-theme="dark"] .reception-desk {
   .reception-desk
     .reception-list-table.reception-queue-table[data-presentation="ledger"],
   .reception-desk
+    .reception-queue-panel
+    .reception-list-table.reception-queue-table[data-presentation="ledger"],
+  .reception-desk
     .reception-list-table.reception-queue-table[data-presentation="ledger"]
     tbody {
     display: block;
@@ -1249,9 +1378,41 @@ html[data-theme="dark"] .reception-desk {
 
   .reception-desk
     .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    td[data-column="name"],
+  .reception-desk
+    .reception-queue-panel
+    .reception-list-table.reception-queue-table[data-presentation="ledger"]
     td[data-column="name"] {
     grid-column: 1 / -1;
     order: -1;
+    width: auto;
+  }
+
+  .reception-desk
+    .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    :is(td[data-column="notes"], td[data-column="nationalId"]) {
+    grid-column: 1 / -1;
+    width: auto;
+  }
+
+  .reception-desk
+    .reception-queue-panel
+    .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    td:is(
+      [data-column="age"],
+      [data-column="dob"],
+      [data-column="identity"]
+    )::before {
+    content: attr(data-label);
+    display: block;
+    margin-block-end: 3px;
+    color: var(--muted);
+    font-size: 10px;
+  }
+
+  .reception-desk
+    .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    td:is([data-column="age"], [data-column="dob"], [data-column="identity"]) {
     width: auto;
   }
 
@@ -1268,6 +1429,7 @@ html[data-theme="dark"] .reception-desk {
 
   .reception-desk
     .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    .reception-actions-cell
     .reception-row-actions {
     justify-content: flex-start;
     flex-wrap: wrap;

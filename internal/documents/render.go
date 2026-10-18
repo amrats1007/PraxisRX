@@ -43,6 +43,8 @@ type Field struct {
 	Visible   bool    `json:"visible"`
 }
 type Layout struct {
+	Preprinted       bool    `json:"preprinted,omitempty"`
+	ReferenceAssetID string  `json:"referenceAssetId,omitempty"`
 	FamilyID         string  `json:"familyId,omitempty"`
 	SourceTemplateID string  `json:"sourceTemplateId,omitempty"`
 	WidthMm          float64 `json:"widthMm"`
@@ -292,7 +294,11 @@ func Render(l Layout, values map[string]string) ([]byte, string, error) {
 		lines = append(lines, ls...)
 	}
 	var svg strings.Builder
-	fmt.Fprintf(&svg, `<svg xmlns="http://www.w3.org/2000/svg" width="%gmm" height="%gmm" viewBox="0 0 %g %g"><rect width="%g" height="%g" fill="white"/><g fill="#111">`, l.WidthMm, l.HeightMm, l.WidthMm, l.HeightMm, l.WidthMm, l.HeightMm)
+	background := "white"
+	if l.Preprinted {
+		background = "none"
+	}
+	fmt.Fprintf(&svg, `<svg xmlns="http://www.w3.org/2000/svg" width="%gmm" height="%gmm" viewBox="0 0 %g %g"><rect width="%g" height="%g" fill="%s"/><g fill="#111">`, l.WidthMm, l.HeightMm, l.WidthMm, l.HeightMm, l.WidthMm, l.HeightMm, background)
 	for _, l := range lines {
 		fmt.Fprintf(&svg, `<path aria-label="%s" d="%s"/>`, html.EscapeString(l.Text), l.SVGPath)
 	}

@@ -1,0 +1,72 @@
+.clinical-intake-card {
+  min-width: 0;
+}
+.clinical-intake-description {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.8;
+}
+.clinical-intake-card .form-grid > fieldset,
+.clinical-intake-readonly {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  min-width: 0;
+}
+.clinical-intake-card .form-grid > fieldset > *,
+.clinical-intake-card .field {
+  min-width: 0;
+}
+.clinical-intake-card .form-grid > fieldset > .wide,
+.clinical-intake-readonly > .wide {
+  grid-column: 1 / -1;
+}
+.clinical-intake-card .form-grid > fieldset > div {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+.clinical-intake-card .form-grid > button {
+  margin-block-start: 16px;
+  min-width: 110px;
+}
+.clinical-intake-card details {
+  margin-block-start: 18px;
+  border-top: 1px solid var(--border);
+  padding-block-start: 14px;
+  overflow-wrap: anywhere;
+}
+.clinical-intake-card details pre {
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.clinical-intake-readonly > div {
+  display: block;
+  min-width: 0;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.clinical-intake-readonly dd {
+  margin-block-start: 5px;
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.clinical-intake-readonly small {
+  display: block;
+  margin-block-start: 5px;
+  color: var(--muted);
+}
+@media (max-width: 999px) {
+  .clinical-intake-card .form-grid > fieldset,
+  .clinical-intake-readonly {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 599px) {
+  .clinical-intake-card .form-grid > fieldset,
+  .clinical-intake-readonly {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

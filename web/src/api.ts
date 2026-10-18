@@ -21,6 +21,7 @@ export class ApiError extends Error {
     message: string,
     public requestId?: string,
     public httpStatus?: number,
+    public details?: Row,
   ) {
     // Keep diagnostics structured; user-facing messages contain only their text.
     super(message);
@@ -107,6 +108,7 @@ export async function api<T = any>(
       result.error?.message || "Request failed",
       result.error?.requestId,
       response.status,
+      result.error?.details,
     );
   }
   return result.data;

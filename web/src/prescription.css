@@ -1,0 +1,142 @@
+.prescription-workspace {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.prescription-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.prescription-list {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  min-width: 0;
+  overflow: hidden;
+}
+.prescription-list h3 {
+  padding: 14px;
+  background: var(--bg);
+}
+.prescription-options {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+.prescription-options button {
+  text-align: start;
+  white-space: normal;
+  display: grid;
+  gap: 5px;
+}
+.prescription-options button[aria-pressed="true"] {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+.prescription-review input {
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+}
+.prescription-selected {
+  display: grid;
+  gap: 10px;
+}
+.prescription-selected-row {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.prescription-selected-row p {
+  margin: 5px 0 0;
+}
+.prescription-paper {
+  position: relative;
+  background: white;
+  max-width: 560px;
+  width: 100%;
+  margin-inline: auto;
+  border: 1px solid var(--border);
+  box-shadow: 0 5px 18px #17334e0d;
+  overflow: hidden;
+}
+.prescription-paper > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+.prescription-paper .prescription-overlay {
+  z-index: 1;
+}
+.prescription-preview-panel {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.prescription-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.medication-dose-definition {
+  border-block-start: 1px solid var(--border);
+  padding-block: 18px;
+}
+.medication-dose-definition h3 {
+  margin-block-end: 14px;
+}
+.medication-settings .check {
+  margin-block: 14px;
+}
+.medication-dose-settings {
+  margin-block-start: 18px;
+}
+.prescription-review {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-block: 10px;
+}
+.print-reference-upload {
+  display: grid;
+  gap: 12px;
+}
+.prescription-print-frame {
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+}
+@media (min-width: 1100px) {
+  .prescription-workspace {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+  .prescription-editor {
+    min-width: 0;
+  }
+}
+@media (max-width: 550px) {
+  .prescription-columns {
+    gap: 8px;
+  }
+  .prescription-options {
+    padding: 8px;
+  }
+  .prescription-list h3 {
+    padding: 10px;
+    font-size: 14px;
+  }
+  .prescription-selected-row {
+    align-items: start;
+  }
+}

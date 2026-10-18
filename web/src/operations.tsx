@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { GuardianBookingRequests } from "./guardian-booking-requests";
+import { PatientNationalIdBadge } from "./patient-national-id-badge";
+import { PatientName } from "./patient-name";
+import { RoomExitAction } from "./room-exit";
 import { PatientDemographics as PatientForm } from "./patient-demographics";
 import { patientBirthDate } from "./patient-birth";
 import { CredentialReissue } from "./credentials";
@@ -349,7 +352,7 @@ export function ChildRequestReview({ patientId }: { patientId?: string } = {}) {
           .map((q) => (
             <details key={q.id}>
               <summary>
-                {q.name} · {q.dob} · {q.relationship}
+                <PatientName>{q.name}</PatientName> · {q.dob} · {q.relationship}
               </summary>
               <p className="muted">
                 {lang === "ar"
@@ -451,7 +454,11 @@ export function Dashboard() {
             <DoorOpen size={32} />
             {room ? (
               <>
-                <h3>{field(room, "patientName", field(room, "visitId"))}</h3>
+                <h3>
+                  <PatientName>
+                    {field(room, "patientName", field(room, "visitId"))}
+                  </PatientName>
+                </h3>
                 <p>{date(field(room, "enteredAt"), lang)}</p>
               </>
             ) : (
@@ -607,10 +614,18 @@ export function Patients() {
                           ) : (
                             <ChevronRight size={19} aria-hidden="true" />
                           )}
-                          <strong>{row.name}</strong>
+                          <strong>
+                            <PatientName>{row.name}</PatientName>
+                          </strong>
+                          <PatientNationalIdBadge patient={row} />
                         </span>
                       )
-                    : undefined,
+                    : (row) => (
+                        <span className="patient-name-with-badges">
+                          <PatientName>{row.name}</PatientName>
+                          <PatientNationalIdBadge patient={row} />
+                        </span>
+                      ),
                 },
                 {
                   key: "dob",
@@ -655,7 +670,7 @@ export function Patients() {
         {selected && (
           <Card
             className="patient-profile"
-            title={field(patient!, "name")}
+            title={<PatientName>{field(patient!, "name")}</PatientName>}
             aside={
               <div className="patient-profile-aside">
                 <button
@@ -675,6 +690,7 @@ export function Patients() {
             }
           >
             <State resource={profile}>
+              <PatientNationalIdBadge patient={patient || undefined} />
               <p className="muted">
                 {lang === "ar" ? "رقم الملف" : "Record ID"}:{" "}
                 {receptionPatientReference(patient!)}
@@ -1232,11 +1248,13 @@ function LegacyAppointments({
                         </span>
                         <span>
                           <strong>
-                            {field(
-                              r,
-                              "patientName",
-                              appointmentPatient(r)?.name || "—",
-                            )}
+                            <PatientName>
+                              {field(
+                                r,
+                                "patientName",
+                                appointmentPatient(r)?.name || "—",
+                              )}
+                            </PatientName>
                           </strong>
                           {appointmentPatient(r) && (
                             <DoctorPatientMeta
@@ -1245,16 +1263,30 @@ function LegacyAppointments({
                               lang={lang}
                             />
                           )}
+                          {!appointmentPatient(r) && (
+                            <PatientNationalIdBadge patient={r} />
+                          )}
                         </span>
                       </span>
                     ) : (
-                      field(
-                        r,
-                        "patientName",
-                        children(patients.data).find(
-                          (p) => p.id === field(r, "patientId"),
-                        )?.name || "—",
-                      )
+                      <span className="patient-name-with-badges">
+                        <PatientName>
+                          {field(
+                            r,
+                            "patientName",
+                            children(patients.data).find(
+                              (p) => p.id === field(r, "patientId"),
+                            )?.name || "—",
+                          )}
+                        </PatientName>
+                        <PatientNationalIdBadge
+                          patient={
+                            children(patients.data).find(
+                              (p) => p.id === field(r, "patientId"),
+                            ) || r
+                          }
+                        />
+                      </span>
                     ),
                 },
                 {
@@ -1315,17 +1347,27 @@ function LegacyAppointments({
           {selectedAppointment ? (
             <>
               <h3>
-                {selectedAppointment.patientName ||
-                  patientOptions.find(
-                    (entry) => entry.id === selectedAppointment.patientId,
-                  )?.name ||
-                  t("patient")}
+                <PatientName>
+                  {selectedAppointment.patientName ||
+                    patientOptions.find(
+                      (entry) => entry.id === selectedAppointment.patientId,
+                    )?.name ||
+                    t("patient")}
+                </PatientName>
               </h3>
               {doctor && appointmentPatient(selectedAppointment) && (
                 <DoctorPatientMeta
                   patient={appointmentPatient(selectedAppointment)!}
                   referenceDay={selectedDay}
                   lang={lang}
+                />
+              )}
+              {(!doctor || !appointmentPatient(selectedAppointment)) && (
+                <PatientNationalIdBadge
+                  patient={
+                    appointmentPatient(selectedAppointment) ||
+                    selectedAppointment
+                  }
                 />
               )}
               <dl>
@@ -1579,6 +1621,7 @@ function CancelAppointment({
 export function Queue({ clinic }: { clinic: Row }) {
   const {
     t,
+    notify,
     lang,
     actor,
     navigate,
@@ -1644,7 +1687,16 @@ export function Queue({ clinic }: { clinic: Row }) {
             }}
             columns={[
               { key: "queueOrder", title: "#" },
-              { key: "patientName", title: t("patient") },
+              {
+                key: "patientName",
+                title: t("patient"),
+                render: (patient) => (
+                  <span className="patient-name-with-badges">
+                    <PatientName>{patient.patientName}</PatientName>
+                    <PatientNationalIdBadge patient={patient} />
+                  </span>
+                ),
+              },
               { key: "chiefComplaint", title: t("chiefComplaint") },
               {
                 key: "status",
@@ -1726,7 +1778,14 @@ export function Queue({ clinic }: { clinic: Row }) {
         )}
       </Card>
       {visit ? (
-        <Card title={field(visit, "patientName", t("patient"))}>
+        <Card
+          title={
+            <PatientName>
+              {field(visit, "patientName", t("patient"))}
+            </PatientName>
+          }
+        >
+          <PatientNationalIdBadge patient={visit} />
           <div className="row-actions">
             {can("clinical.read") && (
               <button
@@ -1815,6 +1874,11 @@ export function Queue({ clinic }: { clinic: Row }) {
           {(can("visits.intake") || can("clinical.write")) && (
             <State resource={config}>
               <CommandForm
+                editFirst={
+                  !!visit.chiefComplaint ||
+                  Object.keys(parse(visit.observations) || {}).length > 0
+                }
+                editKey={visit.id + ":" + visit.version}
                 key={
                   visit.id +
                   "|" +
@@ -1924,23 +1988,33 @@ export function Queue({ clinic }: { clinic: Row }) {
             </State>
           )}
           <div className="row-actions">
-            {can("visits.manage") && visit.status === "waiting" && (
-              <Action
-                path={"/staff/visits/" + visit.id + "/room-entry"}
-                body={{ version: visit.version }}
-                onDone={setSelected}
-              >
-                {t("enter")}
-              </Action>
-            )}
+            {can("visits.manage") &&
+              ["waiting", "post_consultation"].includes(visit.status) && (
+                <Action
+                  path={"/staff/visits/" + visit.id + "/room-entry"}
+                  body={{ version: visit.version }}
+                  onDone={(result) => {
+                    setSelected(result);
+                    if (result.entryWarnings?.includes("out_of_turn"))
+                      notify(
+                        lang === "ar"
+                          ? "تم تسجيل الدخول مع تجاوز الدور؛ هذه الزيارة لم تكن التالية في قائمة الانتظار."
+                          : "Admitted out of turn; this visit was not next in the waiting list.",
+                      );
+                  }}
+                >
+                  {t("enter")}
+                </Action>
+              )}
             {can("visits.manage") && visit.status === "in_room" && (
-              <Action
-                path={"/staff/visits/" + visit.id + "/room-exit"}
-                body={{ version: visit.version }}
+              <RoomExitAction
+                visitId={visit.id}
+                version={visit.version}
+                patientName={visit.patientName}
                 onDone={setSelected}
               >
                 {t("exit")}
-              </Action>
+              </RoomExitAction>
             )}
           </div>
           {can("visits.manage") && (
@@ -1966,6 +2040,8 @@ export function Queue({ clinic }: { clinic: Row }) {
                 {lang === "ar" ? "ترتيب الانتظار" : "Queue order"}
               </summary>
               <CommandForm
+                editFirst
+                editKey={visit.id + ":" + visit.version}
                 onSubmit={(v) =>
                   api("/staff/visits/" + visit.id + "/queue", "POST", {
                     version: visit.version,
@@ -1976,6 +2052,7 @@ export function Queue({ clinic }: { clinic: Row }) {
               >
                 <Field
                   name="queueOrder"
+                  defaultValue={visit.queueOrder}
                   type="number"
                   label="#"
                   required

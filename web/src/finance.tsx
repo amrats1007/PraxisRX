@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { PatientName } from "./patient-name";
 import { api, field, list, children, type Row } from "./api";
 import { Attachments } from "./communication";
 import {
@@ -263,7 +264,9 @@ export function Finance({
         patientId &&
         workflowContext?.patientId === patientId && (
           <p className="callout">
-            {workflowContext?.patientName || t("patient")}
+            <PatientName>
+              {workflowContext?.patientName || t("patient")}
+            </PatientName>
             {workflowContext?.visitId
               ? lang === "ar"
                 ? " · تحصيل للزيارة المحددة"

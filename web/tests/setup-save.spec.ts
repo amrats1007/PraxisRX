@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
 // These tests fulfill API requests with synthetic responses. A production
 // service worker can bypass page.route and reach the real fixture server.
@@ -244,12 +246,15 @@ test("clinic identity defers replacement-logo upload until save and retains the 
       data = { url: "/api/v1/public/branding/replacement" };
     else if (path.endsWith("/staff/settings/clinic"))
       settings = {
-        clinic: req.postDataJSON().value,
+        clinic: req.postDataJSON().section
+          ? { ...settings.clinic, ...req.postDataJSON().value }
+          : req.postDataJSON().value,
         _versions: { clinic: settings._versions.clinic + 1 },
       };
     await route.fulfill({ json: { data } });
   });
   await page.goto("/staff/admin/clinic?section=identity");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page
     .locator('input[type="file"]')
     .setInputFiles("public/brand/praxisrx-symbol-light.png");
@@ -267,6 +272,7 @@ test("clinic identity defers replacement-logo upload until save and retains the 
     logo: "/api/v1/public/branding/replacement",
   });
   await page.goto("/staff/admin/clinic?section=contact");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page
     .locator('[name="addressEn"]')
     .fill("New English address\nSecond floor");
@@ -321,6 +327,8 @@ test("clinic slogans retain saved values on unrelated edits and can be edited or
     clinic: {
       nameAr: "عيادة",
       nameEn: "Clinic",
+      specialtyAr: "أطفال",
+      specialtyEn: "Pediatrics",
       sloganAr: "رعاية طفلك تبدأ هنا",
       sloganEn: "Your child's care starts here",
       physicianNameAr: "طبيب العيادة",
@@ -353,13 +361,16 @@ test("clinic slogans retain saved values on unrelated edits and can be edited or
     else if (path.endsWith("/staff/settings/clinic")) {
       saves.push(request.postDataJSON());
       settings = {
-        clinic: saves.at(-1).value,
+        clinic: saves.at(-1).section
+          ? { ...settings.clinic, ...saves.at(-1).value }
+          : saves.at(-1).value,
         _versions: { clinic: settings._versions.clinic + 1 },
       };
     }
     await route.fulfill({ json: { data } });
   });
   await page.goto("/staff/admin/clinic?section=identity");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   const arabicSlogan = page.getByLabel("Clinic slogan in Arabic", {
     exact: true,
   });
@@ -378,9 +389,8 @@ test("clinic slogans retain saved values on unrelated edits and can be edited or
     physicianNameAr: "طبيب العيادة",
     physicianNameEn: "Clinic physician",
   });
-  await expect(
-    page.getByRole("button", { name: "Save", exact: true }),
-  ).toBeEnabled();
+  await expect(arabicSlogan).toBeDisabled();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await arabicSlogan.fill("");
   await englishSlogan.fill("Growing together");
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -614,5 +624,63 @@ for (const [lang, theme, width] of [
       await page.screenshot({
         path: `test-results/setup-review/setup-desktop-top-${test.info().project.name}.png`,
       });
+  });
+}
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} initial clinic setup accepts multiple optional email addresses and preserves them on failed save`, async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      (value) => localStorage.setItem("praxisrx-language", value),
+      lang,
+    );
+    const calls = await initialSetupFixture(page, { rejectedSaves: 1 });
+    await fillInitialSetup(page);
+    const email = page.locator('#setup-contact input[type="email"]');
+    await expect(email).toHaveCount(1);
+    await expect(email).toBeEnabled();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await email.fill("reception@example.test");
+    const add = page.getByRole("button", {
+      name: lang === "ar" ? "إضافة بريد إلكتروني" : "Add email address",
+      exact: true,
+    });
+    await add.click();
+    await email.nth(1).fill("doctor@example.test");
+    await add.click();
+    await email.nth(2).fill("remove@example.test");
+    await page
+      .getByRole("button", {
+        name:
+          lang === "ar" ? "حذف البريد الإلكتروني 3" : "Remove email address 3",
+        exact: true,
+      })
+      .click();
+    await email.nth(1).scrollIntoViewIfNeeded();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: test.info().outputPath(`setup-emails-${lang}.png`),
+    });
+    await email.nth(1).fill("invalid-address");
+    await page.locator('button[type="submit"]').click();
+    expect(calls).toHaveLength(0);
+    await email.nth(1).fill("doctor@example.test");
+    await page.locator('button[type="submit"]').click();
+    await expect.poll(() => calls.length).toBe(1);
+    expect(calls[0].body.clinic.emails).toEqual([
+      "reception@example.test",
+      "doctor@example.test",
+    ]);
+    expect(calls[0].body.clinic.email).toBe("reception@example.test");
+    await expect(email.nth(1)).toHaveValue("doctor@example.test");
+    await page.locator('button[type="submit"]').click();
+    await expect.poll(() => calls.length).toBe(2);
+    expect(calls[1].body.clinic.emails).toEqual(calls[0].body.clinic.emails);
+    await expect(page.locator(".setup-page")).toHaveCount(0);
   });
 }

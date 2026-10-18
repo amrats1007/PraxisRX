@@ -13,7 +13,13 @@ async function listFixture(
     lang = "ar",
     permissions = ["*"],
     notes = [],
-  }: { lang?: "ar" | "en"; permissions?: string[]; notes?: string[] } = {},
+    patientDetails = false,
+  }: {
+    lang?: "ar" | "en";
+    permissions?: string[];
+    notes?: string[];
+    patientDetails?: boolean;
+  } = {},
 ) {
   await page.clock.install({ time: new Date("2026-10-13T09:00:00Z") });
   await serveRegistrationBuild(page);
@@ -39,6 +45,9 @@ async function listFixture(
     patientNumber: String(4001 + i),
     patientName,
     dob: "2023-05-01",
+    ...(patientDetails
+      ? { nationalId: i ? "" : "32305010112347", dobEstimated: i === 1 }
+      : {}),
     version: i + 2,
     status: "waiting",
     slotAt: "2026-10-13T09:00:00Z",
@@ -370,6 +379,16 @@ for (const lang of ["ar", "en"] as const)
       for (const layout of ["split", "stacked"] as const) {
         await arrangement(page, layout, f.ar);
         await expect(queue.locator("tbody tr")).toHaveCount(f.cases.length);
+        await expect(queue.locator(".reception-queue-table")).toHaveCount(1);
+        await expect(queue.locator(".reception-child")).toHaveText(
+          f.cases.map((item) => item.patientName),
+        );
+        await expect(
+          queue.getByRole("heading", {
+            name: f.ar ? "منتظرون من يوم سابق" : "Waiting from a previous day",
+            exact: true,
+          }),
+        ).toHaveCount(0);
         await expect(bookings.locator("tbody tr")).toHaveCount(2);
         for (const [index, item] of f.cases.entries()) {
           const row = queue.locator("tbody tr").filter({
@@ -421,26 +440,37 @@ for (const lang of ["ar", "en"] as const)
               row.locator(".reception-visit-time-badge"),
             ).toHaveCount(0);
           }
-          const heading = row.locator(".reception-child-heading");
-          expect(
-            await heading.evaluate((node) => {
-              const reference = node.querySelector(
-                  ".reception-patient-reference",
-                )!,
-                name = node.querySelector(".reception-child")!;
-              return !!(
-                reference.compareDocumentPosition(name) &
-                Node.DOCUMENT_POSITION_FOLLOWING
-              );
-            }),
-          ).toBe(true);
+          if (layout === "split") {
+            await expect(
+              row.locator(
+                ".reception-child-heading .reception-patient-reference",
+              ),
+            ).toHaveCount(0);
+            expect(
+              await row.locator(".reception-row-secondary").evaluate((node) => {
+                const reference = node.querySelector(
+                    ".reception-patient-reference",
+                  )!,
+                  age = node.querySelector(".reception-row-identity")!;
+                return (
+                  reference.closest(".reception-badge-item")
+                    ?.nextElementSibling ===
+                  age.closest(".reception-badge-item")
+                );
+              }),
+            ).toBe(true);
+          }
           await expect(
             row.locator(
               '.reception-pill[aria-label*="التجهيز"], .reception-pill[aria-label*="Preparation"], .reception-pill.complete, .reception-pill.incomplete, .reception-pill.not_started',
             ),
           ).toHaveCount(0);
           await expect(
-            row.locator(".reception-patient-reference"),
+            row.locator(
+              layout === "split"
+                ? ".reception-patient-reference"
+                : 'td[data-column="identity"]',
+            ),
           ).toContainText(String(6001 + index));
         }
         if (layout === "stacked") {
@@ -569,6 +599,7 @@ async function twoLineRow(row: Locator) {
         height: identityBox.height,
         lines: textLines(identity),
         top: identityBox.top,
+        separateColumn: !!identity.closest('td[data-column="age"]'),
       },
       recordWidth: rect(node.querySelector(".reception-record-cell"))?.width,
       tableWidth: rect(node.closest("table"))!.width,
@@ -663,7 +694,8 @@ async function twoLineRow(row: Locator) {
       "Compact record cell must fill its table width",
     ).toBeLessThanOrEqual(3);
   expect(data.name.height).toBeLessThanOrEqual(data.name.line + 16);
-  expect(data.identity.top).toBeGreaterThan(data.name.top);
+  if (!data.identity.separateColumn)
+    expect(data.identity.top).toBeGreaterThan(data.name.top);
   expect(data.identity.lines).toBe(1);
   for (const height of data.bands) expect(height).toBeLessThanOrEqual(40);
   for (const count of [...data.bandLines, ...data.columnLines])
@@ -804,7 +836,103 @@ for (const lang of ["ar", "en"] as const)
   });
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} visit notes occupy an optional third line in both lists without overflow`, async ({
+  test(`${lang} vertical queue replaces status with distinct patient identity columns`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1789, height: 1080 });
+    const f = await listFixture(page, { lang, patientDetails: true });
+    await arrangement(page, "stacked", f.ar);
+    const queue = page.locator(".reception-queue-panel"),
+      rows = queue.locator("tbody tr");
+    for (const width of [1789, 1440, 390]) {
+      await page.setViewportSize({ width, height: 1080 });
+      await expect(queue.locator('[data-column="status"]')).toHaveCount(0);
+      const headers = {
+        age: f.ar ? "العمر" : "Age",
+        dob: f.ar ? "تاريخ الميلاد" : "Birth date",
+        identity: f.ar ? "رقم الملف" : "File number",
+        nationalId: f.ar ? "الرقم القومى" : "National ID",
+      };
+      for (const [column, label] of Object.entries(headers)) {
+        await expect(queue.locator(`th[data-column="${column}"]`)).toHaveText(
+          label,
+        );
+        await expect(
+          queue.locator(`tbody td[data-column="${column}"]`),
+        ).toHaveCount(2);
+      }
+      const first = rows.first();
+      await expect(
+        first.locator(
+          'td[data-column="name"] .reception-row-identity, td[data-column="name"] .reception-patient-reference, td[data-column="name"] .patient-national-id-badge',
+        ),
+      ).toHaveCount(0);
+      await expect(first.locator('td[data-column="age"]')).toContainText(
+        f.ar ? "3 سنوات" : "3 years",
+      );
+      await expect(first.locator('td[data-column="dob"] bdi')).toHaveText(
+        "01/05/2023",
+      );
+      await expect(first.locator('td[data-column="identity"] bdi')).toHaveText(
+        "4001",
+      );
+      const nationalId = first.locator(
+        'td[data-column="nationalId"] .patient-national-id-badge',
+      );
+      await expect(nationalId).toBeVisible();
+      await expect(nationalId.locator("bdi")).toHaveText("32305010112347");
+      await expect(nationalId.locator("bdi")).toHaveAttribute("dir", "ltr");
+      await expect(
+        rows.nth(1).locator('td[data-column="nationalId"]'),
+      ).toHaveText("—");
+      await expect(rows.nth(1).locator('td[data-column="age"]')).toContainText(
+        "≈",
+      );
+      await expect(rows.nth(1).locator('td[data-column="dob"]')).toHaveText(
+        "≈ 01/05/2023",
+      );
+      const metadataOverflow = await first.evaluate((row) =>
+        [
+          ...row.querySelectorAll(
+            'td:is([data-column="age"], [data-column="dob"], [data-column="identity"], [data-column="nationalId"])',
+          ),
+        ].map((cell) => cell.scrollWidth - cell.clientWidth),
+      );
+      for (const overflow of metadataOverflow)
+        expect(overflow).toBeLessThanOrEqual(1);
+      const ageTextOverflow = await rows.evaluateAll((items) =>
+        items.map((row) => {
+          const text = row.querySelector<HTMLElement>(
+            'td[data-column="age"] .reception-fact > span',
+          )!;
+          return text.scrollWidth - text.clientWidth;
+        }),
+      );
+      for (const overflow of ageTextOverflow)
+        expect(
+          overflow,
+          "Age must remain fully readable, including the approximation mark",
+        ).toBeLessThanOrEqual(1);
+      await noOverflow(page);
+      if (f.ar)
+        await page.screenshot({
+          path: test.info().outputPath(`queue-identity-columns-${width}.png`),
+          fullPage: true,
+        });
+    }
+    await arrangement(page, "split", f.ar);
+    await expect(
+      rows.first().locator(".reception-patient-reference"),
+    ).toBeVisible();
+    await expect(queue.locator('tbody td[data-column="dob"]')).toHaveCount(0);
+    expect(
+      f.writes.filter(
+        (write) => !write.path.endsWith("/reception/preferences"),
+      ),
+    ).toEqual([]);
+  });
+
+  test(`${lang} visit notes use a compact third line or a vertical column with aligned actions`, async ({
     page,
   }) => {
     const note =
@@ -813,7 +941,7 @@ for (const lang of ["ar", "en"] as const) {
         : "Long synthetic visit note: review the patient details with the family before the consultation and bring the previous follow-up report to the next visit.";
     await page.setViewportSize({ width: 1440, height: 1080 });
     const f = await listFixture(page, { lang, notes: [note, " \n\t "] });
-    for (const width of [1440, 390]) {
+    for (const width of [1440, 1789, 390]) {
       await page.setViewportSize({ width, height: 1080 });
       for (const layout of ["split", "stacked"] as const) {
         await arrangement(page, layout, f.ar);
@@ -833,13 +961,77 @@ for (const lang of ["ar", "en"] as const) {
           await expect(rows.nth(1).locator(".reception-row-notes")).toHaveCount(
             0,
           );
-          const details = await visit
-              .locator(".reception-row-secondary")
-              .boundingBox(),
+          const details =
+              layout === "split"
+                ? await visit.locator(".reception-row-secondary").boundingBox()
+                : null,
             third = await notes.boundingBox();
-          expect(third!.y).toBeGreaterThanOrEqual(
-            details!.y + details!.height + 3,
-          );
+          if (layout === "split") {
+            expect(third!.y).toBeGreaterThanOrEqual(
+              details!.y + details!.height + 3,
+            );
+            await expect(visit.locator('td[data-column="notes"]')).toHaveCount(
+              0,
+            );
+          } else {
+            const table = page.locator(panel).locator("table"),
+              header = table.locator('th[data-column="notes"]');
+            await expect(header).toHaveText(f.ar ? "الملاحظات" : "Notes");
+            await expect(
+              visit.locator('td[data-column="name"] .reception-row-notes'),
+            ).toHaveCount(0);
+            await expect(
+              visit.locator('td[data-column="notes"] .reception-row-notes'),
+            ).toHaveCount(1);
+            await expect(
+              rows.nth(1).locator('td[data-column="notes"]'),
+            ).toBeEmpty();
+            if (width > 900) {
+              const alignment = await table.evaluate((node) => {
+                const actionsHeader = node.querySelector(
+                    'th[data-column="actions"]',
+                  )!,
+                  headerBox = actionsHeader.getBoundingClientRect(),
+                  notesHeader = node
+                    .querySelector('th[data-column="notes"]')!
+                    .getBoundingClientRect();
+                return {
+                  textAlign: getComputedStyle(actionsHeader).textAlign,
+                  rows: [...node.querySelectorAll("tbody tr")].map((row) => {
+                    const icons = [
+                        ...row.querySelectorAll(
+                          ".reception-row-actions button, .reception-row-actions summary",
+                        ),
+                      ].map((icon) => icon.getBoundingClientRect()),
+                      cell = row
+                        .querySelector('td[data-column="notes"]')!
+                        .getBoundingClientRect();
+                    return {
+                      actionCenterDifference:
+                        (Math.min(...icons.map((r) => r.left)) +
+                          Math.max(...icons.map((r) => r.right))) /
+                          2 -
+                        (headerBox.left + headerBox.width / 2),
+                      notesStartDifference: cell.left - notesHeader.left,
+                      notesWidthDifference: cell.width - notesHeader.width,
+                    };
+                  }),
+                };
+              });
+              expect(alignment.textAlign).toBe("center");
+              for (const row of alignment.rows) {
+                expect(
+                  Math.abs(row.actionCenterDifference),
+                ).toBeLessThanOrEqual(2);
+                expect(Math.abs(row.notesStartDifference)).toBeLessThanOrEqual(
+                  1,
+                );
+                expect(Math.abs(row.notesWidthDifference)).toBeLessThanOrEqual(
+                  1,
+                );
+              }
+            }
+          }
           expect(third!.height).toBeLessThanOrEqual(28);
           expect(
             await badge.evaluate(
@@ -925,16 +1117,16 @@ for (const lang of ["ar", "en"] as const)
         await expect(queue.locator("button.reception-child")).toHaveCount(0);
         if (f.ar && width === 1440) {
           const row = queue.locator("tbody tr").first();
-          for (const name of ["القياسات", "نتائج الفحوصات"])
+          for (const name of ["الشكوى والقياسات", "نتائج الفحوصات"])
             await expect(
               row.getByRole("button", { name, exact: true }),
             ).toHaveCount(0);
           await expect(
             row.getByRole("button", { name: "خروج من الغرفة", exact: true }),
-          ).toBeDisabled();
+          ).toHaveCount(0);
           await row.locator(".reception-action-menu > summary").click();
           const items = page.locator(".reception-action-menu-items");
-          for (const name of ["القياسات", "نتائج الفحوصات"])
+          for (const name of ["الشكوى والقياسات", "نتائج الفحوصات"])
             await expect(
               items.getByRole("button", { name, exact: true }),
             ).toBeVisible();

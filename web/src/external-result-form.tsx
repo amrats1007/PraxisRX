@@ -47,6 +47,7 @@ export function ExternalResultForm({
     ar = lang === "ar";
   return (
     <PreparationForm
+      editFirst={!!result}
       draftKey={"external:" + (result?.id || patientId + ":" + (visitId || ""))}
       stage={result ? "result.correct" : "result.capture"}
       section="results"
@@ -274,6 +275,7 @@ export function ExternalResultCard({
             can("clinical.sign") &&
             (x.status === "captured" || reviewRecovery) && (
               <PreparationForm
+                editFirst={can("clinical.restrict")}
                 draftKey={"external-review:" + x.id}
                 stage={reviewStage}
                 section={
@@ -345,6 +347,7 @@ export function ExternalResultCard({
                   {ar ? "إدارة رؤية ولي الأمر" : "Guardian visibility"}
                 </summary>
                 <PreparationForm
+                  editFirst
                   draftKey={"external-restrict:" + x.id}
                   stage="result.restrict"
                   recoveryReview={{

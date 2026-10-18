@@ -262,9 +262,9 @@ for (const entry of ["generic", "search"] as const)
     await expect(
       first.getByRole("heading", { name: "First inline child", exact: true }),
     ).toBeVisible();
-    await expect(first.locator(".registration-patient-record dd")).toHaveText(
-      "1",
-    );
+    await expect(
+      first.locator('.reception-registration-identity [data-field="file"] bdi'),
+    ).toHaveText("1");
     await expect(first.locator("input[type=file]")).toHaveCount(0);
     await first
       .getByRole("button", {

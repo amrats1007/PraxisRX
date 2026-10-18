@@ -1,0 +1,76 @@
+.patient-duplicate-notice {
+  border: 1px solid var(--danger, #c44545);
+  border-radius: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.patient-duplicate-notice > p {
+  color: var(--danger, #c44545);
+  margin: 0;
+  padding: 12px 16px;
+}
+.patient-duplicate-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--danger, #c44545);
+  font-weight: 400;
+  text-align: start;
+}
+.patient-duplicate-toggle > svg {
+  flex-shrink: 0;
+  transition: transform 220ms ease;
+}
+.patient-duplicate-toggle[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.patient-duplicate-disclosure {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    grid-template-rows 220ms ease,
+    opacity 160ms ease,
+    visibility 0s 220ms;
+}
+.patient-duplicate-disclosure[data-expanded="true"] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  opacity: 1;
+  transition-delay: 0s;
+}
+.patient-duplicate-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+.patient-duplicate-records {
+  display: grid;
+  gap: 8px;
+  max-height: min(240px, 24dvh);
+  margin: 0;
+  padding: 0 12px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.patient-duplicate-record {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .patient-duplicate-toggle > svg,
+  .patient-duplicate-disclosure {
+    transition: none;
+  }
+}

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { buildSync } from "esbuild";
+import { defaultIntakeSettings } from "./helpers/reception-fixture";
 const code = buildSync({
   stdin: {
     contents: `import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {RegistrationDialog} from './src/registration-dialog';import {AppContext} from './src/ui';import {dictionary} from './src/i18n';import {sanitizeReceptionDrafts} from './src/reception-state';
@@ -221,6 +222,8 @@ async function fixture(
         });
       }
       let data: any = [];
+      if (path.endsWith("/reception/intake-settings"))
+        data = defaultIntakeSettings;
       if (path.endsWith("/reception/booking-position"))
         data = {
           day: u.searchParams.get("day") || "2030-01-15",
@@ -382,8 +385,31 @@ async function visitFields(page: Page) {
 }
 async function bookingFields(page: Page) {
   await page.getByLabel("Date", { exact: true }).fill("2030-01-14");
-  await page.getByLabel("Booking position", { exact: true }).fill("2");
+  await expect(
+    page.getByLabel("Booking position", { exact: true }),
+  ).toHaveCount(0);
 }
+test("booking ignores a removed manual rank retained in an older draft", async ({
+  page,
+}) => {
+  const posts = await fixture(page);
+  await page.getByText("Register booking", { exact: true }).click();
+  await select(page);
+  await bookingFields(page);
+  await page.evaluate(() => {
+    for (const draft of Object.values((window as any).drafts.current) as any[])
+      if (draft.sections.booking) draft.sections.booking.bookingOrder = "99";
+  });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(posts).toHaveLength(1);
+  expect(posts[0].path).toBe("/api/v1/staff/appointments");
+  expect(posts[0].body).toMatchObject({
+    patientId: "child-a",
+    day: "2030-01-14",
+  });
+  expect(posts[0].body).not.toHaveProperty("bookingOrder");
+});
 test("search ignores late response and aborts previous request", async ({
   page,
 }) => {
@@ -1192,7 +1218,7 @@ test("appointment arrival hides historical fees including zero", async ({
 // Result capture, upload replay and revoked-access coverage lives in
 // reception-results.spec.ts; results are no longer entered in this dialog.
 
-test("one registration saves identity intake source and queue without result commands", async ({
+test("one registration saves identity intake and source without overriding the automatic queue", async ({
   page,
 }) => {
   const posts = await fixture(page);
@@ -1205,16 +1231,22 @@ test("one registration saves identity intake source and queue without result com
   await page
     .getByLabel("Registration / booking source", { exact: true })
     .selectOption("phone");
-  await page.getByLabel("Queue position", { exact: true }).fill("2");
+  await expect(page.getByLabel("Queue position", { exact: true })).toHaveCount(
+    0,
+  );
   await page
     .getByLabel("Organizational notes", { exact: true })
     .fill("Family arriving together");
-  await page.locator(".registration-complaint-details > summary").click();
+  await page.locator(".registration-intake-details > summary").click();
   await page
     .getByLabel("Chief complaint", { exact: true })
     .fill("Synthetic complaint from guardian");
-  await page.locator(".registration-measurements-details > summary").click();
+
   await page.getByLabel("Weight", { exact: true }).fill("14.2");
+  await page.evaluate(() => {
+    for (const draft of Object.values((window as any).drafts.current) as any[])
+      if (draft.sections.arrival) draft.sections.arrival.queueOrder = "99";
+  });
   await expect(page.locator(".registration-results-details")).toHaveCount(0);
   await expect(page.locator("input[type=file]")).toHaveCount(0);
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -1223,7 +1255,6 @@ test("one registration saves identity intake source and queue without result com
     "/api/v1/staff/patients",
     "/api/v1/staff/visits",
     "/api/v1/staff/visits/visit-created/registration",
-    "/api/v1/staff/visits/visit-created/queue",
   ]);
   expect(posts[1].body).toMatchObject({
     patientId: "new-child",
@@ -1235,13 +1266,13 @@ test("one registration saves identity intake source and queue without result com
     source: "phone",
     notes: "Family arriving together",
   });
-  expect(posts[3].body).toMatchObject({ version: 2, queueOrder: 2 });
+  expect(posts[1].body).not.toHaveProperty("queueOrder");
   expect(
     posts.filter((post) =>
       /\/(result|external-results|attachments)$/.test(post.path),
     ),
   ).toHaveLength(0);
-  expect(new Set(posts.map((post) => post.key)).size).toBe(4);
+  expect(new Set(posts.map((post) => post.key)).size).toBe(3);
 });
 
 test("a completed registration requires fresh patient selection before another booking", async ({

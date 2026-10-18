@@ -13,6 +13,8 @@ import {
   useResource,
 } from "./ui";
 import Modal from "./modal";
+import { PatientNationalIdBadge } from "./patient-national-id-badge";
+import { PatientName } from "./patient-name";
 import { commandAttempt, type CommandAttempt } from "./reception-state";
 import { runReceptionAttempt } from "./reception-command";
 import { receptionLabel, type BookingRequest } from "./reception-model";
@@ -113,7 +115,7 @@ function GuardianBookingCancellation({
       closeLabel={t("close")}
     >
       <p>
-        {row.patientName} ·{" "}
+        <PatientName>{row.patientName}</PatientName> ·{" "}
         {request ? (
           date(row.startAt, lang)
         ) : (
@@ -211,6 +213,14 @@ export function GuardianBookingRequests({
     types = list(clinic.visitTypes);
   const verified = children(linked.data).filter((child) =>
     field(child, "verified", true),
+  );
+  const patientIdentity = (row: Row) => (
+    <span className="patient-name-with-badges">
+      <PatientName>{row.patientName}</PatientName>
+      <PatientNationalIdBadge
+        patient={verified.find((child) => child.id === row.patientId)}
+      />
+    </span>
   );
   const canContinue = () =>
     mounted.current &&
@@ -443,7 +453,11 @@ export function GuardianBookingRequests({
             <Rows
               rows={requests.data || []}
               columns={[
-                { key: "patientName", title: ar ? "الطفل" : "Child" },
+                {
+                  key: "patientName",
+                  title: ar ? "الطفل" : "Child",
+                  render: patientIdentity,
+                },
                 {
                   key: "startAt",
                   title: ar ? "الوقت المطلوب" : "Requested time",
@@ -506,7 +520,11 @@ export function GuardianBookingRequests({
             <Rows
               rows={appointments.data || []}
               columns={[
-                { key: "patientName", title: ar ? "الطفل" : "Child" },
+                {
+                  key: "patientName",
+                  title: ar ? "الطفل" : "Child",
+                  render: patientIdentity,
+                },
                 {
                   key: "startAt",
                   title: ar ? "الحجز" : "Booking",

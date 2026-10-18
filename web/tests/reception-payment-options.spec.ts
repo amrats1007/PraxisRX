@@ -124,7 +124,7 @@ for (const lang of ["ar", "en"] as const)
       .getByRole("button", { name: "Open arrival", exact: true })
       .click();
     const payment = page.getByRole("combobox", {
-      name: lang === "ar" ? "تسجيل الدفع" : "Payment treatment",
+      name: lang === "ar" ? "طريقة الدفع" : "Payment treatment",
       exact: true,
     });
     await expect(payment).toHaveValue("later");
@@ -170,8 +170,6 @@ for (const mode of ["arrival", "booking"] as const)
     await expect(
       page.getByRole("combobox", { name: "Payment treatment", exact: true }),
     ).toHaveValue("later");
-    if (mode === "booking")
-      await page.getByLabel("Booking position", { exact: true }).fill("2");
     await page
       .getByRole("button", {
         name: mode === "arrival" ? "Save" : "Save",

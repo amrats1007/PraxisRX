@@ -98,26 +98,31 @@ func (s *Service) patients(w http.ResponseWriter, r *http.Request) {
 }
 
 type patientInput struct {
-	Version         int64            `json:"version"`
-	Name            string           `json:"name"`
-	DOB             string           `json:"dob"`
-	DOBEstimated    *bool            `json:"dobEstimated,omitempty"`
-	Age             *patientAgeInput `json:"age,omitempty"`
-	Gender          string           `json:"gender"`
-	Phone           string           `json:"phone"`
-	Address         string           `json:"address"`
-	Guardians       []map[string]any `json:"guardians"`
-	Contacts        []map[string]any `json:"contacts"`
-	Temporary       bool             `json:"temporary"`
-	IdentityReason  string           `json:"identityReason"`
-	DuplicateReason string           `json:"duplicateReason"`
-	Reason          string           `json:"reason"`
+	Version            int64            `json:"version"`
+	Name               string           `json:"name"`
+	DOB                string           `json:"dob"`
+	DOBEstimated       *bool            `json:"dobEstimated,omitempty"`
+	Age                *patientAgeInput `json:"age,omitempty"`
+	Gender             string           `json:"gender"`
+	NationalID         *string          `json:"nationalId,omitempty"`
+	Phone              string           `json:"phone"`
+	Address            string           `json:"address"`
+	Guardians          []map[string]any `json:"guardians"`
+	Contacts           []map[string]any `json:"contacts"`
+	Temporary          bool             `json:"temporary"`
+	IdentityReason     string           `json:"identityReason"`
+	DuplicateReason    string           `json:"duplicateReason"`
+	DuplicateConfirmed bool             `json:"duplicateConfirmed,omitempty"`
+	Reason             string           `json:"reason"`
 }
 
 func (s *Service) validPatient(in *patientInput) error {
 	return s.validatePatient(in, true)
 }
 func (s *Service) validatePatient(in *patientInput, requirePhone bool) error {
+	if err := s.resolvePatientNationalID(in); err != nil {
+		return err
+	}
 	if err := s.resolvePatientAge(in); err != nil {
 		return err
 	}
@@ -191,8 +196,8 @@ func validContactPhone(value string) bool {
 	}
 	return digits >= 8 && digits <= 15
 }
-func duplicateRows(ctx context.Context, q queryer, id, name, dob, phone string) ([]map[string]any, error) {
-	return rows(ctx, q, "SELECT p.*,"+patientNumberFields+" FROM patients p WHERE p.id<>? AND p.canonical_id IS NULL AND ((p.name=? AND p.dob=? AND p.dob<>'') OR (p.phone=? AND p.phone<>'')) ORDER BY p.name,p.id", id, name, dob, phone)
+func duplicateRows(ctx context.Context, q queryer, id, name, dob, phone, nationalID string) ([]map[string]any, error) {
+	return rows(ctx, q, "SELECT p.*,"+patientNumberFields+" FROM patients p WHERE p.id<>? AND p.canonical_id IS NULL AND ((p.name=? AND p.dob=? AND p.dob<>'') OR (p.phone=? AND p.phone<>'') OR (p.national_id=? AND p.national_id<>'')) ORDER BY p.name,p.id", id, name, dob, phone, nationalID)
 }
 func (s *Service) createPatient(w http.ResponseWriter, r *http.Request) {
 	var in patientInput
@@ -204,21 +209,31 @@ func (s *Service) createPatient(w http.ResponseWriter, r *http.Request) {
 		if err := s.validPatient(&in); err != nil {
 			return nil, err
 		}
-		duplicates, err := duplicateRows(r.Context(), tx, "", in.Name, in.DOB, in.Phone)
+		duplicates, err := duplicateRows(r.Context(), tx, "", in.Name, in.DOB, in.Phone, patientNationalID(in))
 		if err != nil {
 			return nil, err
 		}
-		if len(duplicates) > 0 && !req(in.DuplicateReason) {
-			return nil, core.E("possible_duplicate", 409)
+		if len(duplicates) > 0 && !req(in.DuplicateReason) && !in.DuplicateConfirmed {
+			matches := []map[string]any{}
+			if core.ActorFrom(r.Context()).Can("patients.read") {
+				for _, duplicate := range duplicates {
+					match := map[string]any{}
+					for _, field := range []string{"id", "name", "dob", "dobEstimated", "gender", "nationalId", "phone", "address", "contacts", "patientNumber", "canonicalPatientNumber"} {
+						match[field] = duplicate[field]
+					}
+					matches = append(matches, match)
+				}
+			}
+			return nil, core.WithDetails(core.E("possible_duplicate", 409), map[string]any{"matches": matches})
 		}
 		id := core.ID()
 		estimated := resolvedDOBEstimated(in, nil)
 		in.DOBEstimated = &estimated
-		_, err = tx.ExecContext(r.Context(), "INSERT INTO patients(id,name,dob,dob_estimated,gender,phone,address,guardians,contacts,temporary,identity_reason,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", id, in.Name, in.DOB, estimated, in.Gender, in.Phone, in.Address, core.JSON(in.Guardians), core.JSON(in.Contacts), in.Temporary, in.IdentityReason, s.now())
+		_, err = tx.ExecContext(r.Context(), "INSERT INTO patients(id,name,dob,dob_estimated,gender,national_id,phone,address,guardians,contacts,temporary,identity_reason,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", id, in.Name, in.DOB, estimated, in.Gender, patientNationalID(in), in.Phone, in.Address, core.JSON(in.Guardians), core.JSON(in.Contacts), in.Temporary, in.IdentityReason, s.now())
 		if err != nil {
 			return nil, err
 		}
-		if err = s.history(r.Context(), tx, id, map[string]any{"action": "create", "duplicateReason": in.DuplicateReason, "snapshot": in}); err != nil {
+		if err = s.history(r.Context(), tx, id, map[string]any{"action": "create", "duplicateReason": in.DuplicateReason, "duplicateConfirmed": in.DuplicateConfirmed, "snapshot": in}); err != nil {
 			return nil, err
 		}
 		if err := identity.RefreshPatientSearch(r.Context(), tx, id); err != nil {
@@ -245,7 +260,7 @@ func (s *Service) patient(w http.ResponseWriter, r *http.Request) {
 	}
 	out["history"] = history
 	out["historyHasMore"] = w.Header().Get("X-Has-More") == "true"
-	dups, err := duplicateRows(r.Context(), s.e.DB, id, out["name"].(string), out["dob"].(string), out["phone"].(string))
+	dups, err := duplicateRows(r.Context(), s.e.DB, id, out["name"].(string), out["dob"].(string), out["phone"].(string), out["nationalId"].(string))
 	out["duplicates"] = dups
 	core.Handle(w, r, out, err)
 }
@@ -256,7 +271,7 @@ func (s *Service) duplicates(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	out, err := duplicateRows(r.Context(), s.e.DB, id, p["name"].(string), p["dob"].(string), p["phone"].(string))
+	out, err := duplicateRows(r.Context(), s.e.DB, id, p["name"].(string), p["dob"].(string), p["phone"].(string), p["nationalId"].(string))
 	core.Handle(w, r, out, err)
 }
 func (s *Service) updatePatient(w http.ResponseWriter, r *http.Request) {
@@ -288,7 +303,7 @@ func (s *Service) updatePatient(w http.ResponseWriter, r *http.Request) {
 		if err = s.history(r.Context(), tx, id, map[string]any{"action": "amend", "reason": in.Reason, "original": old, "snapshot": in}); err != nil {
 			return nil, err
 		}
-		_, err = tx.ExecContext(r.Context(), "UPDATE patients SET name=?,dob=?,dob_estimated=?,gender=?,phone=?,address=?,guardians=?,contacts=?,temporary=?,identity_reason=?,version=version+1 WHERE id=?", in.Name, in.DOB, estimated, in.Gender, in.Phone, in.Address, core.JSON(in.Guardians), core.JSON(in.Contacts), in.Temporary, in.IdentityReason, id)
+		_, err = tx.ExecContext(r.Context(), "UPDATE patients SET name=?,dob=?,dob_estimated=?,gender=?,national_id=COALESCE(?,national_id),phone=?,address=?,guardians=?,contacts=?,temporary=?,identity_reason=?,version=version+1 WHERE id=?", in.Name, in.DOB, estimated, in.Gender, in.NationalID, in.Phone, in.Address, core.JSON(in.Guardians), core.JSON(in.Contacts), in.Temporary, in.IdentityReason, id)
 		if err != nil {
 			return nil, err
 		}

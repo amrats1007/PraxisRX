@@ -132,7 +132,13 @@ export function workspaceNavigation(
   if (staffWorkspaceRole(actor) === "admin") return [];
   if (staffWorkspaceRole(actor) === "assistant")
     return receptionNavigation(actor);
-  return [{ id: "dashboard", icon: House }, ...granted(actor, clinical)];
+  return [
+    { id: "dashboard", icon: House },
+    ...granted(actor, clinical),
+    ...(patientFileAccess(actor)
+      ? [{ id: "patient-file", icon: ContactRound }]
+      : []),
+  ];
 }
 export function readWorkspaceLocation(): WorkspaceLocation {
   const path = window.location.pathname.split("/").filter(Boolean);

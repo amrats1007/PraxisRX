@@ -3,13 +3,19 @@ import {
   CalendarDays,
   createLucideIcon,
   Folder,
+  IdCard,
   MapPin,
   Phone,
   UserRound,
   UsersRound,
 } from "lucide-react";
 import "./patient-search.css";
+import {
+  PatientNationalIdBadge,
+  patientNationalId,
+} from "./patient-national-id-badge";
 import { westernDigits } from "./i18n";
+import { PatientName } from "./patient-name";
 import { api, list, parse, type Row } from "./api";
 import { day, useApp } from "./ui";
 import {
@@ -66,8 +72,11 @@ export function PatientIdentity({ patient }: { patient: Row }) {
       className="patient-match-identity"
       style={{ display: "flex", flexWrap: "wrap", gap: ".5rem" }}
     >
-      <strong>{patient.name || patient.patientName}</strong>
+      <strong>
+        <PatientName>{patient.name || patient.patientName}</PatientName>
+      </strong>
       <bdi dir="ltr">{receptionPatientReference(patient)}</bdi>
+      <PatientNationalIdBadge patient={patient} />
       <span>
         {patient.dobEstimated ? "≈ " : ""}
         {receptionAge(patient.dob, today, lang)}
@@ -85,7 +94,7 @@ const FemaleIcon = createLucideIcon("Venus", [
   ["circle", { cx: "12", cy: "8", r: "5", key: "circle" }],
   ["path", { d: "M12 13v8m-3-3h6", key: "cross" }],
 ]);
-function PatientSearchResult({ patient }: { patient: Row }) {
+export function PatientSearchResult({ patient }: { patient: Row }) {
   const { lang, t } = useApp();
   const ar = lang === "ar";
   const gender =
@@ -132,6 +141,12 @@ function PatientSearchResult({ patient }: { patient: Row }) {
       Icon: Folder,
     },
     {
+      field: "nationalId",
+      label: ar ? "الرقم القومى" : "National ID",
+      value: patientNationalId(patient),
+      Icon: IdCard,
+    },
+    {
       field: "age",
       label: ar ? "العمر" : "Age",
       value:
@@ -173,38 +188,41 @@ function PatientSearchResult({ patient }: { patient: Row }) {
   ].filter(({ value }) => value);
   return (
     <span className="patient-search-result">
-      <span
-        className="patient-search-result-avatar"
-        data-gender={gender}
-        aria-hidden="true"
-      >
-        <GenderIcon size={20} />
-      </span>
       <span className="patient-search-result-body">
         <strong className="patient-search-result-name">
-          <bdi dir="auto">{patient.name || patient.patientName}</bdi>
+          <PatientName>{patient.name || patient.patientName}</PatientName>
         </strong>
         <span className="patient-search-result-meta">
-          {details.map(({ field, label, value, Icon }) => (
-            <span
-              className="patient-search-result-detail"
-              data-field={field}
-              key={field}
-              title={value}
-            >
-              <Icon size={13} aria-hidden="true" />
-              <span className="patient-search-result-label">{label}</span>{" "}
-              <bdi
-                dir={
-                  field === "file" || field === "phone" || field === "dob"
-                    ? "ltr"
-                    : "auto"
-                }
+          {details.map(({ field, label, value, Icon }) =>
+            field === "nationalId" ? (
+              <PatientNationalIdBadge key={field} patient={patient} />
+            ) : (
+              <span
+                className="patient-search-result-detail"
+                data-field={field}
+                key={field}
+                title={value}
               >
-                {value}
-              </bdi>
-            </span>
-          ))}
+                <Icon size={13} aria-hidden="true" />
+                <span className="patient-search-result-label">
+                  {label}
+                </span>{" "}
+                <bdi
+                  dir={
+                    field === "dob"
+                      ? ar
+                        ? "rtl"
+                        : "ltr"
+                      : field === "file" || field === "phone"
+                        ? "ltr"
+                        : "auto"
+                  }
+                >
+                  {value}
+                </bdi>
+              </span>
+            ),
+          )}
         </span>
         {contacts.length > 0 && (
           <span className="patient-search-result-contacts">

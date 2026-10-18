@@ -62,7 +62,7 @@ export function receptionVisitActionPermissions(actor: Actor | null) {
     results: c.captureResults || c.clinicalRead || can("clinical.sign"),
     payment: c.queueManage,
     cancel: c.queueManage,
-    edit: c.queueManage || c.registryWrite,
+    edit: c.queueManage,
     entry: c.queueManage,
     exit: c.queueManage,
   };
@@ -117,6 +117,7 @@ export type ReceptionRow = {
   canonicalPatientId: string;
   canonicalPatientNumber?: string;
   patientName: string;
+  nationalId?: string;
   dob: string;
   dobEstimated?: boolean;
   appointmentId?: string;
@@ -152,6 +153,7 @@ export type ReceptionDay = {
     previous: number;
   };
   room: ReceptionRow | null;
+  rooms?: ReceptionRow[];
   hasMore: boolean;
 };
 export type ReceptionFilters = Record<string, string>;

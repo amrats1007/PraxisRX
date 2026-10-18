@@ -11,7 +11,6 @@
   flex-wrap: wrap;
   gap: 0.85rem;
   min-width: 0;
-  margin-bottom: 20px;
 }
 .doctor-app-card {
   display: flex;
@@ -247,18 +246,6 @@
 }
 .app-shell[data-doctor="true"] .clinical-documentation-card > .card-title {
   display: none;
-}
-.app-shell[data-doctor="true"] .clinical-workflow-tabs {
-  gap: 14px;
-  margin-bottom: 20px;
-}
-.app-shell[data-doctor="true"] .clinical-tab-group {
-  border-radius: 12px;
-  background: var(--surface);
-}
-.app-shell[data-doctor="true"] .clinical-tab-group > span,
-.app-shell[data-doctor="true"] .clinical-workflow-tabs.tabs button {
-  font-size: 12px;
 }
 .app-shell[data-doctor="true"] .clinical-note-form {
   gap: 14px;

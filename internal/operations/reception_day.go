@@ -23,6 +23,7 @@ type ReceptionRow struct {
 	PatientNumber          string                     `json:"patientNumber"`
 	CanonicalPatientNumber string                     `json:"canonicalPatientNumber"`
 	PatientName            string                     `json:"patientName"`
+	NationalID             string                     `json:"nationalId,omitempty"`
 	DOB                    string                     `json:"dob"`
 	DOBEstimated           bool                       `json:"dobEstimated"`
 	AppointmentID          string                     `json:"appointmentId,omitempty"`
@@ -57,6 +58,7 @@ type ReceptionDay struct {
 	Rows      []ReceptionRow  `json:"rows"`
 	Counts    ReceptionCounts `json:"counts"`
 	Room      *ReceptionRow   `json:"room"`
+	Rooms     []ReceptionRow  `json:"rooms"`
 	HasMore   bool            `json:"hasMore"`
 }
 type receptionFilters struct {
@@ -242,7 +244,7 @@ func receptionPreparationMatches(row ReceptionRow, filter string) bool {
 	return status == filter
 }
 func (s *Service) readReceptionDay(ctx context.Context, a core.Actor, day string, limit, offset int, f receptionFilters) (ReceptionDay, error) {
-	out := ReceptionDay{Rows: []ReceptionRow{}}
+	out := ReceptionDay{Rows: []ReceptionRow{}, Rooms: []ReceptionRow{}}
 	if !receptionQueueRead(a) && !(a.Portal == "staff" && a.Can("visits.intake")) {
 		return out, core.E("forbidden", 403)
 	}
@@ -373,27 +375,40 @@ func (s *Service) readReceptionDay(ctx context.Context, a core.Actor, day string
 	}
 	out.HasMore = matched > offset+len(out.Rows)
 	// Occupied room is independent from pagination, status/search filters, and booking day.
-	rs, err = tx.QueryContext(ctx, receptionCandidates+" WHERE c.occupied=1 ORDER BY c.id LIMIT 1", out.Day, out.Day, core.Time(start), core.Time(next), out.Day, core.Time(start), core.Time(next))
+	rs, err = tx.QueryContext(ctx, receptionCandidates+" WHERE c.occupied=1 ORDER BY c.id", out.Day, out.Day, core.Time(start), core.Time(next), out.Day, core.Time(start), core.Time(next))
 	if err != nil {
 		return out, err
 	}
-	if rs.Next() {
+	for rs.Next() {
 		row, _, scanErr := scanReceptionRow(rs, loc)
 		if scanErr != nil {
 			rs.Close()
 			return out, scanErr
 		}
-		out.Room = &row
+		out.Rooms = append(out.Rooms, row)
 	}
 	err = rs.Err()
 	rs.Close()
 	if err != nil {
 		return out, err
 	}
-	if out.Room != nil {
-		if err = s.receptionFinanceTx(ctx, tx, a, out.Room); err != nil {
+	for i := range out.Rooms {
+		if err = s.receptionFinanceTx(ctx, tx, a, &out.Rooms[i]); err != nil {
 			return out, err
 		}
+	}
+	if len(out.Rooms) > 0 {
+		out.Room = &out.Rooms[0]
+	}
+	identities := make([]*ReceptionRow, 0, len(out.Rows)+len(out.Rooms))
+	for i := range out.Rows {
+		identities = append(identities, &out.Rows[i])
+	}
+	for i := range out.Rooms {
+		identities = append(identities, &out.Rooms[i])
+	}
+	if err = addReceptionNationalIDs(ctx, tx, a, identities); err != nil {
+		return out, err
 	}
 	if err = tx.Commit(); err != nil {
 		return out, err

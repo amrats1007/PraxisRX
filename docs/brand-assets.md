@@ -4,7 +4,7 @@ The system name is always **PraxisRX**, with both R and X uppercase, in both Ara
 
 The user selected proposal 1 on 2026-10-09: the navy P/R monogram with a teal diagonal. It represents the PraxisRX system across medical specialties and appears beside the English PraxisRX name in every display language. Clinic-uploaded identity images remain separate.
 
-The public homepage displays a clinic-uploaded image across the whole rounded clinic logo frame, without internal padding. `object-fit: cover` preserves the image proportions and crops excess edges for non-square images. This presentation applies on desktop and mobile; it does not modify the uploaded file. Missing or broken images retain the clinic's decorative fallback.
+Clinic-uploaded images fill their rounded frames in the shared workspace header, public homepage, staff and guardian portal entry pages, and setup/settings previews, without internal padding. `object-fit: cover` preserves the image proportions and crops excess edges for non-square images, centered in the frame. This presentation applies on desktop and mobile; it does not modify the uploaded file. Missing or broken images retain each surface's existing clinic fallback.
 
 The light and dark symbols are transparent 1254 × 1254 RGBA PNGs. The light asset is the selected Image Gen output, copied without alteration. The dark asset is an Image Gen edit of that same selected image: its geometry and transparency are preserved, with pale lettering and a mint diagonal for contrast on the dark surface. Neither source artwork uses a custom SVG approximation or a programmatic artwork edit.
 

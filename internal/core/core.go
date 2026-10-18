@@ -72,6 +72,16 @@ type Error struct {
 
 func (e *Error) Error() string        { return e.Code }
 func E(code string, status int) error { return &Error{code, status} }
+
+// DetailedError carries explicitly selected response data, without adding it to logs.
+type DetailedError struct {
+	Err     error
+	Details any
+}
+
+func (e *DetailedError) Error() string         { return e.Err.Error() }
+func (e *DetailedError) Unwrap() error         { return e.Err }
+func WithDetails(err error, details any) error { return &DetailedError{Err: err, Details: details} }
 func Require(a Actor, p string) error {
 	if !a.Can(p) {
 		return E("forbidden", 403)
@@ -221,7 +231,12 @@ func Fail(w http.ResponseWriter, r *http.Request, err error) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{"code": code, "message": m[lang], "requestId": RequestID(r.Context())}})
+	body := map[string]any{"code": code, "message": m[lang], "requestId": RequestID(r.Context())}
+	var detailed *DetailedError
+	if errors.As(err, &detailed) && status < 500 {
+		body["details"] = detailed.Details
+	}
+	json.NewEncoder(w).Encode(map[string]any{"error": body})
 }
 func Key(r *http.Request) string { return r.Header.Get("Idempotency-Key") }
 func Handle(w http.ResponseWriter, r *http.Request, result any, err error) {

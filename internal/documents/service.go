@@ -27,10 +27,12 @@ type Service struct {
 
 func New(e *core.Engine, v Vault) *Service { return &Service{e: e, v: v} }
 func (s *Service) Register(m *http.ServeMux, mw core.Middleware) {
+	m.Handle("POST /api/v1/staff/print-paper-assets", mw("printing.manage", s.uploadPaper))
+	m.Handle("GET /api/v1/staff/print-paper-assets/{id}", mw("printing.manage|records.print", s.paperAsset))
 	routes := []struct {
 		method, path, perm string
 		fn                 http.HandlerFunc
-	}{{"GET", "staff/print-templates", "printing.manage|records.print", s.templates}, {"POST", "staff/print-templates", "printing.manage", s.createTemplate}, {"POST", "staff/print-templates/{id}/draft", "printing.manage", s.cloneTemplate}, {"POST", "staff/print-templates/{id}/preview", "printing.manage", s.preview}, {"POST", "staff/print-templates/{id}/test", "printing.manage", s.testTemplate}, {"POST", "staff/print-templates/{id}/publish", "printing.manage", s.publishTemplate}, {"POST", "staff/records/{id}/print", "records.print", s.printRecord}, {"GET", "staff/print-artifacts/{id}", "records.read|clinical.read", s.artifact}, {"GET", "guardian/print-artifacts/{id}", "guardian.records.read", s.artifact}, {"GET", "staff/print-artifacts", "records.read|clinical.read", s.artifacts}, {"GET", "guardian/print-artifacts", "guardian.records.read", s.artifacts}, {"GET", "staff/records/export", "clinical.read", s.recordsExport}, {"GET", "guardian/records/export", "guardian.records.read", s.recordsExport}, {"GET", "staff/reports/export", "reports.read", s.report}, {"GET", "staff/growth-packs", "growth.manage", s.packs}, {"POST", "staff/growth-packs", "growth.manage", s.createPack}, {"POST", "staff/growth-packs/{id}/validate", "growth.manage", s.validatePack}, {"POST", "staff/growth-packs/{id}/activate", "growth.manage", s.activatePack}, {"GET", "staff/patients/{id}/growth", "clinical.read", s.growth}}
+	}{{"GET", "staff/print-templates", "printing.manage|records.print", s.templates}, {"POST", "staff/print-templates", "printing.manage", s.createTemplate}, {"POST", "staff/print-templates/{id}/draft", "printing.manage", s.cloneTemplate}, {"POST", "staff/print-templates/{id}/preview", "printing.manage|records.print", s.preview}, {"POST", "staff/print-templates/{id}/test", "printing.manage", s.testTemplate}, {"POST", "staff/print-templates/{id}/publish", "printing.manage", s.publishTemplate}, {"POST", "staff/records/{id}/print", "records.print", s.printRecord}, {"GET", "staff/print-artifacts/{id}", "records.read|clinical.read", s.artifact}, {"GET", "guardian/print-artifacts/{id}", "guardian.records.read", s.artifact}, {"GET", "staff/print-artifacts", "records.read|clinical.read", s.artifacts}, {"GET", "guardian/print-artifacts", "guardian.records.read", s.artifacts}, {"GET", "staff/records/export", "clinical.read", s.recordsExport}, {"GET", "guardian/records/export", "guardian.records.read", s.recordsExport}, {"GET", "staff/reports/export", "reports.read", s.report}, {"GET", "staff/growth-packs", "growth.manage", s.packs}, {"POST", "staff/growth-packs", "growth.manage", s.createPack}, {"POST", "staff/growth-packs/{id}/validate", "growth.manage", s.validatePack}, {"POST", "staff/growth-packs/{id}/activate", "growth.manage", s.activatePack}, {"GET", "staff/patients/{id}/growth", "clinical.read", s.growth}}
 	for _, route := range routes {
 		m.Handle(route.method+" /api/v1/"+route.path, mw(route.perm, route.fn))
 	}
@@ -125,6 +127,9 @@ func (s *Service) saveTemplate(w http.ResponseWriter, r *http.Request, clone boo
 		return
 	}
 	s.command(w, r, "print_template.create", p, func(tx *sql.Tx) (any, error) {
+		if e := validatePaperReference(tx, r.Context(), p.Body.ReferenceAssetID); e != nil {
+			return nil, e
+		}
 		id := core.ID()
 		p.Body.FamilyID = id
 		p.Body.SourceTemplateID = ""
@@ -148,6 +153,11 @@ func (s *Service) saveTemplate(w http.ResponseWriter, r *http.Request, clone boo
 	})
 }
 func (s *Service) preview(w http.ResponseWriter, r *http.Request) {
+	actor := core.ActorFrom(r.Context())
+	if actor.Portal != "staff" || !(actor.Can("printing.manage") || actor.Can("records.print")) {
+		core.Fail(w, r, core.E("forbidden", 403))
+		return
+	}
 	var p struct {
 		Body   Layout            `json:"body"`
 		Values map[string]string `json:"values"`
@@ -157,13 +167,38 @@ func (s *Service) preview(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	var exists string
-	if err := s.e.DB.QueryRowContext(r.Context(), "SELECT id FROM print_templates WHERE id=?", r.PathValue("id")).Scan(&exists); err != nil {
+	stored, err := scanTemplate(s.e.DB.QueryRowContext(r.Context(), "SELECT "+templateCols+" FROM print_templates WHERE id=?", r.PathValue("id")))
+	if err != nil {
 		core.Fail(w, r, docError(err))
+		return
+	}
+	if !actor.Can("printing.manage") {
+		if stored.Status != "published" {
+			core.Fail(w, r, core.E("published_template_required", 409))
+			return
+		}
+		p.Body = stored.Body
+	}
+	if err := validatePaperReference(s.e.DB, r.Context(), p.Body.ReferenceAssetID); err != nil {
+		core.Fail(w, r, err)
 		return
 	}
 	if p.Values == nil {
 		p.Values = map[string]string{}
+	}
+	if p.Body.Preprinted {
+		visible := map[string]bool{}
+		for _, field := range p.Body.Fields {
+			if field.Visible {
+				visible[field.Key] = true
+			}
+		}
+		for _, key := range []string{"medicines", "instructions", "diagnosis", "tests"} {
+			if p.Values[key] != "" && !visible[key] {
+				core.Fail(w, r, core.E("clinical_field_missing_in_template", 422))
+				return
+			}
+		}
 	}
 	if err := addClinicTemplateValues(r.Context(), s.e.DB, p.Values); err != nil {
 		core.Fail(w, r, err)
@@ -308,6 +343,9 @@ func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		values := map[string]string{"patientName": name, "dob": patientDOBText(dob, dobEstimated), "recordDate": signedTime.In(zone).Format("2006-01-02 15:04"), "physician": physician}
+		if t.Body.Preprinted {
+			values = map[string]string{}
+		}
 		for _, key := range []string{"instructions", "diagnosis"} {
 			values[key] = clinicalText(clinical[key])
 		}
@@ -430,7 +468,7 @@ func medicineText(v any) string {
 			continue
 		}
 		var parts []string
-		for _, k := range []string{"name", "amount", "unit", "schedule", "duration"} {
+		for _, k := range []string{"name", "amount", "unit", "schedule", "duration", "instructions"} {
 			if val := clinicalText(m[k]); val != "" {
 				parts = append(parts, val)
 			}

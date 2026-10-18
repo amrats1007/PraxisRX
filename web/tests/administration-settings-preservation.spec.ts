@@ -1,6 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 test.use({ serviceWorkers: "block" });
+test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
 const clinic = {
   nameAr: "عيادة اختبار الحفظ",
@@ -108,7 +110,8 @@ const vitals = {
 
 type Write = {
   path: string;
-  body: { version: number; value: Record<string, any> };
+  body: { version: number; value: Record<string, any>; section?: string };
+  stored?: Record<string, any>;
 };
 
 async function isolatedSettings(
@@ -117,13 +120,18 @@ async function isolatedSettings(
   lang: "ar" | "en" = "en",
   initialSchedule: Record<string, any> = schedule,
   initialClinic: Record<string, any> = clinic,
+  openEditor = true,
 ) {
   const writes: Write[] = [];
   const settings = structuredClone({
     clinic: initialClinic,
     schedule: initialSchedule,
     vitals,
-    _versions: { clinic: 7, schedule: 11, vitals: 13 },
+    _versions: {
+      clinic: Object.keys(initialClinic).length ? 7 : 0,
+      schedule: 11,
+      vitals: 13,
+    },
   }) as Record<string, any>;
   await page.addInitScript(
     (value) => localStorage.setItem("praxisrx-language", value),
@@ -156,8 +164,10 @@ async function isolatedSettings(
     else if (request.method() === "PUT" && path.includes("/staff/settings/")) {
       const body = request.postDataJSON();
       const key = path.split("/").at(-1)!;
-      writes.push({ path, body });
-      settings[key] = body.value;
+      settings[key] = body.section
+        ? { ...settings[key], ...body.value }
+        : body.value;
+      writes.push({ path, body, stored: structuredClone(settings[key]) });
       settings._versions[key] += 1;
       data = { value: body.value, version: settings._versions[key] };
     }
@@ -165,7 +175,22 @@ async function isolatedSettings(
   });
   await page.goto(location);
   await expect(page.locator("main")).toBeVisible();
+  if (openEditor) await unlock(page, lang);
   return writes;
+}
+
+async function unlock(page: Page, lang: "ar" | "en" = "en") {
+  const form = page.locator("main form").first();
+  await expect(form).toBeVisible();
+  const edit = form.getByRole("button", {
+    name: lang === "ar" ? "تعديل" : "Edit",
+    exact: true,
+  });
+  if (await edit.count()) {
+    for (const control of await form.locator("input,select,textarea").all())
+      await expect(control).toBeDisabled();
+    await edit.click();
+  }
 }
 
 async function save(page: Page, writes: Write[], lang: "ar" | "en" = "en") {
@@ -177,6 +202,73 @@ async function save(page: Page, writes: Write[], lang: "ar" | "en" = "en") {
 }
 
 for (const lang of ["ar", "en"] as const) {
+  test(`${lang} clinic sections remain separate and save without requiring the other sections`, async ({
+    page,
+  }) => {
+    for (const section of ["identity", "contact", "services"]) {
+      const writes = await isolatedSettings(
+        page,
+        "/staff/admin/clinic?section=" + section,
+        lang,
+        schedule,
+        {},
+      );
+      await expect(
+        page.locator(".clinic-configuration-incomplete"),
+      ).toHaveCount(0);
+      if (section === "identity") {
+        await expect(
+          page.locator('[name="address"], input[type="tel"]'),
+        ).toHaveCount(0);
+        for (const name of ["nameAr", "nameEn", "specialtyAr", "specialtyEn"])
+          await page
+            .locator(`[name="${name}"]`)
+            .fill(clinic[name as keyof typeof clinic] as string);
+      } else if (section === "contact") {
+        await expect(
+          page.locator('[name="nameAr"], [name="specialtyAr"]'),
+        ).toHaveCount(0);
+        await page.locator('[name="address"]').fill(clinic.address);
+        await page.locator('[name="addressEn"]').fill(clinic.addressEn);
+        await page.locator('input[type="tel"]').fill("01000000000");
+      } else {
+        await expect(
+          page.locator('[name="nameAr"], [name="address"]'),
+        ).toHaveCount(0);
+      }
+      const saved = await save(page, writes, lang);
+      expect(saved.body.version).toBe(0);
+      expect(saved.body.section).toBe(section);
+      if (section === "identity") {
+        expect(saved.body.value).toMatchObject({
+          nameAr: clinic.nameAr,
+          specialtyEn: clinic.specialtyEn,
+        });
+        expect(saved.body.value).not.toHaveProperty("address");
+        expect(saved.body.value).not.toHaveProperty("phones");
+      } else if (section === "contact") {
+        expect(saved.body.value).toMatchObject({
+          address: clinic.address,
+          phone: "01000000000",
+        });
+        expect(saved.body.value).not.toHaveProperty("nameAr");
+      } else expect(saved.body.value).toEqual({ services: [] });
+      await page.reload();
+      if (section === "identity")
+        await expect(page.locator('[name="nameEn"]')).toHaveValue(
+          clinic.nameEn,
+        );
+      else if (section === "contact")
+        await expect(page.locator('[name="address"]')).toHaveValue(
+          clinic.address,
+        );
+      else
+        await expect(
+          page.locator('[name="nameAr"], [name="address"]'),
+        ).toHaveCount(0);
+    }
+  });
+
   test(`${lang} contact email edit retains opaque phone metadata and all hidden clinic fields`, async ({
     page,
   }) => {
@@ -195,9 +287,10 @@ for (const lang of ["ar", "en"] as const) {
     const saved = await save(page, writes, lang);
     expect(saved.path).toBe("/api/v1/staff/settings/clinic");
     expect(saved.body.version).toBe(7);
-    expect(saved.body.value).toEqual({
+    expect(saved.stored).toEqual({
       ...clinic,
       email: "after@example.test",
+      emails: ["after@example.test"],
     });
     await page.reload();
     await expect(page.locator('input[name="email"]')).toHaveValue(
@@ -245,7 +338,7 @@ for (const lang of ["ar", "en"] as const) {
     await arabic(first).fill(" حجز المواعيد ");
     await english(second).fill(" Clinic office ");
     const saved = await save(page, writes, lang);
-    expect(saved.body.value).toEqual({
+    expect(saved.stored).toEqual({
       ...initialClinic,
       phones: [
         {
@@ -269,6 +362,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(english(first)).toHaveValue("Reception");
     await expect(arabic(second)).toHaveValue("مكتب العيادة");
     await expect(english(second)).toHaveValue("Clinic office");
+    await unlock(page, lang);
     await arabic(first).fill("");
     await english(second).fill("");
     const saveButton = page.getByRole("button", {
@@ -296,6 +390,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(english(first)).toHaveValue("Reception");
     await expect(arabic(second)).toHaveValue("مكتب العيادة");
     await expect(english(second)).toHaveValue("");
+    await unlock(page, lang);
     await english(first).fill("");
     await arabic(second).fill("");
     await saveButton.click();
@@ -329,7 +424,7 @@ test("editing one phone preserves metadata with the correct row and retains othe
   );
   await page.locator('input[type="tel"]').nth(1).fill(" +20200000003 ");
   const saved = await save(page, writes);
-  expect(saved.body.value).toEqual({
+  expect(saved.stored).toEqual({
     ...clinic,
     phones: [clinic.phones[0], { ...clinic.phones[1], number: "+20200000003" }],
   });
@@ -346,7 +441,7 @@ test("identity-only edits retain logo, contact metadata, services and clinic ext
   await expect(page.locator('input[name="email"]')).toHaveCount(0);
   const saved = await save(page, writes);
   expect(saved.body.version).toBe(7);
-  expect(saved.body.value).toEqual({
+  expect(saved.stored).toEqual({
     ...clinic,
     nameEn: "Renamed fixture clinic",
   });
@@ -364,7 +459,7 @@ test("services-only edits retain identity, contact, logo and service metadata", 
     .fill("Updated child follow-up");
   await expect(page.locator('input[name="nameEn"]')).toHaveCount(0);
   const saved = await save(page, writes);
-  expect(saved.body.value).toEqual({
+  expect(saved.stored).toEqual({
     ...clinic,
     services: [{ ...clinic.services[0], nameEn: "Updated child follow-up" }],
   });
@@ -407,7 +502,11 @@ test("required measurements remain editable in Settings after clinic creation", 
   page,
 }) => {
   const writes = await isolatedSettings(page, "/staff/admin/vitals");
-  const height = page.locator(".edit-row").last();
+  await page
+    .locator(".vitals-settings-option")
+    .filter({ hasText: "Height" })
+    .click();
+  const height = page.locator(".vitals-settings-details");
   await expect(
     height.getByRole("textbox", { name: "English name", exact: true }),
   ).toHaveValue("Height");
@@ -425,10 +524,13 @@ test("required measurements remain editable in Settings after clinic creation", 
     ],
   });
   await page.reload();
+  await page
+    .locator(".vitals-settings-option")
+    .filter({ hasText: "Height" })
+    .click();
   await expect(
     page
-      .locator(".edit-row")
-      .last()
+      .locator(".vitals-settings-details")
       .getByRole("checkbox", { name: "Required", exact: true }),
   ).not.toBeChecked();
 });
@@ -536,3 +638,130 @@ test("cancelling contact edits returns to the clinic home without saving and res
   await expect(page.locator('input[name="email"]')).toHaveValue(clinic.email);
   expect(writes).toHaveLength(0);
 });
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} clinic tab edit permission is independent and saved fields relock`, async ({
+    page,
+  }) => {
+    const writes = await isolatedSettings(
+      page,
+      "/staff/admin/clinic?section=identity",
+      lang,
+      schedule,
+      clinic,
+      false,
+    );
+    const name = page.locator('[name="nameEn"]');
+    await expect(name).toHaveValue(clinic.nameEn);
+    await expect(name).toBeDisabled();
+    await page
+      .locator("main form")
+      .evaluate((form) =>
+        form.dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        ),
+      );
+    expect(writes).toHaveLength(0);
+    await unlock(page, lang);
+    await name.fill("Unsaved identity change");
+    const contact = lang === "ar" ? "التواصل والموقع" : "Contact & location";
+    await page
+      .locator(".administration-app-navigation")
+      .getByRole("button", { name: contact, exact: true })
+      .click();
+    const email = page.locator('[name="email"]');
+    await expect(email).toHaveValue(clinic.email);
+    await expect(email).toBeDisabled();
+    expect(writes).toHaveLength(0);
+    await unlock(page, lang);
+    await email.fill("independent@example.test");
+    const saved = await save(page, writes, lang);
+    expect(saved.body.section).toBe("contact");
+    expect(saved.body.value).not.toHaveProperty("nameEn");
+    expect(saved.stored?.nameEn).toBe(clinic.nameEn);
+    await expect(email).toBeDisabled();
+    await expect(email).toHaveValue("independent@example.test");
+    await page.setViewportSize({ width: 390, height: 844 });
+    const edit = page.getByRole("button", {
+      name: lang === "ar" ? "تعديل" : "Edit",
+      exact: true,
+    });
+    await expect(edit).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: test.info().outputPath(`clinic-${lang}-locked-mobile.png`),
+      fullPage: true,
+    });
+  });
+}
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} multiple clinic emails edit, reload and clear independently of clinic identity`, async ({
+    page,
+  }) => {
+    const writes = await isolatedSettings(
+      page,
+      "/staff/admin/clinic?section=contact",
+      lang,
+      schedule,
+      clinic,
+      false,
+    );
+    const emails = page.locator('.clinic-email-editor input[type="email"]');
+    const add = page.getByRole("button", {
+      name: lang === "ar" ? "إضافة بريد إلكتروني" : "Add email address",
+      exact: true,
+    });
+    await expect(emails).toHaveCount(1);
+    await expect(emails).toHaveValue(clinic.email);
+    await expect(emails).toBeDisabled();
+    await expect(add).toBeDisabled();
+    await unlock(page, lang);
+    await add.click();
+    await emails.nth(1).fill("second@example.test");
+    const saved = await save(page, writes, lang);
+    expect(saved.body.section).toBe("contact");
+    expect(saved.body.value.emails).toEqual([
+      clinic.email,
+      "second@example.test",
+    ]);
+    expect(saved.body.value.email).toBe(clinic.email);
+    expect(saved.stored?.nameEn).toBe(clinic.nameEn);
+    await expect(emails.nth(1)).toBeDisabled();
+    await page.reload();
+    await expect(emails).toHaveCount(2);
+    await expect(emails.nth(1)).toHaveValue("second@example.test");
+    await unlock(page, lang);
+    await page
+      .getByRole("button", {
+        name:
+          lang === "ar" ? "حذف البريد الإلكتروني 2" : "Remove email address 2",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("button", {
+        name:
+          lang === "ar" ? "حذف البريد الإلكتروني 1" : "Remove email address 1",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("button", {
+        name: lang === "ar" ? "حفظ" : "Save",
+        exact: true,
+      })
+      .click();
+    await expect.poll(() => writes.length).toBe(2);
+    expect(writes[1].body.value.emails).toEqual([]);
+    expect(writes[1].body.value.email).toBe("");
+    expect(writes[1].stored?.nameEn).toBe(clinic.nameEn);
+    await page.reload();
+    await expect(emails).toHaveValue("");
+    await expect(emails).toBeDisabled();
+  });
+}

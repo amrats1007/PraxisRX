@@ -442,6 +442,9 @@ func (s *Service) appointments(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		err = addAppointmentComplaints(r.Context(), s.e.DB, a, out)
 	}
+	if err == nil {
+		err = addPatientNationalIDs(r.Context(), s.e.DB, a, out)
+	}
 	if a.Portal == "guardian" {
 		for _, x := range out {
 			delete(x, "actorId")

@@ -7,6 +7,1179 @@ import {
 
 test.use({ serviceWorkers: "block" });
 
+test("medical history reviews changed settings without losing incompatible entered answers", async ({
+  page,
+}) => {
+  const f = await fixture(page, {
+    lang: "en",
+    medicalHistoryFields: [
+      {
+        id: "birthHistory",
+        nameAr: "تاريخ الولادة",
+        nameEn: "Birth history",
+        type: "textarea",
+        enabled: true,
+      },
+      {
+        id: "details",
+        nameAr: "تفاصيل",
+        nameEn: "Details",
+        type: "text",
+        enabled: true,
+      },
+      {
+        id: "counter",
+        nameAr: "عدد سابق",
+        nameEn: "Previous count",
+        type: "number",
+        enabled: true,
+      },
+      {
+        id: "emptyChoices",
+        nameAr: "اختيارات",
+        nameEn: "Old choices",
+        type: "multiselect",
+        enabled: true,
+        options: [{ id: "a", nameAr: "أ", nameEn: "A" }],
+      },
+    ],
+  });
+  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  await page
+    .getByRole("button", { name: "Medical history", exact: true })
+    .click();
+  const form = page.locator(".medical-history-form");
+  await form.getByRole("button", { name: "Edit", exact: true }).click();
+  await form
+    .getByLabel("Birth history", { exact: true })
+    .fill("Unsaved birth details");
+  await form
+    .getByLabel("Details", { exact: true })
+    .fill("Unsaved previous detail");
+  await form.getByLabel("Previous count", { exact: true }).fill("0");
+  await form
+    .getByRole("group", { name: "Old choices", exact: true })
+    .getByRole("checkbox")
+    .check();
+  await form
+    .getByRole("group", { name: "Old choices", exact: true })
+    .getByRole("checkbox")
+    .uncheck();
+  await page.route("**/api/v1/staff/clinical-master-data", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          version: 1,
+          value: {
+            medicalHistoryFields: [
+              {
+                id: "details",
+                nameAr: "تفاصيل",
+                nameEn: "Details",
+                type: "radio",
+                enabled: true,
+                required: true,
+                options: [{ id: "a", nameAr: "أ", nameEn: "A" }],
+              },
+            ],
+          },
+        },
+      },
+    }),
+  );
+  let rejected = false;
+  await page.route("**/api/v1/staff/clinical-profiles", async (route) => {
+    if (route.request().method() === "POST" && !rejected) {
+      rejected = true;
+      await route.fulfill({
+        status: 409,
+        json: { error: { code: "conflict", message: "Settings changed" } },
+      });
+    } else await route.fallback();
+  });
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await form
+    .getByRole("button", { name: "Review current fields", exact: true })
+    .click();
+  const retained = form.locator(".medical-history-archive");
+  await expect(retained).toContainText("Unsaved birth details");
+  await expect(retained).toContainText("Unsaved previous detail");
+  await form.getByRole("radio", { name: "A", exact: true }).check();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    form.getByRole("button", { name: "Edit", exact: true }),
+  ).toBeEnabled();
+  const retainedPayload = f.writes.find(
+    (w) => w.path === "/staff/clinical-profiles",
+  )?.body.profile.retainedHistoryEntries;
+  expect(retainedPayload).toContainEqual(
+    expect.objectContaining({
+      field: expect.objectContaining({ id: "counter" }),
+      value: 0,
+    }),
+  );
+  expect(
+    retainedPayload.some((entry: any) => entry.field.id === "emptyChoices"),
+  ).toBe(false);
+  await page.reload();
+  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  await page
+    .getByRole("button", { name: "Medical history", exact: true })
+    .click();
+  await expect(form.locator(".medical-history-archive")).toContainText(
+    "Unsaved birth details",
+  );
+  await expect(form.locator(".medical-history-archive")).toContainText(
+    "Unsaved previous detail",
+  );
+});
+
+test("medical history row removal blocks signing and room finish until saved", async ({
+  page,
+}) => {
+  await fixture(page, {
+    lang: "en",
+    draftAssessment: "recorded",
+    noSignedProfile: true,
+  });
+  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  await page
+    .getByRole("button", { name: "Medical history", exact: true })
+    .click();
+  const card = page.locator(".medical-history-card");
+  await expect(
+    card.getByRole("button", { name: "Sign record", exact: true }),
+  ).toBeEnabled();
+  await card.getByRole("button", { name: "Edit", exact: true }).click();
+  await card
+    .getByRole("button", { name: "Remove: Latex", exact: true })
+    .click();
+  await expect(
+    card.getByRole("button", { name: "Sign record", exact: true }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Finish consultation: آدم أحمد", exact: true })
+    .click();
+  await expect(
+    page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Finish consultation", exact: true }),
+  ).toBeDisabled();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Cancel", exact: true })
+    .click();
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    card.getByRole("button", { name: "Sign record", exact: true }),
+  ).toBeEnabled();
+});
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} configured medical history controls sections and typed answers through save and reload`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const options = [
+      { id: "a", nameAr: "اختيار أ", nameEn: "Choice A" },
+      { id: "b", nameAr: "اختيار ب", nameEn: "Choice B" },
+    ];
+    const fields = [
+      {
+        id: "allergy",
+        type: "allergies",
+        nameAr: "حساسية الطفل",
+        nameEn: "Child allergies",
+        enabled: true,
+        required: true,
+      },
+      {
+        id: "conditions",
+        type: "chronic_conditions",
+        nameAr: "الأمراض المزمنة",
+        nameEn: "Chronic conditions",
+        enabled: false,
+      },
+      {
+        id: "birthHistory",
+        type: "textarea",
+        nameAr: "تاريخ الولادة",
+        nameEn: "Birth history",
+        enabled: true,
+      },
+      {
+        id: "score",
+        type: "number",
+        nameAr: "عدد مرات سابقة",
+        nameEn: "Previous count",
+        enabled: true,
+        required: true,
+      },
+      {
+        id: "flag",
+        type: "checkbox",
+        nameAr: "تأكيد اختياري",
+        nameEn: "Optional confirmation",
+        enabled: true,
+      },
+      {
+        id: "multiple",
+        type: "multiselect",
+        nameAr: "تفاصيل متعددة",
+        nameEn: "Multiple details",
+        enabled: true,
+        options,
+      },
+      {
+        id: "choice",
+        type: "radio",
+        nameAr: "التاريخ المسجل",
+        nameEn: "Recorded history",
+        enabled: true,
+        required: true,
+        options,
+      },
+      {
+        id: "off",
+        type: "text",
+        nameAr: "بند معطل",
+        nameEn: "Disabled field",
+        enabled: false,
+      },
+    ];
+    const f = await fixture(page, { lang, medicalHistoryFields: fields });
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    await page
+      .getByRole("button", {
+        name: ar ? "التاريخ المرضى" : "Medical history",
+        exact: true,
+      })
+      .click();
+    const form = page.locator(".medical-history-form");
+    await expect(
+      form.getByRole("heading", {
+        name: ar ? "حساسية الطفل" : "Child allergies",
+      }),
+    ).toBeVisible();
+    await expect(
+      form.getByRole("heading", {
+        name: ar ? "الأمراض المزمنة" : "Chronic conditions",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await expect(
+      form.getByLabel(ar ? "بند معطل" : "Disabled field", { exact: true }),
+    ).toHaveCount(0);
+    await form
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await form.locator('[name="birthHistory"]').fill("Recorded birth details");
+    await form
+      .getByLabel(ar ? "عدد مرات سابقة" : "Previous count", { exact: true })
+      .fill("0");
+    const flag = form.getByRole("checkbox", {
+      name: ar ? "تأكيد اختياري" : "Optional confirmation",
+      exact: true,
+    });
+    await flag.check();
+    await flag.uncheck();
+    await form
+      .getByRole("group", {
+        name: ar ? "تفاصيل متعددة" : "Multiple details",
+        exact: true,
+      })
+      .getByRole("checkbox", {
+        name: ar ? "اختيار أ" : "Choice A",
+        exact: true,
+      })
+      .check();
+    await form
+      .getByRole("group", {
+        name: ar ? "التاريخ المسجل" : "Recorded history",
+        exact: false,
+      })
+      .getByRole("radio", { name: ar ? "اختيار ب" : "Choice B", exact: true })
+      .check();
+    await form
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(
+      form.getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true }),
+    ).toBeEnabled();
+    expect(
+      f.writes.find((w) => w.path === "/staff/clinical-profiles")?.body.profile,
+    ).toMatchObject({
+      allergies: [{ name: "Penicillin", reaction: "Rash" }],
+      historyAnswers: {
+        birthHistory: "Recorded birth details",
+        score: 0,
+        flag: false,
+        multiple: ["a"],
+        choice: "b",
+      },
+    });
+    await page.reload();
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    await page
+      .getByRole("button", {
+        name: ar ? "التاريخ المرضى" : "Medical history",
+        exact: true,
+      })
+      .click();
+    await expect(
+      form.getByLabel(ar ? "عدد مرات سابقة" : "Previous count", {
+        exact: true,
+      }),
+    ).toHaveValue("0");
+    await expect(
+      form.getByLabel(ar ? "عدد مرات سابقة" : "Previous count", {
+        exact: true,
+      }),
+    ).toBeDisabled();
+    await expect(form.locator('[name="birthHistory"]')).toHaveValue(
+      "Recorded birth details",
+    );
+    await expect(
+      page.locator(".medical-history-card").getByRole("button", {
+        name: ar ? "توقيع السجل" : "Sign record",
+        exact: true,
+      }),
+    ).toBeEnabled();
+    expect(f.runtimeErrors).toEqual([]);
+  });
+
+test("medical history resumed draft hides signing for a writer without signature permission", async ({
+  page,
+}) => {
+  await fixture(page, {
+    lang: "en",
+    draftAssessment: "recorded",
+    noSignedProfile: true,
+    permissions: ["patients.read", "clinical.read", "clinical.write"],
+  });
+  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  await page
+    .getByRole("button", { name: "Medical history", exact: true })
+    .click();
+  await expect(page.locator(".medical-history-card")).toContainText(
+    "Draft saved.",
+  );
+  await expect(
+    page
+      .locator(".medical-history-card")
+      .getByRole("button", { name: "Sign record", exact: true }),
+  ).toHaveCount(0);
+});
+
+test("finish checks the card patient's draft even when another patient is selected", async ({
+  page,
+}) => {
+  const f = await fixture(page, { lang: "en" });
+  await page.locator('.clinical-room-list [data-visit-id="v2"]').click();
+  await page
+    .getByRole("button", { name: "Treatment plan", exact: true })
+    .click();
+  await page
+    .locator(".clinical-treatment-plan textarea")
+    .fill("Unsaved second patient's plan");
+  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  await page
+    .getByRole("button", {
+      name: "Finish consultation: " + f.patients[1].name,
+      exact: true,
+    })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("alert")).toContainText("unsaved work");
+  await expect(
+    dialog.getByRole("button", { name: "Finish consultation", exact: true }),
+  ).toBeDisabled();
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: "Finish consultation: " + f.patients[0].name,
+      exact: true,
+    })
+    .click();
+  await expect(
+    dialog.getByRole("button", { name: "Finish consultation", exact: true }),
+  ).toBeEnabled();
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  expect(f.writes).toHaveLength(0);
+});
+
+test("finish requires reviewing a changed visit and keeps the occupant after a failed command", async ({
+  page,
+}) => {
+  const f = await fixture(page, { lang: "en" });
+  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  const finish = page.getByRole("button", {
+    name: "Finish consultation: " + f.patients[0].name,
+    exact: true,
+  });
+  await finish.click();
+  const dialog = page.getByRole("dialog");
+  f.visits[0].version = 2;
+  await f.arrival();
+  await expect(dialog.getByRole("alert")).toContainText("This visit changed");
+  await expect(
+    dialog.getByRole("button", { name: "Finish consultation", exact: true }),
+  ).toBeDisabled();
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.route("**/api/v1/staff/visits/v1/finalize", (route) =>
+    route.fulfill({
+      status: 409,
+      json: {
+        error: {
+          code: "clinical_incomplete",
+          message: "Complete the saved examination before signing",
+        },
+      },
+    }),
+  );
+  await finish.click();
+  await dialog
+    .getByRole("button", { name: "Finish consultation", exact: true })
+    .click();
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Complete the saved examination",
+  );
+  await expect(
+    page.locator('.clinical-room-list [data-visit-id="v1"]'),
+  ).toBeVisible();
+});
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} treatment plan replaces old doctor tabs and finish consultation acts on the chosen room card`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar",
+      f = await fixture(page, { lang });
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    const tabs = page.locator(".clinical-workflow-tabs");
+    await expect(
+      tabs.getByRole("button", {
+        name: ar ? "السجلات الطبية" : "Medical records",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await expect(
+      tabs.getByRole("button", {
+        name: ar ? "التوثيق السريري" : "Clinical documentation",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await expect(
+      tabs.getByRole("button", {
+        name: ar ? "مراجعة وإنهاء الزيارة" : "Review & finalize visit",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await tabs
+      .getByRole("button", {
+        name: ar ? "خطة العلاج" : "Treatment plan",
+        exact: true,
+      })
+      .click();
+    const plan = page.locator(".clinical-treatment-plan");
+    await plan.getByRole("textbox").fill("Physician entered treatment plan");
+    await plan
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(
+      plan.getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true }),
+    ).toBeEnabled();
+    expect(
+      f.writes.find((w) => w.body.kind === "treatment_plan")?.body,
+    ).toMatchObject({
+      patientId: "p1",
+      visitId: "v1",
+      body: { instructions: "Physician entered treatment plan" },
+    });
+    await page.reload();
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    await tabs
+      .getByRole("button", {
+        name: ar ? "خطة العلاج" : "Treatment plan",
+        exact: true,
+      })
+      .click();
+    await expect(plan.getByRole("textbox")).toHaveValue(
+      "Physician entered treatment plan",
+    );
+    await expect(plan.getByRole("textbox")).toBeDisabled();
+    const finish = page.getByRole("button", {
+      name:
+        (ar ? "إنهاء الكشف: " : "Finish consultation: ") + f.patients[1].name,
+      exact: true,
+    });
+    await finish.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText(f.patients[1].name);
+    await dialog
+      .getByRole("button", {
+        name: ar ? "إنهاء الكشف" : "Finish consultation",
+        exact: true,
+      })
+      .click();
+    await expect(dialog).toHaveCount(0);
+    expect(f.writes.find((w) => w.path.endsWith("/finalize"))).toMatchObject({
+      path: "/staff/visits/v2/finalize",
+      body: { version: 1, exitRoom: true },
+    });
+    await expect(
+      page.locator('.clinical-room-list [data-visit-id="v1"]'),
+    ).toBeVisible();
+  });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} configured examination renders typed fields and preserves typed visit answers`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await page.setViewportSize({ width: ar ? 390 : 1440, height: 1000 });
+    const definitions = [
+      ["text", "نص قصير", "Short text"],
+      ["textarea", "نص طويل", "Long text"],
+      ["number", "درجة الفحص", "Examination score"],
+      ["select", "القائمة", "Selection"],
+      ["radio", "تقييم الفحص", "Assessment"],
+      ["multiselect", "اختيارات الفحص", "Examination choices"],
+      ["checkbox", "تم فحص البند", "Item reviewed"],
+      ["date", "تاريخ الفحص", "Examination date"],
+      ["time", "وقت الفحص", "Examination time"],
+      ["datetime-local", "تاريخ ووقت", "Date and time"],
+      ["email", "البريد", "Email"],
+      ["tel", "الهاتف", "Telephone"],
+      ["url", "الرابط", "URL"],
+    ].map(([type, nameAr, nameEn]) => ({
+      id: type,
+      type,
+      nameAr,
+      nameEn,
+      enabled: true,
+      required: type === "textarea",
+      options: [
+        { id: "a", nameAr: "اختيار أ", nameEn: "Choice A" },
+        { id: "b", nameAr: "اختيار ب", nameEn: "Choice B" },
+      ],
+    }));
+    const f = await fixture(page, {
+      lang,
+      examinationFields: [
+        ...definitions,
+        {
+          id: "hidden",
+          nameAr: "بند معطل",
+          nameEn: "Disabled field",
+          type: "text",
+          enabled: false,
+        },
+      ],
+    });
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    await page
+      .getByRole("button", {
+        name: ar ? "الفحص الطبى" : "Medical examination",
+        exact: true,
+      })
+      .click();
+    const panel = page.locator("#clinical-tab-panel");
+    await expect(
+      panel.getByRole("button", {
+        name: ar ? "إضافة بند" : "Add item",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await expect(
+      panel.getByLabel(ar ? "بند معطل" : "Disabled field"),
+    ).toHaveCount(0);
+    const values: Record<string, string> = {
+      text: "Manual short finding",
+      textarea: "Manual detailed finding",
+      number: "0",
+      date: "2026-10-18",
+      time: "09:30",
+      "datetime-local": "2026-10-18T09:30",
+      email: "test@example.test",
+      tel: "01000000001",
+      url: "https://example.test/examination",
+    };
+    for (const field of definitions)
+      if (values[field.type] !== undefined)
+        await panel
+          .getByLabel(ar ? field.nameAr : field.nameEn, { exact: true })
+          .fill(values[field.type]);
+    await panel
+      .getByLabel(ar ? "القائمة" : "Selection", { exact: true })
+      .selectOption("a");
+    await panel
+      .getByRole("group", {
+        name: ar ? "تقييم الفحص" : "Assessment",
+        exact: true,
+      })
+      .getByRole("radio", { name: ar ? "اختيار ب" : "Choice B", exact: true })
+      .check();
+    expect(
+      await panel
+        .getByRole("group", {
+          name: ar ? "تقييم الفحص" : "Assessment",
+          exact: true,
+        })
+        .getByRole("radio")
+        .first()
+        .evaluate((el) => el.getBoundingClientRect().width),
+    ).toBeLessThanOrEqual(24);
+    const multiple = panel.getByRole("group", {
+      name: ar ? "اختيارات الفحص" : "Examination choices",
+      exact: true,
+    });
+    await multiple
+      .getByRole("checkbox", {
+        name: ar ? "اختيار أ" : "Choice A",
+        exact: true,
+      })
+      .check();
+    await multiple
+      .getByRole("checkbox", {
+        name: ar ? "اختيار ب" : "Choice B",
+        exact: true,
+      })
+      .check();
+    await panel
+      .getByRole("checkbox", {
+        name: ar ? "تم فحص البند" : "Item reviewed",
+        exact: true,
+      })
+      .check();
+    await page.locator('.clinical-room-list [data-visit-id="v2"]').click();
+    await expect(
+      panel.getByLabel(ar ? "نص طويل" : "Long text", { exact: true }),
+    ).toHaveValue("");
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    await expect(
+      panel.getByLabel(ar ? "نص طويل" : "Long text", { exact: true }),
+    ).toHaveValue(values.textarea);
+    await panel
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(
+      panel.getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true }),
+    ).toBeEnabled();
+    expect(
+      f.writes.find((w) => w.body.kind === "medical_examination")?.body,
+    ).toMatchObject({
+      patientId: "p1",
+      visitId: "v1",
+      body: {
+        answers: {
+          ...values,
+          number: 0,
+          select: "a",
+          radio: "b",
+          multiselect: ["a", "b"],
+          checkbox: true,
+        },
+      },
+    });
+    await expect(
+      panel.getByLabel(ar ? "نص طويل" : "Long text", { exact: true }),
+    ).toBeDisabled();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.locator(".clinical-tabbed-surface").screenshot({
+      path: test
+        .info()
+        .outputPath(`configured-examination-${ar ? 390 : 1440}.png`),
+    });
+    await panel
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await panel
+      .getByLabel(ar ? "نص طويل" : "Long text", { exact: true })
+      .fill("Corrected physician finding");
+    await panel
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(
+      panel.getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true }),
+    ).toBeEnabled();
+    await page.reload();
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    await page
+      .getByRole("button", {
+        name: ar ? "الفحص الطبى" : "Medical examination",
+        exact: true,
+      })
+      .click();
+    await expect(
+      panel.getByLabel(ar ? "نص طويل" : "Long text", { exact: true }),
+    ).toHaveValue("Corrected physician finding");
+    expect(f.runtimeErrors).toEqual([]);
+  });
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} separate examination and diagnosis preserve visit drafts and saved catalog choices`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const f = await fixture(page, { lang });
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    const tabs = page.locator(".clinical-workflow-tabs");
+    await expect(tabs.locator("button").nth(1)).toHaveText(
+      ar ? "التاريخ المرضى" : "Medical history",
+    );
+    await expect(tabs.locator("button").nth(2)).toHaveText(
+      ar ? "الفحص الطبى" : "Medical examination",
+    );
+    await expect(tabs.locator("button").nth(3)).toHaveText(
+      ar ? "التشخيص" : "Diagnosis",
+    );
+    const panel = page.locator("#clinical-tab-panel");
+    await tabs
+      .getByRole("button", {
+        name: ar ? "الفحص الطبى" : "Medical examination",
+        exact: true,
+      })
+      .click();
+    await panel
+      .getByLabel(ar ? "نتيجة الفحص" : "Examination finding", { exact: true })
+      .fill("Doctor-entered examination");
+    await tabs
+      .getByRole("button", { name: ar ? "التشخيص" : "Diagnosis", exact: true })
+      .click();
+    await panel
+      .getByLabel(ar ? "نوع التشخيص" : "Diagnosis type", { exact: true })
+      .selectOption("provisional");
+    await panel
+      .getByLabel(ar ? "التشخيص المسجل" : "Configured diagnosis", {
+        exact: true,
+      })
+      .selectOption("d1");
+    await panel
+      .getByLabel(ar ? "الوصف التفصيلي" : "Detailed description", {
+        exact: true,
+      })
+      .fill("Doctor-entered diagnostic details");
+    await page.locator('.clinical-room-list [data-visit-id="v2"]').click();
+    await expect(
+      panel.getByLabel(ar ? "الوصف التفصيلي" : "Detailed description", {
+        exact: true,
+      }),
+    ).toHaveValue("");
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    await expect(
+      panel.getByLabel(ar ? "الوصف التفصيلي" : "Detailed description", {
+        exact: true,
+      }),
+    ).toHaveValue("Doctor-entered diagnostic details");
+    await page
+      .getByRole("button", {
+        name:
+          (ar ? "إنهاء الكشف: " : "Finish consultation: ") + f.patients[0].name,
+        exact: true,
+      })
+      .click();
+    const finishDialog = page.getByRole("dialog");
+    await expect(
+      finishDialog.getByRole("button", {
+        name: ar ? "إنهاء الكشف" : "Finish consultation",
+        exact: true,
+      }),
+    ).toBeDisabled();
+    await finishDialog
+      .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
+      .click();
+    expect(f.writes.some((w) => w.path.endsWith("/finalize"))).toBe(false);
+    await tabs
+      .getByRole("button", {
+        name: ar ? "الفحص الطبى" : "Medical examination",
+        exact: true,
+      })
+      .click();
+    await expect(
+      panel.getByLabel(ar ? "نتيجة الفحص" : "Examination finding", {
+        exact: true,
+      }),
+    ).toHaveValue("Doctor-entered examination");
+    await panel
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(
+      panel.getByLabel(ar ? "نتيجة الفحص" : "Examination finding", {
+        exact: true,
+      }),
+    ).toBeDisabled();
+    expect(
+      f.writes.find((w) => w.body.kind === "medical_examination")?.body,
+    ).toMatchObject({
+      patientId: "p1",
+      visitId: "v1",
+      body: {
+        answers: { examination: "Doctor-entered examination" },
+      },
+    });
+    await tabs
+      .getByRole("button", { name: ar ? "التشخيص" : "Diagnosis", exact: true })
+      .click();
+    await panel
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(
+      panel.getByLabel(ar ? "نوع التشخيص" : "Diagnosis type", { exact: true }),
+    ).toBeDisabled();
+    expect(
+      f.writes.find((w) => w.body.kind === "diagnosis")?.body,
+    ).toMatchObject({
+      patientId: "p1",
+      visitId: "v1",
+      body: {
+        diagnosisType: "provisional",
+        diagnosisId: "d1",
+        description: "Doctor-entered diagnostic details",
+      },
+    });
+    await f.updateDiagnosisCatalog();
+    await panel
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await expect(
+      panel.getByLabel(ar ? "التشخيص المسجل" : "Configured diagnosis", {
+        exact: true,
+      }),
+    ).toHaveValue("d1");
+    await expect(
+      panel.getByRole("option", { name: /Second diagnosis|تشخيص ثان/ }),
+    ).toHaveCount(1);
+    await panel
+      .getByLabel(ar ? "نوع التشخيص" : "Diagnosis type", { exact: true })
+      .selectOption("final");
+    await panel
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    // Disabled inputs also occur while saving; Edit proves the saved form settled.
+    await expect(
+      panel.getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true }),
+    ).toBeEnabled();
+    await expect(
+      panel.getByLabel(ar ? "نوع التشخيص" : "Diagnosis type", { exact: true }),
+    ).toBeDisabled();
+    await page.reload();
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    await page
+      .getByRole("button", { name: ar ? "التشخيص" : "Diagnosis", exact: true })
+      .click();
+    await expect(
+      panel.getByLabel(ar ? "نوع التشخيص" : "Diagnosis type", { exact: true }),
+    ).toHaveValue("final");
+    await expect(
+      panel.getByRole("heading", {
+        name: ar ? "مراجعة وإنهاء الزيارة" : "Review & finalize visit",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    expect(f.runtimeErrors).toEqual([]);
+  });
+}
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} finish lives on room cards and summary cards retain separate labelled icons`, async ({
+    page,
+  }) => {
+    await fixture(page, { lang });
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    await expect(
+      page.locator(
+        ".clinical-intake-summary-row .clinical-complaint-label svg",
+      ),
+    ).toHaveCount(2);
+    await expect(page.locator(".clinical-intake-summary-card")).toHaveCount(2);
+    const tabs = page.locator(".clinical-workflow-tabs button");
+    await expect(tabs).toHaveText(
+      lang === "ar"
+        ? [
+            "الشكوى والقياسات",
+            "التاريخ المرضى",
+            "الفحص الطبى",
+            "التشخيص",
+            "خطة العلاج",
+            "النمو",
+            "الروشتة",
+            "الفحوصات المطلوبة",
+            "تطعيم",
+            "متابعة",
+          ]
+        : [
+            "Complaint and measurements",
+            "Medical history",
+            "Medical examination",
+            "Diagnosis",
+            "Treatment plan",
+            "Growth",
+            "Prescription",
+            "Requested tests",
+            "Vaccination",
+            "Follow-up",
+          ],
+    );
+    for (let i = 0; i < (await tabs.count()); i++) {
+      const label = (await tabs.nth(i).innerText()).trim();
+      await tabs.nth(i).click();
+      if (
+        [
+          "الفحص الطبى",
+          "التشخيص",
+          "خطة العلاج",
+          "متابعة",
+          "Medical examination",
+          "Diagnosis",
+          "Treatment plan",
+          "Follow-up",
+        ].includes(label)
+      )
+        await expect(
+          page
+            .locator("#clinical-tab-panel")
+            .getByRole("heading", { name: label, exact: true }),
+        ).toHaveCount(0);
+      await expect(
+        page.locator("#clinical-tab-panel").getByRole("heading", {
+          name:
+            lang === "ar"
+              ? "توثيق تطعيم سابق أو توصية"
+              : "Historical vaccination or recommendation",
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      await expect(
+        page
+          .locator("#clinical-tab-panel")
+          .getByRole("heading", { name: "مراجعة وإنهاء الزيارة", exact: true }),
+      ).toHaveCount(0);
+    }
+    await expect(
+      page.locator(".clinical-room-list .clinical-finish-action"),
+    ).toHaveCount(3);
+    await expect(page.locator("button button")).toHaveCount(0);
+  });
+
+test("encounter conflict retains physician findings", async ({ page }) => {
+  await fixture(page, { savedEncounters: true, encounterConflict: true });
+  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  await page.getByRole("button", { name: "الفحص الطبى", exact: true }).click();
+  const panel = page.locator("#clinical-tab-panel");
+  await panel.getByRole("button", { name: "تعديل", exact: true }).click();
+  await panel
+    .getByLabel("نتيجة الفحص", { exact: true })
+    .fill("Unsaved findings after conflict");
+  await panel.getByRole("button", { name: "حفظ", exact: true }).click();
+  await expect(panel.getByRole("alert")).toContainText(
+    "Synthetic encounter changed",
+  );
+  await expect(panel.getByLabel("نتيجة الفحص", { exact: true })).toHaveValue(
+    "Unsaved findings after conflict",
+  );
+  await page.locator('.clinical-room-list [data-visit-id="v2"]').click();
+  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  await expect(panel.getByLabel("نتيجة الفحص", { exact: true })).toHaveValue(
+    "Unsaved findings after conflict",
+  );
+});
+
+test("read-only encounter tabs show recorded findings and diagnosis without mutation controls", async ({
+  page,
+}) => {
+  const f = await fixture(page, {
+    savedEncounters: true,
+    permissions: ["patients.read", "clinical.read"],
+  });
+  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  for (const name of ["الفحص الطبى", "التشخيص"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    const panel = page.locator("#clinical-tab-panel");
+    await expect(panel.locator("form")).toHaveCount(0);
+    await expect(panel).toContainText(
+      name === "التشخيص"
+        ? "Saved diagnosis details"
+        : "Saved examination finding",
+    );
+  }
+  expect(f.writes).toEqual([]);
+});
+
+for (const width of [390, 768, 1440])
+  test(`structured encounter tabs fit ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1100 });
+    await fixture(page, { savedEncounters: true });
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    for (const name of ["الفحص الطبى", "التشخيص"]) {
+      await page.getByRole("button", { name, exact: true }).click();
+      await expect(
+        page
+          .locator(".encounter-form")
+          .getByRole("button", { name: "تعديل", exact: true }),
+      ).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await page.locator(".clinical-tabbed-surface").screenshot({
+        path: test
+          .info()
+          .outputPath(
+            `${name === "التشخيص" ? "diagnosis" : "examination"}-${width}.png`,
+          ),
+      });
+    }
+  });
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} medical history is one locked form after intake without a review tab`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const f = await fixture(page, { lang, signedConditions: true });
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    const tabs = page.locator(".clinical-workflow-tabs");
+    await expect(tabs.locator("button").nth(0)).toHaveText(
+      ar ? "الشكوى والقياسات" : "Complaint and measurements",
+    );
+    await expect(tabs.locator("button").nth(1)).toHaveText(
+      ar ? "التاريخ المرضى" : "Medical history",
+    );
+    await expect(tabs.locator("button").nth(4)).toHaveText(
+      ar ? "خطة العلاج" : "Treatment plan",
+    );
+    await tabs
+      .getByRole("button", {
+        name: ar ? "التاريخ المرضى" : "Medical history",
+        exact: true,
+      })
+      .click();
+    const panel = page.locator("#clinical-tab-panel");
+    const form = panel.locator(".medical-history-form");
+    await expect(form).toHaveCount(1);
+    await expect(form.locator("textarea")).toHaveCount(4);
+    await expect(form.locator('[name="allergyAssessment"]')).toHaveCount(0);
+    await expect(form.locator('[name="conditionAssessment"]')).toHaveCount(0);
+    await expect(form.locator('[name="birthHistory"]')).toBeDisabled();
+    await expect(
+      form.getByLabel(ar ? "الاسم" : "Name", { exact: true }).first(),
+    ).toHaveValue("Penicillin");
+    await expect(
+      panel.getByRole("heading", {
+        name: ar ? "مراجعة وإنهاء الزيارة" : "Review & finalize visit",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await form
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    for (const key of [
+      "birthHistory",
+      "medicalHistory",
+      "surgicalHistory",
+      "familyHistory",
+    ])
+      await form.locator(`[name="${key}"]`).fill(`Reviewed ${key}`);
+    await expect(form.locator('[name="reason"]')).toHaveCount(0);
+    await form
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(form.locator('[name="birthHistory"]')).toBeDisabled();
+    expect(
+      f.writes.find((w) => w.path === "/staff/clinical-profiles")?.body,
+    ).toMatchObject({
+      sourceId: "profile",
+      reason: ar ? "تحديث التاريخ المرضى" : "Update medical history",
+      profile: {
+        allergyAssessment: "recorded",
+        allergies: [
+          { name: "Penicillin", reaction: "Rash", severity: "unknown" },
+        ],
+        conditionAssessment: "recorded",
+        chronicConditions: expect.arrayContaining([
+          {
+            name: "Asthma",
+            status: "active",
+            sinceDate: "2020-01-02",
+            notes: "Regular follow-up",
+          },
+        ]),
+        birthHistory: "Reviewed birthHistory",
+        medicalHistory: "Reviewed medicalHistory",
+        surgicalHistory: "Reviewed surgicalHistory",
+        familyHistory: "Reviewed familyHistory",
+      },
+    });
+    await page.locator('.clinical-room-list [data-visit-id="v3"]').click();
+    await tabs
+      .getByRole("button", {
+        name: ar ? "التاريخ المرضى" : "Medical history",
+        exact: true,
+      })
+      .click();
+    await expect(form.locator('[name="birthHistory"]')).toBeEnabled();
+    await expect(panel).not.toContainText(
+      ar
+        ? "لم تُسجل مراجعة موقعة للحساسية أو الأمراض المزمنة"
+        : "No signed allergy or chronic-condition assessment is recorded",
+    );
+  });
+}
+
+test("medical history remains readable without edit permission", async ({
+  page,
+}) => {
+  const f = await fixture(page, {
+    permissions: ["patients.read", "clinical.read"],
+    signedConditions: true,
+  });
+  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  await page
+    .getByRole("button", { name: "التاريخ المرضى", exact: true })
+    .click();
+  const panel = page.locator("#clinical-tab-panel");
+  await expect(panel).toContainText("Penicillin");
+  await expect(panel).toContainText("Asthma");
+  await expect(panel.locator("form")).toHaveCount(0);
+  await expect(
+    panel.getByRole("button", { name: "تعديل", exact: true }),
+  ).toHaveCount(0);
+  expect(f.writes).toEqual([]);
+});
+
+for (const width of [390, 768, 1487]) {
+  test(`medical history stays readable inside ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1100 });
+    await fixture(page, {
+      signedConditions: true,
+      longContent: true,
+      designPreview: width === 1487,
+    });
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    await page
+      .getByRole("button", { name: "التاريخ المرضى", exact: true })
+      .click();
+    const form = page.locator(".medical-history-form");
+    await expect(
+      form.getByLabel("تاريخ الولادة", { exact: true }),
+    ).toBeDisabled();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await page.screenshot({
+      path: test.info().outputPath(`medical-history-${width}.png`),
+      fullPage: true,
+    });
+    await page.locator(".clinical-tabbed-surface").screenshot({
+      path: test.info().outputPath(`medical-history-component-${width}.png`),
+    });
+  });
+}
+
 async function fixture(
   page: Page,
   options: {
@@ -18,13 +1191,37 @@ async function fixture(
     longContent?: boolean;
     attachmentOnly?: boolean;
     failLatestDetail?: boolean;
+    noSignedProfile?: boolean;
+    draftAssessment?: "recorded" | "none";
+    draftHistoryError?: boolean;
+    fullIntake?: boolean;
+    intakeConflict?: boolean;
+    signedConditions?: boolean;
+    draftConditionAssessment?: "recorded" | "none";
+    designPreview?: boolean;
+    savedEncounters?: boolean;
+    encounterConflict?: boolean;
+    examinationFields?: any[];
+    medicalHistoryFields?: any[];
   } = {},
 ) {
   const lang = options.lang || "ar";
+  const examinationFields = options.examinationFields || [
+    {
+      id: "examination",
+      nameAr: "نتيجة الفحص",
+      nameEn: "Examination finding",
+      type: "textarea",
+      required: true,
+      enabled: true,
+    },
+  ];
   const runtimeErrors: string[] = [];
   page.on("pageerror", (error) => runtimeErrors.push(error.message));
   await serveRegistrationBuild(page);
-  await page.clock.install({ time: new Date("2026-10-17T07:30:00Z") });
+  // Only dates need fixing here. Keep native timers across reloads so WebKit
+  // does not run mocked polling timers while the prior document is unloading.
+  await page.clock.setFixedTime(new Date("2026-10-17T07:30:00Z"));
   await page.addInitScript(
     (language) => localStorage.setItem("praxisrx-language", language),
     lang,
@@ -63,6 +1260,50 @@ async function fixture(
       oxygen: { value: 98, unit: "%" },
     });
   }
+  const intakeFields = [
+    {
+      key: "chiefComplaint",
+      nameAr: "الشكوى الرئيسية",
+      nameEn: "Chief complaint",
+    },
+    { key: "weight", nameAr: "الوزن", nameEn: "Weight", unit: "kg" },
+    {
+      key: "temperature",
+      nameAr: "درجة الحرارة",
+      nameEn: "Temperature",
+      unit: "°C",
+    },
+    { key: "height", nameAr: "الطول", nameEn: "Height", unit: "cm" },
+    ...(options.fullIntake
+      ? [
+          { key: "pulse", nameAr: "النبض", nameEn: "Pulse", unit: "bpm" },
+          {
+            key: "oxygenSaturation",
+            nameAr: "تشبع الأكسجين",
+            nameEn: "Oxygen saturation",
+            unit: "%",
+          },
+          {
+            key: "customScore",
+            nameAr: "درجة مخصصة",
+            nameEn: "Custom score",
+            unit: "points",
+          },
+        ]
+      : []),
+  ];
+  if (options.fullIntake) {
+    Object.assign(visits[0].observations, {
+      pulse: { value: 90, unit: "bpm" },
+      oxygenSaturation: { value: 98, unit: "%" },
+      customScore: { value: 0, unit: "points" },
+      retiredMetric: { value: 7, unit: "mm" },
+    });
+    for (const observation of Object.values(visits[0].observations))
+      Object.assign(observation, { measuredAt: "2026-10-17T07:15:00Z" });
+    Object.assign(visits[0].observations.height, { posture: "standing" });
+  }
+  const intakeHistory: Record<string, any[]> = {};
   let liveRoom: any = null;
   const orders = [
     {
@@ -139,7 +1380,73 @@ async function fixture(
   ];
   const writes: { path: string; body: any }[] = [],
     reads: string[] = [];
+  if (options.savedEncounters)
+    for (const kind of ["medical_examination", "diagnosis"])
+      records.unshift({
+        id: "seed-" + kind,
+        patientId: "p1",
+        visitId: "v1",
+        kind,
+        status: "draft",
+        version: 2,
+        createdAt: "2026-10-17T07:31:00Z",
+        body: JSON.stringify(
+          kind === "diagnosis"
+            ? {
+                diagnosisType: "provisional",
+                diagnosisId: "d1",
+                diagnosisNameAr: "تشخيص اختبار",
+                diagnosisNameEn: "Test diagnosis",
+                description: "Saved diagnosis details",
+              }
+            : {
+                findings: [
+                  { item: "Chest", finding: "Saved examination finding" },
+                ],
+              },
+        ),
+      } as any);
+  if (options.draftAssessment || options.draftConditionAssessment) {
+    records.unshift({
+      id: "saved-allergy-draft",
+      patientId: "p1",
+      kind: "longitudinal_history",
+      status: "draft",
+      body: JSON.stringify({
+        profile: {
+          allergyAssessment: options.draftAssessment || "unknown",
+          allergies:
+            options.draftAssessment === "recorded"
+              ? [{ name: "Latex", reaction: "Itching", severity: "moderate" }]
+              : [],
+          conditionAssessment: options.draftConditionAssessment || "unknown",
+          chronicConditions:
+            options.draftConditionAssessment === "recorded"
+              ? [
+                  {
+                    name: "Diabetes",
+                    status: "suspected",
+                    sinceDate: "2021-03-04",
+                    notes: "Draft condition notes",
+                  },
+                ]
+              : [],
+        },
+      }),
+      createdAt: "2026-10-17T07:25:00Z",
+    });
+  }
   let socket: any;
+  let signedProfile: any = null;
+  let diagnosisCatalog = [
+    {
+      id: "d1",
+      nameAr: "تشخيص اختبار",
+      nameEn: "Test diagnosis",
+      code: "TEST",
+      enabled: true,
+    },
+  ];
   await page.routeWebSocket("**/api/v1/staff/events", (route) => {
     socket = route;
   });
@@ -165,6 +1472,31 @@ async function fixture(
       }
       const body = request.postDataJSON();
       writes.push({ path, body });
+      const intakeVisit = visits.find(
+        (visit) => path === `/staff/visits/${visit.id}/observations`,
+      );
+      if (intakeVisit) {
+        if (options.intakeConflict)
+          return route.fulfill({
+            status: 409,
+            json: {
+              error: { code: "conflict", message: "Synthetic visit changed" },
+            },
+          });
+        (intakeHistory[intakeVisit.id] ||= []).push({
+          chiefComplaint: intakeVisit.chiefComplaint,
+          observations: intakeVisit.observations,
+          reason: body.reason,
+          actorId: "doctor",
+          createdAt: "2026-10-17T07:30:00Z",
+        });
+        Object.assign(intakeVisit, {
+          chiefComplaint: body.chiefComplaint,
+          observations: body.observations,
+          version: intakeVisit.version + 1,
+        });
+        return route.fulfill({ json: { data: intakeVisit } });
+      }
       if (options.conflict && path.endsWith("/result"))
         return route.fulfill({
           status: 409,
@@ -175,7 +1507,95 @@ async function fixture(
       const order = orders.find(
         (o) => path === `/staff/test-orders/${o.id}/result`,
       );
-      if (order) {
+      const signing = records.find(
+        (record) => path === `/staff/records/${record.id}/sign`,
+      );
+      const finishing = visits.find(
+        (v) => path === `/staff/visits/${v.id}/finalize`,
+      );
+      if (finishing) {
+        Object.assign(finishing, {
+          status: "post_consultation",
+          version: finishing.version + 1,
+        });
+        for (const r of records)
+          if (r.visitId === finishing.id && r.status === "draft")
+            r.status = "signed";
+        data = finishing;
+      } else if (signing) {
+        signing.status = "signed";
+        data = signedProfile = { ...signing, version: 2 };
+      } else if (path === "/staff/clinical-profiles") {
+        data = {
+          id: "saved-allergy-draft",
+          patientId: body.patientId,
+          kind: "longitudinal_history",
+          status: "draft",
+          body: JSON.stringify({ profile: body.profile }),
+          sourceId: body.sourceId,
+          version: 1,
+          createdAt: "2026-10-17T07:30:00Z",
+        };
+        records.unshift(data);
+      } else if (
+        path === "/staff/records" &&
+        ["medical_examination", "diagnosis", "treatment_plan"].includes(
+          body.kind,
+        )
+      ) {
+        data = {
+          ...body,
+          id: "encounter-" + records.length,
+          status: "draft",
+          version: 1,
+          createdAt: "2026-10-17T07:31:00Z",
+          body: JSON.stringify({
+            ...body.body,
+            ...(body.kind === "medical_examination"
+              ? { fields: examinationFields.filter((x) => x.enabled) }
+              : {}),
+            ...(body.kind === "diagnosis"
+              ? {
+                  diagnosisNameAr: "تشخيص اختبار",
+                  diagnosisNameEn: "Test diagnosis",
+                  diagnosisCode: "TEST",
+                }
+              : {}),
+          }),
+        };
+        records.unshift(data);
+      } else if (
+        records.some((r) => path === "/staff/records/" + r.id) &&
+        request.method() === "PUT"
+      ) {
+        if (options.encounterConflict)
+          return route.fulfill({
+            status: 409,
+            json: {
+              error: {
+                code: "conflict",
+                message: "Synthetic encounter changed",
+              },
+            },
+          });
+        const prior = records.find((r) => path === "/staff/records/" + r.id)!;
+        prior.status = "superseded";
+        data = {
+          ...prior,
+          id: prior.id + "-revision",
+          sourceId: prior.id,
+          status: "draft",
+          version: 1,
+          body: JSON.stringify({
+            ...body.body,
+            ...(prior.kind === "medical_examination" &&
+            JSON.parse(prior.body).fields
+              ? { fields: JSON.parse(prior.body).fields }
+              : {}),
+          }),
+        };
+        records.unshift(data);
+      } else if (order) {
         Object.assign(order, {
           result: JSON.stringify(body.result),
           status: "resulted",
@@ -209,6 +1629,14 @@ async function fixture(
           },
           csrf: "fixture",
         };
+      else if (path === "/staff/clinical-master-data")
+        data = {
+          value: {
+            diagnoses: diagnosisCatalog.filter((x) => x.enabled),
+            examinationFields: examinationFields.filter((x) => x.enabled),
+            medicalHistoryFields: options.medicalHistoryFields,
+          },
+        };
       else if (path === "/staff/patients") data = patients;
       else if (path.startsWith("/staff/patients/") && !path.endsWith("/growth"))
         data = patients.find((p) => path.endsWith("/" + p.id));
@@ -219,7 +1647,20 @@ async function fixture(
             (!url.searchParams.get("id") ||
               v.id === url.searchParams.get("id")),
         );
-      else if (path === "/staff/dashboard")
+      else if (/^\/staff\/reception\/visits\/[^/]+\/preparation$/.test(path)) {
+        const visit = visits.find((v) => path.includes(`/visits/${v.id}/`))!;
+        data = {
+          visit: { ...visit, visitId: visit.id },
+          intake: {
+            version: visit.version,
+            chiefComplaint: visit.chiefComplaint,
+            observations: visit.observations,
+            observationHistory: intakeHistory[visit.id] || [],
+            requirements: ["chiefComplaint", "weight"],
+            fields: intakeFields,
+          },
+        };
+      } else if (path === "/staff/dashboard")
         data = {
           queue: visits,
           room: liveRoom,
@@ -260,38 +1701,113 @@ async function fixture(
         return;
       } else if (path === "/staff/clinical-profiles")
         data =
-          patientId === "p1"
-            ? {
-                id: "profile",
-                status: "signed",
-                body: JSON.stringify({
-                  profile: {
-                    allergyAssessment: "recorded",
-                    allergies: [
-                      {
-                        name: "Penicillin",
-                        reaction: "Rash",
-                        severity: "unknown",
-                      },
-                    ],
-                  },
-                }),
-              }
-            : patientId === "p2"
+          signedProfile?.patientId === patientId
+            ? signedProfile
+            : patientId === "p1" && !options.noSignedProfile
               ? {
-                  id: "negative",
+                  id: "profile",
                   status: "signed",
                   body: JSON.stringify({
-                    profile: { allergyAssessment: "none", allergies: [] },
+                    profile: {
+                      allergyAssessment: "recorded",
+                      allergies: [
+                        {
+                          name: "Penicillin",
+                          reaction: "Rash",
+                          severity: "unknown",
+                        },
+                      ],
+                      ...(options.signedConditions
+                        ? {
+                            conditionAssessment: "recorded",
+                            chronicConditions: [
+                              {
+                                name: "Asthma",
+                                status: "active",
+                                sinceDate: "2020-01-02",
+                                notes: "Regular follow-up",
+                              },
+                              {
+                                name: "Eczema",
+                                status: "active",
+                                sinceDate: "2020-02-03",
+                                notes: "Skin care",
+                              },
+                              {
+                                name: "Third condition",
+                                status: "suspected",
+                                notes: "Full history remains accessible",
+                              },
+                            ],
+                          }
+                        : {}),
+                      ...(options.designPreview
+                        ? {
+                            allergyAssessment: "recorded",
+                            allergies: [
+                              {
+                                name: "بنسلين",
+                                reaction: "طفح جلدي",
+                                severity: "متوسطة",
+                              },
+                            ],
+                            conditionAssessment: "recorded",
+                            chronicConditions: [
+                              {
+                                name: "ربو",
+                                status: "active",
+                                sinceDate: "2024-03-12",
+                                notes: "متابعة دورية",
+                              },
+                            ],
+                            birthHistory: "ولادة طبيعية دون مضاعفات",
+                            medicalHistory: "التهابات تنفسية متكررة",
+                            surgicalHistory: "لا توجد عمليات سابقة",
+                            familyHistory: "تاريخ عائلي للحساسية",
+                          }
+                        : {}),
+                    },
                   }),
                 }
-              : null;
-      else if (path === "/staff/records")
+              : patientId === "p2"
+                ? {
+                    id: "negative",
+                    status: "signed",
+                    body: JSON.stringify({
+                      profile: {
+                        allergyAssessment: "none",
+                        allergies: [],
+                        conditionAssessment: "none",
+                        chronicConditions: [],
+                      },
+                    }),
+                  }
+                : null;
+      else if (
+        path === "/staff/records" &&
+        url.searchParams.get("kind") === "longitudinal_history" &&
+        options.draftHistoryError
+      ) {
+        await route.fulfill({
+          status: 503,
+          json: {
+            error: {
+              code: "unavailable",
+              message: "Cannot load saved allergy drafts",
+            },
+          },
+        });
+        return;
+      } else if (path === "/staff/records")
         data = records.filter(
           (r) =>
             r.patientId === patientId &&
+            (!url.searchParams.get("visitId") ||
+              (r as any).visitId === url.searchParams.get("visitId")) &&
             (!url.searchParams.get("kind") ||
-              url.searchParams.get("kind")!.split(",").includes(r.kind)),
+              url.searchParams.get("kind")!.split(",").includes(r.kind)) &&
+            (!url.searchParams.get("status") ||
+              r.status === url.searchParams.get("status")),
         );
     }
     await route.fulfill({ json: { data } });
@@ -304,6 +1820,24 @@ async function fixture(
     visits,
     orders,
     runtimeErrors,
+    async updateDiagnosisCatalog() {
+      diagnosisCatalog = [
+        { ...diagnosisCatalog[0], enabled: false },
+        {
+          id: "d2",
+          nameAr: "تشخيص ثان",
+          nameEn: "Second diagnosis",
+          code: "TEST2",
+          enabled: true,
+        },
+      ];
+      socket.send(
+        JSON.stringify({
+          action: "setting.update",
+          resource: "clinicalMasterData",
+        }),
+      );
+    },
     async arrival() {
       liveRoom = {
         patientId: "p2",
@@ -399,10 +1933,10 @@ test("patient switching retains clinical drafts and separates unknown from negat
   await fixture(page);
   const rooms = page.locator(".clinical-room-list");
   await rooms.locator('[data-visit-id="v1"]').click();
-  await page
-    .getByRole("button", { name: "التوثيق السريري", exact: true })
-    .click();
-  const history = page.locator('.clinical-note-form [name="history"]');
+  await page.getByRole("button", { name: "خطة العلاج", exact: true }).click();
+  const history = page.locator(
+    '.clinical-treatment-plan [name="instructions"]',
+  );
   await history.fill("First patient draft");
   await rooms.locator('[data-visit-id="v2"]').click();
   await expect(page.locator(".clinical-patient-summary")).not.toContainText(
@@ -417,6 +1951,420 @@ test("patient switching retains clinical drafts and separates unknown from negat
   await expect(page.locator(".clinical-allergies")).toContainText("غير معلومة");
   await rooms.locator('[data-visit-id="v1"]').click();
   await expect(history).toHaveValue("First patient draft");
+});
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} doctor complaint tab edits reception measurements without losing other vital signs`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const f = await fixture(page, { lang, fullIntake: true });
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    const tabs = page.locator(".clinical-workflow-tabs button");
+    await expect(tabs.nth(0)).toHaveText(
+      ar ? "الشكوى والقياسات" : "Complaint and measurements",
+    );
+    await expect(tabs.nth(1)).toHaveText(
+      ar ? "التاريخ المرضى" : "Medical history",
+    );
+    await tabs.nth(0).click();
+    const panel = page.locator(".clinical-intake-card");
+    await expect(
+      panel.locator('input[type="datetime-local"], [name="reason"]'),
+    ).toHaveCount(0);
+    await expect(
+      panel.getByRole("heading", {
+        name: ar ? "الشكوى والقياسات" : "Complaint and measurements",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await expect(panel.locator("details")).toHaveCount(0);
+    const weight = panel.locator('[name="weight"]');
+    await expect(weight).toHaveValue("18");
+    await expect(weight).toBeDisabled();
+    await expect(panel.locator('[name="pulse"]')).toHaveValue("90");
+    await expect(panel.locator('[name="oxygenSaturation"]')).toHaveValue("98");
+    await expect(panel.locator('[name="customScore"]')).toHaveValue("0");
+    await expect(panel.locator('[name="retiredMetric"]')).toHaveValue("7");
+    const originalPulse = structuredClone(
+      (f.visits[0].observations as any).pulse,
+    );
+    await panel
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await weight.fill("20");
+    await panel.locator('[name="chiefComplaint"]').fill("Reviewed complaint");
+    await panel
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(weight).toBeDisabled();
+    await expect(weight).toHaveValue("20");
+    const write = f.writes.find(
+      (w) => w.path === "/staff/visits/v1/observations",
+    )!;
+    expect(write.body).toMatchObject({
+      version: 1,
+      chiefComplaint: "Reviewed complaint",
+      reason: ar
+        ? "تحديث الشكوى والقياسات بواسطة الطبيب"
+        : "Physician updated complaint and measurements",
+    });
+    expect(write.body.observations.weight.measuredAt).toBe(
+      "2026-10-17T07:30:00.000Z",
+    );
+    expect(write.body.observations.pulse).toEqual(originalPulse);
+    expect(write.body.observations.customScore.value).toBe(0);
+    expect(write.body.observations.retiredMetric).toMatchObject({
+      value: 7,
+      unit: "mm",
+    });
+    await expect(page.locator(".clinical-complaint")).toContainText(
+      "Reviewed complaint",
+    );
+    await expect(page.locator(".clinical-measurements")).toContainText("20");
+    await page.reload();
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    await expect(weight).toHaveValue("20");
+    await expect(panel.locator("details")).toHaveCount(0);
+    expect(f.runtimeErrors).toEqual([]);
+  });
+}
+
+test("doctor saves intake changes before clinical finalization", async ({
+  page,
+}) => {
+  const f = await fixture(page, { lang: "en", fullIntake: true });
+  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  const panel = page.locator(".clinical-intake-card");
+  await panel.getByRole("button", { name: "Edit", exact: true }).click();
+  await panel.locator('[name="weight"]').fill("22");
+  const finish = page.getByRole("button", {
+    name: "Finish consultation: " + f.patients[0].name,
+    exact: true,
+  });
+  await finish.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText(
+    "This visit has unsaved work. Save it before finishing the consultation.",
+  );
+  await expect(
+    dialog.getByRole("button", { name: "Finish consultation", exact: true }),
+  ).toBeDisabled();
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  expect(f.writes.some((w) => w.path.endsWith("/finalize"))).toBe(false);
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(panel.locator('[name="weight"]')).toBeDisabled();
+  await finish.click();
+  await dialog
+    .getByRole("button", { name: "Finish consultation", exact: true })
+    .click();
+  await expect
+    .poll(() => f.writes.filter((w) => w.path.endsWith("/finalize")).length)
+    .toBe(1);
+  expect(f.writes.find((w) => w.path.endsWith("/finalize"))?.body.version).toBe(
+    2,
+  );
+});
+
+test("read-only doctor sees all intake without an edit action", async ({
+  page,
+}) => {
+  const f = await fixture(page, {
+    lang: "en",
+    fullIntake: true,
+    permissions: ["patients.read", "clinical.read"],
+  });
+  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  const panel = page.locator(".clinical-intake-card");
+  await expect(panel).toContainText("سعال وحرارة منذ يومين");
+  await expect(panel).toContainText("Pulse");
+  await expect(panel).toContainText("90");
+  await expect(panel).toContainText("Oxygen saturation");
+  await expect(panel).toContainText("98");
+  await expect(panel).toContainText("retiredMetric");
+  await expect(
+    panel.getByRole("button", { name: "Edit", exact: true }),
+  ).toHaveCount(0);
+  expect(f.writes).toEqual([]);
+});
+
+test("doctor intake drafts stay with their visit and conflicts preserve entered measurements", async ({
+  page,
+}) => {
+  const f = await fixture(page, {
+    lang: "en",
+    fullIntake: true,
+    intakeConflict: true,
+  });
+  const room = page.locator(".clinical-room-list");
+  await room.locator('[data-visit-id="v1"]').click();
+  const panel = page.locator(".clinical-intake-card");
+  const weight = panel.locator('[name="weight"]');
+  await panel.getByRole("button", { name: "Edit", exact: true }).click();
+  await weight.fill("21");
+  await room.locator('[data-visit-id="v2"]').click();
+  await expect(weight).toHaveValue("18");
+  await expect(weight).toBeDisabled();
+  await room.locator('[data-visit-id="v1"]').click();
+  await expect(weight).toHaveValue("21");
+  await expect(weight).toBeDisabled();
+  await panel.getByRole("button", { name: "Edit", exact: true }).click();
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(panel.getByRole("alert")).toContainText(
+    "Synthetic visit changed",
+  );
+  await expect(weight).toHaveValue("21");
+  await expect(panel.locator('[name="reason"]')).toHaveCount(0);
+  expect(f.writes.filter((w) => /\/observations$/.test(w.path))).toHaveLength(
+    1,
+  );
+  expect(f.writes.find((w) => /\/observations$/.test(w.path))?.path).toBe(
+    "/staff/visits/v1/observations",
+  );
+});
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} saved allergy draft appears immediately in the patient summary without signing`, async ({
+    page,
+  }) => {
+    const f = await fixture(page, { lang, noSignedProfile: true });
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    await page
+      .getByRole("button", {
+        name: lang === "ar" ? "التاريخ المرضى" : "Medical history",
+        exact: true,
+      })
+      .click();
+    const form = page.locator("#clinical-tab-panel form").first();
+    await expect(form.locator('[name="allergyAssessment"]')).toHaveCount(0);
+    await expect(
+      form.getByRole("button", {
+        name: lang === "ar" ? "إضافة" : "Add",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    const entry = form.locator('[data-kind="allergy"]');
+    await entry
+      .getByLabel(lang === "ar" ? "الاسم" : "Name", { exact: true })
+      .fill("Latex");
+    await entry
+      .getByLabel(lang === "ar" ? "التفاعل" : "Reaction", { exact: true })
+      .fill("Itching");
+    await entry
+      .getByLabel(lang === "ar" ? "الشدة" : "Severity", { exact: true })
+      .fill("moderate");
+    const banner = page.locator(".clinical-allergies");
+    await expect(banner).not.toContainText("Latex");
+    await form
+      .getByRole("button", {
+        name: lang === "ar" ? "حفظ" : "Save",
+        exact: true,
+      })
+      .click();
+    await expect
+      .poll(
+        () =>
+          f.writes.filter((w) => w.path === "/staff/clinical-profiles").length,
+      )
+      .toBe(1);
+    await expect(banner).toContainText("Latex", { timeout: 7000 });
+    await expect(banner).toContainText("Itching");
+    await expect(banner).not.toContainText(
+      lang === "ar" ? "مسودة غير موقعة" : "Unsigned draft",
+    );
+    await expect(banner).toHaveAttribute("data-recorded", "true");
+    expect(f.writes.some((w) => w.path.endsWith("/sign"))).toBe(false);
+    await page.reload();
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    await expect(banner).toContainText("Latex");
+    await expect(banner).not.toContainText(
+      lang === "ar" ? "مسودة غير موقعة" : "Unsigned draft",
+    );
+    await page.locator('.clinical-room-list [data-visit-id="v2"]').click();
+    await expect(banner).not.toContainText("Latex");
+    await expect(banner).toContainText(
+      lang === "ar" ? "لا توجد حساسية" : "No allergies",
+    );
+  });
+}
+
+for (const draftAssessment of ["recorded", "none"] as const) {
+  test(`a ${draftAssessment} draft keeps the signed allergy and its own assessment visible`, async ({
+    page,
+  }) => {
+    await fixture(page, { lang: "en", draftAssessment });
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    const banner = page.locator(".clinical-allergies");
+    await expect(banner).toContainText("Penicillin");
+    await expect(banner).not.toContainText("Unsigned draft");
+    await expect(banner).toHaveAttribute("data-recorded", "true");
+    if (draftAssessment === "recorded") {
+      await expect(banner).toContainText("Latex");
+      await banner
+        .locator(".clinical-allergy-assessment")
+        .filter({ hasText: "Latex" })
+        .getByRole("button", { name: "Details", exact: true })
+        .click();
+      await expect(page.getByRole("dialog")).toContainText("Latex");
+      await expect(page.getByRole("dialog")).toContainText("moderate");
+      await expect(page.getByRole("dialog")).not.toContainText("Penicillin");
+    } else
+      await expect(banner).toContainText(
+        "No allergies in the recorded assessment",
+      );
+  });
+}
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} saved chronic conditions appear in the upper summary and stay with their patient`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const f = await fixture(page, { lang, noSignedProfile: true });
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    await page
+      .getByRole("button", {
+        name: ar ? "التاريخ المرضى" : "Medical history",
+        exact: true,
+      })
+      .click();
+    const form = page.locator("#clinical-tab-panel form").first();
+    await expect(form.locator('[name="conditionAssessment"]')).toHaveCount(0);
+    const entry = form.locator('[data-kind="condition"]');
+    await entry
+      .getByLabel(ar ? "الاسم" : "Name", { exact: true })
+      .fill("Asthma");
+    await form
+      .getByRole("combobox", { name: ar ? "الحالة" : "Status", exact: true })
+      .selectOption("active");
+    await form
+      .getByLabel(ar ? "تاريخ البداية" : "Onset date", { exact: true })
+      .fill("2020-01-02");
+    await form
+      .getByLabel(ar ? "ملاحظات" : "Notes", { exact: true })
+      .fill("Regular follow-up");
+    const summary = page.locator(".clinical-chronic-conditions");
+    await expect(summary).not.toContainText("Asthma");
+    await form
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(summary).toContainText("Asthma");
+    await expect(summary).toContainText(ar ? "نشط" : "Active");
+    await expect(summary).toContainText("2020");
+    await expect(summary).toContainText("Regular follow-up");
+    await expect(summary).not.toContainText(
+      ar ? "مسودة غير موقعة" : "Unsigned draft",
+    );
+    expect(f.writes.some((w) => w.path.endsWith("/sign"))).toBe(false);
+    await page.reload();
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    await expect(summary).toContainText("Asthma");
+    await page.locator('.clinical-room-list [data-visit-id="v2"]').click();
+    await expect(summary).not.toContainText("Asthma");
+    await expect(summary).toContainText(
+      ar ? "لا توجد أمراض مزمنة" : "No chronic conditions",
+    );
+    await page.locator('.clinical-room-list [data-visit-id="v3"]').click();
+    await expect(summary).toContainText(ar ? "غير معلومة" : "unknown");
+  });
+}
+
+for (const draftConditionAssessment of ["recorded", "none"] as const) {
+  test(`a ${draftConditionAssessment} chronic draft retains signed conditions and opens the matching details`, async ({
+    page,
+  }) => {
+    await fixture(page, {
+      lang: "en",
+      signedConditions: true,
+      draftConditionAssessment,
+    });
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    const summary = page.locator(".clinical-chronic-conditions");
+    await expect(summary).toContainText("Asthma");
+    await expect(summary).not.toContainText("Unsigned draft");
+    await summary
+      .locator(".clinical-condition-assessment")
+      .filter({ hasText: "Asthma" })
+      .getByRole("button", { name: "Details", exact: true })
+      .click();
+    await expect(page.getByRole("dialog")).toContainText("Third condition");
+    await expect(page.getByRole("dialog")).toContainText(
+      "Full history remains accessible",
+    );
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Close", exact: true })
+      .click();
+    if (draftConditionAssessment === "recorded") {
+      await expect(summary).toContainText("Diabetes");
+      await summary
+        .locator(".clinical-condition-assessment")
+        .filter({ hasText: "Diabetes" })
+        .getByRole("button", { name: "Details", exact: true })
+        .click();
+      await expect(page.getByRole("dialog")).toContainText("Diabetes");
+      await expect(page.getByRole("dialog")).not.toContainText("Asthma");
+    } else
+      await expect(summary).toContainText(
+        "No chronic conditions in the recorded assessment",
+      );
+  });
+}
+
+for (const failedRead of ["signed", "draft"] as const) {
+  test(`a failed ${failedRead} chronic-condition read does not claim a negative assessment`, async ({
+    page,
+  }) => {
+    await fixture(page, {
+      lang: "en",
+      signedConditions: true,
+      historyError: failedRead === "signed",
+      draftHistoryError: failedRead === "draft",
+    });
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    const summary = page.locator(".clinical-chronic-conditions");
+    await expect(summary.getByRole("alert")).toBeVisible();
+    await expect(summary).not.toContainText("No chronic conditions");
+    if (failedRead === "draft") await expect(summary).toContainText("Asthma");
+  });
+}
+
+test("signing an allergy draft preserves its summary without status badges", async ({
+  page,
+}) => {
+  await fixture(page, {
+    lang: "en",
+    draftAssessment: "recorded",
+    noSignedProfile: true,
+  });
+  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  const banner = page.locator(".clinical-allergies");
+  await expect(banner).toContainText("Latex");
+  await expect(banner).not.toContainText("Unsigned draft");
+  await page
+    .getByRole("button", { name: "Finish consultation: آدم أحمد", exact: true })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Finish consultation", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Medical history", exact: true })
+    .click();
+  await expect(banner).toContainText("Latex");
+  await expect(banner).not.toContainText("Previous signed record");
+  await expect(banner).not.toContainText("Unsigned draft");
+});
+
+test("failed saved allergy draft reads keep the signed alert visible", async ({
+  page,
+}) => {
+  await fixture(page, { lang: "en", draftHistoryError: true });
+  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  const banner = page.locator(".clinical-allergies");
+  await expect(banner).toContainText("Penicillin");
+  await expect(banner).toContainText("Cannot load saved allergy drafts");
+  await expect(banner).not.toContainText("No allergies");
 });
 
 test("historical result conflict preserves entered text and does not switch to the current visit", async ({
@@ -504,7 +2452,13 @@ for (const failLatestDetail of [false, true])
     await expect(
       dialog.getByRole("button", { name: "حفظ النتيجة", exact: true }),
     ).toBeDisabled();
-    if (failLatestDetail) await expect(dialog.getByRole("button", {name: "إعادة تحميل بيانات الفحص", exact: true})).toBeVisible();
+    if (failLatestDetail)
+      await expect(
+        dialog.getByRole("button", {
+          name: "إعادة تحميل بيانات الفحص",
+          exact: true,
+        }),
+      ).toBeVisible();
     await dialog
       .getByRole("button", { name: "تحميل أحدث بيانات الفحص", exact: true })
       .click();
@@ -535,6 +2489,20 @@ for (const width of [390, 768, 1440])
     await page.setViewportSize({ width, height: 1100 });
     await fixture(page, { longContent: true });
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    if (width < 850) {
+      expect(
+        await page
+          .locator(".clinical-room-item")
+          .first()
+          .evaluate((el) => el.getBoundingClientRect().width),
+      ).toBeGreaterThanOrEqual(225);
+      expect(
+        await page
+          .locator(".clinical-room-name > strong")
+          .first()
+          .evaluate((el) => el.getBoundingClientRect().width),
+      ).toBeGreaterThanOrEqual(80);
+    }
     await expect(page.locator(".clinical-patient-summary")).toContainText(
       "Influenza",
     );
@@ -552,10 +2520,10 @@ test("new room arrival does not steal the selected patient or clinical draft", a
 }) => {
   const f = await fixture(page);
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
-  await page
-    .getByRole("button", { name: "التوثيق السريري", exact: true })
-    .click();
-  const history = page.locator('.clinical-note-form [name="history"]');
+  await page.getByRole("button", { name: "خطة العلاج", exact: true }).click();
+  const history = page.locator(
+    '.clinical-treatment-plan [name="instructions"]',
+  );
   await history.fill("Preserve selected patient during live updates");
   const dashboard = page.waitForResponse((r) =>
     r.url().includes("/staff/dashboard"),
@@ -565,9 +2533,11 @@ test("new room arrival does not steal the selected patient or clinical draft", a
   await expect(
     page.locator('.clinical-room-list [data-visit-id="v1"]'),
   ).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".clinical-patient-summary h2")).toHaveText(
-    "آدم أحمد",
-  );
+  await expect(
+    page.locator(
+      '.clinical-room-list [data-visit-id="v1"] .clinical-room-name > strong',
+    ),
+  ).toHaveText("آدم أحمد");
   await expect(history).toHaveValue(
     "Preserve selected patient during live updates",
   );

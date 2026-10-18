@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { FamilyMessageComposer } from "./family-message-composer";
+import { PatientNationalIdBadge } from "./patient-national-id-badge";
+import { PatientName } from "./patient-name";
 import { hasPermission, staffWorkspaceRole } from "./workspace-model";
 import { api, download, field, list, children, type Row } from "./api";
 import {
@@ -230,7 +232,7 @@ export function Conversation({
       <>
         {!guardian && !reception && thread.patientName && (
           <p className="conversation-context">
-            {t("patient")}: {thread.patientName}
+            {t("patient")}: <PatientName>{thread.patientName}</PatientName>
           </p>
         )}
         <State resource={messages}>
@@ -801,7 +803,16 @@ export function GuardianChildren() {
               )
             }
             columns={[
-              { key: "name", title: t("name") },
+              {
+                key: "name",
+                title: t("name"),
+                render: (child) => (
+                  <span className="patient-name-with-badges">
+                    <PatientName>{child.name}</PatientName>
+                    <PatientNationalIdBadge patient={child} />
+                  </span>
+                ),
+              },
               { key: "dob", title: t("dob") },
               { key: "relationship", title: t("relationship") },
               {
@@ -855,6 +866,8 @@ export function GuardianChildren() {
           }
         >
           <CommandForm
+            editFirst
+            editKey={patient.id + ":" + patient.version}
             key={patient.id + "|" + patient.version}
             reset={false}
             onSubmit={(values) =>
@@ -908,6 +921,8 @@ export function Profile() {
     <Card title={t("profile")}>
       <State resource={r}>
         <CommandForm
+          editFirst
+          editKey={actor?.id + ":" + r.data?.version}
           reset={false}
           onSubmit={(v) =>
             api("/guardian/profile", "PUT", {

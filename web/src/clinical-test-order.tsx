@@ -41,6 +41,8 @@ export function ClinicalTestOrder({
       )}
       {capture && (
         <CommandForm
+          editFirst={!!result}
+          editKey={test.id + ":" + test.version}
           disabled={stale}
           reset={false}
           submitLabel={ar ? "حفظ النتيجة" : "Save result"}
@@ -76,6 +78,8 @@ export function ClinicalTestOrder({
       )}
       {!guardian && can("clinical.sign") && test.status === "resulted" && (
         <CommandForm
+          editFirst
+          editKey={test.id + ":" + test.version}
           disabled={stale}
           submitLabel={
             ar ? "مراجعة واعتماد النتيجة" : "Review and approve result"

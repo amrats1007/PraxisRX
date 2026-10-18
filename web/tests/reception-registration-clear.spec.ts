@@ -74,11 +74,11 @@ async function choose(dialog: Locator, name: string, query = "Nour") {
 }
 
 async function clinical(dialog: Locator) {
-  await section(dialog, ".registration-complaint-details");
+  await section(dialog, ".registration-intake-details");
   await dialog
     .getByLabel("Chief complaint", { exact: true })
     .fill("Synthetic complaint to clear");
-  await section(dialog, ".registration-measurements-details");
+  await section(dialog, ".registration-intake-details");
   await dialog.getByLabel("Weight", { exact: true }).fill("12");
   await dialog.getByLabel("Temperature", { exact: true }).fill("37.2");
   await dialog.getByLabel("Height", { exact: true }).fill("90");
@@ -90,18 +90,17 @@ async function clinical(dialog: Locator) {
 async function booking(dialog: Locator) {
   await dialog.getByRole("button", { name: "Book visit", exact: true }).click();
   await dialog.getByLabel("Date", { exact: true }).fill("2026-10-20");
-  await dialog.getByLabel("Booking position", { exact: true }).fill("9");
   await dialog
     .getByLabel("Organizational notes", { exact: true })
     .fill("Synthetic booking notes to clear");
 }
 
 async function emptyClinical(dialog: Locator) {
-  await section(dialog, ".registration-complaint-details");
+  await section(dialog, ".registration-intake-details");
   await expect(
     dialog.getByLabel("Chief complaint", { exact: true }),
   ).toHaveValue("");
-  await section(dialog, ".registration-measurements-details");
+  await section(dialog, ".registration-intake-details");
   for (const name of ["Weight", "Temperature", "Height"])
     await expect(dialog.getByLabel(name, { exact: true })).toHaveValue("");
   await expect(
@@ -242,7 +241,7 @@ test("combined Clear returns to blank creation and removes both arrival and book
   );
   await expect(
     dialog.getByLabel("Booking position", { exact: true }),
-  ).toHaveValue("3");
+  ).toHaveCount(0);
   await expect(
     dialog.getByLabel("Organizational notes", { exact: true }),
   ).toHaveValue("");
@@ -335,7 +334,7 @@ test("running and uncertain saves block Clear across reopening and still replay 
     dialog.getByRole("button", { name: "Clear", exact: true }),
   ).toBeVisible();
   await choose(dialog, f.patient.name);
-  await section(dialog, ".registration-complaint-details");
+  await section(dialog, ".registration-intake-details");
   await dialog
     .getByLabel("Chief complaint", { exact: true })
     .fill("Frozen complaint");
@@ -384,7 +383,7 @@ test("running and uncertain saves block Clear across reopening and still replay 
   await expect(
     dialog.getByRole("button", { name: "Clear", exact: true }),
   ).toBeDisabled();
-  await section(dialog, ".registration-complaint-details");
+  await section(dialog, ".registration-intake-details");
   await expect(
     dialog.getByLabel("Chief complaint", { exact: true }),
   ).toHaveValue("Frozen complaint");

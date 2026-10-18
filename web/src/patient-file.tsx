@@ -14,6 +14,8 @@ import {
   useResource,
 } from "./ui";
 import { PatientSearch } from "./patient-search";
+import { PatientNationalIdBadge } from "./patient-national-id-badge";
+import { PatientName } from "./patient-name";
 import { AppointmentSchedule } from "./appointment-schedule";
 import { patientBirthDate } from "./patient-birth";
 import { PatientVisitHistory } from "./patient-visit-history";
@@ -24,7 +26,7 @@ import {
 import { PatientGuardianLinks } from "./patient-guardian-links";
 import { RegistrationDialog } from "./registration-dialog";
 import { ProfileSummary } from "./clinical-history";
-import { hasPermission } from "./workspace-model";
+import { hasPermission, workspaceNavigation } from "./workspace-model";
 import {
   receptionCapabilities,
   receptionAge,
@@ -282,9 +284,11 @@ export function PatientFile({ clinic }: { clinic: Row }) {
             <div className="patient-file-identity">
               <div>
                 <h2>
-                  {identity.name ||
-                    selection.patientName ||
-                    (ar ? "ملف الطفل" : "Patient file")}
+                  <PatientName>
+                    {identity.name ||
+                      selection.patientName ||
+                      (ar ? "ملف الطفل" : "Patient file")}
+                  </PatientName>
                 </h2>
                 {c.registryRead && patient.data && (
                   <p>
@@ -294,6 +298,7 @@ export function PatientFile({ clinic }: { clinic: Row }) {
                   </p>
                 )}
                 <p className="reception-file-number">
+                  <PatientNationalIdBadge patient={identity} />{" "}
                   {ar ? "رقم المريض: " : "Patient number: "}
                   <bdi dir="ltr">{patientNumber}</bdi>
                   {c.registryRead && patient.data?.address && (
@@ -348,12 +353,9 @@ export function PatientFile({ clinic }: { clinic: Row }) {
                 )}
               </div>
               <div className="row-actions">
-                {(c.queueRead ||
-                  c.booking ||
-                  c.intake ||
-                  c.registryWrite ||
-                  receptionFinanceAccess(actor) ||
-                  c.captureResults) && (
+                {workspaceNavigation(actor, "work").some(
+                  (item) => item.id === "reception",
+                ) && (
                   <button
                     onClick={() =>
                       navigate?.("reception", {

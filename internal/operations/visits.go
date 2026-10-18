@@ -35,6 +35,7 @@ type visitInput struct {
 }
 
 func (s *Service) visits(m *http.ServeMux, mw core.Middleware) {
+	s.route(m, mw, "GET", "staff/reception/intake-settings", "visits.intake", s.intakeSettings)
 	s.route(m, mw, "POST", "staff/visits/{id}/payment-choice", "queue.manage|visits.manage", s.visitPaymentChoice)
 	s.route(m, mw, "POST", "staff/visits/{id}/registration", "queue.manage|visits.manage", s.registration)
 	s.route(m, mw, "POST", "staff/visits/{id}/carry-forward", "queue.manage|visits.manage", s.carryForward)
@@ -53,12 +54,12 @@ func (s *Service) visits(m *http.ServeMux, mw core.Middleware) {
 		handleOperationCommandResult(w, r, "visit.room_entry", v, err)
 	})
 	s.route(m, mw, "POST", "staff/visits/{id}/room-exit", "queue.manage|visits.manage", func(w http.ResponseWriter, r *http.Request) {
-		var in versionInput
+		var in roomExitInput
 		if err := core.Decode(r, &in); err != nil {
 			core.Fail(w, r, err)
 			return
 		}
-		v, err := s.RoomExit(r.Context(), core.ActorFrom(r.Context()), core.Key(r), r.PathValue("id"), in.Version)
+		v, err := s.RoomExit(r.Context(), core.ActorFrom(r.Context()), core.Key(r), r.PathValue("id"), in.Version, in.Status)
 		handleOperationCommandResult(w, r, "visit.room_exit", v, err)
 	})
 	s.route(m, mw, "POST", "staff/visits/{id}/queue", "queue.manage|visits.manage", s.queue)
@@ -165,6 +166,9 @@ func (s *Service) visitList(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	out, err := pageRows(w, r, s.e.DB, "SELECT v.*,p.name AS patient_name,p.dob AS patient_dob,"+patientNumberFields+visitPaymentFields+" FROM visits v JOIN patients p ON p.id=v.patient_id WHERE "+where+" ORDER BY v.created_at DESC,v.id DESC", args...)
+	if err == nil {
+		err = addPatientNationalIDs(r.Context(), s.e.DB, core.ActorFrom(r.Context()), out)
+	}
 	projectVisits(out, core.ActorFrom(r.Context()))
 	core.Handle(w, r, out, err)
 }
@@ -457,12 +461,25 @@ func (s *Service) RoomEntry(ctx context.Context, a core.Actor, key, id string, v
 		if err := core.Version(tx, ctx, "visits", id, version); err != nil {
 			return nil, err
 		}
-		var status, required, body, complaint string
-		if err := tx.QueryRowContext(ctx, "SELECT status,requirements,observations,chief_complaint FROM visits WHERE id=?", id).Scan(&status, &required, &body, &complaint); err != nil {
+		var patient, status, required, body, complaint string
+		if err := tx.QueryRowContext(ctx, "SELECT patient_id,status,requirements,observations,chief_complaint FROM visits WHERE id=?", id).Scan(&patient, &status, &required, &body, &complaint); err != nil {
 			return nil, err
 		}
-		if status != "waiting" {
+		if status != "waiting" && status != "post_consultation" {
 			return nil, core.E("visit_not_waiting", 409)
+		}
+		if status == "post_consultation" {
+			root, err := canonicalPatient(ctx, tx, patient)
+			if err != nil {
+				return nil, err
+			}
+			var active int
+			if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM visits WHERE id<>? AND patient_id IN "+staffPatientFamily+" AND status IN ('waiting','in_room')", id, root).Scan(&active); err != nil {
+				return nil, err
+			}
+			if active > 0 {
+				return nil, core.E("patient_already_arrived", 409)
+			}
 		}
 		day, err := s.queueDay()
 		if err != nil {
@@ -472,22 +489,12 @@ func (s *Service) RoomEntry(ctx context.Context, a core.Actor, key, id string, v
 		if err != nil {
 			return nil, err
 		}
-		if operatingDay != day {
+		if operatingDay > day {
 			return nil, core.E("visit_operating_day_mismatch", 409)
 		}
-		cohort, err := s.currentQueue(ctx, tx)
+		warnings, err := s.roomEntryWarnings(ctx, tx, id, status)
 		if err != nil {
 			return nil, err
-		}
-		head := ""
-		for _, v := range cohort {
-			if v["status"] == "waiting" {
-				head = v["id"].(string)
-				break
-			}
-		}
-		if head != id {
-			return nil, core.E("visit_not_next", 409)
 		}
 		var keys []string
 		var values map[string]Measurement
@@ -506,23 +513,46 @@ func (s *Service) RoomEntry(ctx context.Context, a core.Actor, key, id string, v
 				return nil, core.E("intake_incomplete", 409)
 			}
 		}
-		var active int
-		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM room_sessions WHERE exited_at IS NULL").Scan(&active); err != nil {
-			return nil, err
-		}
-		if active > 0 {
-			return nil, core.E("room_occupied", 409)
-		}
 		if _, err := tx.ExecContext(ctx, "INSERT INTO room_sessions(id,visit_id,entered_at,entered_by) VALUES(?,?,?,?)", core.ID(), id, s.now(), a.ID); err != nil {
 			return nil, err
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE visits SET status='in_room',version=version+1 WHERE id=?", id); err != nil {
 			return nil, err
 		}
-		return visitRow(ctx, tx, id)
+		result, err := visitRow(ctx, tx, id)
+		if err == nil && len(warnings) > 0 {
+			result["entryWarnings"] = warnings
+		}
+		return result, err
 	})
 }
-func (s *Service) RoomExit(ctx context.Context, a core.Actor, key, id string, version int64) (any, error) {
+
+func (s *Service) roomEntryWarnings(ctx context.Context, q queryer, id, status string) ([]string, error) {
+	warnings := []string{}
+	if status != "waiting" {
+		return warnings, nil
+	}
+	cohort, err := s.currentQueue(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	for _, visit := range cohort {
+		if visit["status"] == "waiting" {
+			if visit["id"] != id {
+				warnings = append(warnings, "out_of_turn")
+			}
+			break
+		}
+	}
+	return warnings, nil
+}
+
+type roomExitInput struct {
+	Version int64  `json:"version"`
+	Status  string `json:"status,omitempty"`
+}
+
+func (s *Service) RoomExit(ctx context.Context, a core.Actor, key, id string, version int64, status string) (any, error) {
 	if a.Portal != "staff" {
 		return nil, core.E("forbidden", 403)
 	}
@@ -530,7 +560,14 @@ func (s *Service) RoomExit(ctx context.Context, a core.Actor, key, id string, ve
 		return nil, core.E("forbidden", 403)
 	}
 	ctx = receptionCommandAuthority(ctx, a, "queue.manage|visits.manage")
-	return s.e.Command(ctx, a, key, "visit.room_exit", id, versionInput{version}, func(tx *sql.Tx) (any, error) {
+	return s.e.Command(ctx, a, key, "visit.room_exit", id, roomExitInput{version, status}, func(tx *sql.Tx) (any, error) {
+		nextStatus := status
+		if nextStatus == "" {
+			nextStatus = "post_consultation"
+		}
+		if nextStatus != "waiting" && nextStatus != "post_consultation" {
+			return nil, core.E("invalid_input", 400)
+		}
 		if err := core.Version(tx, ctx, "visits", id, version); err != nil {
 			return nil, err
 		}
@@ -550,11 +587,18 @@ func (s *Service) RoomExit(ctx context.Context, a core.Actor, key, id string, ve
 		if _, err := tx.ExecContext(ctx, "UPDATE room_sessions SET exited_at=?,exited_by=? WHERE id=?", s.now(), a.ID, session); err != nil {
 			return nil, err
 		}
-		if err := clinic.EmitPostTasks(ctx, tx, s.e, a, id, true); err != nil {
+		if nextStatus == "post_consultation" {
+			if err := clinic.EmitPostTasks(ctx, tx, s.e, a, id, true); err != nil {
+				return nil, err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE visits SET status=?,version=version+1 WHERE id=?", nextStatus, id); err != nil {
 			return nil, err
 		}
-		if _, err := tx.ExecContext(ctx, "UPDATE visits SET status='post_consultation',version=version+1 WHERE id=?", id); err != nil {
-			return nil, err
+		if nextStatus == "waiting" {
+			if err := s.autoOrderWaiting(ctx, tx); err != nil {
+				return nil, err
+			}
 		}
 		return visitRow(ctx, tx, id)
 	})
@@ -594,7 +638,7 @@ func (s *Service) queue(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		if operatingDay != day {
+		if operatingDay > day {
 			return nil, core.E("visit_operating_day_mismatch", 409)
 		}
 		cohort, err := s.currentQueue(ctx, tx)
@@ -745,6 +789,10 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	out["queueHasMore"] = queueMore
 	out["queue"] = queue
+	if err = addPatientNationalIDs(ctx, s.e.DB, core.ActorFrom(ctx), queue); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	projectVisits(queue, core.ActorFrom(ctx))
 	room, err := rows(ctx, s.e.DB, "SELECT rs.visit_id,v.patient_id,p.name AS patient_name,rs.entered_at,"+patientNumberFields+" FROM room_sessions rs JOIN visits v ON v.id=rs.visit_id JOIN patients p ON p.id=v.patient_id WHERE rs.exited_at IS NULL")
 	if err != nil {
@@ -752,6 +800,11 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out["room"] = nil
+	out["rooms"] = room
+	if err = addPatientNationalIDs(ctx, s.e.DB, core.ActorFrom(ctx), room); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	if len(room) > 0 {
 		out["room"] = room[0]
 	}
@@ -767,6 +820,10 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 			tasks = tasks[:limit]
 		}
 		out["tasksHasMore"] = tasksMore
+		if err = addPatientNationalIDs(ctx, s.e.DB, core.ActorFrom(ctx), tasks); err != nil {
+			core.Fail(w, r, err)
+			return
+		}
 		out["tasks"] = tasks
 	}
 	core.SetPageHeaders(w, limit, offset, queueMore || tasksMore)

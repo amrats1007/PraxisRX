@@ -109,7 +109,7 @@
 
 #reception-registration-dialog.registration-design .registration-name-field {
   grid-column: 1;
-  grid-row: 1;
+  grid-row: 2;
 }
 
 #reception-registration-dialog.registration-design
@@ -117,24 +117,29 @@
   > .patient-birth-fields {
   position: relative;
   grid-column: 2;
-  grid-row: 1;
+  grid-row: 2;
   gap: 7px;
 }
 
 #reception-registration-dialog.registration-design .registration-phone-field {
   grid-column: 1;
-  grid-row: 2;
+  grid-row: 3;
 }
 
 #reception-registration-dialog.registration-design .registration-address-field {
   grid-column: 2;
-  grid-row: 2;
+  grid-row: 3;
 }
 
 #reception-registration-dialog.registration-design .registration-gender-field {
   grid-column: 1;
-  grid-row: 3;
+  grid-row: 4;
   min-width: 0;
+}
+
+#reception-registration-dialog.registration-design .patient-national-id-field {
+  grid-column: 1 / -1;
+  grid-row: 1;
 }
 
 #reception-registration-dialog.registration-design .patient-birth-choice {
@@ -247,7 +252,7 @@
 #reception-registration-dialog.registration-design.registration-design--patient-only
   .registration-gender-field {
   display: block;
-  grid-row: 2;
+  grid-row: 3;
   margin: 0;
   padding: 0;
   border: 0;
@@ -262,14 +267,20 @@
 #reception-registration-dialog.registration-design.registration-design--patient-only
   .registration-new-grid
   > .patient-birth-fields {
-  grid-row: 2;
+  grid-row: 3;
 }
 
 #reception-registration-dialog.registration-design.registration-design--patient-only
   .registration-phone-field,
 #reception-registration-dialog.registration-design.registration-design--patient-only
   .registration-address-field {
-  grid-row: 3;
+  grid-row: 4;
+}
+
+#reception-registration-dialog.registration-design.registration-design--patient-only
+  .patient-national-id-field {
+  grid-column: 1 / -1;
+  grid-row: 1;
 }
 
 #reception-registration-dialog.registration-design.registration-design--patient-only
@@ -490,10 +501,78 @@
 }
 
 #reception-registration-dialog.registration-design .registration-payment {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px 18px;
   margin-block: 2px 0;
-  padding: 13px 16px;
-  border-radius: 9px;
-  background: var(--bg);
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+#reception-registration-dialog.registration-design
+  .registration-payment
+  :is(.registration-visit-price, .field) {
+  gap: 8px;
+  margin: 0;
+}
+
+#reception-registration-dialog.registration-design
+  .registration-payment
+  :is(.registration-visit-price, .field)
+  > span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+#reception-registration-dialog.registration-design
+  .registration-payment
+  :is(select, .registration-visit-price strong) {
+  min-height: 48px;
+  border-radius: 8px;
+  line-height: 1.4;
+}
+
+#reception-registration-dialog.registration-design
+  .registration-payment
+  select {
+  height: 48px;
+  padding-block: 10px;
+  background-color: var(--bg);
+}
+
+#reception-registration-dialog.registration-design
+  .registration-payment
+  > .visit-payment-choice {
+  display: contents;
+}
+#reception-registration-dialog.registration-design
+  .registration-payment:has([name="transferType"]) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 600px) {
+  #reception-registration-dialog.registration-design
+    .registration-payment:has([name="transferType"]) {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  }
+
+  #reception-registration-dialog.registration-design
+    .registration-payment:has([name="transferType"])
+    .registration-visit-price {
+    grid-column: 1 / -1;
+  }
+
+  #reception-registration-dialog.registration-design
+    .registration-payment:has([name="transferType"])
+    .registration-visit-price
+    strong {
+    font-size: 22px;
+  }
 }
 
 #reception-registration-dialog.registration-design
@@ -553,18 +632,8 @@
   grid-row: 1;
 }
 
-#reception-registration-dialog.registration-design .registration-queue-field {
-  grid-column: 1;
-}
-
 #reception-registration-dialog.registration-design
   .registration-visit-fields
-  .registration-notes-field {
-  grid-column: span 2;
-}
-
-#reception-registration-dialog.registration-design
-  .registration-visit-section[data-mode="booking"]
   .registration-notes-field {
   grid-column: 1 / -1;
 }
@@ -621,10 +690,6 @@
 
 #reception-registration-dialog.registration-design .registration-intake-details,
 #reception-registration-dialog.registration-design
-  .registration-complaint-details,
-#reception-registration-dialog.registration-design
-  .registration-measurements-details,
-#reception-registration-dialog.registration-design
   .registration-results-details,
 #reception-registration-dialog.registration-design .registration-arrival-time {
   margin: 0;
@@ -633,8 +698,21 @@
 }
 
 #reception-registration-dialog.registration-design
+  .registration-arrival-time:not([open]) {
+  padding-block-end: 0;
+}
+
+#reception-registration-dialog.registration-design
+  .modal-content:has(
+    > .registration-content-fields
+      > .registration-arrival-time:last-child:not([open])
+  ) {
+  padding-block-end: 8px;
+}
+
+#reception-registration-dialog.registration-design
   .registration-visit-section
-  + :is(.registration-intake-details, .registration-complaint-details) {
+  + .registration-intake-details {
   margin-block-start: 16px;
 }
 
@@ -757,12 +835,12 @@
 
 #reception-registration-dialog.registration-design
   .registration-identity-compact {
-  min-height: 110px;
+  min-height: 0;
   margin: 12px 0 0;
   padding: 12px 14px;
-  border: 0;
+  border: 1px solid var(--border);
   border-radius: 9px;
-  background: var(--bg);
+  background: var(--surface);
 }
 
 #reception-registration-dialog.registration-design
@@ -811,48 +889,6 @@
   padding: 4px 9px;
   font-size: 11px;
   line-height: 1.6;
-}
-
-#reception-registration-dialog.registration-design
-  .registration-identity-compact
-  .registration-patient-details {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px 16px;
-  margin: 6px 0 0;
-  padding: 0;
-  border: 0;
-}
-
-#reception-registration-dialog.registration-design
-  .registration-identity-compact
-  .registration-patient-details
-  > div {
-  display: flex;
-  grid-column: auto;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-  line-height: 1.7;
-}
-
-#reception-registration-dialog.registration-design
-  .registration-identity-compact
-  .registration-patient-details
-  dt {
-  flex-shrink: 0;
-  margin: 0;
-  font-size: 11px;
-}
-
-#reception-registration-dialog.registration-design
-  .registration-identity-compact
-  .registration-patient-details
-  dd {
-  min-width: 0;
-  margin: 0;
-  font-size: 12px;
-  overflow-wrap: anywhere;
 }
 
 #reception-registration-dialog.registration-design
@@ -912,6 +948,12 @@
   font-size: 12px;
 }
 
+#reception-registration-dialog.registration-design
+  > .reception-dialog-footer
+  > .patient-duplicate-notice {
+  flex: 0 0 100%;
+}
+
 @media (max-width: 640px) {
   #reception-registration-dialog.registration-design,
   #reception-registration-dialog.registration-design.registration-design--patient-only {
@@ -952,6 +994,7 @@
       .patient-birth-fields,
       .registration-phone-field,
       .registration-address-field,
+      .patient-national-id-field,
       .registration-gender-field
     ) {
     grid-column: 1;
@@ -988,10 +1031,6 @@
     grid-row: auto;
   }
 
-  #reception-registration-dialog.registration-design .registration-queue-field {
-    grid-column: 2;
-  }
-
   #reception-registration-dialog.registration-design
     .registration-visit-fields
     .registration-notes-field {
@@ -1002,20 +1041,6 @@
     .registration-disclosure-hint {
     display: inline;
     margin-inline-start: 7px;
-  }
-
-  #reception-registration-dialog.registration-design
-    .registration-identity-compact
-    .registration-patient-details {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 5px 12px;
-  }
-
-  #reception-registration-dialog.registration-design
-    .registration-identity-compact
-    .registration-patient-details
-    > .registration-patient-address {
-    grid-column: 1 / -1;
   }
 
   #reception-registration-dialog.registration-design
@@ -1042,7 +1067,6 @@
   }
 
   #reception-registration-dialog.registration-design .registration-source-field,
-  #reception-registration-dialog.registration-design .registration-queue-field,
   #reception-registration-dialog.registration-design
     .registration-visit-fields
     .registration-notes-field {
@@ -1125,6 +1149,35 @@
     .registration-footer-actions
     .registration-save {
     flex: 1;
+  }
+}
+
+.registration-visit-price {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.registration-visit-price strong {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 7px 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--teal-soft);
+  color: var(--teal);
+  font-size: clamp(16px, 2vw, 22px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 420px) {
+  #reception-registration-dialog.registration-design .registration-payment {
+    gap: 12px;
+    padding: 12px;
   }
 }
 

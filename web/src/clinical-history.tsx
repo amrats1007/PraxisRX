@@ -1,4 +1,24 @@
 import { useEffect, useState } from "react";
+import {
+  CirclePlus,
+  HeartPulse,
+  Pencil,
+  ShieldAlert,
+  Trash2,
+} from "lucide-react";
+import "./medical-history.css";
+import {
+  ExaminationInput,
+  examinationLabel,
+  examinationAnswer,
+} from "./examination-fields";
+import {
+  defaultMedicalHistoryFields,
+  historySection,
+  historyAnswers,
+  compatibleHistoryAnswer,
+  HistoryArchive,
+} from "./medical-history-fields";
 import { api, parse, type Row } from "./api";
 import {
   Action,
@@ -19,7 +39,7 @@ export function ClinicalProfile({
   guardian?: boolean;
   revision?: Row;
 }) {
-  const { lang, t, actor } = useApp();
+  const { actor } = useApp();
   const allowed = actor?.permissions.some(
     (p) => p === "*" || p === "clinical.write",
   );
@@ -28,39 +48,48 @@ export function ClinicalProfile({
       "/clinical-profiles?patientId=" +
       patientId,
   );
-  const p = parse(r.data?.body)?.profile || parse(r.data?.body) || {};
+  const catalog = useResource<Row>(
+    !guardian && allowed ? "/staff/clinical-master-data" : null,
+  );
+  const savedDrafts = useResource<Row[]>(
+    !guardian && allowed && !revision
+      ? "/staff/records?patientId=" +
+          encodeURIComponent(patientId) +
+          "&kind=longitudinal_history&status=draft&limit=25"
+      : null,
+  );
+  const candidate = savedDrafts.data?.find((row) => row.status === "draft");
+  const current =
+    revision ||
+    (candidate &&
+    (!r.data ||
+      candidate.sourceId === r.data.id ||
+      String(candidate.createdAt || "") >= String(r.data.createdAt || ""))
+      ? candidate
+      : r.data);
+  const p = parse(current?.body)?.profile || parse(current?.body) || {};
   return (
-    <Card
-      title={
-        lang === "ar"
-          ? "الحساسية والتاريخ المرضي المستمر"
-          : "Allergies and longitudinal history"
-      }
-    >
+    <Card className="medical-history-card">
       <State resource={r}>
-        {r.data ? (
-          <>
-            <p className="callout">
-              {lang === "ar"
-                ? "آخر ملف مستمر موقع"
-                : "Latest signed longitudinal profile"}
-            </p>
-            <ProfileSummary profile={p} />
-          </>
+        {!guardian && allowed ? (
+          <State resource={catalog}>
+            <State resource={savedDrafts}>
+              <ProfileForm
+                key={patientId + "|" + (current?.id || "new")}
+                patientId={patientId}
+                current={current}
+                profile={p}
+                definitions={
+                  catalog.data?.value?.medicalHistoryFields ??
+                  defaultMedicalHistoryFields
+                }
+                settingsVersion={Number(catalog.data?.version || 0)}
+                onReloadSettings={catalog.reload}
+              />
+            </State>
+          </State>
         ) : (
-          <p className="callout">
-            {lang === "ar"
-              ? "لم تُسجل مراجعة موقعة للحساسية أو الأمراض المزمنة. الحالة غير معلومة؛ غياب البيانات لا يعني عدم وجودها."
-              : "No signed allergy or chronic-condition assessment is recorded. Status is unknown; absent documentation does not mean none."}
-          </p>
-        )}
-        {!guardian && allowed && (
-          <ProfileForm
-            key={patientId + "|" + (r.data?.id || "new")}
-            patientId={patientId}
-            current={revision || r.data}
-            profile={revision ? parse(revision.body)?.profile || {} : p}
-          />
+          <ProfileSummary profile={p} />
         )}
       </State>
     </Card>
@@ -83,8 +112,13 @@ export function ProfileSummary({ profile: p }: { profile: Row }) {
   return (
     <>
       <p>
-        {lang === "ar" ? "الحساسية" : "Allergies"}:{" "}
-        {status(p.allergyAssessment)}
+        {examinationLabel(
+          (p.historyFields || defaultMedicalHistoryFields).find(
+            (f: Row) => f.type === "allergies",
+          ) || { nameAr: "الحساسية", nameEn: "Allergies" },
+          lang === "ar",
+        )}
+        : {status(p.allergyAssessment)}
       </p>
       <Rows
         rows={p.allergies || []}
@@ -95,8 +129,13 @@ export function ProfileSummary({ profile: p }: { profile: Row }) {
         ]}
       />
       <p>
-        {lang === "ar" ? "الأمراض المزمنة" : "Chronic conditions"}:{" "}
-        {status(p.conditionAssessment)}
+        {examinationLabel(
+          (p.historyFields || defaultMedicalHistoryFields).find(
+            (f: Row) => f.type === "chronic_conditions",
+          ) || { nameAr: "الأمراض المزمنة", nameEn: "Chronic conditions" },
+          lang === "ar",
+        )}
+        : {status(p.conditionAssessment)}
       </p>
       <Rows
         rows={p.chronicConditions || []}
@@ -107,276 +146,637 @@ export function ProfileSummary({ profile: p }: { profile: Row }) {
           { key: "notes", title: t("notes") },
         ]}
       />
-      {["birthHistory", "medicalHistory", "surgicalHistory", "familyHistory"]
-        .filter((key) => p[key])
-        .map((key) => (
-          <p key={key}>
-            <strong>{historyTitle(key, lang)}: </strong>
-            {p[key]}
+      {(p.historyFields || defaultMedicalHistoryFields)
+        .filter((field: Row) => !historySection(field))
+        .map((field: Row) => (
+          <p key={field.id}>
+            <strong>{examinationLabel(field, lang === "ar")}: </strong>
+            {examinationAnswer(
+              field,
+              historyAnswers(p)[field.id],
+              lang === "ar",
+            )}
           </p>
         ))}
+      <HistoryArchive entries={p.historyArchive || []} ar={lang === "ar"} />
+      <HistoryArchive
+        entries={p.retainedHistoryEntries || []}
+        ar={lang === "ar"}
+        title={
+          lang === "ar"
+            ? "مدخلات من بنود سابقة"
+            : "Entries from previous fields"
+        }
+      />
     </>
   );
-}
-function historyTitle(key: string, lang: string) {
-  const labels: Row = {
-    birthHistory: ["تاريخ الولادة", "Birth history"],
-    medicalHistory: ["التاريخ المرضي", "Medical history"],
-    surgicalHistory: ["التاريخ الجراحي", "Surgical history"],
-    familyHistory: ["التاريخ العائلي", "Family history"],
-  };
-  return labels[key][lang === "ar" ? 0 : 1];
 }
 function ProfileForm({
   patientId,
   current,
   profile: p,
+  definitions,
+  settingsVersion,
+  onReloadSettings,
 }: {
   patientId: string;
   current: Row | null;
   profile: Row;
+  definitions: Row[];
+  settingsVersion: number;
+  onReloadSettings: () => void;
 }) {
-  const { lang, t, drafts } = useApp();
+  const { lang, t, drafts, actor } = useApp();
   const key = patientId + "|profile";
   const prior = drafts.current[key];
   const extra = (prior as any)?.extra;
-  const [allergy, setAllergy] = useState(
+  const [hasEdits, setHasEdits] = useState(
+    () => !!Object.keys(prior?.fields || {}).length,
+  );
+  const markDirty = () => {
+    setHasEdits(true);
+    drafts.current[key] = {
+      ...(drafts.current[key] || { medicines: [], task: false }),
+      fields: {
+        ...(drafts.current[key]?.fields || {}),
+        historyChanged: "true",
+      },
+    } as any;
+  };
+  const [allergy, assignAllergy] = useState(
     extra?.allergy || p.allergyAssessment || "unknown",
   );
-  const [condition, setCondition] = useState(
+  const [condition, assignCondition] = useState(
     extra?.condition || p.conditionAssessment || "unknown",
   );
-  const [allergies, setAllergies] = useState<Row[]>(
-    extra?.allergies || p.allergies || [],
+  const [allergies, assignAllergies] = useState<Row[]>(
+    (extra?.allergies || p.allergies || []).length
+      ? extra?.allergies || p.allergies
+      : [{ name: "", reaction: "", severity: "" }],
   );
-  const [conditions, setConditions] = useState<Row[]>(
-    extra?.conditions || p.chronicConditions || [],
+  const [conditions, assignConditions] = useState<Row[]>(
+    (extra?.conditions || p.chronicConditions || []).length
+      ? extra?.conditions || p.chronicConditions
+      : [{ name: "", status: "unknown", sinceDate: "", notes: "" }],
   );
+  const setAllergy = (value: string) => {
+    markDirty();
+    assignAllergy(value);
+  };
+  const setCondition = (value: string) => {
+    markDirty();
+    assignCondition(value);
+  };
+  const setAllergies = (rows: Row[]) => {
+    markDirty();
+    assignAllergies(rows);
+  };
+  const setConditions = (rows: Row[]) => {
+    markDirty();
+    assignConditions(rows);
+  };
+  const [fields, setFields] = useState<Row[]>(
+    () => extra?.historyFields || definitions.filter((f) => f.enabled),
+  );
+  const [configurationVersion, setConfigurationVersion] = useState<number>(
+    () => extra?.historySettingsVersion ?? settingsVersion,
+  );
+  const [retainedEntries, setRetainedEntries] = useState<Row[]>(
+    () => extra?.retainedHistoryEntries || p.retainedHistoryEntries || [],
+  );
+  const [answers, setAnswers] = useState<Row>(() => {
+    const values = extra?.historyAnswers || historyAnswers(p);
+    return Object.fromEntries(
+      fields
+        .filter(
+          (f) => !historySection(f) && compatibleHistoryAnswer(f, values[f.id]),
+        )
+        .map((f) => [f.id, values[f.id]]),
+    );
+  });
+  const updateAnswer = (id: string, value: any) => {
+    markDirty();
+    setAnswers((previous) => {
+      const next = { ...previous, [id]: value };
+      drafts.current[key] = {
+        ...(drafts.current[key] || { medicines: [], task: false }),
+        fields: {
+          ...(drafts.current[key]?.fields || {}),
+          historyAnswers: JSON.stringify(next),
+        },
+      } as any;
+      return next;
+    });
+  };
   const [draft, setDraft] = useState<Row | null>(null);
+  const savedProfile =
+    draft &&
+    (!current ||
+      current.id !== draft.id ||
+      Number(draft.version) > Number(current.version))
+      ? draft
+      : current;
   useEffect(() => {
     drafts.current[key] = {
-      fields: prior?.fields || {},
+      fields: drafts.current[key]?.fields || {},
       medicines: [],
       task: false,
-      extra: { allergy, condition, allergies, conditions },
+      extra: {
+        allergy,
+        condition,
+        allergies,
+        conditions,
+        historyFields: fields,
+        historyAnswers: answers,
+        historySettingsVersion: configurationVersion,
+        retainedHistoryEntries: retainedEntries,
+      },
     } as any;
-  }, [allergy, condition, allergies, conditions]);
-  const options = ["unknown", "none", "recorded"].map((value) => ({
-    value,
-    label:
-      value === "unknown"
+  }, [
+    allergy,
+    condition,
+    allergies,
+    conditions,
+    fields,
+    answers,
+    configurationVersion,
+    retainedEntries,
+  ]);
+  const meaningful = (row: Row) =>
+    Object.entries(row).some(
+      ([key, value]) => key !== "status" && String(value || "").trim() !== "",
+    );
+  const savedBody = parse(savedProfile?.body)?.profile || {};
+  const columnTitle = (k: string) =>
+    k === "name"
+      ? t("name")
+      : k === "reaction"
         ? lang === "ar"
-          ? "غير معلوم"
-          : "Unknown"
-        : value === "none"
+          ? "التفاعل"
+          : "Reaction"
+        : k === "severity"
           ? lang === "ar"
-            ? "لا يوجد حسب تقييم الطبيب"
-            : "None assessed"
-          : lang === "ar"
-            ? "مسجل"
-            : "Recorded",
-  }));
-  const edit = (rows: Row[], set: (v: Row[]) => void, keys: string[]) =>
-    rows.map((row, i) => (
-      <div className="clinical-history-row" key={i}>
+            ? "الشدة"
+            : "Severity"
+          : k === "sinceDate"
+            ? lang === "ar"
+              ? "تاريخ البداية"
+              : "Onset date"
+            : t(k);
+  const edit = (rows: Row[], set: (v: Row[]) => void, keys: string[]) => (
+    <div
+      className="medical-history-entry-table"
+      data-kind={keys.includes("reaction") ? "allergy" : "condition"}
+    >
+      <div className="medical-history-column-headings" aria-hidden="true">
         {keys.map((k) => (
-          <label className="field" key={k}>
-            <span>
-              {k === "name"
-                ? t("name")
-                : k === "reaction"
-                  ? lang === "ar"
-                    ? "التفاعل"
-                    : "Reaction"
-                  : k === "severity"
-                    ? lang === "ar"
-                      ? "الشدة"
-                      : "Severity"
-                    : k === "sinceDate"
-                      ? t("date")
-                      : k === "notes"
-                        ? t("notes")
-                        : t("status")}
-            </span>
-            {k === "status" ? (
-              <select
-                value={row[k] || "unknown"}
-                onChange={(e) =>
-                  set(
-                    rows.map((r, j) =>
-                      i === j ? { ...r, [k]: e.target.value } : r,
-                    ),
-                  )
-                }
-              >
-                {["unknown", "active", "resolved", "suspected"].map((s) => (
-                  <option key={s} value={s}>
-                    {t(s)}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                list={
-                  k === "name"
-                    ? "praxisrx-" +
-                      (keys.includes("reaction") ? "allergens" : "diagnoses")
-                    : undefined
-                }
-                type={k === "sinceDate" ? "date" : "text"}
-                value={row[k] || ""}
-                required={k === "name" || k === "reaction"}
-                onChange={(e) =>
-                  set(
-                    rows.map((r, j) =>
-                      i === j ? { ...r, [k]: e.target.value } : r,
-                    ),
-                  )
-                }
-              />
-            )}
-          </label>
+          <span key={k}>{columnTitle(k)}</span>
         ))}
-        <button
-          type="button"
-          onClick={() => set(rows.filter((_, j) => j !== i))}
-        >
-          {lang === "ar" ? "حذف" : "Remove"}
-        </button>
+        <span />
       </div>
-    ));
+      {rows.length === 0 && (
+        <p className="medical-history-empty">
+          {lang === "ar" ? "لم تُضف تفاصيل بعد" : "No details added yet"}
+        </p>
+      )}
+      {rows.map((row, i) => (
+        <div className="clinical-history-row medical-history-entry-row" key={i}>
+          {keys.map((k) => (
+            <label className="field" key={k}>
+              <span className="medical-history-column-label">
+                {columnTitle(k)}
+              </span>
+              <span className="medical-history-read-value">
+                {k === "status" ? t(row[k] || "unknown") : row[k] || "—"}
+              </span>
+              {k === "status" ? (
+                <select
+                  aria-label={columnTitle(k)}
+                  value={row[k] || "unknown"}
+                  onChange={(e) =>
+                    set(
+                      rows.map((r, j) =>
+                        i === j ? { ...r, [k]: e.target.value } : r,
+                      ),
+                    )
+                  }
+                >
+                  {["unknown", "active", "resolved", "suspected"].map((s) => (
+                    <option key={s} value={s}>
+                      {t(s)}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  aria-label={columnTitle(k)}
+                  list={
+                    k === "name"
+                      ? "praxisrx-" +
+                        (keys.includes("reaction") ? "allergens" : "diagnoses")
+                      : undefined
+                  }
+                  type={k === "sinceDate" ? "date" : "text"}
+                  value={row[k] || ""}
+                  required={
+                    meaningful(row) && (k === "name" || k === "reaction")
+                  }
+                  onChange={(e) =>
+                    set(
+                      rows.map((r, j) =>
+                        i === j ? { ...r, [k]: e.target.value } : r,
+                      ),
+                    )
+                  }
+                />
+              )}
+            </label>
+          ))}
+          <button
+            type="button"
+            className="medical-history-remove"
+            aria-label={`${lang === "ar" ? "حذف" : "Remove"}: ${row.name || i + 1}`}
+            title={lang === "ar" ? "حذف" : "Remove"}
+            onClick={() => {
+              const remaining = rows.filter((_, j) => j !== i);
+              set(
+                remaining.length
+                  ? remaining
+                  : [
+                      keys.includes("reaction")
+                        ? { name: "", reaction: "", severity: "" }
+                        : {
+                            name: "",
+                            status: "unknown",
+                            sinceDate: "",
+                            notes: "",
+                          },
+                    ],
+              );
+            }}
+          >
+            <Trash2 size={16} aria-hidden="true" />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
   return (
     <>
       <CommandForm
+        className="medical-history-form"
+        editFirst={!!savedProfile}
+        editKey={key + ":" + savedProfile?.id + ":" + savedProfile?.version}
         draft={prior?.fields}
         reset={false}
         onDraft={(fields) => {
+          markDirty();
           drafts.current[key] = {
             ...(drafts.current[key] || {}),
-            fields,
+            fields: { ...(drafts.current[key]?.fields || {}), ...fields },
           } as any;
         }}
         onSubmit={async (v) => {
-          if (
-            (allergy === "recorded" && !allergies.length) ||
-            (condition === "recorded" && !conditions.length)
-          )
+          const allergyRows = allergies.filter(meaningful),
+            conditionRows = conditions.filter(meaningful);
+          const clean: Row = {};
+          for (const field of fields.filter((f) => !historySection(f))) {
+            let value = answers[field.id];
+            const empty =
+              value === undefined ||
+              value === null ||
+              value === "" ||
+              (typeof value === "string" && !value.trim()) ||
+              (Array.isArray(value) && !value.length);
+            if (
+              field.required &&
+              (empty || (field.type === "checkbox" && value !== true))
+            )
+              throw Error(
+                (lang === "ar"
+                  ? "أكمل البند المطلوب: "
+                  : "Complete required field: ") +
+                  examinationLabel(field, lang === "ar"),
+              );
+            if (!empty) {
+              if (field.type === "number") value = Number(value);
+              clean[field.id] = value;
+            }
+          }
+          if (configurationVersion !== settingsVersion)
             throw Error(
               lang === "ar"
-                ? "أضف التفاصيل للحالة المسجلة"
-                : "Add details for a recorded assessment",
+                ? "تغيرت إعدادات التاريخ المرضى. راجع البنود الحالية قبل الحفظ؛ بياناتك غير المحفوظة ما زالت موجودة."
+                : "Medical history settings changed. Review the current fields before saving; your unsaved data is retained.",
             );
-          const profile = {
-            allergyAssessment: allergy,
-            allergies: allergy === "recorded" ? allergies : [],
-            conditionAssessment: condition,
-            chronicConditions: condition === "recorded" ? conditions : [],
-            ...Object.fromEntries(
-              [
-                "birthHistory",
-                "medicalHistory",
-                "surgicalHistory",
-                "familyHistory",
-              ].map((key) => [key, v[key] || undefined]),
-            ),
+          const profile: Row = {
+            ...savedBody,
+            allergyAssessment: allergyRows.length
+              ? "recorded"
+              : allergy === "none"
+                ? "none"
+                : "unknown",
+            allergies: allergyRows,
+            conditionAssessment: conditionRows.length
+              ? "recorded"
+              : condition === "none"
+                ? "none"
+                : "unknown",
+            chronicConditions: conditionRows,
+            historyAnswers: clean,
+            historySettingsVersion: configurationVersion,
+            retainedHistoryEntries: retainedEntries,
           };
-          setDraft(
-            current?.status === "draft"
-              ? await api("/staff/records/" + current.id, "PUT", {
-                  version: current.version,
-                  body: { profile },
-                  reason: v.reason,
-                })
-              : await api("/staff/clinical-profiles", "POST", {
-                  patientId: current?.patientId || patientId,
-                  sourceId: current?.id,
-                  version: current?.version,
-                  reason: v.reason || undefined,
-                  profile,
-                }),
-          );
+          for (const id of [
+            "birthHistory",
+            "medicalHistory",
+            "surgicalHistory",
+            "familyHistory",
+          ]) {
+            delete profile[id];
+            if (typeof clean[id] === "string") profile[id] = clean[id];
+          }
+          try {
+            setDraft(
+              savedProfile?.status === "draft"
+                ? await api("/staff/records/" + savedProfile.id, "PUT", {
+                    version: savedProfile.version,
+                    body: { profile },
+                    reason:
+                      lang === "ar"
+                        ? "تحديث التاريخ المرضى"
+                        : "Update medical history",
+                  })
+                : await api("/staff/clinical-profiles", "POST", {
+                    patientId: savedProfile?.patientId || patientId,
+                    sourceId: savedProfile?.id,
+                    version: savedProfile?.version,
+                    reason: savedProfile
+                      ? lang === "ar"
+                        ? "تحديث التاريخ المرضى"
+                        : "Update medical history"
+                      : undefined,
+                    profile,
+                  }),
+            );
+          } catch (error) {
+            onReloadSettings();
+            throw error;
+          }
           delete drafts.current[key];
+          setHasEdits(false);
         }}
       >
-        <Field
-          name="allergyAssessment"
-          label={lang === "ar" ? "تقييم الحساسية" : "Allergy assessment"}
-          defaultValue={allergy}
-          options={options}
-          onValue={setAllergy}
-        />
-        <Field
-          name="conditionAssessment"
-          label={
-            lang === "ar"
-              ? "تقييم الأمراض المزمنة"
-              : "Chronic-condition assessment"
-          }
-          defaultValue={condition}
-          options={options}
-          onValue={setCondition}
-        />
-        {allergy === "recorded" && (
-          <div className="wide">
-            {edit(allergies, setAllergies, ["name", "reaction", "severity"])}
+        {configurationVersion !== settingsVersion && (
+          <p className="callout" role="alert">
+            {lang === "ar"
+              ? "تغيرت إعدادات العيادة. احتفظنا بالبيانات المدخلة."
+              : "Clinic settings changed. Entered data has been retained."}
             <button
               type="button"
-              onClick={() =>
-                setAllergies([
-                  ...allergies,
-                  { name: "", reaction: "", severity: "" },
-                ])
-              }
+              onClick={() => {
+                markDirty();
+                const nextFields = definitions.filter((f) => f.enabled);
+                const retired = fields.filter(
+                  (old) =>
+                    !historySection(old) &&
+                    answers[old.id] !== undefined &&
+                    answers[old.id] !== null &&
+                    !(
+                      typeof answers[old.id] === "string" &&
+                      !answers[old.id].trim()
+                    ) &&
+                    !(
+                      Array.isArray(answers[old.id]) && !answers[old.id].length
+                    ) &&
+                    !nextFields.some(
+                      (f) =>
+                        f.id === old.id &&
+                        f.type === old.type &&
+                        compatibleHistoryAnswer(f, answers[old.id]),
+                    ),
+                );
+                setRetainedEntries((entries) => [
+                  ...entries,
+                  ...retired.map((field) => ({
+                    field,
+                    value:
+                      field.type === "number"
+                        ? Number(answers[field.id])
+                        : answers[field.id],
+                  })),
+                ]);
+                setAnswers((previous) =>
+                  Object.fromEntries(
+                    nextFields
+                      .filter(
+                        (f) =>
+                          !historySection(f) &&
+                          !retired.some((old) => old.id === f.id) &&
+                          compatibleHistoryAnswer(f, previous[f.id]),
+                      )
+                      .map((f) => [f.id, previous[f.id]]),
+                  ),
+                );
+                setFields(nextFields);
+                setConfigurationVersion(settingsVersion);
+              }}
             >
-              {lang === "ar" ? "إضافة حساسية" : "Add allergy"}
+              {lang === "ar"
+                ? "مراجعة البنود الحالية"
+                : "Review current fields"}
             </button>
-          </div>
+          </p>
         )}
-        {condition === "recorded" && (
-          <div className="wide">
-            {edit(conditions, setConditions, [
-              "name",
-              "status",
-              "sinceDate",
-              "notes",
-            ])}
-            <button
-              type="button"
-              onClick={() =>
-                setConditions([...conditions, { name: "", status: "unknown" }])
-              }
-            >
-              {lang === "ar" ? "إضافة حالة مزمنة" : "Add chronic condition"}
-            </button>
+        <div className="medical-history-body">
+          <div className="medical-history-configured-grid">
+            {fields.map((field) =>
+              historySection(field) ? (
+                <section
+                  key={field.id}
+                  className="medical-history-assessment"
+                  aria-label={examinationLabel(field, lang === "ar")}
+                >
+                  <h3>
+                    {field.type === "allergies" ? (
+                      <ShieldAlert size={22} />
+                    ) : (
+                      <HeartPulse size={22} />
+                    )}{" "}
+                    {examinationLabel(field, lang === "ar")}
+                    {field.required && <b className="required">*</b>}
+                  </h3>
+                  {field.type === "allergies" ? (
+                    <>
+                      {edit(allergies, setAllergies, [
+                        "name",
+                        "reaction",
+                        "severity",
+                      ])}
+                      {!!savedBody.allergies?.length && (
+                        <button
+                          type="button"
+                          className="medical-history-add"
+                          onClick={() =>
+                            setAllergies([
+                              ...allergies,
+                              { name: "", reaction: "", severity: "" },
+                            ])
+                          }
+                        >
+                          <CirclePlus size={17} />
+                          {lang === "ar" ? "إضافة" : "Add"}
+                        </button>
+                      )}
+                      {field.required && !allergies.some(meaningful) && (
+                        <label className="check">
+                          <input
+                            type="checkbox"
+                            checked={allergy === "none"}
+                            onChange={(e) =>
+                              setAllergy(e.target.checked ? "none" : "unknown")
+                            }
+                          />
+                          {lang === "ar"
+                            ? "لا توجد حساسية حسب تقييم الطبيب"
+                            : "No allergies according to physician assessment"}
+                        </label>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {edit(conditions, setConditions, [
+                        "name",
+                        "status",
+                        "sinceDate",
+                        "notes",
+                      ])}
+                      {!!savedBody.chronicConditions?.length && (
+                        <button
+                          type="button"
+                          className="medical-history-add"
+                          onClick={() =>
+                            setConditions([
+                              ...conditions,
+                              {
+                                name: "",
+                                status: "unknown",
+                                sinceDate: "",
+                                notes: "",
+                              },
+                            ])
+                          }
+                        >
+                          <CirclePlus size={17} />
+                          {lang === "ar" ? "إضافة" : "Add"}
+                        </button>
+                      )}
+                      {field.required && !conditions.some(meaningful) && (
+                        <label className="check">
+                          <input
+                            type="checkbox"
+                            checked={condition === "none"}
+                            onChange={(e) =>
+                              setCondition(
+                                e.target.checked ? "none" : "unknown",
+                              )
+                            }
+                          />
+                          {lang === "ar"
+                            ? "لا توجد أمراض مزمنة حسب تقييم الطبيب"
+                            : "No chronic conditions according to physician assessment"}
+                        </label>
+                      )}
+                    </>
+                  )}
+                  {field[lang === "ar" ? "helpAr" : "helpEn"] && (
+                    <small className="muted">
+                      {field[lang === "ar" ? "helpAr" : "helpEn"]}
+                    </small>
+                  )}
+                </section>
+              ) : (
+                <section className="medical-history-narrative" key={field.id}>
+                  <ExaminationInput
+                    field={field}
+                    name={field.id}
+                    value={answers[field.id]}
+                    onChange={(value) => updateAnswer(field.id, value)}
+                  />
+                </section>
+              ),
+            )}
           </div>
-        )}
-        {[
-          "birthHistory",
-          "medicalHistory",
-          "surgicalHistory",
-          "familyHistory",
-        ].map((k) => (
-          <Field
-            key={k}
-            name={k}
-            label={historyTitle(k, lang)}
-            type="textarea"
-            defaultValue={p[k]}
+          {!fields.length && (
+            <p className="muted">
+              {lang === "ar"
+                ? "لا توجد بنود مفعّلة للتاريخ المرضى في إعدادات العيادة."
+                : "No medical history fields are enabled in clinic settings."}
+            </p>
+          )}
+          <HistoryArchive
+            entries={retainedEntries}
+            ar={lang === "ar"}
+            title={
+              lang === "ar"
+                ? "مدخلات سابقة للمراجعة مع البنود الحالية"
+                : "Previous entries to review with the current fields"
+            }
           />
-        ))}
-        {current && <Field name="reason" label={t("reason")} required />}
+          <HistoryArchive
+            entries={[
+              ...(p.historyArchive || []),
+              ...(p.historyFields || defaultMedicalHistoryFields)
+                .filter(
+                  (old: Row) =>
+                    !historySection(old) &&
+                    historyAnswers(p)[old.id] !== undefined &&
+                    !fields.some(
+                      (f) =>
+                        f.id === old.id &&
+                        f.type === old.type &&
+                        compatibleHistoryAnswer(f, historyAnswers(p)[old.id]),
+                    ),
+                )
+                .map((field: Row) => ({
+                  field,
+                  value: historyAnswers(p)[field.id],
+                })),
+            ]}
+            ar={lang === "ar"}
+          />
+          {!!p.allergies?.length &&
+            !fields.some((f) => f.type === "allergies") && (
+              <p className="muted">
+                {lang === "ar"
+                  ? "بيانات الحساسية المسجلة محفوظة وتظهر في ملخص المريض."
+                  : "Recorded allergies are preserved and remain in the patient summary."}
+              </p>
+            )}
+          {!!p.chronicConditions?.length &&
+            !fields.some((f) => f.type === "chronic_conditions") && (
+              <p className="muted">
+                {lang === "ar"
+                  ? "بيانات الأمراض المزمنة المسجلة محفوظة وتظهر في ملخص المريض."
+                  : "Recorded chronic conditions are preserved and remain in the patient summary."}
+              </p>
+            )}
+        </div>
       </CommandForm>
-      {draft && (
+      {savedProfile?.status === "draft" && (
         <div className="callout">
           {lang === "ar"
             ? "حُفظت مسودة، وتحتاج توقيع الطبيب لإتاحتها."
             : "Draft saved. Physician signature is required for publication."}
-          <Action
-            path={"/staff/records/" + draft.id + "/sign"}
-            body={{ version: draft.version }}
-          >
-            {t("sign")}
-          </Action>
+          {actor?.permissions.some((p) => p === "*" || p === "clinical.sign") &&
+            !hasEdits && (
+              <Action
+                path={"/staff/records/" + savedProfile.id + "/sign"}
+                body={{ version: savedProfile.version }}
+              >
+                {t("sign")}
+              </Action>
+            )}
         </div>
       )}
     </>
@@ -385,9 +785,11 @@ function ProfileForm({
 export function VaccineDocumentation({
   patientId,
   visitId,
+  showTitle = true,
 }: {
   patientId: string;
   visitId: string;
+  showTitle?: boolean;
 }) {
   const { lang, t, drafts } = useApp();
   const [mode, setMode] = useState("history");
@@ -400,9 +802,11 @@ export function VaccineDocumentation({
   return (
     <Card
       title={
-        lang === "ar"
-          ? "توثيق تطعيم سابق أو توصية"
-          : "Historical vaccination or recommendation"
+        showTitle
+          ? lang === "ar"
+            ? "توثيق تطعيم سابق أو توصية"
+            : "Historical vaccination or recommendation"
+          : undefined
       }
     >
       <div className="tabs">
@@ -602,6 +1006,8 @@ export function VaccineRevision({ record }: { record: Row }) {
   const recommendation = record.kind === "vaccination_recommendation";
   return (
     <CommandForm
+      editFirst
+      editKey={record.id + ":" + record.version}
       reset={false}
       onSubmit={(v) => {
         const body: Row = {

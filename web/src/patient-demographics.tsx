@@ -3,6 +3,11 @@ import { field, list, parse, type Row } from "./api";
 import { CommandForm, Field, useApp } from "./ui";
 import { usePatientMatches, PatientIdentity } from "./patient-search";
 import { PatientBirthFields, patientBirthPayload } from "./patient-birth";
+import { PatientNationalIdField } from "./patient-national-id";
+import {
+  PatientDuplicateNotice,
+  usePatientDuplicateReview,
+} from "./patient-duplicate";
 export function PatientDemographics({
   patient,
   onSubmit,
@@ -28,7 +33,8 @@ export function PatientDemographics({
     list(draft?.contacts || parse(patient?.contacts)),
   );
   const [input, setInput] = useState<Row>(draft || {});
-  const gender = draft?.gender ?? patient?.gender;
+  const duplicate = usePatientDuplicateReview();
+  const gender = input.gender ?? draft?.gender ?? patient?.gender;
   const selectedGender = ["male", "female"].includes(gender) ? gender : "";
   const matches = usePatientMatches(String(input.phone || input.name || ""));
   useEffect(() => {
@@ -36,18 +42,23 @@ export function PatientDemographics({
   }, [contacts]);
   return (
     <CommandForm
+      editFirst={!!patient}
+      editKey={patient?.id + ":" + patient?.version}
       key={patient?.id}
       reset={false}
       submitLabel={submitLabel || (lang === "ar" ? "حفظ الطفل" : "Save child")}
       draft={draft ? { ...draft, gender: selectedGender } : undefined}
       onDraft={(values) => {
+        duplicate.clear();
         const next = { ...input, ...values };
         setInput(next);
         onDraft?.({ ...next, contacts });
       }}
-      onSubmit={(v) =>
-        onSubmit({
+      onSubmit={(v) => {
+        const body = {
           name: v.name,
+          nationalId:
+            input.nationalId ?? v.nationalId ?? patient?.nationalId ?? "",
           ...patientBirthPayload({ ...input, ...v }, patient),
           gender: v.gender,
           phone: v.phone,
@@ -60,11 +71,10 @@ export function PatientDemographics({
             : v.identityReason,
           guardians: list(parse(patient?.guardians)),
           contacts,
-          ...(patient
-            ? { reason: v.reason }
-            : { duplicateReason: v.duplicateReason }),
-        })
-      }
+          ...(patient ? { reason: v.reason } : {}),
+        };
+        return patient ? onSubmit(body) : duplicate.submit(body, onSubmit);
+      }}
     >
       {matches.rows.length > 0 && (
         <div className="wide" role="status">
@@ -76,6 +86,16 @@ export function PatientDemographics({
           ))}
         </div>
       )}
+      <PatientNationalIdField
+        values={input}
+        patient={patient}
+        onChange={(patch) => {
+          duplicate.clear();
+          const next = { ...input, ...patch };
+          setInput(next);
+          onDraft?.({ ...next, contacts });
+        }}
+      />
       <Field
         name="name"
         label={t("name")}
@@ -87,12 +107,14 @@ export function PatientDemographics({
         patient={patient}
         required={!temporary}
         onChange={(patch) => {
+          duplicate.clear();
           const next = { ...input, ...patch };
           setInput(next);
           onDraft?.({ ...next, contacts });
         }}
       />
       <Field
+        key={selectedGender}
         name="gender"
         label={t("gender")}
         required
@@ -188,17 +210,10 @@ export function PatientDemographics({
           {lang === "ar" ? "إضافة جهة اتصال" : "Add contact person"}
         </button>
       </div>
-      <Field
-        name={patient ? "reason" : "duplicateReason"}
-        label={
-          patient
-            ? t("reason")
-            : lang === "ar"
-              ? "سبب التسجيل إذا ظهرت بيانات مكررة"
-              : "Registration reason if duplicates are detected"
-        }
-        required={!!patient}
-      />
+      {duplicate.review && (
+        <PatientDuplicateNotice matches={duplicate.review.matches} />
+      )}
+      {patient && <Field name="reason" label={t("reason")} required />}
     </CommandForm>
   );
 }

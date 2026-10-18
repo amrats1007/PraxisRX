@@ -21,10 +21,10 @@ export function VisitPaymentChoice({
   return (
     <div className="visit-payment-choice">
       <label className="field">
-        <span>{ar ? "تسجيل الدفع" : "Payment treatment"}</span>
+        <span>{ar ? "طريقة الدفع" : "Payment treatment"}</span>
         <select
           name="paymentMode"
-          aria-label={ar ? "تسجيل الدفع" : "Payment treatment"}
+          aria-label={ar ? "طريقة الدفع" : "Payment treatment"}
           value={mode}
           disabled={disabled}
           onChange={(event) =>

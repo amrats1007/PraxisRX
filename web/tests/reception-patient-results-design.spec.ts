@@ -134,17 +134,19 @@ for (const lang of ["ar", "en"] as const) {
     await expect(first.locator(".patient-search-result-name")).toHaveText(
       patients[0].name,
     );
-    for (const [index, gender, icon] of [
-      [0, "female", "venus"],
-      [1, "male", "mars"],
-      [2, "unknown", "user-round"],
+    await expect(results.locator(".patient-search-result-avatar")).toHaveCount(
+      0,
+    );
+    for (const [index, icon] of [
+      [0, "venus"],
+      [1, "mars"],
+      [2, "user-round"],
     ] as const) {
-      const avatar = results
+      const genderBadge = results
         .getByRole("option")
         .nth(index)
-        .locator(".patient-search-result-avatar");
-      await expect(avatar).toHaveAttribute("data-gender", gender);
-      await expect(avatar.locator(`svg.lucide-${icon}`)).toHaveCount(1);
+        .locator('[data-field="gender"]');
+      await expect(genderBadge.locator(`svg.lucide-${icon}`)).toHaveCount(1);
     }
     await expect(first.locator(".patient-search-result-contact")).toHaveCount(
       2,
@@ -269,69 +271,8 @@ for (const lang of ["ar", "en"] as const) {
       selected.locator(".reception-registration-identity"),
     ).not.toContainText(patients[0].name);
     await selected.press("Escape");
-    await page
-      .locator(".reception-heading-actions")
-      .getByRole("button", {
-        name: ar ? "تسجيل/حجز زيارة" : "Register / book visit",
-        exact: true,
-      })
-      .click();
-    const dialog = page.getByRole("dialog"),
-      lookup = dialog.getByRole("combobox", {
-        name: ar ? "البحث عن المريض" : "Search patient",
-        exact: true,
-      }),
-      modalResults = dialog.getByRole("listbox");
-    await lookup.fill(ar ? "مريض" : "patient");
-    await expect(modalResults.getByRole("option")).toHaveCount(10);
-    await expect(modalResults.locator(".patient-search-result")).toHaveCount(
-      10,
-    );
-    await expect(
-      modalResults
-        .getByRole("option")
-        .first()
-        .locator(".patient-search-result-contact"),
-    ).toHaveCount(2);
-    await expect(
-      modalResults.getByRole("option").first().locator('[data-field="gender"]'),
-    ).toContainText(ar ? "أنثى" : "Female");
-    await expect(
-      modalResults.getByRole("option").first().locator('[data-field="dob"]'),
-    ).toContainText("01/05/2023");
-    await boundedContent(page, modalResults);
-    if (ar) {
-      await dialog.screenshot({
-        path: test.info().outputPath("patient-results-modal-ar-390.png"),
-      });
-      const contactBlock = modalResults
-        .getByRole("option")
-        .first()
-        .locator(".patient-search-result-contacts");
-      await contactBlock.scrollIntoViewIfNeeded();
-      await expect(contactBlock).toBeInViewport();
-      await dialog.screenshot({
-        path: test
-          .info()
-          .outputPath("patient-results-modal-contacts-ar-390.png"),
-      });
-      await modalResults.evaluate((node) => {
-        node.scrollTop = 0;
-      });
-    }
-    await page.setViewportSize({ width: 1440, height: 1000 });
-    await boundedContent(page, modalResults);
-    if (ar)
-      await dialog.screenshot({
-        path: test.info().outputPath("patient-results-modal-ar-1440.png"),
-      });
-    await modalResults.getByRole("option").nth(2).click();
-    await expect(modalResults).toHaveCount(0);
-    await expect(lookup).toBeVisible();
-    await expect(
-      dialog.locator(".reception-registration-identity"),
-    ).toContainText(patients[2].name);
-    expect(searches).toHaveLength(2);
+    await expect(selected).toHaveCount(0);
+    expect(searches).toHaveLength(1);
     for (const url of searches)
       expect(new URL(url).searchParams.get("limit")).toBe("10");
     expect(f.mutations).toEqual([]);

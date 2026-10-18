@@ -63,6 +63,10 @@ func pendingRefundCredit(ctx context.Context, q queryer, payment string) (int64,
 
 // All checks here run before both fresh mutation and immutable command replay.
 func financeAuthority(ctx context.Context, permission string, check func(*sql.Tx) error) context.Context {
+	return staffCommandAuthority(ctx, permission, check)
+}
+
+func staffCommandAuthority(ctx context.Context, permission string, check func(*sql.Tx) error) context.Context {
 	a := core.ActorFrom(ctx)
 	return core.WithCommandAuthorization(ctx, func(tx *sql.Tx) error {
 		if a.Portal != "staff" || !a.Can(permission) {

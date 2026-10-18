@@ -32,8 +32,31 @@ func (a *App) masters(w http.ResponseWriter, r *http.Request) {
 		return out
 	}
 	m.Medications = filter(m.Medications)
+	for i := range m.Medications {
+		doses := []config.MedicationDose{}
+		for _, dose := range m.Medications[i].Doses {
+			if dose.Enabled {
+				doses = append(doses, dose)
+			}
+		}
+		m.Medications[i].Doses = doses
+	}
 	m.Diagnoses = filter(m.Diagnoses)
 	m.Allergens = filter(m.Allergens)
 	m.Investigations = filter(m.Investigations)
+	fields := []config.ExaminationField{}
+	for _, field := range m.ExaminationFields {
+		if field.Enabled {
+			fields = append(fields, field)
+		}
+	}
+	m.ExaminationFields = fields
+	history := []config.ExaminationField{}
+	for _, field := range config.MedicalHistoryDefinitions(m.MedicalHistoryFields) {
+		if field.Enabled {
+			history = append(history, field)
+		}
+	}
+	m.MedicalHistoryFields = history
 	core.Reply(w, 200, map[string]any{"value": m, "version": version})
 }

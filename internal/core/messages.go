@@ -6,6 +6,9 @@ func init() {
 		codes  []string
 		ar, en string
 	}{
+		{[]string{"paper_image_invalid", "paper_image_size"}, "اختر صورة PNG أو JPEG صالحة حتى 8 ميجابايت و16 مليون بكسل", "Use a valid PNG or JPEG image up to 8 MB and 16 million pixels"},
+		{[]string{"diagnosis_unavailable"}, "اختر تشخيصاً مفعلاً من قائمة التشخيصات في إعدادات النظام", "Select an enabled diagnosis from the system settings catalog"},
+		{[]string{"medication_dose_unavailable"}, "اختر دواء وجرعة مفعّلين من إعدادات النظام", "Select an enabled medicine and dose from system settings"},
 		{[]string{"permissions_changed"}, "تغيّرت صلاحيات الحساب أثناء الطلب؛ حدّث مساحة العمل ثم راجع الإجراء المتاح", "Your permissions changed during the request; refresh the workspace and review the available action"},
 		{[]string{"appointment_read_only"}, "حجوزات الأيام السابقة للعرض فقط ولا يمكن تعديلها", "Past bookings are read-only and cannot be changed"},
 		{[]string{"invalid_page"}, "اختر عدد نتائج من 1 إلى 500 وموضع صفحة صالحاً ثم أعد المحاولة", "Use a page size from 1 to 500 and a valid nonnegative offset"},
@@ -34,7 +37,8 @@ func init() {
 		{[]string{"verification_visit_required", "verification_visit_invalid", "identity_evidence_required", "guardian_identity_required"}, "تحقّق من هوية ولي الأمر وصلته بالطفل أثناء زيارة فعلية للعيادة، وحدد الزيارة والدليل", "Verify guardian identity and relationship in person, then select the attended visit and record the evidence"},
 		{[]string{"binding_exists"}, "العلاقة موثقة بالفعل؛ راجع العلاقات المسجّلة", "This relationship is already verified; review the existing bindings"},
 		{[]string{"binding_resolution_required", "invalid_binding_resolution"}, "راجع تعارضات علاقات أولياء الأمور وحدد تفويض كل سجل قبل الدمج", "Resolve guardian relationship permissions for each source record before merging"},
-		{[]string{"possible_duplicate"}, "يوجد سجل محتمل التكرار؛ راجعه أو سجّل سبب إنشاء سجل مستقل", "Review the possible duplicate or record why a separate patient record is needed"},
+		{[]string{"possible_duplicate"}, "يوجد سجل محتمل التكرار.", "A possible duplicate record exists."},
+		{[]string{"invalid_national_id"}, "راجع الرقم القومي؛ يجب أن يتكون من 14 رقمًا ويتضمن تاريخ ميلاد صحيحًا", "Check the national ID: enter 14 digits containing a valid birth date"},
 		{[]string{"merged_patient"}, "تم دمج هذا السجل؛ افتح السجل الموحد لعمل الموظفين", "Open the canonical patient record for further staff work"},
 		{[]string{"date_of_birth_required", "invalid_date_of_birth"}, "أدخل تاريخ ميلاد صحيحاً؛ الهوية المؤقتة تتطلب سبباً موثقاً", "Enter a valid date of birth; a temporary identity requires a documented reason"},
 		{[]string{"age_or_date_of_birth"}, "أدخل العمر أو تاريخ الميلاد باستخدام طريقة واحدة", "Enter either age or date of birth using one method"},

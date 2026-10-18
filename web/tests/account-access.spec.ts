@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
 test.use({ serviceWorkers: "block" });
 
@@ -100,6 +102,18 @@ async function accounts(page: Page, language = "en") {
   });
   await expect(edit).toBeVisible();
   await expect(edit.locator('input[value="patients.read"]')).toBeVisible();
+  for (const control of await edit
+    .locator("form")
+    .first()
+    .locator("input,select,textarea")
+    .all())
+    await expect(control).toBeDisabled();
+  await edit
+    .getByRole("button", {
+      name: language === "en" ? "Edit" : "تعديل",
+      exact: true,
+    })
+    .click();
   return { edit, writes };
 }
 

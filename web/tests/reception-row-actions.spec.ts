@@ -5,12 +5,32 @@ import { preparationFixture, row } from "./reception-preparation-fixture";
 test.use({ serviceWorkers: "block" });
 
 const actions = [
-  ["measurements", "القياسات", "Measurements"],
+  ["measurements", "الشكوى والقياسات", "Complaint and measurements"],
   ["results", "نتائج الفحوصات", "Test results"],
-  ["refund", "استرداد", "Refund"],
+  ["payment", "طريقة الدفع", "Payment method"],
   ["cancel", "إلغاء الزيارة", "Cancel visit"],
   ["edit", "تعديل", "Edit"],
 ] as const;
+
+async function beginEdit(dialog: Locator, lang: "ar" | "en" = "en") {
+  for (const control of await dialog
+    .locator("form")
+    .first()
+    .locator("input,select,textarea")
+    .all())
+    await expect(control).toBeDisabled();
+  const label = lang === "ar" ? "تعديل" : "Edit";
+  const inline = dialog
+    .locator("form")
+    .first()
+    .getByRole("button", { name: label, exact: true });
+  const button = (await inline.count())
+    ? inline
+    : dialog
+        .locator(".reception-preparation-footer")
+        .getByRole("button", { name: label, exact: true });
+  await button.click();
+}
 
 async function rowAction(
   page: Page,
@@ -19,7 +39,7 @@ async function rowAction(
   label: string,
 ) {
   if (
-    ["measurements", "results", "refund", "cancel", "edit"].includes(action)
+    ["measurements", "results", "payment", "cancel", "edit"].includes(action)
   ) {
     const menu = scope.locator("details.reception-action-menu").first();
     if (!(await menu.evaluate((node: HTMLDetailsElement) => node.open)))
@@ -44,7 +64,8 @@ for (const lang of ["ar", "en"] as const) {
     await visit.locator(".reception-child").click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await visit
-      .locator(".reception-row-secondary")
+      .locator("td")
+      .nth(1)
       .click({ position: { x: 5, y: 5 } });
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(calls.filter((call) => call.path.endsWith("/preparation"))).toEqual(
@@ -55,7 +76,7 @@ for (const lang of ["ar", "en"] as const) {
       page,
       visit,
       "measurements",
-      lang === "ar" ? "القياسات" : "Measurements",
+      lang === "ar" ? "الشكوى والقياسات" : "Complaint and measurements",
     );
     await measurements.click();
     await expect(
@@ -251,7 +272,7 @@ for (const lang of ["ar", "en"] as const) {
     });
     await expect(
       waiting.getByRole("button", { name: label, exact: true }),
-    ).toBeDisabled();
+    ).toHaveCount(0);
     const exit = room.getByRole("button", { name: label, exact: true });
     await expect(exit).toBeEnabled();
     await expect(exit.locator("svg")).toHaveCount(1);
@@ -328,27 +349,34 @@ for (const lang of ["ar", "en"] as const) {
             ? lang === "ar"
               ? "الشكوى والقياسات"
               : "Complaint and measurements"
-            : action === "edit"
+            : action === "payment"
               ? lang === "ar"
-                ? "تعديل الزيارة"
-                : "Edit visit"
-              : lang === "ar"
-                ? ar
-                : en,
+                ? "تعديل طريقة الدفع"
+                : "Edit payment method"
+              : action === "edit"
+                ? lang === "ar"
+                  ? "تعديل الزيارة"
+                  : "Edit visit"
+                : lang === "ar"
+                  ? ar
+                  : en,
         exact: true,
       });
       await expect(dialog).toBeVisible();
+      if (["measurements", "payment", "edit"].includes(action))
+        await beginEdit(dialog, lang);
       if (action === "measurements") {
         const visibleFields = dialog.locator(
           "input:visible, textarea:visible, select:visible",
         );
-        await expect(visibleFields).toHaveCount(5);
+        await expect(visibleFields).toHaveCount(6);
         for (const label of lang === "ar"
           ? [
               "الشكوى الرئيسية",
               "الوزن · kg",
               "الطول · cm",
               "درجة الحرارة · °C",
+              "النبض · bpm",
               "وضع قياس الطول",
             ]
           : [
@@ -356,6 +384,7 @@ for (const lang of ["ar", "en"] as const) {
               "Weight · kg",
               "Height · cm",
               "Temperature · °C",
+              "Pulse · bpm",
               "Height posture",
             ])
           await expect(dialog.getByLabel(label, { exact: true })).toBeVisible();
@@ -394,29 +423,71 @@ for (const lang of ["ar", "en"] as const) {
             exact: true,
           }),
         ).toBeVisible();
-      } else if (action === "refund") {
+      } else if (action === "payment") {
+        await expect(
+          dialog.locator(
+            ".reception-dialog-identity, details, [data-readiness]",
+          ),
+        ).toHaveCount(0);
+        await expect(
+          dialog.getByRole("combobox", {
+            name: lang === "ar" ? "طريقة الدفع" : "Payment treatment",
+            exact: true,
+          }),
+        ).toBeVisible();
         await expect(
           dialog.getByRole("button", {
-            name: lang === "ar" ? "تقديم طلب استرداد" : "Submit refund request",
+            name: lang === "ar" ? "حفظ" : "Save",
             exact: true,
           }),
         ).toBeVisible();
       } else if (action === "cancel") {
         await expect(
           dialog.getByLabel(
-            lang === "ar" ? "سبب إلغاء الحضور" : "Cancellation reason",
+            lang === "ar" ? "سبب إالغاء الزيارة" : "Cancellation reason",
             { exact: true },
           ),
         ).toBeVisible();
+        await expect(dialog.locator(".reception-dialog-identity")).toHaveCount(
+          0,
+        );
+        await expect(dialog.locator("details, [data-readiness]")).toHaveCount(
+          0,
+        );
+        const footer = dialog.locator(".reception-preparation-footer");
+        await expect(
+          footer.getByRole("button", {
+            name: lang === "ar" ? "حفظ" : "Save",
+            exact: true,
+          }),
+        ).toBeVisible();
+        await footer
+          .getByRole("button", {
+            name: lang === "ar" ? "إلغاء" : "Cancel",
+            exact: true,
+          })
+          .click();
+        await expect(dialog).toHaveCount(0);
+        expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
+        await (
+          await rowAction(page, queue, action, lang === "ar" ? ar : en)
+        ).click();
       } else {
         await expect(dialog.locator('select[name="visitType"]')).toBeVisible();
-      }
-      if (action !== "measurements" && action !== "results")
+        await expect(dialog.locator("input, select, textarea")).toHaveCount(4);
         await expect(
-          dialog
-            .locator(".reception-dialog-identity")
-            .getByText("Maya Synthetic", { exact: true }),
-        ).toBeVisible();
+          dialog.locator(
+            ".reception-dialog-identity, details, [data-readiness]",
+          ),
+        ).toHaveCount(0);
+        await expect(
+          dialog.getByRole("button", {
+            name:
+              lang === "ar" ? "الهوية والتسجيل" : "Identity and registration",
+            exact: true,
+          }),
+        ).toHaveCount(0);
+      }
       if (action !== "measurements")
         await expect(
           dialog.getByRole("heading", {
@@ -440,16 +511,9 @@ for (const lang of ["ar", "en"] as const) {
       if (action !== "cancel")
         await expect(
           dialog.getByLabel(
-            lang === "ar" ? "سبب إلغاء الحضور" : "Cancellation reason",
+            lang === "ar" ? "سبب إالغاء الزيارة" : "Cancellation reason",
             { exact: true },
           ),
-        ).toBeHidden();
-      if (action !== "refund")
-        await expect(
-          dialog.getByRole("button", {
-            name: lang === "ar" ? "تقديم طلب استرداد" : "Submit refund request",
-            exact: true,
-          }),
         ).toBeHidden();
       await dialog
         .getByRole("button", {
@@ -495,12 +559,17 @@ test("room entry opens only its confirmation and requires reviewed retry after a
           rows: [waiting],
           counts: {
             waiting: 1,
-            inRoom: 0,
+            inRoom: 1,
             expected: 0,
             postConsultation: 0,
             previous: 0,
           },
-          room: null,
+          room: {
+            ...waiting,
+            visitId: "other-occupant",
+            patientId: "other-patient",
+            status: "in_room",
+          },
           hasMore: false,
         },
       },
@@ -513,6 +582,7 @@ test("room entry opens only its confirmation and requires reviewed retry after a
         json: {
           data: {
             visit: { ...waiting, version },
+            entryWarnings: ["out_of_turn"],
           },
         },
       }),
@@ -558,10 +628,14 @@ test("room entry opens only its confirmation and requires reviewed retry after a
     name: "Enter room",
     exact: true,
   });
-  await confirm.click();
-  await expect(dialog.getByRole("alert")).toContainText(
-    "Record version changed",
+  await expect(dialog).toContainText(
+    "This visit is not next in the queue. You can continue to admit the patient.",
   );
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect(
+    dialog.getByRole("alert").filter({ hasText: "Record version changed" }),
+  ).toContainText("Record version changed");
   expect(writes).toHaveLength(1);
   expect(writes[0].body).toEqual({ version: 8 });
   expect(writes[0].key).toBeTruthy();
@@ -654,11 +728,11 @@ test("room exit shortcut confirms the exact visit and requires reviewed retry af
   ).toBeVisible();
   await expect(
     dialog.getByText(
-      "Confirm that the patient has left the consultation room?",
+      "After the patient leaves the room, mark the visit as consulted or return it to waiting?",
       { exact: true },
     ),
   ).toBeVisible();
-  await expect(dialog.locator("input, textarea, select")).toHaveCount(0);
+  await expect(dialog.locator("input, textarea")).toHaveCount(0);
   expect(writes).toEqual([]);
   const confirm = dialog.getByRole("button", {
     name: "Exit room",
@@ -669,7 +743,7 @@ test("room exit shortcut confirms the exact visit and requires reviewed retry af
     "Record version changed",
   );
   expect(writes).toHaveLength(1);
-  expect(writes[0].body).toEqual({ version: 8 });
+  expect(writes[0].body).toEqual({ version: 8, status: "post_consultation" });
   expect(writes[0].key).toBeTruthy();
   await page.evaluate(() => (window as any).preparationRefresh());
   const review = dialog.getByRole("button", {
@@ -686,7 +760,7 @@ test("room exit shortcut confirms the exact visit and requires reviewed retry af
     queue.getByRole("button", { name: "Exit room", exact: true }),
   ).toHaveCount(0);
   expect(writes).toHaveLength(2);
-  expect(writes[1].body).toEqual({ version: 9 });
+  expect(writes[1].body).toEqual({ version: 9, status: "post_consultation" });
   expect(writes[1].key).not.toBe(writes[0].key);
   expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
 });
@@ -700,11 +774,14 @@ test("switching focused patient actions preserves unsaved measurements for the s
     "results.capture",
   ]);
   const queue = page.locator(".reception-queue-panel");
-  await (await rowAction(page, queue, "measurements", "Measurements")).click();
+  await (
+    await rowAction(page, queue, "measurements", "Complaint and measurements")
+  ).click();
   const measurements = page.getByRole("dialog", {
     name: "Complaint and measurements",
     exact: true,
   });
+  await beginEdit(measurements);
   await measurements
     .getByLabel("Chief complaint", { exact: true })
     .fill("Synthetic draft retained while checking results");
@@ -724,7 +801,9 @@ test("switching focused patient actions preserves unsaved measurements for the s
     }),
   ).toBeVisible();
   await results.getByRole("button", { name: "Close", exact: true }).click();
-  await (await rowAction(page, queue, "measurements", "Measurements")).click();
+  await (
+    await rowAction(page, queue, "measurements", "Complaint and measurements")
+  ).click();
   await expect(
     measurements.getByLabel("Chief complaint", { exact: true }),
   ).toHaveValue("Synthetic draft retained while checking results");
@@ -743,11 +822,14 @@ test("focused measurements save and cancellation confirmation target the current
     "visits.intake",
   ]);
   const queue = page.locator(".reception-queue-panel");
-  await (await rowAction(page, queue, "measurements", "Measurements")).click();
+  await (
+    await rowAction(page, queue, "measurements", "Complaint and measurements")
+  ).click();
   const measurements = page.getByRole("dialog", {
     name: "Complaint and measurements",
     exact: true,
   });
+  await beginEdit(measurements);
   await measurements
     .getByLabel("Chief complaint", { exact: true })
     .fill("Synthetic saved intake");
@@ -787,19 +869,17 @@ test("focused measurements save and cancellation confirmation target the current
     },
   });
   expect(intake?.key).toBeTruthy();
-  await expect(measurements.getByRole("status")).toHaveText(
-    "Complaint and measurements saved.",
-  );
-  await measurements
-    .getByRole("button", { name: "Close", exact: true })
-    .click();
-  await (await rowAction(page, queue, "measurements", "Measurements")).click();
+  await expect(measurements).toHaveCount(0);
+  await (
+    await rowAction(page, queue, "measurements", "Complaint and measurements")
+  ).click();
   await expect(
     measurements.getByLabel("Chief complaint", { exact: true }),
   ).toHaveValue("Synthetic saved intake");
   await expect(
     measurements.getByLabel("Correction reason", { exact: true }),
   ).toHaveCount(0);
+  await beginEdit(measurements);
   await measurements.getByLabel("Weight · kg", { exact: true }).fill("19.5");
   await measurements.getByRole("button", { name: "Save", exact: true }).click();
   await expect
@@ -829,6 +909,13 @@ test("focused measurements save and cancellation confirmation target the current
   );
   expect(correction.key).toBeTruthy();
   expect(correction.key).not.toBe(intake?.key);
+  await expect(measurements).toHaveCount(0);
+  await (
+    await rowAction(page, queue, "measurements", "Complaint and measurements")
+  ).click();
+  await expect(
+    measurements.getByLabel("Weight · kg", { exact: true }),
+  ).toHaveValue("19.5");
   await measurements
     .getByRole("button", { name: "Close", exact: true })
     .click();
@@ -843,7 +930,7 @@ test("focused measurements save and cancellation confirmation target the current
   expect(calls.filter((call) => call.method !== "GET")).toHaveLength(2);
   await cancellation
     .getByRole("button", {
-      name: "Confirm attendance cancellation",
+      name: "Save",
       exact: true,
     })
     .click();
@@ -857,6 +944,69 @@ test("focused measurements save and cancellation confirmation target the current
   });
   expect(writes[2].key).toBeTruthy();
   expect(new Set(writes.map((call) => call.key)).size).toBe(3);
+});
+
+test("focused measurements remain open while saving and after a rejected save", async ({
+  page,
+}) => {
+  await measurementsFixture(page, ["queue.read", "visits.intake"]);
+  await page.evaluate(() => (window as any).preparationLanguage("ar"));
+  const queue = page.locator(".reception-queue-panel");
+  await (
+    await rowAction(page, queue, "measurements", "الشكوى والقياسات")
+  ).click();
+  const dialog = page.getByRole("dialog", {
+    name: "الشكوى والقياسات",
+    exact: true,
+  });
+  let finish: ((accepted: boolean) => Promise<void>) | undefined;
+  await page.route("**/api/v1/staff/visits/visit-a/observations", (route) => {
+    finish = (accepted) =>
+      accepted
+        ? route.fallback()
+        : route.fulfill({
+            status: 400,
+            json: {
+              error: {
+                code: "invalid_input",
+                message: "تعذر حفظ بيانات الاختبار",
+              },
+            },
+          });
+  });
+  await beginEdit(dialog, "ar");
+  await dialog
+    .getByLabel("الشكوى الرئيسية", { exact: true })
+    .fill("شكوى اختبار");
+  await dialog.getByLabel("الوزن · kg", { exact: true }).fill("18.5");
+  const save = dialog.getByRole("button", { name: "حفظ", exact: true });
+  await save.click();
+  await expect.poll(() => !!finish).toBe(true);
+  await expect(dialog).toBeVisible();
+  await expect(save).toBeDisabled();
+  await finish!(false);
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "تعذر حفظ بيانات الاختبار",
+  );
+  await expect(dialog.getByLabel("الوزن · kg", { exact: true })).toHaveValue(
+    "18.5",
+  );
+  await expect(save).toBeEnabled();
+  finish = undefined;
+  await save.click();
+  await expect.poll(() => !!finish).toBe(true);
+  await expect(dialog).toBeVisible();
+  await finish!(true);
+  await expect(dialog).toHaveCount(0);
+  await (
+    await rowAction(page, queue, "measurements", "الشكوى والقياسات")
+  ).click();
+  await expect(
+    dialog.getByLabel("الشكوى الرئيسية", { exact: true }),
+  ).toHaveValue("شكوى اختبار");
+  await expect(dialog.getByLabel("الوزن · kg", { exact: true })).toHaveValue(
+    "18.5",
+  );
 });
 
 test("previous waiting patients retain row actions while expected and completed rows do not", async ({
@@ -893,8 +1043,11 @@ test("previous waiting patients retain row actions while expected and completed 
   ).toBeDisabled();
   for (const [action, , label] of actions.filter(
     ([action]) => action !== "cancel",
-  ))
-    await expect(await rowAction(page, room, action, label)).toBeEnabled();
+  )) {
+    const button = await rowAction(page, room, action, label);
+    if (action === "edit") await expect(button).toBeDisabled();
+    else await expect(button).toBeEnabled();
+  }
 });
 
 test("row actions follow permissions and disappear while access is being refreshed", async ({
@@ -913,7 +1066,7 @@ test("row actions follow permissions and disappear while access is being refresh
       page,
       page.locator("tbody tr").first(),
       "measurements",
-      "Measurements",
+      "Complaint and measurements",
     ),
   ).toBeVisible();
   for (const [, , label] of actions.filter(
@@ -934,14 +1087,17 @@ test("row actions follow permissions and disappear while access is being refresh
     ),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Measurements", exact: true }),
+    page.getByRole("button", {
+      name: "Complaint and measurements",
+      exact: true,
+    }),
   ).toHaveCount(0);
   await page.evaluate(() =>
     (window as any).rowActionPermissions(["queue.read", "patients.register"]),
   );
   await expect(
-    await rowAction(page, page.locator("tbody tr").first(), "edit", "Edit"),
-  ).toBeVisible();
+    page.getByRole("button", { name: "Edit", exact: true }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Cancel visit", exact: true }),
   ).toHaveCount(0);
@@ -951,7 +1107,12 @@ test("row actions follow permissions and disappear while access is being refresh
   await page.keyboard.press("Escape");
   await page.evaluate(() => (window as any).rowActionPermissions(["*"]));
   await expect(
-    await rowAction(page, page.locator("tbody tr").first(), "refund", "Refund"),
+    await rowAction(
+      page,
+      page.locator("tbody tr").first(),
+      "payment",
+      "Payment method",
+    ),
   ).toBeVisible();
   await page.evaluate(() => (window as any).rowActionPending(true));
   for (const [, , label] of actions) {

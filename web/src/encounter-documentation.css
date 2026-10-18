@@ -1,0 +1,75 @@
+.encounter-card {
+  min-width: 0;
+}
+.encounter-card > .card-title h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.encounter-form > fieldset {
+  gap: 18px;
+}
+.encounter-findings {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.encounter-finding {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.7fr) minmax(0, 2fr) 40px;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  align-items: start;
+}
+.encounter-finding textarea,
+.encounter-form [name="description"] {
+  min-height: 110px;
+  line-height: 1.7;
+}
+.encounter-remove {
+  padding: 10px;
+  min-width: 0;
+  color: var(--danger);
+  margin-top: 24px;
+}
+.encounter-findings > button {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.encounter-form :is(input, textarea, select):disabled {
+  background: var(--bg);
+  color: var(--navy);
+  opacity: 1;
+}
+.encounter-diagnosis-read dl {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 16px;
+}
+.encounter-diagnosis-read dl > div {
+  display: block;
+  border: 0;
+}
+.encounter-diagnosis-read dd {
+  margin: 8px 0;
+}
+@media (max-width: 699px) {
+  .encounter-form > fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .encounter-finding {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+  }
+  .encounter-remove {
+    margin-top: 0;
+    justify-self: end;
+  }
+  .encounter-diagnosis-read dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

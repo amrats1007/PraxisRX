@@ -3,20 +3,25 @@ import { list, parse, type Row } from "./api";
 import { Field, useApp, useResource } from "./ui";
 import { receptionPatientReference } from "./reception-model";
 import { PreparationForm, usePreparationDraft } from "./visit-preparation-form";
+import { measurementRanges, measurementLabel } from "./intake-measurements";
 export function VisitIntake({
   visitId,
   draftKey,
   formId,
   submitTarget,
   measurementsOnly = false,
+  clinical = false,
+  onSaved,
 }: {
   visitId: string;
   draftKey: string;
   formId?: string;
   submitTarget?: HTMLElement | null;
   measurementsOnly?: boolean;
+  clinical?: boolean;
+  onSaved?: () => void;
 }) {
-  const { actor, lang, receptionAccessPending } = useApp(),
+  const { actor, lang, t, receptionAccessPending } = useApp(),
     ar = lang === "ar";
   const [validationError, setValidationError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -42,29 +47,27 @@ export function VisitIntake({
     );
   const observations = parse(intake.observations) || {},
     required = list(parse(intake.requirements));
-  const currentFields = list(intake.fields)
+  const currentFields: Row[] = list(intake.fields)
     .map((f): Row => ({ ...f, unit: observations[f.key]?.unit || f.unit }))
     .filter((f) => f.key !== "chiefComplaint");
-  const fields: Row[] = draft.sections.intake?.__definitions || currentFields;
-  const editableFields: Row[] = measurementsOnly
-    ? [
-        { key: "weight", nameAr: "الوزن", nameEn: "Weight", unit: "kg" },
-        { key: "height", nameAr: "الطول", nameEn: "Height", unit: "cm" },
-        {
-          key: "temperature",
-          nameAr: "درجة الحرارة",
-          nameEn: "Temperature",
-          unit: "°C",
-        },
-      ].map((field) => ({
-        ...field,
-        ...fields.find((existing) => existing.key === field.key),
-        unit:
-          observations[field.key]?.unit ||
-          fields.find((existing) => existing.key === field.key)?.unit ||
-          field.unit,
-      }))
-    : fields;
+  if (clinical)
+    for (const [key, observation] of Object.entries<Row>(observations))
+      if (!currentFields.some((field) => field.key === key))
+        currentFields.push({
+          key,
+          nameAr: t(key),
+          nameEn: t(key),
+          unit: observation.unit,
+        });
+  const keepDefinitions =
+    draft.versions["dirty:intake"] ||
+    (draft.attempts["visit.intake"] &&
+      draft.attempts["visit.intake"].status !== "confirmed");
+  const fields: Row[] = keepDefinitions
+    ? draft.sections.intake?.__definitions || currentFields
+    : currentFields;
+  const editableFields = fields;
+  const automaticMetadata = clinical || measurementsOnly;
   const definitionsChanged =
     JSON.stringify(fields) !== JSON.stringify(currentFields);
   const initial: Row = {
@@ -73,12 +76,7 @@ export function VisitIntake({
     chiefComplaint: intake.chiefComplaint || "",
     reason: "",
     ...Object.fromEntries(
-      [
-        ...fields,
-        ...editableFields.filter(
-          (f) => !fields.some((existing) => existing.key === f.key),
-        ),
-      ].flatMap((f) => [
+      fields.flatMap((f) => [
         [f.key, observations[f.key]?.value ?? ""],
         [
           f.key + "Time",
@@ -103,11 +101,7 @@ export function VisitIntake({
           draft.sections.intake.__observations?.[field.key]?.value ?? "";
     }
   }
-  const ranges: Record<string, { min: number; max: number; unit: string }> = {
-    weight: { min: 0, max: 300, unit: "kg" },
-    height: { min: 0, max: 250, unit: "cm" },
-    temperature: { min: 25, max: 45, unit: "°C" },
-  };
+  const ranges = measurementRanges;
   const measurementErrors: Record<string, string> = {
     weight: ar
       ? "أدخل وزنًا أكبر من 0 وحتى 300 kg."
@@ -137,7 +131,7 @@ export function VisitIntake({
         setSaved(false);
       }}
     >
-      {!measurementsOnly && (
+      {!measurementsOnly && !clinical && (
         <h3>{ar ? "الشكوى والقياسات" : "Complaint and measurements"}</h3>
       )}
       {definitionsChanged && (
@@ -147,7 +141,7 @@ export function VisitIntake({
             : "Measurement definitions changed; this draft keeps its original units until reviewed."}
         </p>
       )}
-      {!measurementsOnly && (
+      {!clinical && !measurementsOnly && (
         <p>
           {ar
             ? "احفظ ما تم إدخاله ثم أكمل المطلوب قبل الدخول."
@@ -156,6 +150,9 @@ export function VisitIntake({
       )}
       {can("visits.intake") || can("clinical.write") ? (
         <PreparationForm
+          editFirst={
+            !!intake.chiefComplaint || Object.keys(observations).length > 0
+          }
           formId={formId}
           submitTarget={submitTarget}
           submitClassName="primary"
@@ -166,7 +163,7 @@ export function VisitIntake({
           version={intake.version}
           path={"/staff/visits/" + visitId + "/observations"}
           label={
-            measurementsOnly
+            measurementsOnly || clinical
               ? ar
                 ? "حفظ"
                 : "Save"
@@ -178,6 +175,7 @@ export function VisitIntake({
             setSaved(true);
             setValidationError("");
             r.reload();
+            onSaved?.();
           }}
           adopt={{
             id: visitId,
@@ -202,13 +200,16 @@ export function VisitIntake({
             return {
               version: v.__version,
               chiefComplaint: v.chiefComplaint || "",
-              reason:
-                v.reason ||
-                (measurementsOnly
-                  ? ar
-                    ? "تحديث من نافذة القياسات"
-                    : "Updated from measurements window"
-                  : ""),
+              reason: clinical
+                ? ar
+                  ? "تحديث الشكوى والقياسات بواسطة الطبيب"
+                  : "Physician updated complaint and measurements"
+                : v.reason ||
+                  (measurementsOnly
+                    ? ar
+                      ? "تحديث من نافذة القياسات"
+                      : "Updated from measurements window"
+                    : ""),
               observations: {
                 ...Object.fromEntries(
                   Object.entries(v.__observations || {}).filter(
@@ -234,7 +235,7 @@ export function VisitIntake({
                         if (
                           old &&
                           Number(v[f.key]) === old.value &&
-                          (measurementsOnly ||
+                          (automaticMetadata ||
                             v[f.key + "Time"] === oldLocal) &&
                           (f.key !== "height" || v.posture === old.posture)
                         )
@@ -243,7 +244,7 @@ export function VisitIntake({
                           value: Number(v[f.key]),
                           unit: f.unit,
                           measuredAt:
-                            !measurementsOnly && v[f.key + "Time"]
+                            !automaticMetadata && v[f.key + "Time"]
                               ? new Date(v[f.key + "Time"]).toISOString()
                               : new Date().toISOString(),
                           ...(f.key === "height" ? { posture: v.posture } : {}),
@@ -260,7 +261,7 @@ export function VisitIntake({
             label={ar ? "الشكوى الرئيسية" : "Chief complaint"}
             type="textarea"
             help={
-              !measurementsOnly && required.includes("chiefComplaint" as any)
+              required.includes("chiefComplaint" as any)
                 ? ar
                   ? "مطلوب للدخول"
                   : "Required for entry"
@@ -271,24 +272,22 @@ export function VisitIntake({
             <div key={f.key}>
               <Field
                 name={f.key}
-                label={(f[ar ? "nameAr" : "nameEn"] || f.key) + " · " + f.unit}
+                label={measurementLabel(f, lang) + " · " + f.unit}
                 type="number"
                 step="any"
-                min={ranges[f.key]?.min ?? 0}
+                min={ranges[f.key]?.min}
                 max={ranges[f.key]?.max}
                 help={
-                  measurementsOnly
-                    ? undefined
-                    : required.includes(f.key)
-                      ? ar
-                        ? "مطلوب للدخول"
-                        : "Required for entry"
-                      : ar
-                        ? "اختياري"
-                        : "Optional"
+                  required.includes(f.key)
+                    ? ar
+                      ? "مطلوب للدخول"
+                      : "Required for entry"
+                    : ar
+                      ? "اختياري"
+                      : "Optional"
                 }
               />
-              {!measurementsOnly && (
+              {!automaticMetadata && (
                 <Field
                   name={f.key + "Time"}
                   label={
@@ -300,24 +299,61 @@ export function VisitIntake({
               )}
             </div>
           ))}
-          <Field
-            name="posture"
-            label={ar ? "وضع قياس الطول" : "Height posture"}
-            options={[
-              { value: "standing", label: ar ? "واقف" : "Standing" },
-              { value: "recumbent", label: ar ? "مستلقي" : "Recumbent" },
-            ]}
-          />
-          {!measurementsOnly && (
+          {editableFields.some((f) => f.key === "height") && (
+            <Field
+              name="posture"
+              label={ar ? "وضع قياس الطول" : "Height posture"}
+              options={[
+                { value: "standing", label: ar ? "واقف" : "Standing" },
+                { value: "recumbent", label: ar ? "مستلقي" : "Recumbent" },
+              ]}
+            />
+          )}
+          {!automaticMetadata && (
             <Field
               name="reason"
               label={ar ? "سبب التعديل" : "Correction reason"}
               required={
-                !!intake.chiefComplaint || Object.keys(observations).length > 0
+                clinical ||
+                !!intake.chiefComplaint ||
+                Object.keys(observations).length > 0
               }
             />
           )}
         </PreparationForm>
+      ) : clinical ? (
+        <dl className="clinical-intake-readonly">
+          <div className="wide">
+            <dt>{ar ? "الشكوى الرئيسية" : "Chief complaint"}</dt>
+            <dd>{intake.chiefComplaint || "—"}</dd>
+          </div>
+          {fields.map((field) => {
+            const observation = observations[field.key];
+            return (
+              <div key={field.key}>
+                <dt>{measurementLabel(field, lang)}</dt>
+                <dd>
+                  {observation
+                    ? `${observation.value} ${observation.unit}`
+                    : "—"}
+                  {field.key === "height" && observation?.posture && (
+                    <span className="muted">
+                      {" "}
+                      ·{" "}
+                      {observation.posture === "recumbent"
+                        ? ar
+                          ? "مستلقي"
+                          : "Recumbent"
+                        : ar
+                          ? "واقف"
+                          : "Standing"}
+                    </span>
+                  )}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
       ) : (
         <p>{intake.chiefComplaint}</p>
       )}
@@ -329,7 +365,7 @@ export function VisitIntake({
             : "Complaint and measurements saved."}
         </p>
       )}
-      {!measurementsOnly && (
+      {!measurementsOnly && !clinical && (
         <details>
           <summary>
             {ar

@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net/mail"
 	"net/url"
 	"strings"
 	"time"
@@ -26,6 +27,7 @@ type Clinic struct {
 	MapsURL         string        `json:"mapsUrl,omitempty"`
 	Phones          []ClinicPhone `json:"phones,omitempty"`
 	Email           string        `json:"email,omitempty"`
+	Emails          []string      `json:"emails,omitempty"`
 	Logo            string        `json:"logo,omitempty"`
 	Services        []Service     `json:"services"`
 }
@@ -233,16 +235,46 @@ func (s Schedule) HoursForDay(day time.Weekday) (opens, closes string, open bool
 }
 
 func (c Clinic) Validate() error {
-	for _, v := range []string{c.NameAr, c.NameEn, c.SpecialtyAr, c.SpecialtyEn, c.Address} {
+	if err := c.ValidateIdentity(); err != nil {
+		return err
+	}
+	return c.ValidateContact()
+}
+
+func (c Clinic) ValidateIdentity() error {
+	for _, v := range []string{c.NameAr, c.NameEn, c.SpecialtyAr, c.SpecialtyEn} {
 		if strings.TrimSpace(v) == "" || len(v) > 1000 {
 			return fmt.Errorf("clinic identity required")
 		}
 	}
-	if len(c.AddressEn) > 1000 {
-		return fmt.Errorf("invalid clinic English address")
-	}
 	if utf8.RuneCountInString(c.SloganAr) > 200 || utf8.RuneCountInString(c.SloganEn) > 200 {
 		return fmt.Errorf("clinic slogan too long")
+	}
+	if c.Logo != "" {
+		id, err := uuid.Parse(strings.TrimPrefix(c.Logo, "/api/v1/public/branding/"))
+		if err != nil || c.Logo != "/api/v1/public/branding/"+id.String() {
+			return fmt.Errorf("use an uploaded clinic logo")
+		}
+	}
+	return nil
+}
+
+func (c Clinic) ValidateContact() error {
+	if len(c.Emails) > 20 {
+		return fmt.Errorf("too many clinic emails")
+	}
+	for _, email := range c.Emails {
+		email = strings.TrimSpace(email)
+		address, err := mail.ParseAddress(email)
+		if err != nil || len(email) > 254 || address.Name != "" || address.Address != email || strings.IndexFunc(email, func(r rune) bool { return r > 127 || unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
+			return fmt.Errorf("invalid clinic email")
+		}
+	}
+	if strings.TrimSpace(c.Address) == "" || len(c.Address) > 1000 {
+		return fmt.Errorf("clinic identity required")
+	}
+	if len(c.AddressEn) > 1000 {
+		return fmt.Errorf("invalid clinic English address")
 	}
 	if len(c.Phones) == 0 {
 		if strings.TrimSpace(c.Phone) == "" || len(c.Phone) > 1000 {
@@ -269,13 +301,21 @@ func (c Clinic) Validate() error {
 			return fmt.Errorf("invalid clinic maps URL")
 		}
 	}
-	if c.Logo != "" {
-		id, err := uuid.Parse(strings.TrimPrefix(c.Logo, "/api/v1/public/branding/"))
-		if err != nil || c.Logo != "/api/v1/public/branding/"+id.String() {
-			return fmt.Errorf("use an uploaded clinic logo")
-		}
-	}
 	return nil
+}
+
+// Keep the original single-address field usable for existing clients.
+func (c *Clinic) NormalizeEmails() {
+	if c.Emails == nil {
+		return
+	}
+	for i := range c.Emails {
+		c.Emails[i] = strings.TrimSpace(c.Emails[i])
+	}
+	c.Email = ""
+	if len(c.Emails) > 0 {
+		c.Email = c.Emails[0]
+	}
 }
 func validClinicPhone(number string) bool {
 	if utf8.RuneCountInString(number) > 30 {

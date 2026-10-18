@@ -9,10 +9,13 @@ import {
   Users,
 } from "lucide-react";
 import { displayLocale } from "./i18n";
+import { PatientNationalIdBadge } from "./patient-national-id-badge";
+import { PatientName } from "./patient-name";
 import { receptionCapabilities, type ReceptionDay } from "./reception-model";
 import { useReceptionDayRefresh } from "./reception-day-clock";
 import { State, useApp, useResource } from "./ui";
 import { workspaceNavigation, workspacePageTitle } from "./workspace-model";
+import { ReceptionApplications } from "./reception-shell";
 import "./reception-home.css";
 
 export function ReceptionHome() {
@@ -37,6 +40,7 @@ export function ReceptionHome() {
   const waiting =
     snapshot?.rows.filter((row) => row.status === "waiting") || [];
   const room = snapshot?.room;
+  const rooms = snapshot?.rooms || (room ? [room] : []);
   const metrics = [
     ...(capabilities.queueRead
       ? [
@@ -90,6 +94,7 @@ export function ReceptionHome() {
           </time>
         )}
       </header>
+      <ReceptionApplications />
       {primary && (
         <div className="reception-home-start">
           <button className="primary" onClick={() => navigate?.(primary.id)}>
@@ -151,7 +156,14 @@ export function ReceptionHome() {
                   </div>
                   {room ? (
                     <>
-                      <h3>{room.patientName}</h3>
+                      {rooms.map((visit) => (
+                        <div key={visit.visitId || visit.id}>
+                          <h3>
+                            <PatientName>{visit.patientName}</PatientName>
+                          </h3>
+                          <PatientNationalIdBadge patient={visit} />
+                        </div>
+                      ))}
                       <p>
                         {ar
                           ? "تابع حالة الزيارة وإجراءات الخروج من مكتب الحجز والتسجيل."
@@ -190,7 +202,10 @@ export function ReceptionHome() {
                               : "—"}
                           </span>
                           <div>
-                            <strong>{row.patientName}</strong>
+                            <strong>
+                              <PatientName>{row.patientName}</PatientName>
+                            </strong>
+                            <PatientNationalIdBadge patient={row} />
                             <small>
                               {row.operatingDay < snapshot.day
                                 ? ar
@@ -239,8 +254,8 @@ export function ReceptionHome() {
           <h2>{ar ? "كل خطوة تبدأ من هنا" : "Start your next step here"}</h2>
           <p>
             {ar
-              ? "اختر التطبيق المناسب من الكروت بالأعلى لمتابعة عملك في العيادة."
-              : "Choose an application above to continue your clinic work."}
+              ? "اختر التطبيق المناسب من هذه الصفحة لمتابعة عملك في العيادة."
+              : "Choose an application from this page to continue your clinic work."}
           </p>
         </div>
       )}

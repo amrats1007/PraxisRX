@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
+import {
+  PatientNationalIdBadge,
+  patientNationalId,
+} from "./patient-national-id-badge";
 import type { Row } from "./api";
 import { useApp, useResource, State } from "./ui";
+import { PatientName } from "./patient-name";
 import { ReceptionAppointmentCancel } from "./reception-appointment-cancel";
 import { ReceptionPagination } from "./reception-pagination";
 import { useReceptionListReorder } from "./reception-list-reorder";
@@ -14,7 +19,6 @@ import {
   Folder,
   UserRound,
   Stethoscope,
-  Phone,
   Building2,
 } from "lucide-react";
 import {
@@ -47,7 +51,7 @@ function isPendingBooking(row: Row) {
 }
 export function AppointmentsPanel({
   clinic,
-  today,
+  day,
   onSelect,
   filters: externalFilters,
   onFiltersChange,
@@ -59,7 +63,7 @@ export function AppointmentsPanel({
   presentation = "compact",
 }: {
   clinic: Row;
-  today: string;
+  day: string;
   onSelect: (appointment: Row) => void;
   filters?: ReceptionFilters;
   onFiltersChange?: (filters: ReceptionFilters) => void;
@@ -74,8 +78,6 @@ export function AppointmentsPanel({
   const c = receptionCapabilities(actor);
   const ar = lang === "ar";
   const [cancelling, setCancelling] = useState<Row | null>(null);
-  const [selectedDay, setSelectedDay] = useState<string | null>(null);
-  const day = selectedDay || today;
   const select = (row: Row) => {
     if (r.fetching || r.error || receptionAccessPending) return;
     onSelect(row);
@@ -171,6 +173,7 @@ export function AppointmentsPanel({
     source: ["المصدر", "Source"],
     queueOrder: ["دور الحجز", "Booking position"],
     bookingOrder: ["دور الحجز", "Booking position"],
+    notes: ["الملاحظات", "Notes"],
   };
   const visible = columns.filter(
     (column) =>
@@ -182,6 +185,10 @@ export function AppointmentsPanel({
         (r.data || []).some((row) => !isPendingBooking(row))),
   );
   if (!visible.includes("name")) visible.unshift("name");
+  const ledgerColumns =
+    presentation === "ledger" && !visible.includes("notes")
+      ? [...visible, "notes"]
+      : visible;
   const time = (value: string) =>
     value && Number.isFinite(Date.parse(value))
       ? new Intl.DateTimeFormat(displayLocale(lang), {
@@ -222,24 +229,25 @@ export function AppointmentsPanel({
       </ReceptionFact>
     );
   };
+  const fileBadge = (row: Row) =>
+    (row.canonicalPatientId || row.patientId) && (
+      <ReceptionFact
+        className="reception-patient-reference"
+        Icon={Folder}
+        title={ar ? "الملف" : "Patient number"}
+      >
+        <bdi dir="ltr">{receptionPatientReference(row)}</bdi>
+      </ReceptionFact>
+    );
   const heading = (row: Row) => (
     <div className="reception-child-heading">
       {reorderFor(row).grip(row.id)}
-      {(row.canonicalPatientId || row.patientId) && (
-        <ReceptionFact
-          className="reception-patient-reference"
-          Icon={Folder}
-          title={ar ? "الملف" : "Patient number"}
-        >
-          <bdi dir="ltr">{receptionPatientReference(row)}</bdi>
-        </ReceptionFact>
-      )}
       <button
         className="reception-child"
         title={row.patientName || t("patient")}
         onClick={() => select(row)}
       >
-        {row.patientName || t("patient")}
+        <PatientName>{row.patientName || t("patient")}</PatientName>
       </button>
     </div>
   );
@@ -252,6 +260,10 @@ export function AppointmentsPanel({
       )}
     </small>
   );
+  const nationalIdBadge = (row: Row) =>
+    c.registryRead && patientNationalId(row) ? (
+      <PatientNationalIdBadge patient={row} />
+    ) : null;
   const rank = (row: Row) => (
     <span
       className="reception-rank"
@@ -267,9 +279,14 @@ export function AppointmentsPanel({
     column === "name" ? (
       <>
         <div className="reception-row-primary">{heading(row)}</div>
-        <div className="reception-row-secondary">{identity(row)}</div>
-        <ReceptionVisitNotes notes={row.notes} lang={lang} />
+        <div className="reception-row-secondary">
+          {fileBadge(row)}
+          {identity(row)}
+          {nationalIdBadge(row)}
+        </div>
       </>
+    ) : column === "notes" ? (
+      <ReceptionVisitNotes notes={row.notes} lang={lang} />
     ) : column === "slot" ? (
       !hasBookingPosition(row) && (
         <ReceptionFact Icon={Clock3} title={ar ? "الموعد" : "Slot"}>
@@ -301,7 +318,7 @@ export function AppointmentsPanel({
         )?.[ar ? "nameAr" : "nameEn"] || row.visitType}
       </ReceptionFact>
     ) : column === "source" ? (
-      <ReceptionFact Icon={row.source === "phone" ? Phone : Building2}>
+      <ReceptionFact Icon={Building2}>
         {receptionLabel(row.source, lang)}
       </ReceptionFact>
     ) : (
@@ -370,154 +387,142 @@ export function AppointmentsPanel({
         id={filterId}
         hidden={!filtersOpen}
       >
-        <label>
-          {ar ? "تاريخ الحجز" : "Booking date"}
-          <input
-            type="date"
-            lang="en"
-            value={day}
-            onChange={(e) => setSelectedDay(e.target.value || null)}
-          />
-        </label>
-        <label>
-          {ar ? "مصدر الحجز" : "Booking source"}
-          <select
-            value={filters.source || "all"}
-            onChange={(event) =>
-              change(
-                "source",
-                event.target.value === "all" ? "" : event.target.value,
-              )
-            }
-          >
-            <option value="all">{ar ? "كل المصادر" : "All sources"}</option>
-            <option value="phone">{ar ? "الهاتف" : "Phone"}</option>
-            <option value="guardian">
-              {ar ? "بوابة العائلة" : "Family portal"}
-            </option>
-            <option value="doctor-followup">
-              {ar ? "إعادة الطبيب" : "Doctor follow-up"}
-            </option>
-            <option value="staff">{ar ? "الاستقبال" : "Reception"}</option>
-            {filters.source &&
-              !["phone", "guardian", "doctor-followup", "staff"].includes(
-                filters.source,
-              ) && (
-                <option value={filters.source}>
-                  {receptionLabel(filters.source, lang)}
+        <div className="reception-filter-fields">
+          <label>
+            {ar ? "بحث المواعيد" : "Search appointments"}
+            <input
+              type="search"
+              maxLength={200}
+              value={filters.search || ""}
+              onChange={(e) => change("search", e.target.value)}
+            />
+          </label>
+          <label>
+            {ar ? "مصدر الحجز" : "Booking source"}
+            <select
+              className="reception-booking-source"
+              title={ar ? "مصدر الحجز" : "Booking source"}
+              value={filters.source || "all"}
+              onChange={(event) =>
+                change(
+                  "source",
+                  event.target.value === "all" ? "" : event.target.value,
+                )
+              }
+            >
+              <option value="all">{ar ? "كل المصادر" : "All sources"}</option>
+              <option value="phone">{ar ? "الهاتف" : "Phone"}</option>
+              <option value="guardian">
+                {ar ? "بوابة العائلة" : "Family portal"}
+              </option>
+              <option value="doctor-followup">
+                {ar ? "إعادة الطبيب" : "Doctor follow-up"}
+              </option>
+              <option value="staff">{ar ? "الاستقبال" : "Reception"}</option>
+              {filters.source &&
+                !["phone", "guardian", "doctor-followup", "staff"].includes(
+                  filters.source,
+                ) && (
+                  <option value={filters.source}>
+                    {receptionLabel(filters.source, lang)}
+                  </option>
+                )}
+            </select>
+          </label>
+          <label>
+            {ar ? "حالة الموعد" : "Appointment status"}
+            <select
+              value={filters.status || "all"}
+              onChange={(e) => change("status", e.target.value)}
+            >
+              {[
+                "scheduled",
+                "all",
+                "expected",
+                "waiting",
+                "in_room",
+                "post_consultation",
+                "previous",
+              ].map((v) => (
+                <option key={v} value={v}>
+                  {receptionLabel(v, lang)}
                 </option>
-              )}
-          </select>
-        </label>
-        <details>
-          <summary>
-            {ar ? "مزيد من فلاتر المواعيد" : "More appointment filters"}
-          </summary>
-          <div className="reception-filter-fields">
-            <label>
-              {ar ? "بحث المواعيد" : "Search appointments"}
-              <input
-                type="search"
-                maxLength={200}
-                value={filters.search || ""}
-                onChange={(e) => change("search", e.target.value)}
-              />
-            </label>
-            <label>
-              {ar ? "حالة الموعد" : "Appointment status"}
-              <select
-                value={filters.status || "all"}
-                onChange={(e) => change("status", e.target.value)}
-              >
-                {[
-                  "scheduled",
-                  "all",
-                  "expected",
-                  "waiting",
-                  "in_room",
-                  "post_consultation",
-                  "previous",
-                ].map((v) => (
-                  <option key={v} value={v}>
-                    {receptionLabel(v, lang)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {ar ? "أولوية الموعد" : "Appointment priority"}
-              <select
-                value={filters.priority || "all"}
-                onChange={(e) => change("priority", e.target.value)}
-              >
-                {["all", "normal", "urgent"].map((v) => (
-                  <option key={v} value={v}>
-                    {receptionLabel(v, lang)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {ar ? "ترتيب قائمة الحجز" : "Booking list sort"}
-              <select
-                value={filters.sort || "queue"}
-                onChange={(e) => change("sort", e.target.value)}
-              >
-                {[
-                  ["queue", "دور الحجز", "Booking position"],
-                  ["slot", "الموعد", "Slot time"],
-                  ["arrival", "الحضور", "Arrival time"],
-                  ["name", "الاسم", "Name"],
-                ].map(([v, a, en]) => (
-                  <option key={v} value={v}>
-                    {ar ? a : en}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {ar ? "نوع الموعد" : "Appointment visit type"}
-              <select
-                value={filters.visitType || "all"}
-                onChange={(e) => change("visitType", e.target.value)}
-              >
-                <option value="all">{t("all")}</option>
-                {(clinic.visitTypes || []).map((type: Row) => (
-                  <option key={type.id} value={type.id}>
-                    {type[ar ? "nameAr" : "nameEn"] || type.id}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {ar ? "مصدر الموعد" : "Appointment source"}
-              <input
-                maxLength={100}
-                value={filters.source || ""}
-                onChange={(e) => change("source", e.target.value)}
-                onBlur={(e) => change("source", e.target.value.trim())}
-              />
-            </label>
-            <label>
-              {ar ? "المواعيد من الوقت" : "Appointments from time"}
-              <input
-                type="time"
-                lang="en"
-                value={filters.fromTime || ""}
-                onChange={(e) => change("fromTime", e.target.value)}
-              />
-            </label>
-            <label>
-              {ar ? "المواعيد إلى الوقت" : "Appointments to time"}
-              <input
-                type="time"
-                lang="en"
-                value={filters.toTime || ""}
-                onChange={(e) => change("toTime", e.target.value)}
-              />
-            </label>
-          </div>
-        </details>
+              ))}
+            </select>
+          </label>
+          <label>
+            {ar ? "أولوية الموعد" : "Appointment priority"}
+            <select
+              value={filters.priority || "all"}
+              onChange={(e) => change("priority", e.target.value)}
+            >
+              {["all", "normal", "urgent"].map((v) => (
+                <option key={v} value={v}>
+                  {receptionLabel(v, lang)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {ar ? "ترتيب قائمة الحجز" : "Booking list sort"}
+            <select
+              value={filters.sort || "queue"}
+              onChange={(e) => change("sort", e.target.value)}
+            >
+              {[
+                ["queue", "دور الحجز", "Booking position"],
+                ["slot", "الموعد", "Slot time"],
+                ["arrival", "الحضور", "Arrival time"],
+                ["name", "الاسم", "Name"],
+              ].map(([v, a, en]) => (
+                <option key={v} value={v}>
+                  {ar ? a : en}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {ar ? "نوع الموعد" : "Appointment visit type"}
+            <select
+              value={filters.visitType || "all"}
+              onChange={(e) => change("visitType", e.target.value)}
+            >
+              <option value="all">{t("all")}</option>
+              {(clinic.visitTypes || []).map((type: Row) => (
+                <option key={type.id} value={type.id}>
+                  {type[ar ? "nameAr" : "nameEn"] || type.id}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {ar ? "مصدر الموعد" : "Appointment source"}
+            <input
+              maxLength={100}
+              value={filters.source || ""}
+              onChange={(e) => change("source", e.target.value)}
+              onBlur={(e) => change("source", e.target.value.trim())}
+            />
+          </label>
+          <label>
+            {ar ? "المواعيد من الوقت" : "Appointments from time"}
+            <input
+              type="time"
+              lang="en"
+              value={filters.fromTime || ""}
+              onChange={(e) => change("fromTime", e.target.value)}
+            />
+          </label>
+          <label>
+            {ar ? "المواعيد إلى الوقت" : "Appointments to time"}
+            <input
+              type="time"
+              lang="en"
+              value={filters.toTime || ""}
+              onChange={(e) => change("toTime", e.target.value)}
+            />
+          </label>
+        </div>
       </div>
       <State
         resource={{
@@ -533,7 +538,7 @@ export function AppointmentsPanel({
           >
             <thead>
               <tr>
-                {visible.map((column) => (
+                {ledgerColumns.map((column) => (
                   <th key={column} data-column={column}>
                     {labels[column][ar ? 0 : 1]}
                   </th>
@@ -566,7 +571,9 @@ export function AppointmentsPanel({
                             )}
                           </div>
                           <ReceptionBadgeStrip lang={lang}>
+                            {fileBadge(row)}
                             {identity(row)}
+                            {nationalIdBadge(row)}
                             {visible
                               .filter(
                                 (column) =>
@@ -588,7 +595,7 @@ export function AppointmentsPanel({
                     </td>
                   ) : (
                     <>
-                      {visible.map((column) => (
+                      {ledgerColumns.map((column) => (
                         <td
                           key={column}
                           data-column={column}
@@ -630,7 +637,7 @@ export function AppointmentsPanel({
         {!r.data?.length && (
           <p className="reception-empty">
             {ar
-              ? "لا توجد مواعيد تطابق العرض"
+              ? "لا توجد زيارات محجوزة تطابق العرض"
               : "No appointments match this view"}
           </p>
         )}

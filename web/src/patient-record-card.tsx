@@ -11,6 +11,7 @@ import {
 } from "./ui";
 import { ProfileSummary } from "./clinical-history";
 import { hasPermission } from "./workspace-model";
+import { EncounterRecordBody } from "./encounter-record-body";
 export function PatientRecordBody({
   record,
   legacy = false,
@@ -19,8 +20,34 @@ export function PatientRecordBody({
   legacy?: boolean;
 }) {
   const { t, lang } = useApp();
+  if (record.kind === "diagnosis" || record.kind === "medical_examination")
+    return <EncounterRecordBody record={record} />;
   const parsed = parse(record.body) || {},
     body = { ...parsed };
+  if (record.kind === "prescription")
+    return (
+      <div className="record-body">
+        <Rows
+          rows={body.medicines || []}
+          columns={[
+            {
+              key: "name",
+              title: lang === "ar" ? "الدواء" : "Medicine",
+              render: (r) => r[lang === "ar" ? "nameAr" : "nameEn"] || r.name,
+            },
+            { key: "amount", title: lang === "ar" ? "الكمية" : "Amount" },
+            { key: "unit", title: t("unit") },
+            { key: "schedule", title: t("schedule") },
+            { key: "duration", title: t("duration") },
+            { key: "instructions", title: t("instructions") },
+          ]}
+        />
+        {body.instructions && (
+          <p className="preserve-lines">{body.instructions}</p>
+        )}
+        {body.diagnosis && <p>{body.diagnosis}</p>}
+      </div>
+    );
   if (!legacy) delete body.postTask;
   return (
     <div className="record-body">

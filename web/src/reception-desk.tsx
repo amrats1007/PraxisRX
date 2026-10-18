@@ -165,6 +165,10 @@ export function ReceptionDesk({
     "page",
   );
   const today = useReceptionToday(day.data);
+  const [selectedBookingDay, setSelectedBookingDay] = useState<string | null>(
+    null,
+  );
+  const bookingDay = selectedBookingDay || today;
   useReceptionDayRefresh(day.data, day.reload);
   const [registration, setRegistration] = useState<{
     mode: "arrival" | "booking";
@@ -255,7 +259,10 @@ export function ReceptionDesk({
   const setFilter = (key: string, value: string) =>
     setFilters((current) => ({ ...current, [key]: value }));
   const select = (row: ReceptionRow, action: ReceptionVisitAction) => {
-    if (row.visitId && ["waiting", "in_room"].includes(row.status)) {
+    if (
+      row.visitId &&
+      ["waiting", "in_room", "post_consultation"].includes(row.status)
+    ) {
       setPreparation({ visit: row, action });
     }
     updateWorkflowContext?.({
@@ -299,7 +306,8 @@ export function ReceptionDesk({
       }
       style={{ "--queue-share": `${prefs.queueShare}%` } as CSSProperties}
     >
-      {(c.registryWrite || c.queueManage || c.booking) && (
+      {(c.registryWrite ||
+        (c.registryRead && (c.queueManage || c.booking))) && (
         <section className="reception-patient-search">
           {c.registryRead && (c.queueManage || c.booking) && (
             <PatientSearch
@@ -328,8 +336,8 @@ export function ReceptionDesk({
               }
             />
           )}
-          <div className="reception-heading-actions">
-            {c.registryWrite && (
+          {c.registryWrite && (
+            <div className="reception-heading-actions">
               <button
                 className="primary"
                 disabled={receptionAccessPending}
@@ -344,21 +352,8 @@ export function ReceptionDesk({
                 <UserPlus size={17} aria-hidden="true" />
                 {ar ? "مريض جديد" : "New patient"}
               </button>
-            )}
-            {(c.queueManage || c.booking) && (
-              <button
-                disabled={receptionAccessPending}
-                onClick={(event) => {
-                  event.currentTarget.focus();
-                  setRegistration({
-                    mode: c.queueManage ? "arrival" : "booking",
-                  });
-                }}
-              >
-                {ar ? "تسجيل/حجز زيارة" : "Register / book visit"}
-              </button>
-            )}
-          </div>
+            </div>
+          )}
         </section>
       )}
       <div className="reception-layout-tools">
@@ -901,6 +896,18 @@ export function ReceptionDesk({
                   </span>
                 )}
               </h2>
+              <div className="reception-booking-header-controls">
+                <input
+                  className="reception-booking-date"
+                  type="date"
+                  lang="en"
+                  aria-label={ar ? "تاريخ الحجز" : "Booking date"}
+                  value={bookingDay}
+                  onChange={(event) =>
+                    setSelectedBookingDay(event.target.value || null)
+                  }
+                />
+              </div>
               <div className="reception-panel-header-actions">
                 <button
                   className="reception-panel-filters-toggle"
@@ -931,7 +938,7 @@ export function ReceptionDesk({
             </header>
             <AppointmentsPanel
               clinic={clinic}
-              today={today}
+              day={bookingDay}
               filtersOpen={filtersOpen.appointments}
               filterId="reception-appointment-filters"
               onCountChange={setBookingCount}
@@ -988,8 +995,8 @@ export function ReceptionDesk({
       {!canDay && !c.booking && !section && (
         <p>
           {ar
-            ? "اختر مهمة مصرحًا بها من شريط التطبيقات"
-            : "Choose an authorized task from the application strip"}
+            ? "اختر مهمة مصرحًا بها من رئيسية الاستقبال"
+            : "Choose an authorized task from reception home"}
         </p>
       )}
     </div>

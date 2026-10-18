@@ -210,6 +210,23 @@ export const administrationApplications: AdministrationApplication[] = [
     Pill,
   ),
   app(
+    "examination",
+    "clinical",
+    ["بنود الفحص الطبى", "Medical examination fields"],
+    ["البنود وأنواع الإدخال والاختيارات", "Fields, input types and choices"],
+    Stethoscope,
+  ),
+  app(
+    "medical-history",
+    "clinical",
+    ["بنود التاريخ المرضى", "Medical history fields"],
+    [
+      "الحساسية والأمراض المزمنة وبنود التاريخ",
+      "Allergies, chronic conditions and history fields",
+    ],
+    FileText,
+  ),
+  app(
     "diagnoses",
     "clinical",
     ["دليل التشخيصات", "Diagnosis catalog"],

@@ -7,16 +7,11 @@ import {
   Users,
 } from "lucide-react";
 import { field, list, type Row } from "./api";
-import {
-  Action,
-  Badge,
-  Card,
-  date,
-  More,
-  State,
-  useApp,
-  useResource,
-} from "./ui";
+import { PatientNationalIdBadge } from "./patient-national-id-badge";
+import { PatientName } from "./patient-name";
+import { RoomExitAction } from "./room-exit";
+import { DoctorApplications } from "./doctor-shell";
+import { Badge, Card, date, More, State, useApp, useResource } from "./ui";
 import {
   hasPermission,
   staffWorkspaceRole,
@@ -47,8 +42,7 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
   const handoffs = queue.filter(
     (visit) => visit.status === "post_consultation",
   );
-  const room = data.room;
-  const roomVisit = room && queue.find((visit) => visit.id === room.visitId);
+  const rooms: Row[] = data.rooms || (data.room ? [data.room] : []);
   const tasks = can("patients.read") ? list(data.tasks) : ownTasks.data || [];
   const open = (page: string, row?: Row) => {
     navigate?.(
@@ -67,8 +61,13 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
       {visits.map((visit) => (
         <div className="staff-home-person" key={visit.id}>
           <div>
-            <strong>{field(visit, "patientName", t("patient"))}</strong>
+            <strong>
+              <PatientName>
+                {field(visit, "patientName", t("patient"))}
+              </PatientName>
+            </strong>
             <div className="staff-home-person-meta">
+              <PatientNationalIdBadge patient={visit} />
               <Badge>{visit.status}</Badge>
               {visit.priority === "urgent" && <Badge>urgent</Badge>}
               {visit.chiefComplaint && <span>{visit.chiefComplaint}</span>}
@@ -135,6 +134,7 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
           {date(new Date().toISOString(), lang)}
         </span>
       </div>
+      {doctor && <DoctorApplications />}
       {can("patients.read") && (
         <State resource={dashboard}>
           <div className="staff-home-stats">
@@ -183,54 +183,66 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
               title={
                 doctor
                   ? lang === "ar"
-                    ? "الطفل في الغرفة الآن"
-                    : "Child in the room now"
+                    ? "المرضى بالغرفة"
+                    : "Patients in the room"
                   : lang === "ar"
                     ? "الغرفة وتسليم الطفل"
                     : "Room and patient handoff"
               }
             >
-              {room ? (
-                <div className="staff-home-current">
-                  <DoorOpen size={28} />
-                  <h3>{room.patientName}</h3>
-                  {doctor && roomVisit?.chiefComplaint && (
-                    <p className="staff-home-current-detail">
-                      {roomVisit.chiefComplaint}
-                    </p>
-                  )}
-                  <p>
-                    {doctor && <Clock3 size={18} aria-hidden="true" />}
-                    {lang === "ar" ? "دخل الغرفة" : "Entered the room"} ·{" "}
-                    {date(room.enteredAt, lang)}
-                  </p>
-                  {availablePages.has("clinical") && (
-                    <button
-                      className="primary"
-                      onClick={() => open("clinical", room)}
-                    >
-                      {lang === "ar" ? "متابعة الزيارة" : "Continue visit"}
-                      <ArrowLeft size={17} />
-                    </button>
-                  )}
-                  {can("visits.manage") && !doctor && (
-                    <button onClick={() => open("queue", room)}>
-                      {lang === "ar"
-                        ? "فتح إجراءات الغرفة"
-                        : "Open room actions"}
-                    </button>
-                  )}
-                  {can("visits.manage") && doctor && roomVisit && (
-                    <Action
-                      path={"/staff/visits/" + room.visitId + "/room-exit"}
-                      body={{ version: roomVisit.version }}
-                    >
-                      {lang === "ar"
-                        ? "تسجيل خروج الطفل من الغرفة"
-                        : "Record room exit"}
-                    </Action>
-                  )}
-                </div>
+              {rooms.length ? (
+                rooms.map((room) => {
+                  const roomVisit = queue.find(
+                    (visit) => visit.id === room.visitId,
+                  );
+                  return (
+                    <div className="staff-home-current" key={room.visitId}>
+                      <DoorOpen size={28} />
+                      <h3>
+                        <PatientName>{room.patientName}</PatientName>
+                      </h3>
+                      <PatientNationalIdBadge patient={room} />
+                      {doctor && roomVisit?.chiefComplaint && (
+                        <p className="staff-home-current-detail">
+                          {roomVisit.chiefComplaint}
+                        </p>
+                      )}
+                      <p>
+                        {doctor && <Clock3 size={18} aria-hidden="true" />}
+                        {lang === "ar"
+                          ? "دخل الغرفة"
+                          : "Entered the room"} · {date(room.enteredAt, lang)}
+                      </p>
+                      {availablePages.has("clinical") && (
+                        <button
+                          className="primary"
+                          onClick={() => open("clinical", room)}
+                        >
+                          {lang === "ar" ? "متابعة الزيارة" : "Continue visit"}
+                          <ArrowLeft size={17} />
+                        </button>
+                      )}
+                      {can("visits.manage") && !doctor && (
+                        <button onClick={() => open("queue", room)}>
+                          {lang === "ar"
+                            ? "فتح إجراءات الغرفة"
+                            : "Open room actions"}
+                        </button>
+                      )}
+                      {can("visits.manage") && doctor && roomVisit && (
+                        <RoomExitAction
+                          visitId={room.visitId}
+                          version={roomVisit.version}
+                          patientName={room.patientName}
+                        >
+                          {lang === "ar"
+                            ? "تسجيل خروج الطفل من الغرفة"
+                            : "Record room exit"}
+                        </RoomExitAction>
+                      )}
+                    </div>
+                  );
+                })
               ) : (
                 <div className="staff-home-empty">
                   <DoorOpen size={28} />
@@ -335,11 +347,14 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
                     <div>
                       <strong>{task.title}</strong>
                       <p>
-                        {task.patientName ||
-                          (lang === "ar"
-                            ? "مهمة مرتبطة بملف طفل"
-                            : "Task linked to a child's file")}
+                        <PatientName>
+                          {task.patientName ||
+                            (lang === "ar"
+                              ? "مهمة مرتبطة بملف طفل"
+                              : "Task linked to a child's file")}
+                        </PatientName>
                       </p>
+                      <PatientNationalIdBadge patient={task} />
                     </div>
                     {availablePages.has(doctor ? "clinical" : "tasks") && (
                       <button

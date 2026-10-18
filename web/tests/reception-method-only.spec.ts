@@ -92,8 +92,26 @@ test("reception records a method after attendance without collection controls or
     .click();
   const dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByRole("heading", { name: "Payment method", exact: true }),
+    dialog.getByRole("heading", { name: "Edit payment method", exact: true }),
   ).toBeVisible();
+  await expect(
+    dialog.locator(".reception-dialog-identity, details, [data-readiness]"),
+  ).toHaveCount(0);
+  const footer = dialog.locator(".reception-preparation-footer");
+  await expect(
+    dialog.getByRole("combobox", { name: "Payment treatment", exact: true }),
+  ).toBeDisabled();
+  await footer.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(
+    footer.getByRole("button", { name: "Save", exact: true }),
+  ).toHaveAttribute("form", "reception-payment-visit-a");
+  await footer.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(writes).toEqual([]);
+  await page
+    .getByRole("button", { name: "Open payment method", exact: true })
+    .click();
+  await footer.getByRole("button", { name: "Edit", exact: true }).click();
   await dialog
     .getByRole("combobox", { name: "Payment treatment", exact: true })
     .selectOption("transfer");
@@ -114,6 +132,7 @@ test("reception records a method after attendance without collection controls or
   await page
     .getByRole("button", { name: "Open payment method", exact: true })
     .click();
+  await footer.getByRole("button", { name: "Edit", exact: true }).click();
   await dialog
     .getByRole("combobox", { name: "Payment treatment", exact: true })
     .selectOption("cash");

@@ -489,11 +489,11 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
     await expect(growthCard.locator('svg[role="img"]')).toHaveCount(0);
   await page
     .locator(".tabs")
-    .getByRole("button", { name: "الحساسية والتاريخ المستمر", exact: true })
+    .getByRole("button", { name: "التاريخ المرضى", exact: true })
     .click();
   const profile = page.locator(".card").filter({
     has: page.getByRole("heading", {
-      name: "الحساسية والتاريخ المرضي المستمر",
+      name: "التاريخ المرضى",
       exact: true,
     }),
   });
@@ -523,8 +523,11 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
     .getByRole("button", { name: "توقيع السجل", exact: true })
     .click();
   await expect(
-    profile.getByText("آخر ملف مستمر موقع", { exact: true }),
-  ).toBeVisible();
+    profile.getByRole("button", { name: "توقيع السجل", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    profile.getByLabel("تاريخ الولادة", { exact: true }),
+  ).toBeDisabled();
   await page
     .locator(".tabs")
     .getByRole("button", { name: "تطعيم", exact: true })

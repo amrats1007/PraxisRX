@@ -43,7 +43,7 @@ func TestRoomEntryRequiresVitalsAndDoesNotFinalizeAtExit(t *testing.T) {
 	if _, err = s.RoomEntry(ctx, a, "b", "v", 1); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.RoomExit(ctx, a, "c", "v", 2); err != nil {
+	if _, err = s.RoomExit(ctx, a, "c", "v", 2, ""); err != nil {
 		t.Fatal(err)
 	}
 	var final *string

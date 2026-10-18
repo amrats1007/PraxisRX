@@ -7605,7 +7605,8 @@
             }
           }
         },
-        "x-permission": "patients.read"
+        "x-permission": "patients.read",
+        "description": "Current clinic dashboard. rooms contains all active room occupants; legacy room contains the first occupant or null."
       }
     },
     "/api/v1/staff/events": {
@@ -10774,7 +10775,7 @@
             }
           }
         },
-        "x-permission": "printing.manage",
+        "x-permission": "printing.manage|records.print",
         "requestBody": {
           "required": true,
           "content": {
@@ -10784,7 +10785,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Record printers can preview stored published layouts only; printing managers can preview edited draft geometry. Preprinted reference images are never embedded in the PDF."
       }
     },
     "/api/v1/staff/print-templates/{id}/publish": {
@@ -17254,7 +17256,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Sign all valid saved visit drafts atomically. With exitRoom=true, also close only this active room session and mark this visit post_consultation; any failure rolls back both signing and exit. Reentered visits may be finished again. clinical.sign authorizes this combined doctor action."
       }
     },
     "/api/v1/staff/visits/{id}/observations": {
@@ -17641,7 +17644,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Admit an eligible waiting or consulted visit. Multiple distinct active visits are supported. Returns entryWarnings=[out_of_turn] when a waiting visit is not next, without blocking admission. Existing current authority, intake readiness, day, version and same-visit uniqueness checks remain."
       }
     },
     "/api/v1/staff/visits/{id}/room-exit": {
@@ -17756,17 +17760,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/operations.visits"
-                  },
-                  {
-                    "type": "object",
-                    "required": [
-                      "version"
-                    ]
-                  }
-                ]
+                "$ref": "#/components/schemas/operations.roomExit"
               }
             }
           }
@@ -17948,7 +17942,8 @@
             }
           }
         },
-        "x-permission": "clinical.read|clinical.write|results.capture"
+        "x-permission": "clinical.read|clinical.write|results.capture",
+        "description": "Enabled clinical catalogs and ordered canonical medicalHistoryFields with the current settings version. Missing medicalHistoryFields configuration uses the established two structured sections and four narrative fields; explicit [] disables new entry fields. Staff settings.manage edits the complete clinicalMasterData setting with its optimistic version. Disabling fields does not delete historical patient data."
       }
     },
     "/api/v1/guardian/chat/recipients": {
@@ -18201,7 +18196,8 @@
             }
           }
         },
-        "x-permission": "clinical.read"
+        "x-permission": "clinical.read",
+        "description": "Latest visible signed longitudinal medical history. profile.historyFields snapshots original labels/types; historyAnswers contains typed values and historyArchive retains retired definitions/answers. Canonical allergy/chronic fields remain available for patient summaries. Guardian access retains signed, unrestricted, exact-binding rules."
       },
       "post": {
         "operationId": "POST__api_v1_staff_clinical_profiles",
@@ -18309,7 +18305,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Create a clinical history or a signed-source revision. Current clinic definitions are canonical; caller field definitions are ignored. Optional profile.historySettingsVersion must match current clinicalMasterData version. Typed historyAnswers and required assessments are validated, zero/false are preserved, disabled structured sections retain source values and retired answers are archived with their original definitions. Optional retainedHistoryEntries are separately validated physician-entered snapshots of unfinished fields from configuration review; they are merged with previous entries and do not satisfy current required fields. Existing version/reason, signature and visibility contracts remain."
       }
     },
     "/api/v1/guardian/clinical-profiles": {
@@ -18415,7 +18412,8 @@
             }
           }
         },
-        "x-permission": "clinical.read"
+        "x-permission": "clinical.read",
+        "description": "Latest visible signed longitudinal medical history. profile.historyFields snapshots original labels/types; historyAnswers contains typed values and historyArchive retains retired definitions/answers. Canonical allergy/chronic fields remain available for patient summaries. Guardian access retains signed, unrestricted, exact-binding rules."
       }
     },
     "/api/v1/staff/vaccination-history": {
@@ -25716,6 +25714,108 @@
         "description": "Requires both current versions, the matching Cairo day and a reason. Moves a positioned, scheduled unattended booking relative to another positioned booking, shifting intermediate positions and incrementing all affected appointment versions atomically. Does not change appointment times, prices, financial anchors, attendance or waiting queue order. Cancellation releases its position without compacting the remaining numbers; attendance and no-show retain theirs. Exact replay never moves twice."
       }
     },
+    "/api/v1/staff/reception/intake-settings": {
+      "get": {
+        "operationId": "GET_api_v1_staff_reception_intake_settings",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Read configured measurement fields and visit-type intake requirements",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "x-permission": "visits.intake",
+        "description": "Returns only the current configured measurement keys, localized names, units, required flags, and visit-type IDs with additional required keys. Does not expose prices or unrelated clinic settings. New visits snapshot the union of global and visit-type requirements; existing visits retain their saved requirements. Partial intake remains saveable before room entry.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "fields",
+                        "visitTypes"
+                      ],
+                      "properties": {
+                        "fields": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "key",
+                              "nameAr",
+                              "nameEn",
+                              "unit",
+                              "required"
+                            ],
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "nameAr": {
+                                "type": "string"
+                              },
+                              "nameEn": {
+                                "type": "string"
+                              },
+                              "unit": {
+                                "type": "string"
+                              },
+                              "required": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        },
+                        "visitTypes": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "requiredFields"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "requiredFields": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Intake permission is required"
+          },
+          "409": {
+            "description": "Invalid measurement configuration"
+          }
+        }
+      }
+    },
     "/api/v1/staff/reception/booking-position": {
       "get": {
         "operationId": "GET_api_v1_staff_reception_booking_position",
@@ -25815,6 +25915,217 @@
         },
         "x-permission": "appointments.manage",
         "description": "Returns data.day and data.nextBookingOrder from all active positioned bookings for that date, independently of list filtering and pagination. Omitting day uses the current server Cairo date. This read reserves no position; the create command performs the actual append atomically."
+      }
+    },
+    "/api/v1/staff/print-paper-assets": {
+      "post": {
+        "operationId": "POST_api_v1_staff_print_paper_assets",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Upload a private prescription paper reference",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "printing.manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "description": "PNG/JPEG only; max 8 MiB and 16 million pixels. This asset is a preview/calibration reference, never a printed background."
+      }
+    },
+    "/api/v1/staff/print-paper-assets/{id}": {
+      "get": {
+        "operationId": "GET_api_v1_staff_print_paper_assets_id",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Read a private prescription paper reference",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized binary artifact (PDF/DOCX/XLSX/ZIP/recovery/SVG/image), or safe error before headers",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "printing.manage|records.print"
       }
     }
   },
@@ -26042,6 +26353,15 @@
           "version": {
             "format": "int64",
             "type": "integer"
+          },
+          "section": {
+            "type": "string",
+            "enum": [
+              "identity",
+              "contact",
+              "services"
+            ],
+            "description": "Optional for clinic settings only. Validates and saves only this section, retaining the other clinic fields. Omit for an existing full settings update."
           }
         },
         "type": "object"
@@ -26061,6 +26381,16 @@
               },
               "email": {
                 "type": "string"
+              },
+              "emails": {
+                "type": "array",
+                "maxItems": 20,
+                "items": {
+                  "type": "string",
+                  "format": "email",
+                  "maxLength": 254
+                },
+                "description": "Optional clinic contact email addresses. The first address is also stored as email for existing clients."
               },
               "logo": {
                 "description": "Optional registered public clinic logo asset. The clinic can be created and edited without a logo.",
@@ -26619,6 +26949,11 @@
           "version": {
             "format": "int64",
             "type": "integer"
+          },
+          "exitRoom": {
+            "type": "boolean",
+            "default": false,
+            "description": "With true, atomically sign valid saved visit drafts and exit this active visit to post_consultation. Requires clinical.sign; preserves other occupants. Supports reentered previously finalized visits. With false or omitted, retain legacy clinical-only finalization."
           }
         },
         "type": "object"
@@ -27062,6 +27397,14 @@
               },
               "widthMm": {
                 "type": "number"
+              },
+              "preprinted": {
+                "type": "boolean",
+                "description": "Print clinical content on preprinted paper. The reference image is preview only."
+              },
+              "referenceAssetId": {
+                "type": "string",
+                "description": "Private immutable PNG/JPEG reference image ID."
               }
             },
             "type": "object"
@@ -27180,6 +27523,14 @@
               },
               "widthMm": {
                 "type": "number"
+              },
+              "preprinted": {
+                "type": "boolean",
+                "description": "Print clinical content on preprinted paper. The reference image is preview only."
+              },
+              "referenceAssetId": {
+                "type": "string",
+                "description": "Private immutable PNG/JPEG reference image ID."
               }
             },
             "type": "object"
@@ -27646,6 +27997,14 @@
           "version": {
             "format": "int64",
             "type": "integer"
+          },
+          "nationalId": {
+            "type": "string",
+            "description": "Optional Egyptian national ID. Arabic digits are normalized; its birth date and gender populate omitted fields. Omit on amendment to retain the saved ID, or send an empty string to clear it."
+          },
+          "duplicateConfirmed": {
+            "type": "boolean",
+            "description": "Explicit acknowledgement after reviewing the possible-duplicate warning."
           }
         },
         "type": "object"
@@ -27836,6 +28195,10 @@
           "version": {
             "format": "int64",
             "type": "integer"
+          },
+          "nationalId": {
+            "type": "string",
+            "description": "Optional Egyptian national ID. Arabic digits are normalized; its birth date and gender populate omitted fields. Omit on amendment to retain the saved ID, or send an empty string to clear it."
           }
         },
         "type": "object"
@@ -28024,6 +28387,11 @@
               "requestId": {
                 "type": "string",
                 "format": "uuid"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "Optional selected response data. Possible-duplicate matches are disclosed only with patients.read."
               }
             }
           }
@@ -28154,6 +28522,10 @@
       "ReceptionRow": {
         "type": "object",
         "properties": {
+          "nationalId": {
+            "type": "string",
+            "description": "Optional registered national ID, returned only to staff with patients.read. Never inferred from a different patient in a merged family."
+          },
           "id": {
             "type": "string"
           },
@@ -28333,6 +28705,13 @@
           },
           "hasMore": {
             "type": "boolean"
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceptionRow"
+            },
+            "description": "All current occupants, independent of filters and pagination. room remains the first occupant for older clients."
           }
         },
         "required": [
@@ -28342,9 +28721,10 @@
           "rows",
           "counts",
           "room",
-          "hasMore"
+          "hasMore",
+          "rooms"
         ],
-        "description": "Current Cairo civil day only. nextDayAt uses the next Cairo civil date, including DST. Counts are status facets before pagination: they ignore only status, preserving attendedOnly, authorization, search, visit type, priority, source, Cairo time range and explicit payment/preparation filters. Status still scopes rows and hasMore; the occupied room is independent of pagination and filters. postConsultation counts post_consultation visits without requiring clinical finalization or signature. Previous waiting visits remain a separate cohort until explicitly carried forward."
+        "description": "Current Cairo civil day only. nextDayAt uses the next Cairo civil date, including DST. Counts are status facets before pagination: they ignore only status, preserving attendedOnly, authorization, search, visit type, priority, source, Cairo time range and explicit payment/preparation filters. Status still scopes rows and hasMore; all occupied rooms are independent of pagination and filters. postConsultation counts post_consultation visits without requiring clinical finalization or signature. Previous waiting visits remain a separate cohort until explicitly carried forward."
       },
       "SavedReceptionView": {
         "type": "object",
@@ -28449,12 +28829,22 @@
             "items": {
               "type": "object"
             }
+          },
+          "entryWarnings": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "out_of_turn"
+              ]
+            },
+            "description": "Nonblocking queue-order warnings. Does not waive intake, operating-day, status, version or authority checks."
           }
         },
         "required": [
           "visit"
         ],
-        "description": "Only active waiting/in-room visits. Every section has its own current claimed AND stored permission check; omitted sections do not imply settled fees or completed measurements."
+        "description": "Active waiting/in-room visits and current-cohort consulted visits eligible for reentry. Every section has its own current claimed AND stored permission check. Queue managers also receive nonblocking entryWarnings for an out-of-turn waiting visit. Omitted sections do not imply settled fees or completed measurements."
       },
       "operations.visitRegistration": {
         "type": "object",
@@ -29249,6 +29639,115 @@
             ]
           }
         }
+      },
+      "operations.roomExit": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "post_consultation",
+              "waiting"
+            ],
+            "default": "post_consultation",
+            "description": "Visit status after releasing the room. Omitted by older clients to mark the visit as consulted."
+          }
+        }
+      },
+      "MedicalHistoryField": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "nameAr": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "nameEn": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "allergies",
+              "chronic_conditions",
+              "text",
+              "textarea",
+              "number",
+              "select",
+              "multiselect",
+              "radio",
+              "checkbox",
+              "date",
+              "time",
+              "datetime-local",
+              "email",
+              "tel",
+              "url"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 50
+          },
+          "helpAr": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "helpEn": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "options": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "nameAr": {
+                  "type": "string"
+                },
+                "nameEn": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "nameAr",
+                "nameEn"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "nameAr",
+          "nameEn",
+          "type",
+          "enabled"
+        ],
+        "description": "Ordered clinic-configured medical history definition. At most one allergies and one chronic_conditions section. Structured sections keep canonical allergy/chronic patient-summary data. Select/radio/multiselect fields require stable bilingual options."
       }
     }
   }

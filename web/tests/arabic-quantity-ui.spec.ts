@@ -34,14 +34,12 @@ for (const lang of ["ar", "en"] as const) {
       day: "2026-10-16",
       serverNow: "2026-10-16T09:00:00Z",
       nextDayAt: "2026-10-16T21:00:00Z",
-      rows: f
-        .day()
-        .rows.map((row: any) => ({
-          ...row,
-          dob: patient.dob,
-          patientName: patient.name,
-          operatingDay: "2026-10-16",
-        })),
+      rows: f.day().rows.map((row: any) => ({
+        ...row,
+        dob: patient.dob,
+        patientName: patient.name,
+        operatingDay: "2026-10-16",
+      })),
     });
     await page.route("**/api/v1/staff/patients?**", (route) =>
       route.fulfill({ json: { data: [patient] } }),
@@ -87,9 +85,9 @@ for (const lang of ["ar", "en"] as const) {
     await expect(option.locator('[data-field="age"]')).toContainText(age);
     await option.click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.locator(".registration-patient-details")).toContainText(
-      age,
-    );
+    await expect(
+      dialog.locator('.reception-registration-identity [data-field="age"]'),
+    ).toContainText(age);
     await expect(dialog).not.toContainText("15 أيام");
     await dialog.locator(".modal-close").click();
 

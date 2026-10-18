@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { api, type Row } from "./api";
 import { useApp } from "./ui";
+import { FormEditButton, useFormEditMode } from "./form-edit-mode";
 import {
   commandAttempt,
   receptionCommandPermissions,
@@ -43,6 +44,7 @@ export function PreparationForm({
   submitTarget,
   submitClassName,
   submitLabel,
+  editFirst = false,
 }: {
   draftKey: string;
   stage: ReceptionCommandStage;
@@ -61,11 +63,16 @@ export function PreparationForm({
   submitTarget?: HTMLElement | null;
   submitClassName?: string;
   submitLabel?: string;
+  editFirst?: boolean;
 }) {
   const app = useApp(),
     { actor, receptionDrafts, receptionAccessPending, online, lang, changed } =
       app,
     ar = lang === "ar";
+  const edit = useFormEditMode(
+    editFirst,
+    JSON.stringify([actor?.id, app.accessRevision, draftKey, section, version]),
+  );
   const draft = usePreparationDraft(draftKey),
     [revision, render] = useState(0),
     [busy, setBusy] = useState(false),
@@ -134,7 +141,8 @@ export function PreparationForm({
   }, [allowed, revision, version, JSON.stringify(initial)]);
   if (!allowed) return null;
   const submit = async () => {
-    if (!owns() || busy || recovery) return;
+    if (!owns() || busy || recovery || !online || (edit.locked && !unresolved))
+      return;
     setBusy(true);
     setError("");
     try {
@@ -158,6 +166,7 @@ export function PreparationForm({
       delete draft.sections[section];
       delete draft.versions[section];
       delete draft.versions["dirty:" + section];
+      edit.end();
       onSaved?.(result);
       changed();
       render((x) => x + 1);
@@ -209,7 +218,7 @@ export function PreparationForm({
             id={formId}
             className="form-grid"
             onChange={(e) => {
-              if (!owns() || unresolved) return;
+              if (!owns() || unresolved || edit.locked) return;
               draft.sections[section] = {
                 ...draft.sections[section],
                 ...Object.fromEntries(new FormData(e.currentTarget).entries()),
@@ -221,10 +230,19 @@ export function PreparationForm({
               void submit();
             }}
           >
-            <fieldset disabled={busy || !online || !!unresolved}>
+            <fieldset disabled={busy || !online || !!unresolved || edit.locked}>
               {children}
-              {submitTarget && formId ? (
-                createPortal(
+            </fieldset>
+            {submitTarget && formId ? (
+              createPortal(
+                edit.locked ? (
+                  <FormEditButton
+                    lang={lang}
+                    className={submitClassName}
+                    onClick={edit.begin}
+                    disabled={busy || !online || !!unresolved}
+                  />
+                ) : (
                   <button
                     type="submit"
                     form={formId}
@@ -234,20 +252,28 @@ export function PreparationForm({
                     disabled={busy || !online || !!unresolved}
                   >
                     {label}
-                  </button>,
-                  submitTarget,
-                )
-              ) : (
-                <button
-                  type="submit"
-                  className={submitClassName}
-                  aria-label={submitLabel}
-                  title={submitLabel}
-                >
-                  {label}
-                </button>
-              )}
-            </fieldset>
+                  </button>
+                ),
+                submitTarget,
+              )
+            ) : edit.locked ? (
+              <FormEditButton
+                lang={lang}
+                className={submitClassName}
+                onClick={edit.begin}
+                disabled={busy || !online || !!unresolved}
+              />
+            ) : (
+              <button
+                type="submit"
+                className={submitClassName}
+                aria-label={submitLabel}
+                title={submitLabel}
+                disabled={busy || !online || !!unresolved}
+              >
+                {label}
+              </button>
+            )}
           </form>
           {unresolved && (
             <button disabled={busy || !online} onClick={() => void submit()}>

@@ -16,15 +16,11 @@ func (s *Service) queueDay() (string, error) {
 	return s.e.Now().In(loc).Format("2006-01-02"), nil
 }
 
-// A reasoned override lasts while any of its waiting cohort remains on the same
-// clinic day. Later arrivals append; an old day's override never controls today.
+// A reasoned override lasts while any of its waiting cohort remains active,
+// including across midnight. Later arrivals append to that same queue.
 func (s *Service) autoOrderWaiting(ctx context.Context, tx *sql.Tx) error {
-	day, err := s.queueDay()
-	if err != nil {
-		return err
-	}
 	var override int
-	err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM registry_history h WHERE json_extract(h.body,'$.action')='queue_override' AND json_extract(h.body,'$.cohortDate')=? AND EXISTS(SELECT 1 FROM json_each(h.body,'$.cohortVisitIds') j JOIN visits v ON v.id=j.value WHERE v.status='waiting')", day).Scan(&override)
+	err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM registry_history h WHERE json_extract(h.body,'$.action')='queue_override' AND EXISTS(SELECT 1 FROM json_each(h.body,'$.cohortVisitIds') j JOIN visits v ON v.id=j.value WHERE v.status='waiting')").Scan(&override)
 	if err != nil || override > 0 {
 		return err
 	}
@@ -90,7 +86,8 @@ func (s *Service) recordQueueOverride(ctx context.Context, tx *sql.Tx, id string
 	return s.history(ctx, tx, patient, map[string]any{"action": "queue_override", "visitId": id, "oldQueueOrder": old, "queueOrder": next, "reason": reason, "cohortDate": day, "cohortVisitIds": ids})
 }
 
-// Current operating cohort includes legacy rows by Cairo arrival day, without backfilling on reads.
+// Active visits continue across Cairo midnight without changing their original
+// operating day. Future visits are excluded, including legacy arrival-only rows.
 func (s *Service) currentQueue(ctx context.Context, q queryer) ([]map[string]any, error) {
 	day, err := s.queueDay()
 	if err != nil {
@@ -104,5 +101,5 @@ func (s *Service) currentQueue(ctx context.Context, q queryer) ([]map[string]any
 	if err != nil {
 		return nil, err
 	}
-	return rows(ctx, q, `SELECT v.id,v.status,v.slot_at,v.arrived_at,v.queue_order FROM visits v LEFT JOIN visit_registration r ON r.visit_id=v.id WHERE v.status IN ('waiting','in_room') AND (r.operating_day=? OR (r.visit_id IS NULL AND julianday(v.arrived_at)>=julianday(?) AND julianday(v.arrived_at)<julianday(?))) ORDER BY v.queue_order,julianday(v.slot_at),julianday(v.arrived_at),v.id`, day, core.Time(start), core.Time(next))
+	return rows(ctx, q, `SELECT v.id,v.status,v.slot_at,v.arrived_at,v.queue_order FROM visits v LEFT JOIN visit_registration r ON r.visit_id=v.id WHERE v.status IN ('waiting','in_room') AND (r.operating_day<=? OR (r.visit_id IS NULL AND julianday(v.arrived_at)<julianday(?))) ORDER BY v.queue_order,julianday(v.slot_at),julianday(v.arrived_at),v.id`, day, core.Time(next))
 }

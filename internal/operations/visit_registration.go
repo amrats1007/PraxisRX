@@ -159,6 +159,9 @@ func (s *Service) carryForward(w http.ResponseWriter, r *http.Request) {
 		}
 		var order int64 = 1
 		for _, v := range cohort {
+			if v["id"] == id {
+				continue
+			}
 			if n := v["queueOrder"].(int64) + 1; n > order {
 				order = n
 			}
@@ -231,6 +234,9 @@ func (s *Service) preparation(w http.ResponseWriter, r *http.Request) {
 			perms = append(perms, p)
 		}
 	}
+	if a.Can("patients.read") && current.Can("patients.read") {
+		perms = append(perms, "patients.read")
+	}
 	a.Permissions = perms
 	if !canAny(a, preparationPermission) {
 		core.Fail(w, r, core.E("forbidden", 403))
@@ -275,7 +281,19 @@ func (s *Service) preparation(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
+	if err = addReceptionNationalIDs(ctx, tx, a, []*ReceptionRow{&row}); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	out := map[string]any{"visit": row}
+	if receptionQueueManage(a) {
+		warnings, warningErr := s.roomEntryWarnings(ctx, tx, row.VisitID, row.Status)
+		if warningErr != nil {
+			core.Fail(w, r, warningErr)
+			return
+		}
+		out["entryWarnings"] = warnings
+	}
 	if receptionPreparationRead(a) {
 		v, err := visitRow(ctx, tx, row.VisitID)
 		if err != nil {

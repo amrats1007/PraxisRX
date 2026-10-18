@@ -109,8 +109,8 @@ for (const lang of ["ar", "en"] as const) {
     page,
   }) => {
     const f = await selectedPatient(page, lang),
-      complaint = f.dialog.locator(".registration-complaint-details"),
-      measurements = f.dialog.locator(".registration-measurements-details"),
+      complaint = f.dialog.locator(".registration-intake-details"),
+      measurements = f.dialog.locator(".registration-intake-details"),
       complaintInput = f.dialog.getByLabel(
         f.ar ? "الشكوى الرئيسية" : "Chief complaint",
         { exact: true },
@@ -140,22 +140,36 @@ for (const lang of ["ar", "en"] as const) {
       );
     expect(labels).toEqual(
       f.ar
-        ? ["الوزن", "درجة الحرارة", "الطول", "وضع قياس الطول"]
-        : ["Weight", "Temperature", "Height", "Height posture"],
+        ? [
+            "الشكوى الرئيسية",
+            "الوزن",
+            "درجة الحرارة",
+            "الطول",
+            "وضع قياس الطول",
+          ]
+        : [
+            "Chief complaint",
+            "Weight",
+            "Temperature",
+            "Height",
+            "Height posture",
+          ],
     );
-    await expect(complaint.locator("input[type=number]")).toHaveCount(0);
+    await expect(complaint.locator("input[type=number]")).toHaveCount(3);
     await expect(
       measurements.getByLabel(f.ar ? "الشكوى الرئيسية" : "Chief complaint", {
         exact: true,
       }),
-    ).toHaveCount(0);
+    ).toHaveCount(1);
     await f.dialog
       .getByRole("button", {
         name: f.ar ? "حجز زيارة" : "Book visit",
         exact: true,
       })
       .click();
-    await expect(measurements).toHaveCount(0);
+    await expect(
+      measurements.locator('input[type="number"], select'),
+    ).toHaveCount(0);
     await openSection(complaint);
     await expect(complaintInput).toHaveValue(
       "Synthetic complaint retained across modes",
@@ -180,9 +194,9 @@ for (const lang of ["ar", "en"] as const) {
     await f.dialog
       .getByLabel(f.ar ? "التاريخ" : "Date", { exact: true })
       .fill("2026-10-20");
-    await f.dialog
-      .getByLabel(f.ar ? "الدور" : "Booking position", { exact: true })
-      .fill("2");
+    await expect(
+      f.dialog.getByLabel(f.ar ? "الدور" : "Booking position", { exact: true }),
+    ).toHaveCount(0);
     const bookings: { body: any; key?: string }[] = [];
     await page.route("**/api/v1/staff/appointments", (route) => {
       if (route.request().method() !== "POST") return route.fallback();
@@ -234,7 +248,7 @@ for (const mode of ["arrival", "booking"] as const) {
   }) => {
     const f = await selectedPatient(page, "ar"),
       writes: { path: string; body: any; key?: string }[] = [];
-    await openSection(f.dialog.locator(".registration-complaint-details"));
+    await openSection(f.dialog.locator(".registration-intake-details"));
     await f.dialog
       .getByLabel("الشكوى الرئيسية", { exact: true })
       .fill("شكوى اصطناعية للتحقق");
@@ -291,7 +305,7 @@ for (const mode of ["arrival", "booking"] as const) {
       await f.dialog.getByLabel("التاريخ", { exact: true }).fill("2026-10-13");
       await f.dialog.getByLabel("الدور", { exact: true }).fill("2");
     } else {
-      await openSection(f.dialog.locator(".registration-measurements-details"));
+      await openSection(f.dialog.locator(".registration-intake-details"));
       await f.dialog.getByLabel("الوزن", { exact: true }).fill("14");
       await f.dialog.getByLabel("درجة الحرارة", { exact: true }).fill("37");
       await f.dialog.getByLabel("الطول", { exact: true }).fill("96");
@@ -378,13 +392,13 @@ for (const width of [1440, 390]) {
     });
   });
 
-  test(`Arabic ${width}px selected patient split sections remain reachable in arrival and booking`, async ({
+  test(`Arabic ${width}px selected patient combined intake remains reachable in arrival and booking`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: width === 1440 ? 1024 : 844 });
     const f = await selectedPatient(page, "ar"),
-      complaint = f.dialog.locator(".registration-complaint-details"),
-      measurements = f.dialog.locator(".registration-measurements-details");
+      complaint = f.dialog.locator(".registration-intake-details"),
+      measurements = f.dialog.locator(".registration-intake-details");
     await f.dialog.screenshot({
       path: test.info().outputPath(`selected-patient-${width}.png`),
     });
@@ -413,7 +427,9 @@ for (const width of [1440, 390]) {
     await expect(
       f.dialog.getByLabel("الشكوى الرئيسية", { exact: true }),
     ).toHaveValue("شكوى اصطناعية للمعاينة");
-    await expect(measurements).toHaveCount(0);
+    await expect(
+      measurements.locator('input[type="number"], select'),
+    ).toHaveCount(0);
     await page.screenshot({
       path: test.info().outputPath(`booking-complaint-${width}.png`),
       fullPage: true,
@@ -454,15 +470,19 @@ test("editing a booking preloads its complaint and preserves the edited draft un
     .getByRole("button", { name: "مراجعة / تعديل", exact: true });
   await edit.click();
   const dialog = page.getByRole("dialog"),
-    complaint = dialog.locator(".registration-complaint-details"),
+    complaint = dialog.locator(".registration-intake-details"),
     input = dialog.getByLabel("الشكوى الرئيسية", { exact: true });
   await openSection(complaint);
   await expect(input).toHaveValue(appointment.chiefComplaint);
+  await expect(input).toBeDisabled();
+  await dialog.getByRole("button", { name: "تعديل", exact: true }).click();
   await input.fill("تحديث الشكوى قبل موعد الزيارة");
   await dialog.press("Escape");
   await edit.click();
   await openSection(complaint);
   await expect(input).toHaveValue("تحديث الشكوى قبل موعد الزيارة");
+  await expect(input).toBeDisabled();
+  await dialog.getByRole("button", { name: "تعديل", exact: true }).click();
   await dialog
     .getByLabel("سبب تعديل الحجز", { exact: true })
     .fill("استكمال الشكوى من ولي الأمر");

@@ -1,7 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 // Public homepage checks exercise the frontend with synthetic API responses.
 test.use({ serviceWorkers: "block" });
+test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
 const clinic = {
   nameAr: "عيادة اختبار الأطفال",

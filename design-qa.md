@@ -1,3 +1,120 @@
+# Vitals settings — selected visual option 2
+
+Date: 2026-10-18
+
+final result: passed
+
+## Visual truth and scope
+
+- Selected source: `C:/Users/amrat/.codex/generated_images/01a14ba8-a46c-7532-bdc1-f0f543e6118a/exec-514cd256-83d6-456a-83af-478f0c84414a.png`, 1487 x 1058 pixels. This is the second displayed result in the referenced vitals ideation set, the two-pane measurement list/editor, independently of prompt-submission order. It is not the later clinical-tabs ideation set.
+- Implementation: `.local/vitals-design-option-2-20261018/implementation-desktop.png`, 1487 x 1058 pixels at CSS viewport 1487 x 1058, DPR 1. The page has a 15 px scrollbar and a 1472 px document. Both source and implementation are Arabic, light theme, Weight selected, editing active.
+- The scoped form is x=40..1448, y=340..952 in the source and x=35..1437, y=329..934 in the implementation. Current clinic identity, shared header, administration heading, back navigation and footer are retained from the live product.
+- `comparison-full.png` places both full views together at equal 1000 px widths. `comparison-form.png` compares the scoped form crops at equal 1200 px widths. Both combined boards were opened and reviewed.
+
+## Findings and comparison history
+
+- P2 resolved: the first implementation had smaller fields, row labels and save/cancel controls than the selected target, and left-aligned Latin values in the Arabic editor. Evidence: `implementation-first.png`, `comparison-full-first.png`, `comparison-form-first.png`.
+- The revision uses 52 px inputs, 20 px pane headings, 14 px field labels, 82 px list rows, and 44 px actions with clear primary/secondary sizing. Arabic editor values align right while key/English/unit inputs retain LTR character direction.
+- Post-fix evidence: `implementation-desktop.png`, `comparison-full.png`, `comparison-form.png`. The divider falls at x=994, close to the source x=998; the form is 603 px tall instead of the original long stacked configuration rows.
+- No actionable P0/P1/P2 findings remain in the approved form scope.
+
+## Required fidelity surfaces
+
+- Fonts/typography: existing Noto Sans Arabic/Inter stack, navy headings, restrained body weights. The source raster has slightly larger generated body text; implementation retains readable 14-16 px system text. Remaining small raster typography differences are P3.
+- Spacing/layout: right list and left selected editor share one white surface with a single divider. Names occupy one row, key/unit the next, followed by the required toggle and help. Footer actions span the surface. Shared surrounding page spacing was retained rather than redrawn from generated chrome.
+- Colors/tokens: white/light gray, existing teal selected state and actions, thin system borders and subdued danger delete action. Native dark tokens work in `implementation-english-dark.png`; no gradient or new palette was introduced.
+- Assets/icons: the form contains standard trash/plus/save/edit controls using the existing Lucide family. The clinic-uploaded logo and product assets remain in their existing shared components; no new raster assets or drawn substitutes were needed.
+- Copy/content: all four source field configurations are retained, Arabic/English names and key/unit remain editable, required state stays explicit, and each item has deletion plus a selected-item deletion action. Add measurement, Save, Cancel and Edit use localized labels.
+
+## Interactions and checks
+
+- Existing saved fields and add/delete controls are disabled until Edit; list selection remains available for reading.
+- Saving modified two different measurements, added Pulse and deleted Temperature in one optimistic-version PUT to the existing settings endpoint. Unchanged Chief complaint data was retained. New fields contain no UI-only IDs.
+- Reload retained saved values. Cancel restored changed values and an added/deleted row without another write.
+- A synthetic failed save retained the active input and editing mode; a retry saved using the same correct version and locked the form. Writes in `fixture-writes.json` have versions 13, 14, 14 and accepted states true, false, true.
+- Saving while an incomplete row was hidden selected that row and displayed a localized validation error without sending a write.
+- English labels, LTR/RTL directions and keyboard Tab were checked. `browser-checks.json` contains 11 successful browser checks.
+- Narrow layouts: 390 px mobile stacks list/editor with document width 375 px, and 768 px tablet has no page-level horizontal overflow. Evidence: `implementation-mobile-top.png`, `implementation-mobile-editor.png`, `implementation-tablet.png`. Responsive checks use modified synthetic content, not the source's exact configuration values.
+- Full-page capture of the long mobile page timed out in the browser bridge; viewport captures of the list and editor were used instead and were opened. No full-page mobile screenshot is claimed.
+- Existing authenticated Chrome was used for the actual page and a temporary local fixture tab. Real clinic settings were not saved during testing. The fixture tab was closed, viewport restored to 1864 px, and the actual settings page was left locked. Actual-page console error inspection returned an empty list.
+- Production TypeScript/Vite build, formatting and scoped diff checks passed. The saved automated settings regression was adapted to select Height in the new editor; it was not run through the Playwright CLI in this design pass.
+
+## Implementation checklist
+
+- [x] Resolve exact option 2 and preserve the existing settings contract.
+- [x] Replace repeated edit rows with a selectable list and selected editor.
+- [x] Retain edit-first, addition, deletion, required flags, save/cancel and version handling.
+- [x] Verify failure retention, cancel restoration, persisted payloads and responsive layout.
+- [x] Compare source/implementation together, fix P2 differences, capture again.
+- [x] Restore browser viewport and leave the actual application open.
+
+## Follow-up polish
+
+Only minor generated-raster typography differences remain. Package/installer and clinic-host acceptance are outside this source/local-development update.
+
+
+---
+
+# Previous QA retained below
+
+# Unified clinical tabs — selected visual option 1
+
+Date: 2026-10-18
+
+final result: passed
+
+## Visual truth and scope
+
+- Selected source: `C:/Users/amrat/.codex/generated_images/01a14ba8-a46c-7532-bdc1-f0f543e6118a/exec-beef5f77-d862-469b-bd43-89de00aceab4.png`, 2109 × 746 raster pixels; intended wide desktop component at 1782 × 630 CSS pixels.
+- The approved change is the nine-section clinical navigation and its connected active content surface. Existing patient summary, room card, export fields, clinical actions, permissions and persistence remain in place.
+- State: Arabic, light theme, medical records selected; same patient/measurements as the supplied reference. No clinical command was submitted during browser checks.
+- Implementation: `implementation-viewport.png`, captured in the existing local Chrome session at CSS viewport 1782 × 1100, DPR 1. Browser capture is 1767 × 1091 pixels, excluding the scrollbar/native capture edge.
+- The implementation clinical-context crop is `implementation-desktop.png`, 1695 × 586 pixels. The navigation/content crop is `implementation-tabs.png`, 1693 × 278 pixels. Crops follow the recorded DOM geometry in `desktop-geometry.json`.
+- Full comparison: `comparison-full.png` places the selected source and current implementation in the same image, each normalized to 1500 px width without changing its aspect ratio. Focused comparison: `comparison-tabs.png` places the two tab rails together at 1693 px width; source crop is x=21..2088, y=366..450. Both boards were opened and inspected.
+
+## Findings and comparison history
+
+- P2 resolved: in the first mobile interaction check the last selected section could remain outside the visible horizontal rail. The selected-button effect now reveals it with nearest scrolling. Post-fix evidence is `implementation-mobile-last-tab.png` and `browser-checks.json`: 390 px viewport, document width 375 px, rail width 341 px, scrollable content 1105 px, exactly one active button, and the final button wholly inside the rail.
+- The previous three navigation cards and numbered group headings are absent. All nine existing labels and their order are retained in one rail. Each button has a decorative Lucide icon; the active button has the pale teal surface and teal underline of the selected reference.
+- The empty-records timeline separator was removed only for the empty state, matching the clean content surface in the reference.
+- Browser inspection found an existing duplicate React key between vaccination documentation and administration children. Their keys now have distinct prefixes. Revisiting vaccination produced no new console errors; the old log entry remains in browser history.
+- No actionable P0/P1/P2 visual findings remain within the approved navigation scope.
+
+## Required fidelity surfaces
+
+- **Fonts and typography:** existing Inter/Noto Sans Arabic stack retained. Tab labels are 14 px desktop and 13 px narrow-screen, with a stronger active weight. Long labels remain on one line and scroll on narrow screens. The implementation is slightly more compact than the generated raster's approximate typography; this is minor P3 density polish, with all desktop labels readable.
+- **Spacing and rhythm:** continuous white surface, one 57 px rail including its baseline, no separate group-card gaps, 12 px outer radius, and aligned icons/text. Content spacing remains compatible with existing clinical forms.
+- **Colors and tokens:** existing white/gray, navy and teal tokens retained; no additional accent palette or background gradient introduced.
+- **Image and icon fidelity:** the reference contains ordinary interface icons rather than photographic assets. Existing Lucide vector components supply the corresponding file, history, growth, documentation, prescription, vaccination, follow-up, test and review symbols. No generated raster is embedded as interface code.
+- **Copy and content:** all nine Arabic section names, current patient context, and empty-state copy are retained. The existing full export form and persistent visit actions are intentionally retained; the image's simplified export caption is outside this navigation-only change.
+
+## Interactions and checks
+
+- All nine section buttons were clicked and verified selected individually, with the active content region visible.
+- Keyboard Tab and Enter activate the next section.
+- Mobile first/last section selection was checked, including visibility within the scroll rail and lack of page-level horizontal overflow.
+- Existing permission-based section lists and guardian navigation remain in source; no backend contract or permission changes were made.
+- Production TypeScript/Vite build, formatting and diff checks passed. The current Go preview build includes the frontend.
+- Browser verification used the existing Chrome session. This is local visual/interaction verification, not installer or clinic-host acceptance; no claim of a new cross-browser test run is made.
+
+## Implementation checklist
+
+- [x] Flatten the three section groups into one rail.
+- [x] Retain section order, labels, permissions and existing form behavior.
+- [x] Apply icons, active background, underline and keyboard focus styling.
+- [x] Keep the active mobile section visible.
+- [x] Compare full context and focused tab-region evidence.
+- [x] Restore the user's browser viewport and leave the clinical page open.
+
+## Follow-up polish
+
+No blocking polish remains. Raster-exact typography outside the scoped tab band was intentionally not imposed on existing clinical content.
+
+
+---
+
+# Previous QA retained below
+
 # Doctor workspace — selected option 1
 
 ## Compact doctor room overview — 2026-10-17
@@ -191,3 +308,124 @@ Intentional product constraints: the existing diagnosis datalist remains an inpu
 P3 only: optional patient/person icons and smaller header/detail decorations from the generated mocks can be refined separately. No backend, installation or physical-device acceptance is implied by these frontend checks.
 
 Implementation checklist: selected images resolved; real product components retained; five applications implemented; permissions/context/drafts checked; final captures compared; build checked; focused tests checked; preview left open. No publication or version change.
+
+---
+# Medical history unified design - 2026-10-18
+
+Selected target: displayed option 1, `.local/medical-history-designs-20261018/design-1-unified.png`.
+Comparison evidence: `design-comparison.png`, synthetic saved Arabic history at a 1487 x 1100 viewport, DPR 1. Full component images normalized to 1000px wide without changing aspect ratio.
+
+Initial findings:
+- P2: a generic clinical row rule overrode the medical-history grid, placing chronic-condition notes beneath another column instead of their heading. Increase the specific entry-table selector and recapture.
+- P2: the generic doctor card title reduced the selected 26px heading to 17px. Fixed the scoped title selector; post-fix browser computed size is 26px.
+- P2: hidden disabled row actions occupied empty vertical space on mobile. Remove disabled row-action boxes from layout and recapture.
+
+The current live Chrome tab has user edits in progress. No patient record is saved, signed or reset by the design task. Synthetic route-fixture captures are used to compare the saved state without changing clinic data.
+
+Post-fix comparison:
+- `design-comparison.png` regenerated from final production-build fixture captures. All four chronic-condition values now align with their headers on desktop; disabled Remove actions no longer reserve a row on mobile. The saved values wrap instead of clipping in disabled inputs.
+- `medical-history-390.png`, `medical-history-768.png`, and `medical-history-1487.png` show complete reachable controls with no horizontal document overflow. On narrow screens the two assessments and four narratives stack; active navigation scrolls into view.
+
+Required fidelity surfaces:
+- Typography: existing Noto Sans Arabic and Inter, navy hierarchy, 26px main heading, 17px section headings, readable 14px body values, and Arabic text preserved. No truncated saved clinical text. Existing product type tokens are retained rather than copying bitmap antialiasing.
+- Layout: a single white form, allergy right/chronic left, subtle vertical and horizontal separators, four narrative fields in a 2x2 grid, reason right and Edit/Save left. The prior duplicate signed summary is removed for editors. The existing connected navigation shell and its content inset are retained; this is an intentional product constraint compared with the separated mock frame.
+- Colors: white/light-gray surfaces, system navy/border/teal tokens, red allergy attention. No gradient, illustration or photographic asset is required. Lucide icons use the existing product set; minor glyph differences from generated art are acceptable P3s.
+- Copy: exact requested `التاريخ الطبى`, directly after `الشكوى والقياسات` and before `السجلات الطبية`. The specified no-signed-review warning is absent. Review/finalization is absent from this tab and remains reachable in its dedicated tab. All six medical-history groups are retained.
+- States: saved fields and row buttons are disabled until Edit, with the existing reason requirement and versioned API contract retained. New history remains directly editable. Read-only accounts retain history without edit controls. ISO onset dates remain unambiguous instead of reproducing the generated image's date typography.
+
+Evidence limits: comparisons use isolated synthetic profile values matching the selected mock. Live Chrome was also inspected, but the user is editing there, so no clinic data was saved or signed and no in-progress form was reset. Frontend evidence does not imply installer or clinic-host acceptance.
+
+Implementation checklist: selected image resolved; shared model/permissions retained; requested labels/order/removals implemented; responsive captures compared together; P2 findings corrected and recaptured; production frontend build and formatting passed. Final focused functional test run is recorded in the root report when complete.
+
+final result: passed
+
+Final functional verification: 57 focused tests passed cleanly across Chromium, Firefox and WebKit (2.7m). Coverage includes Arabic/English tab order and history save, Edit-first saved forms and revision changes, read-only and write-only permissions, saved allergy/chronic summary refresh, signed/draft retention, and responsive 390/768/1440/1487 layouts. TypeScript/Vite build, Prettier, and scoped git diff checks passed. The existing Vite large-chunk advisory remains.
+
+An earlier expanded run stopped on a stale patient-name assertion in staff-workflow.spec.ts: the identity ribbon had already been removed by an earlier user request. The test now checks the explicit clinical-read denial and still verifies the saved command's patientId/visitId and absence of unauthorized reads. No production permission behavior was changed to satisfy it. The final 57-case run above passed.
+
+The real clinic.spec.ts end-to-end scenario was updated for the renamed tab and the replacement of the duplicated signed summary, but was not executed against retained clinic data. No installer packaging, installation, data reset, deployment, or version change is part of this task.
+
+---
+# Examination and diagnosis tabs - 2026-10-18
+
+Current user direction supersedes the earlier history title and reason-input presentation above. The history tab is now exactly `التاريخ المرضى`, with no visible amendment-reason field. The existing audit-required commands receive a system action description. The complaint strip has no combined heading; its two labels each have a Lucide icon. Review and finalization render only in the final tab.
+
+The doctor tab order is complaint/measurements, history, `الفحص الطبى`, `التشخيص`, then the existing records/care tabs. Following the user's clarification, examination definitions are fixed in the new administration application `بنود الفحص الطبى`; the physician enters answers rather than adding/removing definitions during the visit. The settings editor supports ordered bilingual fields, optional unit/help, required/enabled flags and stable bilingual choice options. Its 13 input types are short/long text, number, single/multiple select, radio, checkbox, date, time, datetime, email, telephone and URL. The server snapshots definitions and validates typed answers; revisions retain the original saved schema. Legacy free-form records retain their historical renderer/editor. Diagnosis requires provisional/final type, an enabled settings-managed diagnosis and the doctor's detailed description. Existing saved forms require Edit; new forms accept entry immediately. Saved diagnosis labels are immutable snapshots and remain usable for revisions after catalog retirement.
+
+Current visual evidence is in `.local/configured-examination-20261018/`: `configured-examination-390.png`, `configured-examination-1440.png` and `examination-settings-390.png` / `768.png` / `1440.png`. Earlier diagnosis and legacy-row captures remain in `.local/encounter-tabs-20261018/`. The synthetic saved-form captures show reachable fields/actions with no document overflow at the tested widths. Visual review found oversized radio inputs and a generic fieldset grid affecting the settings editor; both scoped CSS issues were corrected and recaptured. Live development was inspected without saving or signing any patient data. Its diagnosis and examination catalogs are currently empty; the forms direct the user to system settings rather than supplying invented medical definitions.
+
+The production frontend build and focused Go packages (`internal/config`, `internal/auth`, `internal/clinic`, `internal/core`, `internal/app`) passed. The development backend was refreshed only after verifying the exact prior process and retaining the original data paths. Row hashes for patients, appointments, visits, users, registry history, settings and records matched before/after; current embedded frontend asset hashes match the build. Current evidence: `active-runtime.json`, `served-assets.json`, `development-data-before.json` and `development-data-after.json` in `.local/configured-examination-20261018/`.
+
+The first expanded browser runs found a test reload race and WebKit's emulated timer executing polling during document unload. The test now waits for the saved Edit state, and fixes only Date rather than replacing timers, since these scenarios do not advance timers. Six repeated Arabic/English WebKit save/reload cases passed after that harness correction; production network/security behavior was unchanged.
+
+Final functional verification: 96 focused tests passed cleanly across Chromium, Firefox and WebKit (5.7m). Coverage includes all 13 configured examination input types, typed values including zero/booleans/multiple selections, disabled fields omitted, patient/visit draft isolation, save/reload/revision persistence, settings required flags/options/order and preservation of the diagnosis catalog, exact tab order/removals, history and intake saves, saved allergy/chronic summaries, read-only/write-only permissions, conflicts, finalization guards and responsive layouts. The final test-only formatting pass changed no behavior. This is local development and synthetic-browser evidence; installer/physical clinic-host acceptance was not performed.
+
+---
+# Medication doses and preprinted prescription paper - 2026-10-18
+
+The intake tab no longer repeats its heading/description or the source/amendment-history disclosure. Medical history no longer repeats its heading/subtitle or either assessment selector. Its first allergy and chronic-condition rows are visible without Add; blank rows remain unknown rather than asserting a diagnosis or absence. Incomplete rows cannot save, and each generic Add button appears only after an item in that section has been saved. Existing profiles retain Edit-first.
+
+Medication settings now manage explicit bilingual enabled dose presets; the prescription composer shows every enabled configured medicine directly in one box, with only that medicine's doses in the adjacent box. Following the latest user correction, there is no search field, assistant-task control or extra review checkbox. Selecting a dose appends it to the prescription preview; drafts remain scoped to the original patient and visit. The server snapshots the selected catalog values and retains old snapshots on revision, including retired presets. Internal selection IDs are excluded from patient-facing record tables.
+
+Print settings accept a private PNG/JPEG reference image, paper geometry and medicine/instruction fields in a new preprinted preset. The current shaping engine generates the layered SVG preview and signed-record PDF artifact. The scanned image is displayed only underneath the preview; it is never embedded in the PDF, as requested for ready-printed paper. Readers use published canonical geometry, overflow/missing content fails visibly, and existing physical-test/publication gates remain. Save and explicit sign precede printing. Changing selected content or template invalidates old preview/output state. No physical test was attested and no clinic prescription was saved or signed by the agent.
+
+Current local evidence is in `.local/prescription-workflow-20261018/`: the real UI capture `prescription-live.png` shows the four configured medicines directly and both requested controls absent. Synthetic Arabic desktop/mobile captures (390/768/1440) show adjacent medicine/dose lists and the layered paper preview without document overflow. Backend packages `internal/config`, `internal/auth`, `internal/clinic`, `internal/documents`, `internal/app`, `internal/store` passed outside the restricted test environment; focused medication/snapshot/private-paper/overflow tests passed again after the final backend edits. The OpenAPI registered-route contract, frontend production build, formatting and scoped whitespace checks passed.
+
+Browser evidence: the expanded Chromium run passed 58 cases and found four stale assertions for the deliberately removed selectors/disclosure; those assertions were updated. The focused follow-up passed 16 Chromium and 16 WebKit cases. Firefox was blocked at process launch by the sandbox (no product assertions executed); the same 16 cases passed when rerun in the normal process environment. These are 48 successful focused cases across the three engines, not a single clean 48-case command. Final output-reset assertions are verified separately in `browser-print-reset/`.
+
+The development listener was refreshed only after verifying its executable, development flags and retained data path. Before/after row hashes cover patients, appointments, visits, users, registry history, settings and records. The last snapshot also retains the user's settings changes made during the turn. Current executable metadata and served JS/CSS hashes are recorded in `active-runtime.json` and `served-assets.json`; SQLite integrity is `ok`. Version remains 1.0.0. No installer build or physical printer/clinic-host acceptance is claimed.
+
+---
+# Flexible room admission and doctor visit controls - 2026-10-18
+
+Queue order is advisory for room admission: preparation shows a nonblocking out-of-turn warning and the command returns it again. Distinct visits can occupy the room concurrently. A per-visit unique active-session index replaces the global single-room index; migration tests preserve existing session rows and historical exits. Intake, day, original identity, version, idempotency and current authority checks remain. Reception and dashboard expose every current occupant, independent of pagination, with the older first-room field retained. The marked post-consultation badge is absent from reception rows.
+
+Doctor tabs now use `خطة العلاج` instead of Records/Clinical documentation, with a visit-scoped saved and editable physician-entered plan. Historical records remain in patient files and guardian readers. The Review/finalize tab and internal prescription title are removed. Complaint and measurements use separate neutral bordered cards, matching allergy/chronic summaries.
+
+Each room patient has an accessible Finish consultation icon beside the selection control. The user explicitly chose signing saved visit drafts and exiting to Consulted. Confirmation targets that exact card, checks its local work including shared patient-history edits, and requires review after a live visit-version change. The server validates every draft before atomically signing and closing only the selected room session. Stale/invalid/unauthorized requests roll back; reentered finalized visits can be finished again. Tests verify another occupant and its drafts remain unchanged. No nested button controls are introduced.
+
+Verification: operations, clinic, store and app Go packages passed in a complete run; strengthened focused rollback and multiroom dashboard cases passed afterward. The full Chromium suite for clinical overview, prescription workflow and reception row actions passed 79 cases. A selected Firefox/WebKit run passed 24 cases. Screenshot inspection found that the new wrapper needed the former button's mobile flex-basis; a new geometry assertion failed against the old build, then passed after correction. The final production build and 24 final Chromium/Firefox/WebKit cases passed, covering 390/768/1440 layouts, exact tab removals, plan save/reload, nonselected patient drafts, stale confirmation and failure retention. Formatting and scoped whitespace checks passed. Current captures include `.local/flexible-room-20261018/doctor-live.png` and `web/test-results-flexible-final/`.
+
+Development was refreshed with two guarded backups and before/after hashes for patients, appointments, visits, users, registry_history, settings, records and room_sessions. All rows were preserved, the legacy index is removed, the per-visit index exists, SQLite integrity is ok, and served JS/CSS equal current dist. Runtime metadata and hashes are in `.local/flexible-room-20261018/active-runtime.json` and `served-assets.json`. Live UI inspection opened and cancelled the finish confirmation without signing or saving patient data. Version remains 1.0.0; no installer or physical clinic acceptance is claimed.
+
+---
+# Doctor intake field cleanup - 2026-10-18
+
+Following the marked screenshot, the doctor's Complaint and measurements tab no longer displays measurement-time inputs or Correction reason. Read-only intake also omits the time labels. Unchanged measurements preserve their original values, units, posture and exact timestamps; changed measurements receive the current time automatically. Clinical corrections retain the existing backend audit requirement with the explicit system action description `تحديث الشكوى والقياسات بواسطة الطبيب`. Other intake modes retain their existing presentation and workflow.
+
+The updated regression first failed against the previous build because eight removed inputs were still present. Production build and formatting passed, then 24 focused Chromium/Firefox/WebKit cases passed covering Arabic/English save/reload, automatic correction metadata, unchanged vital signs, physician draft isolation, version conflicts, finalization guards, read-only permissions and 390/768/1440 layouts. Development refresh verified the previous executable and data path, backed up the database, retained hashes for all eight tracked tables including room_sessions, matched the served JS/CSS with dist and returned SQLite integrity ok. Evidence is in `.local/clinical-intake-cleanup-20261018/` and `web/test-results-intake-cleanup/`. Version remains 1.0.0; no retained patient record was edited for verification.
+
+---
+# Clinic-configured complete medical history - 2026-10-18
+
+The user confirmed that clinic settings should control the complete Medical history tab, including allergy and chronic-condition sections. Administration now includes `بنود التاريخ المرضى`, reusing the established bilingual field builder, Edit-first behavior and versioned settings command. It controls labels/order, enabled/required flags, help and all 13 generic input types/options, plus the two structured safety sections. Existing definitions are the default until settings are saved; an explicit empty list disables new entry fields. Other clinical catalogs remain intact.
+
+The doctor form follows current enabled definitions in order. Structured allergy/chronic data retain their canonical keys and upper patient summaries. Required sections support an explicit physician negative assessment; blank rows remain unknown. Saved drafts reload with their typed answers. Historical readers use saved labels/types/options. Disabled/changed generic answers are archived under their original definitions; original signed record bodies remain immutable. Settings conflicts retain entered data and expose review of current fields; incompatible unsaved entries remain visible for review. Explicitly clearing optional legacy text no longer restores it from compatibility keys.
+
+Verification: config/auth/clinic/app Go packages passed in a complete final run. A separate focused run passed the added clear-text regression after its expected initial failure. The broad Chromium run passed 69 clinical overview, examination-settings and prescription cases. The new settings/history cross-browser run passed 27 cases on Chromium/Firefox/WebKit, including Arabic/English save/reload, section enable/required controls, catalog preservation, zero/false/multiple selections, conflict review and responsive settings at 390/768/1440. After a final empty-array display cleanup, the production build, formatting and nine focused Chromium history/permission/responsive cases passed again. These are separate runs, with overlapping coverage.
+
+Visual inspection covered desktop/mobile synthetic settings, the default doctor history layout, and the real development settings page. Current captures include `.local/configurable-history-20261018/medical-history-settings-live.png`, `web/test-results-history-final/` and `web/test-results-history-reviewed/`. Live inspection opened and cancelled Edit without changing settings or patient data. The development refresh uses guarded process ownership/data paths, SQLite backups and before/after row hashes for all eight tracked tables. Served JS/CSS match the final build and SQLite integrity is ok. Runtime and preservation evidence are in `.local/configurable-history-20261018/`. No installer, physical clinic-host acceptance, data reset or version change is claimed.
+
+Independent source review found and resolved two additional paths: incompatible unsaved values from configuration review now persist separately as validated physician-entered `retainedHistoryEntries`, including numeric zero and unfinished retired controls, and resumed drafts retain their authorized signature action. Empty/blank prior selections are omitted. All row/assessment/button changes mark the form dirty and block signing or room completion until saved. Canonical current requirements remain strict. Reviewer re-review reported no remaining actionable findings.
+
+Final verification after those fixes: all four Go packages passed again, published API contracts passed, the production frontend build passed, and 54 focused settings/history cases passed in one clean Chromium/Firefox/WebKit run (3.2m). These include numeric/empty-selection retention through save/reload, signature permission checks, button-driven deletion blocking both signature and room finish, legacy clearing, Arabic/English forms, and responsive captures. Final formatting passed after a test-only whitespace correction. The reviewed development binary was refreshed with another guarded backup/hash comparison and serves the exact final JS/CSS; all tracked rows remain intact and SQLite integrity is ok. Current browser evidence is `web/test-results-history-approved/`.
+
+---
+# Doctor tab presentation cleanup - 2026-10-18
+
+The doctor tabs omit repeated card headings for examination, diagnosis, treatment plan, historical vaccination/recommendation and follow-up. Shared examination/plan editors retain their headings when opened for a record amendment outside the tab. The prescription tab is `الروشتة`; the tests tab is `الفحوصات المطلوبة` / `Requested tests`. Following the user's clarification, the final three tabs are requested tests, vaccination and follow-up. Internal tab IDs, patient/visit draft keys, commands and permissions are unchanged.
+
+Medicine and dose selection labels use the current UI language, falling back to the other available name for incomplete translations. Medicine buttons no longer repeat the second-language name; selected medicines use the same label logic. Canonical medicine/dose snapshots and the existing preprinted-paper output remain intact.
+
+The updated acceptance cases first failed against the prior labels/order and duplicate bilingual medicine names. Production build passed; 12 Arabic/English navigation and prescription cases passed across Chromium/Firefox/WebKit. A separate 12-case Chromium run passed examination/diagnosis/plan save, conflict and readonly behavior plus 390/768/1440 layouts. Final formatting and scoped whitespace checks passed. Live read-only inspection confirmed the new rail and single-language lists without saving or signing a patient record. Capture: `.local/doctor-tab-presentation-20261018/doctor-tabs-prescription-live.png`; synthetic captures: `web/test-results-tab-presentation-regression/`.
+
+Development was refreshed after a SQLite backup and exact prior process/data-path verification. All eight tracked tables retained their hashes, served JS/CSS match the current build, and SQLite integrity is ok. Current runtime/preservation evidence is in `.local/doctor-tab-presentation-20261018/`. Version remains 1.0.0; no installer or physical clinic-host acceptance was performed.
+
+---
+# Compact patient summary height - 2026-10-18
+
+The six upper patient-summary cards use content-driven heights with smaller vertical padding and gaps. Removed the old minimum height and the history grid's forced expansion; empty test/vaccination states no longer reserve a large blank area. Labels, values, history actions and existing content wrapping remain. Mobile history/result actions retain their existing touch-target heights.
+
+Production build and formatting passed. Fourteen existing Chromium/WebKit cases passed, covering Arabic/English history actions, patient-bound chronic summaries and long content at 390/768/1440 widths. Desktop/mobile captures were inspected, and the read-only development view confirmed the compact layout without editing or signing clinical data. Live capture: `.local/compact-patient-summary-20261018/compact-summary-live.png`; synthetic captures: `web/test-results-compact-summary/`.
+
+Development refresh verified the previous executable/data path and created a fresh SQLite backup. All eight tracked tables retained their hashes, served JS/CSS match the current build, and SQLite integrity is ok. Evidence is in `.local/compact-patient-summary-20261018/`. No installer or version change was made.

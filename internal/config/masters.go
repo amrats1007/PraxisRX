@@ -3,18 +3,21 @@ package config
 import "strings"
 
 type MasterItem struct {
-	ID       string `json:"id"`
-	NameAr   string `json:"nameAr"`
-	NameEn   string `json:"nameEn"`
-	Code     string `json:"code,omitempty"`
-	Category string `json:"category,omitempty"`
-	Enabled  bool   `json:"enabled"`
+	ID       string           `json:"id"`
+	NameAr   string           `json:"nameAr"`
+	NameEn   string           `json:"nameEn"`
+	Code     string           `json:"code,omitempty"`
+	Category string           `json:"category,omitempty"`
+	Enabled  bool             `json:"enabled"`
+	Doses    []MedicationDose `json:"doses,omitempty"`
 }
 type ClinicalMasters struct {
-	Medications    []MasterItem `json:"medications"`
-	Diagnoses      []MasterItem `json:"diagnoses"`
-	Allergens      []MasterItem `json:"allergens"`
-	Investigations []MasterItem `json:"investigations"`
+	Medications          []MasterItem       `json:"medications"`
+	Diagnoses            []MasterItem       `json:"diagnoses"`
+	Allergens            []MasterItem       `json:"allergens"`
+	Investigations       []MasterItem       `json:"investigations"`
+	ExaminationFields    []ExaminationField `json:"examinationFields,omitempty"`
+	MedicalHistoryFields []ExaminationField `json:"medicalHistoryFields"`
 }
 
 func (m ClinicalMasters) Valid() bool {
@@ -28,7 +31,10 @@ func (m ClinicalMasters) Valid() bool {
 				return false
 			}
 			seen[v.ID] = true
+			if !ValidMedicationDoses(v.Doses) {
+				return false
+			}
 		}
 	}
-	return true
+	return ValidExaminationFields(m.ExaminationFields) && ValidMedicalHistoryFields(m.MedicalHistoryFields)
 }

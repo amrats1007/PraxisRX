@@ -97,11 +97,11 @@ async function fixture(page: Page, lang: "ar" | "en" = "en") {
 }
 
 async function addClinicalDetails(dialog: Locator, ar: boolean) {
-  await dialog.locator(".registration-complaint-details > summary").click();
+  await dialog.locator(".registration-intake-details > summary").click();
   await dialog
     .getByLabel(ar ? "الشكوى الرئيسية" : "Chief complaint", { exact: true })
     .fill("Synthetic complaint for patient A");
-  await dialog.locator(".registration-measurements-details > summary").click();
+
   await dialog.getByLabel(ar ? "الوزن" : "Weight", { exact: true }).fill("12");
 }
 
@@ -114,7 +114,6 @@ test("clean patient selection can change while neutral booking options stay inta
     .getByRole("button", { name: "Book visit", exact: true })
     .click();
   await f.dialog.getByLabel("Date", { exact: true }).fill("2026-10-20");
-  await f.dialog.getByLabel("Booking position", { exact: true }).fill("2");
   await f.dialog
     .getByLabel("Organizational notes", { exact: true })
     .fill("Neutral booking options");
@@ -181,13 +180,13 @@ test("removed new-child action cannot discard an existing patient's clinical dra
   await expect(
     f.dialog.locator("#registration-new-patient-fields"),
   ).toHaveCount(0);
-  await f.dialog.locator(".registration-complaint-details > summary").click();
+  const intake = f.dialog.locator(".registration-intake-details");
+  if (!(await intake.evaluate((node: HTMLDetailsElement) => node.open)))
+    await intake.locator("summary").click();
   await expect(
     f.dialog.getByLabel("Chief complaint", { exact: true }),
   ).toHaveValue("Synthetic complaint for patient A");
-  await f.dialog
-    .locator(".registration-measurements-details > summary")
-    .click();
+
   await expect(f.dialog.getByLabel("Weight", { exact: true })).toHaveValue(
     "12",
   );
@@ -262,7 +261,6 @@ test("confirmed patient creation followed by rejected booking cannot change pati
     .getByRole("button", { name: "Book visit", exact: true })
     .click();
   await f.dialog.getByLabel("Date", { exact: true }).fill("2026-10-20");
-  await f.dialog.getByLabel("Booking position", { exact: true }).fill("2");
   await f.dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(f.dialog.getByRole("alert")).toContainText(
     "Synthetic rejected booking",

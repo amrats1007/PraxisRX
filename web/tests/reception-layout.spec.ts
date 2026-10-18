@@ -24,7 +24,7 @@ for (const lang of ["en", "ar"])
             const bounds = bar.getBoundingClientRect(),
               style = getComputedStyle(bar),
               content = document
-                .querySelector(".reception-app-cards")!
+                .querySelector(".reception-desk")!
                 .getBoundingClientRect();
             return {
               barLeft: bounds.left,
@@ -496,7 +496,6 @@ test("appointment source preserves multiword editing and normalizes requests", a
     permissions: ["appointments.manage"],
   });
   await openReceptionFilters(page, "appointments");
-  await page.getByText("More appointment filters", { exact: true }).click();
   const source = page.getByLabel("Appointment source", { exact: true });
   await source.pressSequentially("phone call");
   await expect(source).toHaveValue("phone call");

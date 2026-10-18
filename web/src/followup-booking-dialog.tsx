@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PatientName } from "./patient-name";
 import { api, ApiError, type Row } from "./api";
 import { money, timestamp, useApp, useResource } from "./ui";
 import Modal from "./modal";
@@ -297,7 +298,9 @@ export function FollowupBookingDialog({
       <div className="task-source">
         {patient.data && <PatientIdentity patient={patient.data} />}
         <strong>
-          {snapshot.patientName || receptionPatientReference(snapshot)}
+          <PatientName>
+            {snapshot.patientName || receptionPatientReference(snapshot)}
+          </PatientName>
         </strong>
         <span>
           {ar ? "الطبيب: " : "Doctor: "}

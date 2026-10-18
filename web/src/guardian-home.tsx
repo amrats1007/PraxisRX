@@ -21,6 +21,8 @@ import {
   compareAppointmentSchedule,
 } from "./appointment-schedule";
 import "./guardian-home.css";
+import { PatientNationalIdBadge } from "./patient-national-id-badge";
+import { PatientName, PatientNameIcon } from "./patient-name";
 
 export function GuardianHome({ clinic }: { clinic: Row }) {
   const { actor, lang, t, navigate } = useApp();
@@ -115,14 +117,10 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                 {linked.map((child) => (
                   <article className="guardian-child-card" key={child.id}>
                     <div className="guardian-child-identity">
-                      <span
-                        className="guardian-child-avatar"
-                        aria-hidden="true"
-                      >
-                        {child.name?.slice(0, 1) || <Baby size={23} />}
-                      </span>
+                      <PatientNameIcon className="guardian-child-avatar" />
                       <div>
                         <h3>{child.name}</h3>
+                        <PatientNationalIdBadge patient={child} />
                         <span className="guardian-linked-label">
                           <CircleCheck size={13} aria-hidden="true" />
                           {arabic ? "مرتبط بحسابك" : "Linked to your account"}
@@ -209,7 +207,9 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                 </h3>
                 {requests.map((request) => (
                   <div key={request.id}>
-                    <span>{request.name}</span>
+                    <span>
+                      <PatientName>{request.name}</PatientName>
+                    </span>
                     <Badge>{field(request, "status", "pending")}</Badge>
                   </div>
                 ))}
@@ -260,15 +260,22 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                         />
                       </div>
                       <h3>
-                        {field(
-                          appointment,
-                          "patientName",
-                          linked.find(
-                            (item) =>
-                              item.id === field(appointment, "patientId"),
-                          )?.name || t("patient"),
-                        )}
+                        <PatientName>
+                          {field(
+                            appointment,
+                            "patientName",
+                            linked.find(
+                              (item) =>
+                                item.id === field(appointment, "patientId"),
+                            )?.name || t("patient"),
+                          )}
+                        </PatientName>
                       </h3>
+                      <PatientNationalIdBadge
+                        patient={linked.find(
+                          (item) => item.id === appointment.patientId,
+                        )}
+                      />
                       <p>
                         {type
                           ? field(type, arabic ? "nameAr" : "nameEn")

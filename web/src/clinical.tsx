@@ -1,11 +1,29 @@
 import { PatientRecordBody } from "./patient-record-card";
+import { PatientName } from "./patient-name";
+import { TreatmentPlan } from "./treatment-plan";
 import { VisitResults } from "./visit-results";
 import { ExternalResultCard } from "./external-result-form";
-import { useState, useEffect } from "react";
-import { FileText, Info, Save, Stethoscope } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import {
+  BarChart3,
+  CalendarDays,
+  ClipboardCheck,
+  ClipboardList,
+  FilePenLine,
+  FileText,
+  Info,
+  Pill,
+  Save,
+  Stethoscope,
+  Syringe,
+} from "lucide-react";
 import { ClinicalPatientSummary } from "./clinical-patient-summary";
 import { ClinicalRoomList } from "./clinical-room-list";
+import { VisitIntake } from "./visit-intake";
+import "./clinical-intake.css";
 import { ClinicalNoteField } from "./clinical-note-field";
+import { EncounterDocumentation } from "./encounter-documentation";
+import { PrescriptionComposer } from "./prescription-composer";
 import { GrowthPlot } from "./growth";
 import { ClinicalDatalists } from "./clinical-master";
 import { Attachments } from "./communication";
@@ -92,6 +110,7 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
     updateWorkflowContext,
     actor,
     drafts,
+    receptionDrafts,
     notify,
     online,
     changed,
@@ -108,25 +127,51 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
   const [visitId, setVisit] = useState(
     guardian ? "" : workflowContext?.visitId || "",
   );
-  const mayReviewVisit =
-    !guardian && !!visitId && (can("clinical.sign") || can("visits.manage"));
   const readTabs = mayReadClinical
-    ? ["records", "clinicalProfile", ...(!guardian ? ["growth"] : [])]
+    ? [
+        ...(doctor
+          ? [
+              "visitIntake",
+              "clinicalProfile",
+              "medicalExamination",
+              "diagnosis",
+              "treatmentPlan",
+            ]
+          : ["records", "clinicalProfile"]),
+        ...(!guardian ? ["growth"] : []),
+      ]
     : [];
   const documentationTabs = mayWriteClinical
-    ? ["clinicalNote", "prescription", "vaccine", "followup"]
+    ? [
+        ...(!doctor || !mayReadClinical ? ["treatmentPlan"] : []),
+        ...(!mayReadClinical && doctor
+          ? ["medicalExamination", "diagnosis"]
+          : []),
+        "prescription",
+      ]
     : [];
   const followupTabs = [
     ...(mayReadTests ? ["test"] : []),
-    ...(mayReviewVisit ? ["review"] : []),
+    ...(mayWriteClinical ? ["vaccine", "followup"] : []),
   ];
   const availableTabs = [...readTabs, ...documentationTabs, ...followupTabs];
   const [tab, setTab] = useState(availableTabs[0] || "records");
-  const [finalizing, setFinalizing] = useState(false);
+  const tabNavigation = useRef<HTMLElement>(null);
   const [, setDraftRevision] = useState(0);
   useEffect(() => {
     if (!availableTabs.includes(tab)) setTab(availableTabs[0] || "records");
   }, [availableTabs.join("|"), tab]);
+  useEffect(() => {
+    const nav = tabNavigation.current;
+    const active = nav?.querySelector<HTMLButtonElement>(
+      '[aria-pressed="true"]',
+    );
+    if (guardian || !nav || !active) return;
+    const rail = nav.getBoundingClientRect();
+    const selected = active.getBoundingClientRect();
+    if (selected.left < rail.left || selected.right > rail.right)
+      active.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [guardian, patientId, availableTabs.join("|"), tab]);
   useEffect(() => {
     const context =
       workflowContext != null
@@ -233,20 +278,29 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
     roomVisits.loading,
     roomVisits.data,
   ]);
-  const hasUnsavedVisitDrafts = () =>
-    !!patientId &&
-    !!visitId &&
-    Object.entries(drafts.current).some(
-      ([key, draft]) =>
-        key.startsWith(patientId + "|" + visitId + "|") &&
-        (draft.task ||
-          Object.values(draft.fields).some((value) => value.trim() !== "") ||
-          draft.medicines.some((medicine) =>
-            Object.values(medicine).some(
-              (value) => String(value || "").trim() !== "",
-            ),
-          )),
+  const intakeDraftKey = "clinical-intake:" + patientId + "|" + visitId;
+  const hasUnsavedVisitDrafts = (patient = patientId, visit = visitId) => {
+    if (!patient || !visit) return false;
+    const intakeDraft =
+      receptionDrafts.current["clinical-intake:" + patient + "|" + visit];
+    const intakeAttempt = intakeDraft?.attempts["visit.intake"];
+    return !!(
+      intakeDraft?.versions["dirty:intake"] ||
+      (intakeAttempt && intakeAttempt.status !== "confirmed") ||
+      Object.entries(drafts.current).some(
+        ([key, draft]) =>
+          (key.startsWith(patient + "|" + visit + "|") ||
+            key === patient + "|profile") &&
+          (draft.task ||
+            Object.values(draft.fields).some((value) => value.trim() !== "") ||
+            draft.medicines.some((medicine) =>
+              Object.values(medicine).some(
+                (value) => String(value || "").trim() !== "",
+              ),
+            )),
+      )
     );
+  };
   const records = useResource<Row[]>(
     patientId && mayReadClinical
       ? prefix + "/records?patientId=" + patientId + "&limit=25"
@@ -267,6 +321,67 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
       ? "/staff/patients/" + patientId + "/growth"
       : null,
   );
+  const tabIcons = {
+    visitIntake: Stethoscope,
+    records: FileText,
+    clinicalProfile: ClipboardList,
+    medicalExamination: Stethoscope,
+    diagnosis: ClipboardList,
+    growth: BarChart3,
+    treatmentPlan: FilePenLine,
+    prescription: Pill,
+    vaccine: Syringe,
+    followup: CalendarDays,
+    test: Stethoscope,
+  };
+  const navigationButtons = (
+    guardian ? ["records", "clinicalProfile", "test"] : availableTabs
+  ).map((key) => {
+    const Icon = tabIcons[key as keyof typeof tabIcons];
+    return (
+      <button
+        type="button"
+        className={tab === key ? "active" : ""}
+        key={key}
+        aria-pressed={tab === key}
+        aria-controls={!guardian ? "clinical-tab-panel" : undefined}
+        onClick={() => setTab(key)}
+      >
+        {!guardian && <Icon size={18} aria-hidden="true" />}
+        <span>
+          {key === "visitIntake"
+            ? lang === "ar"
+              ? "الشكوى والقياسات"
+              : "Complaint and measurements"
+            : key === "clinicalProfile"
+              ? lang === "ar"
+                ? "التاريخ المرضى"
+                : "Medical history"
+              : key === "medicalExamination"
+                ? lang === "ar"
+                  ? "الفحص الطبى"
+                  : "Medical examination"
+                : key === "growth"
+                  ? lang === "ar"
+                    ? "النمو"
+                    : "Growth"
+                  : key === "treatmentPlan"
+                    ? lang === "ar"
+                      ? "خطة العلاج"
+                      : "Treatment plan"
+                    : key === "prescription"
+                      ? lang === "ar"
+                        ? "الروشتة"
+                        : "Prescription"
+                      : key === "test"
+                        ? lang === "ar"
+                          ? "الفحوصات المطلوبة"
+                          : "Requested tests"
+                        : t(key)}
+        </span>
+      </button>
+    );
+  });
   return (
     <div
       className="clinical-workspace"
@@ -278,24 +393,13 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
             resource={roomVisits}
             selectedVisitId={visitId}
             onSelect={selectRoomVisit}
+            hasUnsaved={(v) => hasUnsavedVisitDrafts(v.patientId, v.id)}
           />
           {patientId ? (
             <ClinicalPatientSummary
               key={patientId + "|" + visitId}
               patientId={patientId}
-              patient={patientOptions.find(
-                (patient) => patient.id === patientId,
-              )}
-              patientName={
-                patientOptions.find((patient) => patient.id === patientId)
-                  ?.name ||
-                workflowContext?.patientName ||
-                clinicalContext?.patientName ||
-                activeVisit?.patientName ||
-                ""
-              }
               visit={activeVisit}
-              visitId={visitId}
               tests={tests}
               onOpenTests={() => setTab("test")}
             />
@@ -391,10 +495,12 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
       {!guardian && !doctor && patientId && (
         <div className="callout clinical-context" aria-live="polite">
           <strong>
-            {patientOptions.find((p) => p.id === patientId)?.name ||
-              (clinicalContext?.patientId === patientId
-                ? clinicalContext?.patientName
-                : "")}
+            <PatientName>
+              {patientOptions.find((p) => p.id === patientId)?.name ||
+                (clinicalContext?.patientId === patientId
+                  ? clinicalContext?.patientName
+                  : "")}
+            </PatientName>
           </strong>
           <span>
             {visitId
@@ -443,386 +549,272 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
           </Card>
         )
       ) : (
-        <>
+        <div className={guardian ? undefined : "clinical-tabbed-surface"}>
           <nav
+            ref={tabNavigation}
             className={guardian ? "tabs" : "tabs clinical-workflow-tabs"}
             aria-label={
               lang === "ar" ? "أقسام رعاية الطفل" : "Child care sections"
             }
           >
-            {(guardian
-              ? [{ label: "", tabs: ["records", "clinicalProfile", "test"] }]
-              : [
-                  {
-                    label:
-                      lang === "ar"
-                        ? "1 · راجع ملف الطفل"
-                        : "1 · Review the child’s history",
-                    tabs: readTabs,
-                  },
-                  {
-                    label:
-                      lang === "ar" ? "2 · وثّق الرعاية" : "2 · Document care",
-                    tabs: documentationTabs,
-                  },
-                  {
-                    label:
-                      lang === "ar"
-                        ? "3 · تابع وأنهِ الزيارة"
-                        : "3 · Follow up & complete",
-                    tabs: followupTabs,
-                  },
-                ]
-            )
-              .filter((group) => group.tabs.length)
-              .map((group, index) => (
-                <div
-                  className={
-                    guardian ? "guardian-record-tabs" : "clinical-tab-group"
-                  }
-                  key={index}
-                >
-                  {group.label && <span>{group.label}</span>}
-                  <div>
-                    {group.tabs.map((k) => (
-                      <button
-                        className={tab === k ? "active" : ""}
-                        key={k}
-                        aria-pressed={tab === k}
-                        onClick={() => setTab(k)}
-                      >
-                        {k === "clinicalProfile"
-                          ? lang === "ar"
-                            ? "الحساسية والتاريخ المستمر"
-                            : "Allergies & history"
-                          : k === "growth"
-                            ? lang === "ar"
-                              ? "النمو"
-                              : "Growth"
-                            : k === "review"
-                              ? lang === "ar"
-                                ? "مراجعة وإنهاء الزيارة"
-                                : "Review & finalize visit"
-                              : t(k)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-          </nav>
-          {mayReadClinical && tab === "records" && (
-            <State
-              resource={records}
-              moreLabel={
-                lang === "ar" ? "تحميل سجلات أقدم" : "Load older records"
-              }
-            >
-              <div className="timeline">
-                {!(records.data || []).length && <Empty />}
-                {(records.data || []).map((r) => (
-                  <Record
-                    key={r.id}
-                    record={r}
-                    guardian={guardian}
-                    artifacts={(issued.data || []).filter(
-                      (item) => item.recordId === r.id,
-                    )}
-                  />
-                ))}
+            {guardian ? (
+              <div className="guardian-record-tabs">
+                <div>{navigationButtons}</div>
               </div>
-            </State>
-          )}
-          {mayReadClinical && tab === "records" && (
-            <Card
-              title={
-                lang === "ar"
-                  ? "تصدير السجل الزمني"
-                  : "Export clinical timeline"
-              }
-            >
-              <CommandForm
-                submitLabel={t("download")}
-                onSubmit={(v) =>
-                  download(
-                    prefix +
-                      "/records/export?patientId=" +
-                      patientId +
-                      "&format=" +
-                      v.format +
-                      "&from=" +
-                      v.from +
-                      "&to=" +
-                      v.to,
-                    "PraxisRX-timeline-" + patientId + "." + v.format,
-                  )
-                }
-              >
-                <Field
-                  name="from"
-                  label={lang === "ar" ? "من تاريخ" : "From"}
-                  type="date"
-                  required
-                />
-                <Field
-                  name="to"
-                  label={lang === "ar" ? "إلى تاريخ" : "To"}
-                  type="date"
-                  required
-                />
-                <Field
-                  name="format"
-                  label={lang === "ar" ? "صيغة الملف" : "File format"}
-                  required
-                  options={["pdf", "docx", "xlsx"].map((value) => ({
-                    value,
-                    label: value.toUpperCase(),
-                  }))}
-                />
-              </CommandForm>
-            </Card>
-          )}
-          {mayReadClinical && tab === "clinicalProfile" && (
-            <ClinicalProfile
-              key={patientId}
-              patientId={patientId}
-              guardian={guardian}
-            />
-          )}
-          {mayReadTests && tab === "test" && (
-            <Tests
-              guardian={guardian}
-              patientId={patientId}
-              visitId={visitId}
-              resource={tests}
-            />
-          )}{" "}
-          {mayWriteClinical &&
-            ["clinicalNote", "prescription", "followup"].includes(tab) && (
-              <Card
-                title={t(tab)}
-                className={
-                  tab === "clinicalNote" ? "clinical-documentation-card" : ""
-                }
-              >
-                <RecordComposer
-                  key={patientId + "|" + visitId + "|" + tab}
-                  kind={
-                    tab === "clinicalNote"
-                      ? "note"
-                      : tab === "prescription"
-                        ? "prescription"
-                        : "followup"
-                  }
-                  patientId={patientId}
-                  visitId={visitId}
-                />
+            ) : (
+              navigationButtons
+            )}
+          </nav>
+          <div
+            id={!guardian ? "clinical-tab-panel" : undefined}
+            className={guardian ? undefined : "clinical-tab-content"}
+          >
+            {doctor && mayReadClinical && tab === "visitIntake" && (
+              <Card className="clinical-intake-card">
+                {visitId ? (
+                  <VisitIntake
+                    key={patientId + "|" + visitId}
+                    visitId={visitId}
+                    draftKey={intakeDraftKey}
+                    clinical
+                  />
+                ) : (
+                  <p className="muted">
+                    {lang === "ar"
+                      ? "اختر زيارة لعرض الشكوى والقياسات والعلامات الحيوية المسجلة بها."
+                      : "Select a visit to view its complaint, measurements and vital signs."}
+                  </p>
+                )}
               </Card>
             )}
-          {mayWriteClinical && tab === "vaccine" && (
-            <>
-              <VaccineDocumentation
-                key={patientId + "|" + visitId}
+            {mayReadClinical && tab === "records" && (
+              <State
+                resource={records}
+                moreLabel={
+                  lang === "ar" ? "تحميل سجلات أقدم" : "Load older records"
+                }
+              >
+                <div className="timeline">
+                  {!(records.data || []).length &&
+                    (guardian ? (
+                      <Empty />
+                    ) : (
+                      <div className="empty clinical-records-empty">
+                        <span>
+                          <FileText size={30} aria-hidden="true" />
+                        </span>
+                        {t("empty")}
+                      </div>
+                    ))}
+                  {(records.data || []).map((r) => (
+                    <Record
+                      key={r.id}
+                      record={r}
+                      guardian={guardian}
+                      artifacts={(issued.data || []).filter(
+                        (item) => item.recordId === r.id,
+                      )}
+                    />
+                  ))}
+                </div>
+              </State>
+            )}
+            {mayReadClinical && tab === "records" && (
+              <Card
+                title={
+                  lang === "ar"
+                    ? "تصدير السجل الزمني"
+                    : "Export clinical timeline"
+                }
+              >
+                <CommandForm
+                  submitLabel={t("download")}
+                  onSubmit={(v) =>
+                    download(
+                      prefix +
+                        "/records/export?patientId=" +
+                        patientId +
+                        "&format=" +
+                        v.format +
+                        "&from=" +
+                        v.from +
+                        "&to=" +
+                        v.to,
+                      "PraxisRX-timeline-" + patientId + "." + v.format,
+                    )
+                  }
+                >
+                  <Field
+                    name="from"
+                    label={lang === "ar" ? "من تاريخ" : "From"}
+                    type="date"
+                    required
+                  />
+                  <Field
+                    name="to"
+                    label={lang === "ar" ? "إلى تاريخ" : "To"}
+                    type="date"
+                    required
+                  />
+                  <Field
+                    name="format"
+                    label={lang === "ar" ? "صيغة الملف" : "File format"}
+                    required
+                    options={["pdf", "docx", "xlsx"].map((value) => ({
+                      value,
+                      label: value.toUpperCase(),
+                    }))}
+                  />
+                </CommandForm>
+              </Card>
+            )}
+            {mayReadClinical && tab === "clinicalProfile" && (
+              <ClinicalProfile
+                key={patientId}
+                patientId={patientId}
+                guardian={guardian}
+              />
+            )}
+            {doctor &&
+              (mayReadClinical || mayWriteClinical) &&
+              ["medicalExamination", "diagnosis"].includes(tab) &&
+              (visitId ? (
+                <EncounterDocumentation
+                  showTitle={false}
+                  key={patientId + "|" + visitId + "|" + tab}
+                  patientId={patientId}
+                  visitId={visitId}
+                  kind={
+                    tab === "diagnosis" ? "diagnosis" : "medical_examination"
+                  }
+                />
+              ) : (
+                <p className="empty">
+                  {lang === "ar"
+                    ? "اختر زيارة لتسجيل الفحص والتشخيص"
+                    : "Select a visit to document examination and diagnosis"}
+                </p>
+              ))}
+            {mayReadTests && tab === "test" && (
+              <Tests
+                guardian={guardian}
                 patientId={patientId}
                 visitId={visitId}
+                resource={tests}
               />
-              {(can("vaccinations.administer") || can("stock.manage")) && (
-                <Vaccination
+            )}{" "}
+            {!guardian &&
+              tab === "treatmentPlan" &&
+              (mayReadClinical || mayWriteClinical) && (
+                <TreatmentPlan
+                  showTitle={false}
                   key={patientId + "|" + visitId}
                   patientId={patientId}
                   visitId={visitId}
                 />
               )}
-            </>
-          )}{" "}
-          {tab === "growth" && (
-            <Card
-              title={lang === "ar" ? "قياسات النمو" : "Growth observations"}
-            >
-              <State resource={growth}>
-                {growth.data?.enabled === false || growth.data?.disabled ? (
-                  <p className="callout">
-                    {growth.data?.message ||
-                      (lang === "ar"
-                        ? "نتائج النمو غير متاحة: أكمل تاريخ الميلاد والقياسات، ثم ارفع مرجعاً رسمياً وراجعه وفعّله من الإعدادات."
-                        : "Growth results are unavailable. Complete DOB and measurements, then upload, validate and activate an official reference in settings.")}
-                  </p>
-                ) : (
-                  <>
-                    <GrowthPlot growth={growth.data || {}} />
-                    <Rows
-                      rows={list(
-                        growth.data?.observations || growth.data?.points,
-                      )}
-                      columns={[
-                        {
-                          key: "measuredAt",
-                          title: t("date"),
-                          render: (r) => date(r.measuredAt, lang),
-                        },
-                        {
-                          key: "metric",
-                          title: lang === "ar" ? "القياس" : "Metric",
-                        },
-                        {
-                          key: "value",
-                          title: lang === "ar" ? "القيمة" : "Value",
-                        },
-                        {
-                          key: "z",
-                          title: "Z-score",
-                          render: (r) => r.z ?? "—",
-                        },
-                        {
-                          key: "unavailable",
-                          title: t("status"),
-                          render: (r) =>
-                            r.unavailable || r.percentileUnavailable
-                              ? lang === "ar"
-                                ? r.unavailable ===
-                                  "cdc_extended_bmi_reference_required"
-                                  ? "يتطلب مرجع CDC الموسع لمؤشر كتلة الجسم"
-                                  : r.percentileUnavailable
-                                    ? "النسبة المئوية غير متاحة خارج نطاق المرجع المعتمد"
-                                    : "غير متاح — راجع المرجع والقياس"
-                                : r.unavailable ===
-                                    "cdc_extended_bmi_reference_required"
-                                  ? "Extended CDC BMI reference required"
-                                  : r.percentileUnavailable
-                                    ? "Percentile unavailable outside validated reference domain"
-                                    : "Unavailable — check reference and measurement"
-                              : r.reference,
-                        },
-                      ]}
-                    />
-                  </>
-                )}
-              </State>
-            </Card>
-          )}
-          {!guardian &&
-            visitId &&
-            (can("clinical.sign") || can("visits.manage")) && (
-              <Card
-                title={
-                  lang === "ar"
-                    ? "مراجعة وإنهاء الزيارة"
-                    : "Review & finalize visit"
-                }
-              >
-                <p className="muted">
-                  {lang === "ar"
-                    ? "الإنهاء السريري يوقّع المسودات. خروج الغرفة ومهام المساعد إجراءات مستقلة."
-                    : "Clinical finalization signs drafts. Room exit and assistant tasks are separate actions."}
-                </p>
-                {activeVisit?.clinicalFinalizedAt ? (
-                  <p className="callout" role="status">
-                    {lang === "ar"
-                      ? "تم توقيع مسودات هذه الزيارة سريرياً."
-                      : "This visit's clinical drafts have been signed."}
-                  </p>
-                ) : (
-                  can("clinical.sign") && (
-                    <>
-                      <p
-                        className="callout"
-                        role={hasUnsavedVisitDrafts() ? "alert" : undefined}
-                      >
-                        {lang === "ar"
-                          ? "احفظ التوثيق والوصفة والمتابعة قبل الإنهاء. أي نص لم يُحفظ يبقى مسودة محلية ولا يُوقّع."
-                          : "Save documentation, prescriptions and follow-up before finalizing. Unsaved text stays a local draft and is not signed."}
-                      </p>
-                      <button
-                        className="primary"
-                        disabled={
-                          finalizing ||
-                          !online ||
-                          !activeVisit ||
-                          activeVisit.status === "cancelled"
-                        }
-                        onClick={async () => {
-                          if (hasUnsavedVisitDrafts()) {
-                            notify(
-                              lang === "ar"
-                                ? "يوجد عمل غير محفوظ لهذه الزيارة. احفظه أولاً ثم أعد الإنهاء السريري."
-                                : "This visit has unsaved work. Save it before clinical finalization.",
-                              true,
-                            );
-                            return;
-                          }
-                          setFinalizing(true);
-                          try {
-                            await api(
-                              "/staff/visits/" + visitId + "/finalize",
-                              "POST",
-                              { version: activeVisit?.version },
-                            );
-                            notify(t("success"));
-                            changed();
-                          } catch (error) {
-                            notify((error as Error).message, true);
-                          } finally {
-                            setFinalizing(false);
-                          }
-                        }}
-                      >
-                        {t("finalize")}
-                      </button>
-                    </>
-                  )
-                )}
-                <div className="row-actions">
-                  {can("visits.manage") &&
-                    activeVisit?.status === "waiting" && (
-                      <Action
-                        path={"/staff/visits/" + visitId + "/room-entry"}
-                        body={{ version: activeVisit.version }}
-                      >
-                        {t("enter")}
-                      </Action>
-                    )}
-                  {can("visits.manage") &&
-                    activeVisit?.status === "in_room" && (
-                      <Action
-                        path={"/staff/visits/" + visitId + "/room-exit"}
-                        body={{ version: activeVisit.version }}
-                      >
-                        {t("exit")}
-                      </Action>
-                    )}
-                </div>
-                {can("tasks.manage") && <VisitTaskStatus visitId={visitId} />}
+            {mayWriteClinical && tab === "prescription" && (
+              <PrescriptionComposer
+                key={patientId + "|" + visitId}
+                patientId={patientId}
+                visitId={visitId}
+              />
+            )}
+            {mayWriteClinical && tab === "followup" && (
+              <Card>
+                <RecordComposer
+                  key={patientId + "|" + visitId + "|" + tab}
+                  kind="followup"
+                  patientId={patientId}
+                  visitId={visitId}
+                />
               </Card>
             )}
-        </>
+            {mayWriteClinical && tab === "vaccine" && (
+              <>
+                <VaccineDocumentation
+                  showTitle={false}
+                  key={"documentation|" + patientId + "|" + visitId}
+                  patientId={patientId}
+                  visitId={visitId}
+                />
+                {(can("vaccinations.administer") || can("stock.manage")) && (
+                  <Vaccination
+                    key={"administration|" + patientId + "|" + visitId}
+                    patientId={patientId}
+                    visitId={visitId}
+                  />
+                )}
+              </>
+            )}{" "}
+            {tab === "growth" && (
+              <Card
+                title={lang === "ar" ? "قياسات النمو" : "Growth observations"}
+              >
+                <State resource={growth}>
+                  {growth.data?.enabled === false || growth.data?.disabled ? (
+                    <p className="callout">
+                      {growth.data?.message ||
+                        (lang === "ar"
+                          ? "نتائج النمو غير متاحة: أكمل تاريخ الميلاد والقياسات، ثم ارفع مرجعاً رسمياً وراجعه وفعّله من الإعدادات."
+                          : "Growth results are unavailable. Complete DOB and measurements, then upload, validate and activate an official reference in settings.")}
+                    </p>
+                  ) : (
+                    <>
+                      <GrowthPlot growth={growth.data || {}} />
+                      <Rows
+                        rows={list(
+                          growth.data?.observations || growth.data?.points,
+                        )}
+                        columns={[
+                          {
+                            key: "measuredAt",
+                            title: t("date"),
+                            render: (r) => date(r.measuredAt, lang),
+                          },
+                          {
+                            key: "metric",
+                            title: lang === "ar" ? "القياس" : "Metric",
+                          },
+                          {
+                            key: "value",
+                            title: lang === "ar" ? "القيمة" : "Value",
+                          },
+                          {
+                            key: "z",
+                            title: "Z-score",
+                            render: (r) => r.z ?? "—",
+                          },
+                          {
+                            key: "unavailable",
+                            title: t("status"),
+                            render: (r) =>
+                              r.unavailable || r.percentileUnavailable
+                                ? lang === "ar"
+                                  ? r.unavailable ===
+                                    "cdc_extended_bmi_reference_required"
+                                    ? "يتطلب مرجع CDC الموسع لمؤشر كتلة الجسم"
+                                    : r.percentileUnavailable
+                                      ? "النسبة المئوية غير متاحة خارج نطاق المرجع المعتمد"
+                                      : "غير متاح — راجع المرجع والقياس"
+                                  : r.unavailable ===
+                                      "cdc_extended_bmi_reference_required"
+                                    ? "Extended CDC BMI reference required"
+                                    : r.percentileUnavailable
+                                      ? "Percentile unavailable outside validated reference domain"
+                                      : "Unavailable — check reference and measurement"
+                                : r.reference,
+                          },
+                        ]}
+                      />
+                    </>
+                  )}
+                </State>
+              </Card>
+            )}
+          </div>
+        </div>
       )}
-    </div>
-  );
-}
-function VisitTaskStatus({ visitId }: { visitId: string }) {
-  const { lang, t } = useApp();
-  const tasks = useResource<Row[]>(
-    "/staff/tasks?visitId=" + encodeURIComponent(visitId) + "&limit=25",
-  );
-  return (
-    <div className="visit-task-status">
-      <h3>
-        {lang === "ar"
-          ? "حالة أوامر المساعد لهذه الزيارة"
-          : "Assistant orders for this visit"}
-      </h3>
-      <State resource={tasks}>
-        <Rows
-          rows={tasks.data || []}
-          columns={[
-            { key: "title", title: t("title") },
-            {
-              key: "status",
-              title: t("status"),
-              render: (task) => <Badge>{task.status}</Badge>,
-            },
-          ]}
-        />
-      </State>
     </div>
   );
 }
@@ -906,6 +898,8 @@ function RecordComposer({
   );
   return (
     <CommandForm
+      editFirst={!!source}
+      editKey={draftKey + ":" + source?.version}
       reset={false}
       className={kind === "note" ? "clinical-note-form" : ""}
       submitLabel={
@@ -1003,11 +997,13 @@ function RecordComposer({
               body,
             }));
         delete drafts.current[draftKey];
-        form.reset();
-        setMedicines([
-          { name: "", amount: "", unit: "", schedule: "", duration: "" },
-        ]);
-        setTask(false);
+        if (!source) {
+          form.reset();
+          setMedicines([
+            { name: "", amount: "", unit: "", schedule: "", duration: "" },
+          ]);
+          setTask(false);
+        }
         return result;
       }}
     >
@@ -1334,6 +1330,25 @@ function Record({
           <VaccineRevision record={r} />
         ) : r.kind === "longitudinal_history" ? (
           <ClinicalProfile patientId={field(r, "patientId")} revision={r} />
+        ) : r.kind === "medical_examination" || r.kind === "diagnosis" ? (
+          <EncounterDocumentation
+            source={r}
+            kind={r.kind}
+            patientId={field(r, "patientId")}
+            visitId={field(r, "visitId")}
+          />
+        ) : r.kind === "treatment_plan" ? (
+          <TreatmentPlan
+            source={r}
+            patientId={field(r, "patientId")}
+            visitId={field(r, "visitId")}
+          />
+        ) : r.kind === "prescription" ? (
+          <PrescriptionComposer
+            source={r}
+            patientId={field(r, "patientId")}
+            visitId={field(r, "visitId")}
+          />
         ) : (
           <RecordComposer
             source={r}
@@ -1344,6 +1359,8 @@ function Record({
         ))}{" "}
       {restrict && (
         <CommandForm
+          editFirst
+          editKey={r.id + ":" + r.version}
           onSubmit={(v) =>
             api("/staff/records/" + r.id + "/restrict", "POST", {
               version: r.version,
@@ -1354,6 +1371,7 @@ function Record({
         >
           <Field
             name="restricted"
+            defaultValue={String(!!r.restricted)}
             label={lang === "ar" ? "الرؤية" : "Visibility"}
             options={[
               {
@@ -1450,6 +1468,8 @@ function Tests({
               (can("clinical.write") || can("results.capture")) &&
               test.status !== "cancelled" && (
                 <CommandForm
+                  editFirst={test.status !== "ordered"}
+                  editKey={test.id + ":" + test.version}
                   onSubmit={(v) =>
                     api("/staff/test-orders/" + test.id + "/result", "POST", {
                       version: test.version,
@@ -1460,6 +1480,7 @@ function Tests({
                 >
                   <Field
                     name="text"
+                    defaultValue={parse(test.result)?.text || ""}
                     label={
                       lang === "ar" ? "النتيجة المستلمة" : "Received result"
                     }
@@ -1484,6 +1505,8 @@ function Tests({
               can("clinical.sign") &&
               test.status === "resulted" && (
                 <CommandForm
+                  editFirst
+                  editKey={test.id + ":" + test.version}
                   submitLabel={
                     lang === "ar"
                       ? "مراجعة واعتماد النتيجة"
@@ -1499,7 +1522,7 @@ function Tests({
                   <Field
                     name="restricted"
                     label={lang === "ar" ? "رؤية النتيجة" : "Result visibility"}
-                    defaultValue="false"
+                    defaultValue={String(!!test.restricted)}
                     options={[
                       {
                         value: "false",
@@ -1664,11 +1687,13 @@ function TaskPatient({ task }: { task: Row }) {
   );
   return (
     <p>
-      {knownName ||
-        patient.data?.name ||
-        (lang === "ar"
-          ? "ملف الطفل المرتبط بالمهمة"
-          : "Patient file linked to this task")}
+      <PatientName>
+        {knownName ||
+          patient.data?.name ||
+          (lang === "ar"
+            ? "ملف الطفل المرتبط بالمهمة"
+            : "Patient file linked to this task")}
+      </PatientName>
     </p>
   );
 }
@@ -1720,7 +1745,9 @@ export function Tasks() {
       </div>
       {!allPatients && workflowContext?.patientId && (
         <p className="callout">
-          {workflowContext?.patientName || t("patient")}
+          <PatientName>
+            {workflowContext?.patientName || t("patient")}
+          </PatientName>
           {workflowContext.visitId
             ? lang === "ar"
               ? " · أوامر هذه الزيارة"

@@ -1,5 +1,6 @@
 export function resourceScope(path: string | null) {
   if (!path) return "";
+  if (path.includes("/clinical-master-data")) return "settings";
   if (path.includes("/reception/preferences")) return "reception-preferences";
   if (path.includes("/reception/booking-position")) return "appointments";
   if (path.includes("/reception/visits/")) return "reception";
@@ -14,6 +15,7 @@ export function resourceScope(path: string | null) {
   if (
     path.includes("/settings") ||
     path.includes("/workflow-settings") ||
+    path.includes("/intake-settings") ||
     path.includes("/policies") ||
     path.includes("/users") ||
     path.includes("/permissions")
@@ -40,6 +42,17 @@ export function resourceScope(path: string | null) {
   return "identity";
 }
 export function eventScopes(action: string) {
+  if (action === "visit.finalize")
+    return [
+      "reception",
+      "dashboard",
+      "visits",
+      "records",
+      "tasks",
+      "printing",
+      "growth",
+      "patients",
+    ];
   if (action === "patient.merge" || action === "patient.family.changed")
     return [
       "patients",

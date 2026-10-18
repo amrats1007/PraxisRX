@@ -45,19 +45,6 @@
   min-width: 0;
 }
 
-.patient-search-result-avatar {
-  display: inline-grid;
-  flex: 0 0 36px;
-  width: 36px;
-  height: 36px;
-  margin-block-start: 1px;
-  place-items: center;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--teal-soft);
-  color: var(--teal);
-}
-
 .patient-search-result-body {
   display: grid;
   flex: 1;
@@ -115,7 +102,8 @@
   overflow-wrap: anywhere;
 }
 
-.patient-search-result-detail > bdi[dir="ltr"] {
+.patient-search-result-detail > bdi[dir="ltr"],
+.patient-search-result-detail[data-field="dob"] > bdi {
   white-space: nowrap;
 }
 
@@ -200,13 +188,6 @@
 
   .patient-search-result {
     gap: 8px;
-  }
-
-  .patient-search-result-avatar {
-    flex-basis: 30px;
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
   }
 
   .patient-search-result-name {

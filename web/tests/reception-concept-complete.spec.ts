@@ -500,21 +500,24 @@ async function conceptFixture(
   };
 }
 
-function app(page: Page, name: string) {
-  return page
+async function openApp(page: Page, name: string) {
+  if (!(await page.locator(".reception-app-cards").count()))
+    await page.locator("header .system-header-workspace-home").click();
+  await page
     .locator(".reception-app-cards")
-    .getByRole("button", { name, exact: true });
+    .getByRole("button", { name, exact: true })
+    .click();
 }
 
 test("all three reception applications are reachable without removed application badges", async ({
   page,
 }) => {
   const fixture = await conceptFixture(page);
-  await expect(page.locator(".reception-app-cards > button")).toHaveCount(4);
+  await expect(page.locator(".reception-app-cards")).toHaveCount(0);
   for (const [name, route, panel] of apps) {
-    await app(page, name).click();
+    await openApp(page, name);
     await expect(page).toHaveURL(new RegExp(`/staff/${route}$`));
-    await expect(app(page, name)).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".reception-app-cards")).toHaveCount(0);
     await expect(page.locator(panel)).toBeVisible();
     await page.screenshot({
       path: test.info().outputPath(`concept-${route}.png`),
@@ -614,7 +617,7 @@ test("patient search opens one dialog with identity visit fee and preparation gr
   await expect(dialog.getByLabel("ملاحظات", { exact: true })).toBeVisible();
   await expect(dialog.locator(".registration-price")).toBeVisible();
   const payment = dialog.getByRole("combobox", {
-    name: "تسجيل الدفع",
+    name: "طريقة الدفع",
     exact: true,
   });
   await expect(payment).toBeVisible();
@@ -651,7 +654,7 @@ for (const width of [390, 1024])
       await page.getByRole("option").filter({ hasText: "سليم أحمد" }).click();
       const dialog = page.locator("#reception-registration-dialog");
       await dialog
-        .getByRole("combobox", { name: "تسجيل الدفع", exact: true })
+        .getByRole("combobox", { name: "طريقة الدفع", exact: true })
         .selectOption("transfer");
       const transfer = dialog.getByRole("combobox", {
         name: "نوع التحويل",
@@ -718,7 +721,7 @@ test("patient file overview contains all four approved information groups", asyn
   page,
 }) => {
   await conceptFixture(page);
-  await app(page, "ملفات المرضى").click();
+  await openApp(page, "ملفات المرضى");
   await page
     .locator(".patient-file")
     .getByRole("combobox", { name: "ابحث عن ملف المريض", exact: true })
@@ -745,7 +748,7 @@ test("merge exposes source reference and documented reason without submitting a 
   page,
 }) => {
   const fixture = await conceptFixture(page);
-  await app(page, "دمج المرضى").click();
+  await openApp(page, "دمج المرضى");
   const panel = page.locator(".patient-merge");
   await expect(panel.locator(".reception-merge-files")).toBeVisible();
   await expect(
@@ -764,7 +767,7 @@ test("pending badges never issue protected list reads for a queue-only account",
   page,
 }) => {
   const fixture = await conceptFixture(page, { permissions: ["queue.read"] });
-  await expect(page.locator(".reception-app-cards > button")).toHaveCount(2);
+  await expect(page.locator(".reception-app-cards")).toHaveCount(0);
   await expect(page.locator(".reception-app-count")).toHaveCount(0);
   expect(
     fixture.calls.filter((call) => /booking-requests|\/tasks/.test(call.path)),
@@ -799,9 +802,11 @@ test("future booking exposes date position notes and complaint while hiding meas
   await slot.fill("3");
   await expect(dialog.getByLabel("ملاحظات", { exact: true })).toBeVisible();
   await expect(
-    dialog.locator(".registration-measurements-details"),
+    dialog.locator(
+      '.registration-intake-details input[type="number"], .registration-intake-details select',
+    ),
   ).toHaveCount(0);
-  await expect(dialog.locator(".registration-complaint-details")).toBeVisible();
+  await expect(dialog.locator(".registration-intake-details")).toBeVisible();
   await expect(
     dialog.getByRole("button", { name: "حفظ", exact: true }),
   ).toBeVisible();
@@ -891,7 +896,7 @@ test("preparation opens intake payment and results groups and saves the original
     .fill("شكوى مصطنعة قبل الكشف");
   await dialog.locator('input[name="weight"]').fill("17.2");
   await expect(
-    dialog.getByRole("combobox", { name: "تسجيل الدفع", exact: true }),
+    dialog.getByRole("combobox", { name: "طريقة الدفع", exact: true }),
   ).toBeVisible();
   await expect(
     dialog.getByRole("heading", { name: "التحصيل والتسوية", exact: true }),
@@ -993,7 +998,7 @@ async function openCaptureState(
     patients: "ملفات المرضى",
     merge: "دمج المرضى",
   };
-  if (state in tab) await app(page, tab[state as keyof typeof tab]).click();
+  if (state in tab) await openApp(page, tab[state as keyof typeof tab]);
   if (state === "patients") {
     await page
       .locator(".patient-file")
@@ -1067,9 +1072,7 @@ test.describe("complete reference captures", () => {
           const pageErrors: string[] = [];
           page.on("pageerror", (error) => pageErrors.push(error.message));
           await conceptFixture(page, { theme });
-          await expect(
-            page.locator(".reception-app-cards > button"),
-          ).toHaveCount(4);
+          await expect(page.locator(".reception-app-cards")).toHaveCount(0);
           await openCaptureState(page, state);
           const application = (
             Object.keys({

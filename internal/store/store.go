@@ -61,6 +61,9 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	if err = applyPatientBirthProvenance(ctx, tx); err != nil {
 		return fail(err)
 	}
+	if err = applyPatientNationalID(ctx, tx); err != nil {
+		return fail(err)
+	}
 	if err = applyRefundVisitScope(ctx, tx); err != nil {
 		return fail(err)
 	}

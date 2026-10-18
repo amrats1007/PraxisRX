@@ -8,19 +8,24 @@ import {
   UserRound,
 } from "lucide-react";
 import { field, type Row } from "./api";
+import { PatientNationalIdBadge } from "./patient-national-id-badge";
+import { PatientNameIcon } from "./patient-name";
 import { receptionAge, requestBookingDay } from "./reception-model";
 import { ReceptionPill } from "./reception-record";
 import { displayLocale } from "./i18n";
 import { More, State, useApp, useResource } from "./ui";
+import { FinishConsultation } from "./finish-consultation";
 
 export function ClinicalRoomList({
   resource,
   selectedVisitId,
   onSelect,
+  hasUnsaved,
 }: {
   resource: ReturnType<typeof useResource<Row[]>>;
   selectedVisitId: string;
   onSelect: (visit: Row) => void;
+  hasUnsaved?: (visit: Row) => boolean;
 }) {
   const { lang } = useApp(),
     ar = lang === "ar";
@@ -49,60 +54,65 @@ export function ClinicalRoomList({
             const arrived = new Date(visit.arrivedAt);
             const valid = Number.isFinite(arrived.getTime());
             return (
-              <button
-                type="button"
-                className="clinical-room-option"
-                key={visit.id}
-                data-visit-id={visit.id}
-                data-priority={visit.priority}
-                aria-pressed={selected}
-                onClick={() => onSelect(visit)}
-                aria-label={`${field(visit, "patientName")} · ${ar ? "ملف" : "Record"} ${visit.patientNumber || "—"}`}
-              >
-                <span className="clinical-room-name">
-                  <span className="clinical-room-avatar">
-                    <UserRound size={21} />
+              <div className="clinical-room-item" key={visit.id}>
+                <button
+                  type="button"
+                  className="clinical-room-option"
+                  key={visit.id}
+                  data-visit-id={visit.id}
+                  data-priority={visit.priority}
+                  aria-pressed={selected}
+                  onClick={() => onSelect(visit)}
+                  aria-label={`${field(visit, "patientName")} · ${ar ? "ملف" : "Record"} ${visit.patientNumber || "—"}`}
+                >
+                  <span className="clinical-room-name">
+                    <PatientNameIcon className="clinical-room-avatar" />
+                    <strong title={field(visit, "patientName")}>
+                      {field(visit, "patientName")}
+                    </strong>
+                    {selected && (
+                      <Check size={17} className="clinical-room-selected" />
+                    )}
                   </span>
-                  <strong title={field(visit, "patientName")}>
-                    {field(visit, "patientName")}
-                  </strong>
-                  {selected && (
-                    <Check size={17} className="clinical-room-selected" />
-                  )}
-                  {visit.priority === "urgent" && (
-                    <ReceptionPill Icon={AlertTriangle} tone="danger">
-                      {ar ? "عاجل" : "Urgent"}
+                  <span className="clinical-room-badges">
+                    {visit.priority === "urgent" && (
+                      <ReceptionPill Icon={AlertTriangle} tone="danger">
+                        {ar ? "عاجل" : "Urgent"}
+                      </ReceptionPill>
+                    )}
+                    <ReceptionPill Icon={Folder}>
+                      {ar ? "ملف" : "Record"} {visit.patientNumber || "—"}
                     </ReceptionPill>
-                  )}
-                </span>
-                <span className="clinical-room-badges">
-                  <ReceptionPill Icon={Folder}>
-                    {ar ? "ملف" : "Record"} {visit.patientNumber || "—"}
-                  </ReceptionPill>
-                  {(visit.patientDob || visit.dob) && (
-                    <ReceptionPill Icon={UserRound}>
-                      {receptionAge(
-                        visit.patientDob || visit.dob,
-                        requestBookingDay(visit.arrivedAt),
-                        lang,
-                      )}
+                    {(visit.patientDob || visit.dob) && (
+                      <ReceptionPill Icon={UserRound}>
+                        {receptionAge(
+                          visit.patientDob || visit.dob,
+                          requestBookingDay(visit.arrivedAt),
+                          lang,
+                        )}
+                      </ReceptionPill>
+                    )}
+                    <ReceptionPill Icon={DoorOpen}>
+                      {ar ? "بالغرفة" : "In room"}
                     </ReceptionPill>
-                  )}
-                  <ReceptionPill Icon={DoorOpen}>
-                    {ar ? "بالغرفة" : "In room"}
-                  </ReceptionPill>
-                  {valid && (
-                    <ReceptionPill Icon={Clock3}>
-                      <time dateTime={visit.arrivedAt}>
-                        {new Intl.DateTimeFormat(displayLocale(lang), {
-                          timeStyle: "short",
-                          timeZone: "Africa/Cairo",
-                        }).format(arrived)}
-                      </time>
-                    </ReceptionPill>
-                  )}
-                </span>
-              </button>
+                    {valid && (
+                      <ReceptionPill Icon={Clock3}>
+                        <time dateTime={visit.arrivedAt}>
+                          {new Intl.DateTimeFormat(displayLocale(lang), {
+                            timeStyle: "short",
+                            timeZone: "Africa/Cairo",
+                          }).format(arrived)}
+                        </time>
+                      </ReceptionPill>
+                    )}
+                    <PatientNationalIdBadge patient={visit} />
+                  </span>
+                </button>
+                <FinishConsultation
+                  visit={visit}
+                  hasUnsaved={() => hasUnsaved?.(visit) || false}
+                />
+              </div>
             );
           })}
         </div>

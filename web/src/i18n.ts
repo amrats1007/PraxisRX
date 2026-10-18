@@ -209,6 +209,7 @@ export const dictionary = {
     diagnosis: "التشخيص",
     examination: "الفحص السريري",
     treatment: "الخطة العلاجية",
+    treatment_plan: "خطة العلاج",
     signedOnly:
       "تظهر السجلات الموقعة والنتائج التي راجعها الطبيب بعد التحقق من الربط.",
     requestChild: "طلب إضافة طفل",
@@ -345,6 +346,7 @@ export const dictionary = {
     diagnosis: "Diagnosis",
     examination: "Examination",
     treatment: "Treatment plan",
+    treatment_plan: "Treatment plan",
     signedOnly:
       "Signed records and doctor-reviewed results appear after the guardian relationship is verified.",
     requestChild: "Request child registration",
@@ -382,6 +384,7 @@ Object.assign(dictionary.ar, {
   date: "التاريخ",
   vaccination: "التطعيم",
   note: "ملاحظة سريرية",
+  medical_examination: "الفحص الطبى",
   test_result: "نتيجة فحص",
   laboratory: "معمل",
   imaging: "أشعة",
@@ -435,6 +438,7 @@ Object.assign(dictionary.en, {
   date: "Date",
   vaccination: "Vaccination",
   note: "Clinical note",
+  medical_examination: "Medical examination",
   test_result: "Test result",
   laboratory: "Laboratory",
   imaging: "Imaging",

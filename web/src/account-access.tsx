@@ -433,6 +433,8 @@ export function AccountAccess({
         >
           {canEdit ? (
             <CommandForm
+              editFirst
+              editKey={selected.id}
               key={selected.id}
               reset={false}
               onSubmit={async (values) => {

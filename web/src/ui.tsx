@@ -1,3 +1,5 @@
+import { PatientNationalIdBadge } from "./patient-national-id-badge";
+import { PatientName, PatientNameIcon } from "./patient-name";
 import {
   createContext,
   useContext,
@@ -18,6 +20,7 @@ import {
 import { api, type Actor, type Row, field } from "./api";
 import { displayLocale, type Lang, type T } from "./i18n";
 import { resourceScope } from "./event-scopes";
+import { FormEditButton, useFormEditMode } from "./form-edit-mode";
 export type ClinicalDraft = {
   fields: Record<string, string>;
   medicines: Row[];
@@ -352,7 +355,7 @@ export function Card({
   children,
   className = "",
 }: {
-  title?: string;
+  title?: ReactNode;
   aside?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -482,6 +485,8 @@ export function CommandForm({
   onCancel,
   submitHint,
   submitIcon,
+  editFirst = false,
+  editKey = "",
 }: {
   children: ReactNode;
   onSubmit: (v: Record<string, string>, form: HTMLFormElement) => Promise<any>;
@@ -495,9 +500,16 @@ export function CommandForm({
   onCancel?: () => void;
   submitHint?: ReactNode;
   submitIcon?: ReactNode;
+  editFirst?: boolean;
+  editKey?: string;
 }) {
-  const { online, notify, t, changed } = useApp();
+  const { online, notify, t, changed, lang, actor, accessRevision } = useApp();
+  const edit = useFormEditMode(
+    editFirst,
+    JSON.stringify([actor?.id, accessRevision, editKey]),
+  );
   const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (!draft || !formRef.current) return;
@@ -516,48 +528,85 @@ export function CommandForm({
   }, []);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (submitting.current || !online || disabled || edit.locked) return;
     const form = e.currentTarget;
+    submitting.current = true;
     setBusy(true);
     try {
       await onSubmit(values(form), form);
       if (notifySuccess) notify(t("success"));
-      if (reset) form.reset();
+      if (reset && !editFirst) form.reset();
+      edit.end();
       changed();
     } catch (e) {
       notify((e as Error).message, true);
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
+  const actions = (
+    <div className="form-actions">
+      {submitHint && (
+        <div className="form-submit-hint">
+          <fieldset
+            style={{ display: "contents" }}
+            disabled={busy || !online || disabled || edit.locked}
+          >
+            {submitHint}
+          </fieldset>
+        </div>
+      )}
+      {edit.locked ? (
+        <FormEditButton
+          lang={lang}
+          onClick={edit.begin}
+          disabled={busy || !online || disabled}
+        />
+      ) : (
+        <button
+          className="primary"
+          type="submit"
+          disabled={busy || !online || disabled}
+        >
+          {busy ? (
+            <LoaderCircle size={18} className="spin" />
+          ) : (
+            submitIcon || <CheckCircle2 size={17} />
+          )}{" "}
+          {submitLabel || t("save")}
+        </button>
+      )}
+      {onCancel && (
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={busy || !online || disabled}
+        >
+          {t("cancel")}
+        </button>
+      )}
+    </div>
+  );
   return (
     <form
       ref={formRef}
-      onChange={(event) => onDraft?.(values(event.currentTarget))}
+      onChange={(event) => {
+        if (!edit.locked && !busy && online && !disabled)
+          onDraft?.(values(event.currentTarget));
+      }}
       onSubmit={submit}
       className={`form-grid ${className}`}
     >
-      <fieldset disabled={busy || !online || disabled}>
+      <fieldset disabled={busy || !online || disabled || edit.locked}>
         {children}
-        <div className="form-actions">
-          {submitHint && <div className="form-submit-hint">{submitHint}</div>}
-          <button className="primary" type="submit">
-            {busy ? (
-              <LoaderCircle size={18} className="spin" />
-            ) : (
-              submitIcon || <CheckCircle2 size={17} />
-            )}{" "}
-            {submitLabel || t("save")}
-          </button>
-          {onCancel && (
-            <button type="button" onClick={onCancel}>
-              {t("cancel")}
-            </button>
-          )}
-        </div>
+        {!editFirst && actions}
       </fieldset>
+      {editFirst && actions}
     </form>
   );
 }
+
 export function Action({
   path,
   body = {},
@@ -672,25 +721,31 @@ export function SelectPatient({
               : "Select a patient"
             : t("patient")}
         </span>
-        <select
-          ref={selectRef}
-          aria-label={t("patient")}
-          name={name}
-          required={required}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-        >
-          <option value="">{t("patient")}</option>
-          {choices.map((p) => (
-            <option key={p.id} value={p.id}>
-              {field(p, "name")}
-              {clinical && p.patientNumber
-                ? ` (${lang === "ar" ? "ملف" : "Record"} ${p.patientNumber})`
-                : ""}
-            </option>
-          ))}
-        </select>
+        <span className="patient-picker-selection">
+          {value && choices.some((p) => p.id === value) && <PatientNameIcon />}
+          <select
+            ref={selectRef}
+            aria-label={t("patient")}
+            name={name}
+            required={required}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+          >
+            <option value="">{t("patient")}</option>
+            {choices.map((p) => (
+              <option key={p.id} value={p.id}>
+                {field(p, "name")}
+                {clinical && p.patientNumber
+                  ? ` (${lang === "ar" ? "ملف" : "Record"} ${p.patientNumber})`
+                  : ""}
+              </option>
+            ))}
+          </select>
+        </span>
       </label>
+      <PatientNationalIdBadge
+        patient={choices.find((patient) => patient.id === value)}
+      />
       {searchable && query && (
         <More
           resource={results}
@@ -718,6 +773,15 @@ export function Rows({
   scrollLabel?: string;
 }) {
   if (!rows.length) return <Empty />;
+  const cell = (row: Row, column: (typeof columns)[number]) => {
+    if (column.render) return column.render(row);
+    const value = String(field(row, column.key, "—"));
+    return column.key === "patientName" && row.patientName ? (
+      <PatientName>{value}</PatientName>
+    ) : (
+      value
+    );
+  };
   return (
     <div
       className="table-wrap"
@@ -774,12 +838,10 @@ export function Rows({
                         onSelect(r);
                       }}
                     >
-                      {c.render ? c.render(r) : String(field(r, c.key, "—"))}
+                      {cell(r, c)}
                     </button>
-                  ) : c.render ? (
-                    c.render(r)
                   ) : (
-                    String(field(r, c.key, "—"))
+                    cell(r, c)
                   )}
                 </td>
               ))}

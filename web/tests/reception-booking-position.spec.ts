@@ -105,7 +105,11 @@ async function fixture(
             patientId: f.patient.id,
             patientName: f.patient.name,
             bookingDay: body.day,
-            bookingOrder: body.bookingOrder ?? next[body.day] ?? 1,
+            bookingOrder:
+              body.bookingOrder ??
+              (existing?.bookingDay === body.day
+                ? existing.bookingOrder
+                : (next[body.day] ?? 1)),
             startAt: "",
             createdAt: existing?.createdAt || queue.serverNow,
             status: "scheduled",
@@ -177,25 +181,17 @@ async function fixture(
     return route.fulfill({ json: { data: saved } });
   });
   const open = async (chooseBooking = true) => {
+    const search = page
+      .locator(".reception-patient-search")
+      .getByRole("combobox");
+    await search.fill("");
+    await search.fill("Nour");
     await page
-      .locator(".reception-heading-actions")
-      .getByRole("button", {
-        name: f.ar ? "تسجيل/حجز زيارة" : "Register / book visit",
-        exact: true,
-      })
+      .locator(".reception-patient-search")
+      .getByRole("option")
+      .filter({ hasText: f.patient.name })
       .click();
     const dialog = page.getByRole("dialog");
-    const search = dialog.getByRole("combobox", {
-      name: f.ar ? "البحث عن المريض" : "Search patient",
-      exact: true,
-    });
-    if (!(await dialog.locator(".reception-registration-identity").count())) {
-      await search.fill("Nour");
-      await dialog
-        .getByRole("option")
-        .filter({ hasText: f.patient.name })
-        .click();
-    }
     const bookingMode = dialog.getByRole("button", {
       name: f.ar ? "حجز زيارة" : "Book visit",
       exact: true,
@@ -249,18 +245,26 @@ function noTime(body: any) {
 }
 
 for (const lang of ["ar", "en"] as const)
-  test(`${lang} server-day booking suggestion appends without a frozen rank and attendance remains explicit`, async ({
+  test(`${lang} registration and booking hide manual order and the server appends before explicit attendance`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 1080 });
     const f = await fixture(page, { lang }),
-      dialog = await f.open(),
-      date = dialog.getByLabel(f.ar ? "التاريخ" : "Date", { exact: true }),
-      rank = dialog.getByLabel(f.ar ? "الدور" : "Booking position", {
+      dialog = await f.open(false),
+      date = dialog.getByLabel(f.ar ? "التاريخ" : "Date", { exact: true });
+    await expect(
+      dialog.getByLabel(f.ar ? "الدور" : "Queue position", { exact: true }),
+    ).toHaveCount(0);
+    await dialog
+      .getByRole("button", {
+        name: f.ar ? "حجز زيارة" : "Book visit",
         exact: true,
-      });
+      })
+      .click();
     await expect(date).toHaveValue(f.serverDay);
-    await expect(rank).toHaveValue("7");
+    await expect(
+      dialog.getByLabel(f.ar ? "الدور" : "Booking position", { exact: true }),
+    ).toHaveCount(0);
     await expect(dialog.locator('input[type="time"]')).toHaveCount(0);
     expect(f.summaryReads).toContain("server-default");
     if (f.ar) {
@@ -272,7 +276,7 @@ for (const lang of ["ar", "en"] as const)
         fullPage: true,
       });
       await page.setViewportSize({ width: 390, height: 900 });
-      await rank.scrollIntoViewIfNeeded();
+      await date.scrollIntoViewIfNeeded();
       await page.screenshot({
         path: test.info().outputPath("booking-day-position-ar-390.png"),
         fullPage: true,
@@ -346,33 +350,28 @@ for (const lang of ["ar", "en"] as const)
     expect(f.mutations).toEqual([]);
   });
 
-test("changing booking day clears manual rank and ignores an older day's late suggestion", async ({
+test("changing booking day ignores an older day's late suggestion and lets the server assign order", async ({
   page,
 }) => {
   const f = await fixture(page),
     dialog = await f.open(),
     date = dialog.getByLabel("Date", { exact: true }),
-    rank = dialog.getByLabel("Booking position", { exact: true }),
     save = dialog.getByRole("button", { name: "Save", exact: true });
-  await expect(rank).toHaveValue("7");
-  await rank.fill("2");
+  await expect(date).toHaveValue(f.serverDay);
   const old = f.holdDay("2026-11-01");
   await date.fill("2026-11-01");
   await old.pending;
-  await expect(rank).toHaveValue("");
-  await expect(save).toBeDisabled();
+  await expect(save).toBeEnabled();
   await date.fill("2026-10-31");
-  await expect(rank).toHaveValue("3");
   old.release();
   await expect(date).toHaveValue("2026-10-31");
-  await expect(rank).toHaveValue("3");
-  await rank.fill("1");
   await save.click();
   await expect(dialog).toHaveCount(0);
   expect(f.writes[0].body).toMatchObject({
     day: "2026-10-31",
-    bookingOrder: 1,
   });
+  expect(f.writes[0].body).not.toHaveProperty("bookingOrder");
+  expect(f.rows()[0].bookingOrder).toBe(3);
   noTime(f.writes[0].body);
 });
 
@@ -381,8 +380,7 @@ test("uncertain day-position booking takes precedence over a rejected arrival an
 }) => {
   const f = await fixture(page, { uncertain: true, rejectArrival: true }),
     dialog = await f.open(false),
-    date = dialog.getByLabel("Date", { exact: true }),
-    rank = dialog.getByLabel("Booking position", { exact: true });
+    date = dialog.getByLabel("Date", { exact: true });
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     dialog.getByText("Synthetic arrival rejected", { exact: true }),
@@ -390,21 +388,19 @@ test("uncertain day-position booking takes precedence over a rejected arrival an
   expect(f.writes).toHaveLength(1);
   expect(f.writes[0].path).toBe("/api/v1/staff/visits");
   await dialog.getByRole("button", { name: "Book visit", exact: true }).click();
-  await expect(rank).toHaveValue("7");
-  await rank.fill("2");
+  await expect(date).toHaveValue(f.serverDay);
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     dialog.getByRole("button", { name: "Retry same request", exact: true }),
   ).toBeVisible();
   await expect(date).toBeDisabled();
-  await expect(rank).toBeDisabled();
   await dialog.press("Escape");
   await f.open(false);
   await expect(
     dialog.getByRole("button", { name: "Book visit", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  await expect(rank).toHaveValue("2");
-  await expect(rank).toBeDisabled();
+  await expect(date).toHaveValue(f.serverDay);
+  await expect(date).toBeDisabled();
   await dialog
     .getByRole("button", { name: "Retry same request", exact: true })
     .click();
@@ -412,76 +408,75 @@ test("uncertain day-position booking takes precedence over a rejected arrival an
   expect(f.writes).toHaveLength(3);
   expect(f.writes[2]).toEqual(f.writes[1]);
   expect(f.applied.size).toBe(1);
+  expect(f.writes[1].body).not.toHaveProperty("bookingOrder");
   noTime(f.writes[1].body);
 });
 
-test("editing a positioned booking retains its rank then saves selected day, explicit rank, version and reason", async ({
-  page,
-}) => {
-  const f = await fixture(page);
-  f.setRows([
-    {
-      id: "position-booking",
-      patientId: f.patient.id,
-      patientName: f.patient.name,
-      bookingDay: f.serverDay,
-      bookingOrder: 4,
-      startAt: "",
-      status: "scheduled",
-      visitType: "exam",
-      priority: "normal",
-      version: 7,
-    },
-  ]);
-  const bookings = await f.showDay(f.serverDay);
-  await bookings
-    .getByRole("button", { name: "Review booking", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog"),
-    date = dialog.getByLabel("Date", { exact: true }),
-    rank = dialog.getByLabel("Booking position", { exact: true });
-  await expect(date).toHaveValue(f.serverDay);
-  await expect(rank).toHaveValue("4");
-  await date.fill("2026-10-31");
-  await expect(rank).toHaveValue("3");
-  await rank.fill("1");
-  await dialog
-    .getByLabel("Booking change reason", { exact: true })
-    .fill("Synthetic day and position correction");
-  await dialog.locator(".registration-save").click();
-  await expect(dialog).toHaveCount(0);
-  expect(f.writes).toHaveLength(1);
-  expect(f.writes[0]).toMatchObject({
-    method: "PUT",
-    path: "/api/v1/staff/appointments/position-booking",
-    body: {
-      day: "2026-10-31",
-      bookingOrder: 1,
-      version: 7,
-      reason: "Synthetic day and position correction",
-    },
+for (const changeDay of [false, true])
+  test(`editing a positioned booking ${changeDay ? "moves day with automatic order" : "preserves its current order"} without sending rank`, async ({
+    page,
+  }) => {
+    const f = await fixture(page);
+    f.setRows([
+      {
+        id: "position-booking",
+        patientId: f.patient.id,
+        patientName: f.patient.name,
+        bookingDay: f.serverDay,
+        bookingOrder: 4,
+        startAt: "",
+        status: "scheduled",
+        visitType: "exam",
+        priority: "normal",
+        version: 7,
+      },
+    ]);
+    const bookings = await f.showDay(f.serverDay);
+    await bookings
+      .getByRole("button", { name: "Review booking", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog"),
+      date = dialog.getByLabel("Date", { exact: true });
+    await expect(date).toHaveValue(f.serverDay);
+    await expect(date).toBeDisabled();
+    await dialog.getByRole("button", { name: "Edit", exact: true }).click();
+    if (changeDay) await date.fill("2026-10-31");
+    await expect(
+      dialog.getByLabel("Booking position", { exact: true }),
+    ).toHaveCount(0);
+    await dialog
+      .getByLabel("Booking change reason", { exact: true })
+      .fill("Synthetic booking correction");
+    await dialog.locator(".registration-save").click();
+    await expect(dialog).toHaveCount(0);
+    expect(f.writes).toHaveLength(1);
+    expect(f.writes[0]).toMatchObject({
+      method: "PUT",
+      path: "/api/v1/staff/appointments/position-booking",
+      body: {
+        day: changeDay ? "2026-10-31" : f.serverDay,
+        version: 7,
+        reason: "Synthetic booking correction",
+      },
+    });
+    expect(f.writes[0].body).not.toHaveProperty("bookingOrder");
+    expect(f.rows()[0].bookingOrder).toBe(changeDay ? 3 : 4);
+    noTime(f.writes[0].body);
   });
-  noTime(f.writes[0].body);
-});
 
-test("a failed booking suggestion blocks untouched Save until a fresh matching-day response succeeds", async ({
+test("a failed order suggestion does not block saving the selected date with automatic order", async ({
   page,
 }) => {
   const f = await fixture(page, { summaryFailure: true }),
     dialog = await f.open(),
     save = dialog.getByRole("button", { name: "Save", exact: true });
-  await expect(
-    dialog.getByText("Could not load the suggested booking position", {
-      exact: false,
-    }),
-  ).toBeVisible();
-  await expect(save).toBeDisabled();
-  expect(f.writes).toEqual([]);
-  await dialog.getByRole("button", { name: "Retry", exact: true }).click();
-  await expect(
-    dialog.getByLabel("Booking position", { exact: true }),
-  ).toHaveValue("7");
+  await dialog.getByLabel("Date", { exact: true }).fill(f.serverDay);
   await expect(save).toBeEnabled();
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  expect(f.writes).toHaveLength(1);
+  expect(f.writes[0].body).toMatchObject({ day: f.serverDay });
+  expect(f.writes[0].body).not.toHaveProperty("bookingOrder");
 });
 
 test("mixed booking lists reorder positioned rows through their own command without swapping timed appointments", async ({

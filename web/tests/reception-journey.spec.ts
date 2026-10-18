@@ -304,7 +304,7 @@ test("reception journey covers request approval arrival preparation room and fol
             "data-theme",
             theme,
           );
-          await expect(view.locator(".reception-app-cards")).toBeVisible();
+          await expect(view.locator(".reception-app-cards")).toHaveCount(0);
           await expect(view.locator(".sidebar")).toHaveCount(0);
           await expect(
             view
@@ -351,7 +351,7 @@ test("reception journey covers request approval arrival preparation room and fol
     sessions.booking.page.goto("/staff/reception"),
     sessions.review.page.goto("/staff/booking-review"),
   ]);
-  await expect(desk.locator(".reception-app-cards")).toBeVisible();
+  await expect(desk.locator(".reception-app-cards")).toHaveCount(0);
   await expect(desk.locator(".sidebar")).toHaveCount(0);
   await expect(
     observer.getByRole("button", { name: "Register booking", exact: true }),

@@ -64,7 +64,11 @@ for (const [lang, width] of [
     test.setTimeout(90000);
     await page.setViewportSize({ width, height: 900 });
     await serveRegistrationBuild(page);
-    const fixture = await receptionFixture(page, { permissions: ["*"], lang });
+    const fixture = await receptionFixture(page, {
+      permissions: ["*"],
+      lang,
+      path: "/staff/dashboard",
+    });
     const nav = page.getByRole("navigation", {
       name: lang === "ar" ? "تطبيقات الاستقبال" : "Reception applications",
     });

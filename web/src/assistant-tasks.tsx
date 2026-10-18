@@ -6,6 +6,7 @@ import { TaskCompletion } from "./clinical";
 import { RegistrationDialog } from "./registration-dialog";
 import Modal from "./modal";
 import { PatientIdentity } from "./patient-search";
+import { PatientName } from "./patient-name";
 import {
   AppointmentSchedule,
   LinkedAppointmentSchedule,
@@ -220,7 +221,9 @@ export function AssistantTasks({ clinic }: { clinic: Row }) {
               }
             >
               <strong className="reception-task-patient">
-                {task.patientName || receptionPatientReference(task)}
+                <PatientName>
+                  {task.patientName || receptionPatientReference(task)}
+                </PatientName>
               </strong>
               <p className="reception-task-instructions">{body.instructions}</p>
               <div className="reception-app-status">

@@ -1,8 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { AccountAccess } from "./account-access";
+import { VitalsSettings } from "./vitals-settings";
+import { ExaminationSettings } from "./examination-settings";
+import { MedicationSettings } from "./medication-settings";
+import { PrescriptionPaper } from "./prescription-paper";
 import { administrationApplication } from "./administration-model";
 import { MasterDataSettings } from "./clinical-master";
 import { LogoPicker, uploadClinicLogo } from "./branding";
+import { ClinicEmailFields } from "./clinic-email-fields";
+import { clinicEmails, clinicEmailValue } from "./clinic-email";
 import {
   ClinicContactFields,
   ClinicSloganFields,
@@ -57,6 +63,8 @@ const applicationSettings: Record<string, string> = {
   vitals: "vitals",
   medications: "clinicalMasterData",
   diagnoses: "clinicalMasterData",
+  examination: "clinicalMasterData",
+  "medical-history": "clinicalMasterData",
   allergens: "clinicalMasterData",
   investigations: "clinicalMasterData",
   "growth-references": "growth",
@@ -78,6 +86,29 @@ const settingPermissions: Record<string, string> = {
   printing: "printing.manage",
   growth: "growth.manage",
   backup: "backup.manage",
+};
+const clinicSectionFields: Record<string, string[]> = {
+  identity: [
+    "nameAr",
+    "nameEn",
+    "specialtyAr",
+    "specialtyEn",
+    "sloganAr",
+    "sloganEn",
+    "physicianNameAr",
+    "physicianNameEn",
+    "logo",
+  ],
+  contact: [
+    "address",
+    "addressEn",
+    "phone",
+    "phones",
+    "mapsUrl",
+    "email",
+    "emails",
+  ],
+  services: ["services"],
 };
 export function Settings({
   initialSection,
@@ -226,6 +257,11 @@ export function Settings({
                 }
               >
                 <CommandForm
+                  editFirst
+                  editKey={
+                    "growth.optionalMetrics:" +
+                    (r.data?._versions?.["growth.optionalMetrics"] ?? 0)
+                  }
                   onSubmit={(v, form) =>
                     api("/staff/settings/growth.optionalMetrics", "PUT", {
                       version:
@@ -259,17 +295,37 @@ export function Settings({
         </>
       ) : selectedTab === "clinicalMasterData" ? (
         <State resource={r}>
-          {r.data && (
-            <MasterDataSettings
-              key={
-                (applicationId || "catalogs") +
-                (r.data._versions?.clinicalMasterData ?? 0)
-              }
-              values={r.data}
-              initialCategory={applicationId}
-              isolated={!!applicationId}
-            />
-          )}
+          {r.data &&
+            (applicationId === "medications" ? (
+              <MedicationSettings
+                key={
+                  "medications:" + (r.data._versions?.clinicalMasterData ?? 0)
+                }
+                values={r.data}
+              />
+            ) : ["examination", "medical-history"].includes(
+                applicationId || "",
+              ) ? (
+              <ExaminationSettings
+                key={
+                  (applicationId || "examination") +
+                  ":" +
+                  (r.data._versions?.clinicalMasterData ?? 0)
+                }
+                values={r.data}
+                medicalHistory={applicationId === "medical-history"}
+              />
+            ) : (
+              <MasterDataSettings
+                key={
+                  (applicationId || "catalogs") +
+                  (r.data._versions?.clinicalMasterData ?? 0)
+                }
+                values={r.data}
+                initialCategory={applicationId}
+                isolated={!!applicationId}
+              />
+            ))}
         </State>
       ) : selectedTab === "backup" ? (
         <Backups view={applicationId} />
@@ -325,7 +381,6 @@ function SettingEditor({
   const [logo, setLogo] = useState(current.logo || "");
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [scheduleTypes, setTypes] = useState<Row[]>(list(current.visitTypes));
-  const [vitals, setVitals] = useState<Row[]>(list(current.fields));
   const [channels, setChannels] = useState<Row[]>(list(values.paymentChannels));
   const [taskRules, setTaskRules] = useState<Row[]>(list(values.taskRules));
   const [services, setServices] = useState<Row[]>(list(current.services));
@@ -334,6 +389,9 @@ function SettingEditor({
     visitCapacityDrafts(current),
   );
   const [phones, setPhones] = useState(() => clinicPhones(current));
+  const [emails, setEmails] = useState(() =>
+    clinicEmails(current).length ? clinicEmails(current) : [""],
+  );
   const [portalCapacity, setPortalCapacity] = useState(() =>
     portalCapacityDrafts(current),
   );
@@ -341,7 +399,16 @@ function SettingEditor({
     api("/staff/settings/" + name, "PUT", {
       version: values._versions?.[name] ?? 0,
       value,
+      ...(name === "clinic" && clinicSection ? { section: clinicSection } : {}),
     });
+  if (key === "vitals")
+    return (
+      <VitalsSettings
+        value={current}
+        version={values._versions?.vitals ?? 0}
+        onSave={(value) => update("vitals", value)}
+      />
+    );
   if (key === "workflow")
     return (
       <>
@@ -358,6 +425,8 @@ function SettingEditor({
             }
           >
             <CommandForm
+              editFirst
+              editKey={"refundPolicy:" + (values._versions?.refundPolicy ?? 0)}
               reset={false}
               onSubmit={async (v) => {
                 await update("refundPolicy", {
@@ -408,6 +477,8 @@ function SettingEditor({
             }
           >
             <CommandForm
+              editFirst
+              editKey={"taskRules:" + (values._versions?.taskRules ?? 0)}
               reset={false}
               onSubmit={() => update("taskRules", taskRules)}
             >
@@ -447,6 +518,8 @@ function SettingEditor({
         {(!applicationId || applicationId === "security") && (
           <Card title={lang === "ar" ? "أمان الجلسات" : "Session security"}>
             <CommandForm
+              editFirst
+              editKey={"security:" + (values._versions?.security ?? 0)}
               reset={false}
               onSubmit={(v) =>
                 update("security", {
@@ -534,6 +607,14 @@ function SettingEditor({
   return (
     <Card title={title}>
       <CommandForm
+        editFirst={!!values._versions?.[key] || Object.keys(current).length > 0}
+        editKey={
+          key +
+          ":" +
+          (clinicSection || "") +
+          ":" +
+          (values._versions?.[key] ?? 0)
+        }
         reset={false}
         onCancel={
           applicationId === "clinic" ? () => navigate?.("clinic") : undefined
@@ -552,6 +633,10 @@ function SettingEditor({
               value = {
                 ...value,
                 ...contact,
+                ...clinicEmailValue(emails, lang, current),
+                ...(clinicSection === "contact"
+                  ? { mapsUrl: contact.mapsUrl || "" }
+                  : {}),
               };
             }
             if (showServices) value = { ...value, services };
@@ -565,6 +650,12 @@ function SettingEditor({
               }
               value = { ...value, logo: savedLogo };
             }
+            if (clinicSection)
+              value = Object.fromEntries(
+                Object.entries(value).filter(([name]) =>
+                  clinicSectionFields[clinicSection]?.includes(name),
+                ),
+              );
           }
           if (key === "schedule") {
             value = { ...current };
@@ -640,7 +731,6 @@ function SettingEditor({
                 };
             }
           }
-          if (key === "vitals") value = { ...current, fields: vitals };
           if (key === "paymentChannels") value = channels;
           if (key === "stock")
             value = { ...current, nearExpiryDays: Number(v.nearExpiryDays) };
@@ -689,7 +779,7 @@ function SettingEditor({
                   label={t("physicianNameEn")}
                   defaultValue={current.physicianNameEn}
                 />
-                <ClinicSpecialtyFields current={current} />
+                <ClinicSpecialtyFields current={current} required />
                 <LogoPicker
                   file={logoFile}
                   current={logo}
@@ -704,12 +794,7 @@ function SettingEditor({
                   phones={phones}
                   onPhonesChange={setPhones}
                 />
-                <Field
-                  name="email"
-                  label={lang === "ar" ? "البريد الإلكتروني" : "Email"}
-                  type="email"
-                  defaultValue={current.email}
-                />
+                <ClinicEmailFields emails={emails} onChange={setEmails} />
               </>
             )}
             {showServices && (
@@ -837,34 +922,6 @@ function SettingEditor({
               </div>
             )}
           </>
-        )}
-        {key === "vitals" && (
-          <div className="wide">
-            {vitals.map((v, i) => (
-              <EditRow
-                key={i}
-                row={v}
-                fields={["key", "nameAr", "nameEn", "unit"]}
-                labels={{
-                  key: lang === "ar" ? "رمز القياس" : "Measurement key",
-                  nameAr: lang === "ar" ? "الاسم بالعربية" : "Arabic name",
-                  nameEn: lang === "ar" ? "الاسم بالإنجليزية" : "English name",
-                  unit: lang === "ar" ? "الوحدة" : "Unit",
-                }}
-                onChange={(row) =>
-                  setVitals(vitals.map((x, j) => (j === i ? row : x)))
-                }
-                onDelete={() => setVitals(vitals.filter((_, j) => j !== i))}
-                requiredToggle
-              />
-            ))}
-            <button
-              type="button"
-              onClick={() => setVitals([...vitals, { required: false }])}
-            >
-              {t("new")}
-            </button>
-          </div>
         )}
         {key === "paymentChannels" && (
           <div className="wide">
@@ -1035,6 +1092,8 @@ function Policies({ view }: { view?: "versions" | "new" } = {}) {
             </p>
           )}
           <CommandForm
+            editFirst={!!editing}
+            editKey={editing?.id}
             key={editing?.id || "new"}
             reset={!editing}
             submitLabel={
@@ -1174,6 +1233,8 @@ function Backups({ view }: { view?: string } = {}) {
                   : "No"}
             </p>
             <CommandForm
+              editFirst={!!r2.data?.version || !!r2.data?.endpoint}
+              editKey={"r2:" + (r2.data?.version ?? 0)}
               onSubmit={(v) =>
                 api("/staff/backups/r2", "POST", {
                   enabled: v.enabled === "true",
@@ -1354,6 +1415,8 @@ function PrintLayouts() {
       orientation: layout.orientation,
       margins: layout.margins,
       fields: layout.fields,
+      preprinted: !!layout.preprinted,
+      referenceAssetId: layout.referenceAssetId || "",
     });
   const dirty = selected
     ? editable(body) !== editable(parse(selected.body))
@@ -1361,6 +1424,10 @@ function PrintLayouts() {
   const [image, setImage] = useState("");
   const [busy, setBusy] = useState(false);
   const [previewValues, setPreviewValues] = useState<Row>({});
+  const previewIdentity = JSON.stringify([selected?.id, body, previewValues]),
+    previewIdentityRef = useRef(previewIdentity);
+  previewIdentityRef.current = previewIdentity;
+  useEffect(() => setImage(""), [previewIdentity]);
   useEffect(
     () => () => {
       if (image) URL.revokeObjectURL(image);
@@ -1370,14 +1437,18 @@ function PrintLayouts() {
   async function render() {
     if (!selected) return;
     setBusy(true);
+    const identity = previewIdentity;
     try {
-      setImage(
-        await preview("/staff/print-templates/" + selected.id + "/preview", {
+      const output = await preview(
+        "/staff/print-templates/" + selected.id + "/preview",
+        {
           body,
           values: previewValues,
           format: "svg",
-        }),
+        },
       );
+      if (previewIdentityRef.current === identity) setImage(output);
+      else URL.revokeObjectURL(output);
     } catch (e) {
       notify((e as Error).message, true);
     } finally {
@@ -1420,10 +1491,58 @@ function PrintLayouts() {
         >
           {t("new")}
         </button>
+        <button
+          onClick={() => {
+            setSelected(null);
+            setBody({
+              ...emptyLayout(),
+              preprinted: true,
+              referenceAssetId: "",
+              fields: [
+                {
+                  id: crypto.randomUUID(),
+                  key: "medicines",
+                  text: "",
+                  x: 15,
+                  y: 50,
+                  width: 118,
+                  height: 125,
+                  font: "Amiri",
+                  fontSize: 12,
+                  alignment: "left",
+                  rtl: false,
+                  visible: true,
+                },
+                {
+                  id: crypto.randomUUID(),
+                  key: "instructions",
+                  text: "",
+                  x: 15,
+                  y: 178,
+                  width: 118,
+                  height: 24,
+                  font: "Amiri",
+                  fontSize: 12,
+                  alignment: "right",
+                  rtl: true,
+                  visible: true,
+                },
+              ],
+            });
+            setImage("");
+          }}
+        >
+          {lang === "ar"
+            ? "روشتة ورق جاهز جديدة"
+            : "New preprinted prescription"}
+        </button>
       </Card>
       <div className="print-layout">
         <Card title={selected?.name || t("new")}>
           <CommandForm
+            key={selected?.id || (body.preprinted ? "new-preprinted" : "new")}
+            editFirst={!!selected}
+            editKey={selected?.id + ":" + selected?.version}
             reset={false}
             onSubmit={async (v) => {
               const result = await api(
@@ -1447,6 +1566,69 @@ function PrintLayouts() {
               required
               defaultValue={selected?.name}
             />
+            <div className="wide print-reference-upload">
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={!!body.preprinted}
+                  onChange={(e) => {
+                    setBody({ ...body, preprinted: e.target.checked });
+                    setImage("");
+                  }}
+                />
+                {lang === "ar"
+                  ? "الطباعة على ورق روشتة جاهز"
+                  : "Print on preprinted prescription paper"}
+              </label>
+              {body.preprinted && (
+                <>
+                  <label className="field">
+                    <span>
+                      {lang === "ar"
+                        ? "صورة روشتة الطبيب (PNG أو JPEG)"
+                        : "Physician paper image (PNG or JPEG)"}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg"
+                      disabled={busy || !online}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        setBusy(true);
+                        try {
+                          const data = new FormData();
+                          data.append("file", file);
+                          const result = await api(
+                            "/staff/print-paper-assets",
+                            "POST",
+                            data,
+                          );
+                          setBody((previous) => ({
+                            ...previous,
+                            referenceAssetId: result.id,
+                          }));
+                          setImage("");
+                        } catch (error) {
+                          notify((error as Error).message, true);
+                        } finally {
+                          setBusy(false);
+                          e.target.value = "";
+                        }
+                      }}
+                    />
+                  </label>
+                  <p className="muted">
+                    {lang === "ar"
+                      ? "الصورة مرجع للمعاينة ولا تُطبع. اضبط حقل الأدوية داخل المساحة الفارغة ثم اختبر الموضع على ورق الروشتة."
+                      : "The image is a preview reference and is not printed. Position the medicines field in the blank area, then test on the prescription paper."}
+                  </p>
+                  {body.referenceAssetId && (
+                    <PrescriptionPaper layout={body} image="" />
+                  )}
+                </>
+              )}
+            </div>
             <div className="wide edit-row">
               {["widthMm", "heightMm"].map((key) => (
                 <label className="field" key={key}>
@@ -1809,13 +1991,7 @@ function PrintLayouts() {
             {lang === "ar" ? "إنشاء المعاينة" : "Generate preview"}
           </button>
           {image ? (
-            <img
-              className="print-preview"
-              src={image}
-              alt={
-                lang === "ar" ? "معاينة قالب الطباعة" : "Print layout preview"
-              }
-            />
+            <PrescriptionPaper layout={body} image={image} />
           ) : (
             <Empty />
           )}
