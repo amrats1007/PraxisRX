@@ -1,3 +1,4 @@
+import { hasOperation } from "./permissions";
 import { useState } from "react";
 import { api, type Row, list } from "./api";
 import { Card, CommandForm, useApp, useResource } from "./ui";
@@ -35,7 +36,10 @@ export function MasterDataSettings({
   initialCategory?: string;
   isolated?: boolean;
 }) {
-  const { lang, t } = useApp();
+  const { lang, t, actor } = useApp();
+  const canAdd = hasOperation(actor, "settings.create"),
+    canEdit = hasOperation(actor, "settings.manage"),
+    canDelete = hasOperation(actor, "settings.delete");
   const [catalog, setCatalog] = useState<Row>(values.clinicalMasterData || {});
   const [category, setCategory] = useState(
     ["medications", "diagnoses", "allergens", "investigations"].includes(
@@ -93,7 +97,7 @@ export function MasterDataSettings({
         </div>
       )}
       <CommandForm
-        editFirst
+        editFirst={canEdit}
         editKey={
           activeCategory + ":" + (values._versions?.clinicalMasterData ?? 0)
         }
@@ -138,6 +142,12 @@ export function MasterDataSettings({
                             : "Optional category"}
                   </span>
                   <input
+                    disabled={
+                      !canEdit &&
+                      list(values.clinicalMasterData?.[activeCategory]).some(
+                        (v) => v.id === item.id,
+                      )
+                    }
                     value={item[key] || ""}
                     required={key === "nameAr" || key === "nameEn"}
                     onChange={(event) => update(index, key, event.target.value)}
@@ -147,6 +157,12 @@ export function MasterDataSettings({
               <label className="check">
                 <input
                   type="checkbox"
+                  disabled={
+                    !canEdit &&
+                    list(values.clinicalMasterData?.[activeCategory]).some(
+                      (v) => v.id === item.id,
+                    )
+                  }
                   checked={!!item.enabled}
                   onChange={(event) =>
                     update(index, "enabled", event.target.checked)
@@ -156,6 +172,12 @@ export function MasterDataSettings({
               </label>
               <button
                 type="button"
+                disabled={
+                  !canDelete &&
+                  list(values.clinicalMasterData?.[activeCategory]).some(
+                    (v) => v.id === item.id,
+                  )
+                }
                 onClick={() =>
                   setCatalog({
                     ...catalog,
@@ -169,6 +191,7 @@ export function MasterDataSettings({
           ))}
           <button
             type="button"
+            disabled={!canAdd}
             onClick={() =>
               setCatalog({
                 ...catalog,

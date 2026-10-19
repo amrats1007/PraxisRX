@@ -9,14 +9,14 @@
 }
 .setup-eyebrow {
   color: var(--teal);
-  font-size: 12px;
+  font-size: var(--font-size-small);
   font-weight: 600;
 }
 .setup-heading h1 {
-  font-size: 30px;
+  font-size: var(--font-size-page);
 }
 .setup-heading > p {
-  font-size: 14px;
+  font-size: var(--font-size-body);
   max-width: 760px;
 }
 .setup-layout {
@@ -31,7 +31,7 @@
   padding: 20px 0;
 }
 .setup-outline > strong {
-  font-size: 13px;
+  font-size: var(--font-size-small);
   display: block;
   margin-bottom: 14px;
 }
@@ -47,7 +47,7 @@
   padding: 9px 5px;
   color: var(--muted);
   text-decoration: none;
-  font-size: 12px;
+  font-size: var(--font-size-small);
   border-radius: 8px;
 }
 .setup-outline a:hover {
@@ -61,7 +61,7 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-family: Inter, sans-serif;
+  font-family: var(--font-latin);
   background: var(--surface);
   color: var(--teal);
 }
@@ -93,12 +93,12 @@
 }
 .setup-section-heading h2 {
   color: var(--navy);
-  font-size: 18px;
+  font-size: var(--font-size-section);
   font-weight: 700;
 }
 .setup-section-heading p {
   margin: 3px 0 0;
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .setup-section-icon {
   flex: 0 0 40px;
@@ -111,7 +111,7 @@
   background: var(--teal-soft);
 }
 .setup-section .field > span {
-  font-size: 13px;
+  font-size: var(--font-size-label);
 }
 .setup-token {
   padding: 14px 16px;
@@ -120,7 +120,7 @@
 }
 .setup-token .field input {
   direction: ltr;
-  font-family: Inter, sans-serif;
+  font-family: var(--font-latin);
 }
 .setup-section .divider:first-of-type {
   border: 0;
@@ -238,7 +238,7 @@
     padding: 14px;
   }
   .setup-heading h1 {
-    font-size: 25px;
+    font-size: var(--font-size-page);
   }
   .setup-section {
     padding: 20px 16px;

@@ -195,6 +195,8 @@ async function fixture(
     writes,
     applied,
     permissions,
+    preferences: f.preferences,
+    setPreferences: f.setPreferences,
     release: () => release(),
     pushEvent: f.pushEvent,
     setDay: (value: any) => {
@@ -522,18 +524,34 @@ test("sort changes and live row changes cancel the active gesture", async ({
   const f = await fixture(page),
     panel = page.locator(".reception-queue-panel"),
     grip = panel.getByRole("button", { name: "Reorder Nour", exact: true });
+  f.setPreferences({
+    ...f.preferences(),
+    views: [
+      {
+        id: "name-sort",
+        name: "Sort by name",
+        panel: "queue",
+        sort: "name",
+        filters: {},
+      },
+      {
+        id: "queue-sort",
+        name: "Queue order",
+        panel: "queue",
+        sort: "queue",
+        filters: {},
+      },
+    ],
+  });
+  await page.reload();
   await expect(grip).toBeEnabled();
   await grip.press("Space");
   await grip.press("ArrowDown");
   await openReceptionFilters(page, "queue");
-  await panel
-    .getByRole("combobox", { name: "Queue sort", exact: true })
-    .selectOption("name");
+  await page.getByRole("button", { name: "Sort by name", exact: true }).click();
   await expect(grip).toBeDisabled();
   await expect(grip).toHaveAttribute("aria-pressed", "false");
-  await panel
-    .getByRole("combobox", { name: "Queue sort", exact: true })
-    .selectOption("queue");
+  await page.getByRole("button", { name: "Queue order", exact: true }).click();
   await expect(grip).toBeEnabled();
   await grip.press("Space");
   f.setDay({

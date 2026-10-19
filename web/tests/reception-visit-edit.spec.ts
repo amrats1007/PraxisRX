@@ -7,10 +7,10 @@ test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
 for (const lang of ["ar", "en"] as const)
   for (const width of [1440, 390])
-    test(`${lang} visit edit contains only four fields and saves the original visit at ${width}px`, async ({
+    test(`${lang} visit edit saves visit details and payment method together at ${width}px`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: 1000 });
+      await page.setViewportSize({ width, height: width < 600 ? 844 : 1000 });
       const ar = lang === "ar";
       const f = await receptionFixture(page, { permissions: ["*"], lang });
       let current = {
@@ -18,6 +18,7 @@ for (const lang of ["ar", "en"] as const)
         version: 7,
         source: "Custom clinic source",
         notes: "Saved visit notes",
+        paymentMode: "later",
       };
       f.setDay({ ...f.day(), rows: [current] });
       await page.route("**/api/v1/public/clinic", (route) =>
@@ -76,9 +77,24 @@ for (const lang of ["ar", "en"] as const)
       const open = async () => {
         const row = page.locator(".reception-queue-panel tbody tr").first();
         await row.locator("details.reception-action-menu > summary").click();
-        await page
-          .locator(".reception-action-menu-items")
-          .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+        const menu = page.locator(".reception-action-menu-items");
+        await expect(
+          menu.getByRole("button", {
+            name: ar ? "طريقة الدفع" : "Payment method",
+            exact: true,
+          }),
+        ).toHaveCount(0);
+        await expect(
+          menu.getByRole("button", {
+            name: ar ? "ملف المريض" : "Patient file",
+            exact: true,
+          }),
+        ).toHaveCount(0);
+        await menu
+          .getByRole("button", {
+            name: ar ? "تعديل الزيارة" : "Edit visit",
+            exact: true,
+          })
           .click();
         return page.getByRole("dialog", {
           name: ar ? "تعديل الزيارة" : "Edit visit",
@@ -87,12 +103,12 @@ for (const lang of ["ar", "en"] as const)
       };
       let dialog = await open();
       const controls = dialog.locator("input,select,textarea");
-      await expect(controls).toHaveCount(4);
+      await expect(controls).toHaveCount(5);
       expect(
         await controls.evaluateAll((elements) =>
           elements.map((el) => el.getAttribute("name")),
         ),
-      ).toEqual(["visitType", "priority", "source", "notes"]);
+      ).toEqual(["visitType", "priority", "source", "paymentMode", "notes"]);
       for (const control of await controls.all())
         await expect(control).toBeDisabled();
       await expect(
@@ -104,6 +120,12 @@ for (const lang of ["ar", "en"] as const)
       await expect(dialog.locator("[name=notes]")).toHaveValue(
         "Saved visit notes",
       );
+      await expect(
+        dialog.locator(".reception-preparation-footer"),
+      ).toBeInViewport();
+      await dialog.screenshot({
+        path: test.info().outputPath(`visit-view-${lang}-${width}.png`),
+      });
       await dialog
         .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
         .click();
@@ -117,6 +139,8 @@ for (const lang of ["ar", "en"] as const)
       await dialog.locator("[name=visitType]").selectOption("followup");
       await dialog.locator("[name=priority]").selectOption("urgent");
       await dialog.locator("[name=source]").selectOption("phone");
+      await dialog.locator("[name=paymentMode]").selectOption("transfer");
+      await dialog.locator("[name=transferType]").selectOption("wallet");
       await dialog.locator("[name=notes]").fill("Updated visit notes");
       await expect(dialog).toContainText(current.patientName);
       expect(
@@ -129,6 +153,7 @@ for (const lang of ["ar", "en"] as const)
         name: ar ? "حفظ" : "Save",
         exact: true,
       });
+      await expect(save).toBeInViewport();
       await save.click();
       await expect(dialog.getByRole("alert")).toHaveText(
         "Synthetic save rejection",
@@ -137,6 +162,10 @@ for (const lang of ["ar", "en"] as const)
         "Updated visit notes",
       );
       await expect(dialog.locator("[name=source]")).toHaveValue("phone");
+      await expect(dialog.locator("[name=paymentMode]")).toHaveValue(
+        "transfer",
+      );
+      await expect(dialog.locator("[name=transferType]")).toHaveValue("wallet");
       await save.click();
       await expect(dialog).toHaveCount(0);
       expect(writes).toHaveLength(2);
@@ -148,6 +177,8 @@ for (const lang of ["ar", "en"] as const)
           priority: "urgent",
           source: "phone",
           notes: "Updated visit notes",
+          paymentMode: "transfer",
+          transferType: "wallet",
           reason: ar ? "تعديل بيانات الزيارة" : "Visit details updated",
         });
       }
@@ -162,6 +193,10 @@ for (const lang of ["ar", "en"] as const)
       await expect(dialog.locator("[name=notes]")).toHaveValue(
         "Updated visit notes",
       );
+      await expect(dialog.locator("[name=paymentMode]")).toHaveValue(
+        "transfer",
+      );
+      await expect(dialog.locator("[name=transferType]")).toHaveValue("wallet");
       for (const control of await dialog.locator("input,select,textarea").all())
         await expect(control).toBeDisabled();
     });

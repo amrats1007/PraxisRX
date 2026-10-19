@@ -1,4 +1,4 @@
-import { Mail, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { useApp } from "./ui";
 import "./clinic-setup-fields.css";
 
@@ -17,21 +17,13 @@ export function ClinicEmailFields({
       role="group"
       aria-label={ar ? "البريد الإلكتروني للعيادة" : "Clinic email addresses"}
     >
-      <h3>
-        <Mail size={18} aria-hidden="true" />{" "}
-        {ar
-          ? "البريد الإلكتروني للعيادة (اختياري)"
-          : "Clinic email addresses (optional)"}
-      </h3>
+      <h3>{ar ? "البريد الإلكتروني للعيادة" : "Clinic email addresses"}</h3>
       {emails.map((email, index) => (
         <div className="clinic-email-row" key={index}>
           <label className="field">
-            <span>
-              {ar ? "البريد الإلكتروني" : "Email"}
-              {emails.length > 1 ? ` ${index + 1}` : ""}
-            </span>
             <input
               type="email"
+              aria-label={`${ar ? "البريد الإلكتروني" : "Email"}${emails.length > 1 ? ` ${index + 1}` : ""}`}
               name={index === 0 ? "email" : undefined}
               dir="ltr"
               lang="en"

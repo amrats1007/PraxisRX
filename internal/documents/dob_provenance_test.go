@@ -3,7 +3,6 @@ package documents
 import (
 	"archive/zip"
 	"bytes"
-	"encoding/json"
 	"encoding/xml"
 	"io"
 	"strings"
@@ -39,7 +38,6 @@ func TestPrintedRecordRetainsDateOfBirthEstimate(t *testing.T) {
 		})
 	}
 }
-
 func TestTimelineExportRetainsDateOfBirthEstimate(t *testing.T) {
 	h := fixture(t)
 	stamp := "2026-10-06T09:00:00Z"
@@ -94,43 +92,5 @@ func TestTimelineExportRetainsDateOfBirthEstimate(t *testing.T) {
 				t.Fatalf("%s %s exported estimated DOB as exact", portal, format)
 			}
 		}
-	}
-}
-
-func TestGrowthRetainsCanonicalAndSourceDateOfBirthEstimates(t *testing.T) {
-	for _, rootEstimated := range []bool{false, true} {
-		t.Run(map[bool]string{false: "estimated-source", true: "estimated-root"}[rootEstimated], func(t *testing.T) {
-			h := fixture(t)
-			if _, err := h.s.e.DB.Exec("UPDATE patients SET dob_estimated=? WHERE id='patient'", rootEstimated); err != nil {
-				t.Fatal(err)
-			}
-			stamp := "2025-01-02T10:00:00Z"
-			if _, err := h.s.e.DB.Exec("INSERT INTO patients(id,name,dob,dob_estimated,gender,canonical_id,created_at) VALUES('source','Source','2024-01-02',?,'male','patient',?)", !rootEstimated, stamp); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := h.s.e.DB.Exec(`INSERT INTO visits(id,patient_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,observations,created_at) VALUES('estimate-visit','source','examination','normal',?,?,1,'[]','{"weight":{"value":10,"unit":"kg"}}',?)`, stamp, stamp, stamp); err != nil {
-				t.Fatal(err)
-			}
-			w := h.call("staff", "GET", "patients/patient/growth", nil)
-			var out struct {
-				Data map[string]any `json:"data"`
-			}
-			if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil {
-				t.Fatalf("growth %d %s", w.Code, w.Body.String())
-			}
-			if out.Data["dobEstimated"] != rootEstimated {
-				t.Fatalf("canonical DOB estimate lost: %v", out.Data)
-			}
-			points, _ := out.Data["points"].([]any)
-			if len(points) == 0 {
-				t.Fatal("source measurement missing")
-			}
-			for _, value := range points {
-				point := value.(map[string]any)
-				if point["sourceDobEstimated"] != !rootEstimated || point["sourceDob"] != "2024-01-02" || point["ageDays"] != float64(367) {
-					t.Fatalf("source estimate or canonical chronological age changed: %v", point)
-				}
-			}
-		})
 	}
 }

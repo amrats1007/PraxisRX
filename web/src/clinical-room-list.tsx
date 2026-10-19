@@ -80,8 +80,11 @@ export function ClinicalRoomList({
                         {ar ? "عاجل" : "Urgent"}
                       </ReceptionPill>
                     )}
-                    <ReceptionPill Icon={Folder}>
-                      {ar ? "ملف" : "Record"} {visit.patientNumber || "—"}
+                    <ReceptionPill
+                      Icon={Folder}
+                      title={ar ? "الملف" : "Record"}
+                    >
+                      {visit.patientNumber || "—"}
                     </ReceptionPill>
                     {(visit.patientDob || visit.dob) && (
                       <ReceptionPill Icon={UserRound}>

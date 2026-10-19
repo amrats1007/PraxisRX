@@ -51,6 +51,9 @@ func fixture(t *testing.T) *harness {
 			t.Fatal(err)
 		}
 	}
+	if _, err = db.Exec(`UPDATE users SET permissions='["*"]' WHERE id='staff'`); err != nil {
+		t.Fatal(err)
+	}
 	_, err = db.Exec("INSERT INTO patients(id,name,dob,gender,created_at) VALUES('patient','أحمد','2024-01-01','male',?)", core.Now())
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +64,7 @@ func fixture(t *testing.T) *harness {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			a := core.ActorFrom(r.Context())
 			allowed := false
-			for _, permission := range strings.Split(p, "|") {
+			for _, permission := range strings.Split(core.PermissionEntry(p), "|") {
 				allowed = allowed || a.Can(permission)
 			}
 			if a.ID == "" || (a.Portal == "staff" && !allowed) {
@@ -240,22 +243,6 @@ func TestExportsAreStructuredOOXMLWithLiteralFormulaText(t *testing.T) {
 		}
 	}
 }
-func TestGrowthActivationRejectsUnvalidatedPack(t *testing.T) {
-	h := fixture(t)
-	p := PackInput{Name: "Synthetic test only", Reference: "WHO", Version: "test", SourceURL: "https://example.com/independent-fixtures", Data: GrowthData{Tables: []LMSTable{{Sex: "male", Metric: "weight", AgeUnit: "days", Unit: "kg", Posture: "none", Rows: []LMSRow{{Age: 0, L: 1, M: 10, S: .1}, {Age: 730, L: 1, M: 10, S: .1}}}}}, Fixtures: []Golden{{Sex: "male", Metric: "weight", Posture: "none", Age: 10, Value: 10, Z: 0, Tolerance: .001}, {Sex: "male", Metric: "weight", Posture: "none", Age: 20, Value: 11, Z: 1, Tolerance: .001}}}
-	p.Fixtures = append(p.Fixtures, Golden{Sex: "male", Metric: "weight", Posture: "none", Age: 30, Value: 6, Z: -4, Tolerance: .001}, Golden{Sex: "male", Metric: "weight", Posture: "none", Age: 30, Value: 14, Z: 4, Tolerance: .001})
-	p.Checksum = p.Data.Checksum()
-	id := dataID(t, h.call("staff", "POST", "growth-packs", p))
-	if w := h.call("staff", "POST", "growth-packs/"+id+"/activate", map[string]string{"checksum": p.Checksum}); w.Code != 409 {
-		t.Fatal("unvalidated activation")
-	}
-	if w := h.call("staff", "POST", "growth-packs/"+id+"/validate", map[string]string{"checksum": p.Checksum}); w.Code != 200 {
-		t.Fatalf("validation %s", w.Body.String())
-	}
-	if w := h.call("staff", "POST", "growth-packs/"+id+"/activate", map[string]string{"checksum": p.Checksum}); w.Code != 200 {
-		t.Fatalf("activation %s", w.Body.String())
-	}
-}
 func TestPrescriptionCannotSilentlyOmitEnteredMedicine(t *testing.T) {
 	h := fixture(t)
 	l := DefaultLayout()
@@ -285,102 +272,6 @@ func TestReportDateRangeUsesActualDatabaseAndCairoCivilDates(t *testing.T) {
 		t.Fatal("unbounded dates accepted")
 	}
 }
-func TestGrowthUsesTypedMeasurementsChronologicalBirthdayAndOptionalMetricGate(t *testing.T) {
-	h := fixture(t)
-	for _, ref := range []string{"WHO", "CDC"} {
-		minAge, maxAge := 0.0, 730.0
-		if ref == "CDC" {
-			minAge, maxAge = 731, 1500
-		}
-		p := PackInput{Name: "Synthetic fixture only", Reference: ref, Version: "1", SourceURL: "https://example.com/fixture", Data: GrowthData{Tables: []LMSTable{{Sex: "male", Metric: "weight", AgeUnit: "days", Unit: "kg", Posture: "none", Rows: []LMSRow{{Age: minAge, L: 1, M: 10, S: .1}, {Age: maxAge, L: 1, M: 10, S: .1}}}}}, Fixtures: []Golden{{Sex: "male", Metric: "weight", Posture: "none", Age: minAge, Value: 10, Z: 0, Tolerance: .001}, {Sex: "male", Metric: "weight", Posture: "none", Age: maxAge, Value: 11, Z: 1, Tolerance: .001}}}
-		if ref == "WHO" {
-			p.Fixtures = append(p.Fixtures, Golden{Sex: "male", Metric: "weight", Posture: "none", Age: 30, Value: 6, Z: -4, Tolerance: .001}, Golden{Sex: "male", Metric: "weight", Posture: "none", Age: 30, Value: 14, Z: 4, Tolerance: .001})
-		}
-		p.Checksum = p.Data.Checksum()
-		id := dataID(t, h.call("staff", "POST", "growth-packs", p))
-		for _, action := range []string{"validate", "activate"} {
-			w := h.call("staff", "POST", "growth-packs/"+id+"/"+action, map[string]string{"checksum": p.Checksum})
-			if w.Code != 200 {
-				t.Fatalf("%s %s", action, w.Body.String())
-			}
-		}
-	}
-	for i, stamp := range []string{"2025-12-31T09:00:00Z", "2026-01-01T09:00:00Z"} {
-		_, err := h.s.e.DB.Exec("INSERT INTO visits(id,patient_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,observations,created_at) VALUES(?,'patient','examination','normal',?,?,1,'[]',?,?)", fmt.Sprint(i), stamp, stamp, core.JSON(map[string]any{"weight": Observation{Value: 11, Unit: "kg", MeasuredAt: stamp}, "headCircumference": Observation{Value: 40, Unit: "cm", MeasuredAt: stamp}}), stamp)
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	w := h.call("staff", "GET", "patients/patient/growth", nil)
-	if w.Code != 200 {
-		t.Fatal(w.Body.String())
-	}
-	var out struct {
-		Data struct {
-			Points []GrowthPoint `json:"points"`
-		}
-	}
-	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
-		t.Fatal(err)
-	}
-	weight := []GrowthPoint{}
-	for _, p := range out.Data.Points {
-		if p.Metric == "weight" {
-			weight = append(weight, p)
-		} else if p.Metric == "headCircumference" && p.Unavailable != "optional_metric_disabled" {
-			t.Fatalf("optional metric %s", p.Unavailable)
-		}
-	}
-	if len(weight) != 2 || weight[0].Reference != "WHO" || weight[1].Reference != "CDC" || weight[0].Z == nil || weight[1].Z == nil {
-		t.Fatalf("wrong reference %+v", weight)
-	}
-}
-func TestWeightForLengthEndpointRequiresActualRecumbentLength(t *testing.T) {
-	h := fixture(t)
-	table := LMSTable{Sex: "male", Metric: "weightForLength", Axis: "lengthCm", Unit: "kg", Posture: "recumbent", Rows: []LMSRow{{Length: 45, L: 1, M: 3, S: .1}, {Length: 110, L: 1, M: 18, S: .1}}}
-	pack := PackInput{Name: "Synthetic endpoint fixture only", Reference: "WHO", Version: "1", SourceURL: "https://example.com/fixtures", Data: GrowthData{Tables: []LMSTable{table}}, Fixtures: []Golden{{Sex: "male", Metric: "weightForLength", Posture: "recumbent", Length: 45, Value: 3, Z: 0, Tolerance: .001}, {Sex: "male", Metric: "weightForLength", Posture: "recumbent", Length: 110, Value: 19.8, Z: 1, Tolerance: .001}}}
-	pack.Fixtures = append(pack.Fixtures, Golden{Sex: "male", Metric: "weightForLength", Posture: "recumbent", Length: 110, Value: 10.8, Z: -4, Tolerance: .001}, Golden{Sex: "male", Metric: "weightForLength", Posture: "recumbent", Length: 110, Value: 25.2, Z: 4, Tolerance: .001})
-	pack.Checksum = pack.Data.Checksum()
-	id := dataID(t, h.call("staff", "POST", "growth-packs", pack))
-	for _, action := range []string{"validate", "activate"} {
-		if w := h.call("staff", "POST", "growth-packs/"+id+"/"+action, map[string]string{"checksum": pack.Checksum}); w.Code != 200 {
-			t.Fatalf("%s %s", action, w.Body.String())
-		}
-	}
-	stamp := "2025-01-01T09:00:00Z"
-	measurements := map[string]any{"weight": Observation{Value: 10.5, Unit: "kg", MeasuredAt: stamp}, "height": Observation{Value: 77.5, Unit: "cm", MeasuredAt: stamp, Posture: "recumbent"}}
-	_, err := h.s.e.DB.Exec("INSERT INTO visits(id,patient_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,observations,created_at) VALUES('wfl','patient','examination','normal',?,?,1,'[]',?,?)", stamp, stamp, core.JSON(measurements), stamp)
-	if err != nil {
-		t.Fatal(err)
-	}
-	readPoint := func() GrowthPoint {
-		w := h.call("staff", "GET", "patients/patient/growth", nil)
-		var out struct {
-			Data struct {
-				Points []GrowthPoint `json:"points"`
-			}
-		}
-		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil {
-			t.Fatal(w.Body.String())
-		}
-		for _, p := range out.Data.Points {
-			if p.Metric == "weightForLength" {
-				return p
-			}
-		}
-		t.Fatal("missing composite metric")
-		return GrowthPoint{}
-	}
-	point := readPoint()
-	if point.Z == nil || *point.Z != 0 || point.Axis != "lengthCm" || point.LengthCm == nil || *point.LengthCm != 77.5 {
-		t.Fatalf("composite LMS %+v", point)
-	}
-	measurements["height"] = Observation{Value: 77.5, Unit: "cm", MeasuredAt: stamp, Posture: "standing"}
-	h.s.e.DB.Exec("UPDATE visits SET observations=? WHERE id='wfl'", core.JSON(measurements))
-	if point = readPoint(); point.Z != nil || point.Unavailable != "matching_recumbent_length_required" {
-		t.Fatal("standing length silently converted")
-	}
-}
 func TestGuardianArtifactCannotBypassRestrictedSourceRecord(t *testing.T) {
 	h := fixture(t)
 	template := dataID(t, h.call("staff", "POST", "print-templates", map[string]any{"name": "Rx", "body": DefaultLayout()}))
@@ -403,20 +294,6 @@ func TestGuardianArtifactCannotBypassRestrictedSourceRecord(t *testing.T) {
 		t.Fatal("restricted source bypassed")
 	}
 }
-func TestCurrentGrowthReferenceUsesCairoBirthday(t *testing.T) {
-	h := fixture(t)
-	h.s.e.Now = func() time.Time { return time.Date(2025, 12, 31, 22, 30, 0, 0, time.UTC) }
-	w := h.call("staff", "GET", "patients/patient/growth", nil)
-	var out struct {
-		Data struct {
-			Reference string `json:"currentReference"`
-		}
-	}
-	if json.Unmarshal(w.Body.Bytes(), &out) != nil || out.Data.Reference != "CDC" {
-		t.Fatal("birthday must use clinic civil day: " + w.Body.String())
-	}
-}
-
 func TestPrescriptionPaperUsesCairoDateWithoutRewritingSignature(t *testing.T) {
 	h := fixture(t)
 	template := dataID(t, h.call("staff", "POST", "print-templates", map[string]any{"name": "Rx", "body": DefaultLayout()}))
@@ -434,35 +311,6 @@ func TestPrescriptionPaperUsesCairoDateWithoutRewritingSignature(t *testing.T) {
 	var signed string
 	if err := h.s.e.DB.QueryRow("SELECT signed_at FROM records WHERE id='cairo-rx'").Scan(&signed); err != nil || signed != stamp {
 		t.Fatal("signature metadata rewritten")
-	}
-}
-
-func TestMergedGrowthRetainsSourceObservationProvenance(t *testing.T) {
-	h := fixture(t)
-	stamp := "2025-01-02T10:00:00Z"
-	if _, err := h.s.e.DB.Exec("INSERT INTO patients(id,name,dob,gender,canonical_id,created_at) VALUES('source','Source','2024-01-02','male','patient',?)", stamp); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := h.s.e.DB.Exec("INSERT INTO visits(id,patient_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,observations,created_at) VALUES('source-visit','source','examination','normal',?,?,1,'[]',?,?)", stamp, stamp, core.JSON(map[string]any{"weight": Observation{Value: 10, Unit: "kg", MeasuredAt: stamp}}), stamp); err != nil {
-		t.Fatal(err)
-	}
-	w := h.call("staff", "GET", "patients/patient/growth", nil)
-	var out struct {
-		Data struct {
-			Points []map[string]any `json:"points"`
-		}
-	}
-	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil || len(out.Data.Points) == 0 {
-		t.Fatal(w.Body.String())
-	}
-	var sourceNumber string
-	if err := h.s.e.DB.QueryRow(`SELECT CAST(number AS TEXT) FROM patient_numbers WHERE patient_id='source'`).Scan(&sourceNumber); err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range out.Data.Points {
-		if p["sourcePatientId"] != "source" || p["sourcePatientNumber"] != sourceNumber || p["sourceDob"] != "2024-01-02" || p["pointId"] != "source-visit:"+p["metric"].(string) || p["ageDays"] != float64(367) {
-			t.Fatalf("missing source/canonical-age provenance: %+v", p)
-		}
 	}
 }
 
@@ -556,7 +404,7 @@ func TestGuardianTimelineExportRechecksVisibilityAndPreservesLongContent(t *test
 	}
 }
 
-func TestGrowthRequiresClinicalReadAndPrintersSeePublishedTemplatesOnly(t *testing.T) {
+func TestPrintersSeePublishedTemplatesOnly(t *testing.T) {
 	h := fixture(t)
 	l := DefaultLayout()
 	draft := dataID(t, h.call("staff", "POST", "print-templates", map[string]any{"name": "Private draft", "body": l}))
@@ -569,12 +417,6 @@ func TestGrowthRequiresClinicalReadAndPrintersSeePublishedTemplatesOnly(t *testi
 		w := httptest.NewRecorder()
 		h.m.ServeHTTP(w, r)
 		return w
-	}
-	if w := call("patients/patient/growth", "patients.read"); w.Code != 403 {
-		t.Fatalf("registry-only growth leak: %d", w.Code)
-	}
-	if w := call("patients/patient/growth", "clinical.read"); w.Code != 200 {
-		t.Fatalf("clinical reader denied: %d %s", w.Code, w.Body.String())
 	}
 	if w := call("print-templates", "records.print"); w.Code != 200 || !bytes.Contains(w.Body.Bytes(), []byte(published)) || bytes.Contains(w.Body.Bytes(), []byte(draft)) {
 		t.Fatalf("delegated printer projection %d %s", w.Code, w.Body.String())

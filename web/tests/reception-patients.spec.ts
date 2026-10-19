@@ -7,12 +7,12 @@ test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
 for (const lang of ["ar", "en"] as const)
   for (const width of [390, 1440]) {
-    test(`reception ${lang} patients application opens the directory and full file at ${width}px`, async ({
+    test(`reception ${lang} patients application shows the simplified basic profile at ${width}px`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 1000 });
       const fixture = await receptionFixture(page, {
-        permissions: ["patients.read", "appointments.manage"],
+        permissions: ["*"],
         lang,
         path: "/staff/dashboard",
       });
@@ -51,9 +51,8 @@ for (const lang of ["ar", "en"] as const)
       ).toBeVisible();
       await expect(page.locator(".doctor-patients")).toBeVisible();
       await expect(page.locator(".patient-file")).toHaveCount(0);
-      await expect(nav.locator('[aria-current="page"]')).toContainText(
-        lang === "ar" ? "المرضى" : "Patients",
-      );
+      // Application cards belong to the workspace home, not individual pages.
+      await expect(nav).toHaveCount(0);
       await page
         .getByRole("button", { name: patient.name, exact: true })
         .click();
@@ -61,6 +60,36 @@ for (const lang of ["ar", "en"] as const)
       await expect(page.locator(".patient-profile")).toContainText(
         patient.phone,
       );
+      const profile = page.locator(".patient-profile");
+      await expect(profile.locator(".card-title")).not.toContainText(
+        patient.name,
+      );
+      await expect(profile.locator(":scope > .muted")).toHaveCount(0);
+      await expect(profile.locator(".row-actions")).toHaveCount(0);
+      await expect(profile.locator("details")).toHaveCount(0);
+      await expect(
+        profile.getByRole("button", {
+          name:
+            lang === "ar" ? "التواصل وأولياء الأمور" : "Contacts and guardians",
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      await expect(
+        profile.getByRole("button", {
+          name: lang === "ar" ? "البيانات الأساسية" : "Basic details",
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(profile.locator(".patient-profile-summary")).toContainText(
+        patient.name,
+      );
+      expect(
+        fixture.requests.some((path) =>
+          /\/patients\/p1\/(history|duplicates)|\/staff\/(guardians|bindings)/.test(
+            path,
+          ),
+        ),
+      ).toBe(false);
       await expect(
         page.getByRole("button", {
           name: lang === "ar" ? "فتح السجل السريري" : "Open clinical record",
@@ -81,17 +110,14 @@ for (const lang of ["ar", "en"] as const)
       await page
         .getByRole("button", { name: patient.name, exact: true })
         .click();
-      await page
+      await profile
         .getByRole("button", {
-          name: lang === "ar" ? "فتح ملف المريض" : "Open patient file",
+          name: lang === "ar" ? "إغلاق ملف الطفل" : "Close patient file",
           exact: true,
         })
         .click();
-      await expect(page).toHaveURL(/\/staff\/patient-file$/);
-      await expect(page.locator(".patient-file-header")).toContainText(
-        patient.name,
-      );
-      await expect(page.locator(".patient-file-header")).toContainText("2046");
+      await expect(profile).toHaveCount(0);
+      await expect(page.locator(".patient-directory")).toBeVisible();
       expect(fixture.mutations).toHaveLength(0);
     });
   }

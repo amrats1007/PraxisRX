@@ -44,32 +44,32 @@
 }
 .portal-clinic-identity strong {
   display: block;
-  font-size: clamp(24px, 2.4vw, 31px);
-  line-height: 1.6;
+  font-size: var(--font-size-display);
+  line-height: var(--line-heading);
   margin-bottom: 4px;
   overflow-wrap: anywhere;
 }
 .portal-clinic-identity .clinic-specialty {
   display: block;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   font-weight: 600;
-  line-height: 1.8;
+  line-height: var(--line-body);
   color: var(--muted);
 }
 .portal-entry-kicker {
-  font-size: 12px;
+  font-size: var(--font-size-small);
   font-weight: 600;
   color: var(--teal);
 }
 .portal-entry .portal-entry-story h1 {
-  font-size: clamp(27px, 3.1vw, 38px);
-  line-height: 1.55;
+  font-size: var(--font-size-page);
+  line-height: var(--line-heading);
   margin: 12px 0;
   letter-spacing: -0.6px;
 }
 .portal-entry .portal-entry-description {
-  font-size: 15px;
-  line-height: 1.9;
+  font-size: var(--font-size-small);
+  line-height: var(--line-label);
   margin: 0;
   max-width: 480px;
   color: var(--muted);
@@ -96,13 +96,13 @@
 }
 .portal-feature-list h2 {
   margin: 0 0 3px;
-  font-size: 14px;
+  font-size: var(--font-size-section);
 }
 .portal-feature-list p {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-small);
   margin: 0;
-  line-height: 1.8;
+  line-height: var(--line-body);
 }
 .portal-entry .portal-login-card {
   position: relative;
@@ -113,7 +113,7 @@
   box-shadow: 0 12px 35px #17334e0d;
 }
 .portal-login-card .card-title h2 {
-  font-size: 23px;
+  font-size: var(--font-size-section);
   margin: 45px 0 0;
 }
 .portal-login-icon {
@@ -124,11 +124,11 @@
 }
 .portal-login-intro {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-small);
   margin: 6px 0 23px;
 }
 .portal-login-card input {
-  min-height: 46px;
+  min-height: var(--control-height);
 }
 .portal-entry .portal-login-card fieldset {
   gap: 19px;
@@ -143,7 +143,7 @@
   border-top: 1px solid var(--border);
 }
 .portal-register-prompt p {
-  font-size: 12px;
+  font-size: var(--font-size-small);
   color: var(--muted);
   margin: 0;
 }
@@ -153,9 +153,9 @@
   font-weight: 600;
 }
 .portal-account-help {
-  font-size: 11px;
+  font-size: var(--font-size-small);
   color: var(--muted);
-  line-height: 1.85;
+  line-height: var(--line-body);
   margin: 18px 0 0;
 }
 .portal-entry button:focus-visible {
@@ -189,11 +189,11 @@
     margin-bottom: 20px;
   }
   .portal-entry .portal-entry-story h1 {
-    font-size: 27px;
+    font-size: var(--font-size-page);
     margin-top: 8px;
   }
   .portal-entry .portal-entry-description {
-    font-size: 13px;
+    font-size: var(--font-size-small);
   }
   .portal-feature-list {
     display: none;
@@ -212,9 +212,9 @@
     border-radius: 17px;
   }
   .portal-clinic-identity strong {
-    font-size: 23px;
+    font-size: var(--font-size-display);
   }
   .portal-clinic-identity .clinic-specialty {
-    font-size: 12px;
+    font-size: var(--font-size-small);
   }
 }

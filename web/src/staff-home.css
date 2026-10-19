@@ -10,7 +10,7 @@
 }
 .staff-home-intro h2 {
   margin: 0.3rem 0 0.6rem;
-  font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+  font-size: var(--font-size-section);
 }
 .staff-home-intro p {
   margin: 0;
@@ -20,7 +20,7 @@
 .staff-home-intro .staff-home-eyebrow {
   color: var(--teal);
   font-weight: 700;
-  font-size: 0.85rem;
+  font-size: var(--font-size-small);
 }
 .staff-home-date {
   display: flex;
@@ -28,7 +28,7 @@
   gap: 0.5rem;
   white-space: nowrap;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--font-size-small);
 }
 .staff-home-stats {
   display: grid;
@@ -43,11 +43,11 @@
   padding: 1rem 1.3rem;
 }
 .staff-home-stats strong {
-  font-size: 1.6rem;
+  font-size: var(--font-size-small);
 }
 .staff-home-stats span {
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--font-size-small);
 }
 .staff-home-primary-grid {
   display: grid;
@@ -74,7 +74,7 @@
 .staff-home-current p,
 .staff-home-empty p {
   color: var(--muted);
-  line-height: 1.8;
+  line-height: var(--line-body);
 }
 .staff-home-list {
   display: grid;
@@ -101,7 +101,7 @@
   gap: 0.5rem;
   margin-top: 0.4rem;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--font-size-small);
 }
 .staff-home button {
   display: inline-flex;
@@ -139,7 +139,7 @@
 .staff-home-shortcuts small {
   color: var(--muted);
   font-weight: 400;
-  line-height: 1.6;
+  line-height: var(--line-label);
 }
 [dir="ltr"] .staff-home button > svg:last-child {
   transform: scaleX(-1);

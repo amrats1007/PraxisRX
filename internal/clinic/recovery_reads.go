@@ -26,7 +26,7 @@ func (s *Service) proofSnapshot(ctx context.Context, permissions string) (*sql.T
 		err = core.E("forbidden", 403)
 	}
 	permitted := false
-	for _, p := range strings.Split(permissions, "|") {
+	for _, p := range strings.Split(core.ReadPermissionEntry(permissions), "|") {
 		if a.Can(p) && current.Can(p) {
 			permitted = true
 		}

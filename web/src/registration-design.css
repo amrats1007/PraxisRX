@@ -3,7 +3,7 @@
   max-height: calc(100dvh - 32px);
   margin: auto;
   border-radius: 16px;
-  font-size: 14px;
+  font-size: var(--font-size-body);
 }
 
 #reception-registration-dialog.registration-design.registration-design--patient-only {
@@ -17,14 +17,14 @@
 
 #reception-registration-dialog.registration-design .modal-heading h2 {
   color: var(--navy);
-  font-size: 20px;
+  font-size: var(--font-size-section);
   font-weight: 700;
 }
 
 #reception-registration-dialog.registration-design .modal-subtitle {
   margin-block-start: 3px;
-  font-size: 12px;
-  line-height: 1.7;
+  font-size: var(--font-size-small);
+  line-height: var(--line-label);
 }
 
 #reception-registration-dialog.registration-design .modal-close {
@@ -42,10 +42,10 @@
 
 #reception-registration-dialog.registration-design
   :is(input, select, textarea) {
-  min-height: 44px;
+  min-height: var(--control-height);
   padding: 9px 12px;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: var(--font-size-control);
 }
 
 #reception-registration-dialog.registration-design input::placeholder,
@@ -63,7 +63,7 @@
   .registration-visit-fields
   > label {
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--font-size-small);
 }
 
 #reception-registration-dialog.registration-design .field > span,
@@ -71,7 +71,7 @@
   .registration-gender-field
   > legend {
   color: var(--navy);
-  font-size: 13px;
+  font-size: var(--font-size-label);
   font-weight: 600;
 }
 
@@ -85,7 +85,7 @@
   gap: 8px;
   margin-block-end: 14px;
   color: var(--navy);
-  font-size: 15px;
+  font-size: var(--font-size-small);
   font-weight: 700;
 }
 
@@ -186,7 +186,7 @@
   border: 1px solid transparent;
   border-radius: 5px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-small);
   font-weight: 600;
 }
 
@@ -235,8 +235,8 @@
 
 #reception-registration-dialog.registration-design .patient-birth-fields small {
   margin-block-start: 4px;
-  font-size: 11px;
-  line-height: 1.6;
+  font-size: var(--font-size-small);
+  line-height: var(--line-label);
 }
 
 #reception-registration-dialog.registration-design.registration-design--patient-only
@@ -293,7 +293,7 @@
   label
   > span {
   min-height: 36px;
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 
 #reception-registration-dialog.registration-design .registration-gender-choice {
@@ -397,7 +397,7 @@
   min-width: 0;
   margin: 0;
   color: var(--navy);
-  font-size: 12px;
+  font-size: var(--font-size-section);
   font-weight: 600;
 }
 
@@ -428,6 +428,12 @@
   background: var(--surface);
 }
 
+#reception-registration-dialog.registration-design:dir(rtl)
+  .registration-contact-fields
+  input[type="tel"]:placeholder-shown {
+  text-align: right;
+}
+
 #reception-registration-dialog.registration-design
   button.registration-contact-remove {
   flex-shrink: 0;
@@ -437,7 +443,7 @@
   border-color: transparent;
   background: transparent;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-action);
   font-weight: 400;
 }
 
@@ -455,7 +461,7 @@
   border-color: var(--teal);
   background: var(--surface);
   color: var(--teal);
-  font-size: 12px;
+  font-size: var(--font-size-action);
 }
 
 #reception-registration-dialog.registration-design
@@ -466,9 +472,9 @@
 #reception-registration-dialog.registration-design summary {
   min-height: 30px;
   color: var(--navy);
-  font-size: 13px;
+  font-size: var(--font-size-small);
   font-weight: 600;
-  line-height: 1.8;
+  line-height: var(--line-body);
 }
 
 #reception-registration-dialog.registration-design
@@ -490,7 +496,7 @@
   .registration-disclosure-hint {
   margin-inline-start: 12px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-small);
   font-weight: 400;
 }
 
@@ -524,23 +530,23 @@
   :is(.registration-visit-price, .field)
   > span {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-label);
   font-weight: 600;
-  line-height: 1.6;
+  line-height: var(--line-label);
 }
 
 #reception-registration-dialog.registration-design
   .registration-payment
   :is(select, .registration-visit-price strong) {
-  min-height: 48px;
+  min-height: var(--control-height);
   border-radius: 8px;
-  line-height: 1.4;
+  line-height: var(--line-control);
 }
 
 #reception-registration-dialog.registration-design
   .registration-payment
   select {
-  height: 48px;
+  height: var(--control-height);
   padding-block: 10px;
   background-color: var(--bg);
 }
@@ -571,7 +577,7 @@
     .registration-payment:has([name="transferType"])
     .registration-visit-price
     strong {
-    font-size: 22px;
+    font-size: var(--font-size-section);
   }
 }
 
@@ -587,7 +593,7 @@
   align-items: center;
   gap: 8px;
   color: var(--navy);
-  font-size: 17px;
+  font-size: var(--font-size-section);
 }
 
 #reception-registration-dialog.registration-design .registration-mode-choice {
@@ -608,7 +614,7 @@
   border-color: transparent;
   background: transparent;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-action);
   font-weight: 600;
 }
 
@@ -662,7 +668,7 @@
 
 #reception-registration-dialog.registration-design .registration-price strong {
   color: var(--teal);
-  font-size: 19px;
+  font-size: var(--font-size-section);
   font-weight: 700;
 }
 
@@ -745,7 +751,7 @@
   gap: 6px;
   min-width: 0;
   color: var(--navy);
-  font-size: 13px;
+  font-size: var(--font-size-small);
   font-weight: 600;
 }
 
@@ -823,7 +829,7 @@
   background: var(--bg);
   color: var(--muted);
   text-align: center;
-  font-size: 13px;
+  font-size: var(--font-size-small);
 }
 
 #reception-registration-dialog.registration-design
@@ -876,8 +882,8 @@
   .registration-identity-compact
   .registration-patient-title
   h3 {
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
 }
 
 #reception-registration-dialog.registration-design
@@ -887,8 +893,8 @@
   min-height: 34px;
   margin: 0;
   padding: 4px 9px;
-  font-size: 11px;
-  line-height: 1.6;
+  font-size: var(--font-size-action);
+  line-height: var(--line-control);
 }
 
 #reception-registration-dialog.registration-design
@@ -918,8 +924,8 @@
   flex: 1 1 180px;
   margin: 0;
   color: var(--muted);
-  font-size: 11px;
-  line-height: 1.7;
+  font-size: var(--font-size-small);
+  line-height: var(--line-label);
 }
 
 #reception-registration-dialog.registration-design
@@ -935,7 +941,7 @@
   button {
   min-height: 44px;
   padding-inline: 18px;
-  font-size: 13px;
+  font-size: var(--font-size-action);
 }
 
 #reception-registration-dialog.registration-design .registration-save {
@@ -945,7 +951,7 @@
 #reception-registration-dialog.registration-design .registration-feedback {
   flex-basis: 100%;
   margin: 0;
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 
 #reception-registration-dialog.registration-design
@@ -967,7 +973,7 @@
   }
 
   #reception-registration-dialog.registration-design .modal-heading h2 {
-    font-size: 18px;
+    font-size: var(--font-size-section);
   }
 
   #reception-registration-dialog.registration-design .modal-content {
@@ -977,7 +983,7 @@
 
   #reception-registration-dialog.registration-design
     :is(input, select, textarea) {
-    font-size: 16px;
+    font-size: var(--font-size-control);
   }
 
   #reception-registration-dialog.registration-design .registration-new-grid,
@@ -1058,7 +1064,7 @@
 @media (max-width: 430px) {
   #reception-registration-dialog.registration-design .modal-subtitle {
     max-width: 260px;
-    font-size: 11px;
+    font-size: var(--font-size-small);
   }
 
   #reception-registration-dialog.registration-design
@@ -1100,13 +1106,13 @@
     .patient-search
     > button {
     padding-inline: 10px;
-    font-size: 12px;
+    font-size: var(--font-size-action);
   }
 
   #reception-registration-dialog.registration-design
     .registration-disclosure-hint {
     margin-inline-start: 4px;
-    font-size: 10px;
+    font-size: var(--font-size-small);
   }
 
   #reception-registration-dialog.registration-design
@@ -1167,10 +1173,10 @@
   border-radius: 8px;
   background: var(--teal-soft);
   color: var(--teal);
-  font-size: clamp(16px, 2vw, 22px);
+  font-size: var(--font-size-page);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  line-height: 1.4;
+  line-height: var(--line-body);
   overflow-wrap: anywhere;
 }
 

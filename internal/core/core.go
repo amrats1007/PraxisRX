@@ -106,9 +106,11 @@ func Time(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
 func Now() string             { return Time(time.Now()) }
 
 type Engine struct {
-	DB  *sql.DB
-	Now func() time.Time
-	mu  sync.Mutex
+	DB               *sql.DB
+	Now              func() time.Time
+	mu               sync.Mutex
+	applicationMu    sync.Mutex
+	applicationLocks map[string]*sync.RWMutex
 }
 
 func New(db *sql.DB) *Engine { return &Engine{DB: db, Now: time.Now} }
@@ -126,6 +128,11 @@ func (e *Engine) Command(ctx context.Context, a Actor, key, action, resource str
 	if a.ID == "" {
 		return nil, E("unauthorized", 401)
 	}
+	release, err := e.commandApplicationBarrier(ctx, action, resource)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	digest := sha256.Sum256([]byte(JSON(payload)))
 	hash := hex.EncodeToString(digest[:])
 	e.mu.Lock()
@@ -140,11 +147,54 @@ func (e *Engine) Command(ctx context.Context, a Actor, key, action, resource str
 			return nil, err
 		}
 	}
+	current := a
+	// Bootstrap and password replacement already validate their own credentials;
+	// they intentionally run before an unrestricted staff session exists.
+	if action != "clinic.setup" && action != "password.change" && !(action == "branding.upload" && a.ID == "installation") {
+		current, err = commandActor(ctx, tx, a)
+		if err != nil {
+			return nil, err
+		}
+	}
 	var oldAction, oldResource, oldHash, response string
 	err = tx.QueryRowContext(ctx, "SELECT action,resource,payload_hash,response FROM commands WHERE actor_id=? AND command_key=?", a.ID, key).Scan(&oldAction, &oldResource, &oldHash, &response)
 	if err == nil {
 		if oldAction != action || oldResource != resource || oldHash != hash {
 			return nil, E("idempotency_conflict", 409)
+		}
+		var saved string
+		required := PermissionRequirements{}
+		permissionErr := tx.QueryRowContext(ctx, "SELECT requirements FROM command_permissions WHERE actor_id=? AND command_key=?", a.ID, key).Scan(&saved)
+		if permissionErr == nil {
+			permissionErr = json.Unmarshal([]byte(saved), &required)
+		} else if errors.Is(permissionErr, sql.ErrNoRows) {
+			required, permissionErr = commandPermissions(ctx, tx, current, action, resource, payload, true)
+		}
+		if permissionErr != nil {
+			return nil, permissionErr
+		}
+		if err = RequirePermissions(current, required); err != nil {
+			return nil, err
+		}
+		if err = RequirePermissions(a, required); err != nil {
+			return nil, err
+		}
+		var scopeReceipt string
+		var scopes []string
+		scopeErr := tx.QueryRowContext(ctx, "SELECT applications FROM command_applications WHERE actor_id=? AND command_key=?", a.ID, key).Scan(&scopeReceipt)
+		if scopeErr == nil {
+			scopeErr = json.Unmarshal([]byte(scopeReceipt), &scopes)
+		} else if errors.Is(scopeErr, sql.ErrNoRows) {
+			// Older receipts predate affected-application metadata. The command
+			// already changed its funding/tasks/role state, so conservatively use
+			// every possible original effect rather than today's reduced diff.
+			scopes, scopeErr = legacyApplicationScopes(ctx, current, action, resource, payload)
+		}
+		if scopeErr != nil {
+			return nil, scopeErr
+		}
+		if err = checkApplicationScopes(ctx, tx, scopes); err != nil {
+			return nil, err
 		}
 		var result any
 		if err = json.Unmarshal([]byte(response), &result); err != nil {
@@ -155,6 +205,23 @@ func (e *Engine) Command(ctx context.Context, a Actor, key, action, resource str
 	if !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
+	required, err := commandPermissions(ctx, tx, current, action, resource, payload, false)
+	if err != nil {
+		return nil, err
+	}
+	if err = RequirePermissions(current, required); err != nil {
+		return nil, err
+	}
+	if err = RequirePermissions(a, required); err != nil {
+		return nil, err
+	}
+	scopes, err := resolveApplicationScopes(ctx, tx, current, action, resource, payload)
+	if err != nil {
+		return nil, err
+	}
+	if err = checkApplicationScopes(ctx, tx, scopes); err != nil {
+		return nil, err
+	}
 	result, err := fn(tx)
 	if err != nil {
 		return nil, err
@@ -162,6 +229,12 @@ func (e *Engine) Command(ctx context.Context, a Actor, key, action, resource str
 	stamp := Time(e.Now())
 	encoded := JSON(result)
 	if _, err = tx.ExecContext(ctx, "INSERT INTO commands(actor_id,command_key,action,resource,payload_hash,response,created_at) VALUES(?,?,?,?,?,?,?)", a.ID, key, action, resource, hash, encoded, stamp); err != nil {
+		return nil, err
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO command_permissions(actor_id,command_key,requirements) VALUES(?,?,?)", a.ID, key, JSON(sortedRequirements(required))); err != nil {
+		return nil, err
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO command_applications(actor_id,command_key,applications) VALUES(?,?,?)", a.ID, key, JSON(scopes)); err != nil {
 		return nil, err
 	}
 	if _, err = tx.ExecContext(ctx, "INSERT INTO audit(id,actor_id,action,resource,created_at,request_id) VALUES(?,?,?,?,?,?)", ID(), a.ID, action, resource, stamp, RequestID(ctx)); err != nil {
@@ -202,7 +275,8 @@ func Reply(w http.ResponseWriter, status int, v any) {
 }
 
 var messages = map[string][2]string{
-	"forbidden": {"ليس لديك تصريح لتنفيذ هذا الإجراء", "You do not have permission for this action"}, "unauthorized": {"يرجى تسجيل الدخول", "Please sign in"}, "invalid_input": {"راجع البيانات المطلوبة والمحاولة مرة أخرى", "Check the required information and try again"}, "conflict": {"تم تغيير البيانات؛ حدّث الصفحة وحاول مجدداً", "The data changed; refresh and try again"}, "internal": {"تعذر إتمام الطلب؛ اتصل بالمسؤول", "The request could not be completed; contact the administrator"},
+	"application_closed": {"التطبيق مغلق؛ الإضافة والتعديل غير متاحين حتى إعادة فتحه", "This application is closed. Reopen it before changing data."},
+	"forbidden":          {"ليس لديك تصريح لتنفيذ هذا الإجراء", "You do not have permission for this action"}, "unauthorized": {"يرجى تسجيل الدخول", "Please sign in"}, "invalid_input": {"راجع البيانات المطلوبة والمحاولة مرة أخرى", "Check the required information and try again"}, "conflict": {"تم تغيير البيانات؛ حدّث الصفحة وحاول مجدداً", "The data changed; refresh and try again"}, "internal": {"تعذر إتمام الطلب؛ اتصل بالمسؤول", "The request could not be completed; contact the administrator"},
 	"idempotency_required": {"معرّف الطلب مطلوب", "A command identifier is required"}, "idempotency_conflict": {"معرّف الطلب مستخدم لطلب مختلف", "This command identifier was used for a different request"}, "not_found": {"العنصر غير متاح", "The item is unavailable"},
 }
 

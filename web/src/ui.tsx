@@ -20,7 +20,13 @@ import {
 import { api, type Actor, type Row, field } from "./api";
 import { displayLocale, type Lang, type T } from "./i18n";
 import { resourceScope } from "./event-scopes";
+import { useResourceLoading } from "./resource-loading-boundary";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
+import {
+  mutationApplication,
+  useApplicationAccess,
+  useApplicationMutation,
+} from "./application-access";
 export type ClinicalDraft = {
   fields: Record<string, string>;
   medicines: Row[];
@@ -210,10 +216,12 @@ export function useResource<T = any>(
     loadedPath === path &&
     loadedAccess === accessRevision &&
     (mode === "append" || loadedPage === pages);
+  const initialLoading = loading || !!(path && !current && !error);
+  useResourceLoading(initialLoading);
   return {
     data: current ? data : null,
     error,
-    loading: loading || !!(path && !current && !error),
+    loading: initialLoading,
     // Opt-in request freshness; prior data and default loading/display are preserved.
     fetching: !!path && settledRequest !== requestKey,
     reload: () => setReload((value) => value + 1),
@@ -278,6 +286,8 @@ export function State({
   moreLabel?: string;
 }) {
   const { t } = useApp();
+  // A panel can receive a resource fetched outside its loading boundary.
+  useResourceLoading(resource.loading);
   if (resource.loading)
     return (
       <div className="state" role="status">
@@ -504,6 +514,8 @@ export function CommandForm({
   editKey?: string;
 }) {
   const { online, notify, t, changed, lang, actor, accessRevision } = useApp();
+  const applicationWritable = useApplicationMutation();
+  disabled = disabled || !applicationWritable;
   const edit = useFormEditMode(
     editFirst,
     JSON.stringify([actor?.id, accessRevision, editKey]),
@@ -614,6 +626,7 @@ export function Action({
   className = "",
   method = "POST",
   onDone,
+  disabled = false,
 }: {
   path: string;
   body?: any;
@@ -621,13 +634,21 @@ export function Action({
   className?: string;
   method?: string;
   onDone?: (data: any) => void;
+  disabled?: boolean;
 }) {
   const { online, notify, changed, t } = useApp();
+  const currentApplication = useApplicationAccess().id;
+  const applicationWritable = useApplicationMutation(
+    currentApplication === "administrators"
+      ? currentApplication
+      : mutationApplication(path) || undefined,
+  );
+  disabled = disabled || !applicationWritable;
   const [busy, setBusy] = useState(false);
   return (
     <button
       className={className}
-      disabled={busy || !online}
+      disabled={busy || !online || disabled}
       onClick={async () => {
         setBusy(true);
         try {

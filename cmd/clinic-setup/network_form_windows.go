@@ -15,6 +15,7 @@ import (
 const networkDescriptionControl = 4111
 const networkAddressControl = 4112
 const networkFormSubclassID = 0x50585209
+const networkDialogWidth = 640
 
 type networkFormBox struct{ x, y, width, height int }
 
@@ -85,9 +86,9 @@ func measureNetworkForm(t *wizardTheme, adapters []setup.NetworkAdapter) (networ
 		}
 		return h
 	}
-	const left, width = 28, 504
-	label := measure(uiText(t.Language, "networkAdapter"), width-28, t.TextFont())
-	details := measure(uiText(t.Language, "networkDetails"), width, t.TextFont())
+	const left, width = 28, networkDialogWidth - 56
+	label := measure(uiText(t.Language, "networkAdapter"), width-28, t.LabelTextFont())
+	details := measure(uiText(t.Language, "networkDetails"), width, t.SmallTextFont())
 	if measureErr != nil {
 		return l, fmt.Errorf("measure clinic network headings: %w", measureErr)
 	}
@@ -96,17 +97,17 @@ func measureNetworkForm(t *wizardTheme, adapters []setup.NetworkAdapter) (networ
 	y += 8
 	l.labels[4110] = networkFormBox{left + 14, y, width - 28, label}
 	y += label + 4
-	l.comboHeight = max(38, label+10)
+	l.comboHeight = max(48, label+10)
 	l.inputs[networkAdapterControl] = networkFormBox{left + 14, y, width - 28, l.comboHeight}
 	y += l.comboHeight + 6
 	descriptionHeight, summaryHeight, trustHeight := 0, 0, 0
 	for _, a := range adapters {
-		descriptionHeight = max(descriptionHeight, measure(a.Description, width-28, t.LatinFont))
-		summaryHeight = max(summaryHeight, measure(hostNetworkSummary(t.Language, a), width-28-136-8, t.TextFont()))
-		trustHeight = max(trustHeight, measure(hostNetworkTrustText(t.Language, a), width-68, t.TextFont()))
+		descriptionHeight = max(descriptionHeight, measure(a.Description, width-28, t.LatinSmallFont))
+		summaryHeight = max(summaryHeight, measure(hostNetworkSummary(t.Language, a), width-28-136-8, t.SmallTextFont()))
+		trustHeight = max(trustHeight, measure(hostNetworkTrustText(t.Language, a), width-68, t.LabelTextFont()))
 	}
 	if descriptionHeight == 0 {
-		descriptionHeight = measure("NIC", width-28, t.LatinFont)
+		descriptionHeight = measure("NIC", width-28, t.LatinSmallFont)
 	}
 	if measureErr != nil {
 		return l, fmt.Errorf("measure clinic network adapter details: %w", measureErr)
@@ -114,7 +115,7 @@ func measureNetworkForm(t *wizardTheme, adapters []setup.NetworkAdapter) (networ
 	l.description = networkFormBox{left + 14, y, width - 28, descriptionHeight}
 	y += descriptionHeight + 2
 	const addressWidth = 136
-	summaryHeight = max(summaryHeight, measure("255.255.255.255", addressWidth, t.LatinFont))
+	summaryHeight = max(summaryHeight, measure("255.255.255.255", addressWidth, t.LatinSmallFont))
 	summaryX, addressX := left+14, left+width-14-addressWidth
 	if t.Language == "ar" {
 		summaryX, addressX = left+14+addressWidth+8, left+14
@@ -130,32 +131,29 @@ func measureNetworkForm(t *wizardTheme, adapters []setup.NetworkAdapter) (networ
 	if t.Language == "ar" {
 		ipX, maskX = maskX, ipX
 	}
-	pairedLabel := max(measure(uiText(t.Language, "networkIP"), column, t.TextFont()), measure(uiText(t.Language, "networkMask"), column, t.TextFont()))
+	pairedLabel := max(measure(uiText(t.Language, "networkIP"), column, t.LabelTextFont()), measure(uiText(t.Language, "networkMask"), column, t.LabelTextFont()))
 	if measureErr != nil {
 		return l, fmt.Errorf("measure clinic network address labels: %w", measureErr)
 	}
 	for _, field := range []struct{ id, x int }{{networkIPControl, ipX}, {networkMaskControl, maskX}} {
 		l.labels[4120+field.id-networkIPControl] = networkFormBox{field.x, y, column, pairedLabel}
-		l.inputs[field.id] = networkFormBox{field.x, y + pairedLabel + 4, column, 38}
+		l.inputs[field.id] = networkFormBox{field.x, y + pairedLabel + 4, column, 48}
 	}
-	y += pairedLabel + 4 + 38 + 4
-	for _, field := range []struct {
-		id  int
-		key string
-	}{{networkGatewayControl, "networkGateway"}, {networkDNSControl, "networkDNS"}} {
-		h := measure(uiText(t.Language, field.key), width, t.TextFont())
-		if measureErr != nil {
-			return l, fmt.Errorf("measure clinic network optional labels: %w", measureErr)
-		}
-		l.labels[4120+field.id-networkIPControl] = networkFormBox{left, y, width, h}
-		l.inputs[field.id] = networkFormBox{left, y + h + 4, width, 38}
-		y += h + 4 + 38 + 4
+	y += pairedLabel + 4 + 48 + 4
+	optionalLabel := max(measure(uiText(t.Language, "networkGateway"), column, t.LabelTextFont()), measure(uiText(t.Language, "networkDNS"), column, t.LabelTextFont()))
+	if measureErr != nil {
+		return l, fmt.Errorf("measure clinic network optional labels: %w", measureErr)
 	}
+	for _, field := range []struct{ id, x int }{{networkGatewayControl, ipX}, {networkDNSControl, maskX}} {
+		l.labels[4120+field.id-networkIPControl] = networkFormBox{field.x, y, column, optionalLabel}
+		l.inputs[field.id] = networkFormBox{field.x, y + optionalLabel + 4, column, 48}
+	}
+	y += optionalLabel + 4 + 48 + 4
 	y += 2
 	l.trust = networkFormBox{left, y, width, max(48, trustHeight+16)}
 	l.inputs[networkPrivateControl] = networkFormBox{left + 8, y + 8, width - 16, l.trust.height - 16}
 	y = l.trust.bottom() + 10
-	hintHeight := measure(uiText(t.Language, "networkHint"), width, t.TextFont())
+	hintHeight := measure(uiText(t.Language, "networkHint"), width, t.SmallTextFont())
 	if measureErr != nil {
 		return l, fmt.Errorf("measure clinic network guidance: %w", measureErr)
 	}
@@ -331,7 +329,7 @@ func (f *networkForm) paintTrust(h, dc uintptr, r themeRect) {
 			procDeleteObject.Call(pen)
 		}
 	}
-	t.DrawText(dc, windowText(h), caption, t.TextFont(), text, flags)
+	t.DrawText(dc, windowText(h), caption, t.LabelTextFont(), text, flags)
 	if KeyboardFocusVisible(h) {
 		t.DrawFocusRing(dc, r, t.Colors.Teal)
 	}

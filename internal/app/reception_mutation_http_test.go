@@ -63,10 +63,10 @@ func TestReceptionArrivalHTTPIntakePermissionBoundary(t *testing.T) {
 		permissions []string
 		want        int
 	}{
-		{"queue only", []string{"queue.manage"}, 403},
-		{"legacy only", []string{"visits.manage"}, 403},
-		{"intake", []string{"queue.manage", "visits.intake"}, 200},
-		{"clinical writer", []string{"queue.manage", "clinical.write"}, 200},
+		{"queue only", []string{"queue.manage", "visits.create"}, 403},
+		{"legacy only", []string{"visits.manage", "visits.create"}, 403},
+		{"intake", []string{"queue.manage", "visits.create", "visits.intake.create"}, 200},
+		{"clinical creator", []string{"queue.manage", "visits.create", "clinical.create"}, 200},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := testApp(t)
@@ -92,9 +92,14 @@ func TestReceptionArrivalHTTPIntakePermissionBoundary(t *testing.T) {
 				if err := a.Engine.DB.QueryRow(`SELECT chief_complaint FROM visits`).Scan(&complaint); err != nil || complaint != "private complaint" {
 					t.Fatal(complaint, err)
 				}
-				execFixture(t, a, `UPDATE users SET permissions='["queue.manage"]' WHERE id='arrival-worker'`)
+				execFixture(t, a, `UPDATE users SET permissions='["queue.manage","visits.create"]' WHERE id='arrival-worker'`)
 				response = fileJSON(t, a, worker, "POST", "/api/v1/staff/visits", "intake-arrival", body)
-				fileStatus(t, response, 200)
+				fileStatus(t, response, 403)
+				var count int
+				if err := a.Engine.DB.QueryRow(`SELECT COUNT(*) FROM visits`).Scan(&count); err != nil || count != 1 {
+					t.Fatal("revoked replay changed attendance", count, err)
+				}
+				return
 			}
 			for _, field := range []string{"chiefComplaint", "observations", "observationHistory", "requirements"} {
 				if _, ok := fileData(t, response)[field]; ok {

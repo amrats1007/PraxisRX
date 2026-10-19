@@ -1592,7 +1592,7 @@ test("clinic settings preserve multiline details, typed phones and different wee
   }
 });
 
-test("actual Go print-engine SVG renders under the embedded server CSP", async ({
+test("print-template administration shows the simplified editor without advanced controls", async ({
   page,
   request,
 }) => {
@@ -1600,7 +1600,7 @@ test("actual Go print-engine SVG renders under the embedded server CSP", async (
     username,
     password,
   });
-  const name = "Synthetic print preview " + Date.now();
+  const name = "Synthetic print template " + Date.now();
   await command(
     request,
     "/staff/print-templates",
@@ -1644,31 +1644,16 @@ test("actual Go print-engine SVG renders under the embedded server CSP", async (
     }),
   });
   await layouts.locator("tbody").getByText(name, { exact: true }).click();
-  const preview = page.locator(".card").filter({
-    has: page.getByRole("heading", {
-      name: "معاينة فعلية من محرّك الطباعة",
-      exact: true,
-      level: 2,
-    }),
-  });
-  await preview.locator("textarea").first().fill("طفل معاينة اصطناعي أحمد");
-  await preview
-    .getByRole("button", { name: "إنشاء المعاينة", exact: true })
-    .click();
-  const image = page.getByRole("img", {
-    name: "معاينة قالب الطباعة",
-    exact: true,
-  });
-  await expect(image).toBeVisible();
-  await expect
-    .poll(() =>
-      image.evaluate(
-        (img: HTMLImageElement) => img.complete && img.naturalWidth > 0,
-      ),
-    )
-    .toBeTruthy();
+  await expect(page.getByLabel("الاسم", { exact: true })).toHaveValue(name);
+  await expect(
+    page.getByRole("heading", { name: "معاينة فعلية من محرّك الطباعة" }),
+  ).toHaveCount(0);
+  await expect(page.getByLabel("عرض الورق مم")).toHaveCount(0);
+  await expect(
+    page.getByText("توثيق اختبار طباعة فعلي", { exact: true }),
+  ).toHaveCount(0);
   await page.screenshot({
-    path: "test-results/screenshots/print-preview.png",
+    path: "test-results/screenshots/print-template-settings.png",
     fullPage: true,
   });
   const notices = await page.request.get("/THIRD-PARTY-NOTICES.txt");

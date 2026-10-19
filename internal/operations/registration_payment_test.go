@@ -141,6 +141,112 @@ func TestVisitPaymentMethodUpdateIsMetadataWithVersionAndAuthority(t *testing.T)
 	}
 }
 
+func TestVisitRegistrationSavesPaymentChoiceAtomically(t *testing.T) {
+	for _, choice := range []struct {
+		name, mode, transfer string
+	}{
+		{"omitted", "", ""},
+		{"cash", "cash", ""},
+		{"unpaid", "later", ""},
+		{"instapay", "transfer", "instapay"},
+		{"wallet", "transfer", "wallet"},
+	} {
+		t.Run(choice.name, func(t *testing.T) {
+			h := setup(t)
+			v := h.post("visits", `{"patientId":"p","visitType":"consult","priority":"normal","paymentMode":"transfer","transferType":"wallet"}`, "arrive", 200)["data"].(map[string]any)
+			id := v["id"].(string)
+			actor := core.Actor{ID: "s", Portal: "staff", Permissions: []string{"queue.manage"}}
+			if _, err := h.db.Exec(`UPDATE users SET permissions='["queue.manage"]' WHERE id='s'`); err != nil {
+				t.Fatal(err)
+			}
+			body := map[string]any{"version": 1, "visitType": "consult", "priority": "urgent", "source": "phone", "notes": "Updated notes", "reason": "Reception review"}
+			wantMode, wantTransfer := choice.mode, choice.transfer
+			if choice.mode == "" {
+				wantMode, wantTransfer = "transfer", "wallet"
+			} else {
+				body["paymentMode"] = choice.mode
+				if choice.transfer != "" {
+					body["transferType"] = choice.transfer
+				}
+			}
+			for i := 0; i < 2; i++ {
+				code, out := bookingCallAs(h, actor, "POST", "visits/"+id+"/registration", core.JSON(body), "edit")
+				if code != 200 {
+					t.Fatal("combined edit failed", code, out)
+				}
+				saved := out["data"].(map[string]any)
+				if saved["paymentMode"] != wantMode || saved["transferType"] != wantTransfer || saved["priority"] != "urgent" || saved["version"] != float64(2) {
+					t.Fatal("edit did not save one consistent version", saved)
+				}
+				assertReceptionMutationProjected(t, out)
+			}
+			var source, notes string
+			if err := h.db.QueryRow("SELECT source,notes FROM visit_registration WHERE visit_id=?", id).Scan(&source, &notes); err != nil || source != "phone" || notes != "Updated notes" {
+				t.Fatal("registration fields were not saved", source, notes, err)
+			}
+			for _, table := range []string{"charges", "payments", "payment_reports", "appointment_advances"} {
+				var n int
+				if err := h.db.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&n); err != nil || n != 0 {
+					t.Fatal("combined edit created collection data", table, n, err)
+				}
+			}
+			body["version"], body["paymentMode"] = 1, "later"
+			delete(body, "transferType")
+			code, out := bookingCallAs(h, actor, "POST", "visits/"+id+"/registration", core.JSON(body), "stale")
+			if code != 409 {
+				t.Fatal("stale combined edit was accepted", code, out)
+			}
+		})
+	}
+}
+
+func TestVisitRegistrationRejectsInvalidPaymentWithoutChangingDetails(t *testing.T) {
+	for _, extra := range []string{`"paymentMode":"card"`, `"paymentMode":"transfer"`, `"paymentMode":"cash","transferType":"wallet"`, `"transferType":"wallet"`} {
+		t.Run(extra, func(t *testing.T) {
+			h := setup(t)
+			v := h.post("visits", `{"patientId":"p","visitType":"consult","priority":"normal","paymentMode":"cash"}`, "arrive", 200)["data"].(map[string]any)
+			id := v["id"].(string)
+			body := `{"version":1,"visitType":"consult","priority":"urgent","source":"phone","notes":"Must not save","reason":"Review",` + extra + `}`
+			h.post("visits/"+id+"/registration", body, "invalid", 400)
+			var priority, mode string
+			var version int
+			if err := h.db.QueryRow(`SELECT v.priority,v.version,c.payment_mode FROM visits v JOIN appointment_payment_choices c ON c.appointment_id=v.appointment_id WHERE v.id=?`, id).Scan(&priority, &version, &mode); err != nil || priority != "normal" || version != 1 || mode != "cash" {
+				t.Fatal("invalid payment changed visit details", priority, version, mode, err)
+			}
+		})
+	}
+}
+
+func TestPreparationReportsVisitRegistrationEditability(t *testing.T) {
+	for _, state := range []struct {
+		status  string
+		entered bool
+	}{
+		{"waiting", false},
+		{"waiting", true},
+		{"in_room", true},
+		{"post_consultation", true},
+	} {
+		t.Run(fmt.Sprintf("%s/entered=%t", state.status, state.entered), func(t *testing.T) {
+			h := setup(t)
+			v := h.post("visits", `{"patientId":"p","visitType":"consult","priority":"normal"}`, "arrive", 200)["data"].(map[string]any)
+			id := v["id"].(string)
+			if _, err := h.db.Exec("UPDATE visits SET status=? WHERE id=?", state.status, id); err != nil {
+				t.Fatal(err)
+			}
+			if state.entered {
+				if _, err := h.db.Exec(`INSERT INTO room_sessions(id,visit_id,entered_at,entered_by) VALUES('entry',?,'2026-10-06T08:00:00Z','s')`, id); err != nil {
+					t.Fatal(err)
+				}
+			}
+			code, out := registrationCall(t, h, "GET", "reception/visits/"+id+"/preparation", "", "", "queue.manage")
+			if code != 200 || out["data"].(map[string]any)["registrationEditable"] != !state.entered {
+				t.Fatal("registration editability disagrees with room history", code, out)
+			}
+		})
+	}
+}
+
 func TestRegistrationPaymentChoiceUpdatePreservesOmittedChoice(t *testing.T) {
 	h := setup(t)
 	body := strings.TrimSuffix(complaintBookingBody, "}") + `,"paymentMode":"transfer","transferType":"wallet"}`
@@ -174,7 +280,7 @@ func TestRegistrationPaymentChoiceRejectsInvalidValuesAtomically(t *testing.T) {
 
 func TestRegistrationPaymentChoiceNeedsRegistrationRightsNotCollectionRights(t *testing.T) {
 	h := setup(t)
-	actor := core.Actor{ID: "s", Portal: "staff", Permissions: []string{"appointments.manage", "queue.manage"}}
+	actor := core.Actor{ID: "s", Portal: "staff", Permissions: []string{"appointments.create", "queue.manage", "visits.create"}}
 	if _, err := h.db.Exec(`UPDATE users SET permissions=? WHERE id='s'`, core.JSON(actor.Permissions)); err != nil {
 		t.Fatal(err)
 	}

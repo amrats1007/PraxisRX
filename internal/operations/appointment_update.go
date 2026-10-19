@@ -52,11 +52,8 @@ func (s *Service) updateAppointment(w http.ResponseWriter, r *http.Request) {
 		if arrived.Valid || attended > 0 {
 			return nil, core.E("appointment_already_attended", 409)
 		}
-		if status != "scheduled" {
+		if status != "scheduled" && status != "cancelled" {
 			return nil, core.E("appointment_unavailable", 409)
-		}
-		if !req(in.Reason) {
-			return nil, core.E("reason_required", 400)
 		}
 		if len(in.Reason) > 10000 {
 			return nil, core.E("invalid_input", 400)
@@ -69,7 +66,7 @@ func (s *Service) updateAppointment(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		result, err := s.reserveTx(ctx, tx, core.Actor{ID: actor, Portal: portal}, appointmentInput{PatientID: patient, StartAt: in.StartAt, Day: in.Day, BookingOrder: in.BookingOrder, VisitType: in.VisitType, Priority: in.Priority, Source: in.Source, Notes: in.Notes, ChiefComplaint: in.ChiefComplaint, PaymentMode: in.PaymentMode, TransferType: in.TransferType, CapacityOverride: in.CapacityOverride}, reservationOptions{ExcludeAppointmentID: id})
+		result, err := s.reserveTx(ctx, tx, core.Actor{ID: actor, Portal: portal}, appointmentInput{PatientID: patient, StartAt: in.StartAt, Day: in.Day, BookingOrder: in.BookingOrder, VisitType: in.VisitType, Priority: in.Priority, Source: in.Source, Notes: in.Notes, ChiefComplaint: in.ChiefComplaint, PaymentMode: in.PaymentMode, TransferType: in.TransferType, CapacityOverride: in.CapacityOverride}, reservationOptions{ExcludeAppointmentID: id, CancelledEdit: status == "cancelled"})
 		if err != nil {
 			return nil, err
 		}

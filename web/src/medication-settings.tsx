@@ -1,3 +1,5 @@
+import { hasOperation } from "./permissions";
+import { useApplicationMutation } from "./application-access";
 import { useState, useRef, type FormEvent } from "react";
 import { Plus, Trash2, Save } from "lucide-react";
 import { api, type Row } from "./api";
@@ -9,6 +11,10 @@ import "./prescription.css";
 export function MedicationSettings({ values }: { values: Row }) {
   const { lang, actor, accessRevision, online, notify, changed } = useApp(),
     ar = lang === "ar";
+  const applicationWritable = useApplicationMutation();
+  const canAdd = applicationWritable && hasOperation(actor, "settings.create"),
+    canEdit = applicationWritable && hasOperation(actor, "settings.manage"),
+    canDelete = applicationWritable && hasOperation(actor, "settings.delete");
   const original: Row[] = values.clinicalMasterData?.medications || [];
   const [medicines, setMedicines] = useState<Row[]>(original),
     [selected, setSelected] = useState(original[0]?.id),
@@ -17,11 +23,12 @@ export function MedicationSettings({ values }: { values: Row }) {
   const saving = useRef(false),
     version = values._versions?.clinicalMasterData || 0;
   const edit = useFormEditMode(
-    version > 0 || original.length > 0,
+    canEdit && (version > 0 || original.length > 0),
     JSON.stringify([actor?.id, accessRevision, version]),
   );
-  const disabled = busy || edit.locked || !online,
+  const disabled = busy || edit.locked || !online || !applicationWritable,
     medicine = medicines.find((m) => m.id === selected);
+  const mayEditMedicine = canEdit || !original.some((m) => m.id === selected);
   const update = (key: string, value: any) =>
     setMedicines((all) =>
       all.map((m) => (m.id === selected ? { ...m, [key]: value } : m)),
@@ -119,8 +126,9 @@ export function MedicationSettings({ values }: { values: Row }) {
             ))}
             <button
               type="button"
-              disabled={disabled}
+              disabled={busy || !online || !canAdd}
               onClick={() => {
+                edit.begin();
                 const m = {
                   id: crypto.randomUUID(),
                   nameAr: "",
@@ -143,6 +151,7 @@ export function MedicationSettings({ values }: { values: Row }) {
                   <label className="field" key={key}>
                     <span>{labels[key][ar ? 0 : 1]}</span>
                     <input
+                      disabled={disabled || !mayEditMedicine}
                       aria-label={labels[key][ar ? 0 : 1]}
                       value={medicine[key] || ""}
                       required
@@ -153,6 +162,7 @@ export function MedicationSettings({ values }: { values: Row }) {
               </div>
               <label className="check">
                 <input
+                  disabled={disabled || !mayEditMedicine}
                   type="checkbox"
                   checked={!!medicine.enabled}
                   onChange={(e) => update("enabled", e.target.checked)}
@@ -172,6 +182,15 @@ export function MedicationSettings({ values }: { values: Row }) {
                           <span>{labels[key][ar ? 0 : 1]}</span>
                           {key === "instructions" ? (
                             <textarea
+                              disabled={
+                                disabled ||
+                                !(
+                                  canEdit ||
+                                  !original
+                                    .find((m) => m.id === selected)
+                                    ?.doses?.some((d: Row) => d.id === dose.id)
+                                )
+                              }
                               aria-label={
                                 labels[key][ar ? 0 : 1] + " " + (index + 1)
                               }
@@ -182,6 +201,15 @@ export function MedicationSettings({ values }: { values: Row }) {
                             />
                           ) : (
                             <input
+                              disabled={
+                                disabled ||
+                                !(
+                                  canEdit ||
+                                  !original
+                                    .find((m) => m.id === selected)
+                                    ?.doses?.some((d: Row) => d.id === dose.id)
+                                )
+                              }
                               aria-label={
                                 labels[key][ar ? 0 : 1] + " " + (index + 1)
                               }
@@ -209,6 +237,7 @@ export function MedicationSettings({ values }: { values: Row }) {
                     <div className="toolbar">
                       <label className="check">
                         <input
+                          disabled={disabled || !mayEditMedicine}
                           type="checkbox"
                           checked={!!dose.enabled}
                           onChange={(e) =>
@@ -219,6 +248,13 @@ export function MedicationSettings({ values }: { values: Row }) {
                       </label>
                       <button
                         type="button"
+                        disabled={
+                          disabled ||
+                          (!canDelete &&
+                            !!original
+                              .find((m) => m.id === selected)
+                              ?.doses?.some((d: Row) => d.id === dose.id))
+                        }
                         onClick={() =>
                           update(
                             "doses",
@@ -238,6 +274,7 @@ export function MedicationSettings({ values }: { values: Row }) {
               <div className="toolbar">
                 <button
                   type="button"
+                  disabled={disabled || !canAdd}
                   onClick={() =>
                     update("doses", [
                       ...(medicine.doses || []),
@@ -260,6 +297,10 @@ export function MedicationSettings({ values }: { values: Row }) {
                 </button>
                 <button
                   type="button"
+                  disabled={
+                    disabled ||
+                    (!canDelete && original.some((m) => m.id === selected))
+                  }
                   onClick={() => {
                     const all = medicines.filter((m) => m.id !== selected);
                     setMedicines(all);

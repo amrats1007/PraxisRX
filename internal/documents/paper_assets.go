@@ -17,7 +17,7 @@ import (
 
 func (s *Service) uploadPaper(w http.ResponseWriter, r *http.Request) {
 	actor := core.ActorFrom(r.Context())
-	if actor.Portal != "staff" || !actor.Can("printing.manage") {
+	if actor.Portal != "staff" || !core.CanAny(actor, "printing.manage|printing.create") {
 		core.Fail(w, r, core.E("forbidden", 403))
 		return
 	}
@@ -66,7 +66,7 @@ func (s *Service) uploadPaper(w http.ResponseWriter, r *http.Request) {
 }
 func (s *Service) paperAsset(w http.ResponseWriter, r *http.Request) {
 	actor := core.ActorFrom(r.Context())
-	if actor.Portal != "staff" || !(actor.Can("printing.manage") || actor.Can("records.print")) {
+	if actor.Portal != "staff" || !(core.CanAny(actor, "printing.manage|printing.create|printing.read") || actor.Can("records.print")) {
 		core.Fail(w, r, core.E("forbidden", 403))
 		return
 	}

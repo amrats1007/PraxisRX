@@ -7,9 +7,8 @@ test.use({ serviceWorkers: "block" });
 const actions = [
   ["measurements", "الشكوى والقياسات", "Complaint and measurements"],
   ["results", "نتائج الفحوصات", "Test results"],
-  ["payment", "طريقة الدفع", "Payment method"],
   ["cancel", "إلغاء الزيارة", "Cancel visit"],
-  ["edit", "تعديل", "Edit"],
+  ["edit", "تعديل الزيارة", "Edit visit"],
 ] as const;
 
 async function beginEdit(dialog: Locator, lang: "ar" | "en" = "en") {
@@ -315,6 +314,7 @@ for (const lang of ["ar", "en"] as const) {
       "queue.manage",
       "visits.intake",
       "visits.manage",
+      "visits.delete",
       "results.capture",
       "payments.record",
       "refunds.request",
@@ -349,21 +349,17 @@ for (const lang of ["ar", "en"] as const) {
             ? lang === "ar"
               ? "الشكوى والقياسات"
               : "Complaint and measurements"
-            : action === "payment"
+            : action === "edit"
               ? lang === "ar"
-                ? "تعديل طريقة الدفع"
-                : "Edit payment method"
-              : action === "edit"
-                ? lang === "ar"
-                  ? "تعديل الزيارة"
-                  : "Edit visit"
-                : lang === "ar"
-                  ? ar
-                  : en,
+                ? "تعديل الزيارة"
+                : "Edit visit"
+              : lang === "ar"
+                ? ar
+                : en,
         exact: true,
       });
       await expect(dialog).toBeVisible();
-      if (["measurements", "payment", "edit"].includes(action))
+      if (["measurements", "edit"].includes(action))
         await beginEdit(dialog, lang);
       if (action === "measurements") {
         const visibleFields = dialog.locator(
@@ -417,27 +413,7 @@ for (const lang of ["ar", "en"] as const) {
         await expect(
           dialog.getByRole("heading", {
             name:
-              lang === "ar"
-                ? "الفحوص والنتائج الخارجية"
-                : "Ordered tests and external results",
-            exact: true,
-          }),
-        ).toBeVisible();
-      } else if (action === "payment") {
-        await expect(
-          dialog.locator(
-            ".reception-dialog-identity, details, [data-readiness]",
-          ),
-        ).toHaveCount(0);
-        await expect(
-          dialog.getByRole("combobox", {
-            name: lang === "ar" ? "طريقة الدفع" : "Payment treatment",
-            exact: true,
-          }),
-        ).toBeVisible();
-        await expect(
-          dialog.getByRole("button", {
-            name: lang === "ar" ? "حفظ" : "Save",
+              lang === "ar" ? "فحوصات طلبها الطبيب" : "Doctor-ordered tests",
             exact: true,
           }),
         ).toBeVisible();
@@ -474,7 +450,8 @@ for (const lang of ["ar", "en"] as const) {
         ).click();
       } else {
         await expect(dialog.locator('select[name="visitType"]')).toBeVisible();
-        await expect(dialog.locator("input, select, textarea")).toHaveCount(4);
+        await expect(dialog.locator("input, select, textarea")).toHaveCount(5);
+        await expect(dialog.locator('[name="paymentMode"]')).toBeVisible();
         await expect(
           dialog.locator(
             ".reception-dialog-identity, details, [data-readiness]",
@@ -500,9 +477,7 @@ for (const lang of ["ar", "en"] as const) {
         await expect(
           dialog.getByRole("heading", {
             name:
-              lang === "ar"
-                ? "الفحوص والنتائج الخارجية"
-                : "Ordered tests and external results",
+              lang === "ar" ? "فحوصات طلبها الطبيب" : "Doctor-ordered tests",
             exact: true,
           }),
         ).toBeHidden();
@@ -771,6 +746,7 @@ test("switching focused patient actions preserves unsaved measurements for the s
   const calls = await measurementsFixture(page, [
     "queue.read",
     "visits.intake",
+    "visits.intake.create",
     "results.capture",
   ]);
   const queue = page.locator(".reception-queue-panel");
@@ -796,7 +772,7 @@ test("switching focused patient actions preserves unsaved measurements for the s
   });
   await expect(
     results.getByRole("heading", {
-      name: "Ordered tests and external results",
+      name: "Doctor-ordered tests",
       exact: true,
     }),
   ).toBeVisible();
@@ -820,6 +796,8 @@ test("focused measurements save and cancellation confirmation target the current
     "queue.read",
     "queue.manage",
     "visits.intake",
+    "visits.intake.create",
+    "visits.delete",
   ]);
   const queue = page.locator(".reception-queue-panel");
   await (
@@ -1018,7 +996,7 @@ test("previous waiting patients retain row actions while expected and completed 
   });
   for (const [action, , label] of actions)
     await expect(await rowAction(page, previous, action, label)).toBeVisible();
-  await (await rowAction(page, previous, "edit", "Edit")).click();
+  await (await rowAction(page, previous, "edit", "Edit visit")).click();
   await expect
     .poll(() => page.evaluate(() => (window as any).rowActionCalls.at(-1)))
     .toEqual({
@@ -1045,8 +1023,7 @@ test("previous waiting patients retain row actions while expected and completed 
     ([action]) => action !== "cancel",
   )) {
     const button = await rowAction(page, room, action, label);
-    if (action === "edit") await expect(button).toBeDisabled();
-    else await expect(button).toBeEnabled();
+    await expect(button).toBeEnabled();
   }
 });
 
@@ -1096,7 +1073,7 @@ test("row actions follow permissions and disappear while access is being refresh
     (window as any).rowActionPermissions(["queue.read", "patients.register"]),
   );
   await expect(
-    page.getByRole("button", { name: "Edit", exact: true }),
+    page.getByRole("button", { name: "Edit visit", exact: true }),
   ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Cancel visit", exact: true }),
@@ -1110,8 +1087,8 @@ test("row actions follow permissions and disappear while access is being refresh
     await rowAction(
       page,
       page.locator("tbody tr").first(),
-      "payment",
-      "Payment method",
+      "edit",
+      "Edit visit",
     ),
   ).toBeVisible();
   await page.evaluate(() => (window as any).rowActionPending(true));

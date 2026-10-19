@@ -36,7 +36,8 @@ export function EncounterDocumentation({
   const { lang, actor } = useApp(),
     ar = lang === "ar";
   const mayRead = hasPermission(actor, "clinical.read"),
-    mayWrite = hasPermission(actor, "clinical.write");
+    mayWrite = hasPermission(actor, "clinical.write"),
+    mayCreate = hasPermission(actor, "clinical.create");
   const records = useResource<Row[]>(
     !source && mayRead
       ? `/staff/records?patientId=${encodeURIComponent(patientId)}&visitId=${encodeURIComponent(visitId || "")}&kind=${kind}&limit=25`
@@ -79,7 +80,7 @@ export function EncounterDocumentation({
             : "Document the findings in the examination fields configured in system settings."}
       </p>
       <State resource={records}>
-        {mayWrite &&
+        {(current ? mayWrite : mayCreate) &&
         kind === "medical_examination" &&
         !Array.isArray(parse(current?.body)?.findings) ? (
           <ConfiguredExamination
@@ -91,7 +92,7 @@ export function EncounterDocumentation({
             onSaved={setSaved}
             onReload={records.reload}
           />
-        ) : mayWrite ? (
+        ) : (current ? mayWrite : mayCreate) ? (
           <EncounterEditor
             key={`${current?.id || "new"}:${current?.version || 0}`}
             kind={kind}

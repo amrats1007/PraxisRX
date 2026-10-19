@@ -22,6 +22,7 @@ export type ReceptionCommandStage =
   | "appointment.cancel"
   | "appointment.swap"
   | "appointment.reorder"
+  | "appointment.restore"
   | "task.book"
   | "booking_request.approve"
   | "booking_request.reject"
@@ -34,6 +35,7 @@ export type ReceptionCommandStage =
   | "visit.exit"
   | "visit.queue"
   | "visit.cancel"
+  | "visit.restore"
   | "visit.room"
   | "register.manage"
   | "payment.allocate"
@@ -59,21 +61,22 @@ export function receptionCommandPermissions(
     actor.portal === "staff" &&
     actor.permissions.some((value) => value === "*" || value === permission);
   return {
-    "patient.create": c.registryWrite,
+    "patient.create": c.registryCreate,
     "patient.update": c.registryWrite && c.registryRead,
     "patient.merge": c.merge && c.registryRead,
-    "chat.create": c.messaging && c.registryRead,
-    "chat.message": c.messaging,
-    "appointment.book": c.booking,
-    "appointment.update": c.booking,
-    "appointment.cancel": c.booking,
-    "appointment.swap": c.booking,
-    "appointment.reorder": c.booking,
-    "task.book": c.tasks && c.booking,
-    "booking_request.approve": c.review && c.booking,
+    "chat.create": can("chat.create") && c.registryRead,
+    "chat.message": can("chat.create"),
+    "appointment.book": c.bookingCreate,
+    "appointment.update": can("appointments.manage"),
+    "appointment.cancel": c.bookingDelete,
+    "appointment.swap": can("appointments.manage"),
+    "appointment.reorder": can("appointments.manage"),
+    "appointment.restore": can("appointments.manage"),
+    "task.book": can("tasks.manage") && c.bookingCreate,
+    "booking_request.approve": c.review && c.bookingCreate,
     "booking_request.reject": c.review,
-    "booking_request.cancel": c.review,
-    "visit.arrive": c.queueManage,
+    "booking_request.cancel": c.bookingDelete,
+    "visit.arrive": c.visitCreate,
     "visit.registration.financial": c.queueManage && c.recordPayment,
     "visit.registration": c.queueManage,
     "visit.payment-choice": c.queueManage,
@@ -81,10 +84,11 @@ export function receptionCommandPermissions(
     "visit.room": c.queueManage,
     "visit.exit": c.queueManage,
     "visit.queue": c.queueManage,
-    "visit.cancel": c.queueManage,
+    "visit.cancel": c.visitDelete,
+    "visit.restore": c.queueManage,
     "register.manage": c.recordPayment,
     "payment.allocate": c.recordPayment,
-    "transfer.report": c.recordPayment,
+    "transfer.report": c.paymentCreate,
     "result.restrict":
       can("clinical.restrict") &&
       (can("clinical.read") || can("clinical.sign") || c.captureResults),
@@ -93,15 +97,28 @@ export function receptionCommandPermissions(
     "result.review": can("clinical.sign"),
     "result.correct": c.captureResults,
     "result.upload":
-      c.uploadAttachments && (c.captureResults || can("clinical.write")),
-    "external.upload": c.captureResults && c.uploadAttachments,
+      c.uploadAttachments &&
+      (c.captureResults ||
+        c.resultsCreate ||
+        can("clinical.write") ||
+        can("clinical.create")),
+    "external.upload":
+      (c.captureResults || c.resultsCreate) && c.uploadAttachments,
     "visit.intake":
-      (c.intake || can("clinical.read")) && (c.intake || can("clinical.write")),
-    "visit.intake.manual": c.intake || can("clinical.write"),
-    "payment.record": c.recordPayment,
+      (c.intake || can("clinical.read")) &&
+      (c.intake ||
+        can("clinical.create") ||
+        can("clinical.write") ||
+        can("clinical.delete")),
+    "visit.intake.manual":
+      c.intake ||
+      can("clinical.create") ||
+      can("clinical.write") ||
+      can("clinical.delete"),
+    "payment.record": c.paymentCreate,
     "payment.verify": c.verifyPayment,
     "refund.request": can("refunds.request"),
-    "result.capture": c.captureResults,
+    "result.capture": c.resultsCreate,
     "attachment.upload": c.uploadAttachments,
   };
 }
@@ -150,7 +167,8 @@ export function sanitizeReceptionDrafts(
     appointmentCancel: commands["appointment.cancel"],
     appointmentSwap: commands["appointment.swap"],
     appointmentReorder: commands["appointment.reorder"],
-    requestReview: c.review,
+    appointmentRestore: commands["appointment.restore"],
+    requestReview: c.review || c.bookingDelete,
     taskReview: c.tasks,
     taskFilters: c.tasks,
     taskCompletion: c.tasks,
@@ -164,7 +182,7 @@ export function sanitizeReceptionDrafts(
     messageDraft: c.messaging,
     taskBooking: commands["task.book"],
     requestApproval: commands["booking_request.approve"],
-    requestDisposition: c.review,
+    requestDisposition: c.review || c.bookingDelete,
     arrival: commands["visit.arrive"],
     registrationFinancial: commands["visit.registration.financial"],
     registration: commands["visit.registration"],
@@ -174,6 +192,7 @@ export function sanitizeReceptionDrafts(
     exit: commands["visit.exit"],
     queue: commands["visit.queue"],
     cancel: commands["visit.cancel"],
+    restore: commands["visit.restore"],
     register: commands["register.manage"],
     allocation: commands["payment.allocate"],
     transferReport: commands["transfer.report"],

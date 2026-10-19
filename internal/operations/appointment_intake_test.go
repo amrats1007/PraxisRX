@@ -56,8 +56,8 @@ func TestStaffBookingComplaintPersistsWithoutAttendanceAndCarriesOnArrival(t *te
 
 func TestBookingComplaintIsPrivateOnListAndConfirmedReplay(t *testing.T) {
 	h := setup(t)
-	h.post("appointments", complaintBookingBody, "book", 200)
-	actor := core.Actor{ID: "s", Portal: "staff", Permissions: []string{"appointments.manage"}}
+	created := h.post("appointments", complaintBookingBody, "book", 200)
+	actor := core.Actor{ID: "s", Portal: "staff", Permissions: []string{"appointments.manage", "appointments.create"}}
 	if _, err := h.db.Exec(`UPDATE users SET permissions=? WHERE id='s'`, core.JSON(actor.Permissions)); err != nil {
 		t.Fatal(err)
 	}
@@ -73,17 +73,15 @@ func TestBookingComplaintIsPrivateOnListAndConfirmedReplay(t *testing.T) {
 		}
 	}
 	code, out := bookingCallAs(h, actor, "POST", "appointments", complaintBookingBody, "book")
-	if code != 200 {
-		t.Fatal("confirmed replay should survive intake permission reduction", code, out)
+	if code != 403 {
+		t.Fatal("revoked intake authority released cached receipt", code, out)
 	}
-	if _, present := out["data"].(map[string]any)["chiefComplaint"]; present {
-		t.Fatal("cached clinical complaint leaked after permission reduction", out)
-	}
-	actor.Permissions = []string{"queue.manage"}
+
+	actor.Permissions = []string{"queue.manage", "visits.create"}
 	if _, err := h.db.Exec(`UPDATE users SET permissions=? WHERE id='s'`, core.JSON(actor.Permissions)); err != nil {
 		t.Fatal(err)
 	}
-	id := out["data"].(map[string]any)["id"].(string)
+	id := created["data"].(map[string]any)["id"].(string)
 	code, out = bookingCallAs(h, actor, "POST", "visits", fmt.Sprintf(`{"patientId":"p","appointmentId":%q}`, id), "arrive")
 	if code != 200 {
 		t.Fatal("queue operator could not carry historical complaint", code, out)
@@ -99,12 +97,12 @@ func TestBookingComplaintWriteRequiresClaimedAndStoredIntakeAuthority(t *testing
 	for _, rights := range []string{"neither", "claimed only", "stored only", "read only"} {
 		t.Run(rights, func(t *testing.T) {
 			h := setup(t)
-			claimed, stored := []string{"appointments.manage"}, []string{"appointments.manage"}
+			claimed, stored := []string{"appointments.create"}, []string{"appointments.create"}
 			if rights == "claimed only" {
-				claimed = append(claimed, "visits.intake")
+				claimed = append(claimed, "visits.intake.create")
 			}
 			if rights == "stored only" {
-				stored = append(stored, "visits.intake")
+				stored = append(stored, "visits.intake.create")
 			}
 			if rights == "read only" {
 				claimed = append(claimed, "clinical.read")
@@ -130,7 +128,7 @@ func TestBookingComplaintUpdatePreservesOmittedValueAndClearsExplicitEmpty(t *te
 	id := h.post("appointments", complaintBookingBody, "book", 200)["data"].(map[string]any)["id"].(string)
 	path := "appointments/" + id
 	for _, step := range []struct{ body, key, want string }{
-		{updateBody(1, "2026-10-06T14:00:00+03:00"), "omit", "Cough for two days"},
+		{strings.Replace(updateBody(1, "2026-10-06T14:00:00+03:00"), `,"reason":"reschedule"`, "", 1), "omit", "Cough for two days"},
 		{strings.TrimSuffix(updateBody(2, "2026-10-06T15:00:00+03:00"), "}") + `,"chiefComplaint":"Updated complaint"}`, "change", "Updated complaint"},
 		{strings.TrimSuffix(updateBody(3, "2026-10-06T16:00:00+03:00"), "}") + `,"chiefComplaint":""}`, "clear", ""},
 	} {

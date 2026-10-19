@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { ClipboardList, CreditCard } from "lucide-react";
 import { list, type Row } from "./api";
 import { Field, useApp, useResource } from "./ui";
 import Modal from "./modal";
+
 import {
   type ReceptionRow,
   receptionCapabilities,
@@ -9,12 +11,14 @@ import {
   receptionVisitActionPermissions,
   type ReceptionVisitAction,
 } from "./reception-model";
-import { PreparationForm } from "./visit-preparation-form";
+import { PreparationForm, usePreparationDraft } from "./visit-preparation-form";
 import { VisitIntake } from "./visit-intake";
 import { VisitPaymentMethod } from "./visit-payment-method";
+import { VisitPaymentChoice } from "./visit-payment-choice";
 import { VisitResults } from "./visit-results";
 import { PatientName } from "./patient-name";
 import { RoomExitForm } from "./room-exit";
+import "./visit-preparation.css";
 export function VisitPreparation({
   clinic,
   visit,
@@ -80,6 +84,9 @@ export function VisitPreparation({
   const cancelOnly = focus === "cancel";
   const paymentOnly = focus === "payment";
   const editOnly = focus === "edit";
+  const fixedFooter = measurementsOnly || editOnly || entryOnly;
+  const registrationEditable =
+    r.data?.registrationEditable ?? current.status === "waiting";
   const intakeForm = (
     <VisitIntake
       visitId={current.visitId!}
@@ -92,6 +99,7 @@ export function VisitPreparation({
   );
   const resultsSection = (
     <VisitResults
+      compact
       patientId={current.patientId}
       visitId={current.visitId}
       draftKey={key}
@@ -106,6 +114,27 @@ export function VisitPreparation({
     entry: ["دخول الغرفة", "Enter room"],
     exit: ["خروج من الغرفة", "Exit room"],
   };
+  const footer = (
+    <div className="reception-dialog-footer reception-preparation-footer">
+      {(measurementsOnly ||
+        entryOnly ||
+        cancelOnly ||
+        paymentOnly ||
+        exitOnly ||
+        editOnly) && (
+        <button type="button" onClick={onClose}>
+          {ar ? "إلغاء" : "Cancel"}
+        </button>
+      )}
+      {!fixedFooter && (
+        <div
+          className="reception-preparation-secondary-actions"
+          ref={setRoomTarget}
+        />
+      )}
+      <div className="reception-preparation-save-action" ref={setSaveTarget} />
+    </div>
+  );
   if (
     receptionAccessPending ||
     !eligible ||
@@ -116,88 +145,126 @@ export function VisitPreparation({
   return (
     <Modal
       id="reception-preparation-dialog"
+      className={
+        measurementsOnly
+          ? "reception-measurements-dialog"
+          : editOnly
+            ? "reception-visit-edit-dialog"
+            : entryOnly
+              ? "reception-room-entry-dialog"
+              : undefined
+      }
       title={titles[focus][ar ? 0 : 1]}
       subtitle={
-        measurementsOnly ? undefined : (
-          <PatientName>{current.patientName}</PatientName>
-        )
+        <PatientName>{current.patientName || visit.patientName}</PatientName>
       }
       closeLabel={ar ? "إغلاق" : "Close"}
       onClose={onClose}
+      footer={fixedFooter ? footer : undefined}
     >
       <div
         className="visit-preparation"
         key={actor?.id + ":" + actor?.permissions.join(",")}
       >
         {r.error && <p role="alert">{r.error}</p>}
-        {show("edit") &&
-          c.queueManage &&
-          current.status === "waiting" &&
-          r.data && (
-            <div className="reception-preparation-registration">
-              <PreparationForm
-                editFirst
-                formId={"reception-edit-" + current.visitId}
-                submitTarget={saveTarget}
-                submitClassName="primary"
-                draftKey={key}
-                stage="visit.registration"
-                section="registration"
-                version={current.version}
-                initial={{
-                  visitType: current.visitType,
-                  priority: current.priority,
-                  source: current.source,
-                  notes: current.notes,
-                }}
-                path={"/staff/visits/" + current.visitId + "/registration"}
-                label={ar ? "حفظ" : "Save"}
-                onSaved={onClose}
-                body={(v) => ({
-                  version: v.__version,
-                  visitType: v.visitType,
-                  priority: v.priority,
-                  source: v.source,
-                  notes: v.notes || "",
-                  reason: ar ? "تعديل بيانات الزيارة" : "Visit details updated",
-                })}
+        {show("edit") && c.queueManage && registrationEditable && r.data && (
+          <div className="reception-preparation-registration">
+            <PreparationForm
+              editFirst
+              formId={"reception-edit-" + current.visitId}
+              submitTarget={saveTarget}
+              submitClassName="primary"
+              draftKey={key}
+              stage="visit.registration"
+              section="registration"
+              version={current.version}
+              initial={{
+                visitType: current.visitType,
+                priority: current.priority,
+                source: current.source,
+                notes: current.notes,
+                paymentMode: current.paymentMode || "later",
+                transferType: current.transferType || "instapay",
+              }}
+              path={"/staff/visits/" + current.visitId + "/registration"}
+              label={ar ? "حفظ" : "Save"}
+              onSaved={onClose}
+              body={(v) => ({
+                version: v.__version,
+                visitType: v.visitType,
+                priority: v.priority,
+                source: v.source,
+                notes: v.notes || "",
+                paymentMode: v.paymentMode,
+                ...(v.paymentMode === "transfer"
+                  ? { transferType: v.transferType }
+                  : {}),
+                reason: ar ? "تعديل بيانات الزيارة" : "Visit details updated",
+              })}
+            >
+              <section
+                className="reception-visit-edit-section wide"
+                aria-labelledby="visit-edit-details-title"
               >
-                <Field
-                  name="visitType"
-                  label={ar ? "نوع الزيارة" : "Visit type"}
-                  required
-                  options={list(clinic.visitTypes).map((x) => ({
-                    value: x.id,
-                    label: x[ar ? "nameAr" : "nameEn"],
-                  }))}
-                />
-                <Field
-                  name="priority"
-                  label={ar ? "الأولوية" : "Priority"}
-                  options={[
-                    { value: "normal", label: ar ? "عادي" : "Normal" },
-                    { value: "urgent", label: ar ? "عاجل" : "Urgent" },
-                  ]}
-                />
-                <Field
-                  name="source"
-                  label={ar ? "المصدر" : "Source"}
-                  options={sources.map((value) => ({
-                    value,
-                    label: receptionLabel(value, lang),
-                  }))}
-                  required
-                />
-                <div className="wide">
+                <h3
+                  id="visit-edit-details-title"
+                  className="reception-visit-edit-section-title"
+                >
+                  <ClipboardList size={18} aria-hidden="true" />
+                  {ar ? "بيانات الزيارة" : "Visit details"}
+                </h3>
+                <div className="reception-visit-edit-fields">
                   <Field
-                    name="notes"
-                    label={ar ? "ملاحظات التسجيل" : "Registration notes"}
-                    type="textarea"
+                    name="visitType"
+                    label={ar ? "نوع الزيارة" : "Visit type"}
+                    required
+                    options={list(clinic.visitTypes).map((x) => ({
+                      value: x.id,
+                      label: x[ar ? "nameAr" : "nameEn"],
+                    }))}
+                  />
+                  <Field
+                    name="priority"
+                    label={ar ? "الأولوية" : "Priority"}
+                    options={[
+                      { value: "normal", label: ar ? "عادي" : "Normal" },
+                      { value: "urgent", label: ar ? "عاجل" : "Urgent" },
+                    ]}
+                  />
+                  <Field
+                    name="source"
+                    label={ar ? "المصدر" : "Source"}
+                    options={sources.map((value) => ({
+                      value,
+                      label: receptionLabel(value, lang),
+                    }))}
+                    required
                   />
                 </div>
-              </PreparationForm>
-            </div>
-          )}
+              </section>
+              <section
+                className="reception-visit-edit-section wide"
+                aria-labelledby="visit-edit-payment-title"
+              >
+                <h3
+                  id="visit-edit-payment-title"
+                  className="reception-visit-edit-section-title"
+                >
+                  <CreditCard size={18} aria-hidden="true" />
+                  {ar ? "بيانات الدفع" : "Payment details"}
+                </h3>
+                <RegistrationPaymentChoice draftKey={key} />
+              </section>
+              <div className="reception-visit-edit-notes wide">
+                <Field
+                  name="notes"
+                  label={ar ? "ملاحظات" : "Notes"}
+                  type="textarea"
+                />
+              </div>
+            </PreparationForm>
+          </div>
+        )}
         {show("cancel") &&
           c.queueManage &&
           r.data &&
@@ -234,16 +301,33 @@ export function VisitPreparation({
           </p>
         )}
         {show("measurements") && (c.intake || c.clinicalRead) && intakeForm}{" "}
-        {show("payment") && c.queueManage && current.visitId && r.data && (
-          <VisitPaymentMethod
-            visit={current}
-            draftKey={key}
-            onSaved={onClose}
-            submitTarget={saveTarget}
-          />
-        )}
+        {(show("payment") || (editOnly && !registrationEditable)) &&
+          c.queueManage &&
+          current.visitId &&
+          r.data && (
+            <div
+              className={editOnly ? "reception-visit-edit-section" : undefined}
+            >
+              {editOnly && (
+                <h3 className="reception-visit-edit-section-title">
+                  <CreditCard size={18} aria-hidden="true" />
+                  {ar ? "بيانات الدفع" : "Payment details"}
+                </h3>
+              )}
+              <VisitPaymentMethod
+                visit={current}
+                draftKey={key}
+                onSaved={onClose}
+                submitTarget={saveTarget}
+              />
+            </div>
+          )}
         {show("results") &&
-          (c.captureResults || c.clinicalRead || can("clinical.sign")) &&
+          (c.resultsRead ||
+            c.resultsCreate ||
+            c.captureResults ||
+            c.clinicalRead ||
+            can("clinical.sign")) &&
           resultsSection}
         {entryOnly &&
           c.queueManage &&
@@ -251,7 +335,8 @@ export function VisitPreparation({
           r.data && (
             <PreparationForm
               formId={"reception-room-" + current.visitId}
-              submitTarget={roomTarget}
+              submitTarget={saveTarget}
+              submitClassName="primary"
               draftKey={key}
               stage="visit.room"
               section="room"
@@ -269,18 +354,20 @@ export function VisitPreparation({
                 onClose();
               }}
             >
-              <p>
-                {ar
-                  ? "تأكيد دخول المريض إلى غرفة الكشف؟"
-                  : "Confirm that the patient can enter the consultation room?"}
-              </p>
-              {r.data?.entryWarnings?.includes("out_of_turn") && (
-                <p className="callout" role="alert">
+              <div className="wide reception-room-entry-copy">
+                <p>
                   {ar
-                    ? "هذه الزيارة ليست التالية في الدور. يمكنك المتابعة لتسجيل دخول المريض."
-                    : "This visit is not next in the queue. You can continue to admit the patient."}
+                    ? "تأكيد دخول المريض إلى غرفة الكشف؟"
+                    : "Confirm that the patient can enter the consultation room?"}
                 </p>
-              )}
+                {r.data?.entryWarnings?.includes("out_of_turn") && (
+                  <p>
+                    {ar
+                      ? "هذه الزيارة ليست التالية في الدور. يمكنك المتابعة لتسجيل دخول المريض."
+                      : "This visit is not next in the queue. You can continue to admit the patient."}
+                  </p>
+                )}
+              </div>
             </PreparationForm>
           )}
         {exitOnly &&
@@ -294,29 +381,27 @@ export function VisitPreparation({
               onSaved={onClose}
             />
           )}
-        {(measurementsOnly ||
-          entryOnly ||
-          exitOnly ||
-          cancelOnly ||
-          paymentOnly ||
-          editOnly) && (
-          <div className="reception-dialog-footer reception-preparation-footer">
-            {(cancelOnly || paymentOnly || exitOnly || editOnly) && (
-              <button type="button" onClick={onClose}>
-                {ar ? "إلغاء" : "Cancel"}
-              </button>
-            )}
-            <div
-              className="reception-preparation-secondary-actions"
-              ref={setRoomTarget}
-            />
-            <div
-              className="reception-preparation-save-action"
-              ref={setSaveTarget}
-            />
-          </div>
-        )}
+        {(exitOnly || cancelOnly || paymentOnly) && footer}
       </div>
     </Modal>
+  );
+}
+
+function RegistrationPaymentChoice({ draftKey }: { draftKey: string }) {
+  const draft = usePreparationDraft(draftKey);
+  const [, render] = useState(0);
+  const fields = draft.sections.registration || {};
+  const edit = (change: Record<string, string>) => {
+    draft.sections.registration = { ...fields, ...change };
+    draft.versions["dirty:registration"] = 1;
+    render((value) => value + 1);
+  };
+  return (
+    <VisitPaymentChoice
+      mode={fields.paymentMode || "later"}
+      transferType={fields.transferType === "wallet" ? "wallet" : "instapay"}
+      onModeChange={(paymentMode) => edit({ paymentMode })}
+      onTransferTypeChange={(transferType) => edit({ transferType })}
+    />
   );
 }

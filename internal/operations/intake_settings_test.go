@@ -56,7 +56,7 @@ func TestIntakeSettingsProjectsCurrentConfigurationWithoutOtherSettings(t *testi
 
 func TestConfiguredIntakeRequirementsAgreeWithPreparationAndRoomEntry(t *testing.T) {
 	h := setup(t)
-	h.db.Exec(`UPDATE settings SET value='{"fields":[{"key":"chiefComplaint","required":true},{"key":"pulse","nameAr":"النبض","nameEn":"Pulse","unit":"bpm","required":true},{"key":"height","nameAr":"الطول","nameEn":"Height","unit":"cm","required":false}]}' WHERE key='vitals'`)
+	h.db.Exec(`UPDATE settings SET value='{"fields":[{"key":"chiefComplaint","required":true},{"key":"pulse","nameAr":"النبض","nameEn":"Pulse","unit":"bpm","required":true},{"key":"height","nameAr":"الطول","nameEn":"Height","unit":"cm","required":false,"defaultPosture":"recumbent"}]}' WHERE key='vitals'`)
 	h.db.Exec(`UPDATE settings SET value=json_set(value,'$.visitTypes[0].requiredFields',json('["height"]')) WHERE key='schedule'`)
 	saved := h.post("visits", `{"patientId":"p","visitType":"consult","priority":"normal","chiefComplaint":"Synthetic complaint","observations":{}}`, "arrive-configured", 200)["data"].(map[string]any)
 	id := saved["id"].(string)
@@ -72,6 +72,13 @@ func TestConfiguredIntakeRequirementsAgreeWithPreparationAndRoomEntry(t *testing
 	intake := out["data"].(map[string]any)["intake"].(map[string]any)
 	if !reflect.DeepEqual(intake["requirements"], saved["requirements"]) || len(intake["fields"].([]any)) != 3 {
 		t.Fatal(intake)
+	}
+	if intake["fields"].([]any)[2].(map[string]any)["defaultPosture"] != "recumbent" {
+		t.Fatal("preparation lost the height posture default")
+	}
+	settingsCode, settings := h.call("staff", "GET", "reception/intake-settings", "", "")
+	if settingsCode != 200 || settings["data"].(map[string]any)["fields"].([]any)[2].(map[string]any)["defaultPosture"] != "recumbent" {
+		t.Fatal("registration lost the height posture default", settings)
 	}
 	blocked := h.post("visits/"+id+"/room-entry", `{"version":1}`, "enter-incomplete", 409)
 	if blocked["error"].(map[string]any)["code"] != "intake_incomplete" {

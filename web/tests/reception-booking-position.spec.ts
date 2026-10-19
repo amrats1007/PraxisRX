@@ -70,7 +70,7 @@ async function fixture(
       json: {
         data: rows.filter(
           (row) =>
-            (row.bookingDay || row.startAt?.slice(0, 10)) === day &&
+            (!day || (row.bookingDay || row.startAt?.slice(0, 10)) === day) &&
             (params.get("status") === "all" || row.status === "scheduled"),
         ),
       },
@@ -96,6 +96,35 @@ async function fixture(
         body,
         key,
       });
+      // Match appointmentUpdateInput's strict JSON contract. Creation fields
+      // cannot be reused when editing an existing booking.
+      if (req.method() === "PUT") {
+        const allowed = new Set([
+          "version",
+          "startAt",
+          "day",
+          "bookingOrder",
+          "visitType",
+          "priority",
+          "source",
+          "notes",
+          "chiefComplaint",
+          "paymentMode",
+          "transferType",
+          "reason",
+          "capacityOverride",
+        ]);
+        if (Object.keys(body).some((field) => !allowed.has(field)))
+          return route.fulfill({
+            status: 400,
+            json: {
+              error: {
+                code: "invalid_input",
+                message: "Invalid appointment update fields",
+              },
+            },
+          });
+      }
       if (!applied.has(key)) {
         const existing = rows.find((row) => row.id === "position-booking"),
           saved = {
@@ -416,6 +445,10 @@ for (const changeDay of [false, true])
   test(`editing a positioned booking ${changeDay ? "moves day with automatic order" : "preserves its current order"} without sending rank`, async ({
     page,
   }) => {
+    await page.setViewportSize({
+      width: changeDay ? 390 : 1440,
+      height: changeDay ? 844 : 1000,
+    });
     const f = await fixture(page);
     f.setRows([
       {
@@ -432,8 +465,10 @@ for (const changeDay of [false, true])
       },
     ]);
     const bookings = await f.showDay(f.serverDay);
-    await bookings
-      .getByRole("button", { name: "Review booking", exact: true })
+    await bookings.locator(".reception-action-menu > summary").first().click();
+    await page
+      .locator(".reception-action-menu-items")
+      .getByRole("button", { name: "Edit visit", exact: true })
       .click();
     const dialog = page.getByRole("dialog"),
       date = dialog.getByLabel("Date", { exact: true });
@@ -444,9 +479,16 @@ for (const changeDay of [false, true])
     await expect(
       dialog.getByLabel("Booking position", { exact: true }),
     ).toHaveCount(0);
-    await dialog
-      .getByLabel("Booking change reason", { exact: true })
-      .fill("Synthetic booking correction");
+    await expect(
+      dialog.getByLabel("Booking change reason", { exact: true }),
+    ).toHaveCount(0);
+    await expect(dialog.locator(".registration-intake-details")).toHaveCount(0);
+    await page.screenshot({
+      path: test
+        .info()
+        .outputPath(`booking-edit-${changeDay ? "mobile" : "desktop"}.png`),
+      fullPage: true,
+    });
     await dialog.locator(".registration-save").click();
     await expect(dialog).toHaveCount(0);
     expect(f.writes).toHaveLength(1);
@@ -456,13 +498,137 @@ for (const changeDay of [false, true])
       body: {
         day: changeDay ? "2026-10-31" : f.serverDay,
         version: 7,
-        reason: "Synthetic booking correction",
       },
     });
     expect(f.writes[0].body).not.toHaveProperty("bookingOrder");
+    expect(f.writes[0].body).not.toHaveProperty("reason");
+    expect(f.writes[0].body).not.toHaveProperty("chiefComplaint");
     expect(f.rows()[0].bookingOrder).toBe(changeDay ? 3 : 4);
     noTime(f.writes[0].body);
   });
+
+for (const lang of ["ar", "en"] as const)
+  for (const conflict of [false, true])
+    test(`${lang} booking edit ${conflict ? "reviews a conflict automatically before explicit retry" : "saves payment and notes after a rejected request"} without the latest-appointment button`, async ({
+      page,
+    }) => {
+      const f = await fixture(page, { lang });
+      f.setRows([
+        {
+          id: "position-booking",
+          patientId: f.patient.id,
+          patientName: f.patient.name,
+          bookingDay: f.serverDay,
+          bookingOrder: 4,
+          startAt: "",
+          status: "scheduled",
+          visitType: "exam",
+          priority: "normal",
+          source: "phone",
+          paymentMode: "later",
+          notes: "Original note",
+          version: 7,
+        },
+      ]);
+      const bookings = await f.showDay(f.serverDay);
+      const openEdit = async () => {
+        await bookings
+          .locator(".reception-action-menu > summary")
+          .first()
+          .click();
+        await page
+          .locator(".reception-action-menu-items")
+          .getByRole("button", {
+            name: f.ar ? "تعديل الزيارة" : "Edit visit",
+            exact: true,
+          })
+          .click();
+        return page.getByRole("dialog");
+      };
+      let dialog = await openEdit();
+      await dialog
+        .getByRole("button", { name: f.ar ? "تعديل" : "Edit", exact: true })
+        .click();
+      await dialog
+        .getByLabel(f.ar ? "ملاحظات" : "Notes", { exact: true })
+        .fill("Saved booking edit");
+      await dialog
+        .getByLabel(f.ar ? "طريقة الدفع" : "Payment treatment", { exact: true })
+        .selectOption("cash");
+      const attempts: any[] = [];
+      await page.route(
+        "**/api/v1/staff/appointments/position-booking",
+        (route) => {
+          attempts.push(route.request().postDataJSON());
+          if (attempts.length > 1) return route.fallback();
+          if (conflict)
+            f.setRows([
+              { ...f.rows()[0], version: 8, notes: "Another user's edit" },
+            ]);
+          return route.fulfill({
+            status: conflict ? 409 : 400,
+            json: {
+              error: {
+                code: conflict ? "conflict" : "invalid_input",
+                message: conflict
+                  ? "Appointment changed"
+                  : "Review the payment choice",
+              },
+            },
+          });
+        },
+      );
+      await dialog.locator(".registration-save").click();
+      await expect(dialog.getByRole("alert")).toBeVisible();
+      const removedButton = () =>
+        dialog.getByRole("button", {
+          name: f.ar ? "مراجعة آخر بيانات الموعد" : "Review latest appointment",
+          exact: true,
+        });
+      await expect(removedButton()).toHaveCount(0);
+      expect(attempts).toHaveLength(1);
+      if (conflict) {
+        const reviewedName = f.ar
+          ? "راجعت بيانات الموعد"
+          : "Use reviewed appointment";
+        await expect(
+          dialog.getByRole("button", { name: reviewedName, exact: true }),
+        ).toBeVisible();
+        await expect(dialog.locator(".registration-save")).toBeDisabled();
+        // Closing cannot discard the edits or make the stale version writable.
+        await page.keyboard.press("Escape");
+        dialog = await openEdit();
+        await expect(removedButton()).toHaveCount(0);
+        await dialog
+          .getByRole("button", { name: reviewedName, exact: true })
+          .click();
+        await dialog
+          .getByRole("button", { name: f.ar ? "تعديل" : "Edit", exact: true })
+          .click();
+      }
+      await expect(
+        dialog.getByLabel(f.ar ? "ملاحظات" : "Notes", { exact: true }),
+      ).toHaveValue("Saved booking edit");
+      await dialog.locator(".registration-save").click();
+      await expect(dialog).toHaveCount(0);
+      expect(attempts).toHaveLength(2);
+      expect(attempts[1]).toMatchObject({
+        version: conflict ? 8 : 7,
+        notes: "Saved booking edit",
+        paymentMode: "cash",
+      });
+      expect(attempts[1]).not.toHaveProperty("patientId");
+      expect(f.rows()[0]).toMatchObject({
+        patientId: f.patient.id,
+        bookingOrder: 4,
+        status: "scheduled",
+        notes: "Saved booking edit",
+        paymentMode: "cash",
+      });
+      await bookings.screenshot({
+        path: test.info().outputPath("saved-booking.png"),
+      });
+    });
 
 test("a failed order suggestion does not block saving the selected date with automatic order", async ({
   page,

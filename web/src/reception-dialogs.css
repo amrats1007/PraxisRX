@@ -12,7 +12,7 @@
 .app-modal[id^="reception-"] .modal-subtitle {
   margin: 4px 0 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .app-modal[id^="reception-"] .modal-content,
 .app-modal:has(.reception-visit-refunds) .modal-content {
@@ -20,7 +20,7 @@
 }
 .app-modal[id^="reception-"] :is(button, input, select, textarea),
 .app-modal:has(.reception-visit-refunds) :is(button, input, select, textarea) {
-  font-size: 14px;
+  font-size: var(--font-size-control);
 }
 .app-modal[id^="reception-"] :is(input, select, textarea),
 .app-modal:has(.reception-visit-refunds) :is(input, select, textarea) {
@@ -35,11 +35,11 @@
   min-width: 0;
   gap: 4px;
   margin: 0;
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .reception-dialog-subtitle {
   margin: -5px 0 14px;
-  font-size: 12px;
+  font-size: var(--font-size-small);
   color: var(--muted);
 }
 .app-modal[id^="reception-"]
@@ -96,20 +96,20 @@
 }
 .registration-patient-caption {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-small);
 }
 .registration-patient-title h3 {
   margin: 0;
   color: var(--navy);
-  font-size: 15px;
-  line-height: 1.6;
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
   overflow-wrap: anywhere;
 }
 .app-modal[id^="reception-"] .registration-patient-heading > button {
   flex-shrink: 0;
   gap: 6px;
   padding: 6px 9px;
-  font-size: 12px;
+  font-size: var(--font-size-action);
 }
 .registration-patient-edit {
   min-width: 0;
@@ -142,7 +142,7 @@
   border-radius: 7px;
   background: var(--teal-soft);
   color: var(--teal);
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .registration-new-fields {
   display: block;
@@ -155,7 +155,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 13px;
+  font-size: var(--font-size-small);
   font-weight: 600;
   margin-bottom: 12px;
 }
@@ -232,7 +232,7 @@
   gap: 4px;
 }
 .registration-price strong {
-  font-size: 16px;
+  font-size: var(--font-size-body);
   color: var(--teal);
 }
 .registration-price select {
@@ -250,7 +250,7 @@
 .app-modal[id^="reception-"] summary,
 .reception-visit-refunds summary {
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--font-size-small);
   font-weight: 600;
 }
 .app-modal[id^="reception-"] details[open] > :not(summary) {
@@ -266,7 +266,7 @@
   margin-inline-start: 8px;
   border-radius: 5px;
   background: var(--bg);
-  font-size: 11px;
+  font-size: var(--font-size-small);
   color: var(--muted);
 }
 .reception-dialog-pill.pending {
@@ -275,7 +275,7 @@
 }
 .reception-dialog-note,
 .app-modal[id^="reception-"] small {
-  font-size: 12px;
+  font-size: var(--font-size-small);
   color: var(--muted);
 }
 .reception-dialog-note {
@@ -345,7 +345,7 @@
 }
 .reception-booking-history-details dt {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 .reception-booking-history-details dd {
   margin: 4px 0 0;
@@ -354,7 +354,7 @@
 }
 .reception-visit-refunds > h3,
 .app-modal[id^="reception-"] .visit-preparation h3 {
-  font-size: 15px;
+  font-size: var(--font-size-section);
 }
 .reception-visit-refunds .form-grid {
   display: grid;
@@ -377,7 +377,7 @@
     :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
   .app-modal:has(.reception-visit-refunds)
     :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
-    font-size: 16px;
+    font-size: var(--font-size-control);
   }
 }
 @media (max-width: 430px) {
@@ -419,6 +419,6 @@
     :is(button, input:not([type="checkbox"]):not([type="radio"]), select),
   .app-modal:has(.reception-visit-refunds)
     :is(button, input:not([type="checkbox"]):not([type="radio"]), select) {
-    min-height: 44px;
+    min-height: var(--control-height);
   }
 }

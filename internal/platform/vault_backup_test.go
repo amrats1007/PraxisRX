@@ -137,6 +137,9 @@ func TestSnapshotCommandRetriesReuseArtifact(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
+	if _, err = db.Exec(`INSERT INTO users(id,portal,username,name,password_hash,permissions,created_at) VALUES('staff','staff','staff','Staff','hash','["backup.create"]','now')`); err != nil {
+		t.Fatal(err)
+	}
 	b, err := NewBackup(core.New(db), v, dir, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -144,7 +147,7 @@ func TestSnapshotCommandRetriesReuseArtifact(t *testing.T) {
 	if _, err = b.InitializeRecovery("idempotent backup passphrase"); err != nil {
 		t.Fatal(err)
 	}
-	ctx = WithBackupCommandKey(core.WithActor(ctx, core.Actor{ID: "staff", Portal: "staff"}), "snapshot-request")
+	ctx = WithBackupCommandKey(core.WithActor(ctx, core.Actor{ID: "staff", Portal: "staff", Permissions: []string{"backup.create"}}), "snapshot-request")
 	first, err := b.Snapshot(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -155,6 +158,12 @@ func TestSnapshotCommandRetriesReuseArtifact(t *testing.T) {
 	}
 	if first != second {
 		t.Fatal("request retry produced another artifact")
+	}
+	if _, err = db.Exec(`UPDATE users SET permissions='[]' WHERE id='staff'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = b.Snapshot(ctx); err == nil {
+		t.Fatal("cached snapshot revived revoked permission")
 	}
 }
 func TestRecoveryEnvelopeCorruptionIsNotReportedReady(t *testing.T) {

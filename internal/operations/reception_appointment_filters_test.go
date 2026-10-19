@@ -34,6 +34,44 @@ func appointmentIDs(rows []any) []string {
 	}
 	return out
 }
+
+func TestReceptionAppointmentPatientBadgesFollowCurrentCanonicalPatient(t *testing.T) {
+	h := setup(t)
+	if _, err := h.db.Exec(`UPDATE patients SET gender='female',phone='+201001112233' WHERE id='p'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.db.Exec(`UPDATE patients SET gender='male',phone='+201009998877' WHERE id='q'`); err != nil {
+		t.Fatal(err)
+	}
+	seedFilterAppointment(t, h, "contact-booking", "p", "2026-10-06T10:00:00Z", "normal", "phone", "scheduled", "2026-10-05T08:00:00Z")
+	if _, err := h.db.Exec(`INSERT INTO appointment_payment_choices(appointment_id,payment_mode,transfer_type) VALUES('contact-booking','transfer','wallet')`); err != nil {
+		t.Fatal(err)
+	}
+	for _, merged := range []bool{false, true} {
+		wantRoot, wantGender, wantPhone := "p", "female", "+201001112233"
+		if merged {
+			if _, err := h.db.Exec(`UPDATE patients SET canonical_id='q' WHERE id='p'`); err != nil {
+				t.Fatal(err)
+			}
+			wantRoot, wantGender, wantPhone = "q", "male", "+201009998877"
+		}
+		for _, permission := range []string{"appointments.read", "appointments.manage"} {
+			for _, query := range []string{"?day=2026-10-06&status=scheduled", "?day=2026-10-06&status=scheduled&payment=paid"} {
+				code, rows := appointmentFilterGET(t, h, query, permission)
+				if code != 200 || len(rows) != 1 {
+					t.Fatal("booking badges could not be read", permission, query, code, rows)
+				}
+				row := rows[0].(map[string]any)
+				if row["patientId"] != "p" || row["canonicalPatientId"] != wantRoot || row["gender"] != wantGender || row["phone"] != wantPhone || row["paymentMode"] != "transfer" || row["transferType"] != "wallet" {
+					t.Fatal("booking badges do not match the saved patient and payment", row)
+				}
+				if _, exposed := row["nationalId"]; exposed {
+					t.Fatal("booking read rights disclosed the national ID", row)
+				}
+			}
+		}
+	}
+}
 func TestReceptionAppointmentFiltersBeforePaginationAndStableSort(t *testing.T) {
 	h := setup(t)
 	for i := 1; i <= 6; i++ {

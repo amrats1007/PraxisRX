@@ -6,12 +6,12 @@
   margin-bottom: 5px;
 }
 .app-shell .card.medical-history-card > .card-title h2 {
-  font-size: 26px;
-  line-height: 1.5;
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
 }
 .medical-history-subtitle {
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--font-size-small);
   margin: 0 0 20px;
 }
 .medical-history-form {
@@ -58,9 +58,7 @@
   min-width: 0;
 }
 .medical-history-body {
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  padding: 18px;
+  padding: 0;
   min-width: 0;
 }
 .medical-history-assessments,
@@ -87,11 +85,16 @@
 .medical-history-narrative .field > span {
   display: flex;
   align-items: center;
-  gap: 9px;
-  font-size: 17px;
-  line-height: 1.5;
-  font-weight: 700;
-  margin: 0 0 22px;
+  gap: var(--space-2);
+  font-size: var(--font-size-label);
+  line-height: var(--line-label);
+  font-weight: 600;
+  margin: 0;
+}
+.medical-history-assessment h3 {
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
+  margin-block-end: var(--space-4);
 }
 .medical-history-assessment:first-child h3 svg {
   color: var(--danger);
@@ -105,7 +108,7 @@
 .medical-history-card textarea {
   min-width: 0;
   max-width: 100%;
-  font-size: 14px;
+  font-size: var(--font-size-control);
 }
 .medical-history-card :is(input, select, textarea):disabled {
   color: var(--navy);
@@ -114,13 +117,14 @@
   cursor: default;
 }
 .medical-history-card select {
-  min-height: 42px;
+  min-height: var(--control-height);
 }
 .medical-history-assessment > .field select {
-  height: 42px;
-  padding: 8px 12px;
+  height: var(--control-height);
+  padding: var(--space-1) var(--space-3);
 }
 .medical-history-entry-table {
+  --control-height: var(--control-height-compact);
   --history-columns: repeat(3, minmax(0, 1fr)) 32px;
   border: 1px solid var(--border);
   border-radius: 7px;
@@ -128,7 +132,7 @@
   margin-bottom: 16px;
 }
 .medical-history-entry-table[data-kind="condition"] {
-  --history-columns: minmax(0, 1.1fr) minmax(0, 0.85fr) minmax(0, 1.1fr)
+  --history-columns: minmax(0, 1.1fr) minmax(0, 0.85fr) minmax(148px, 1.1fr)
     minmax(0, 1.2fr) 32px;
 }
 .medical-history-column-headings,
@@ -141,7 +145,7 @@
 }
 .medical-history-column-headings {
   background: var(--bg);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-weight: 600;
   border-bottom: 1px solid var(--border);
 }
@@ -174,17 +178,18 @@
 }
 .medical-history-form > fieldset:disabled .medical-history-read-value {
   display: block;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   font-weight: 400;
-  line-height: 1.7;
+  line-height: var(--line-body);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .medical-history-entry-row :is(input, select) {
   width: 100%;
-  min-height: 36px;
+  height: var(--control-height-compact);
+  min-height: var(--control-height-compact);
   padding: 6px;
-  font-size: 13px;
+  font-size: var(--font-size-control);
 }
 .medical-history-entry-row :is(input, select):disabled {
   background: transparent;
@@ -203,7 +208,7 @@
 }
 .medical-history-empty {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-small);
   padding: 12px;
   margin: 0;
 }
@@ -224,12 +229,12 @@
   row-gap: 28px;
 }
 .medical-history-narrative .field > span {
-  margin-bottom: 5px;
+  margin-bottom: 0;
 }
 .medical-history-narrative textarea {
   width: 100%;
   min-height: 100px;
-  line-height: 1.7;
+  line-height: var(--line-control);
 }
 .medical-history-form .form-actions {
   display: flex;
@@ -276,10 +281,10 @@
     padding: 16px;
   }
   .app-shell .card.medical-history-card > .card-title h2 {
-    font-size: 23px;
+    font-size: var(--font-size-section);
   }
   .medical-history-body {
-    padding: 14px;
+    padding: 0;
   }
   .medical-history-assessments,
   .medical-history-narratives {

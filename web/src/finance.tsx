@@ -1,5 +1,7 @@
+import { hasOperation } from "./permissions";
 import { useEffect, useState } from "react";
 import { PatientName } from "./patient-name";
+import { ApplicationScope } from "./application-access";
 import { api, field, list, children, type Row } from "./api";
 import { Attachments } from "./communication";
 import {
@@ -121,6 +123,8 @@ export function Finance({
   const canReadFinance =
     guardian ||
     [
+      "payments.read",
+      "refunds.read",
       "payments.record",
       "payments.verify",
       "refunds.request",
@@ -167,7 +171,12 @@ export function Finance({
   );
   const transfers = useResource<Row[]>(
     isolated ||
-      (!guardian && !(can("payments.record") || can("payments.verify")))
+      (!guardian &&
+        !(
+          can("payments.read") ||
+          can("payments.record") ||
+          can("payments.verify")
+        ))
       ? null
       : patientId
         ? prefix + "/transfer-reports?patientId=" + patientId
@@ -180,6 +189,7 @@ export function Finance({
     !reads("refunds") ||
       (!guardian &&
         !(
+          can("refunds.read") ||
           can("refunds.request") ||
           can("refunds.approve") ||
           can("refunds.execute")
@@ -193,7 +203,9 @@ export function Finance({
     "page",
   );
   const register = useResource<Row>(
-    !guardian && !administrative && can("payments.record")
+    !guardian &&
+      !administrative &&
+      (can("payments.read") || can("payments.record"))
       ? "/staff/register"
       : null,
   );
@@ -232,7 +244,15 @@ export function Finance({
       name: workflowContext.patientName || t("patient"),
     });
   return (
-    <>
+    <ApplicationScope
+      id={
+        tab === "charges"
+          ? "charges"
+          : tab === "refunds"
+            ? "refunds"
+            : "payments"
+      }
+    >
       {(!administrative || can("patients.read")) && (
         <div className="toolbar">
           <SelectPatient
@@ -417,7 +437,7 @@ export function Finance({
             {patientId &&
               !guardian &&
               !administrative &&
-              can("payments.record") && (
+              can("payments.create") && (
                 <Card title={lang === "ar" ? "إيصال نقدي" : "Cash receipt"}>
                   <State resource={visits}>
                     <CommandForm
@@ -609,7 +629,7 @@ export function Finance({
               </State>
             </Card>
             {patientId &&
-              (guardian || (!administrative && can("payments.record"))) && (
+              (guardian || (!administrative && can("payments.create"))) && (
                 <Card
                   title={
                     lang === "ar"
@@ -886,7 +906,7 @@ export function Finance({
           </Card>
         )}
       </div>
-    </>
+    </ApplicationScope>
   );
 }
 export function Stock({
@@ -895,7 +915,7 @@ export function Stock({
   view?:
     "products" | "receipts" | "containers" | "reconciliation" | "movements";
 }) {
-  const { t, lang } = useApp();
+  const { t, lang, actor } = useApp();
   const r = useResource<Row>("/staff/stock");
   const movements = useResource<Row[]>(
     view === "movements" ? "/staff/stock/movements" : null,
@@ -931,7 +951,7 @@ export function Stock({
       )}
       {(show("products") || show("receipts")) && (
         <div className="two-columns">
-          {show("products") && (
+          {show("products") && hasOperation(actor, "stock.create") && (
             <Card title={lang === "ar" ? "إضافة منتج" : "Add product"}>
               <CommandForm
                 onSubmit={(v) =>
@@ -981,7 +1001,7 @@ export function Stock({
               </CommandForm>
             </Card>
           )}
-          {show("receipts") && (
+          {show("receipts") && hasOperation(actor, "stock.create") && (
             <Card title={lang === "ar" ? "استلام توريد" : "Receive stock"}>
               <CommandForm
                 onSubmit={(v) =>
@@ -1106,7 +1126,7 @@ export function Stock({
               },
             ]}
           />
-          {selected && (
+          {selected && hasOperation(actor, "stock.manage") && (
             <CommandForm
               key={selected.id + "-" + selected.version}
               onSubmit={(v) =>

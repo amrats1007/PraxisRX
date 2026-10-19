@@ -126,7 +126,7 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 // A finite catalog never grants authority over a legacy wildcard account.
 func dominates(a core.Actor, target core.Actor) bool {
 	for _, p := range target.Permissions {
-		if !a.Can(p) {
+		if !retiredPermission(p) && !a.Can(p) {
 			return false
 		}
 	}
@@ -177,7 +177,7 @@ func (s *Service) access(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("invalid_input", 400))
 		return
 	}
-	validGrants := grants(a, b.Permissions)
+	validGrants := grants(a, currentPermissions(b.Permissions))
 	requested := core.Actor{Permissions: b.Permissions}
 	if id == a.ID || (!validGrants && !requested.Can("*")) {
 		core.Fail(w, r, core.E("forbidden", 403))
@@ -190,6 +190,21 @@ func (s *Service) access(w http.ResponseWriter, r *http.Request) {
 		}
 		if !dominates(a, target) {
 			return nil, core.E("forbidden", 403)
+		}
+		for _, permission := range b.Permissions {
+			if !retiredPermission(permission) {
+				continue
+			}
+			preserved := false
+			for _, existing := range target.Permissions {
+				if existing == permission {
+					preserved = true
+					break
+				}
+			}
+			if !preserved {
+				return nil, core.E("forbidden", 403)
+			}
 		}
 		// Role-only edits may retain identical legacy wildcard grants, but never
 		// create, expand or copy wildcard authority to another account.

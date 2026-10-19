@@ -93,7 +93,7 @@ func responseClient(t *testing.T, r *httptest.ResponseRecorder) authClient {
 func TestDelegationCannotDisableSuperior(t *testing.T) {
 	f := fixture(t)
 	f.actor("doctor", "staff", []string{"*"})
-	delegate := f.actor("delegate", "staff", []string{"users.manage"})
+	delegate := f.actor("delegate", "staff", []string{"users.manage", "users.delete"})
 	f.actor("subordinate", "staff", []string{})
 	wantStatus(t, f.request(delegate, "POST", "/api/v1/staff/users/doctor/access", "deny", `{"permissions":[],"active":false}`), 403)
 	wantStatus(t, f.request(delegate, "POST", "/api/v1/staff/users/subordinate/access", "allow", `{"permissions":[],"active":false}`), 200)
@@ -187,7 +187,7 @@ func TestStaffPermissionAlternatives(t *testing.T) {
 }
 func TestGuardianAccountCredentialLifecycle(t *testing.T) {
 	f := fixture(t)
-	secretary := f.actor("secretary", "staff", []string{"guardians.manage"})
+	secretary := f.actor("secretary", "staff", []string{"guardians.manage", "guardians.create"})
 	body := `{"name":"Parent","phone":"01000000000","identity":"ID-1","address":"Cairo"}`
 	first := f.request(secretary, "POST", "/api/v1/staff/guardian-accounts", "create-parent", body)
 	wantStatus(t, first, 200)

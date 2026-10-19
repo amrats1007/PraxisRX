@@ -57,9 +57,9 @@
   flex-wrap: nowrap;
   gap: 6px;
   min-width: 0;
-  font-size: 13px;
+  font-size: var(--font-size-small);
   font-weight: 700;
-  line-height: 1.4;
+  line-height: var(--line-body);
 }
 .reception-app-card-copy strong > span:first-child {
   min-width: 0;
@@ -69,9 +69,9 @@
 }
 .reception-app-card-copy small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-small);
   font-weight: 400;
-  line-height: 1.4;
+  line-height: var(--line-label);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -121,7 +121,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-small);
   color: var(--muted);
 }
 .reception-layout-tools select {
@@ -130,7 +130,7 @@
   padding: 8px;
 }
 .reception-layout-tools button {
-  font-size: 12px;
+  font-size: var(--font-size-action);
 }
 .reception-saved-view {
   display: flex;
@@ -164,7 +164,7 @@
   gap: 8px;
 }
 .reception-panel h2 {
-  font-size: 17px;
+  font-size: var(--font-size-section);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -180,7 +180,7 @@
   min-height: 32px;
   padding: 4px 8px;
   gap: 5px;
-  font-size: 12px;
+  font-size: var(--font-size-small);
   color: var(--muted);
 }
 .reception-panel-filters-toggle[aria-expanded="true"] {
@@ -232,7 +232,7 @@
 }
 .reception-filters label,
 .reception-booking-tools label {
-  font-size: 11px;
+  font-size: var(--font-size-small);
   color: var(--muted);
   display: flex;
   flex-direction: column;
@@ -254,11 +254,11 @@
   padding: 8px 14px;
   background: var(--teal-soft);
   color: var(--teal);
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .reception-filters details {
   width: 100%;
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .reception-filters details label {
   margin-block: 7px;
@@ -277,11 +277,11 @@
   background: var(--teal-soft);
   border-radius: 10px;
   padding: 9px;
-  font-size: 10px;
+  font-size: var(--font-size-small);
   color: var(--teal);
 }
 .reception-counts b {
-  font-size: 18px;
+  font-size: var(--font-size-section);
 }
 .reception-room {
   padding: 10px;
@@ -295,7 +295,7 @@
   gap: 10px;
 }
 .reception-room span {
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .reception-table-scroll {
   max-width: 100%;
@@ -304,10 +304,10 @@
 .reception-queue-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 .reception-queue-table th {
-  font-size: 10px;
+  font-size: var(--font-size-label);
   color: var(--muted);
   text-align: start;
   white-space: nowrap;
@@ -329,13 +329,13 @@
   min-height: 28px;
   font-weight: 600;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .reception-status {
   padding: 4px 8px;
   background: var(--bg);
   border-radius: 15px;
-  font-size: 10px;
+  font-size: var(--font-size-small);
 }
 .reception-status.waiting {
   background: var(--warning-bg);
@@ -345,7 +345,7 @@
   padding: 25px 10px;
   color: var(--muted);
   text-align: center;
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .reception-pagination {
   display: flex;
@@ -366,9 +366,9 @@
   height: 28px;
   padding-inline: 5px;
   border-radius: 7px;
-  background: var(--teal-soft);
-  color: var(--teal);
-  font-size: 12px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--font-size-small);
   font-variant-numeric: tabular-nums;
 }
 .reception-booking-tools {
@@ -395,7 +395,7 @@
   padding: 14px;
 }
 .reception-appointment-time {
-  font-size: 12px;
+  font-size: var(--font-size-small);
   color: var(--teal);
   font-weight: 700;
   background: var(--teal-soft);
@@ -404,11 +404,11 @@
   flex-shrink: 0;
 }
 .reception-appointment strong {
-  font-size: 13px;
+  font-size: var(--font-size-small);
   display: block;
 }
 .reception-appointment small {
-  font-size: 10px;
+  font-size: var(--font-size-small);
   color: var(--muted);
   display: block;
 }
@@ -474,7 +474,7 @@
     padding: 14px var(--workspace-content-gutter);
   }
   .reception-heading-actions > button {
-    font-size: 11px;
+    font-size: var(--font-size-action);
   }
   .reception-mobile-tabs {
     display: flex;
@@ -499,10 +499,10 @@
   }
   .reception-counts > span {
     padding: 6px;
-    font-size: 9px;
+    font-size: var(--font-size-small);
   }
   .reception-panel h2 {
-    font-size: 15px;
+    font-size: var(--font-size-section);
   }
   .reception-panels .reception-panel {
     position: relative !important;
@@ -515,11 +515,11 @@
     gap: 6px;
   }
   .reception-layout-tools label {
-    font-size: 10px;
+    font-size: var(--font-size-small);
   }
   .reception-layout-tools button {
     padding: 6px 9px;
-    font-size: 10px;
+    font-size: var(--font-size-action);
   }
   .reception-booking-tools label {
     flex-basis: 100%;
@@ -592,7 +592,7 @@
 }
 .task-source span {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--font-size-small);
 }
 .task-history-row {
   padding-block: 0.75rem;
@@ -614,7 +614,7 @@
 .reception-heading-actions button {
   min-height: 44px;
   padding: 7px 11px;
-  font-size: 14px;
+  font-size: var(--font-size-action);
   border-radius: 8px;
 }
 .reception-patient-search {
@@ -636,13 +636,16 @@
 }
 .reception-patient-search label {
   display: block;
-  font-size: 13px;
+  font-size: var(--font-size-small);
   font-weight: 600;
 }
 .reception-patient-search input {
   margin-top: 8px;
-  min-height: 44px;
+  min-height: var(--control-height);
   background: var(--bg);
+}
+.reception-patient-search .reception-heading-actions > button {
+  min-height: var(--control-height);
 }
 .reception-patient-search [role="listbox"] {
   display: grid;
@@ -686,18 +689,32 @@
 .reception-view-buttons button,
 .reception-layout-tools button,
 .reception-layout-tools select {
-  min-height: 39px;
+  min-height: var(--control-height);
   padding: 8px 11px;
-  font-size: 14px;
+  font-size: var(--font-size-control);
   border-radius: 8px;
 }
 .reception-layout-tools select {
-  min-height: 43px;
+  min-height: var(--control-height);
 }
-.reception-view-buttons button[aria-pressed="true"] {
-  background: var(--teal-soft);
-  border-color: var(--teal);
-  color: var(--teal);
+.reception-view-buttons
+  button:is([aria-pressed="true"], :hover, :active, :focus-visible) {
+  background: #e5e7eb;
+  border-color: #9ca3af;
+  color: #374151;
+}
+html[data-theme="dark"]
+  .reception-view-buttons
+  button:is([aria-pressed="true"], :hover, :active, :focus-visible) {
+  background: #374151;
+  border-color: #6b7280;
+  color: #f3f4f6;
+}
+.reception-view-buttons button:focus-visible {
+  outline-color: #6b7280;
+}
+html[data-theme="dark"] .reception-view-buttons button:focus-visible {
+  outline-color: #9ca3af;
 }
 .reception-panels {
   align-items: flex-start;
@@ -715,7 +732,7 @@
   border-bottom: 1px solid var(--border);
 }
 .reception-panel h2 {
-  font-size: 16px;
+  font-size: var(--font-size-section);
   font-weight: 600;
 }
 .reception-panel-count {
@@ -723,7 +740,7 @@
   border-radius: 5px;
   background: var(--teal-soft);
   color: var(--teal);
-  font-size: 11px;
+  font-size: var(--font-size-small);
 }
 .reception-filters,
 .reception-booking-tools {
@@ -743,7 +760,7 @@
 .reception-filters select,
 .reception-booking-tools input,
 .reception-booking-tools select {
-  min-height: 36px;
+  min-height: var(--control-height);
   padding: 6px 8px;
 }
 .reception-counts {
@@ -758,7 +775,7 @@
   justify-content: start;
 }
 .reception-counts b {
-  font-size: 13px;
+  font-size: var(--font-size-small);
 }
 .reception-queue-heading {
   display: flex;
@@ -828,7 +845,7 @@
 }
 .reception-child {
   min-height: 25px;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   text-align: start;
   overflow-wrap: anywhere;
 }
@@ -848,14 +865,14 @@
 .reception-row-identity {
   display: block;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-small);
   overflow-wrap: anywhere;
 }
 .reception-queue-table td[data-column="slot"] {
   flex: 0 0 74px;
   order: -1;
   color: var(--teal);
-  font-size: 14px;
+  font-size: var(--font-size-label);
   margin-inline-start: auto;
 }
 .reception-queue-table
@@ -866,7 +883,7 @@
   background: var(--bg);
   border-radius: 5px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-label);
 }
 .reception-queue-table td[data-column="arrival"]::before,
 .reception-queue-table td[data-column="queueOrder"]::before {
@@ -875,7 +892,7 @@
 .reception-status {
   padding: 2px 7px;
   border-radius: 5px;
-  font-size: 11px;
+  font-size: var(--font-size-small);
 }
 .reception-status.settled,
 .reception-status.complete {
@@ -947,7 +964,8 @@
   background: var(--teal-soft);
   box-shadow: inset 0 0 0 2px var(--teal);
 }
-.reception-reorder-instructions {
+.reception-reorder-instructions,
+.reception-reorder-announcement {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -964,7 +982,7 @@
   align-items: center;
   gap: 6px;
   margin: 8px 14px;
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .reception-reorder-feedback [role="alert"] {
   color: var(--danger);
@@ -983,7 +1001,7 @@
   min-height: 33px;
   padding: 5px 9px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-action);
 }
 .reception-visit-icon-actions {
   display: flex;
@@ -1078,7 +1096,7 @@
   border-radius: 9px;
   background: var(--bg);
   color: var(--teal);
-  font-size: 18px;
+  font-size: var(--font-size-section);
   font-weight: 600;
 }
 .registration-save {
@@ -1092,7 +1110,7 @@
   align-items: flex-end;
   gap: 8px 12px;
   min-width: 0;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   font-weight: 400;
   color: var(--text);
 }
@@ -1107,7 +1125,7 @@
 @media (max-width: 600px) {
   .app-shell[data-reception="true"]
     :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
-    font-size: 16px;
+    font-size: var(--font-size-control);
   }
   .reception-patient-search {
     padding: 12px;
@@ -1126,20 +1144,20 @@
     min-height: 44px;
   }
   .reception-patient-search input {
-    font-size: 16px;
+    font-size: var(--font-size-control);
   }
 }
 
 /* Complete the approved reception concept across applications and states. */
 .app-shell[data-reception="true"] .workspace-main {
-  font-size: 14px;
-  line-height: 1.65;
+  font-size: var(--font-size-body);
+  line-height: var(--line-body);
 }
 .reception-app-count {
   flex-shrink: 0;
   padding: 0 6px;
   border-radius: 5px;
-  font-size: 11px;
+  font-size: var(--font-size-small);
   color: var(--teal);
   background: var(--teal-soft);
   font-variant-numeric: tabular-nums;
@@ -1152,10 +1170,10 @@
 }
 .reception-app-page > h1 {
   margin: 0 0 12px;
-  font-size: 17px;
+  font-size: var(--font-size-page);
 }
 .reception-panel h2 {
-  font-size: 17px;
+  font-size: var(--font-size-section);
 }
 .reception-queue-table td[data-column="slot"] {
   flex-basis: 64px;
@@ -1174,7 +1192,7 @@
   gap: 8px;
   margin: 15px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .reception-desk-footer svg {
   color: var(--teal);
@@ -1209,7 +1227,7 @@
 }
 .reception-booking-tools > details {
   width: 100%;
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .reception-booking-tools details > label {
   display: flex;
@@ -1231,7 +1249,7 @@
 .reception-cancellation-form label {
   display: grid;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .reception-cancellation-form textarea {
   min-height: 90px;
@@ -1248,7 +1266,7 @@
 .modal-subtitle {
   margin: 5px 0 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-small);
   font-weight: 400;
 }
 @media (max-width: 720px) {
@@ -1288,7 +1306,7 @@
     padding: 10px;
   }
   .reception-panel h2 {
-    font-size: 15px;
+    font-size: var(--font-size-section);
     gap: 5px;
   }
   .reception-panel h2 svg {
@@ -1298,7 +1316,7 @@
   .reception-panel-filters-toggle {
     padding-inline: 5px;
     gap: 3px;
-    font-size: 11px;
+    font-size: var(--font-size-small);
   }
 }
 @media (pointer: coarse) {
@@ -1309,6 +1327,6 @@
   }
   .app-shell[data-reception="true"]
     :is(input:not([type="checkbox"]):not([type="radio"]), select) {
-    min-height: 44px;
+    min-height: var(--control-height);
   }
 }

@@ -118,7 +118,7 @@ func (s *Service) advancePayment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	ctx := financeAuthority(r.Context(), "payments.record", func(tx *sql.Tx) error { return advanceIdentity(r.Context(), tx, id, in.PaymentID) })
+	ctx := financeAuthority(r.Context(), "payments.create", func(tx *sql.Tx) error { return advanceIdentity(r.Context(), tx, id, in.PaymentID) })
 	r = r.WithContext(ctx)
 	s.command(w, r, "payment.advance", id, in, func(tx *sql.Tx) (any, error) {
 		var status string

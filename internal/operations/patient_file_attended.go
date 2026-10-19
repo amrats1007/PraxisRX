@@ -9,7 +9,7 @@ import (
 // general registry/clinical history access. It never follows a merge alias.
 func (s *Service) attendedBindingVisits(w http.ResponseWriter, r *http.Request) {
 	a := core.ActorFrom(r.Context())
-	if a.Portal != "staff" || !a.Can("guardians.manage") {
+	if a.Portal != "staff" || !core.CanAny(a, core.PermissionEntry("guardians.manage")) {
 		core.Fail(w, r, core.E("forbidden", 403))
 		return
 	}

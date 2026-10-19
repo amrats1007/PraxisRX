@@ -7,7 +7,7 @@ import (
 
 func TestRecoveryExternalLinkedVersionUsesActualSessionAuthorityAndOriginalAnchor(t *testing.T) {
 	a, _, _ := fileFixture(t)
-	capture := fileActor(t, a, "recovery-capture", "staff", []string{"results.capture"})
+	capture := fileActor(t, a, "recovery-capture", "staff", []string{"results.create"})
 	out := fileJSON(t, a, capture, "POST", "/api/v1/staff/external-results", "recovery-create", `{"patientId":"child","name":"CBC","category":"lab","result":{}}`)
 	fileStatus(t, out, 200)
 	id := fileData(t, out)["id"].(string)

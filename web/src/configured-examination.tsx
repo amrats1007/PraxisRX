@@ -49,7 +49,7 @@ export function ConfiguredExamination({
       {!fields.length ? (
         <p className="muted">
           {ar
-            ? "أضف بنود الفحص وفعّلها من إعدادات النظام ← بنود الفحص الطبى."
+            ? "أضف بنود الفحص وفعّلها من إعدادات النظام ← الفحص الطبى."
             : "Add and enable examination fields in system settings → Medical examination fields."}
         </p>
       ) : (

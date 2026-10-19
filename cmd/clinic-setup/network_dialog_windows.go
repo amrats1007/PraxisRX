@@ -100,7 +100,7 @@ func newHostNetworkDialog(w *wizard, adapters []setup.NetworkAdapter, current *s
 			}
 			return nil, nil, err
 		}
-		dpi := min(w.theme.DPI, int(work.Right-work.Left)*96/(560+32), int(work.Bottom-work.Top)*96/(layout.height+32))
+		dpi := min(w.theme.DPI, int(work.Right-work.Left)*96/(networkDialogWidth+32), int(work.Bottom-work.Top)*96/(layout.height+32))
 		if dpi >= presentation.DPI {
 			break
 		}
@@ -122,7 +122,7 @@ func newHostNetworkDialog(w *wizard, adapters []setup.NetworkAdapter, current *s
 	}
 	view := &wizard{theme: presentation, lang: w.lang, dark: w.dark, window: w.window}
 	bodyHeight := layout.height - 178
-	d, err := newSetupDialog(view, w.window, uiText(w.lang, "networkTitle"), "", preview, setupDialogCopy{headingKey: "networkHeading", detailsKey: "networkDetails", dismissKey: "networkCancel", actionKey: "networkApply", minimumBodyHeight: bodyHeight, maximumBodyHeight: bodyHeight, dismissWidth: 90})
+	d, err := newSetupDialog(view, w.window, uiText(w.lang, "networkTitle"), "", preview, setupDialogCopy{headingKey: "networkHeading", detailsKey: "networkDetails", dismissKey: "networkCancel", actionKey: "networkApply", minimumBodyHeight: bodyHeight, maximumBodyHeight: bodyHeight, dismissWidth: 90, width: networkDialogWidth})
 	if err != nil {
 		if ownTheme {
 			presentation.Close()
@@ -155,8 +155,11 @@ func newHostNetworkDialog(w *wizard, adapters []setup.NetworkAdapter, current *s
 		}
 		controls[id] = h
 		d.theme.StyleControl(id, h)
-		if class == "EDIT" || id == networkDescriptionControl || id == networkAddressControl {
+		if class == "EDIT" {
 			procSendMessage.Call(h, 0x0030, d.theme.LatinFont, 0)
+		}
+		if id == networkDescriptionControl || id == networkAddressControl {
+			procSendMessage.Call(h, 0x0030, d.theme.LatinSmallFont, 0)
 		}
 		return nil
 	}
@@ -217,7 +220,7 @@ func newHostNetworkDialog(w *wizard, adapters []setup.NetworkAdapter, current *s
 	// The generic dialog's single-line subheading uses a fixed box. This form
 	// measures and reserves its Arabic/English caption instead of clipping it.
 	head, _, _ := user32.NewProc("GetDlgItem").Call(d.window, errorLabelControl)
-	if h, measureErr := networkTextHeight(d.theme, uiText(w.lang, "networkDetails"), d.width-56, d.theme.TextFont()); measureErr == nil {
+	if h, measureErr := networkTextHeight(d.theme, uiText(w.lang, "networkDetails"), d.width-56, d.theme.SmallTextFont()); measureErr == nil {
 		procMoveWindow.Call(head, uintptr(d.theme.px(28)), uintptr(d.theme.px(67)), uintptr(d.theme.px(d.width-56)), uintptr(d.theme.px(h)), 0)
 	}
 	selected := 0

@@ -31,15 +31,32 @@ func TestMissingHistoricalDatabaseNeverInitializesEmptyClinic(t *testing.T) {
 }
 func TestPortableExportFailureReturnsActionableErrorBeforeHeaders(t *testing.T) {
 	a := testApp(t)
-	r := httptest.NewRequest("POST", "/api/v1/staff/backups/export", nil)
-	r.Header.Set("Idempotency-Key", "export-test")
-	w := httptest.NewRecorder()
-	a.export(w, r)
+	manager := fileActor(t, a, "backup-manager", "staff", []string{"backup.manage", "backup.create"})
+	w := fileJSON(t, a, manager, "POST", "/api/v1/staff/backups/export", "export-test", "{}")
 	if w.Code != 503 || !strings.Contains(w.Body.String(), "backup_export_failed") {
 		t.Fatalf("expected safe failure, got %d %s", w.Code, w.Body.String())
 	}
 	if strings.Contains(w.Header().Get("Content-Type"), "zip") {
 		t.Fatal("failed export advertised as valid ZIP")
+	}
+}
+
+func TestPortableExportRequiresManagementBeyondSnapshotCreation(t *testing.T) {
+	a := testApp(t)
+	if _, err := a.Backup.InitializeRecovery("synthetic portable export recovery phrase"); err != nil {
+		t.Fatal(err)
+	}
+	creator := fileActor(t, a, "backup-creator", "staff", []string{"backup.create"})
+	reader := fileActor(t, a, "backup-reader", "staff", []string{"backup.read"})
+	manager := fileActor(t, a, "backup-manager", "staff", []string{"backup.manage", "backup.create"})
+	if out := fileJSON(t, a, creator, "POST", "/api/v1/staff/backups/export", "creator-export", "{}"); out.Code != 403 {
+		t.Fatalf("snapshot creator exported portable backup: HTTP %d", out.Code)
+	}
+	fileStatus(t, fileJSON(t, a, reader, "POST", "/api/v1/staff/backups/export", "reader-export", "{}"), 403)
+	out := fileJSON(t, a, manager, "POST", "/api/v1/staff/backups/export", "manager-export", "{}")
+	fileStatus(t, out, 200)
+	if out.Header().Get("Content-Type") != "application/zip" || !strings.HasPrefix(out.Body.String(), "PK") {
+		t.Fatal("authorized portable export did not return a ZIP archive")
 	}
 }
 func TestRemoteAccessRequiresExplicitEnablementAndExactOrigin(t *testing.T) {

@@ -98,7 +98,11 @@ func (s *Service) bookingRequestRoutes(m *http.ServeMux, mw core.Middleware) {
 		}
 		s.route(m, mw, "GET", portal+"/booking-requests", permission, s.bookingRequests)
 		s.route(m, mw, "GET", portal+"/booking-requests/{id}", permission, s.bookingRequestDetail)
-		s.route(m, mw, "POST", portal+"/booking-requests/{id}/cancel", permission, s.decideBookingRequest("cancelled"))
+		cancelPermission := permission
+		if portal == "staff" {
+			cancelPermission = "appointments.delete"
+		}
+		s.route(m, mw, "POST", portal+"/booking-requests/{id}/cancel", cancelPermission, s.decideBookingRequest("cancelled"))
 	}
 	s.route(m, mw, "POST", "guardian/booking-requests", "", s.createBookingRequest)
 	s.route(m, mw, "POST", "staff/booking-requests/{id}/approve", "appointments.review", s.decideBookingRequest("approved"))
@@ -115,7 +119,7 @@ func (s *Service) bookingRequestReadTx(r *http.Request) (*sql.Tx, error) {
 		current, readErr := receptionStoredActor(r.Context(), tx, actor.ID)
 		if readErr != nil {
 			err = readErr
-		} else if !actor.Can("appointments.review") || !current.Can("appointments.review") {
+		} else if !sharedBookingRead(actor, current) {
 			err = core.E("forbidden", 403)
 		}
 	} else if actor.Portal == "guardian" {
@@ -415,4 +419,13 @@ func (s *Service) decideBookingRequest(target string) http.HandlerFunc {
 			return map[string]any{"request": current, "appointment": appointment, "outcome": outcome}, nil
 		})
 	}
+}
+
+func sharedBookingRead(claimed, current core.Actor) bool {
+	for _, permission := range strings.Split(core.ReadPermissionEntry("appointments.review"), "|") {
+		if claimed.Can(permission) && current.Can(permission) {
+			return true
+		}
+	}
+	return false
 }

@@ -50,6 +50,17 @@ func TestClinicSectionsSaveIndependently(t *testing.T) {
 				if err := json.Unmarshal([]byte(raw), &saved); err != nil {
 					t.Fatal(err)
 				}
+				for _, collection := range []string{"phones", "services"} {
+					if items, ok := saved[collection].([]any); ok {
+						for _, item := range items {
+							row := item.(map[string]any)
+							if row["id"] == nil || row["id"] == "" {
+								t.Fatalf("missing stable identity: %s", raw)
+							}
+							delete(row, "id")
+						}
+					}
+				}
 				if actualVersion != version+1 || !reflect.DeepEqual(saved, expected) {
 					t.Fatalf("section %s changed another section: %s", section, raw)
 				}

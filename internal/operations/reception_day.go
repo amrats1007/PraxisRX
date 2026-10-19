@@ -26,6 +26,8 @@ type ReceptionRow struct {
 	NationalID             string                     `json:"nationalId,omitempty"`
 	DOB                    string                     `json:"dob"`
 	DOBEstimated           bool                       `json:"dobEstimated"`
+	Gender                 string                     `json:"gender"`
+	Phone                  string                     `json:"phone"`
 	AppointmentID          string                     `json:"appointmentId,omitempty"`
 	RegistrationOrigin     string                     `json:"registrationOrigin,omitempty"`
 	BookingDay             string                     `json:"bookingDay,omitempty"`
@@ -41,6 +43,7 @@ type ReceptionRow struct {
 	Priority               string                     `json:"priority"`
 	Source                 string                     `json:"source"`
 	Notes                  string                     `json:"notes"`
+	CancellationReason     string                     `json:"cancellationReason,omitempty"`
 	PaymentMode            string                     `json:"paymentMode,omitempty"`
 	TransferType           string                     `json:"transferType,omitempty"`
 }
@@ -49,6 +52,7 @@ type ReceptionCounts struct {
 	Waiting          int `json:"waiting"`
 	InRoom           int `json:"inRoom"`
 	PostConsultation int `json:"postConsultation"`
+	Cancelled        int `json:"cancelled"`
 	Previous         int `json:"previous"`
 }
 type ReceptionDay struct {
@@ -101,7 +105,7 @@ func (s *Service) validateReceptionFilters(ctx context.Context, a core.Actor, f 
 		value   string
 		choices []string
 	}{
-		{f.Status, []string{"", "all", "expected", "arrived", "waiting", "in_room", "post_consultation", "previous"}},
+		{f.Status, []string{"", "all", "expected", "arrived", "waiting", "in_room", "post_consultation", "cancelled", "previous"}},
 		{f.Priority, []string{"", "all", "normal", "urgent"}},
 		{f.Sort, []string{"", "queue", "slot", "arrival", "name"}},
 	} {
@@ -149,19 +153,28 @@ func (s *Service) validateReceptionFilters(ctx context.Context, a core.Actor, f 
 const receptionCandidates = `WITH RECURSIVE family(root_id,id) AS (
  SELECT id,id FROM patients WHERE canonical_id IS NULL UNION SELECT f.root_id,p.id FROM patients p JOIN family f ON p.canonical_id=f.id
 ), candidates AS (
- SELECT 'appointment:'||a.id AS id,'expected' AS kind,a.patient_id,f.root_id AS canonical_patient_id,p.name AS patient_name,p.dob,p.dob_estimated,a.id AS appointment_id,'' AS visit_id,a.version,'expected' AS status,a.start_at AS slot_at,'' AS arrived_at,? AS operating_day,NULL AS queue_order,a.visit_type,a.priority,a.source,a.notes,0 AS occupied,'' AS registration_origin,COALESCE(bp.booking_day,'') AS booking_day,bp.booking_order
+ SELECT 'appointment:'||a.id AS id,'expected' AS kind,a.patient_id,f.root_id AS canonical_patient_id,p.name AS patient_name,p.dob,p.dob_estimated,a.id AS appointment_id,'' AS visit_id,a.version,'expected' AS status,a.start_at AS slot_at,'' AS arrived_at,? AS operating_day,NULL AS queue_order,a.visit_type,a.priority,a.source,a.notes,0 AS occupied,'' AS registration_origin,COALESCE(bp.booking_day,'') AS booking_day,bp.booking_order,'' AS cancellation_reason
  FROM appointments a JOIN patients p ON p.id=a.patient_id LEFT JOIN family f ON f.id=p.id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id
  WHERE a.status<>'cancelled' AND NOT EXISTS(SELECT 1 FROM visits v WHERE v.appointment_id=a.id)
  AND (bp.booking_day=? OR (bp.appointment_id IS NULL AND substr(a.start_at,1,19)>=substr(?,1,19) AND substr(a.start_at,1,19)<substr(?,1,19)))
  UNION ALL
- SELECT CASE WHEN v.appointment_id IS NULL THEN 'visit:'||v.id ELSE 'appointment:'||v.appointment_id END,'visit',v.patient_id,f.root_id,p.name,p.dob,p.dob_estimated,COALESCE(v.appointment_id,''),v.id,v.version,v.status,v.slot_at,v.arrived_at,COALESCE(reg.operating_day,''),v.queue_order,v.visit_type,v.priority,COALESCE(reg.source,a.source,'walk-in'),COALESCE(reg.notes,a.notes,''),EXISTS(SELECT 1 FROM room_sessions rs WHERE rs.visit_id=v.id AND rs.exited_at IS NULL),COALESCE(origin.origin,''),COALESCE(bp.booking_day,''),bp.booking_order
+ SELECT CASE WHEN v.appointment_id IS NULL THEN 'visit:'||v.id ELSE 'appointment:'||v.appointment_id END,'visit',v.patient_id,f.root_id,p.name,p.dob,p.dob_estimated,COALESCE(v.appointment_id,''),v.id,v.version,v.status,v.slot_at,v.arrived_at,COALESCE(reg.operating_day,''),v.queue_order,v.visit_type,v.priority,COALESCE(reg.source,a.source,'walk-in'),COALESCE(reg.notes,a.notes,''),EXISTS(SELECT 1 FROM room_sessions rs WHERE rs.visit_id=v.id AND rs.exited_at IS NULL),COALESCE(origin.origin,''),COALESCE(bp.booking_day,''),bp.booking_order,CASE WHEN v.status='cancelled' THEN v.cancellation_reason ELSE '' END
  FROM visits v JOIN patients p ON p.id=v.patient_id LEFT JOIN family f ON f.id=p.id LEFT JOIN appointments a ON a.id=v.appointment_id LEFT JOIN visit_registration reg ON reg.visit_id=v.id LEFT JOIN visit_registration_origins origin ON origin.visit_id=v.id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=v.appointment_id
- WHERE v.status IN ('waiting','in_room') OR (v.status='post_consultation' AND (reg.operating_day=? OR (reg.visit_id IS NULL AND substr(v.arrived_at,1,19)>=substr(?,1,19) AND substr(v.arrived_at,1,19)<substr(?,1,19))))
+ WHERE v.status IN ('waiting','in_room') OR (
+ v.status='post_consultation' AND (
+ reg.operating_day=? OR (
+ reg.visit_id IS NULL AND substr(v.arrived_at,1,19)>=substr(?,1,19) AND substr(v.arrived_at,1,19)<substr(?,1,19)
+ ) OR EXISTS(
+ SELECT 1 FROM room_sessions rs WHERE rs.visit_id=v.id AND julianday(rs.exited_at)>=julianday(?) AND julianday(rs.exited_at)<julianday(?)
+ )))
+ OR (v.status='cancelled' AND julianday(COALESCE(NULLIF(v.cancelled_at,''),NULLIF(reg.operating_day,'')||'T12:00:00+03:00',v.arrived_at))>=julianday(?) AND julianday(COALESCE(NULLIF(v.cancelled_at,''),NULLIF(reg.operating_day,'')||'T12:00:00+03:00',v.arrived_at))<julianday(?))
 )
  SELECT c.*,CAST((SELECT number FROM patient_numbers WHERE patient_id=c.patient_id) AS TEXT),
  COALESCE(CAST((SELECT number FROM patient_numbers WHERE patient_id=c.canonical_patient_id) AS TEXT),''),
  COALESCE((SELECT payment_mode FROM appointment_payment_choices WHERE appointment_id=c.appointment_id),''),
- COALESCE((SELECT transfer_type FROM appointment_payment_choices WHERE appointment_id=c.appointment_id),'')
+ COALESCE((SELECT transfer_type FROM appointment_payment_choices WHERE appointment_id=c.appointment_id),''),
+ COALESCE((SELECT gender FROM patients WHERE id=c.canonical_patient_id),'unknown'),
+ COALESCE((SELECT phone FROM patients WHERE id=c.canonical_patient_id),'')
  FROM candidates c LEFT JOIN patient_search_terms t ON t.patient_id=c.canonical_patient_id`
 
 func scanReceptionRow(rs *sql.Rows, loc *time.Location) (ReceptionRow, bool, error) {
@@ -169,7 +182,7 @@ func scanReceptionRow(rs *sql.Rows, loc *time.Location) (ReceptionRow, bool, err
 	var canonical sql.NullString
 	var order, bookingOrder sql.NullInt64
 	var occupied bool
-	err := rs.Scan(&row.ID, &row.Kind, &row.PatientID, &canonical, &row.PatientName, &row.DOB, &row.DOBEstimated, &row.AppointmentID, &row.VisitID, &row.Version, &row.Status, &row.SlotAt, &row.ArrivedAt, &row.OperatingDay, &order, &row.VisitType, &row.Priority, &row.Source, &row.Notes, &occupied, &row.RegistrationOrigin, &row.BookingDay, &bookingOrder, &row.PatientNumber, &row.CanonicalPatientNumber, &row.PaymentMode, &row.TransferType)
+	err := rs.Scan(&row.ID, &row.Kind, &row.PatientID, &canonical, &row.PatientName, &row.DOB, &row.DOBEstimated, &row.AppointmentID, &row.VisitID, &row.Version, &row.Status, &row.SlotAt, &row.ArrivedAt, &row.OperatingDay, &order, &row.VisitType, &row.Priority, &row.Source, &row.Notes, &occupied, &row.RegistrationOrigin, &row.BookingDay, &bookingOrder, &row.CancellationReason, &row.PatientNumber, &row.CanonicalPatientNumber, &row.PaymentMode, &row.TransferType, &row.Gender, &row.Phone)
 	if err != nil {
 		return row, false, err
 	}
@@ -245,7 +258,7 @@ func receptionPreparationMatches(row ReceptionRow, filter string) bool {
 }
 func (s *Service) readReceptionDay(ctx context.Context, a core.Actor, day string, limit, offset int, f receptionFilters) (ReceptionDay, error) {
 	out := ReceptionDay{Rows: []ReceptionRow{}, Rooms: []ReceptionRow{}}
-	if !receptionQueueRead(a) && !(a.Portal == "staff" && a.Can("visits.intake")) {
+	if !receptionQueueRead(a) && !(a.Portal == "staff" && core.CanAny(a, core.ReadPermissionEntry("visits.intake"))) {
 		return out, core.E("forbidden", 403)
 	}
 	if limit < 1 || limit > 500 || offset < 0 || offset > 10000000 {
@@ -279,7 +292,7 @@ func (s *Service) readReceptionDay(ctx context.Context, a core.Actor, day string
 		return out, err
 	}
 	defer tx.Rollback()
-	args := []any{out.Day, out.Day, core.Time(start), core.Time(next), out.Day, core.Time(start), core.Time(next)}
+	args := []any{out.Day, out.Day, core.Time(start), core.Time(next), out.Day, core.Time(start), core.Time(next), core.Time(start), core.Time(next), core.Time(start), core.Time(next)}
 	where := " WHERE 1=1"
 	if f.AttendedOnly || !receptionQueueRead(a) {
 		where += " AND c.kind='visit'"
@@ -320,6 +333,9 @@ func (s *Service) readReceptionDay(ctx context.Context, a core.Actor, day string
 		}
 		if row.Status == "post_consultation" {
 			out.Counts.PostConsultation++
+		}
+		if row.Status == "cancelled" {
+			out.Counts.Cancelled++
 		}
 		// Status facets retain the other list filters; only matching rows page.
 		if !receptionStatusMatches(row, out.Day, f.Status) {
@@ -375,7 +391,7 @@ func (s *Service) readReceptionDay(ctx context.Context, a core.Actor, day string
 	}
 	out.HasMore = matched > offset+len(out.Rows)
 	// Occupied room is independent from pagination, status/search filters, and booking day.
-	rs, err = tx.QueryContext(ctx, receptionCandidates+" WHERE c.occupied=1 ORDER BY c.id", out.Day, out.Day, core.Time(start), core.Time(next), out.Day, core.Time(start), core.Time(next))
+	rs, err = tx.QueryContext(ctx, receptionCandidates+" WHERE c.occupied=1 ORDER BY c.id", out.Day, out.Day, core.Time(start), core.Time(next), out.Day, core.Time(start), core.Time(next), core.Time(start), core.Time(next), core.Time(start), core.Time(next))
 	if err != nil {
 		return out, err
 	}

@@ -45,7 +45,7 @@ func TestReceptionPreferencesValidateViewsAndCapabilities(t *testing.T) {
 		body string
 		want int
 	}{
-		{strings.Replace(preferenceBody, `"queueShare":55`, `"queueShare":66`, 1), 400},
+		{strings.Replace(preferenceBody, `"queueShare":55`, `"queueShare":100`, 1), 400},
 		{strings.Replace(preferenceBody, `"columns":["name","status","queueOrder"]`, `"columns":["patientId"]`, 1), 400},
 		{strings.Replace(preferenceBody, `"views":[]`, `"views":[{"id":"mine","name":"Urgent","panel":"queue","filters":{"search":"child"},"sort":"queue"}]`, 1), 400},
 		{strings.Replace(preferenceBody, `"views":[]`, `"views":[{"id":"mine","name":"Urgent","panel":"queue","filters":{"priority":"urgent"},"sort":"queue"}]`, 1), 200},
@@ -63,6 +63,19 @@ func TestReceptionPreferencesValidateViewsAndCapabilities(t *testing.T) {
 		if w.Code != 200 {
 			t.Fatal(permission, w.Code, w.Body.String())
 		}
+	}
+}
+
+func TestReceptionPreferencesAllowPixelConstrainedWidths(t *testing.T) {
+	for share, want := range map[string]int{"1": 200, "35": 200, "70": 200, "99": 200, "0": 400, "100": 400} {
+		t.Run(share, func(t *testing.T) {
+			h := setup(t)
+			body := strings.Replace(preferenceBody, `"queueShare":55`, `"queueShare":`+share, 1)
+			code, out := h.call("staff", "PUT", "reception/preferences", body, "width")
+			if code != want {
+				t.Fatal(code, want, out)
+			}
+		})
 	}
 }
 

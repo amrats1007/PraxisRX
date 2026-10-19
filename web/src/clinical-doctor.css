@@ -28,13 +28,13 @@
 }
 .clinical-summary-identity strong {
   display: block;
-  font-size: 23px;
-  line-height: 1.5;
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
   overflow-wrap: anywhere;
 }
 .clinical-summary-identity small {
   display: block;
-  font-size: 13px;
+  font-size: var(--font-size-small);
   color: var(--muted);
 }
 .clinical-summary-facts {
@@ -54,13 +54,13 @@
 }
 .clinical-summary-facts dt {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   margin-bottom: 8px;
 }
 .clinical-summary-facts dd {
   margin: 0;
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: var(--font-size-body);
+  line-height: var(--line-body);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -69,7 +69,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--font-size-small);
   padding: 5px 12px;
   border-radius: 20px;
 }
@@ -85,7 +85,7 @@
 }
 .clinical-summary-date small {
   display: block;
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .clinical-summary-date > span {
   white-space: nowrap;
@@ -96,7 +96,7 @@
 }
 .clinical-summary-observations {
   grid-column: 1 / -1;
-  font-size: 13px;
+  font-size: var(--font-size-small);
   border-top: 1px solid var(--border);
   padding-top: 12px;
 }
@@ -115,25 +115,21 @@
   margin-bottom: 24px;
 }
 .app-shell[data-doctor="true"] .clinical-workspace > .toolbar .field {
-  position: relative;
-  gap: 0;
+  gap: var(--space-2);
   min-width: 0;
 }
 .app-shell[data-doctor="true"] .clinical-workspace > .toolbar .field > span {
-  position: absolute;
-  inset-inline: 15px;
-  top: 7px;
-  font-size: 12px;
+  position: static;
+  font-size: var(--font-size-label);
   color: var(--muted);
-  pointer-events: none;
 }
 .app-shell[data-doctor="true"] .clinical-workspace > .toolbar select {
   min-width: 0;
   max-width: 100%;
   text-overflow: ellipsis;
-  min-height: 60px;
-  padding: 24px 14px 7px;
-  font-size: 14px;
+  min-height: var(--control-height);
+  padding: 10px 12px;
+  font-size: var(--font-size-control);
   background: var(--surface);
 }
 .app-shell[data-doctor="true"]
@@ -177,10 +173,10 @@
   display: none;
 }
 .app-shell[data-doctor="true"] .clinical-workspace > .toolbar input {
-  min-height: 60px;
+  min-height: var(--control-height);
   padding-inline-end: 50px;
   background: var(--surface);
-  font-size: 14px;
+  font-size: var(--font-size-control);
 }
 .clinical-patient-search-icon {
   position: absolute;
@@ -203,8 +199,8 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: var(--font-size-label);
+  line-height: var(--line-label);
   font-weight: 700;
 }
 .app-shell[data-doctor="true"] .clinical-note-field .required {
@@ -212,8 +208,8 @@
 }
 .app-shell[data-doctor="true"] .clinical-note-field textarea {
   min-height: 100px;
-  font-size: 14px;
-  line-height: 1.7;
+  font-size: var(--font-size-control);
+  line-height: var(--line-control);
   padding: 12px 15px;
 }
 .app-shell[data-doctor="true"]
@@ -226,7 +222,7 @@
   height: 84px;
 }
 .clinical-note-field .clinical-note-count {
-  font-size: 12px;
+  font-size: var(--font-size-small);
   color: var(--muted);
   text-align: end;
 }
@@ -244,18 +240,18 @@
   align-items: center;
   gap: 10px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-small);
 }
 .clinical-note-form .clinical-assistant-task {
   margin-inline-start: 16px;
   padding-inline-start: 18px;
   border-inline-start: 1px solid var(--border);
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .app-shell[data-doctor="true"] .clinical-note-form .form-actions > .primary {
   min-height: 44px;
   width: clamp(210px, 21vw, 300px);
-  font-size: 16px;
+  font-size: var(--font-size-body);
 }
 @media (min-width: 1200px) {
   .app-shell[data-doctor="true"] .clinical-workspace {
@@ -299,7 +295,7 @@
     gap: 18px 10px;
   }
   .clinical-summary-identity strong {
-    font-size: 18px;
+    font-size: var(--font-size-section);
   }
   .clinical-summary-avatar {
     flex-basis: 42px;

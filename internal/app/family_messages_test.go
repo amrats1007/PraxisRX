@@ -31,7 +31,7 @@ func TestFamilyThreadFilesAreServerScopedAndGuardianVerificationIsCurrent(t *tes
 
 func TestFamilyMessagingStaffCannotTurnSendIntoClinicalWrite(t *testing.T) {
 	a, doctor, _ := fileFixture(t)
-	sender := fileActor(t, a, "family-sender", "staff", []string{"chat.use", "clinical.read"})
+	sender := fileActor(t, a, "family-sender", "staff", []string{"chat.create", "clinical.read"})
 	thread := fileData(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/chat", "limited-family", `{"title":"Original family","patientId":"child","guardianId":"guardian","memberIds":["family-sender"]}`))["id"].(string)
 	w := fileJSON(t, a, sender, "POST", "/api/v1/staff/chat/"+thread+"/messages", "limited-send", `{"body":"Synthetic appointment reminder"}`)
 	fileStatus(t, w, 200)

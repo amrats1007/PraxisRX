@@ -13,6 +13,8 @@ import {
   ChevronRight,
   MoreHorizontal,
   StickyNote,
+  CalendarX2,
+  TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
 
@@ -69,25 +71,63 @@ export function ReceptionFact({
   );
 }
 
+export function ReceptionPriorityBadge({
+  priority,
+  lang,
+}: {
+  priority?: string;
+  lang: string;
+}) {
+  return priority === "urgent" ? (
+    <ReceptionPill className="reception-urgent-badge" Icon={TriangleAlert}>
+      {lang === "ar" ? "عاجلة" : "Urgent"}
+    </ReceptionPill>
+  ) : null;
+}
+
 export function ReceptionVisitNotes({
   notes,
   lang,
+  cancellationReason,
+  priority,
 }: {
   notes: unknown;
   lang: string;
+  cancellationReason?: string;
+  priority?: string;
 }) {
   const text = typeof notes === "string" ? notes.trim() : "";
-  if (!text) return null;
+  const reason = cancellationReason?.trim();
+  if (!text && !reason && priority !== "urgent") return null;
   const label = lang === "ar" ? "ملاحظات" : "Notes";
+  const reasonLabel = lang === "ar" ? "سبب الإلغاء" : "Cancellation reason";
   return (
-    <div className="reception-row-notes" role="note" aria-label={label}>
-      <ReceptionFact
-        Icon={StickyNote}
-        className="reception-visit-notes"
-        title={text}
-      >
-        {label}: <bdi dir="auto">{text}</bdi>
-      </ReceptionFact>
+    <div
+      className="reception-row-notes"
+      role="note"
+      aria-label={reason ? `${label} · ${reasonLabel}` : label}
+    >
+      <ReceptionPriorityBadge priority={priority} lang={lang} />
+      {text && (
+        <ReceptionFact
+          Icon={StickyNote}
+          className="reception-visit-notes"
+          title={text}
+        >
+          <bdi dir="auto">{text}</bdi>
+        </ReceptionFact>
+      )}
+      {reason && (
+        <span aria-label={`${reasonLabel}: ${reason}`}>
+          <ReceptionFact
+            Icon={CalendarX2}
+            className="reception-visit-cancellation"
+            title={`${reasonLabel}: ${reason}`}
+          >
+            <bdi dir="auto">{reason}</bdi>
+          </ReceptionFact>
+        </span>
+      )}
     </div>
   );
 }
@@ -280,7 +320,7 @@ export function ReceptionActionMenu({
     }
     panel.current
       ?.querySelector<HTMLButtonElement>("button:not(:disabled)")
-      ?.focus();
+      ?.focus({ preventScroll: true });
     const outside = (event: PointerEvent | FocusEvent) => {
       const target = event.target;
       if (
@@ -292,6 +332,17 @@ export function ReceptionActionMenu({
     };
     const move = (event: Event) => {
       if (event.target instanceof Node && panel.current?.contains(event.target))
+        return;
+      const currentAnchor = trigger.current?.getBoundingClientRect();
+      // Opening an offscreen trigger can deliver an earlier scroll event after
+      // the menu is positioned. Dismiss only when its anchor actually moves.
+      if (
+        event.type === "scroll" &&
+        anchor &&
+        currentAnchor &&
+        Math.abs(currentAnchor.top - anchor.top) < 1 &&
+        Math.abs(currentAnchor.left - anchor.left) < 1
+      )
         return;
       close();
     };

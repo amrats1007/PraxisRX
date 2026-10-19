@@ -33,6 +33,17 @@ func TestProductionClinicSetupRetainsBilingualServices(t *testing.T) {
 	if err := json.Unmarshal([]byte(stored), &saved); err != nil {
 		t.Fatal(err)
 	}
+	if len(saved.Services) != len(services) {
+		t.Fatal(saved.Services)
+	}
+	seenIDs := map[string]bool{}
+	for i, service := range saved.Services {
+		if service.ID == "" || seenIDs[service.ID] {
+			t.Fatalf("missing or repeated service identity: %+v", saved.Services)
+		}
+		seenIDs[service.ID] = true
+		services[i].ID = service.ID
+	}
 	if !reflect.DeepEqual(saved.Services, services) {
 		t.Fatalf("setup lost stored bilingual services or enabled flags: %+v", saved.Services)
 	}

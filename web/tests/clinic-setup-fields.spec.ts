@@ -102,6 +102,25 @@ test("every phone kind retains its optional description on unrelated edits", () 
   );
 });
 
+test("persisted phone IDs survive edits while new contacts omit an ID", () => {
+  const current = {
+    phones: [{ id: "phone-stable", number: "01012345678", kind: "mobile" }],
+  };
+  const phones = clinicPhones(current);
+  phones[0] = { ...phones[0], number: "01012345679" };
+  const result = clinicContactValue(
+    [...phones, { id: "", number: "01012345670", kind: "mobile" }],
+    "",
+    "en",
+    current,
+  );
+  expect(result.phones[0]).toMatchObject({
+    id: "phone-stable",
+    number: "01012345679",
+  });
+  expect(result.phones[1]).not.toHaveProperty("id");
+});
+
 test("unchanged legacy free-text phones remain legacy until explicitly edited", () => {
   const current = { phone: "01012345678 / 0212345678", phones: [] };
   expect(clinicContactValue(clinicPhones(current), "", "en", current)).toEqual({

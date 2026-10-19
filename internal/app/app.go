@@ -344,14 +344,14 @@ func (a *App) registerOperations() {
 	mw := a.Auth.Middleware
 	a.mux.Handle("GET /api/v1/staff/health", mw("settings.manage", a.health))
 	a.mux.Handle("POST /api/v1/staff/branding/logo", mw("settings.manage", a.logo))
-	a.mux.Handle("GET /api/v1/staff/clinical-master-data", mw("clinical.read|clinical.write|results.capture", a.masters))
+	a.mux.Handle("GET /api/v1/staff/clinical-master-data", mw("clinical.read|clinical.write|results.capture|printing.manage", a.masters))
 	a.mux.Handle("GET /api/v1/staff/backups", mw("backup.manage", a.backups))
-	a.mux.Handle("POST /api/v1/staff/backups", mw("backup.manage", a.snapshot))
+	a.mux.Handle("POST /api/v1/staff/backups", mw("backup.create", a.snapshot))
 	a.mux.Handle("POST /api/v1/staff/backups/recovery", mw("backup.manage", a.recovery))
 	a.mux.Handle("POST /api/v1/staff/backups/export", mw("backup.manage", a.export))
 	a.mux.Handle("GET /api/v1/staff/backups/r2", mw("backup.manage", a.cloudSettings))
 	a.mux.Handle("POST /api/v1/staff/backups/r2", mw("backup.manage", a.configureCloud))
-	a.mux.Handle("POST /api/v1/staff/backups/r2/upload", mw("backup.manage", a.uploadCloud))
+	a.mux.Handle("POST /api/v1/staff/backups/r2/upload", mw("backup.create", a.uploadCloud))
 	for _, p := range []string{"staff", "guardian"} {
 		permission := strings.Join(auth.Permissions, "|")
 		a.mux.Handle("GET /api/v1/"+p+"/events", mw(permission, a.events))
@@ -376,7 +376,7 @@ func (a *App) health(w http.ResponseWriter, r *http.Request) {
 	if cloudErr != nil {
 		status["cloudError"] = "invalid_configuration"
 	}
-	core.Reply(w, 200, map[string]any{"version": Version, "development": a.Config.Development, "database": map[string]any{"runtime": sqliteVersion, "mode": "WAL"}, "storage": platform.StorageHealth(a.Config), "certificate": platform.TLSStatus(a.Config.CertificateFile), "backup": status, "sessionsConnected": a.active.Load(), "security": sec, "lanListener": a.Config.Listen, "remoteStaffListenerConfigured": a.Config.RemoteStaffListen != "", "remoteGuardianListenerConfigured": a.Config.RemoteGuardianListen != "", "tunnel": platform.CloudflaredStatus(a.Config.CloudflaredService), "growth": "requires validated active reference data"})
+	core.Reply(w, 200, map[string]any{"version": Version, "development": a.Config.Development, "database": map[string]any{"runtime": sqliteVersion, "mode": "WAL"}, "storage": platform.StorageHealth(a.Config), "certificate": platform.TLSStatus(a.Config.CertificateFile), "backup": status, "sessionsConnected": a.active.Load(), "security": sec, "lanListener": a.Config.Listen, "remoteStaffListenerConfigured": a.Config.RemoteStaffListen != "", "remoteGuardianListenerConfigured": a.Config.RemoteGuardianListen != "", "tunnel": platform.CloudflaredStatus(a.Config.CloudflaredService)})
 }
 func (a *App) backups(w http.ResponseWriter, r *http.Request) {
 	rows, err := a.Engine.DB.Query("SELECT id,hash,status,created_at,detail FROM backups ORDER BY created_at DESC LIMIT 100")
@@ -394,6 +394,10 @@ func (a *App) backups(w http.ResponseWriter, r *http.Request) {
 	core.Reply(w, 200, result)
 }
 func (a *App) snapshot(w http.ResponseWriter, r *http.Request) {
+	if err := a.Engine.CheckPermissions(r.Context(), core.ActorFrom(r.Context()), core.PermissionRequirements{"backup.create"}); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	if core.Key(r) == "" {
 		core.Fail(w, r, core.E("idempotency_required", 400))
 		return
@@ -435,6 +439,10 @@ func (a *App) recovery(w http.ResponseWriter, r *http.Request) {
 	w.Write(bytes)
 }
 func (a *App) export(w http.ResponseWriter, r *http.Request) {
+	if err := a.Engine.CheckPermissions(r.Context(), core.ActorFrom(r.Context()), core.PermissionRequirements{"backup.manage"}); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	if core.Key(r) == "" {
 		core.Fail(w, r, core.E("idempotency_required", 400))
 		return
@@ -474,12 +482,16 @@ type Event struct {
 }
 
 func (a *App) visibleEvent(ctx context.Context, user core.Actor, actor, action, resource string) bool {
+	if action == "application.close" || action == "application.open" {
+		_, known := core.ApplicationByID(resource)
+		return known && (user.Portal == "staff" || user.Portal == "guardian")
+	}
 	if _, visible, handled, err := a.receptionEvent(ctx, user, actor, Event{Action: action, Resource: resource}); handled || err != nil {
 		return err == nil && visible
 	}
 	if strings.HasPrefix(action, "external.") {
 		if user.Portal == "staff" {
-			return user.Can("results.capture") || user.Can("clinical.read") || user.Can("clinical.sign")
+			return core.CanAny(user, core.ReadPermissionEntry("results.capture")) || user.Can("clinical.read") || user.Can("clinical.sign")
 		}
 		if action != "external.review" {
 			return false
@@ -501,19 +513,19 @@ func (a *App) visibleEvent(ctx context.Context, user core.Actor, actor, action, 
 			return user.Can("patients.read")
 		}
 		if strings.HasPrefix(action, "record.") || strings.HasPrefix(action, "clinical.") || strings.HasPrefix(action, "test.") {
-			return user.Can("clinical.read") || (strings.HasPrefix(action, "test.") && user.Can("results.capture"))
+			return user.Can("clinical.read") || (strings.HasPrefix(action, "test.") && core.CanAny(user, core.ReadPermissionEntry("results.capture")))
 		}
 		if strings.HasPrefix(action, "task.") {
-			return user.Can("tasks.manage")
+			return core.CanAny(user, core.ReadPermissionEntry("tasks.manage"))
 		}
 		if strings.HasPrefix(action, "stock.") || strings.HasPrefix(action, "vaccination.") {
-			return user.Can("stock.manage")
+			return core.CanAny(user, core.ReadPermissionEntry("stock.manage"))
 		}
 		if strings.HasPrefix(action, "payment.") || strings.HasPrefix(action, "transfer.") || strings.HasPrefix(action, "refund.") || strings.HasPrefix(action, "charge.") || strings.HasPrefix(action, "register.") {
-			return user.Can("payments.record") || user.Can("payments.verify") || user.Can("refunds.approve") || user.Can("refunds.execute")
+			return core.CanAny(user, core.ReadPermissionEntry("payments.record|payments.verify|refunds.approve|refunds.execute"))
 		}
 		if strings.HasPrefix(action, "chat.") {
-			if !user.Can("chat.use") {
+			if !core.CanAny(user, core.ReadPermissionEntry("chat.use")) {
 				return false
 			}
 			var n int
@@ -525,7 +537,7 @@ func (a *App) visibleEvent(ctx context.Context, user core.Actor, actor, action, 
 			}
 			return false
 		}
-		return user.Can("settings.manage")
+		return core.CanAny(user, core.ReadPermissionEntry("settings.manage"))
 	}
 	if action == "policy.version" {
 		// Public-policy metadata prompts the guardian client to recheck acknowledgements.

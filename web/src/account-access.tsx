@@ -1,3 +1,10 @@
+import {
+  expandedPreset,
+  hasOperation,
+  isRetiredPermission,
+} from "./permissions";
+import { administrationApplications } from "./administration-model";
+import { useApplicationMutation } from "./application-access";
 import { useEffect, useState } from "react";
 import { api, parse, type Row } from "./api";
 import { CredentialReissue } from "./credentials";
@@ -51,38 +58,71 @@ const clinicalAssistantPermissions = [
   "vaccinations.administer",
 ];
 const permissionLabels: Record<string, [string, string]> = {
-  "patients.read": ["عرض ملفات المرضى", "View patient files"],
-  "patients.register": [
-    "تسجيل وتعديل بيانات المرضى",
-    "Register and edit patients",
+  "queue.read": ["عرض قائمة الانتظار فقط", "View queue only"],
+  "queue.manage": [
+    "تعديل قائمة الانتظار وحركة الغرفة",
+    "Edit queue and room workflow",
   ],
+  "settings.read": ["عرض إعدادات العيادة فقط", "View clinic settings only"],
+  "users.read": [
+    "عرض الحسابات والصلاحيات فقط",
+    "View accounts and permissions only",
+  ],
+  "guardians.read": [
+    "عرض أولياء الأمر وروابط الأسرة فقط",
+    "View guardians and family links only",
+  ],
+  "appointments.read": [
+    "عرض المواعيد وطلبات الحجز فقط",
+    "View appointments and booking requests only",
+  ],
+  "visits.read": ["عرض الزيارات والانتظار فقط", "View visits and queue only"],
+  "visits.intake.read": [
+    "عرض الشكوى والقياسات فقط",
+    "View complaint and measurements only",
+  ],
+  "results.read": ["عرض نتائج الفحوص فقط", "View test results only"],
+  "tasks.read": ["عرض المهام فقط", "View tasks only"],
+  "stock.read": [
+    "عرض المخزون وحركاته فقط",
+    "View inventory and movements only",
+  ],
+  "payments.read": [
+    "عرض المدفوعات والأرصدة فقط",
+    "View payments and balances only",
+  ],
+  "refunds.read": ["عرض طلبات الاسترداد فقط", "View refund requests only"],
+  "printing.read": [
+    "عرض قوالب الطباعة ومعاينتها فقط",
+    "View and preview print templates only",
+  ],
+  "backup.read": ["عرض حالة النسخ الاحتياطية فقط", "View backup status only"],
+  "patients.read": ["عرض ملفات المرضى", "View patient files"],
+  "patients.register": ["تعديل بيانات المرضى", "Edit patient details"],
   "patients.merge": [
     "دمج ملفات المرضى المكررة",
     "Merge duplicate patient files",
   ],
   "guardians.manage": [
-    "التحقق من أولياء الأمر وربط حساباتهم",
-    "Verify and link guardian accounts",
+    "تعديل بيانات حسابات أولياء الأمر",
+    "Edit guardian account details",
   ],
   "appointments.manage": [
-    "إدارة المواعيد والحجوزات",
-    "Manage appointments and bookings",
+    "تعديل المواعيد والحجوزات",
+    "Edit appointments and bookings",
   ],
   "visits.manage": [
-    "إدارة الحضور والانتظار والغرفة",
-    "Manage attendance, queue and room",
+    "تعديل الانتظار وحركة الغرفة",
+    "Edit queue and room workflow",
   ],
   "visits.intake": [
-    "تسجيل القياسات عند الاستقبال",
-    "Record intake measurements",
+    "تعديل قيم القياسات عند الاستقبال",
+    "Edit intake measurement values",
   ],
-  "clinical.read": [
-    "عرض السجل السريري والنمو",
-    "View clinical records and growth",
-  ],
+  "clinical.read": ["عرض السجل السريري", "View clinical records"],
   "clinical.write": [
-    "كتابة التوثيق والوصفات وطلبات الفحوص",
-    "Write notes, prescriptions and test orders",
+    "تعديل التوثيق والوصفات وطلبات الفحوص",
+    "Edit notes, prescriptions and test orders",
   ],
   "clinical.sign": [
     "توقيع السجلات وإنهاء الزيارة سريرياً",
@@ -92,18 +132,21 @@ const permissionLabels: Record<string, [string, string]> = {
     "تقييد ظهور السجلات لولي الأمر",
     "Restrict guardian record visibility",
   ],
-  "results.capture": ["تسجيل نتائج الفحوص", "Capture test results"],
+  "results.capture": ["تصحيح نتائج الفحوص", "Correct test results"],
   "vaccinations.administer": [
     "تنفيذ مهام التطعيم",
     "Complete vaccination tasks",
   ],
   "records.read": ["عرض مستندات السجل", "View record documents"],
   "records.print": ["طباعة السجلات الطبية", "Print medical records"],
-  "tasks.manage": ["تنفيذ مهام المساعد", "Complete assistant tasks"],
-  "stock.manage": ["إدارة المخزون وحركاته", "Manage inventory and movements"],
+  "tasks.manage": [
+    "تنفيذ وتحديث مهام المساعد",
+    "Complete and update assistant tasks",
+  ],
+  "stock.manage": ["تعديل المخزون وحركاته", "Update inventory and movements"],
   "payments.record": [
-    "تسجيل المدفوعات وإدارة الخزنة",
-    "Record payments and manage the register",
+    "تعديل الرسوم وتخصيصات المدفوعات وإغلاق الخزنة",
+    "Adjust charges, payment allocations and close the register",
   ],
   "payments.verify": [
     "مراجعة التحويلات وإثبات الدفع",
@@ -112,43 +155,126 @@ const permissionLabels: Record<string, [string, string]> = {
   "refunds.request": ["طلب الاسترداد", "Request refunds"],
   "refunds.approve": ["اعتماد الاسترداد", "Approve refunds"],
   "refunds.execute": ["تنفيذ الاسترداد", "Execute refunds"],
-  "chat.use": [
-    "التواصل مع فريق العيادة وأولياء الأمر",
-    "Chat with staff and guardians",
-  ],
+  "chat.use": ["عرض المحادثات والرسائل", "View threads and messages"],
   "reports.read": ["عرض التقارير وتصديرها", "View and export reports"],
-  "settings.manage": [
-    "إدارة إعدادات العيادة والسياسات",
-    "Manage clinic settings and policies",
-  ],
+  "settings.manage": ["تعديل إعدادات العيادة", "Edit clinic settings"],
   "users.manage": [
-    "إدارة الحسابات وتفويض الصلاحيات",
-    "Manage accounts and delegate access",
+    "تعديل الحسابات وتفويض الصلاحيات",
+    "Edit accounts and delegate access",
   ],
   "attachments.upload": [
     "رفع الملفات والمرفقات",
     "Upload files and attachments",
   ],
-  "printing.manage": ["إدارة قوالب الطباعة", "Manage print layouts"],
+  "printing.manage": [
+    "تعديل واعتماد قوالب الطباعة",
+    "Edit and publish print layouts",
+  ],
   "backup.manage": [
     "إدارة النسخ الاحتياطية والاسترداد",
     "Manage backups and recovery",
   ],
-  "growth.manage": [
-    "إدارة المراجع المعتمدة للنمو",
-    "Manage approved growth references",
-  ],
 };
+for (const [domain, arName, enName] of [
+  ["patients", "ملفات المرضى", "patient files"],
+  ["guardians", "أولياء الأمر وروابطهم", "guardians and links"],
+  ["appointments", "المواعيد", "appointments"],
+  ["visits", "الزيارات", "visits"],
+  ["visits.intake", "قيم القياسات", "intake values"],
+  ["clinical", "السجلات السريرية", "clinical records"],
+  ["results", "نتائج الفحوص", "test results"],
+  ["tasks", "المهام", "tasks"],
+  ["settings", "بنود الإعدادات", "setting entries"],
+  ["users", "الحسابات", "accounts"],
+  ["stock", "أصناف واستلام المخزون", "inventory products and receipts"],
+  ["printing", "قوالب الطباعة", "print templates"],
+  ["backup", "النسخ الاحتياطية", "backups"],
+  ["payments", "المدفوعات", "payments"],
+  ["chat", "المحادثات والرسائل", "threads and messages"],
+]) {
+  permissionLabels[domain + ".create"] = [
+    "إضافة " + arName,
+    "Create " + enName,
+  ];
+  permissionLabels[domain + ".delete"] = [
+    "إزالة / إلغاء " + arName,
+    "Remove / cancel " + enName,
+  ];
+}
+permissionLabels["users.delete"] = ["إيقاف الحسابات", "Deactivate accounts"];
+permissionLabels["clinical.delete"] = [
+  "إلغاء طلبات الفحوص وإزالة قيم القياسات",
+  "Cancel test orders and remove clinical intake values",
+];
+permissionLabels["appointments.delete"] = [
+  "إلغاء المواعيد وطلبات الحجز",
+  "Cancel appointments and booking requests",
+];
+permissionLabels["visits.delete"] = ["إلغاء الزيارات", "Cancel visits"];
+permissionLabels["guardians.delete"] = [
+  "إلغاء روابط أولياء الأمر",
+  "Revoke guardian links",
+];
+permissionLabels["tasks.delete"] = ["إلغاء المهام", "Cancel tasks"];
+const operationalNames: Record<string, [string, string]> = {
+  patients: ["المرضى", "Patients"],
+  guardians: ["أولياء الأمر", "Guardians"],
+  appointments: ["المواعيد", "Appointments"],
+  visits: ["الزيارات والانتظار", "Visits and queue"],
+  intake: ["قياسات الاستقبال", "Intake measurements"],
+  clinical: ["السجلات السريرية", "Clinical records"],
+  results: ["نتائج الفحوص", "Test results"],
+  tasks: ["المهام", "Tasks"],
+  chat: ["المحادثات", "Conversations"],
+  attachments: ["المرفقات", "Attachments"],
+  documents: ["مستندات السجل", "Record documents"],
+};
+for (const [id, names] of Object.entries({
+  ...operationalNames,
+  ...Object.fromEntries(
+    administrationApplications.map((application) => [
+      application.id,
+      application.title,
+    ]),
+  ),
+}))
+  permissionLabels[`applications.${id}.open`] = [
+    `إعادة فتح تطبيق ${names[0]}`,
+    `Reopen ${names[1]} application`,
+  ];
+for (const [domain, names] of Object.entries({
+  patients: operationalNames.patients,
+  results: operationalNames.results,
+  stock: ["المخزون", "Inventory"],
+  payments: ["المدفوعات", "Payments"],
+  refunds: ["الاسترداد", "Refunds"],
+  printing: ["قوالب الطباعة", "Print templates"],
+  backup: ["النسخ الاحتياطية", "Backups"],
+  chat: operationalNames.chat,
+  attachments: operationalNames.attachments,
+  documents: operationalNames.documents,
+}))
+  permissionLabels[`${domain}.delete`] = [
+    `صلاحية الحذف لإعادة فتح التطبيق: ${names[0]}`,
+    `Deletion authority for reopening: ${names[1]}`,
+  ];
 const permissionGroups = [
   {
     ar: "المرضى والاستقبال",
     en: "Patients and reception",
-    domains: ["patients", "guardians", "appointments", "visits"],
+    domains: ["patients", "guardians", "appointments", "visits", "queue"],
   },
   {
     ar: "الرعاية والسجل الطبي",
     en: "Care and medical records",
-    domains: ["clinical", "results", "vaccinations", "records", "tasks"],
+    domains: [
+      "clinical",
+      "results",
+      "vaccinations",
+      "records",
+      "documents",
+      "tasks",
+    ],
   },
   {
     ar: "المدفوعات والاسترداد",
@@ -161,17 +287,14 @@ const permissionGroups = [
     domains: ["chat", "attachments"],
   },
   {
+    ar: "إعادة فتح التطبيقات",
+    en: "Reopen applications",
+    domains: ["applications"],
+  },
+  {
     ar: "الإدارة وإعدادات النظام",
     en: "Administration and configuration",
-    domains: [
-      "users",
-      "settings",
-      "printing",
-      "growth",
-      "backup",
-      "reports",
-      "stock",
-    ],
+    domains: ["users", "settings", "printing", "backup", "reports", "stock"],
   },
 ];
 function roleLabel(role: WorkspaceRole, ar: boolean) {
@@ -308,6 +431,7 @@ export function AccountAccess({
   view?: "accounts" | "new";
 } = {}) {
   const { t, lang, actor, notify } = useApp();
+  const applicationMutable = useApplicationMutation();
   const ar = lang === "ar";
   const resource = useResource<Row[]>(view === "new" ? null : "/staff/users");
   const catalogResource = useResource<string[]>("/staff/permissions");
@@ -319,7 +443,9 @@ export function AccountAccess({
     accountGroup === "administrators" ? "admin" : "assistant",
   );
   const [newPermissions, setNewPermissions] = useState<string[]>(
-    accountGroup === "administrators" ? [] : assistantPermissions,
+    accountGroup === "administrators"
+      ? []
+      : expandedPreset(assistantPermissions),
   );
   const [temporary, setTemporary] = useState("");
   useEffect(() => {
@@ -327,7 +453,9 @@ export function AccountAccess({
     setTemporary("");
     setNewRole(accountGroup === "administrators" ? "admin" : "assistant");
     setNewPermissions(
-      accountGroup === "administrators" ? [] : assistantPermissions,
+      accountGroup === "administrators"
+        ? []
+        : expandedPreset(assistantPermissions),
     );
   }, [accountGroup, view]);
   const allowed = (p: string) =>
@@ -336,10 +464,10 @@ export function AccountAccess({
     (role === "admin"
       ? catalog
       : role === "doctor"
-        ? doctorPermissions
+        ? expandedPreset(doctorPermissions)
         : role === "clinicalAssistant"
-          ? clinicalAssistantPermissions
-          : assistantPermissions
+          ? expandedPreset(clinicalAssistantPermissions)
+          : expandedPreset(assistantPermissions)
     ).filter(
       (permission) => catalog.includes(permission) && allowed(permission),
     );
@@ -359,9 +487,13 @@ export function AccountAccess({
     setEditPermissions(permissions);
   };
   const canEdit =
+    applicationMutable &&
+    hasOperation(actor, "users.manage") &&
     !!selected &&
     selected.id !== actor?.id &&
-    accountPermissions(selected).every(allowed);
+    accountPermissions(selected).every(
+      (permission) => isRetiredPermission(permission) || allowed(permission),
+    );
   const team = (resource.data || []).filter(
     (account) => account.portal === "staff" && accountRole(account) !== "admin",
   );
@@ -522,119 +654,158 @@ export function AccountAccess({
               </State>
             </CommandForm>
           ) : (
-            <p className="callout">
-              {selected.id === actor?.id
-                ? ar
-                  ? "لا يمكنك تغيير صلاحيات حسابك أو إيقافه من هنا."
-                  : "You cannot change or disable your own account access here."
-                : ar
-                  ? "إدارة هذا الحساب تتطلب جميع الصلاحيات التي يحملها حالياً."
-                  : "Managing this account requires every permission it currently holds."}
-            </p>
+            <>
+              <RoleField
+                value={accountRole(selected)}
+                onChange={() => {}}
+                disabled
+                legacy
+              />
+              <PermissionFields
+                catalog={catalog}
+                selected={accountPermissions(selected)}
+                onChange={() => {}}
+                disabled
+              />
+              <p className="callout">
+                {selected.id === actor?.id
+                  ? ar
+                    ? "لا يمكنك تغيير صلاحيات حسابك أو إيقافه من هنا."
+                    : "You cannot change or disable your own account access here."
+                  : ar
+                    ? "تظهر بيانات الحساب للعرض فقط؛ تعديلها يحتاج صلاحية تعديل الحساب وجميع الصلاحيات التي يحملها."
+                    : "This account is shown read-only; editing requires account editing and every permission it holds."}
+              </p>
+            </>
           )}
+          {applicationMutable &&
+            hasOperation(actor, "users.delete") &&
+            selected.active &&
+            selected.id !== actor?.id &&
+            accountPermissions(selected).every(
+              (permission) =>
+                isRetiredPermission(permission) || allowed(permission),
+            ) && (
+              <CommandForm
+                submitLabel={ar ? "إيقاف الحساب" : "Deactivate account"}
+                onSubmit={async () => {
+                  await api("/staff/users/" + selected.id + "/access", "POST", {
+                    permissions: accountPermissions(selected),
+                    active: false,
+                  });
+                  setSelected({ ...selected, active: false });
+                }}
+              >
+                {null}
+              </CommandForm>
+            )}
           {canEdit && <CredentialReissue key={selected.id} user={selected} />}
         </Card>
       )}
-      {view !== "accounts" && (
-        <Card title={ar ? "حساب جديد" : "New account"}>
-          <CommandForm
-            onSubmit={async (values) => {
-              if (!catalogResource.data)
-                throw new Error(
-                  ar
-                    ? "انتظر تحميل صلاحيات الحساب."
-                    : "Wait for account permissions to load.",
-                );
-              const result = await api("/staff/users", "POST", {
-                portal: "staff",
-                workspaceRole: newRole,
-                username: values.username,
-                name: values.name,
-                phone: values.phone,
-                password: values.password || undefined,
-                temporary: !values.password,
-                permissions: newPermissions.filter(
-                  (permission) =>
-                    catalog.includes(permission) && allowed(permission),
-                ),
-              });
-              setTemporary(result.temporaryPassword || "");
-              if (result.temporaryPassword)
-                notify(
-                  ar
-                    ? "كلمة المرور المؤقتة تُعرض مرة واحدة"
-                    : "Temporary password is shown once",
-                );
-            }}
-          >
-            <p className="wide callout">
-              {ar
-                ? "أنشئ حساباً منفصلاً لكل فرد. تُنشأ حسابات أولياء الأمر من صفحة المرضى مع بيانات التحقق الفعلية."
-                : "Create a separate account for each person. Guardian accounts are created on the patients page with actual verification details."}
-            </p>
-            <RoleField
-              value={newRole}
-              accountGroup={accountGroup}
-              onChange={(role) => {
-                setNewRole(role);
-                setNewPermissions(preset(role));
+      {applicationMutable &&
+        view !== "accounts" &&
+        hasOperation(actor, "users.create") && (
+          <Card title={ar ? "حساب جديد" : "New account"}>
+            <CommandForm
+              onSubmit={async (values) => {
+                if (!catalogResource.data)
+                  throw new Error(
+                    ar
+                      ? "انتظر تحميل صلاحيات الحساب."
+                      : "Wait for account permissions to load.",
+                  );
+                const result = await api("/staff/users", "POST", {
+                  portal: "staff",
+                  workspaceRole: newRole,
+                  username: values.username,
+                  name: values.name,
+                  phone: values.phone,
+                  password: values.password || undefined,
+                  temporary: !values.password,
+                  permissions: newPermissions.filter(
+                    (permission) =>
+                      catalog.includes(permission) && allowed(permission),
+                  ),
+                });
+                setTemporary(result.temporaryPassword || "");
+                if (result.temporaryPassword)
+                  notify(
+                    ar
+                      ? "كلمة المرور المؤقتة تُعرض مرة واحدة"
+                      : "Temporary password is shown once",
+                  );
               }}
-            />
-            <Field name="name" label={t("name")} required />
-            <Field name="username" label={t("username")} required />
-            <Field name="phone" label={t("phone")} />
-            <Field
-              name="password"
-              label={t("password")}
-              type="password"
-              help={
-                ar
-                  ? "اتركها فارغة لتوليد كلمة مؤقتة لمدة 24 ساعة"
-                  : "Leave empty for a temporary password valid for 24 hours"
-              }
-            />
-            <p className="wide callout">{roleNotice(newRole)}</p>
-            <div className="wide">
-              <button
-                type="button"
-                disabled={!catalog.length}
-                onClick={() => setNewPermissions(preset(newRole))}
-              >
+            >
+              <p className="wide callout">
                 {ar
-                  ? "تطبيق الصلاحيات المقترحة لهذا الحساب"
-                  : "Apply suggested permissions for this account"}
-              </button>
-              {newRole === "assistant" && (
+                  ? "أنشئ حساباً منفصلاً لكل فرد. تُنشأ حسابات أولياء الأمر من صفحة المرضى مع بيانات التحقق الفعلية."
+                  : "Create a separate account for each person. Guardian accounts are created on the patients page with actual verification details."}
+              </p>
+              <RoleField
+                value={newRole}
+                accountGroup={accountGroup}
+                onChange={(role) => {
+                  setNewRole(role);
+                  setNewPermissions(preset(role));
+                }}
+              />
+              <Field name="name" label={t("name")} required />
+              <Field name="username" label={t("username")} required />
+              <Field name="phone" label={t("phone")} />
+              <Field
+                name="password"
+                label={t("password")}
+                type="password"
+                help={
+                  ar
+                    ? "اتركها فارغة لتوليد كلمة مؤقتة لمدة 24 ساعة"
+                    : "Leave empty for a temporary password valid for 24 hours"
+                }
+              />
+              <p className="wide callout">{roleNotice(newRole)}</p>
+              <div className="wide">
                 <button
                   type="button"
                   disabled={!catalog.length}
-                  onClick={() => setNewPermissions(preset("clinicalAssistant"))}
+                  onClick={() => setNewPermissions(preset(newRole))}
                 >
-                  {ar ? "مساعد سريري" : "Clinical assistant"}
+                  {ar
+                    ? "تطبيق الصلاحيات المقترحة لهذا الحساب"
+                    : "Apply suggested permissions for this account"}
                 </button>
-              )}
-            </div>
-            <State resource={catalogResource}>
-              <PermissionFields
-                catalog={catalog}
-                selected={newPermissions}
-                onChange={setNewPermissions}
-              />
-            </State>
-          </CommandForm>
-          {temporary && (
-            <div className="callout">
-              <strong>
-                {ar ? "كلمة المرور المؤقتة" : "Temporary password"}:{" "}
-                <bdi>{temporary}</bdi>
-              </strong>
-              <button onClick={() => setTemporary("")}>
-                {ar ? "إخفاء" : "Dismiss"}
-              </button>
-            </div>
-          )}
-        </Card>
-      )}
+                {newRole === "assistant" && (
+                  <button
+                    type="button"
+                    disabled={!catalog.length}
+                    onClick={() =>
+                      setNewPermissions(preset("clinicalAssistant"))
+                    }
+                  >
+                    {ar ? "مساعد سريري" : "Clinical assistant"}
+                  </button>
+                )}
+              </div>
+              <State resource={catalogResource}>
+                <PermissionFields
+                  catalog={catalog}
+                  selected={newPermissions}
+                  onChange={setNewPermissions}
+                />
+              </State>
+            </CommandForm>
+            {temporary && (
+              <div className="callout">
+                <strong>
+                  {ar ? "كلمة المرور المؤقتة" : "Temporary password"}:{" "}
+                  <bdi>{temporary}</bdi>
+                </strong>
+                <button onClick={() => setTemporary("")}>
+                  {ar ? "إخفاء" : "Dismiss"}
+                </button>
+              </div>
+            )}
+          </Card>
+        )}
     </>
   );
 }

@@ -95,6 +95,8 @@ export async function api<T = any>(
     error: { code: "invalid_response", message: `HTTP ${response.status}` },
   }));
   if (!response.ok || result.error) {
+    if (result.error?.code === "application_closed")
+      window.dispatchEvent(new CustomEvent("praxisrx-application-closed"));
     if (result.error?.code === "policy_acknowledgement_required")
       window.dispatchEvent(new CustomEvent("praxisrx-policies-required"));
     if (result.error?.code === "unauthorized")
@@ -145,32 +147,54 @@ export async function download(path: string, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export async function preview(path: string, body: unknown) {
-  const response = await fetch("/api/v1" + path, {
-    method: "POST",
-    credentials: "include",
-    cache: "no-store",
-    headers: {
-      "Content-Type": "application/json",
-      "Accept-Language": language,
-      "X-CSRF-Token": csrf,
-      "Idempotency-Key": crypto.randomUUID(),
-    },
-    body: JSON.stringify(body),
-  });
+  const unavailable =
+    language === "ar"
+      ? "تعذر تجهيز معاينة الطباعة. تحقق من الاتصال ثم أعد المحاولة."
+      : "Could not prepare the print preview. Check the connection and try again.";
+  let response: Response;
+  try {
+    response = await fetch("/api/v1" + path, {
+      method: "POST",
+      credentials: "include",
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept-Language": language,
+        "X-CSRF-Token": csrf,
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    window.dispatchEvent(
+      new CustomEvent("praxisrx-connection", { detail: false }),
+    );
+    throw new ApiError("disconnected", unavailable);
+  }
+  window.dispatchEvent(
+    new CustomEvent("praxisrx-connection", { detail: true }),
+  );
   if (!response.ok) {
-    const data = await response.json();
-    if (data.error?.code === "policy_acknowledgement_required")
+    const data = await response.json().catch(() => null);
+    const error = data?.error;
+    if (error?.code === "application_closed")
+      window.dispatchEvent(new CustomEvent("praxisrx-application-closed"));
+    if (error?.code === "policy_acknowledgement_required")
       window.dispatchEvent(new CustomEvent("praxisrx-policies-required"));
-    if (data.error?.code === "unauthorized")
+    if (error?.code === "unauthorized")
       window.dispatchEvent(
         new CustomEvent("praxisrx-unauthorized", {
           detail: { portal: path.split("/")[1] },
         }),
       );
     throw new ApiError(
-      data.error?.code,
-      data.error?.message,
-      data.error?.requestId,
+      error?.code || "preview_failed",
+      typeof error?.message === "string" && error.message.trim()
+        ? error.message
+        : unavailable,
+      error?.requestId || response.headers.get("X-Request-ID") || undefined,
+      response.status,
+      error?.details,
     );
   }
   return URL.createObjectURL(await response.blob());

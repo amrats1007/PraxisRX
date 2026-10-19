@@ -13,8 +13,10 @@ async function fixture(
     lang?: "ar" | "en";
     clientTime?: string;
     permissions?: string[];
+    attendance?: Record<string, string>;
   } = {},
 ) {
+  await serveRegistrationBuild(page);
   await page.setViewportSize({ width: 1280, height: 1200 });
   await page.clock.install({
     time: new Date(options.clientTime || "2026-10-13T09:00:00Z"),
@@ -44,6 +46,7 @@ async function fixture(
           source: "phone",
           notes: "Synthetic booking details",
           version: 3,
+          ...(index === 0 ? options.attendance : {}),
         })),
       },
       headers: { "X-Has-More": "false" },
@@ -63,6 +66,133 @@ async function fixture(
     ),
   };
 }
+
+for (const lang of ["ar", "en"] as const)
+  for (const [context, attendance] of [
+    ["linked visit", { visitId: "attended-visit" }],
+    ["booking arrival", { arrivedAt: "2026-10-13T08:55:00Z" }],
+    ["reception arrival", { receptionArrivedAt: "2026-10-13T08:55:00Z" }],
+  ] as const)
+    test(`${lang} ${context} shows an attendance toast when edit is requested`, async ({
+      page,
+    }) => {
+      const f = await fixture(page, { lang, attendance });
+      const message =
+        lang === "ar"
+          ? "تم تسجيل حضور المريض لهذا الحجز. راجع الزيارة المرتبطة من قائمة الانتظار."
+          : "Attendance has already been recorded for this booking. Review the linked visit in the waiting list.";
+      await expect(f.panel).not.toContainText(message);
+      await expect(page.locator(".toast")).toHaveCount(0);
+      await f.panel.locator(".reception-action-menu > summary").first().click();
+      await page
+        .locator(".reception-action-menu-items")
+        .getByRole("button", {
+          name: lang === "ar" ? "تعديل الزيارة" : "Edit visit",
+          exact: true,
+        })
+        .click();
+      await expect(page.locator(".toast")).toContainText(message);
+      await expect(page.locator("#reception-registration-dialog")).toHaveCount(
+        0,
+      );
+      await expect(
+        f.panel.getByRole("button", {
+          name: lang === "ar" ? "الحضور" : "Record attendance",
+          exact: true,
+        }),
+      ).toHaveCount(1);
+      expect(f.mutations).toHaveLength(0);
+      await page.clock.runFor(7200);
+      await expect(page.locator(".toast")).toHaveCount(0);
+    });
+
+for (const lang of ["ar", "en"] as const)
+  for (const code of ["attendance_exists", "patient_already_arrived"])
+    test(`${lang} ${code} attendance rejection appears only as a toast`, async ({
+      page,
+    }) => {
+      const f = await fixture(page, { lang });
+      const oldMessage =
+        "راجع الحضور المسجّل والزيارة المرتبطة قبل تعديل الموعد";
+      const message =
+        code === "attendance_exists"
+          ? lang === "ar"
+            ? "تم تسجيل حضور المريض لهذا الحجز. راجع الزيارة المرتبطة من قائمة الانتظار."
+            : "Attendance has already been recorded for this booking. Review the linked visit in the waiting list."
+          : lang === "ar"
+            ? "للمريض زيارة مسجّلة بالفعل. راجع الزيارة الحالية في قائمة الانتظار قبل تسجيل حضور جديد."
+            : "This patient already has an active visit. Review it in the waiting list before recording another attendance.";
+      const writes: { body: unknown; key?: string }[] = [];
+      await page.route("**/api/v1/staff/visits", (route) => {
+        const request = route.request();
+        if (request.method() !== "POST") return route.fallback();
+        writes.push({
+          body: request.postDataJSON(),
+          key: request.headers()["idempotency-key"],
+        });
+        return route.fulfill({
+          status: 409,
+          json: { error: { code, message: oldMessage } },
+        });
+      });
+      await f.panel
+        .getByRole("button", {
+          name: lang === "ar" ? "الحضور" : "Record attendance",
+          exact: true,
+        })
+        .first()
+        .click();
+      await expect(page.locator(".toast")).toContainText(message);
+      await expect(f.panel).not.toContainText(oldMessage);
+      await expect(f.panel).not.toContainText(message);
+      await expect(f.panel.getByRole("alert")).toHaveCount(0);
+      expect(writes).toHaveLength(1);
+      expect(writes[0].body).toEqual({
+        patientId: "patient-0",
+        appointmentId: "booking-2026-10-13-0",
+        appointmentVersion: 3,
+      });
+      expect(writes[0].key).toBeTruthy();
+      await page.clock.runFor(7200);
+      await expect(page.locator(".toast")).toHaveCount(0);
+      expect(writes).toHaveLength(1);
+    });
+
+for (const status of [400, 503])
+  test(`${status} unrelated attendance rejection keeps inline recovery`, async ({
+    page,
+  }) => {
+    const f = await fixture(page);
+    const message = "Synthetic attendance failure";
+    const writes: { body: unknown; key?: string }[] = [];
+    await page.route("**/api/v1/staff/visits", (route) => {
+      const request = route.request();
+      if (request.method() !== "POST") return route.fallback();
+      writes.push({
+        body: request.postDataJSON(),
+        key: request.headers()["idempotency-key"],
+      });
+      return route.fulfill({
+        status,
+        json: { error: { code: "unavailable", message } },
+      });
+    });
+    await f.panel
+      .getByRole("button", { name: "Record attendance", exact: true })
+      .first()
+      .click();
+    await expect(f.panel.getByRole("alert")).toHaveText(message);
+    await expect(page.locator(".toast")).toHaveCount(0);
+    expect(writes).toHaveLength(1);
+    if (status === 503) {
+      await f.panel
+        .getByRole("button", { name: "Retry same request", exact: true })
+        .click();
+      await expect.poll(() => writes.length).toBe(2);
+      expect(writes[1]).toEqual(writes[0]);
+      expect(writes[0].key).toBeTruthy();
+    }
+  });
 
 test("default bookings use today from the server Cairo day despite a wrong device date", async ({
   page,
@@ -206,19 +336,16 @@ for (const lang of ["ar", "en"] as const)
     await expect(f.panel).not.toContainText(note);
     await expect(f.panel.locator(".reception-reorder-grip")).toHaveCount(2);
     await expect(
-      f.panel.getByRole("button", {
-        name: lang === "ar" ? "مراجعة / تعديل" : "Review booking",
+      f.panel.locator(".reception-icon-action:has(svg.lucide-pencil)"),
+    ).toHaveCount(0);
+    await expect(f.panel.locator(".reception-action-menu")).toHaveCount(2);
+    await f.panel.locator(".reception-action-menu > summary").first().click();
+    await page
+      .locator(".reception-action-menu-items")
+      .getByRole("button", {
+        name: lang === "ar" ? "تعديل الزيارة" : "Edit visit",
         exact: true,
-      }),
-    ).toHaveCount(2);
-    await expect(
-      f.panel.getByRole("button", {
-        name: lang === "ar" ? "إلغاء الموعد" : "Cancel appointment",
-        exact: true,
-      }),
-    ).toHaveCount(2);
-    await f.panel
-      .getByRole("button", { name: "Nour 2026-10-12", exact: true })
+      })
       .click();
     const editor = page.locator("#reception-registration-dialog");
     await expect(editor).toBeVisible();
@@ -230,12 +357,13 @@ for (const lang of ["ar", "en"] as const)
     );
     await page.keyboard.press("Escape");
     await expect(editor).toHaveCount(0);
-    await f.panel
+    await f.panel.locator(".reception-action-menu > summary").last().click();
+    await page
+      .locator(".reception-action-menu-items")
       .getByRole("button", {
-        name: lang === "ar" ? "إلغاء الموعد" : "Cancel appointment",
+        name: lang === "ar" ? "إلغاء الزيارة" : "Cancel visit",
         exact: true,
       })
-      .last()
       .click();
     await expect(
       page.locator("#reception-cancel-booking-dialog"),
@@ -248,20 +376,20 @@ test("today remains editable when selected explicitly", async ({ page }) => {
   await f.date.fill("2026-10-13");
   await expect(f.panel).toContainText("Nour 2026-10-13");
   await expect(f.panel.locator(".reception-reorder-grip")).toHaveCount(2);
-  const review = f.panel.getByRole("button", {
-    name: "Review booking",
-    exact: true,
-  });
-  await expect(review).toHaveCount(2);
-  await review.first().click();
+  await f.panel.locator(".reception-action-menu > summary").first().click();
+  await page
+    .locator(".reception-action-menu-items")
+    .getByRole("button", { name: "Edit visit", exact: true })
+    .click();
   await expect(page.locator("#reception-registration-dialog")).toBeVisible();
   await expect(page.locator("#reception-booking-history-dialog")).toHaveCount(
     0,
   );
   await page.keyboard.press("Escape");
-  await f.panel
-    .getByRole("button", { name: "Cancel appointment", exact: true })
-    .first()
+  await f.panel.locator(".reception-action-menu > summary").first().click();
+  await page
+    .locator(".reception-action-menu-items")
+    .getByRole("button", { name: "Cancel visit", exact: true })
     .click();
   await expect(page.locator("#reception-cancel-booking-dialog")).toBeVisible();
   expect(f.mutations).toHaveLength(0);
@@ -306,9 +434,7 @@ test("server rollover retains an open editor and actions for its selected bookin
   await expect(f.date).toHaveValue("2026-10-13");
   await expect(f.panel).not.toContainText("Past bookings are read-only.");
   await expect(f.panel.locator(".reception-reorder-grip")).toHaveCount(2);
-  await expect(
-    f.panel.getByRole("button", { name: "Review booking", exact: true }),
-  ).toHaveCount(2);
+  await expect(f.panel.locator(".reception-action-menu")).toHaveCount(2);
   expect(f.mutations).toHaveLength(0);
 });
 
@@ -336,9 +462,10 @@ test("server rollover retains an open cancellation for its selected booking day"
   await f.date.fill("2026-10-12");
   await f.date.fill("2026-10-13");
   await expect(f.panel).toContainText("Nour 2026-10-13");
-  await f.panel
-    .getByRole("button", { name: "Cancel appointment", exact: true })
-    .first()
+  await f.panel.locator(".reception-action-menu > summary").first().click();
+  await page
+    .locator(".reception-action-menu-items")
+    .getByRole("button", { name: "Cancel visit", exact: true })
     .click();
   await expect(page.locator("#reception-cancel-booking-dialog")).toBeVisible();
   f.setDay({
@@ -350,9 +477,7 @@ test("server rollover retains an open cancellation for its selected booking day"
   await f.pushEvent("reception.queue.changed");
   await expect(page.locator("#reception-cancel-booking-dialog")).toBeVisible();
   await expect(f.date).toHaveValue("2026-10-13");
-  await expect(
-    f.panel.getByRole("button", { name: "Cancel appointment", exact: true }),
-  ).toHaveCount(2);
+  await expect(f.panel.locator(".reception-action-menu")).toHaveCount(2);
   expect(f.mutations).toHaveLength(0);
 });
 

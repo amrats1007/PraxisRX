@@ -1,0 +1,358 @@
+#reception-preparation-dialog.reception-measurements-dialog {
+  width: min(820px, calc(100% - 32px));
+}
+
+#reception-preparation-dialog.reception-measurements-dialog .modal-heading {
+  align-items: flex-start;
+  padding: 18px 20px;
+}
+
+#reception-preparation-dialog.reception-measurements-dialog .modal-title-meta {
+  min-width: 0;
+}
+
+#reception-preparation-dialog.reception-measurements-dialog .modal-subtitle {
+  margin-block-start: 8px;
+  color: var(--text);
+  font-size: var(--font-size-label);
+}
+
+#reception-preparation-dialog.reception-measurements-dialog .modal-content {
+  padding: 20px;
+}
+
+#reception-preparation-dialog .reception-intake-form .form-grid {
+  gap: 16px;
+  margin: 0;
+}
+
+.reception-intake-form > .clinical-intake-layout {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.reception-intake-form .measurement-complaint-control,
+.reception-intake-metric {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.reception-intake-form .measurement-complaint-control {
+  grid-column: 1 / -1;
+}
+
+#reception-preparation-dialog .reception-intake-form .field {
+  gap: 8px;
+  font-size: var(--font-size-label);
+}
+
+.reception-intake-form .measurement-field > span,
+.reception-intake-form .height-posture-field > span {
+  font-weight: 600;
+}
+
+.reception-intake-form .measurement-complaint-control textarea {
+  min-height: 112px;
+  resize: vertical;
+}
+
+.reception-intake-form .measurement-linked-group {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.reception-intake-form :is(input, select, textarea):disabled {
+  opacity: 1;
+  color: var(--text);
+  -webkit-text-fill-color: var(--text);
+  background: var(--bg);
+}
+
+#reception-preparation-dialog.reception-measurements-dialog
+  .reception-preparation-footer {
+  flex-shrink: 0;
+  gap: 10px;
+  margin: 0;
+  padding: 16px 20px;
+}
+
+#reception-preparation-dialog.reception-measurements-dialog
+  .reception-preparation-footer
+  button {
+  min-width: 100px;
+  min-height: var(--action-height);
+  justify-content: center;
+  font-size: var(--font-size-action);
+}
+
+@media (max-width: 600px) {
+  #reception-preparation-dialog.reception-measurements-dialog
+    :is(.modal-heading, .modal-content, .reception-preparation-footer) {
+    padding: 14px;
+  }
+
+  #reception-preparation-dialog .reception-intake-form .form-grid,
+  .reception-intake-form .clinical-intake-measurement-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .reception-intake-form .measurement-complaint-control,
+  .reception-intake-metric {
+    padding: 12px;
+  }
+}
+
+@media (max-width: 400px) {
+  .reception-intake-form .measurement-linked-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+:is(
+  #reception-preparation-dialog,
+  #reception-registration-dialog
+).reception-visit-edit-dialog {
+  width: min(760px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+}
+
+:is(
+    #reception-preparation-dialog,
+    #reception-registration-dialog
+  ).reception-visit-edit-dialog
+  .modal-heading {
+  align-items: flex-start;
+  padding: 18px 20px;
+}
+
+:is(
+    #reception-preparation-dialog,
+    #reception-registration-dialog
+  ).reception-visit-edit-dialog
+  .modal-subtitle {
+  margin-block-start: 8px;
+  font-size: var(--font-size-label);
+}
+
+:is(
+    #reception-preparation-dialog,
+    #reception-registration-dialog
+  ).reception-visit-edit-dialog
+  .modal-content {
+  padding: 20px;
+  background: var(--bg);
+}
+
+:is(
+    #reception-preparation-dialog,
+    #reception-registration-dialog
+  ).reception-visit-edit-dialog
+  .form-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin: 0;
+}
+
+.reception-visit-edit-section {
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.reception-visit-edit-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  color: var(--text);
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
+  font-weight: 600;
+}
+
+.reception-visit-edit-section-title svg {
+  flex-shrink: 0;
+  color: var(--teal);
+}
+
+.reception-visit-edit-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.reception-booking-edit-schedule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin-block-start: 14px;
+}
+
+.app-modal.reception-visit-edit-dialog .registration-footer-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.app-modal.reception-visit-edit-dialog .registration-intake-details {
+  margin-block-start: 16px;
+}
+
+.app-modal.reception-visit-edit-dialog .registration-intake-details > summary {
+  margin: 0;
+  font-size: var(--font-size-label);
+}
+
+:is(
+    #reception-preparation-dialog,
+    #reception-registration-dialog
+  ).reception-visit-edit-dialog
+  .visit-payment-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+:is(
+    #reception-preparation-dialog,
+    #reception-registration-dialog
+  ).reception-visit-edit-dialog
+  .visit-payment-choice:has([name="transferType"]) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+:is(
+    #reception-preparation-dialog,
+    #reception-registration-dialog
+  ).reception-visit-edit-dialog
+  .field {
+  gap: 8px;
+  font-size: var(--font-size-label);
+}
+
+:is(
+    #reception-preparation-dialog,
+    #reception-registration-dialog
+  ).reception-visit-edit-dialog
+  .field
+  > span {
+  font-weight: 600;
+}
+
+:is(
+    #reception-preparation-dialog,
+    #reception-registration-dialog
+  ).reception-visit-edit-dialog
+  textarea {
+  min-height: 112px;
+  resize: vertical;
+}
+
+:is(
+    #reception-preparation-dialog,
+    #reception-registration-dialog
+  ).reception-visit-edit-dialog
+  :is(input, select, textarea):disabled {
+  opacity: 1;
+  color: var(--text);
+  -webkit-text-fill-color: var(--text);
+  background: var(--bg);
+}
+
+:is(
+    #reception-preparation-dialog,
+    #reception-registration-dialog
+  ).reception-visit-edit-dialog
+  .reception-preparation-footer {
+  flex-shrink: 0;
+  gap: 10px;
+  margin: 0;
+  padding: 16px 20px;
+}
+
+:is(
+    #reception-preparation-dialog,
+    #reception-registration-dialog
+  ).reception-visit-edit-dialog
+  .reception-preparation-footer
+  button {
+  min-width: 100px;
+  min-height: var(--action-height);
+  justify-content: center;
+  font-size: var(--font-size-action);
+}
+
+@media (max-width: 600px) {
+  :is(
+    #reception-preparation-dialog,
+    #reception-registration-dialog
+  ).reception-visit-edit-dialog {
+    width: calc(100% - 20px);
+    max-height: calc(100dvh - 20px);
+  }
+
+  :is(
+      #reception-preparation-dialog,
+      #reception-registration-dialog
+    ).reception-visit-edit-dialog
+    :is(.modal-heading, .modal-content, .reception-preparation-footer) {
+    padding: 14px;
+  }
+
+  .reception-visit-edit-section {
+    padding: 14px;
+  }
+
+  .reception-visit-edit-fields,
+  .reception-booking-edit-schedule,
+  :is(
+      #reception-preparation-dialog,
+      #reception-registration-dialog
+    ).reception-visit-edit-dialog
+    .visit-payment-choice:has([name="transferType"]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.reception-room-entry-copy {
+  display: grid;
+  gap: 8px;
+}
+
+.reception-room-entry-copy p {
+  margin: 0;
+}
+
+#reception-preparation-dialog.reception-room-entry-dialog
+  > .reception-preparation-footer {
+  flex-shrink: 0;
+  gap: 10px;
+  margin: 0;
+  padding: 16px 20px;
+}
+
+#reception-preparation-dialog.reception-room-entry-dialog
+  .reception-preparation-footer
+  button {
+  min-width: 110px;
+  min-height: var(--action-height);
+  justify-content: center;
+  font-size: var(--font-size-action);
+}
+
+#reception-preparation-dialog.reception-room-entry-dialog
+  .reception-preparation-footer
+  .primary {
+  min-width: 140px;
+}

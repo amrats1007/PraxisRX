@@ -1,0 +1,106 @@
+/* Shared screen typography and sizing. Printed documents keep their own units. */
+:root {
+  --font-ui: "Noto Sans Arabic", Inter, sans-serif;
+  --font-latin: Inter, "Noto Sans Arabic", sans-serif;
+  --font-mono: Inter, monospace;
+  --font-size-body: 1rem;
+  --font-size-control: 1rem;
+  --font-size-action: 0.875rem;
+  --font-size-label: 0.875rem;
+  --font-size-small: 0.8125rem;
+  --font-size-section: 1.125rem;
+  --font-size-page: 1.5rem;
+  --font-size-stat: 1.75rem;
+  --font-size-display: clamp(1.5rem, 2.4vw, 2rem);
+  --line-body: 1.75;
+  --line-heading: 1.5;
+  --line-label: 1.6;
+  --line-control: 1.5;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --control-height: 48px;
+  --control-height-compact: 40px;
+  --action-height: 44px;
+  --radius-control: 10px;
+  --radius-card: 12px;
+}
+
+html[lang="en"] {
+  --font-ui: Inter, "Noto Sans Arabic", sans-serif;
+}
+
+button,
+.button {
+  font-weight: 500;
+  line-height: var(--line-control);
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+select {
+  height: var(--control-height);
+  line-height: var(--line-control);
+}
+
+select {
+  padding-block: var(--space-1);
+}
+
+input[type="file"] {
+  padding-block: 6px;
+}
+
+input[type="file"]::file-selector-button {
+  min-height: 32px;
+  margin-inline-end: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.field > :is(input, select, textarea) {
+  margin-block: 0;
+}
+
+.field > small {
+  font-size: var(--font-size-small);
+  line-height: var(--line-label);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.check {
+  min-height: 24px;
+}
+
+.check input,
+.check-row input {
+  flex-shrink: 0;
+}
+
+.clinical-tab-content > .card {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+@media (max-width: 700px) {
+  /* Mobile inputs retain 16px text, including dense editable table rows. */
+  input,
+  select,
+  textarea {
+    font-size: var(--font-size-control);
+  }
+}

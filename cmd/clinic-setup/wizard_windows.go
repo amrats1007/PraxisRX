@@ -135,15 +135,15 @@ func wizardFieldsFor(lang string) []field {
 		{controlTheme, "BUTTON", text("themeToggleDark"), themeButtonOwnerDraw, 78, 23, 42, 42},
 		{controlLocal, "BUTTON", text("localMode"), 0x0009 | 0x00020000 | 0x0220, 458, 225, 394, 40},
 		{controlLAN, "BUTTON", text("lanMode"), 0x0009 | 0x0220, 48, 225, 394, 40},
-		{controlData, "EDIT", "", editAutoHScroll | 0x00020000, 590, 386, 250, 20},
-		{controlBrowseData, "BUTTON", text("browse"), themeButtonOwnerDraw, 488, 374, 78, 42},
-		{controlBackup, "EDIT", "", editAutoHScroll, 590, 465, 250, 20},
-		{controlBrowseBackup, "BUTTON", text("browse"), themeButtonOwnerDraw, 488, 453, 78, 42},
-		{controlPassphrase, "EDIT", "", editAutoHScroll | editPassword | 0x0800, 166, 386, 242, 20},
-		{controlCopyPhrase, "BUTTON", text("copyPhrase"), themeButtonOwnerDraw, 48, 374, 42, 42},
-		{controlShowPhrase, "BUTTON", text("showPhrase"), themeButtonOwnerDraw, 100, 374, 42, 42},
-		{controlToken, "EDIT", "", editPassword | editAutoHScroll | 0x0800, 114, 481, 294, 20},
-		{controlCopy, "BUTTON", text("copyToken"), themeButtonOwnerDraw, 48, 469, 42, 42},
+		{controlData, "EDIT", "", editAutoHScroll | 0x00020000, 590, 385, 250, 26},
+		{controlBrowseData, "BUTTON", text("browse"), themeButtonOwnerDraw, 488, 374, 78, 48},
+		{controlBackup, "EDIT", "", editAutoHScroll, 590, 464, 250, 26},
+		{controlBrowseBackup, "BUTTON", text("browse"), themeButtonOwnerDraw, 488, 453, 78, 48},
+		{controlPassphrase, "EDIT", "", editAutoHScroll | editPassword | 0x0800, 166, 385, 242, 26},
+		{controlCopyPhrase, "BUTTON", text("copyPhrase"), themeButtonOwnerDraw, 48, 374, 42, 48},
+		{controlShowPhrase, "BUTTON", text("showPhrase"), themeButtonOwnerDraw, 100, 374, 42, 48},
+		{controlToken, "EDIT", "", editPassword | editAutoHScroll | 0x0800, 114, 480, 294, 26},
+		{controlCopy, "BUTTON", text("copyToken"), themeButtonOwnerDraw, 48, 469, 42, 48},
 		{controlBitLocker, "BUTTON", text("bitlocker"), 0x0003 | 0x0220, 488, 507, 364, 25},
 		{controlStatus, "EDIT", text("readyStatus"), 0x0004 | 0x0040 | 0x0800 | 0x0002, 64, 568, 788, 64},
 		{controlInstall, "BUTTON", text("install"), themeButtonOwnerDraw, 698, 659, 178, 42},
@@ -1006,7 +1006,7 @@ func (w *wizard) paint(dc uintptr) {
 	if w.lang == "ar" {
 		sloganBounds.Right = nameBounds.Right
 	}
-	t.DrawText(dc, uiText(w.lang, "slogan"), sloganBounds, t.TextFont(), c.Muted, flags)
+	t.DrawText(dc, uiText(w.lang, "slogan"), sloganBounds, t.SmallTextFont(), c.Muted, flags)
 	badge := uiText(w.lang, "autoBadge")
 	if w.busy {
 		badge = uiText(w.lang, "busyBadge")
@@ -1020,17 +1020,17 @@ func (w *wizard) paint(dc uintptr) {
 		titleKey = "updateTitle"
 	}
 	w.drawVersionedTitle(dc, uiText(w.lang, titleKey), rect(24, 104, 852, 34), flags)
-	label("setupIntro", 24, 140, 852, 27, t.TextFont(), c.Muted)
+	label("setupIntro", 24, 140, 852, 27, t.SmallTextFont(), c.Muted)
 	for _, card := range []themeRect{rect(24, 184, 852, 90), rect(464, 292, 412, 250), rect(24, 292, 420, 250)} {
 		t.DrawCard(dc, card)
 	}
 	label("modeTitle", 48, 196, 804, 28, t.HeadingTextFont(), c.Navy)
 	label("dataTitle", 488, 309, 364, 29, t.HeadingTextFont(), c.Navy)
 	label("recoveryTitle", 48, 309, 372, 29, t.HeadingTextFont(), c.Navy)
-	label("phrasePending", 48, 346, 372, 27, t.TextFont(), c.Muted)
+	label("phrasePending", 48, 346, 372, 27, t.LabelTextFont(), c.Muted)
 	for _, input := range []struct {
 		id, x, y, width, height int
-	}{{controlData, 580, 374, 272, 42}, {controlBackup, 580, 453, 272, 42}, {controlPassphrase, 154, 374, 266, 42}, {controlToken, 102, 469, 318, 42}} {
+	}{{controlData, 580, 374, 272, 48}, {controlBackup, 580, 453, 272, 48}, {controlPassphrase, 154, 374, 266, 48}, {controlToken, 102, 469, 318, 48}} {
 		h := w.controls[input.id]
 		enabled, _, _ := procIsWindowEnabled.Call(h)
 		styleIndex := int32(-16)
@@ -1044,11 +1044,11 @@ func (w *wizard) paint(dc uintptr) {
 		if w.updateSummary != nil {
 			hint = "updateRecoveryHint"
 		}
-		t.DrawText(dc, uiText(w.lang, hint), rect(166, 378, 242, 34), t.TextFont(), c.Muted, flags|0x8000) // DT_END_ELLIPSIS
+		t.DrawText(dc, uiText(w.lang, hint), rect(166, 378, 242, 34), t.SmallTextFont(), c.Muted, flags|0x8000) // DT_END_ELLIPSIS
 	}
-	label("tokenLabel", 48, 435, 372, 30, t.TextFont(), c.Muted)
+	label("tokenLabel", 48, 435, 372, 30, t.LabelTextFont(), c.Muted)
 	if w.result.BootstrapToken == "" {
-		label("tokenPending", 114, 473, 294, 34, t.TextFont(), c.Muted)
+		label("tokenPending", 114, 473, 294, 34, t.SmallTextFont(), c.Muted)
 	}
 	if w.statusCardVisible() {
 		t.rounded(dc, rect(24, 556, 852, 88), 12, c.Soft, c.Border, 1)

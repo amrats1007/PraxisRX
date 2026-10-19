@@ -50,6 +50,9 @@ func noAttendance(t *testing.T, h *harness) {
 }
 func TestReceptionDayExpectedDoesNotCreateVisitOrCharge(t *testing.T) {
 	h := setup(t)
+	if _, err := h.db.Exec(`UPDATE patients SET phone='+201001112233' WHERE id='p'`); err != nil {
+		t.Fatal(err)
+	}
 	id := booking(t, h, "p", "2026-10-06T13:00:00+03:00", "book")
 	data := receptionData(t, h, "", "queue.read")
 	rows := data["rows"].([]any)
@@ -59,6 +62,9 @@ func TestReceptionDayExpectedDoesNotCreateVisitOrCharge(t *testing.T) {
 	row := rows[0].(map[string]any)
 	if row["id"] != "appointment:"+id || row["kind"] != "expected" || row["canonicalPatientId"] != "p" || row["operatingDay"] != "2026-10-06" {
 		t.Fatal(row)
+	}
+	if row["gender"] != "female" || row["phone"] != "+201001112233" {
+		t.Fatal("patient badge data missing", row)
 	}
 	if _, ok := row["queueOrder"]; ok {
 		t.Fatal(row)
@@ -438,6 +444,9 @@ func TestStaffArrivalFutureDayAccepted(t *testing.T) {
 }
 func TestConcurrentAttendanceOneVisitNoCharge(t *testing.T) {
 	h := setup(t)
+	if _, err := h.db.Exec(`UPDATE patients SET phone='+201009998877' WHERE id='q'`); err != nil {
+		t.Fatal(err)
+	}
 	id := booking(t, h, "p", "2026-10-06T13:00:00+03:00", "book")
 	if _, err := h.db.Exec(`UPDATE patients SET canonical_id='q' WHERE id='p'`); err != nil {
 		t.Fatal(err)
@@ -479,6 +488,9 @@ func TestConcurrentAttendanceOneVisitNoCharge(t *testing.T) {
 	row := data["rows"].([]any)[0].(map[string]any)
 	if row["id"] != "appointment:"+id || row["canonicalPatientId"] != "q" || row["patientId"] != "p" {
 		t.Fatal(data)
+	}
+	if row["gender"] != "male" || row["phone"] != "+201009998877" {
+		t.Fatal("patient badges must use the current canonical patient", row)
 	}
 }
 func TestArrivalCanonicalFamilyDedup(t *testing.T) {
@@ -607,13 +619,13 @@ func TestArrivalLegacyLateReasonStillReplaysExactly(t *testing.T) {
 func TestReceptionDayQueueManageAndReplayRecheckStoredAuthority(t *testing.T) {
 	h := setup(t)
 	id := booking(t, h, "p", "2026-10-06T13:00:00+03:00", "book")
-	if _, err := h.db.Exec(`UPDATE users SET permissions='["queue.manage"]' WHERE id='s'`); err != nil {
+	if _, err := h.db.Exec(`UPDATE users SET permissions='["queue.manage","visits.create"]' WHERE id='s'`); err != nil {
 		t.Fatal(err)
 	}
 	body := fmt.Sprintf(`{"patientId":"p","appointmentId":%q}`, id)
 	r := httptest.NewRequest("POST", "/api/v1/staff/visits", strings.NewReader(body))
 	r.Header.Set("Idempotency-Key", "arrive")
-	r = r.WithContext(core.WithActor(r.Context(), core.Actor{ID: "s", Portal: "staff", Permissions: []string{"queue.manage"}}))
+	r = r.WithContext(core.WithActor(r.Context(), core.Actor{ID: "s", Portal: "staff", Permissions: []string{"queue.manage", "visits.create"}}))
 	w := httptest.NewRecorder()
 	h.mux.ServeHTTP(w, r)
 	if w.Code != 200 {

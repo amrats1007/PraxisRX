@@ -7,16 +7,17 @@ import (
 	"errors"
 	"github.com/misktech/praxisrx/internal/clinic"
 	"github.com/misktech/praxisrx/internal/core"
-	"math"
+	"github.com/misktech/praxisrx/internal/measurements"
 	"net/http"
 	"time"
 )
 
 type Measurement struct {
-	Value      float64 `json:"value"`
-	Unit       string  `json:"unit"`
-	MeasuredAt string  `json:"measuredAt"`
-	Posture    string  `json:"posture,omitempty"`
+	Value        any            `json:"value"`
+	Unit         string         `json:"unit"`
+	MeasuredAt   string         `json:"measuredAt"`
+	Posture      string         `json:"posture,omitempty"`
+	LinkedValues map[string]any `json:"linkedValues,omitempty"`
 }
 type visitInput struct {
 	PatientID          string                 `json:"patientId"`
@@ -35,13 +36,14 @@ type visitInput struct {
 }
 
 func (s *Service) visits(m *http.ServeMux, mw core.Middleware) {
-	s.route(m, mw, "GET", "staff/reception/intake-settings", "visits.intake", s.intakeSettings)
+	s.route(m, mw, "GET", "staff/reception/intake-settings", "visits.intake|clinical.create|clinical.read", s.intakeSettings)
 	s.route(m, mw, "POST", "staff/visits/{id}/payment-choice", "queue.manage|visits.manage", s.visitPaymentChoice)
 	s.route(m, mw, "POST", "staff/visits/{id}/registration", "queue.manage|visits.manage", s.registration)
 	s.route(m, mw, "POST", "staff/visits/{id}/carry-forward", "queue.manage|visits.manage", s.carryForward)
+	s.route(m, mw, "POST", "staff/visits/{id}/restore", "queue.manage|visits.manage", s.restoreVisit)
 	s.route(m, mw, "GET", "staff/reception/visits/{id}/preparation", preparationPermission, s.preparation)
 
-	s.route(m, mw, "GET", "staff/visits", "patients.read|clinical.read", s.visitList)
+	s.route(m, mw, "GET", "staff/visits", "patients.read|clinical.read|visits.read", s.visitList)
 	s.route(m, mw, "POST", "staff/visits", "queue.manage|visits.manage", s.arrive)
 	s.route(m, mw, "POST", "staff/visits/{id}/observations", "visits.intake|clinical.write", s.observations)
 	s.route(m, mw, "POST", "staff/visits/{id}/room-entry", "queue.manage|visits.manage", func(w http.ResponseWriter, r *http.Request) {
@@ -120,24 +122,30 @@ func (s *Service) validateMeasurements(values map[string]Measurement) error {
 		return core.E("invalid_observations", 400)
 	}
 	for key, m := range values {
-		if !req(key) || key == "chiefComplaint" || !req(m.Unit) || !req(m.MeasuredAt) || math.IsNaN(m.Value) || math.IsInf(m.Value, 0) {
+		if !req(key) || key == "chiefComplaint" || len(m.Unit) > 40 || !req(m.MeasuredAt) || !measurements.Primitive(m.Value) || len(m.LinkedValues) > 30 {
 			return core.E("invalid_observations", 400)
 		}
+		for linkedKey, value := range m.LinkedValues {
+			if !req(linkedKey) || !measurements.Primitive(value) {
+				return core.E("invalid_observations", 400)
+			}
+		}
+		value, numeric := measurements.Number(m.Value)
 		at, err := timeValue(m.MeasuredAt)
 		if err != nil || at.After(s.e.Now()) {
 			return core.E("invalid_measurement_time", 400)
 		}
 		switch key {
 		case "weight":
-			if m.Unit != "kg" || m.Value <= 0 || m.Value > 300 {
+			if !numeric || m.Unit != "kg" || value <= 0 || value > 300 {
 				return core.E("invalid_weight", 400)
 			}
 		case "height":
-			if m.Unit != "cm" || m.Value <= 0 || m.Value > 250 || (m.Posture != "standing" && m.Posture != "recumbent") {
+			if !numeric || m.Unit != "cm" || value <= 0 || value > 250 || (m.Posture != "standing" && m.Posture != "recumbent") {
 				return core.E("invalid_height", 400)
 			}
 		case "temperature":
-			if m.Unit != "°C" || m.Value < 25 || m.Value > 45 {
+			if !numeric || m.Unit != "°C" || value < 25 || value > 45 {
 				return core.E("invalid_temperature", 400)
 			}
 		}
@@ -184,14 +192,14 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 		if len(in.ChiefComplaint) > 0 || len(in.Observations) > 0 {
 			// These are new intake writes, not replay authorization. A confirmed
 			// retry can still receive its projected receipt after losing intake rights.
-			if !canAny(a, "visits.intake|clinical.write") {
+			if !canAny(a, "visits.intake.create|clinical.create") {
 				return nil, core.E("forbidden", 403)
 			}
 			current, err := receptionStoredActor(ctx, tx, a.ID)
 			if err != nil {
 				return nil, err
 			}
-			if !canAny(current, "visits.intake|clinical.write") {
+			if !canAny(current, "visits.intake.create|clinical.create") {
 				return nil, core.E("forbidden", 403)
 			}
 		}
@@ -209,6 +217,9 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 			in.Observations = map[string]Measurement{}
 		}
 		if err := s.validateMeasurements(in.Observations); err != nil {
+			return nil, err
+		}
+		if err := s.validateConfiguredMeasurements(ctx, tx, in.Observations, nil); err != nil {
 			return nil, err
 		}
 		var n int
@@ -305,7 +316,7 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 		}
 		var order int64 = 1
 		for _, v := range cohort {
-			if next := v["queueOrder"].(int64) + 1; next > order {
+			if next := v["queueOrder"].(int64) + 1; v["status"] == "waiting" && next > order {
 				order = next
 			}
 		}
@@ -364,6 +375,9 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 		if _, err = tx.ExecContext(ctx, "UPDATE appointments SET arrived_at=?,status=?,notes=notes||?,version=version+1 WHERE id=?", stamp, newStatus, note, appointment); err != nil {
 			return nil, err
 		}
+		if err = s.deactivateBookingPosition(ctx, tx, appointment); err != nil {
+			return nil, err
+		}
 		return visitRow(ctx, tx, id)
 	})
 }
@@ -406,12 +420,15 @@ func (s *Service) observations(w http.ResponseWriter, r *http.Request) {
 		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM room_sessions WHERE visit_id=?", id).Scan(&entered); err != nil {
 			return nil, err
 		}
-		if entered > 0 && (!a.Can("clinical.write") || !req(in.Reason)) {
+		if entered > 0 && (!core.CanAny(a, "clinical.create|clinical.write|clinical.delete") || !req(in.Reason)) {
 			return nil, core.E("clinical_correction_required", 403)
 		}
 		var oldValues map[string]Measurement
 		if json.Unmarshal([]byte(old), &oldValues) != nil {
 			return nil, core.E("invalid_observations", 409)
+		}
+		if err := s.validateConfiguredMeasurements(ctx, tx, in.Observations, oldValues); err != nil {
+			return nil, err
 		}
 		if (len(oldValues) > 0 || req(complaint)) && !req(in.Reason) {
 			return nil, core.E("reason_required", 400)
@@ -513,6 +530,9 @@ func (s *Service) RoomEntry(ctx context.Context, a core.Actor, key, id string, v
 				return nil, core.E("intake_incomplete", 409)
 			}
 		}
+		if err := s.removeWaitingQueuePosition(ctx, tx, id); err != nil {
+			return nil, err
+		}
 		if _, err := tx.ExecContext(ctx, "INSERT INTO room_sessions(id,visit_id,entered_at,entered_by) VALUES(?,?,?,?)", core.ID(), id, s.now(), a.ID); err != nil {
 			return nil, err
 		}
@@ -597,6 +617,13 @@ func (s *Service) RoomExit(ctx context.Context, a core.Actor, key, id string, ve
 		}
 		if nextStatus == "waiting" {
 			if err := s.autoOrderWaiting(ctx, tx); err != nil {
+				return nil, err
+			}
+			cohort, err := s.currentQueue(ctx, tx)
+			if err != nil {
+				return nil, err
+			}
+			if err := compactWaitingPositions(ctx, tx, cohort, ""); err != nil {
 				return nil, err
 			}
 		}
@@ -702,6 +729,9 @@ func (s *Service) cancelVisit(w http.ResponseWriter, r *http.Request) {
 		if status == "cancelled" || occupied > 0 {
 			return nil, core.E("occupied_visit_cannot_cancel", 409)
 		}
+		if err := s.removeWaitingQueuePosition(ctx, tx, id); err != nil {
+			return nil, err
+		}
 		if _, err := tx.ExecContext(ctx, "UPDATE visits SET status='cancelled',cancelled_at=?,cancellation_reason=?,version=version+1 WHERE id=?", s.now(), in.Reason, id); err != nil {
 			return nil, err
 		}
@@ -712,7 +742,7 @@ func (s *Service) cancelVisit(w http.ResponseWriter, r *http.Request) {
 			if _, err := tx.ExecContext(ctx, "UPDATE appointments SET status='cancelled',cancelled_reason=?,version=version+1 WHERE id=?", in.Reason, appointment.String); err != nil {
 				return nil, err
 			}
-			if err := deactivateBookingPosition(ctx, tx, appointment.String); err != nil {
+			if err := s.deactivateBookingPosition(ctx, tx, appointment.String); err != nil {
 				return nil, err
 			}
 			if err := clinic.New(s.e).ReopenBookingTaskTx(ctx, tx, appointment.String, in.Reason); err != nil {
@@ -830,7 +860,7 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 	core.Reply(w, 200, out)
 }
 func projectVisits(visits []map[string]any, a core.Actor) {
-	if a.Can("visits.intake") || a.Can("clinical.read") {
+	if receptionPreparationRead(a) {
 		return
 	}
 	for _, visit := range visits {

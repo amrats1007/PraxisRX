@@ -336,7 +336,7 @@ func TestDoctorClinicalWriteCanRequestAdditionalIntakeFields(t *testing.T) {
 	h := setup(t)
 	h.db.Exec(`INSERT INTO visits(id,patient_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,created_at) VALUES('visit','p','consult','normal','2026-10-06T09:00:00Z','2026-10-06T09:00:00Z',1,'[]','2026-10-06T09:00:00Z')`)
 	r := httptest.NewRequest("POST", "/api/v1/staff/visits/visit/observations", strings.NewReader(`{"version":1,"chiefComplaint":"Clinical intake","observations":{},"additionalRequired":["height"],"reason":"Doctor requires height"}`))
-	r = r.WithContext(core.WithActor(r.Context(), core.Actor{ID: "s", Portal: "staff", Permissions: []string{"clinical.write"}}))
+	r = r.WithContext(core.WithActor(r.Context(), core.Actor{ID: "s", Portal: "staff", Permissions: []string{"clinical.write", "clinical.create"}}))
 	r.Header.Set("Idempotency-Key", "doctor-fields")
 	w := httptest.NewRecorder()
 	h.mux.ServeHTTP(w, r)

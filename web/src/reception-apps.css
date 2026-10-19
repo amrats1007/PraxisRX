@@ -11,10 +11,10 @@
 .reception-app-panel select,
 .reception-app-panel textarea {
   border-radius: 8px;
-  font-size: 14px;
+  font-size: var(--font-size-control);
 }
 .reception-app-panel label {
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .reception-app-panel textarea {
   min-height: 78px;
@@ -32,7 +32,7 @@
   box-shadow: none;
 }
 .reception-app-panel .card-title h2 {
-  font-size: 15px;
+  font-size: var(--font-size-section);
 }
 .reception-app-panel .badge,
 .reception-app-pill {
@@ -40,7 +40,7 @@
   align-items: center;
   border-radius: 5px;
   padding: 2px 7px;
-  font-size: 11px;
+  font-size: var(--font-size-small);
   font-weight: 400;
 }
 .reception-app-pill {
@@ -82,7 +82,7 @@
 .reception-app-row small {
   display: block;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .reception-app-row > .row-actions,
 .reception-app-row > button {
@@ -112,7 +112,7 @@
 }
 .reception-task-instructions {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-small);
   margin: 3px 0;
 }
 .reception-task-row .task-source {
@@ -120,14 +120,14 @@
   flex-wrap: wrap;
   gap: 5px 16px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 #reception-task-completion-dialog form.form-grid > fieldset {
   gap: 12px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 #reception-task-completion-dialog label {
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 #reception-task-completion-dialog .modal-content > fieldset {
   display: block;
@@ -157,12 +157,12 @@
   align-items: center;
 }
 .reception-file-identity h2 {
-  font-size: 16px;
+  font-size: var(--font-size-section);
   margin: 0;
 }
 .reception-file-identity p {
   margin: 4px 0;
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .reception-file-number {
   display: flex;
@@ -181,7 +181,7 @@
 }
 .reception-app-panel .patient-file-facts dt,
 .reception-app-panel .patient-file-facts dd {
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 .reception-app-panel [role="tabpanel"] {
   min-width: 0;
@@ -199,14 +199,14 @@
   border-radius: 9px;
 }
 .reception-merge-files legend {
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .reception-merge-files .patient-match-identity {
   margin-top: 10px;
   padding: 10px;
   border-radius: 8px;
   background: var(--teal-soft);
-  font-size: 12px;
+  font-size: var(--font-size-small);
   overflow-wrap: anywhere;
 }
 .reception-merge-reason {
@@ -240,7 +240,7 @@
 }
 .reception-family-selection legend {
   padding-bottom: 7px;
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .reception-family-selection .patient-search {
   flex: 1 1 300px;
@@ -289,10 +289,10 @@
   padding-inline: 10px;
 }
 .family-messages .thread strong {
-  font-size: 14px;
+  font-size: var(--font-size-body);
 }
 .family-messages .thread small {
-  font-size: 12px;
+  font-size: var(--font-size-small);
   color: var(--muted);
 }
 .family-messages .messages {
@@ -335,7 +335,7 @@
 @media (max-width: 480px) {
   .reception-app-panel
     :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
-    font-size: 16px;
+    font-size: var(--font-size-control);
   }
   .reception-merge-files,
   .reception-merge-review .form-grid,
@@ -356,6 +356,6 @@
 @media (pointer: coarse) {
   .reception-app-panel
     :is(button, input:not([type="checkbox"]):not([type="radio"]), select) {
-    min-height: 44px;
+    min-height: var(--control-height);
   }
 }

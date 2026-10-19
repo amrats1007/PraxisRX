@@ -172,6 +172,11 @@ func (b *Backup) Status() map[string]any {
 	return map[string]any{"ready": b.Ready(), "lastSuccess": last, "stale": b.lastSuccess.IsZero() || b.e.Now().Sub(b.lastSuccess) > 30*time.Minute, "error": b.lastError, "repositoryConfigured": true, "cloudEnabled": b.cloudEnabled.Load(), "lastCloudSuccess": cloudLast, "cloudError": b.lastCloudError}
 }
 func (b *Backup) Snapshot(ctx context.Context) (id string, err error) {
+	ctx, release, err := b.e.BeginApplicationWork(ctx, "backups-local")
+	if err != nil {
+		return "", err
+	}
+	defer release()
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	actor := core.ActorFrom(ctx)
@@ -190,6 +195,13 @@ func (b *Backup) Snapshot(ctx context.Context) (id string, err error) {
 			if action != "backup.snapshot" || resource != "clinic" || payloadHash != hex.EncodeToString(h[:]) {
 				return "", core.E("idempotency_conflict", 409)
 			}
+			// Use the command engine for cached authorization as well. A receipt
+			// never revives revoked permissions or bypasses application closure.
+			cached, replayErr := b.e.Command(ctx, actor, commandKey, action, resource, map[string]any{}, func(*sql.Tx) (any, error) { return nil, core.E("conflict", 409) })
+			if replayErr != nil {
+				return "", replayErr
+			}
+			response = core.JSON(cached)
 			var result map[string]string
 			if json.Unmarshal([]byte(response), &result) != nil || !validBlobKey(result["id"]) {
 				return "", ErrIntegrity
@@ -398,7 +410,7 @@ func (b *Backup) Snapshot(ctx context.Context) (id string, err error) {
 		return "", err
 	}
 	if actor.ID == "" {
-		actor = core.Actor{ID: "system:backup", Portal: "staff"}
+		actor = core.Actor{ID: "system:backup", Portal: "system"}
 	}
 	if commandKey == "" {
 		commandKey = id

@@ -92,13 +92,21 @@ func TestProductionClinicSetupDefersConfigurationUntilSettings(t *testing.T) {
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/schedule", "later-hours", `{"version":1,"value":`+updatedHours+`}`), 200)
 	configuredSchedule := `{"weeklyHours":[{"day":3,"opens":"10:00","closes":"18:00"}],"visitTypes":[{"id":"consult","nameAr":"كشف","nameEn":"Consultation","durationMinutes":20,"priceMinor":12345,"enabled":true}],"dailyLimits":[{"day":3,"normal":10,"urgent":2,"visitTypes":[{"visitType":"consult","normal":8}]}],"portalLimits":{"daily":5,"total":20,"visitTypes":[{"visitType":"consult","daily":3}]}}`
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/schedule", "later-types-and-limits", `{"version":2,"value":`+configuredSchedule+`}`), 200)
-	configuredVitals := `{"fields":[{"key":"chiefComplaint","required":true},{"key":"weight","unit":"kg","required":false},{"key":"height","unit":"cm","required":true}]}`
+	// Protected system measurement definitions stay fixed; unrelated intake policy remains editable.
+	configured := settings["vitals"].(map[string]any)
+	for _, item := range configured["fields"].([]any) {
+		field := item.(map[string]any)
+		if field["key"] == "temperature" {
+			field["required"] = false
+		}
+	}
+	configuredVitals := core.JSON(configured)
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/vitals", "later-vitals", `{"version":1,"value":`+configuredVitals+`}`), 200)
 	settingsResponse = f.request(admin, "GET", "/api/v1/staff/settings", "", "")
 	wantStatus(t, settingsResponse, 200)
 	settings = data(t, settingsResponse)
 	savedSchedule := settings["schedule"].(map[string]any)
-	if settings["clinic"].(map[string]any)["phone"] != "01000000001" || len(savedSchedule["visitTypes"].([]any)) != 1 || len(savedSchedule["dailyLimits"].([]any)) != 1 || savedSchedule["portalLimits"].(map[string]any)["daily"] != float64(5) || settings["vitals"].(map[string]any)["fields"].([]any)[2].(map[string]any)["required"] != true {
+	if settings["clinic"].(map[string]any)["phone"] != "01000000001" || len(savedSchedule["visitTypes"].([]any)) != 1 || len(savedSchedule["dailyLimits"].([]any)) != 1 || savedSchedule["portalLimits"].(map[string]any)["daily"] != float64(5) || settings["vitals"].(map[string]any)["fields"].([]any)[2].(map[string]any)["required"] != false {
 		t.Fatalf("later settings lost deferred configuration: %v", settings)
 	}
 	wantStatus(t, f.request(admin, "GET", "/api/v1/staff/appointments/slots?day=2026-10-14&visitType=consult", "", ""), 200)
@@ -142,7 +150,7 @@ func TestProductionClinicSetupRejectsInvalidSuppliedDeferredConfiguration(t *tes
 
 func TestProductionClinicSettingsAllowOptionalLogoAndValidateUploadedReferences(t *testing.T) {
 	f := productionSetupFixture(t)
-	admin := f.actor("admin", "staff", []string{"settings.manage"})
+	admin := f.actor("admin", "staff", []string{"settings.manage", "settings.create"})
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/clinic", "without-logo", `{"version":0,"value":`+deferredSetupClinic+`}`), 200)
 	for _, logo := range []string{"https://example.com/logo.png", "/api/v1/public/branding/77fdaf90-e502-4287-ad4f-6edb6579a334"} {
 		value := strings.Replace(deferredSetupClinic, `"phone":"01000000000"`, `"phone":"01000000000","logo":"`+logo+`"`, 1)

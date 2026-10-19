@@ -1,3 +1,4 @@
+import { resourceAccess } from "./permissions";
 import {
   CalendarPlus,
   CalendarDays,
@@ -47,7 +48,7 @@ export function hasPermission(actor: Actor | null, permission: string) {
 export function staffWorkspaceRole(actor: Actor | null): StaffWorkspaceRole {
   return (
     actor?.workspaceRole ||
-    (hasPermission(actor, "clinical.write") ||
+    (resourceAccess(actor, "clinical.write") ||
     hasPermission(actor, "clinical.read")
       ? "doctor"
       : "assistant")
@@ -58,7 +59,6 @@ const administrativePermissions = [
   "users.manage",
   "reports.read",
   "printing.manage",
-  "growth.manage",
   "backup.manage",
   "refunds.approve",
   "refunds.execute",
@@ -67,7 +67,7 @@ const administrativePermissions = [
 export function canUseAdministration(actor: Actor | null) {
   return (
     actor?.portal === "staff" &&
-    administrativePermissions.some((p) => hasPermission(actor, p))
+    administrativePermissions.some((p) => resourceAccess(actor, p))
   );
 }
 const clinical: WorkspaceItem[] = [
@@ -91,9 +91,11 @@ function receptionNavigation(actor: Actor | null): WorkspaceItem[] {
   const desk =
     c.queueRead ||
     c.booking ||
-    c.intake ||
-    c.captureResults ||
+    c.intakeRead ||
+    c.resultsRead ||
+    c.resultsCreate ||
     c.registryWrite ||
+    c.registryCreate ||
     receptionFinanceAccess(actor);
   const items: WorkspaceItem[] = [
     ...(desk ? [{ id: "reception", icon: CalendarPlus }] : []),
@@ -111,7 +113,7 @@ function granted(actor: Actor | null, items: WorkspaceItem[]) {
   return items.filter(
     (item) =>
       !item.permissions ||
-      item.permissions.some((p) => hasPermission(actor, p)),
+      item.permissions.some((p) => resourceAccess(actor, p)),
   );
 }
 export function workspaceNavigation(
@@ -195,18 +197,20 @@ export function resolveWorkspaceLocation(
       ? alias?.section || location.section
       : undefined;
   if (reception && page === "reception" && !receptionSection) {
-    if (location.page === "queue" && caps.intake && caps.registryRead)
+    if (location.page === "queue" && caps.intakeRead && caps.registryRead)
       receptionSection = "intake";
     else if (!caps.queueRead && !caps.booking)
-      receptionSection = caps.intake
+      receptionSection = caps.intakeRead
         ? "intake"
-        : caps.captureResults
+        : caps.resultsRead
           ? "results"
           : undefined;
   }
   if (
-    (receptionSection === "intake" && !caps.intake) ||
-    (receptionSection === "results" && !caps.captureResults) ||
+    (receptionSection === "intake" && !caps.intakeRead) ||
+    (receptionSection === "results" &&
+      !caps.resultsRead &&
+      !caps.resultsCreate) ||
     (receptionSection && !["intake", "results"].includes(receptionSection))
   )
     receptionSection = undefined;

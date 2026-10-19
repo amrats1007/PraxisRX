@@ -45,8 +45,13 @@ async function listFixture(
     patientNumber: String(4001 + i),
     patientName,
     dob: "2023-05-01",
+    gender: i ? "unknown" : "female",
+    phone: i ? "" : "+٢٠١٠٠١١١٢٢٣٣",
     ...(patientDetails
-      ? { nationalId: i ? "" : "32305010112347", dobEstimated: i === 1 }
+      ? {
+          nationalId: i ? "" : "32305010112347",
+          dobEstimated: i === 1,
+        }
       : {}),
     version: i + 2,
     status: "waiting",
@@ -72,6 +77,11 @@ async function listFixture(
     patientId: `list-booked-patient-${i + 1}`,
     patientNumber: String(5001 + i),
     patientName: `${patientName} ${ar ? "حجز" : "Booking"}`,
+    gender: i ? "male" : "female",
+    phone: i ? "+201009998877" : "+٢٠١٠٠١١١٢٢٣٣",
+    paymentMode: i ? "later" : "transfer",
+    transferType: i ? "" : "wallet",
+    nationalId: "32305010112347",
     dob: "2022-02-15",
     version: i + 4,
     status: "scheduled",
@@ -339,13 +349,19 @@ async function visitTimeFixture(page: Page, lang: "ar" | "en") {
         lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB-u-nu-latn",
         { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Cairo" },
       );
+      const calendarFormatter = new Intl.DateTimeFormat("en-GB-u-nu-latn", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        timeZone: "Africa/Cairo",
+      });
       const fullFormatter = new Intl.DateTimeFormat(
         lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB-u-nu-latn",
         { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Cairo" },
       );
       return cases.map((item) => ({
-        slot: formatter.format(new Date(item.slotAt)),
-        arrival: formatter.format(new Date(item.arrivedAt)),
+        slot: `${calendarFormatter.format(new Date(item.slotAt))} · ${formatter.format(new Date(item.slotAt))}`,
+        arrival: `${calendarFormatter.format(new Date(item.arrivedAt))} · ${formatter.format(new Date(item.arrivedAt))}`,
         slotFull: fullFormatter.format(new Date(item.slotAt)),
         arrivalFull: fullFormatter.format(new Date(item.arrivedAt)),
       }));
@@ -354,6 +370,50 @@ async function visitTimeFixture(page: Page, lang: "ar" | "en") {
   );
   return { ...f, cases, formatted };
 }
+
+test("reconnecting refreshes patient badges without reloading the reception page", async ({
+  page,
+}) => {
+  await serveRegistrationBuild(page);
+  const f = await receptionFixture(page, { permissions: ["*"], lang: "ar" });
+  const row = page.locator(".reception-queue-panel tbody tr").first();
+  await expect(row.locator(".reception-patient-gender")).toHaveText("غير محدد");
+  await expect(row.locator(".reception-patient-phone")).toHaveText("غير مسجل");
+  await expect(page.getByText("متصل بالخادم", { exact: true })).toBeVisible();
+  await expect.poll(f.connectionCount).toBe(1);
+  let navigations = 0;
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) navigations++;
+  });
+  for (const [index, updated] of [
+    { gender: "female", phone: "+201001112233", label: "أنثى" },
+    { gender: "male", phone: "+201009998877", label: "ذكر" },
+  ].entries()) {
+    const reads = f.requests.filter((path) =>
+      path.includes("/reception/day"),
+    ).length;
+    f.setDay({
+      ...f.day(),
+      rows: f.day().rows.map((patient: any) => ({ ...patient, ...updated })),
+    });
+    await f.disconnect();
+    await expect.poll(f.connectionCount).toBe(index + 2);
+    await expect
+      .poll(
+        () =>
+          f.requests.filter((path) => path.includes("/reception/day")).length,
+      )
+      .toBeGreaterThan(reads);
+    await expect(row.locator(".reception-patient-gender")).toHaveText(
+      updated.label,
+    );
+    await expect(row.locator(".reception-patient-phone bdi")).toHaveText(
+      updated.phone,
+    );
+  }
+  expect(navigations).toBe(0);
+  expect(f.mutations).toEqual([]);
+});
 
 for (const lang of ["ar", "en"] as const)
   test(`${lang} mixed visit time badges follow explicit origin once in both layouts`, async ({
@@ -409,7 +469,7 @@ for (const lang of ["ar", "en"] as const)
                 : "Registration time";
           if (item.registrationOrigin) {
             await expect(badge).toHaveCount(1);
-            await expect(badge).toContainText(label);
+            await expect(badge).not.toContainText(label);
             await expect(badge).toContainText(
               f.formatted[index][linked ? "arrival" : "slot"],
             );
@@ -548,7 +608,7 @@ async function noOverflow(page: Page) {
   }
 }
 
-async function twoLineRow(row: Locator) {
+async function readablePatientRow(row: Locator) {
   const data = await row.evaluate((node) => {
     const rect = (el: Element | null) => el?.getBoundingClientRect();
     const textLines = (el: Element) => {
@@ -572,6 +632,7 @@ async function twoLineRow(row: Locator) {
         }, []).length;
     };
     const name = node.querySelector(".reception-child")!,
+      nameText = name.querySelector(".patient-name-text")!,
       identity = node.querySelector(".reception-row-identity")!;
     const primary = node.querySelector(".reception-row-primary"),
       secondary = node.querySelector(".reception-row-secondary"),
@@ -594,6 +655,7 @@ async function twoLineRow(row: Locator) {
         line: parseFloat(style.lineHeight),
         lines: textLines(name),
         top: nameBox.top,
+        overflowX: nameText.scrollWidth - nameText.clientWidth,
       },
       identity: {
         height: identityBox.height,
@@ -617,7 +679,9 @@ async function twoLineRow(row: Locator) {
       cellOverflows: [
         ...node.querySelectorAll(".reception-fact, .reception-pill"),
       ]
-        .filter((el) => !el.closest(".reception-record-cell"))
+        .filter(
+          (el) => !el.closest(".reception-record-cell, .reception-row-notes"),
+        )
         .map((el) => {
           const cell = el.closest("td")!,
             box = el.getBoundingClientRect(),
@@ -631,7 +695,7 @@ async function twoLineRow(row: Locator) {
         }),
       criticalText: [
         ...node.querySelectorAll<HTMLElement>(
-          'td:is([data-column="status"], [data-column="slot"], [data-column="arrival"], [data-column="payment"], [data-column="preparation"]) :is(.reception-fact, .reception-pill) > span',
+          'td:is([data-column="status"], [data-column="slot"], [data-column="arrival"], [data-column="payment"], [data-column="preparation"], [data-column="identity"], [data-column="age"], [data-column="gender"], [data-column="phone"]) :is(.reception-fact, .reception-pill) > span',
         ),
       ].map((el) => ({
         column: el.closest("td")!.getAttribute("data-column"),
@@ -646,16 +710,21 @@ async function twoLineRow(row: Locator) {
             return {
               left: cell.left - viewport.left,
               right: viewport.right - cell.right,
+              paymentCount: secondary.querySelectorAll(
+                ".reception-pill[aria-label]",
+              ).length,
               paymentMethods: [
                 ...secondary.querySelectorAll(".reception-pill[aria-label]"),
-              ].map((el) => {
-                const box = el.getBoundingClientRect();
-                return {
-                  text: el.textContent,
-                  left: viewport.left - box.left,
-                  right: box.right - viewport.right,
-                };
-              }),
+              ]
+                .filter((el) => !el.closest('[aria-hidden="true"]'))
+                .map((el) => {
+                  const box = el.getBoundingClientRect();
+                  return {
+                    text: el.textContent,
+                    left: viewport.left - box.left,
+                    right: box.right - viewport.right,
+                  };
+                }),
             };
           })()
         : null,
@@ -683,7 +752,11 @@ async function twoLineRow(row: Locator) {
     body: JSON.stringify(data, null, 2),
     contentType: "application/json",
   });
-  expect(data.name.lines).toBe(1);
+  expect(data.name.lines).toBeGreaterThanOrEqual(1);
+  expect(
+    data.name.overflowX,
+    "The full patient name must fit without clipping",
+  ).toBeLessThanOrEqual(1);
   expect(
     data.name.width,
     "A desktop name must retain a readable visible width",
@@ -693,12 +766,12 @@ async function twoLineRow(row: Locator) {
       data.tableWidth - data.recordWidth,
       "Compact record cell must fill its table width",
     ).toBeLessThanOrEqual(3);
-  expect(data.name.height).toBeLessThanOrEqual(data.name.line + 16);
   if (!data.identity.separateColumn)
     expect(data.identity.top).toBeGreaterThan(data.name.top);
   expect(data.identity.lines).toBe(1);
-  for (const height of data.bands) expect(height).toBeLessThanOrEqual(40);
-  for (const count of [...data.bandLines, ...data.columnLines])
+  for (const height of data.bands.slice(1))
+    expect(height).toBeLessThanOrEqual(40);
+  for (const count of [...data.bandLines.slice(1), ...data.columnLines])
     expect(count).toBeLessThanOrEqual(1);
   for (const fact of data.cellOverflows) {
     expect(
@@ -722,18 +795,20 @@ async function twoLineRow(row: Locator) {
     expect(data.compactViewport.left).toBeLessThanOrEqual(2);
     expect(data.compactViewport.right).toBeLessThanOrEqual(2);
     for (const pill of data.compactViewport.paymentMethods) {
-      expect(pill.text).toMatch(/^(غير مدفوع|Unpaid)$/);
+      expect(pill.text).toMatch(
+        /^(غير مدفوع|Unpaid|كاش|Cash|انستاباى|InstaPay|محفظة الكترونية|Electronic wallet)$/,
+      );
       expect(
         pill.left,
-        `${pill.text} is initially visible`,
+        `${pill.text} stays inside the visible badge page`,
       ).toBeLessThanOrEqual(2);
       expect(
         pill.right,
-        `${pill.text} is initially visible`,
+        `${pill.text} stays inside the visible badge page`,
       ).toBeLessThanOrEqual(2);
     }
     if (await row.locator(".reception-record--queue").count())
-      expect(data.compactViewport.paymentMethods).toHaveLength(1);
+      expect(data.compactViewport.paymentCount).toBe(1);
   }
   for (const chip of data.chips) {
     expect(chip.lines).toBe(1);
@@ -777,9 +852,41 @@ for (const lang of ["ar", "en"] as const)
       await expect(previous).toBeDisabled();
       await expect(source).not.toBeVisible();
       const before = await row.boundingBox();
+      const seen = new Set<string>();
+      const collectPatientBadges = async () => {
+        for (const field of ["gender", "phone"]) {
+          const badge = strip.locator(`.reception-patient-${field}`);
+          if (await badge.isVisible()) seen.add(field);
+        }
+        if (await strip.locator(".reception-pill[aria-label]").isVisible())
+          seen.add("payment");
+      };
+      if (panel === ".reception-queue-panel") {
+        await expect(strip.locator(".reception-patient-gender")).toHaveText(
+          f.ar ? "أنثى" : "Female",
+        );
+        await expect(strip.locator(".reception-patient-phone bdi")).toHaveText(
+          "+201001112233",
+        );
+        await expect(
+          strip.locator(".reception-patient-phone bdi"),
+        ).toHaveAttribute("dir", "ltr");
+        await collectPatientBadges();
+      }
       for (let step = 0; step < 12 && (await next.isEnabled()); step++) {
         await next.click();
+        if (panel === ".reception-queue-panel") await collectPatientBadges();
         if (await source.isVisible()) break;
+      }
+      if (panel === ".reception-queue-panel") {
+        expect([...seen].sort()).toEqual(["gender", "payment", "phone"]);
+        const second = page.locator(`${panel} tbody tr`).nth(1);
+        await expect(second.locator(".reception-patient-gender")).toHaveText(
+          f.ar ? "غير محدد" : "Unspecified",
+        );
+        await expect(second.locator(".reception-patient-phone")).toHaveText(
+          f.ar ? "غير مسجل" : "Not recorded",
+        );
       }
       await expect(source).toBeVisible();
       await expect(next).toBeDisabled();
@@ -836,7 +943,7 @@ for (const lang of ["ar", "en"] as const)
   });
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} vertical queue replaces status with distinct patient identity columns`, async ({
+  test(`${lang} vertical queue follows badge order with distinct patient columns`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1789, height: 1080 });
@@ -848,11 +955,34 @@ for (const lang of ["ar", "en"] as const) {
       await page.setViewportSize({ width, height: 1080 });
       await expect(queue.locator('[data-column="status"]')).toHaveCount(0);
       const headers = {
-        age: f.ar ? "العمر" : "Age",
-        dob: f.ar ? "تاريخ الميلاد" : "Birth date",
         identity: f.ar ? "رقم الملف" : "File number",
-        nationalId: f.ar ? "الرقم القومى" : "National ID",
+        age: f.ar ? "العمر" : "Age",
+        gender: f.ar ? "النوع" : "Gender",
+        phone: f.ar ? "رقم الهاتف" : "Phone number",
       };
+      expect(
+        await queue
+          .locator("thead th")
+          .evaluateAll((cells) =>
+            cells.map((cell) => cell.getAttribute("data-column")),
+          ),
+      ).toEqual([
+        "name",
+        "identity",
+        "age",
+        "gender",
+        "phone",
+        "payment",
+        "slot",
+        "visitType",
+        "source",
+        "actions",
+      ]);
+      await expect(
+        queue.locator(
+          '[data-column="dob"], [data-column="nationalId"], [data-column="notes"]',
+        ),
+      ).toHaveCount(0);
       for (const [column, label] of Object.entries(headers)) {
         await expect(queue.locator(`th[data-column="${column}"]`)).toHaveText(
           label,
@@ -870,31 +1000,36 @@ for (const lang of ["ar", "en"] as const) {
       await expect(first.locator('td[data-column="age"]')).toContainText(
         f.ar ? "3 سنوات" : "3 years",
       );
-      await expect(first.locator('td[data-column="dob"] bdi')).toHaveText(
-        "01/05/2023",
-      );
-      await expect(first.locator('td[data-column="identity"] bdi')).toHaveText(
-        "4001",
-      );
-      const nationalId = first.locator(
-        'td[data-column="nationalId"] .patient-national-id-badge',
-      );
-      await expect(nationalId).toBeVisible();
-      await expect(nationalId.locator("bdi")).toHaveText("32305010112347");
-      await expect(nationalId.locator("bdi")).toHaveAttribute("dir", "ltr");
       await expect(
-        rows.nth(1).locator('td[data-column="nationalId"]'),
-      ).toHaveText("—");
+        first.locator(
+          'td[data-column="identity"] .reception-patient-reference bdi',
+        ),
+      ).toHaveText("4001");
+      await expect(first.locator('td[data-column="identity"] svg')).toHaveCount(
+        1,
+      );
+      await expect(first.locator('td[data-column="gender"]')).toHaveText(
+        f.ar ? "أنثى" : "Female",
+      );
+      await expect(first.locator('td[data-column="phone"] bdi')).toHaveText(
+        "+201001112233",
+      );
+      await expect(
+        first.locator('td[data-column="phone"] bdi'),
+      ).toHaveAttribute("dir", "ltr");
+      await expect(
+        rows.nth(1).locator('td[data-column="gender"] .reception-fact > span'),
+      ).toHaveText(f.ar ? "غير محدد" : "Unspecified");
+      await expect(
+        rows.nth(1).locator('td[data-column="phone"] .reception-fact > span'),
+      ).toHaveText(f.ar ? "غير مسجل" : "Not recorded");
       await expect(rows.nth(1).locator('td[data-column="age"]')).toContainText(
         "≈",
-      );
-      await expect(rows.nth(1).locator('td[data-column="dob"]')).toHaveText(
-        "≈ 01/05/2023",
       );
       const metadataOverflow = await first.evaluate((row) =>
         [
           ...row.querySelectorAll(
-            'td:is([data-column="age"], [data-column="dob"], [data-column="identity"], [data-column="nationalId"])',
+            'td:is([data-column="age"], [data-column="gender"], [data-column="phone"], [data-column="identity"])',
           ),
         ].map((cell) => cell.scrollWidth - cell.clientWidth),
       );
@@ -932,7 +1067,7 @@ for (const lang of ["ar", "en"] as const) {
     ).toEqual([]);
   });
 
-  test(`${lang} visit notes use a compact third line or a vertical column with aligned actions`, async ({
+  test(`${lang} visit notes use a compact third line or a second ledger line with aligned actions`, async ({
     page,
   }) => {
     const note =
@@ -958,6 +1093,32 @@ for (const lang of ["ar", "en"] as const) {
           await expect(badge).toContainText(note);
           await expect(badge).toHaveAttribute("title", note);
           await expect(badge.locator("svg")).toHaveCount(1);
+          const priority = notes.locator(":scope > .reception-urgent-badge");
+          await expect(priority).toHaveText(f.ar ? "عاجلة" : "Urgent");
+          await expect(
+            priority.locator("svg.lucide-triangle-alert"),
+          ).toHaveCount(1);
+          await expect(
+            visit.locator(".reception-row-primary .reception-urgent-badge"),
+          ).toHaveCount(0);
+          const priorityBox = (await priority.boundingBox())!,
+            noteBox = (await badge.boundingBox())!;
+          expect(
+            Math.abs(
+              priorityBox.y +
+                priorityBox.height / 2 -
+                noteBox.y -
+                noteBox.height / 2,
+            ),
+          ).toBeLessThanOrEqual(1);
+          if (f.ar)
+            expect(priorityBox.x).toBeGreaterThanOrEqual(
+              noteBox.x + noteBox.width,
+            );
+          else
+            expect(priorityBox.x + priorityBox.width).toBeLessThanOrEqual(
+              noteBox.x,
+            );
           await expect(rows.nth(1).locator(".reception-row-notes")).toHaveCount(
             0,
           );
@@ -974,65 +1135,58 @@ for (const lang of ["ar", "en"] as const) {
               0,
             );
           } else {
-            const table = page.locator(panel).locator("table"),
-              header = table.locator('th[data-column="notes"]');
-            await expect(header).toHaveText(f.ar ? "الملاحظات" : "Notes");
+            const table = page.locator(panel).locator("table");
+            await expect(table.locator('[data-column="notes"]')).toHaveCount(0);
             await expect(
               visit.locator('td[data-column="name"] .reception-row-notes'),
-            ).toHaveCount(0);
-            await expect(
-              visit.locator('td[data-column="notes"] .reception-row-notes'),
             ).toHaveCount(1);
-            await expect(
-              rows.nth(1).locator('td[data-column="notes"]'),
-            ).toBeEmpty();
+            const placement = await visit.evaluate((row) => {
+              const notes = row
+                .querySelector(".reception-row-notes")!
+                .getBoundingClientRect();
+              const bounds = row.getBoundingClientRect();
+              const details = [...row.querySelectorAll("td > *")]
+                .filter(
+                  (element) =>
+                    !element.classList.contains("reception-row-notes"),
+                )
+                .map((element) => element.getBoundingClientRect());
+              return {
+                topGap:
+                  notes.top - Math.max(...details.map((rect) => rect.bottom)),
+                bottomGap: bounds.bottom - notes.bottom,
+                startGap: notes.left - bounds.left,
+                endGap: bounds.right - notes.right,
+              };
+            });
+            expect(placement.topGap).toBeGreaterThanOrEqual(4);
+            expect(placement.bottomGap).toBeGreaterThanOrEqual(4);
+            expect(placement.startGap).toBeGreaterThanOrEqual(0);
+            expect(placement.endGap).toBeGreaterThanOrEqual(0);
             if (width > 900) {
               const alignment = await table.evaluate((node) => {
-                const actionsHeader = node.querySelector(
-                    'th[data-column="actions"]',
-                  )!,
-                  headerBox = actionsHeader.getBoundingClientRect(),
-                  notesHeader = node
-                    .querySelector('th[data-column="notes"]')!
-                    .getBoundingClientRect();
-                return {
-                  textAlign: getComputedStyle(actionsHeader).textAlign,
-                  rows: [...node.querySelectorAll("tbody tr")].map((row) => {
-                    const icons = [
-                        ...row.querySelectorAll(
-                          ".reception-row-actions button, .reception-row-actions summary",
-                        ),
-                      ].map((icon) => icon.getBoundingClientRect()),
-                      cell = row
-                        .querySelector('td[data-column="notes"]')!
-                        .getBoundingClientRect();
-                    return {
-                      actionCenterDifference:
-                        (Math.min(...icons.map((r) => r.left)) +
-                          Math.max(...icons.map((r) => r.right))) /
-                          2 -
-                        (headerBox.left + headerBox.width / 2),
-                      notesStartDifference: cell.left - notesHeader.left,
-                      notesWidthDifference: cell.width - notesHeader.width,
-                    };
-                  }),
-                };
+                const header = node
+                  .querySelector('th[data-column="actions"]')!
+                  .getBoundingClientRect();
+                return [...node.querySelectorAll("tbody tr")].map((row) => {
+                  const icons = [
+                    ...row.querySelectorAll(
+                      ".reception-row-actions button, .reception-row-actions summary",
+                    ),
+                  ].map((icon) => icon.getBoundingClientRect());
+                  return (
+                    (Math.min(...icons.map((rect) => rect.left)) +
+                      Math.max(...icons.map((rect) => rect.right))) /
+                      2 -
+                    (header.left + header.width / 2)
+                  );
+                });
               });
-              expect(alignment.textAlign).toBe("center");
-              for (const row of alignment.rows) {
-                expect(
-                  Math.abs(row.actionCenterDifference),
-                ).toBeLessThanOrEqual(2);
-                expect(Math.abs(row.notesStartDifference)).toBeLessThanOrEqual(
-                  1,
-                );
-                expect(Math.abs(row.notesWidthDifference)).toBeLessThanOrEqual(
-                  1,
-                );
-              }
+              for (const difference of alignment)
+                expect(Math.abs(difference)).toBeLessThanOrEqual(2);
             }
           }
-          expect(third!.height).toBeLessThanOrEqual(28);
+          expect(third!.height).toBeLessThanOrEqual(30);
           expect(
             await badge.evaluate(
               (node) =>
@@ -1044,8 +1198,8 @@ for (const lang of ["ar", "en"] as const) {
             await notes.evaluate((node) => node.scrollWidth - node.clientWidth),
           ).toBeLessThanOrEqual(1);
           if (width === 1440) {
-            await twoLineRow(visit);
-            await twoLineRow(rows.nth(1));
+            await readablePatientRow(visit);
+            await readablePatientRow(rows.nth(1));
           }
         }
         await noOverflow(page);
@@ -1068,7 +1222,7 @@ for (const lang of ["ar", "en"] as const) {
 
 for (const lang of ["ar", "en"] as const)
   for (const width of [1440, 1600, 1920]) {
-    test(`${lang} ${width}px split and stacked lists keep long patient rows in two bands`, async ({
+    test(`${lang} ${width}px split and stacked lists keep full patient names and facts readable`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 1080 });
@@ -1079,16 +1233,95 @@ for (const lang of ["ar", "en"] as const)
           booking = page.locator(".reception-booking-panel");
         await expect(queue.locator("tbody tr")).toHaveCount(2);
         await expect(booking.locator("tbody tr")).toHaveCount(2);
+        if (layout === "stacked") {
+          for (const panel of [queue, booking]) {
+            const timeColumns =
+              panel === queue ? ["slot"] : ["slot", "arrival"];
+            expect(
+              await panel
+                .locator("thead th")
+                .evaluateAll((cells) =>
+                  cells.map((cell) => cell.getAttribute("data-column")),
+                ),
+            ).toEqual([
+              "name",
+              "identity",
+              "age",
+              "gender",
+              "phone",
+              "payment",
+              ...timeColumns,
+              "visitType",
+              "source",
+              "actions",
+            ]);
+            await expect(
+              panel.locator(
+                '[data-column="notes"], [data-column="dob"], [data-column="nationalId"]',
+              ),
+            ).toHaveCount(0);
+          }
+        }
         for (const [index, row] of (
           await booking.locator("tbody tr").all()
         ).entries()) {
+          await expect(row.locator(".patient-national-id-badge")).toHaveCount(
+            0,
+          );
+          await expect(row.locator(".reception-patient-gender")).toHaveText(
+            index ? (f.ar ? "ذكر" : "Male") : f.ar ? "أنثى" : "Female",
+          );
+          await expect(row.locator(".reception-patient-phone")).toHaveText(
+            index ? "+201009998877" : "+201001112233",
+          );
+          await expect(row.locator(".reception-payment-method")).toHaveText(
+            index
+              ? f.ar
+                ? "غير مدفوع"
+                : "Unpaid"
+              : f.ar
+                ? "محفظة الكترونية"
+                : "Electronic wallet",
+          );
+          const strip = row.locator(".reception-badge-strip");
+          const next = strip.getByRole("button", {
+            name: f.ar
+              ? "إظهار الشارات جهة اليسار"
+              : "Show badges to the right",
+            exact: true,
+          });
+          const previous = strip.getByRole("button", {
+            name: f.ar ? "إظهار الشارات جهة اليمين" : "Show badges to the left",
+            exact: true,
+          });
+          for (const selector of [
+            ".reception-patient-gender",
+            ".reception-patient-phone",
+            ".reception-payment-method",
+          ]) {
+            const badge = row.locator(selector);
+            for (let step = 0; step < 8 && !(await badge.isVisible()); step++)
+              await next.click();
+            await expect(badge).toBeVisible();
+          }
+          if (f.ar && index === 0)
+            await row.screenshot({
+              path: test.info().outputPath(`booking-contact-${layout}.png`),
+            });
+          for (
+            let step = 0;
+            step < 8 &&
+            (await previous.count()) &&
+            (await previous.isEnabled());
+            step++
+          )
+            await previous.click();
           const bookingTime = row.locator(".reception-booking-time-badge");
           await expect(bookingTime).toHaveCount(1);
-          await expect(bookingTime).toHaveText(
-            new RegExp(
-              `${f.ar ? "وقت الحجز" : "Booking time"}.*09:${35 + index}`,
-            ),
+          await expect(bookingTime).not.toContainText(
+            f.ar ? "وقت الحجز" : "Booking time",
           );
+          await expect(bookingTime).toHaveText(new RegExp(`09:${35 + index}`));
           await expect(bookingTime.locator("time")).toHaveAttribute(
             "datetime",
             f.initialAppointments[index].createdAt,
@@ -1101,16 +1334,98 @@ for (const lang of ["ar", "en"] as const)
               '.reception-record-priority, [data-column="priority"]',
             ),
           ).toHaveCount(0);
-          for (const text of f.ar ? ["عادية", "عاجلة"] : ["Normal", "Urgent"])
-            await expect(
-              panel.locator("tbody").getByText(text, { exact: true }),
-            ).toHaveCount(0);
+          await expect(panel.locator(".reception-urgent-badge")).toHaveText(
+            f.ar ? "عاجلة" : "Urgent",
+          );
+          await expect(
+            panel.locator('tr[data-priority="normal"] .reception-urgent-badge'),
+          ).toHaveCount(0);
+          await expect(
+            panel
+              .locator("tbody")
+              .getByText(f.ar ? "عادية" : "Normal", { exact: true }),
+          ).toHaveCount(0);
           const backgrounds = await panel
             .locator("tbody tr")
             .evaluateAll((rows) =>
               rows.map((row) => getComputedStyle(row).backgroundColor),
             );
-          expect(backgrounds[0]).not.toBe(backgrounds[1]);
+          expect(backgrounds[0]).toBe(backgrounds[1]);
+          const neutral = panel.locator(".reception-fact").first();
+          const palette = await neutral.evaluate((el) => ({
+            color: getComputedStyle(el).color,
+            background: getComputedStyle(el).backgroundColor,
+          }));
+          for (const badge of await panel
+            .locator(
+              '.reception-fact, .reception-pill:not(.reception-payment-method[data-tone="danger"], .reception-urgent-badge)',
+            )
+            .all()) {
+            await expect(badge).toHaveCSS("color", palette.color);
+            await expect(badge).toHaveCSS(
+              "background-color",
+              palette.background,
+            );
+          }
+          const urgent = panel.locator('tr[data-priority="urgent"]').first();
+          await expect(
+            urgent.locator(".reception-row-primary .reception-urgent-badge"),
+          ).toHaveCount(0);
+          await expect(
+            urgent.locator(
+              ".reception-row-notes > .reception-urgent-badge svg.lucide-triangle-alert",
+            ),
+          ).toHaveCount(1);
+          const positions = await urgent.evaluate((el) => ({
+            primary: el
+              .querySelector(".reception-row-primary")!
+              .getBoundingClientRect()
+              .toJSON(),
+            name: el
+              .querySelector(".reception-child")!
+              .getBoundingClientRect()
+              .toJSON(),
+            badge: el
+              .querySelector(".reception-urgent-badge")!
+              .getBoundingClientRect()
+              .toJSON(),
+          }));
+          expect(positions.badge.y).toBeGreaterThanOrEqual(
+            positions.primary.bottom + 3,
+          );
+          const unpaid = panel
+            .locator('.reception-payment-method[data-tone="danger"]')
+            .first();
+          if (await unpaid.count()) {
+            await expect(unpaid).not.toHaveCSS("color", palette.color);
+            const priority = urgent.locator(".reception-urgent-badge");
+            for (const theme of ["light", "dark"]) {
+              await page.evaluate((value) => {
+                document.documentElement.dataset.theme = value;
+              }, theme);
+              const paymentPalette = await unpaid.evaluate((el) => ({
+                color: getComputedStyle(el).color,
+                background: getComputedStyle(el).backgroundColor,
+                border: getComputedStyle(el).borderTopColor,
+              }));
+              await expect(priority).toHaveCSS("color", paymentPalette.color);
+              await expect(priority.locator("svg")).toHaveCSS(
+                "color",
+                paymentPalette.color,
+              );
+              await expect(priority).toHaveCSS(
+                "background-color",
+                paymentPalette.background,
+              );
+              await expect(priority).toHaveCSS(
+                "border-top-color",
+                paymentPalette.border,
+              );
+            }
+            await page.evaluate(() => {
+              document.documentElement.dataset.theme = "light";
+            });
+          }
         }
         await queue.locator(".reception-child").first().click();
         await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -1156,7 +1471,7 @@ for (const lang of ["ar", "en"] as const)
         for (const row of await page
           .locator(".reception-panel tbody tr")
           .all()) {
-          await twoLineRow(row);
+          await readablePatientRow(row);
           await expect(row.locator(".reception-child")).toHaveAttribute(
             "title",
             /.+/,
@@ -1174,6 +1489,18 @@ for (const lang of ["ar", "en"] as const)
           await expect(sources).toHaveCount(2);
           for (const source of await sources.all()) {
             expect(await source.getAttribute("title")).toContain(fullSource);
+            if (layout === "stacked") {
+              const texts = panel.locator(
+                'td:is([data-column="visitType"], [data-column="source"]) .reception-fact > span',
+              );
+              for (const overflow of await texts.evaluateAll((items) =>
+                items.map((item) => item.scrollWidth - item.clientWidth),
+              ))
+                expect(
+                  overflow,
+                  "Visit type and source badges must show their full text",
+                ).toBeLessThanOrEqual(1);
+            }
             if (layout === "split") {
               const strip = source.locator(
                 "xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' reception-badge-strip ')]",
@@ -1305,8 +1632,8 @@ test("stacked panels keep collapse and filter states independent", async ({
   await openReceptionFilters(page, "queue");
   await page
     .locator(".reception-queue-panel")
-    .getByRole("combobox", { name: "Patient arrival filter", exact: true })
-    .selectOption("arrived");
+    .getByRole("combobox", { name: "Visit priority", exact: true })
+    .selectOption("urgent");
   const bookings = page.locator(".reception-booking-panel"),
     queue = page.locator(".reception-queue-panel");
   await expect(
@@ -1321,15 +1648,13 @@ test("stacked panels keep collapse and filter states independent", async ({
   await bookings
     .getByRole("combobox", { name: "Booking source", exact: true })
     .selectOption("phone");
-  await page
-    .getByRole("button", { name: "Restore queue", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Both lists", exact: true }).click();
   await expect(
     queue.getByRole("combobox", {
-      name: "Patient arrival filter",
+      name: "Visit priority",
       exact: true,
     }),
-  ).toHaveValue("arrived");
+  ).toHaveValue("urgent");
   await expect(
     bookings.getByRole("combobox", { name: "Booking source", exact: true }),
   ).toHaveValue("phone");
@@ -1339,7 +1664,7 @@ test("stacked panels keep collapse and filter states independent", async ({
         .filter((path) => path.startsWith("/api/v1/staff/reception/day?"))
         .at(-1),
     )
-    .toContain("status=arrived");
+    .toContain("priority=urgent");
   await expect
     .poll(() =>
       f.requests
@@ -1566,7 +1891,7 @@ test("390px lists keep long content inside the viewport and actions reachable", 
   await summary.press("Enter");
   const edit = page
     .locator(".reception-action-menu-items")
-    .getByRole("button", { name: "تعديل", exact: true });
+    .getByRole("button", { name: "تعديل الزيارة", exact: true });
   await edit.scrollIntoViewIfNeeded();
   await expect(edit).toBeInViewport();
   expect(

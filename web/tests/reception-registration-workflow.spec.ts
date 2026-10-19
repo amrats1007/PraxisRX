@@ -437,12 +437,12 @@ for (const width of [1440, 390]) {
   });
 }
 
-test("editing a booking preloads its complaint and preserves the edited draft until saving", async ({
+test("editing a booking preserves its saved complaint while retaining the notes draft until saving", async ({
   page,
 }) => {
   const f = await registrationDesignFixture(page, {
       lang: "ar",
-      extraPermissions: ["visits.intake"],
+      extraPermissions: ["visits.intake", "visits.intake.create"],
     }),
     appointment = {
       id: "prefill-appointment",
@@ -464,28 +464,31 @@ test("editing a booking preloads its complaint and preserves the edited draft un
     }),
   );
   await page.reload();
-  const edit = page
+  const bookingRow = page
     .locator(".reception-booking-panel tbody tr")
-    .filter({ hasText: f.patient.name })
-    .getByRole("button", { name: "مراجعة / تعديل", exact: true });
-  await edit.click();
+    .filter({ hasText: f.patient.name });
+  const openEdit = async () => {
+    await bookingRow.locator(".reception-action-menu > summary").click();
+    await page
+      .locator(".reception-action-menu-items")
+      .getByRole("button", { name: "تعديل الزيارة", exact: true })
+      .click();
+  };
+  await openEdit();
   const dialog = page.getByRole("dialog"),
-    complaint = dialog.locator(".registration-intake-details"),
-    input = dialog.getByLabel("الشكوى الرئيسية", { exact: true });
-  await openSection(complaint);
-  await expect(input).toHaveValue(appointment.chiefComplaint);
+    input = dialog.getByLabel("ملاحظات", { exact: true });
+  await expect(dialog.locator(".registration-intake-details")).toHaveCount(0);
+  await expect(
+    dialog.getByLabel("سبب تعديل الحجز", { exact: true }),
+  ).toHaveCount(0);
   await expect(input).toBeDisabled();
   await dialog.getByRole("button", { name: "تعديل", exact: true }).click();
-  await input.fill("تحديث الشكوى قبل موعد الزيارة");
+  await input.fill("تحديث ملاحظات الحجز");
   await dialog.press("Escape");
-  await edit.click();
-  await openSection(complaint);
-  await expect(input).toHaveValue("تحديث الشكوى قبل موعد الزيارة");
+  await openEdit();
+  await expect(input).toHaveValue("تحديث ملاحظات الحجز");
   await expect(input).toBeDisabled();
   await dialog.getByRole("button", { name: "تعديل", exact: true }).click();
-  await dialog
-    .getByLabel("سبب تعديل الحجز", { exact: true })
-    .fill("استكمال الشكوى من ولي الأمر");
   const writes: { method: string; body: any; key?: string }[] = [];
   await page.route(
     "**/api/v1/staff/appointments/prefill-appointment",
@@ -508,9 +511,11 @@ test("editing a booking preloads its complaint and preserves the edited draft un
   expect(writes[0].method).toBe("PUT");
   expect(writes[0].key).toBeTruthy();
   expect(writes[0].body).toMatchObject({
-    chiefComplaint: "تحديث الشكوى قبل موعد الزيارة",
+    notes: "تحديث ملاحظات الحجز",
     version: 3,
   });
   expect(writes[0].body).not.toHaveProperty("observations");
+  expect(writes[0].body).not.toHaveProperty("chiefComplaint");
+  expect(writes[0].body).not.toHaveProperty("reason");
   expect(f.mutations).toEqual([]);
 });

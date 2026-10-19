@@ -81,6 +81,7 @@ export function useLive(
         void room();
         callbacks.current.onEpochs([
           "notifications",
+          "reception",
           "dashboard",
           "visits",
           "appointments",
@@ -94,7 +95,6 @@ export function useLive(
           "attachments",
           "reports",
           "settings",
-          "growth",
           "printing",
           "backup",
           "identity",
@@ -271,6 +271,8 @@ export function Notifications() {
 }
 function eventTitle(action: string, lang: string) {
   const specific: Row = {
+    "application.close": ["غلق تطبيق", "Application closed"],
+    "application.open": ["فتح تطبيق", "Application opened"],
     "visit.room_entry": [
       "دخول طفل إلى الغرفة",
       "Child entered the consultation room",

@@ -1,3 +1,5 @@
+import { hasOperation } from "./permissions";
+import { useApplicationMutation } from "./application-access";
 import { useRef, useState, type FormEvent } from "react";
 import {
   ArrowDown,
@@ -35,6 +37,10 @@ export function ExaminationSettings({
   const catalogKey = medicalHistory
     ? "medicalHistoryFields"
     : "examinationFields";
+  const applicationWritable = useApplicationMutation();
+  const canAdd = applicationWritable && hasOperation(actor, "settings.create"),
+    canEdit = applicationWritable && hasOperation(actor, "settings.manage"),
+    canDelete = applicationWritable && hasOperation(actor, "settings.delete");
   const original: Row[] =
     values.clinicalMasterData?.[catalogKey] ??
     (medicalHistory ? defaultMedicalHistoryFields : []);
@@ -46,23 +52,30 @@ export function ExaminationSettings({
   const submitting = useRef(false),
     version = values._versions?.clinicalMasterData || 0;
   const edit = useFormEditMode(
-    version > 0 || original.length > 0,
+    canEdit && (version > 0 || original.length > 0),
     JSON.stringify([actor?.id, accessRevision, version]),
   );
-  const disabled = busy || edit.locked || !online;
+  const disabled = busy || edit.locked || !online || !applicationWritable;
   const field = fields.find((f) => f.id === selected);
+  const mayEditField = canEdit || !original.some((f) => f.id === selected);
   const update = (key: string, value: any) =>
     setFields((previous) =>
       previous.map((f) => (f.id === selected ? { ...f, [key]: value } : f)),
     );
-  const move = (offset: number) => {
-    const index = fields.findIndex((f) => f.id === selected),
-      next = [...fields];
-    if (index + offset < 0 || index + offset >= fields.length) return;
-    [next[index], next[index + offset]] = [next[index + offset], next[index]];
-    setFields(next);
+  const move = (id: string, offset: number) => {
+    if (disabled || !canEdit) return;
+    setFields((previous) => {
+      const index = previous.findIndex((f) => f.id === id);
+      if (index < 0 || index + offset < 0 || index + offset >= previous.length)
+        return previous;
+      const next = [...previous];
+      [next[index], next[index + offset]] = [next[index + offset], next[index]];
+      return next;
+    });
   };
   const add = () => {
+    if (!canAdd) return;
+    edit.begin();
     const item = {
       id: crypto.randomUUID(),
       nameAr: "",
@@ -126,31 +139,25 @@ export function ExaminationSettings({
   return (
     <Card
       title={
-        <>
-          <Stethoscope size={22} />
-          {medicalHistory
-            ? ar
-              ? "بنود التاريخ المرضى"
-              : "Medical history fields"
-            : ar
-              ? "بنود الفحص الطبى"
-              : "Medical examination fields"}
-        </>
+        medicalHistory ? undefined : (
+          <>
+            <Stethoscope size={22} />
+            {ar ? "الفحص الطبى" : "Medical examination"}
+          </>
+        )
       }
       className={
         "examination-settings" +
         (medicalHistory ? " medical-history-settings" : "")
       }
     >
-      <p className="muted">
-        {medicalHistory
-          ? ar
-            ? "تحكّم في أقسام الحساسية والأمراض المزمنة وبنود التاريخ المرضى وأسمائها وترتيبها وأنواع الإدخال والإلزام. تبقى البيانات السابقة محفوظة عند تعطيل بند أو تغييره."
-            : "Configure allergy and chronic-condition sections and history fields, labels, order, input types and required flags. Previous data is retained when fields change or are disabled."
-          : ar
+      {!medicalHistory && (
+        <p className="muted">
+          {ar
             ? "حدّد البنود التي يجيب عنها الطبيب أثناء الكشف. تظهر البنود المفعّلة بالترتيب التالي، وتحتفظ الزيارات المحفوظة ببنودها الأصلية."
             : "Configure the fields physicians complete during examination. Enabled fields appear in this order; saved visits retain their original definitions."}
-      </p>
+        </p>
+      )}
       {error && (
         <div className="callout" role="alert">
           {error}
@@ -171,23 +178,65 @@ export function ExaminationSettings({
             }
           >
             {fields.map((f, index) => (
-              <button
-                type="button"
-                className={selected === f.id ? "active" : ""}
+              <div
+                className={
+                  "examination-field-card" +
+                  (selected === f.id ? " active" : "")
+                }
                 key={f.id}
-                onClick={() => setSelected(f.id)}
               >
-                <span>
-                  {index + 1}.{" "}
-                  {examinationLabel(f, ar) || (ar ? "بند جديد" : "New field")}
-                </span>
-                <small>
-                  {types[f.type]?.[ar ? 0 : 1]}
-                  {!f.enabled ? (ar ? " · غير مفعّل" : " · Disabled") : ""}
-                </small>
-              </button>
+                <button
+                  type="button"
+                  className="examination-field-select"
+                  aria-pressed={selected === f.id}
+                  onClick={() => setSelected(f.id)}
+                >
+                  <span>
+                    {index + 1}.{" "}
+                    {examinationLabel(f, ar) || (ar ? "بند جديد" : "New field")}
+                  </span>
+                  <small>
+                    {types[f.type]?.[ar ? 0 : 1]}
+                    {!f.enabled ? (ar ? " · غير مفعّل" : " · Disabled") : ""}
+                  </small>
+                </button>
+                <div className="examination-field-order">
+                  <button
+                    type="button"
+                    disabled={disabled || !canEdit || index === 0}
+                    aria-label={
+                      (ar ? "لأعلى: " : "Move up: ") +
+                      (examinationLabel(f, ar) ||
+                        (ar ? "بند جديد" : "New field"))
+                    }
+                    title={ar ? "لأعلى" : "Move up"}
+                    onClick={() => move(f.id, -1)}
+                  >
+                    <ArrowUp size={17} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      disabled || !canEdit || index === fields.length - 1
+                    }
+                    aria-label={
+                      (ar ? "لأسفل: " : "Move down: ") +
+                      (examinationLabel(f, ar) ||
+                        (ar ? "بند جديد" : "New field"))
+                    }
+                    title={ar ? "لأسفل" : "Move down"}
+                    onClick={() => move(f.id, 1)}
+                  >
+                    <ArrowDown size={17} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
             ))}
-            <button type="button" disabled={disabled} onClick={add}>
+            <button
+              type="button"
+              disabled={busy || !online || !canAdd}
+              onClick={add}
+            >
               <Plus size={17} />
               {ar ? "إضافة بند" : "Add field"}
             </button>
@@ -209,6 +258,7 @@ export function ExaminationSettings({
                     <label className="field" key={key}>
                       <span>{label}</span>
                       <input
+                        disabled={disabled || !mayEditField}
                         aria-label={label}
                         value={field[key] || ""}
                         required
@@ -219,6 +269,7 @@ export function ExaminationSettings({
                   <label className="field">
                     <span>{ar ? "نوع الإدخال" : "Input type"}</span>
                     <select
+                      disabled={disabled || !mayEditField}
                       aria-label={ar ? "نوع الإدخال" : "Input type"}
                       value={field.type}
                       onChange={(e) => update("type", e.target.value)}
@@ -243,8 +294,9 @@ export function ExaminationSettings({
                   <label className="field">
                     <span>{ar ? "الوحدة الاختيارية" : "Optional unit"}</span>
                     <input
+                      disabled={disabled || !mayEditField}
                       aria-label={ar ? "الوحدة الاختيارية" : "Optional unit"}
-                      disabled={medicalHistory && historySection(field)}
+
                       value={field.unit || ""}
                       onChange={(e) => update("unit", e.target.value)}
                     />
@@ -259,6 +311,7 @@ export function ExaminationSettings({
                     <label className="field" key={key}>
                       <span>{label}</span>
                       <input
+                        disabled={disabled || !mayEditField}
                         aria-label={label}
                         value={field[key] || ""}
                         onChange={(e) => update(key, e.target.value)}
@@ -273,6 +326,7 @@ export function ExaminationSettings({
                   ].map(([key, label]) => (
                     <label className="check" key={key}>
                       <input
+                        disabled={disabled || !mayEditField}
                         type="checkbox"
                         checked={!!field[key]}
                         onChange={(e) => update(key, e.target.checked)}
@@ -301,6 +355,17 @@ export function ExaminationSettings({
                               {label} {index + 1}
                             </span>
                             <input
+                              disabled={
+                                disabled ||
+                                !(
+                                  canEdit ||
+                                  !original
+                                    .find((f) => f.id === selected)
+                                    ?.options?.some(
+                                      (o: Row) => o.id === option.id,
+                                    )
+                                )
+                              }
                               aria-label={label + " " + (index + 1)}
                               value={option[key] || ""}
                               required
@@ -319,6 +384,13 @@ export function ExaminationSettings({
                         ))}
                         <button
                           type="button"
+                          disabled={
+                            disabled ||
+                            (!canDelete &&
+                              !!original
+                                .find((f) => f.id === selected)
+                                ?.options?.some((o: Row) => o.id === option.id))
+                          }
                           aria-label={
                             (ar ? "حذف الاختيار " : "Remove choice ") +
                             (index + 1)
@@ -338,6 +410,7 @@ export function ExaminationSettings({
                     ))}
                     <button
                       type="button"
+                      disabled={disabled || !canAdd}
                       onClick={() =>
                         update("options", [
                           ...(field.options || []),
@@ -353,23 +426,11 @@ export function ExaminationSettings({
                 <div className="examination-definition-tools">
                   <button
                     type="button"
-                    disabled={fields[0]?.id === selected}
-                    onClick={() => move(-1)}
-                  >
-                    <ArrowUp size={17} />
-                    {ar ? "لأعلى" : "Move up"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={fields.at(-1)?.id === selected}
-                    onClick={() => move(1)}
-                  >
-                    <ArrowDown size={17} />
-                    {ar ? "لأسفل" : "Move down"}
-                  </button>
-                  <button
-                    type="button"
                     className="danger"
+                    disabled={
+                      disabled ||
+                      (!canDelete && original.some((f) => f.id === selected))
+                    }
                     onClick={() => {
                       const next = fields.filter((f) => f.id !== selected);
                       setFields(next);
@@ -377,7 +438,7 @@ export function ExaminationSettings({
                     }}
                   >
                     <Trash2 size={17} />
-                    {ar ? "حذف البند" : "Remove field"}
+                    {ar ? "حذف" : "Delete"}
                   </button>
                 </div>
               </fieldset>

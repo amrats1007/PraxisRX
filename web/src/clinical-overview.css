@@ -33,12 +33,12 @@
   margin: 0;
 }
 .clinical-overview h2 {
-  font-size: 18px;
-  line-height: 1.5;
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
 }
 .clinical-overview h3 {
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -58,7 +58,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 16px;
+  font-size: var(--font-size-section);
 }
 .clinical-room-count {
   border-radius: 50%;
@@ -143,8 +143,8 @@
 .clinical-room-name > strong {
   flex: 1;
   min-width: 0;
-  font-size: 14px;
-  line-height: 1.4;
+  font-size: var(--font-size-body);
+  line-height: var(--line-body);
   white-space: nowrap;
   display: block;
   text-overflow: ellipsis;
@@ -195,9 +195,9 @@
   border-radius: 999px;
   padding: 3px 7px;
   min-height: 25px;
-  font-size: 14px;
+  font-size: var(--font-size-small);
   font-weight: 500;
-  line-height: 1.5;
+  line-height: var(--line-label);
   background: var(--bg);
   color: var(--navy);
   border: 1px solid var(--border);
@@ -214,7 +214,7 @@
 .clinical-overview .clinical-room-badges > .reception-pill {
   min-height: 22px;
   padding: 1px 6px;
-  font-size: 11px;
+  font-size: var(--font-size-small);
   white-space: nowrap;
 }
 .clinical-overview .clinical-room-badges > .reception-pill > span {
@@ -241,8 +241,8 @@
   border: 1px solid var(--border);
   border-radius: 9px;
   padding: 4px 8px;
-  font-size: 12px;
-  line-height: 1.4;
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
   min-width: 0;
   min-height: 0;
 }
@@ -252,8 +252,8 @@
   display: flex;
   gap: 6px;
   align-items: center;
-  font-size: 13px;
-  line-height: 1.4;
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
 }
 .clinical-allergy-assessment,
 .clinical-condition-assessment {
@@ -298,15 +298,15 @@
 .clinical-allergy-entry dt,
 .clinical-condition-entry dt {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-label);
   margin-bottom: 1px;
-  line-height: 1.3;
+  line-height: var(--line-label);
 }
 .clinical-allergy-entry dd,
 .clinical-condition-entry dd {
   margin: 0;
-  font-size: 14px;
-  line-height: 1.4;
+  font-size: var(--font-size-body);
+  line-height: var(--line-body);
   overflow-wrap: anywhere;
 }
 .clinical-condition-entry .clinical-condition-notes {
@@ -329,20 +329,32 @@
   border: 0;
   padding: 1px 3px;
   color: var(--teal);
-  font-size: 12px;
+  font-size: var(--font-size-small);
   background: transparent;
   text-decoration: underline;
   text-underline-offset: 3px;
-  line-height: 1.4;
+  line-height: var(--line-body);
 }
 .clinical-patient-summary .reception-pill {
   min-height: 22px;
   padding: 1px 6px;
-  font-size: 12px;
-  line-height: 1.4;
+  font-size: var(--font-size-small);
+  line-height: var(--line-label);
 }
 .clinical-intake-summary-card .clinical-overview-badges {
   min-width: 0;
+}
+.clinical-encounter-summary-card {
+  align-items: start;
+}
+.clinical-encounter-summary-card > div {
+  min-width: 0;
+}
+.clinical-encounter-summary-card p {
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .clinical-complaint-label {
   display: inline-flex;
@@ -365,11 +377,11 @@
 }
 .clinical-complaint-content > .clinical-overview-badges {
   max-width: 100%;
-  font-size: 13px;
+  font-size: var(--font-size-small);
 }
 .clinical-complaint p {
-  font-size: 13px;
-  line-height: 1.4;
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -407,7 +419,7 @@
   min-width: 0;
   flex: 1 1 50px;
   overflow-wrap: anywhere;
-  font-size: 13px;
+  font-size: var(--font-size-small);
 }
 .clinical-overview-test > button {
   display: inline-flex;
@@ -418,14 +430,14 @@
   border: 1px solid var(--border);
   color: var(--teal);
   border-radius: 7px;
-  font-size: 12px;
+  font-size: var(--font-size-action);
   background: var(--surface);
 }
 .clinical-overview-empty {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-small);
   padding-block: 0;
-  line-height: 1.4;
+  line-height: var(--line-body);
 }
 .app-shell[data-doctor="true"] .clinical-overview-placeholder {
   justify-content: center;
@@ -435,10 +447,10 @@
   min-height: 250px;
 }
 .clinical-overview-placeholder h2 {
-  font-size: 18px;
+  font-size: var(--font-size-section);
 }
 .clinical-overview-placeholder p {
-  font-size: 13px;
+  font-size: var(--font-size-small);
 }
 .clinical-result-dialog {
   max-width: 850px;
@@ -463,10 +475,10 @@
 }
 @media (min-width: 1200px) {
   .clinical-overview h3 {
-    font-size: 16px;
+    font-size: var(--font-size-section);
   }
   .clinical-overview .clinical-room-name > strong {
-    font-size: 14px;
+    font-size: var(--font-size-body);
   }
 }
 @media (max-width: 1199px) {
@@ -515,7 +527,7 @@
     grid-template-columns: 1fr;
   }
   .clinical-overview .reception-pill {
-    font-size: 12px;
+    font-size: var(--font-size-small);
   }
   .clinical-allergies,
   .clinical-chronic-conditions,

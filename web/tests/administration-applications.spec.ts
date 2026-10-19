@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+import { openApplicationStates } from "./helpers/application-access-fixture";
 
 test.use({ serviceWorkers: "block" });
 
@@ -14,11 +16,11 @@ const applicationIds = [
   "security",
   "vitals",
   "medications",
+  "examination",
+  "medical-history",
   "diagnoses",
   "allergens",
   "investigations",
-  "growth-references",
-  "growth-metrics",
   "task-rules",
   "policies",
   "payment-channels",
@@ -128,6 +130,7 @@ async function administration(
     path?: string;
   } = {},
 ) {
+  await serveRegistrationBuild(page);
   const requests: Request[] = [];
   const settings: Record<string, any> = structuredClone({
     clinic,
@@ -158,7 +161,10 @@ async function administration(
     const body = request.postData() ? request.postDataJSON() : undefined;
     requests.push({ path, method, body });
     let data: unknown = [];
-    if (path.endsWith("/setup")) data = { required: false, development: true };
+    if (path.endsWith("/application-access"))
+      data = openApplicationStates(options.permissions || ["*"]);
+    else if (path.endsWith("/setup"))
+      data = { required: false, development: true };
     else if (path.endsWith("/public/clinic"))
       data = { clinic, policies: [], visitTypes: schedule.visitTypes };
     else if (path.endsWith("/auth/me"))
@@ -176,9 +182,11 @@ async function administration(
     else if (path.endsWith("/staff/settings")) data = settings;
     else if (method === "PUT" && path.includes("/staff/settings/")) {
       const key = path.split("/").at(-1)!;
-      settings[key] = body.value;
+      settings[key] = body.section
+        ? { ...settings[key], ...body.value }
+        : body.value;
       settings._versions[key] = (settings._versions[key] || 0) + 1;
-      data = { value: body.value, version: settings._versions[key] };
+      data = { value: settings[key], version: settings._versions[key] };
     } else if (path.endsWith("/staff/dashboard"))
       data = {
         counts: { appointmentsToday: 0, waiting: 0 },
@@ -261,9 +269,11 @@ test("the authorized administration directory contains exactly 39 applications i
   );
   expect(ids.slice().sort()).toEqual(applicationIds.slice().sort());
   expect(new Set(ids).size).toBe(39);
-  await expect(page.locator(".administration-header .brand-name")).toHaveText(
-    "PraxisRX",
-  );
+  await expect(
+    page
+      .getByRole("banner")
+      .getByRole("button", { name: "Administration home", exact: true }),
+  ).toContainText("Synthetic clinic");
   await expect(page.locator(".sidebar, .sidebar-overlay")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Menu", exact: true }),
@@ -376,10 +386,11 @@ test("opening an application from the bottom of the directory starts at its head
 test("a contact-only clinic save retains identity, services and hidden extension fields", async ({
   page,
 }) => {
-  const { requests } = await administration(page, {
+  const { requests, settings } = await administration(page, {
     permissions: ["settings.manage"],
     path: "/staff/admin/clinic?section=contact",
   });
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.locator('input[name="email"]').fill("after@example.test");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect
@@ -388,7 +399,21 @@ test("a contact-only clinic save retains identity, services and hidden extension
   const saved = requests.find((request) => request.method === "PUT")!;
   expect(saved.path).toBe("/api/v1/staff/settings/clinic");
   expect(saved.body.version).toBe(7);
-  expect(saved.body.value).toEqual({ ...clinic, email: "after@example.test" });
+  expect(saved.body.section).toBe("contact");
+  expect(saved.body.value).toEqual({
+    address: clinic.address,
+    addressEn: clinic.addressEn,
+    mapsUrl: clinic.mapsUrl,
+    phone: clinic.phone,
+    phones: clinic.phones,
+    email: "after@example.test",
+    emails: ["after@example.test"],
+  });
+  expect(settings.clinic).toEqual({
+    ...clinic,
+    email: "after@example.test",
+    emails: ["after@example.test"],
+  });
   await page.reload();
   await expect(page.locator('input[name="email"]')).toHaveValue(
     "after@example.test",
@@ -402,6 +427,7 @@ test("daily-capacity saves preserve working hours, visit types and portal limits
     permissions: ["settings.manage"],
     path: "/staff/admin/daily-capacity",
   });
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page
     .getByRole("spinbutton", { name: "Sunday daily normal limit", exact: true })
     .fill("14");
@@ -432,6 +458,7 @@ test("portal-capacity saves preserve daily limits, visit types and weekly hours"
     permissions: ["settings.manage"],
     path: "/staff/admin/portal-capacity",
   });
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page
     .getByRole("spinbutton", {
       name: "Daily limit for all portal bookings",
@@ -508,32 +535,33 @@ test("a child section from another application cannot reach protected account da
   expect(protectedRequests(requests)).toEqual([]);
 });
 
-for (const permission of ["settings.manage", "growth.manage"]) {
-  test(`${permission} alone cannot open growth measurement settings`, async ({
+for (const id of ["growth-metrics", "growth-references"]) {
+  test(`retired ${id} redirects to integrated vitals without widening access`, async ({
     page,
   }) => {
     const { requests } = await administration(page, {
-      permissions: [permission],
-      path: "/staff/admin/growth-metrics",
+      permissions: ["settings.manage"],
+      path: `/staff/admin/${id}`,
+    });
+    await expect(page).toHaveURL(/\/staff\/admin\/vitals$/);
+    await expect(page.locator(".vitals-settings")).toBeVisible();
+    expect(
+      requests.some((request) => request.path.includes("/growth-packs")),
+    ).toBe(false);
+    await page.goto("/staff/admin");
+    await expect(application(page, "growth-metrics")).toHaveCount(0);
+    await expect(application(page, "growth-references")).toHaveCount(0);
+  });
+  test(`legacy growth grant cannot open retired ${id} or integrated settings`, async ({
+    page,
+  }) => {
+    const { requests } = await administration(page, {
+      permissions: ["growth.manage"],
+      path: `/staff/admin/${id}`,
     });
     await expect(page).toHaveURL(/\/staff\/admin$/);
-    await expect(application(page, "growth-metrics")).toHaveCount(0);
     expect(protectedRequests(requests)).toEqual([]);
-    if (permission === "growth.manage") {
-      await expect(cards(page)).toHaveCount(1);
-      await application(page, "growth-references").click();
-      await expect(page).toHaveURL(/\/staff\/admin\/growth-references$/);
-      await expect
-        .poll(() =>
-          requests.some((request) =>
-            request.path.endsWith("/staff/growth-packs"),
-          ),
-        )
-        .toBe(true);
-      expect(
-        requests.some((request) => request.path.endsWith("/staff/settings")),
-      ).toBe(false);
-    }
+    await expect(cards(page)).toHaveCount(0);
   });
 }
 
@@ -542,7 +570,6 @@ for (const id of [
   "products",
   "report-finance",
   "print-templates",
-  "growth-references",
   "backups-cloud",
   "refunds",
 ]) {
@@ -567,7 +594,7 @@ test("a work-only assistant cannot open a new administration application", async
     permissions: ["patients.read", "appointments.manage"],
     path: "/staff/admin/clinic?section=contact",
   });
-  await expect(page).toHaveURL(/\/staff\/reception$/);
+  await expect(page).toHaveURL(/\/staff\/dashboard$/);
   await expect(page.locator(".sidebar")).toHaveCount(0);
   await expect(page.locator(".administration-header")).toHaveCount(0);
   expect(protectedRequests(requests)).toEqual([]);

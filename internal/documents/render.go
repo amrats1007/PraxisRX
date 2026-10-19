@@ -29,29 +29,31 @@ type Margins struct {
 	Left   float64 `json:"left"`
 }
 type Field struct {
-	ID        string  `json:"id"`
-	Key       string  `json:"key,omitempty"`
-	Text      string  `json:"text,omitempty"`
-	X         float64 `json:"x"`
-	Y         float64 `json:"y"`
-	Width     float64 `json:"width"`
-	Height    float64 `json:"height"`
-	Font      string  `json:"font"`
-	FontSize  float64 `json:"fontSize"`
-	Alignment string  `json:"alignment"`
-	RTL       bool    `json:"rtl"`
-	Visible   bool    `json:"visible"`
+	ID          string  `json:"id"`
+	Key         string  `json:"key,omitempty"`
+	Text        string  `json:"text,omitempty"`
+	X           float64 `json:"x"`
+	Y           float64 `json:"y"`
+	Width       float64 `json:"width"`
+	Height      float64 `json:"height"`
+	Font        string  `json:"font"`
+	FontSize    float64 `json:"fontSize"`
+	Alignment   string  `json:"alignment"`
+	RTL         bool    `json:"rtl"`
+	Visible     bool    `json:"visible"`
+	LineSpacing float64 `json:"lineSpacing,omitempty"`
 }
 type Layout struct {
-	Preprinted       bool    `json:"preprinted,omitempty"`
-	ReferenceAssetID string  `json:"referenceAssetId,omitempty"`
-	FamilyID         string  `json:"familyId,omitempty"`
-	SourceTemplateID string  `json:"sourceTemplateId,omitempty"`
-	WidthMm          float64 `json:"widthMm"`
-	HeightMm         float64 `json:"heightMm"`
-	Orientation      string  `json:"orientation"`
-	Margins          Margins `json:"margins"`
-	Fields           []Field `json:"fields"`
+	Preprinted        bool               `json:"preprinted,omitempty"`
+	ReferenceAssetID  string             `json:"referenceAssetId,omitempty"`
+	FamilyID          string             `json:"familyId,omitempty"`
+	SourceTemplateID  string             `json:"sourceTemplateId,omitempty"`
+	WidthMm           float64            `json:"widthMm"`
+	HeightMm          float64            `json:"heightMm"`
+	Orientation       string             `json:"orientation"`
+	Margins           Margins            `json:"margins"`
+	Fields            []Field            `json:"fields"`
+	PrescriptionStyle *PrescriptionStyle `json:"prescriptionStyle,omitempty"`
 }
 
 func DefaultLayout() Layout {
@@ -65,6 +67,11 @@ func DefaultLayout() Layout {
 	return l
 }
 func (l Layout) Validate() error {
+	if l.PrescriptionStyle != nil {
+		if err := l.PrescriptionStyle.validate(); err != nil {
+			return err
+		}
+	}
 	if !finite(l.WidthMm) || !finite(l.HeightMm) || l.WidthMm < 50 || l.WidthMm > 500 || l.HeightMm < 50 || l.HeightMm > 500 || len(l.Fields) > 100 || (l.Orientation != "portrait" && l.Orientation != "landscape") || (l.Orientation == "portrait" && l.WidthMm > l.HeightMm) || (l.Orientation == "landscape" && l.WidthMm < l.HeightMm) {
 		return fmt.Errorf("invalid paper dimensions or orientation")
 	}
@@ -77,23 +84,41 @@ func (l Layout) Validate() error {
 	if m.Top+m.Bottom >= l.HeightMm || m.Left+m.Right >= l.WidthMm {
 		return fmt.Errorf("margins exceed paper")
 	}
+	flow := l.prescriptionFlow()
+	if flow != nil {
+		width := l.WidthMm - m.Right - flow.StartX
+		if flow.StartX < m.Left || flow.StartY < m.Top || flow.StartY >= l.HeightMm-m.Bottom || (width-float64(flow.MedicinesPerRow-1)*prescriptionColumnGap)/float64(flow.MedicinesPerRow) <= 1 {
+			return fmt.Errorf("invalid prescription flow geometry")
+		}
+	}
 	seen := map[string]bool{}
 	for _, f := range l.Fields {
-		for _, v := range []float64{f.X, f.Y, f.Width, f.Height, f.FontSize} {
+		flowSection := flow != nil && (f.Key == "medicines" || f.Key == "instructions")
+		geometry := []float64{f.FontSize, f.LineSpacing}
+		if !flowSection {
+			geometry = append(geometry, f.X, f.Y, f.Width, f.Height)
+		}
+		for _, v := range geometry {
 			if math.IsNaN(v) || math.IsInf(v, 0) {
 				return fmt.Errorf("invalid geometry")
 			}
 		}
-		if f.ID == "" || seen[f.ID] || f.Width <= 0 || f.Height <= 0 || f.FontSize < 6 || f.FontSize > 40 || f.X < m.Left || f.Y < m.Top || f.X+f.Width > l.WidthMm-m.Right || f.Y+f.Height > l.HeightMm-m.Bottom || len(f.Text) > 20000 {
+		if f.ID == "" || seen[f.ID] || f.FontSize < 6 || f.FontSize > 40 || len(f.Text) > 20000 || (!flowSection && (f.Width <= 0 || f.Height <= 0 || f.X < m.Left || f.Y < m.Top || f.X+f.Width > l.WidthMm-m.Right || f.Y+f.Height > l.HeightMm-m.Bottom)) {
 			return fmt.Errorf("invalid field geometry")
 		}
 		seen[f.ID] = true
+		if f.LineSpacing < 0 || f.LineSpacing > 12 {
+			return fmt.Errorf("invalid line spacing")
+		}
 		if f.Font != "Amiri" && f.Font != "NotoSans" {
 			return fmt.Errorf("unsupported font")
 		}
 		if f.Alignment != "left" && f.Alignment != "right" && f.Alignment != "center" {
 			return fmt.Errorf("invalid alignment")
 		}
+	}
+	if flow != nil {
+		return validateFlowTypography(l, l.HeightMm-l.Margins.Bottom)
 	}
 	return nil
 }
@@ -132,6 +157,9 @@ type drawnLine struct {
 	Text              string
 	X, Y, Size, Width float64
 	SVGPath, PDFPath  string
+	Top, Bottom       float64
+	PathOffsetY       float64
+	Stroke, Dashed    bool
 }
 
 const ptPerMM = 72 / 25.4
@@ -150,6 +178,18 @@ func shapeField(f Field, text string, height ...float64) ([]drawnLine, error) {
 	if len(height) > 0 {
 		paperHeight = height[0]
 	}
+	return shapeFieldWithBudget(f, text, paperHeight, nil)
+}
+
+func shapeFieldWithBudget(f Field, text string, paperHeight float64, budget *flowBudget) ([]drawnLine, error) {
+	return shapeFieldScene(f, text, paperHeight, budget, false)
+}
+
+func shapeFlowField(f Field, text string, paperHeight float64, budget *flowBudget) ([]drawnLine, error) {
+	return shapeFieldScene(f, text, paperHeight, budget, true)
+}
+
+func shapeFieldScene(f Field, text string, paperHeight float64, budget *flowBudget, measureInk bool) ([]drawnLine, error) {
 	faces, err := loadFaces(f.Font)
 	if err != nil {
 		return nil, err
@@ -178,7 +218,7 @@ func shapeField(f Field, text string, height ...float64) ([]drawnLine, error) {
 	text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
 	for _, paragraph := range strings.Split(text, "\n") {
 		if paragraph == "" {
-			y += f.FontSize * ptPerMM / 8
+			y += f.FontSize*ptPerMM/8 + f.LineSpacing
 			continue
 		}
 		rs := []rune(paragraph)
@@ -199,6 +239,24 @@ func shapeField(f Field, text string, height ...float64) ([]drawnLine, error) {
 				ascent = max(ascent, float64(r.LineBounds.Ascent)/64)
 				descent = min(descent, float64(r.LineBounds.Descent)/64)
 				width += float64(r.Advance) / 64
+				if measureInk {
+					// Flow allocates its own line boxes. Arabic marks can extend
+					// beyond a font's nominal ascent/descent, so include the same
+					// offset outline points that the strict drawing check uses.
+					for _, glyph := range r.Glyphs {
+						outline, ok := r.Face.GlyphData(glyph.GlyphID).(font.GlyphOutline)
+						if !ok {
+							continue
+						}
+						for _, segment := range outline.Segments {
+							for _, point := range segment.ArgsSlice() {
+								y := float64(glyph.YOffset+r.FromFontUnit(point.Y)) / 64
+								ascent = max(ascent, y)
+								descent = min(descent, y)
+							}
+						}
+					}
+				}
 			}
 			h := (ascent - descent + f.FontSize*.12) / ptPerMM
 			if y+h > f.Y+f.Height+.0001 {
@@ -211,7 +269,7 @@ func shapeField(f Field, text string, height ...float64) ([]drawnLine, error) {
 				x = f.X + (f.Width-width/ptPerMM)/2
 			}
 			baseline := y + ascent/ptPerMM
-			d := drawnLine{Text: string(rs[start:end]), X: x, Y: baseline, Size: f.FontSize, Width: width}
+			d := drawnLine{Text: string(rs[start:end]), X: x, Y: baseline, Size: f.FontSize, Width: width, Top: y, Bottom: y + h}
 			sort.SliceStable(line, func(i, j int) bool { return line[i].VisualIndex < line[j].VisualIndex })
 			var svg, pdf strings.Builder
 			dot := x
@@ -268,15 +326,28 @@ func shapeField(f Field, text string, height ...float64) ([]drawnLine, error) {
 			}
 			d.SVGPath = svg.String()
 			d.PDFPath = pdf.String()
+			if budget != nil {
+				if err := budget.addLine(d); err != nil {
+					return nil, err
+				}
+			}
 			lines = append(lines, d)
-			y += h
+			y += h + f.LineSpacing
 		}
 	}
 	return lines, nil
 }
-func Render(l Layout, values map[string]string) ([]byte, string, error) {
+func Render(l Layout, values map[string]string, medicines ...[]PrescriptionMedicine) ([]byte, string, error) {
 	if err := l.Validate(); err != nil {
 		return nil, "", err
+	}
+	if l.prescriptionFlow() != nil {
+		pages, err := prescriptionFlowPages(l, values, medicines...)
+		if err != nil {
+			return nil, "", err
+		}
+		pdf, err := makePDF(pages, l.WidthMm, l.HeightMm)
+		return pdf, flowSVG(l, pages), err
 	}
 	var lines []drawnLine
 	for _, f := range l.Fields {
@@ -287,7 +358,13 @@ func Render(l Layout, values map[string]string) ([]byte, string, error) {
 		if f.Key != "" {
 			text = values[f.Key]
 		}
-		ls, err := shapeField(f, text, l.HeightMm)
+		var ls []drawnLine
+		var err error
+		if f.Key == "medicines" && l.PrescriptionStyle != nil && len(medicines) > 0 && medicines[0] != nil {
+			ls, err = shapeMedicines(f, *l.PrescriptionStyle, medicines[0], l.HeightMm)
+		} else {
+			ls, err = shapeField(f, text, l.HeightMm)
+		}
 		if err != nil {
 			return nil, "", err
 		}
@@ -300,12 +377,29 @@ func Render(l Layout, values map[string]string) ([]byte, string, error) {
 	}
 	fmt.Fprintf(&svg, `<svg xmlns="http://www.w3.org/2000/svg" width="%gmm" height="%gmm" viewBox="0 0 %g %g"><rect width="%g" height="%g" fill="%s"/><g fill="#111">`, l.WidthMm, l.HeightMm, l.WidthMm, l.HeightMm, l.WidthMm, l.HeightMm, background)
 	for _, l := range lines {
-		fmt.Fprintf(&svg, `<path aria-label="%s" d="%s"/>`, html.EscapeString(l.Text), l.SVGPath)
+		writeSVGLine(&svg, l)
 	}
 	svg.WriteString("</g></svg>")
 	pdf, err := makePDF([][]drawnLine{lines}, l.WidthMm, l.HeightMm)
 	return pdf, svg.String(), err
 }
+
+func writeSVGLine(svg *strings.Builder, line drawnLine) {
+	if line.Stroke {
+		dash := ""
+		if line.Dashed {
+			dash = ` stroke-dasharray="1.5 1"`
+		}
+		fmt.Fprintf(svg, `<path d="%s" fill="none" stroke="#111" stroke-width="0.2"%s/>`, line.SVGPath, dash)
+		return
+	}
+	transform := ""
+	if line.PathOffsetY != 0 {
+		transform = fmt.Sprintf(` transform="translate(0 %g)"`, line.PathOffsetY)
+	}
+	fmt.Fprintf(svg, `<path aria-label="%s" d="%s"%s/>`, html.EscapeString(line.Text), line.SVGPath, transform)
+}
+
 func makePDF(pages [][]drawnLine, dimensions ...float64) ([]byte, error) {
 	paperWidth, paperHeight := 148.0, 210.0
 	if len(dimensions) == 2 {
@@ -328,6 +422,9 @@ func makePDF(pages [][]drawnLine, dimensions ...float64) ([]byte, error) {
 		p.RawWriteStr("0 g")
 		for _, line := range page {
 			p.RawWriteStr(line.PDFPath)
+			if line.Stroke {
+				continue
+			}
 			p.SetFont("Logical", "", line.Size)
 			p.RawWriteStr("/Span << /ActualText <FEFF" + utf16hex(line.Text) + "> >> BDC")
 			p.SetTextRenderingMode(3)
@@ -375,3 +472,5 @@ func searchRuns(text string) []string {
 	}
 	return runs
 }
+
+func finite(f float64) bool { return !math.IsNaN(f) && !math.IsInf(f, 0) }

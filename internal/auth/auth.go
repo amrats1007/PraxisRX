@@ -13,6 +13,7 @@ import (
 	"errors"
 	"github.com/misktech/praxisrx/internal/config"
 	"github.com/misktech/praxisrx/internal/core"
+	"github.com/misktech/praxisrx/internal/measurements"
 	"golang.org/x/crypto/argon2"
 	"net/http"
 	"net/url"
@@ -23,8 +24,8 @@ import (
 	"unicode/utf8"
 )
 
-var Permissions = []string{"patients.read", "patients.register", "patients.merge", "guardians.manage", "appointments.manage", "appointments.review", "queue.read", "queue.manage", "visits.manage", "visits.intake", "clinical.read", "clinical.write", "clinical.sign", "clinical.restrict", "results.capture", "vaccinations.administer", "records.read", "records.print", "tasks.manage", "stock.manage", "payments.record", "payments.verify", "refunds.request", "refunds.approve", "refunds.execute", "chat.use", "reports.read", "settings.manage", "users.manage", "attachments.upload", "printing.manage", "backup.manage", "growth.manage"}
-var SecretaryPermissions = []string{"patients.read", "patients.register", "guardians.manage", "appointments.manage", "visits.manage", "visits.intake", "results.capture", "tasks.manage", "payments.record", "payments.verify", "refunds.request", "chat.use", "attachments.upload"}
+var Permissions = append(append(core.UpgradePermissions([]string{"patients.read", "patients.register", "patients.merge", "guardians.manage", "appointments.manage", "appointments.review", "queue.read", "queue.manage", "visits.manage", "visits.intake", "clinical.read", "clinical.write", "clinical.sign", "clinical.restrict", "results.capture", "vaccinations.administer", "records.read", "records.print", "tasks.manage", "stock.manage", "payments.record", "payments.verify", "refunds.request", "refunds.approve", "refunds.execute", "chat.use", "reports.read", "settings.manage", "users.manage", "attachments.upload", "printing.manage", "backup.manage"}), core.ReadPermissions...), core.ApplicationPermissions()...)
+var SecretaryPermissions = core.UpgradeReadPermissions(core.UpgradePermissions([]string{"patients.read", "patients.register", "guardians.manage", "appointments.manage", "visits.manage", "visits.intake", "results.capture", "tasks.manage", "payments.record", "payments.verify", "refunds.request", "chat.use", "attachments.upload"}))
 
 type Options struct {
 	Development       bool
@@ -236,7 +237,11 @@ func (s *Service) Middleware(permission string, h http.HandlerFunc) http.Handler
 		}
 		if err == nil && portal == "staff" {
 			err = core.E("forbidden", 403)
-			for _, p := range strings.Split(permission, "|") {
+			entry := core.PermissionEntry(permission)
+			if r.Method == http.MethodGet || r.Method == http.MethodHead {
+				entry = core.ReadPermissionEntry(permission)
+			}
+			for _, p := range strings.Split(entry, "|") {
 				if p != "" && a.Can(p) {
 					err = nil
 					break
@@ -279,7 +284,7 @@ func (s *Service) Register(m *http.ServeMux) {
 	m.Handle("POST /api/v1/staff/users/{id}/temporary-password", s.Middleware("users.manage", s.reissueTemporaryPassword))
 	m.Handle("POST /api/v1/staff/guardians/{id}/temporary-password", s.Middleware("guardians.manage", s.reissueGuardianPassword))
 	m.Handle("POST /api/v1/staff/users/{id}/access", s.Middleware("users.manage", s.access))
-	m.Handle("GET /api/v1/staff/permissions", s.Middleware("users.manage", func(w http.ResponseWriter, r *http.Request) { core.Reply(w, 200, Permissions) }))
+	m.Handle("GET /api/v1/staff/permissions", s.Middleware("users.manage", func(w http.ResponseWriter, r *http.Request) { core.Reply(w, 200, activePermissions()) }))
 	m.Handle("GET /api/v1/staff/settings", s.Middleware("settings.manage", s.settings))
 	m.Handle("PUT /api/v1/staff/settings/{key}", s.Middleware("settings.manage", s.saveSetting))
 	m.Handle("GET /api/v1/staff/policies", s.Middleware("settings.manage", s.policies))
@@ -288,6 +293,7 @@ func (s *Service) Register(m *http.ServeMux) {
 	m.Handle("PUT /api/v1/guardian/profile", s.Middleware("", s.updateProfile))
 	m.Handle("GET /api/v1/guardian/policies", s.Middleware("", s.guardianPolicies))
 	m.Handle("POST /api/v1/guardian/policies/acknowledge", s.Middleware("", s.acknowledgePolicies))
+	s.registerApplicationAccess(m)
 }
 func (s *Service) setupStatus(w http.ResponseWriter, r *http.Request) {
 	var n int
@@ -346,9 +352,19 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		defaults := map[string]any{"clinic": b.Clinic, "schedule": b.Schedule, "vitals": map[string]any{"fields": []map[string]any{{"key": "chiefComplaint", "nameAr": "الشكوى الرئيسية", "nameEn": "Chief complaint", "required": true}, {"key": "weight", "nameAr": "الوزن", "nameEn": "Weight", "unit": "kg", "required": true}, {"key": "temperature", "nameAr": "درجة الحرارة", "nameEn": "Temperature", "unit": "°C", "required": true}, {"key": "height", "nameAr": "الطول", "nameEn": "Height", "unit": "cm", "required": false}}}, "paymentChannels": []any{}, "refundPolicy": map[string]any{"requiresApproval": true}, "taskRules": []any{}, "security": map[string]any{"remoteStaffEnabled": false, "remoteGuardianEnabled": false}, "backup": map[string]any{"intervalMinutes": 15, "cloudR2Enabled": false}}
+		clinicWithIDs, clinicErr := config.ClinicCollectionIDs(json.RawMessage(core.JSON(b.Clinic)))
+		if clinicErr != nil {
+			return nil, core.E("invalid_configuration", 400)
+		}
+		defaults["clinic"] = clinicWithIDs
 		if len(b.Vitals) > 0 {
 			defaults["vitals"] = b.Vitals
 		}
+		systemVitals, catalogErr := measurements.EnsureSystemDefinitions(json.RawMessage(core.JSON(defaults["vitals"])))
+		if catalogErr != nil {
+			return nil, core.E("invalid_configuration", 400)
+		}
+		defaults["vitals"] = systemVitals
 		defaults["refundPolicy"] = map[string]any{"requireSeparateApprover": false, "instructions": ""}
 		defaults["security"] = map[string]any{"sessionMinutes": 480, "guardianSessionMinutes": 480, "remoteStaffEnabled": false, "remoteGuardianEnabled": false}
 		defaults["backup"] = map[string]any{"intervalMinutes": 15, "directory": s.opt.BackupDirectory, "r2Enabled": false}
@@ -664,6 +680,14 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 		var key, raw string
 		var version int64
 		rows.Scan(&key, &raw, &version)
+		if key == "clinic" {
+			normalized, normalizeErr := config.ClinicCollectionIDs(json.RawMessage(raw))
+			if normalizeErr != nil {
+				core.Fail(w, r, core.E("invalid_configuration", 409))
+				return
+			}
+			raw = string(normalized)
+		}
 		var v any
 		json.Unmarshal([]byte(raw), &v)
 		result[key] = v
@@ -717,7 +741,59 @@ func (s *Service) saveSetting(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	a := core.ActorFrom(r.Context())
-	result, err := s.e.Command(r.Context(), a, core.Key(r), "settings.update", key, b, func(tx *sql.Tx) (any, error) {
+	var affectedApplications []string
+	ctx := core.WithPermissionResolver(r.Context(), func(tx *sql.Tx) (core.PermissionRequirements, error) {
+		var previous string
+		var version int64
+		err := tx.QueryRowContext(r.Context(), "SELECT value,version FROM settings WHERE key=?", key).Scan(&previous, &version)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+		if version != b.Version {
+			return nil, core.E("conflict", 409)
+		}
+		value := b.Value
+		if patch != nil {
+			value, err = mergeClinicSection(previous, patch)
+			if err != nil {
+				return nil, err
+			}
+		}
+		if key == "clinic" {
+			oldCanonical, nextCanonical, normalizeErr := config.NormalizeClinicCollectionUpdate(json.RawMessage(previous), value)
+			if normalizeErr != nil {
+				return nil, core.E("invalid_configuration", 400)
+			}
+			previous = string(oldCanonical)
+			value = nextCanonical
+		}
+		if key == "vitals" {
+			if previous != "" {
+				canonical, canonicalErr := measurements.NormalizeUpdate(json.RawMessage(previous), json.RawMessage(previous))
+				if canonicalErr != nil {
+					return nil, core.E("invalid_configuration", 400)
+				}
+				previous = string(canonical)
+			}
+			value, err = measurements.NormalizeUpdate(json.RawMessage(previous), value)
+			if err != nil {
+				return nil, core.E("invalid_configuration", 400)
+			}
+		}
+		b.Value = value
+		patch = nil
+		affectedApplications = core.SettingsApplications(key, core.DecodeJSON([]byte(previous)), core.DecodeJSON(value))
+		if version == 0 {
+			return core.PermissionRequirements{"settings.create"}, nil
+		}
+		changes := core.JSONChanges(core.DecodeJSON([]byte(previous)), core.DecodeJSON(value))
+		if key == "clinic" {
+			changes = clinicPermissionChanges([]byte(previous), value)
+		}
+		return changes.Requirements("settings.create", "settings.manage", "settings.delete"), nil
+	})
+	ctx = core.WithApplicationScopes(ctx, func(*sql.Tx) ([]string, error) { return affectedApplications, nil })
+	result, err := s.e.Command(ctx, a, core.Key(r), "settings.update", key, b, func(tx *sql.Tx) (any, error) {
 		if key == "clinic" && (b.Section == "" || b.Section == "identity") {
 			var c config.Clinic
 			json.Unmarshal(b.Value, &c)
@@ -753,6 +829,11 @@ func (s *Service) saveSetting(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return nil, err
 			}
+		}
+		// A shared-key request with no changed application is a true no-op.
+		// Do not change even the version/timestamp of a closed sibling.
+		if version != 0 && len(affectedApplications) == 0 {
+			return map[string]any{"version": version, "value": value}, nil
 		}
 		_, err = tx.Exec("INSERT INTO settings(key,value,version,updated_at) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,version=excluded.version,updated_at=excluded.updated_at", key, string(value), version+1, core.Time(s.e.Now()))
 		return map[string]any{"version": version + 1, "value": value}, err

@@ -117,7 +117,7 @@ func newSetupDialog(w *wizard, owner uintptr, title, detail string, preview bool
 		copy.allowLanguageSwitch = false
 	}
 	if copy.width != 0 {
-		d.width = min(560, copy.width)
+		d.width = min(640, copy.width)
 	}
 	if w != nil && w.theme != nil {
 		d.theme = w.theme
@@ -710,7 +710,7 @@ func (d *setupErrorDialog) drawButton(item *drawItemInfo) bool {
 	if item.ControlID == errorCloseControl {
 		caption = "×"
 	}
-	t.DrawText(item.HDC, caption, item.Rect, t.TextFont(), text, themeDrawTextCenter|themeDrawTextVCenter|themeDrawTextSingle)
+	t.DrawText(item.HDC, caption, item.Rect, t.LabelTextFont(), text, themeDrawTextCenter|themeDrawTextVCenter|themeDrawTextSingle)
 	if item.ItemState&0x0010 != 0 && item.ItemState&0x0200 == 0 && KeyboardFocusVisible(item.Window) {
 		color := t.Colors.Teal
 		if primary {

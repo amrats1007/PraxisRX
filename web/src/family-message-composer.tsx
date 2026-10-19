@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useApplicationGate } from "./application-access";
 import { api, ApiError, type Row } from "./api";
 import { useApp } from "./ui";
 import { receptionCapabilities } from "./reception-model";
@@ -8,6 +9,7 @@ import {
   isReceptionAttemptRunning,
 } from "./reception-command";
 export function FamilyMessageComposer({ thread }: { thread: Row }) {
+  const applicationWritable = useApplicationGate();
   const {
       actor,
       lang,
@@ -68,13 +70,16 @@ export function FamilyMessageComposer({ thread }: { thread: Row }) {
   const owns = () =>
     mounted.current &&
     live.current.actor?.id === owner &&
-    live.current.c.messaging &&
+    !!live.current.actor?.permissions.some(
+      (p) => p === "*" || p === "chat.create",
+    ) &&
     !live.current.receptionAccessPending &&
     !live.current.actor?.mustChangePassword &&
     receptionDrafts.current[key] === draft;
   const submit = async () => {
     if (
       !owns() ||
+      !applicationWritable("chat") ||
       busy ||
       !online ||
       !sameSource ||
@@ -176,7 +181,13 @@ export function FamilyMessageComposer({ thread }: { thread: Row }) {
         </p>
       )}
       <fieldset
-        disabled={busy || unresolved || receptionAccessPending || !sameSource}
+        disabled={
+          busy ||
+          unresolved ||
+          receptionAccessPending ||
+          !sameSource ||
+          !applicationWritable("chat")
+        }
       >
         <label>
           {ar ? "قالب تنظيمي اختياري" : "Optional operational template"}
@@ -232,12 +243,13 @@ export function FamilyMessageComposer({ thread }: { thread: Row }) {
         disabled={
           busy ||
           !online ||
+          !applicationWritable("chat") ||
           receptionAccessPending ||
           !sameSource ||
           (!unresolved && !fields.text?.trim())
         }
       >
-        {unresolved
+        {unresolved && !busy
           ? ar
             ? "إعادة نفس محاولة الإرسال ومراجعة النتيجة"
             : "Retry same send and review outcome"

@@ -24,13 +24,13 @@
   gap: 8px;
   align-items: center;
   color: var(--teal);
-  font-size: 12px;
+  font-size: var(--font-size-small);
   font-weight: 600;
 }
 .guardian-welcome h2 {
   margin: 12px 0 8px;
-  font-size: clamp(21px, 2.3vw, 29px);
-  line-height: 1.5;
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
   overflow-wrap: anywhere;
 }
 .guardian-welcome p {
@@ -94,7 +94,7 @@
   flex-wrap: wrap;
 }
 .guardian-home .card-title h2 {
-  font-size: 17px;
+  font-size: var(--font-size-section);
 }
 .guardian-home .guardian-text-action {
   color: var(--teal);
@@ -102,7 +102,7 @@
   border: 0;
   background: transparent;
   font-weight: 600;
-  font-size: 12px;
+  font-size: var(--font-size-small);
   text-align: start;
 }
 .guardian-text-action:hover {
@@ -139,12 +139,12 @@
   border-radius: 15px;
   background: var(--teal-soft);
   color: var(--teal);
-  font-size: 21px;
+  font-size: var(--font-size-section);
   font-weight: 700;
 }
 .guardian-child-card h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-section);
   overflow-wrap: anywhere;
 }
 .guardian-linked-label {
@@ -152,14 +152,14 @@
   align-items: center;
   gap: 5px;
   color: var(--teal);
-  font-size: 11px;
+  font-size: var(--font-size-small);
 }
 .guardian-child-dob {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-small);
   margin: 15px 0;
 }
 .guardian-child-dob span {
@@ -171,7 +171,7 @@
   gap: 8px;
 }
 .guardian-child-actions button {
-  font-size: 11px;
+  font-size: var(--font-size-action);
   min-height: 42px;
   padding: 7px 10px;
   flex: 1;
@@ -186,7 +186,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--font-size-section);
   margin: 0 0 12px;
 }
 .guardian-pending > div {
@@ -194,7 +194,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 9px 0;
-  font-size: 13px;
+  font-size: var(--font-size-small);
 }
 .guardian-pending > div > span:first-child {
   overflow-wrap: anywhere;
@@ -202,7 +202,7 @@
 }
 .guardian-pending > p {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-small);
   margin: 10px 0 0;
 }
 .guardian-start {
@@ -219,12 +219,12 @@
 }
 .guardian-start h3 {
   margin: 15px 0 8px;
-  font-size: 16px;
+  font-size: var(--font-size-section);
 }
 .guardian-start p {
   margin: 0 0 18px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-small);
 }
 .guardian-start button {
   min-height: 44px;
@@ -243,17 +243,17 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 12px;
+  font-size: var(--font-size-small);
   color: var(--teal);
 }
 .guardian-today-list h3 {
   margin: 10px 0 4px;
-  font-size: 14px;
+  font-size: var(--font-size-section);
   overflow-wrap: anywhere;
 }
 .guardian-today-list p {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-small);
   margin: 0 0 10px;
 }
 .guardian-today-empty {
@@ -266,13 +266,13 @@
   color: var(--teal);
 }
 .guardian-today-empty h3 {
-  font-size: 14px;
+  font-size: var(--font-size-section);
   margin: 16px 0 6px;
 }
 .guardian-today-empty p {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .guardian-shortcuts {
   display: grid;
@@ -302,14 +302,14 @@
   display: block;
 }
 .guardian-shortcut strong {
-  font-size: 14px;
+  font-size: var(--font-size-body);
   margin-bottom: 7px;
 }
 .guardian-shortcut small {
-  font-size: 12px;
+  font-size: var(--font-size-small);
   color: var(--muted);
   font-weight: 400;
-  line-height: 1.7;
+  line-height: var(--line-label);
 }
 .guardian-shortcut > svg {
   flex-shrink: 0;
@@ -325,17 +325,17 @@
   border-top: 1px solid var(--border);
 }
 .guardian-help h2 {
-  font-size: 15px;
+  font-size: var(--font-size-section);
   margin: 0 0 5px;
 }
 .guardian-help p {
-  font-size: 12px;
+  font-size: var(--font-size-small);
   color: var(--muted);
   margin: 0;
   max-width: 550px;
 }
 .guardian-help .clinic-contact-details {
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .guardian-help .clinic-address {
   margin: 0 0 7px;
@@ -370,7 +370,7 @@
     display: none;
   }
   .guardian-welcome p {
-    font-size: 13px;
+    font-size: var(--font-size-small);
   }
   .guardian-home-columns {
     gap: 18px;

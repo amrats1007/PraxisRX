@@ -21,7 +21,7 @@ type taskBookingInput struct {
 
 func (s *Service) bookTask(w http.ResponseWriter, r *http.Request) {
 	actor := core.ActorFrom(r.Context())
-	if !actor.Can("tasks.manage") || !actor.Can("appointments.manage") {
+	if !actor.Can("tasks.manage") || !actor.Can("appointments.create") {
 		core.Fail(w, r, core.E("forbidden", 403))
 		return
 	}
@@ -36,7 +36,7 @@ func (s *Service) bookTask(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	c := clinic.New(s.e)
-	ctx := receptionCommandAuthority(r.Context(), actor, "tasks.manage", "tasks.manage", "appointments.manage")
+	ctx := receptionCommandAuthority(r.Context(), actor, "tasks.manage", "tasks.manage", "appointments.create")
 	ctx = core.WithCommandAuthorization(ctx, func(tx *sql.Tx) error { return c.AuthorizeTaskBookingTx(ctx, tx, id, in.Version) })
 	s.command(w, r.WithContext(ctx), "task.book", id, in, func(tx *sql.Tx) (any, error) {
 		task, err := c.FollowupTaskTx(ctx, tx, id, in.Version)

@@ -1,15 +1,3 @@
-.reception-desk {
-  --reception-info: #246b8d;
-  --reception-info-soft: #eaf5fc;
-  --reception-urgent-bg: color-mix(in srgb, var(--danger) 12%, var(--surface));
-}
-
-html[data-theme="dark"] .reception-desk {
-  --reception-info: #8accf0;
-  --reception-info-soft: #243c4a;
-  --reception-urgent-bg: color-mix(in srgb, var(--danger) 18%, var(--surface));
-}
-
 .reception-desk .reception-arrangement-buttons {
   margin-inline-start: 4px;
   padding-inline-start: 12px;
@@ -28,6 +16,30 @@ html[data-theme="dark"] .reception-desk {
 
 .reception-desk .reception-panel {
   container: reception-list / inline-size;
+}
+
+.reception-desk[data-layout="split"]
+  .reception-panels[data-resizable="true"]
+  > .reception-queue-panel {
+  min-width: var(--queue-min-width);
+}
+
+.reception-desk[data-layout="split"]
+  .reception-panels[data-resizable="true"]
+  > .reception-booking-panel {
+  min-width: var(--booking-min-width);
+}
+
+.reception-desk[data-layout="split"] .reception-panels[data-resizable="false"] {
+  flex-direction: column;
+  gap: 16px;
+}
+
+.reception-desk[data-layout="split"]
+  .reception-panels[data-resizable="false"]
+  > .reception-panel {
+  flex: auto;
+  width: 100%;
 }
 
 .reception-desk .reception-panel:has(.reception-list-table) {
@@ -65,7 +77,9 @@ html[data-theme="dark"] .reception-desk {
   padding-top: 10px;
 }
 
-.reception-desk .reception-booking-tools > .reception-filter-fields {
+.reception-desk
+  :is(.reception-filters, .reception-booking-tools)
+  > .reception-filter-fields {
   grid-column: 1 / -1;
   padding-top: 0;
 }
@@ -82,12 +96,12 @@ html[data-theme="dark"] .reception-desk {
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  min-height: 36px;
+  min-height: var(--control-height);
   padding: 6px 9px;
 }
 
 @container reception-list (min-width: 640px) {
-  .reception-desk .reception-filter-fields {
+  .reception-desk :where(.reception-filters) .reception-filter-fields {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
@@ -110,7 +124,7 @@ html[data-theme="dark"] .reception-desk {
   .reception-desk
     :is(.reception-filters, .reception-booking-tools)
     :is(input, select) {
-    min-height: 44px;
+    min-height: var(--control-height);
   }
 }
 
@@ -123,6 +137,12 @@ html[data-theme="dark"] .reception-desk {
 .reception-desk .reception-panel > header > h2 {
   grid-column: 1;
   grid-row: 1;
+  justify-self: start;
+  white-space: nowrap;
+}
+
+.reception-desk .reception-panel > header > h2 > svg {
+  flex-shrink: 0;
 }
 
 .reception-desk .reception-panel-header-actions {
@@ -144,6 +164,8 @@ html[data-theme="dark"] .reception-desk {
   min-width: 0;
   width: max-content;
   max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 
 .app-shell[data-reception="true"]
@@ -151,8 +173,9 @@ html[data-theme="dark"] .reception-desk {
   .reception-booking-header-controls
   > input.reception-booking-date {
   min-width: 0;
-  width: 124px;
+  width: 144px;
   max-width: 100%;
+  flex-shrink: 0;
   height: 28px;
   min-height: 28px;
   padding: 3px 6px;
@@ -160,8 +183,43 @@ html[data-theme="dark"] .reception-desk {
   border-radius: 6px;
   background: var(--bg);
   color: var(--text);
-  font-size: 11px;
-  line-height: 1.3;
+  font-size: var(--font-size-control);
+  line-height: var(--line-control);
+}
+
+.reception-desk .reception-booking-statuses {
+  display: flex;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 0;
+  margin: 0;
+}
+
+.reception-desk .reception-panel > header .reception-counts b {
+  min-width: 2em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.reception-desk .reception-booking-statuses > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--teal);
+  font-size: var(--font-size-action);
+  white-space: nowrap;
+}
+
+.reception-desk .reception-booking-statuses > button[aria-pressed="true"] {
+  background: var(--teal-soft);
+  border-color: var(--teal);
+  font-weight: 600;
 }
 
 .reception-desk
@@ -193,7 +251,7 @@ html[data-theme="dark"] .reception-desk {
   border-radius: 6px;
   background: var(--bg);
   color: var(--teal);
-  font-size: 10px;
+  font-size: var(--font-size-action);
   white-space: nowrap;
 }
 
@@ -207,11 +265,13 @@ html[data-theme="dark"] .reception-desk {
   font-weight: 600;
 }
 
-.reception-desk .reception-queue-counts > button:hover {
+.reception-desk .reception-queue-counts > button:hover,
+.reception-desk .reception-booking-statuses > button:hover {
   background: var(--teal-soft);
 }
 
-.reception-desk .reception-queue-counts > button:focus-visible {
+.reception-desk .reception-queue-counts > button:focus-visible,
+.reception-desk .reception-booking-statuses > button:focus-visible {
   outline: 2px solid var(--teal);
   outline-offset: 2px;
 }
@@ -223,27 +283,26 @@ html[data-theme="dark"] .reception-desk {
   }
 }
 
-@container reception-list (max-width: 540px) {
-  .reception-desk .reception-panel > header {
+@container reception-list (max-width: 519px) {
+  .reception-desk .reception-queue-panel > header {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .reception-desk .reception-panel-header-actions {
+  .reception-desk .reception-queue-panel .reception-panel-header-actions {
     grid-column: 2;
   }
 
   .reception-desk .reception-panel > header > .reception-queue-counts {
     grid-column: 1 / -1;
     grid-row: 2;
-  }
-
-  .reception-desk .reception-booking-header-controls {
-    grid-column: 1 / -1;
-    grid-row: 2;
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
   }
 }
 
-@container reception-list (min-width: 541px) and (max-width: 680px) {
+@container reception-list (max-width: 519px) {
   .reception-desk .reception-booking-panel > header {
     grid-template-columns: minmax(0, 1fr) auto;
   }
@@ -258,6 +317,30 @@ html[data-theme="dark"] .reception-desk {
   }
 }
 
+@container reception-list (min-width: 520px) and (max-width: 740px) {
+  .reception-desk .reception-panel > header {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .reception-desk .reception-panel > header > .reception-queue-counts {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .reception-desk .reception-booking-header-controls,
+  .reception-desk .reception-booking-statuses {
+    gap: 4px;
+  }
+
+  .reception-desk .reception-panel > header > .reception-queue-counts > button,
+  .reception-desk .reception-booking-statuses > button {
+    padding-inline: 5px;
+  }
+}
+
 @media (max-width: 900px) {
   .reception-desk .reception-panels > .reception-panel {
     width: 100%;
@@ -265,7 +348,7 @@ html[data-theme="dark"] .reception-desk {
 }
 
 .reception-desk .reception-panel h2 {
-  font-size: 17px;
+  font-size: var(--font-size-section);
   font-weight: 700;
 }
 
@@ -276,7 +359,7 @@ html[data-theme="dark"] .reception-desk {
   place-items: center;
   padding-inline: 6px;
   border-radius: 7px;
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 
 .reception-desk .reception-list-table .reception-pill,
@@ -292,9 +375,9 @@ html[data-theme="dark"] .reception-desk {
   border-radius: 999px;
   background: var(--bg);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-label);
   font-weight: 500;
-  line-height: 1.6;
+  line-height: var(--line-label);
   white-space: nowrap;
   vertical-align: middle;
 }
@@ -309,7 +392,11 @@ html[data-theme="dark"] .reception-desk {
 .reception-desk
   .reception-queue-panel
   .reception-list-table
-  .reception-visit-time-badge {
+  .reception-visit-time-badge,
+.reception-desk
+  .reception-booking-panel
+  .reception-list-table
+  .reception-fact.reception-booking-time-badge {
   flex: 0 0 auto;
   min-height: 24px;
   max-width: none;
@@ -320,6 +407,11 @@ html[data-theme="dark"] .reception-desk {
   .reception-queue-panel
   .reception-list-table
   .reception-visit-time-badge
+  > span,
+.reception-desk
+  .reception-booking-panel
+  .reception-list-table
+  .reception-fact.reception-booking-time-badge
   > span {
   flex: 0 0 auto;
   overflow: visible;
@@ -328,48 +420,28 @@ html[data-theme="dark"] .reception-desk {
 }
 
 .reception-desk
-  .reception-queue-panel
   .reception-list-table
-  .reception-visit-time-label {
-  font-weight: 600;
-}
-
-.reception-desk
-  .reception-queue-panel
-  .reception-list-table
-  .reception-visit-time-direct {
-  border-color: color-mix(in srgb, var(--reception-info) 14%, transparent);
-  background: var(--reception-info-soft);
-  color: var(--reception-info);
-}
-
-.reception-desk
-  .reception-queue-panel
-  .reception-list-table
-  .reception-visit-time-arrival {
-  border-color: color-mix(in srgb, var(--teal) 14%, transparent);
-  background: var(--teal-soft);
-  color: var(--teal);
-}
-
-.reception-desk .reception-list-table .reception-pill[data-tone="teal"] {
-  background: var(--teal-soft);
-  color: var(--teal);
-}
-
-.reception-desk .reception-list-table .reception-pill[data-tone="blue"] {
-  background: var(--reception-info-soft);
-  color: var(--reception-info);
-}
-
-.reception-desk .reception-list-table .reception-pill[data-tone="warning"] {
-  background: var(--warning-bg);
-  color: var(--warning-text);
-}
-
-.reception-desk .reception-list-table .reception-pill[data-tone="danger"] {
-  background: color-mix(in srgb, var(--danger) 11%, var(--surface));
+  .reception-pill:is(
+    .reception-payment-method[data-tone="danger"],
+    .reception-urgent-badge
+  ) {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--surface));
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface));
   color: var(--danger);
+}
+
+.reception-desk .reception-list-table .patient-national-id-badge {
+  border-color: transparent;
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.reception-desk .reception-list-table .patient-national-id-badge > bdi {
+  color: inherit;
+}
+
+.reception-desk .reception-list-table .reception-urgent-badge {
+  flex: 0 0 auto;
 }
 
 .reception-desk .reception-list-table .reception-child {
@@ -382,14 +454,20 @@ html[data-theme="dark"] .reception-desk {
   border: 0;
   background: transparent;
   color: var(--navy);
-  font-size: 14px;
+  font-size: var(--font-size-label);
   font-weight: 700;
-  line-height: 1.7;
+  line-height: var(--line-label);
   text-align: start;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  overflow-wrap: normal;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+.reception-desk .reception-list-table .reception-child .patient-name-text {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
 }
 
 .reception-desk .reception-queue-panel .reception-child {
@@ -403,7 +481,7 @@ html[data-theme="dark"] .reception-desk {
   flex-wrap: nowrap;
   gap: 6px;
   min-width: 0;
-  line-height: 1.7;
+  line-height: var(--line-label);
   white-space: nowrap;
 }
 
@@ -432,7 +510,7 @@ html[data-theme="dark"] .reception-desk {
 .reception-desk .reception-list-table .reception-row-secondary {
   min-height: 25px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-label);
 }
 
 .reception-desk .reception-list-table .reception-row-secondary > * {
@@ -441,30 +519,59 @@ html[data-theme="dark"] .reception-desk {
 
 .reception-desk .reception-list-table .reception-row-notes {
   display: flex;
+  align-items: center;
   min-width: 0;
   margin-top: 5px;
+  gap: 6px;
 }
 
-.reception-desk .reception-list-table .reception-visit-notes {
+.reception-desk .reception-list-table .reception-row-notes > span {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.reception-desk .reception-list-table .reception-visit-notes,
+.reception-desk .reception-list-table .reception-visit-cancellation {
   min-width: 0;
   max-width: 100%;
   justify-content: flex-start;
   border-radius: 6px;
 }
 
-.reception-desk .reception-list-table .reception-visit-notes > span {
+.reception-desk .reception-list-table .reception-visit-notes > span,
+.reception-desk .reception-list-table .reception-visit-cancellation > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.reception-desk .reception-visit-restore {
+  display: block;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.reception-desk .reception-visit-restore .form-grid {
+  display: block;
+  margin: 0;
+}
+
+.reception-desk .reception-visit-restore .form-grid > fieldset {
+  display: none;
+}
+
 .reception-desk .reception-list-table .reception-row-identity {
   display: inline;
   min-width: 0;
   margin: 0;
-  font-size: 11px;
-  line-height: 1.7;
+  font-size: var(--font-size-label);
+  line-height: var(--line-label);
   white-space: nowrap;
   overflow-wrap: normal;
 }
@@ -496,7 +603,7 @@ html[data-theme="dark"] .reception-desk {
   border-radius: 7px;
   background: var(--bg);
   color: var(--navy);
-  font-size: 13px;
+  font-size: var(--font-size-label);
   font-weight: 600;
 }
 
@@ -559,8 +666,8 @@ html[data-theme="dark"] .reception-desk {
   border-radius: 7px;
   background: var(--surface);
   color: var(--teal);
-  font-size: 11px;
-  line-height: 1.5;
+  font-size: var(--font-size-label);
+  line-height: var(--line-label);
   white-space: nowrap;
 }
 
@@ -647,7 +754,7 @@ html[data-theme="dark"] .reception-desk {
   border-radius: 6px;
   background: transparent;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--font-size-action);
   text-align: start;
 }
 
@@ -681,7 +788,7 @@ html[data-theme="dark"] .reception-desk {
   display: block;
   padding: 0;
   border: 0;
-  border-block-end: 1px solid var(--border);
+  border-block-end: 1px solid var(--muted);
 }
 
 .reception-desk
@@ -770,7 +877,7 @@ html[data-theme="dark"] .reception-desk {
 }
 
 .reception-desk
-  .reception-list-table[data-presentation="compact"]
+  .reception-list-table
   .reception-badge-strip
   .reception-row-secondary {
   position: relative;
@@ -862,7 +969,7 @@ html[data-theme="dark"] .reception-desk {
   .reception-row-actions {
   align-self: stretch;
   padding-inline-start: 8px;
-  border-inline-start: 1px solid var(--border);
+  border-inline-start: 1px solid var(--muted);
 }
 
 .reception-desk
@@ -881,7 +988,7 @@ html[data-theme="dark"] .reception-desk {
   .reception-list-table.reception-queue-table[data-presentation="ledger"] {
   display: table;
   width: 100%;
-  table-layout: fixed;
+  table-layout: auto;
   border-collapse: collapse;
 }
 
@@ -907,6 +1014,7 @@ html[data-theme="dark"] .reception-desk {
 .reception-desk
   .reception-list-table.reception-queue-table[data-presentation="ledger"]
   tr {
+  position: relative;
   display: table-row;
   padding: 0;
   border: 0;
@@ -931,8 +1039,8 @@ html[data-theme="dark"] .reception-desk {
   border-radius: 0;
   background: transparent;
   color: var(--text);
-  font-size: 12px;
-  line-height: 1.7;
+  font-size: var(--font-size-label);
+  line-height: var(--line-label);
   text-align: start;
   vertical-align: middle;
   white-space: nowrap;
@@ -941,11 +1049,18 @@ html[data-theme="dark"] .reception-desk {
 
 .reception-desk
   .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  tbody
+  td {
+  border-block-end-color: var(--muted);
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
   th {
   padding-block: 8px;
   background: var(--bg);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-label);
   font-weight: 600;
 }
 
@@ -964,40 +1079,48 @@ html[data-theme="dark"] .reception-desk {
 }
 
 .reception-desk
-  .reception-queue-panel
+  :is(.reception-queue-panel, .reception-booking-panel)
   .reception-list-table.reception-queue-table[data-presentation="ledger"] {
-  min-width: 1600px;
+  min-width: 1740px;
 }
 
 .reception-desk
-  .reception-queue-panel
+  :is(.reception-queue-panel, .reception-booking-panel)
   .reception-list-table.reception-queue-table[data-presentation="ledger"]
   :is(th, td)[data-column="name"] {
-  width: auto;
+  width: 360px;
+  min-width: 360px;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  .reception-ledger-patient {
+  width: 100%;
+  max-width: 100%;
 }
 
 .reception-desk
   .reception-list-table.reception-queue-table[data-presentation="ledger"]
   :is(th, td)[data-column="age"] {
-  width: 160px;
+  width: 180px;
 }
 
 .reception-desk
   .reception-list-table.reception-queue-table[data-presentation="ledger"]
-  :is(th, td)[data-column="dob"] {
-  width: 112px;
+  :is(th, td)[data-column="gender"] {
+  width: 132px;
 }
 
 .reception-desk
   .reception-list-table.reception-queue-table[data-presentation="ledger"]
   :is(th, td)[data-column="identity"] {
-  width: 72px;
+  width: 88px;
 }
 
 .reception-desk
   .reception-list-table.reception-queue-table[data-presentation="ledger"]
-  :is(th, td)[data-column="nationalId"] {
-  width: 216px;
+  :is(th, td)[data-column="phone"] {
+  width: 168px;
 }
 
 .reception-desk
@@ -1019,14 +1142,19 @@ html[data-theme="dark"] .reception-desk {
 
 .reception-desk
   .reception-list-table.reception-queue-table[data-presentation="ledger"]
-  :is(th, td)[data-column="notes"] {
-  width: 180px;
+  tbody
+  tr:has(.reception-row-notes)
+  > td {
+  padding-block-end: 42px;
 }
 
 .reception-desk
   .reception-list-table.reception-queue-table[data-presentation="ledger"]
-  td[data-column="notes"]
   .reception-row-notes {
+  position: absolute;
+  inset-inline: 48px 8px;
+  bottom: 8px;
+  max-width: calc(100% - 56px);
   margin: 0;
 }
 
@@ -1054,23 +1182,37 @@ html[data-theme="dark"] .reception-desk {
 }
 
 .reception-desk
-  .reception-queue-panel
+  :is(.reception-queue-panel, .reception-booking-panel)
   .reception-list-table.reception-queue-table[data-presentation="ledger"]
   :is(th, td)[data-column="slot"] {
+  width: 330px;
+}
+
+.reception-desk
+  :is(.reception-queue-panel, .reception-booking-panel)
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  :is(th, td)[data-column="payment"] {
   width: 180px;
 }
 
 .reception-desk
   .reception-booking-panel
   .reception-list-table.reception-queue-table[data-presentation="ledger"]
-  :is(th, td)[data-column="arrival"] {
-  width: 180px;
+  :is(th, td):is([data-column="slot"], [data-column="arrival"]) {
+  width: 220px;
 }
 
 .reception-desk
   .reception-list-table.reception-queue-table[data-presentation="ledger"]
   :is(th, td):is([data-column="source"], [data-column="preparation"]) {
   width: 110px;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  :is(th, td):is([data-column="visitType"], [data-column="source"]) {
+  width: auto;
+  max-width: none;
 }
 
 .reception-desk
@@ -1163,23 +1305,31 @@ html[data-theme="dark"] .reception-desk {
   text-overflow: clip;
 }
 
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  td:is([data-column="visitType"], [data-column="source"])
+  .reception-fact {
+  width: max-content;
+  max-width: none;
+  overflow: visible;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  td:is([data-column="visitType"], [data-column="source"])
+  .reception-fact
+  > span {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
 .reception-desk .reception-list-table .reception-readiness-badges {
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
   gap: 5px;
   margin: 0;
-}
-
-.reception-desk .reception-list-table tbody tr[data-priority="urgent"] {
-  background: var(--reception-urgent-bg);
-}
-
-.reception-desk
-  .reception-list-table[data-presentation="compact"]
-  tr[data-priority="urgent"]
-  .reception-row-actions {
-  border-inline-start-color: var(--muted);
 }
 
 .reception-desk .reception-list-table tbody tr[data-reorder-source="true"] {
@@ -1211,7 +1361,7 @@ html[data-theme="dark"] .reception-desk {
     .reception-fact {
     gap: 4px;
     padding-inline: 6px;
-    font-size: 10px;
+    font-size: var(--font-size-label);
   }
 
   .reception-desk
@@ -1325,6 +1475,12 @@ html[data-theme="dark"] .reception-desk {
   }
 
   .reception-desk
+    .reception-booking-panel
+    .reception-list-table.reception-queue-table[data-presentation="ledger"] {
+    min-width: 0;
+  }
+
+  .reception-desk
     .reception-list-table.reception-queue-table[data-presentation="ledger"]
     thead {
     position: absolute;
@@ -1343,7 +1499,7 @@ html[data-theme="dark"] .reception-desk {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
     padding: 12px;
-    border-block-end: 1px solid var(--border);
+    border-block-end: 1px solid var(--muted);
   }
 
   .reception-desk
@@ -1351,6 +1507,20 @@ html[data-theme="dark"] .reception-desk {
     tbody
     tr:last-child {
     border-block-end: 0;
+  }
+
+  .reception-desk
+    .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    tbody
+    tr:has(.reception-row-notes) {
+    padding-block-end: 46px;
+  }
+
+  .reception-desk
+    .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    .reception-row-notes {
+    inset-inline: 52px 12px;
+    max-width: calc(100% - 64px);
   }
 
   .reception-desk
@@ -1369,9 +1539,22 @@ html[data-theme="dark"] .reception-desk {
   }
 
   .reception-desk
+    .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    tbody
+    tr:has(.reception-row-notes)
+    > td {
+    padding-block-end: 0;
+  }
+
+  .reception-desk
     :is(.reception-queue-panel, .reception-booking-panel)
     .reception-list-table.reception-queue-table[data-presentation="ledger"]
-    :is(td[data-column="slot"], td[data-column="arrival"]) {
+    :is(
+      td[data-column="slot"],
+      td[data-column="arrival"],
+      td[data-column="payment"],
+      td[data-column="phone"]
+    ) {
     grid-column: 1 / -1;
     width: auto;
   }
@@ -1380,19 +1563,13 @@ html[data-theme="dark"] .reception-desk {
     .reception-list-table.reception-queue-table[data-presentation="ledger"]
     td[data-column="name"],
   .reception-desk
-    .reception-queue-panel
+    :is(.reception-queue-panel, .reception-booking-panel)
     .reception-list-table.reception-queue-table[data-presentation="ledger"]
     td[data-column="name"] {
     grid-column: 1 / -1;
     order: -1;
     width: auto;
-  }
-
-  .reception-desk
-    .reception-list-table.reception-queue-table[data-presentation="ledger"]
-    :is(td[data-column="notes"], td[data-column="nationalId"]) {
-    grid-column: 1 / -1;
-    width: auto;
+    min-width: 0;
   }
 
   .reception-desk
@@ -1400,20 +1577,48 @@ html[data-theme="dark"] .reception-desk {
     .reception-list-table.reception-queue-table[data-presentation="ledger"]
     td:is(
       [data-column="age"],
-      [data-column="dob"],
+      [data-column="gender"],
+      [data-column="phone"],
       [data-column="identity"]
     )::before {
     content: attr(data-label);
     display: block;
     margin-block-end: 3px;
     color: var(--muted);
-    font-size: 10px;
+    font-size: var(--font-size-label);
   }
 
   .reception-desk
     .reception-list-table.reception-queue-table[data-presentation="ledger"]
-    td:is([data-column="age"], [data-column="dob"], [data-column="identity"]) {
+    td:is(
+      [data-column="age"],
+      [data-column="gender"],
+      [data-column="phone"],
+      [data-column="identity"]
+    ) {
     width: auto;
+  }
+
+  .reception-desk
+    .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    td[data-column="age"] {
+    grid-column: 1 / -1;
+  }
+
+  .reception-desk
+    .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    td:is([data-column="visitType"], [data-column="source"])
+    .reception-fact {
+    max-width: 100%;
+  }
+
+  .reception-desk
+    .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    td:is([data-column="visitType"], [data-column="source"])
+    .reception-fact
+    > span {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .reception-desk

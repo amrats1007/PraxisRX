@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import {
   CalendarDays,
   ClipboardList,
@@ -11,13 +17,17 @@ import {
   X,
 } from "lucide-react";
 import { PatientSearch } from "./patient-search";
+import { useApplicationMutation } from "./application-access";
 import { VisitPreparation } from "./visit-preparation";
 import { RegistrationDialog } from "./registration-dialog";
 import { api, list, type Row } from "./api";
 import "./reception-list-design.css";
 import { useApp, useResource, State } from "./ui";
 import { Results } from "./clinical";
-import { AppointmentsPanel } from "./reception-appointments";
+import {
+  AppointmentsPanel,
+  type BookingCounts,
+} from "./reception-appointments";
 import { QueueCounts, QueuePanel } from "./reception-queue";
 import { ReceptionPagination } from "./reception-pagination";
 import {
@@ -38,6 +48,10 @@ import {
   type ReceptionRow,
   type ReceptionVisitAction,
 } from "./reception-model";
+const queueMinimumWidth = 560;
+const bookingMinimumWidth = 560;
+const separatorWidth = 16;
+
 export function ReceptionDesk({
   clinic,
   section,
@@ -51,15 +65,15 @@ export function ReceptionDesk({
     t,
     workflowContext,
     updateWorkflowContext,
-    navigate,
     receptionAccessPending,
   } = useApp();
   const c = receptionCapabilities(actor),
     ar = lang === "ar";
-  const canDay = c.queueRead || c.intake;
+  const patientWritable = useApplicationMutation("patients");
+  const canDay = c.queueRead || c.intakeRead;
   const canFilterPayment =
-    c.queueRead || c.booking || c.intake || c.clinicalRead;
-  const canFilterPreparation = c.intake || c.clinicalRead;
+    c.queueRead || c.booking || c.intakeRead || c.clinicalRead;
+  const canFilterPreparation = c.intakeRead || c.clinicalRead;
   const readinessRights = useRef({
     payment: canFilterPayment,
     preparation: canFilterPreparation,
@@ -74,11 +88,17 @@ export function ReceptionDesk({
       readinessRights.current.payment,
       readinessRights.current.preparation,
     );
-  const safeQueueFilters = (value: ReceptionFilters) =>
-    safeFilters({
-      ...value,
+  const safeQueueFilters = (value: ReceptionFilters): ReceptionFilters => {
+    const safe = safeFilters(value);
+    delete safe.fromTime;
+    delete safe.toTime;
+    if (["not_started", "incomplete"].includes(safe.preparation))
+      safe.preparation = "needs_preparation";
+    return {
+      ...safe,
       status: value.status === "expected" ? "all" : value.status || "all",
-    });
+    };
+  };
   const safePreferences = (value: ReceptionPreferences) =>
     projectReceptionPreferences(
       value,
@@ -147,6 +167,10 @@ export function ReceptionDesk({
       initialized.current = true;
     }
   }, [preferences.data]);
+  const preferencesLoading =
+    receptionPreferencesAccess(actor) &&
+    !initialized.current &&
+    !preferences.error;
   useEffect(() => {
     setPrefs((current) => safePreferences(current));
     setFilters((current) => safeQueueFilters(current));
@@ -163,6 +187,21 @@ export function ReceptionDesk({
       ? "/staff/reception/day?" + query.toString()
       : null,
     "page",
+  );
+  const registrationSources = Array.from(
+    new Set(
+      [
+        "walk-in",
+        "phone",
+        "guardian",
+        "staff",
+        "doctor-followup",
+        ...(day.data?.rows || []).map((row) => row.source),
+        filters.source?.trim(),
+      ].filter(
+        (source): source is string => typeof source === "string" && !!source,
+      ),
+    ),
   );
   const today = useReceptionToday(day.data);
   const [selectedBookingDay, setSelectedBookingDay] = useState<string | null>(
@@ -181,7 +220,9 @@ export function ReceptionDesk({
     visit: ReceptionRow;
     action: ReceptionVisitAction;
   } | null>(null);
-  const [bookingCount, setBookingCount] = useState<string | null>(null);
+  const [bookingCounts, setBookingCounts] = useState<BookingCounts | null>(
+    null,
+  );
   const [filtersOpen, setFiltersOpen] = useState({
     queue: false,
     appointments: false,
@@ -189,11 +230,44 @@ export function ReceptionDesk({
   const [mobileTab, setMobileTab] = useState<"queue" | "appointments">(
     canDay ? "queue" : "appointments",
   );
-  const [collapsed, setCollapsed] = useState({
-    queue: false,
-    appointments: false,
-  });
   const split = useRef<HTMLDivElement>(null);
+  const [splitWidth, setSplitWidth] = useState(0);
+  useLayoutEffect(() => {
+    const element = split.current;
+    if (!element) return;
+    // Resolve the initial split before paint, rather than briefly stacking
+    // both lists until the first ResizeObserver notification arrives.
+    setSplitWidth(element.getBoundingClientRect().width);
+    const observer = new ResizeObserver(([entry]) =>
+      setSplitWidth(entry.contentRect.width),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [preferencesLoading]);
+  const minimumShare = splitWidth
+    ? Math.max(
+        1,
+        Math.ceil(
+          ((queueMinimumWidth + separatorWidth / 2) / splitWidth) * 100,
+        ),
+      )
+    : 1;
+  const maximumShare = splitWidth
+    ? Math.min(
+        99,
+        Math.floor(
+          ((splitWidth - bookingMinimumWidth - separatorWidth / 2) /
+            splitWidth) *
+            100,
+        ),
+      )
+    : 99;
+  const splitResizable = splitWidth > 0 && minimumShare <= maximumShare;
+  const clampShare = (value: number) =>
+    Math.max(minimumShare, Math.min(maximumShare, value));
+  const displayedQueueShare = splitResizable
+    ? clampShare(prefs.queueShare)
+    : prefs.queueShare;
   const change = (patch: Partial<ReceptionPreferences>) => {
     localPrefsChanged.current = true;
     setPrefs((current) => safePreferences({ ...current, ...patch }));
@@ -261,7 +335,8 @@ export function ReceptionDesk({
   const select = (row: ReceptionRow, action: ReceptionVisitAction) => {
     if (
       row.visitId &&
-      ["waiting", "in_room", "post_consultation"].includes(row.status)
+      (["waiting", "in_room", "post_consultation"].includes(row.status) ||
+        (row.status === "cancelled" && action === "edit"))
     ) {
       setPreparation({ visit: row, action });
     }
@@ -276,14 +351,8 @@ export function ReceptionDesk({
       appointmentDay: receptionAppointmentDay(row),
     });
   };
-  const queueShown =
-    canDay &&
-    !collapsed.queue &&
-    (!c.booking || prefs.layout !== "appointments");
-  const bookingShown =
-    c.booking &&
-    !collapsed.appointments &&
-    (!canDay || prefs.layout !== "queue");
+  const queueShown = canDay && (!c.booking || prefs.layout !== "appointments");
+  const bookingShown = c.booking && (!canDay || prefs.layout !== "queue");
   // Legacy overlay preferences retain their data while the desk shows both lists.
   const layout =
     c.booking && canDay
@@ -293,6 +362,8 @@ export function ReceptionDesk({
       : canDay
         ? "queue"
         : "appointments";
+  if (preferencesLoading)
+    return <State resource={{ ...preferences, loading: true }}>{null}</State>;
   return (
     <div
       className="reception-desk"
@@ -304,12 +375,18 @@ export function ReceptionDesk({
             ? "appointments"
             : mobileTab
       }
-      style={{ "--queue-share": `${prefs.queueShare}%` } as CSSProperties}
+      style={
+        {
+          "--queue-share": `${displayedQueueShare}%`,
+          "--queue-min-width": `${queueMinimumWidth}px`,
+          "--booking-min-width": `${bookingMinimumWidth}px`,
+        } as CSSProperties
+      }
     >
-      {(c.registryWrite ||
-        (c.registryRead && (c.queueManage || c.booking))) && (
+      {(c.registryCreate ||
+        (c.registryRead && (c.visitCreate || c.bookingCreate))) && (
         <section className="reception-patient-search">
-          {c.registryRead && (c.queueManage || c.booking) && (
+          {c.registryRead && (c.visitCreate || c.bookingCreate) && (
             <PatientSearch
               value=""
               label={ar ? "ابحث عن المريض أولًا" : "Find the patient first"}
@@ -317,30 +394,31 @@ export function ReceptionDesk({
               resultPresentation="reception"
               placeholder={
                 ar
-                  ? "اسم الطفل، رقم المريض، الهاتف أو العنوان"
-                  : "Child name, patient number, phone or address"
+                  ? "اسم المريض، رقم المريض، الهاتف أو العنوان"
+                  : "Patient name, patient number, phone or address"
               }
               newAfterSearch
+              showNew={c.registryCreate && patientWritable}
               newLabel={ar ? "تسجيل مريض جديد" : "Register new patient"}
               onNew={() =>
                 setRegistration({
-                  mode: c.queueManage ? "arrival" : "booking",
+                  mode: c.visitCreate ? "arrival" : "booking",
                   newPatient: true,
                 })
               }
               onSelect={(patient) =>
                 setRegistration({
                   patient,
-                  mode: c.queueManage ? "arrival" : "booking",
+                  mode: c.visitCreate ? "arrival" : "booking",
                 })
               }
             />
           )}
-          {c.registryWrite && (
+          {c.registryCreate && (
             <div className="reception-heading-actions">
               <button
                 className="primary"
-                disabled={receptionAccessPending}
+                disabled={receptionAccessPending || !patientWritable}
                 onClick={() =>
                   setRegistration({
                     mode: "arrival",
@@ -413,11 +491,6 @@ export function ReceptionDesk({
             ))}
           </div>
         )}
-        {layoutSaving && (
-          <small role="status">
-            {ar ? "جارٍ حفظ طريقة العرض…" : "Saving list arrangement…"}
-          </small>
-        )}
         {layoutSaveError && (
           <span className="reception-arrangement-error" role="alert">
             {ar
@@ -463,24 +536,6 @@ export function ReceptionDesk({
             </button>
           </span>
         ))}
-        {canDay && collapsed.queue && (
-          <button
-            onClick={() =>
-              setCollapsed((current) => ({ ...current, queue: false }))
-            }
-          >
-            {ar ? "استعادة الدور" : "Restore queue"}
-          </button>
-        )}
-        {c.booking && collapsed.appointments && (
-          <button
-            onClick={() =>
-              setCollapsed((current) => ({ ...current, appointments: false }))
-            }
-          >
-            {ar ? "استعادة المواعيد" : "Restore appointments"}
-          </button>
-        )}
       </div>
       <div
         className="reception-mobile-tabs"
@@ -496,7 +551,6 @@ export function ReceptionDesk({
             }
             onClick={() => {
               setMobileTab("queue");
-              setCollapsed((current) => ({ ...current, queue: false }));
               change({ layout: "queue" });
             }}
           >
@@ -512,7 +566,6 @@ export function ReceptionDesk({
             }
             onClick={() => {
               setMobileTab("appointments");
-              setCollapsed((current) => ({ ...current, appointments: false }));
               change({ layout: "appointments" });
             }}
           >
@@ -520,7 +573,11 @@ export function ReceptionDesk({
           </button>
         )}
       </div>
-      <div className="reception-panels" ref={split}>
+      <div
+        className="reception-panels"
+        ref={split}
+        data-resizable={splitResizable}
+      >
         {canDay && (
           <section
             className="reception-panel reception-queue-panel"
@@ -552,14 +609,14 @@ export function ReceptionDesk({
                   <ListFilter size={16} aria-hidden="true" />
                   <span>{ar ? "تصفية" : "Filters"}</span>
                 </button>
-                <button
-                  onClick={() =>
-                    setCollapsed((current) => ({ ...current, queue: true }))
-                  }
-                  aria-label={ar ? "طي الدور" : "Collapse queue"}
-                >
-                  <Minus size={16} aria-hidden="true" />
-                </button>
+                {c.booking && (
+                  <button
+                    onClick={() => change({ layout: "appointments" })}
+                    aria-label={ar ? "طي الدور" : "Collapse queue"}
+                  >
+                    <Minus size={16} aria-hidden="true" />
+                  </button>
+                )}
               </div>
             </header>
             <div
@@ -567,215 +624,95 @@ export function ReceptionDesk({
               id="reception-queue-filters"
               hidden={!filtersOpen.queue}
             >
-              <label>
-                {ar ? "فلتر حضور المرضى" : "Patient arrival filter"}
-                <select
-                  value={
-                    filters.preparation === "needs_preparation"
-                      ? "incomplete"
-                      : filters.status === "arrived"
-                        ? "arrived"
-                        : !filters.status || filters.status === "all"
-                          ? "all"
-                          : "custom"
-                  }
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setFilters((current) => {
-                      const next: ReceptionFilters = {
-                        ...current,
-                        status: value === "arrived" ? "arrived" : "all",
-                      };
-                      if (canFilterPreparation)
-                        next.preparation =
-                          value === "incomplete" ? "needs_preparation" : "all";
-                      return safeFilters(next);
-                    });
-                  }}
-                >
-                  <option value="all">
-                    {ar ? "كل المرضى" : "All patients"}
-                  </option>
-                  <option value="arrived">{ar ? "حضروا" : "Arrived"}</option>
-                  {canFilterPreparation && (
-                    <option value="incomplete">
-                      {ar ? "ينقصهم تجهيز" : "Incomplete preparation"}
-                    </option>
-                  )}
-                  <option value="custom" disabled>
-                    {ar ? "عرض مخصص" : "Custom view"}
-                  </option>
-                </select>
-              </label>
-              <details className="reception-queue-search-filters">
-                <summary>
-                  {ar
-                    ? "البحث والحالة والأولوية"
-                    : "Search, status and priority"}
-                </summary>
-                <div className="reception-filter-fields">
+              <div className="reception-filter-fields">
+                <label>
+                  {ar ? "بحث" : "Search"}
+                  <input
+                    type="search"
+                    maxLength={200}
+                    value={filters.search || ""}
+                    onChange={(e) => setFilter("search", e.target.value)}
+                  />
+                </label>
+                <label>
+                  {ar ? "أولوية الزيارة" : "Visit priority"}
+                  <select
+                    value={filters.priority || "all"}
+                    onChange={(e) => setFilter("priority", e.target.value)}
+                  >
+                    {["all", "normal", "urgent"].map((value) => (
+                      <option key={value} value={value}>
+                        {receptionLabel(value, lang)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {canFilterPayment && (
                   <label>
-                    {ar ? "البحث في الدور" : "Search queue"}
-                    <input
-                      type="search"
-                      maxLength={200}
-                      value={filters.search || ""}
-                      onChange={(e) => setFilter("search", e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    {ar ? "حالة الدور" : "Queue status"}
+                    <span>{ar ? "حالة الدفع" : "Payment status"}</span>
                     <select
-                      value={filters.status || "all"}
-                      onChange={(e) => setFilter("status", e.target.value)}
-                    >
-                      {(c.queueRead
-                        ? [
-                            "all",
-                            "arrived",
-                            "waiting",
-                            "in_room",
-                            "post_consultation",
-                            "previous",
-                          ]
-                        : [
-                            "all",
-                            "waiting",
-                            "in_room",
-                            "post_consultation",
-                            "previous",
-                          ]
-                      ).map((value) => (
-                        <option key={value} value={value}>
-                          {receptionLabel(value, lang)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    {ar ? "أولوية الدور" : "Queue priority"}
-                    <select
-                      value={filters.priority || "all"}
-                      onChange={(e) => setFilter("priority", e.target.value)}
-                    >
-                      {["all", "normal", "urgent"].map((value) => (
-                        <option key={value} value={value}>
-                          {receptionLabel(value, lang)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-              </details>
-              <label>
-                {ar ? "ترتيب عرض الدور" : "Queue sort"}
-                <select
-                  value={filters.sort || "queue"}
-                  onChange={(e) => setFilter("sort", e.target.value)}
-                >
-                  {[
-                    ["queue", "الدور", "Queue order"],
-                    ["slot", "الموعد", "Slot time"],
-                    ["arrival", "الحضور", "Arrival time"],
-                    ["name", "الاسم", "Name"],
-                  ].map(([value, a, en]) => (
-                    <option value={value} key={value}>
-                      {ar ? a : en}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <details>
-                <summary>{ar ? "خيارات تصفية إضافية" : "More filters"}</summary>
-                <div className="reception-filter-fields">
-                  {canFilterPayment && (
-                    <label>
-                      <span>{ar ? "حالة الدفع" : "Payment status"}</span>
-                      <select
-                        aria-label={ar ? "حالة الدفع" : "Payment status"}
-                        value={filters.payment || "all"}
-                        onChange={(event) =>
-                          setFilter("payment", event.target.value)
-                        }
-                      >
-                        <option value="all">{t("all")}</option>
-                        <option value="paid">{ar ? "تم الدفع" : "Paid"}</option>
-                        <option value="unpaid">
-                          {ar ? "غير مدفوع" : "Unpaid"}
-                        </option>
-                      </select>
-                    </label>
-                  )}
-                  {canFilterPreparation && (
-                    <label>
-                      <span>{ar ? "حالة التجهيز" : "Preparation status"}</span>
-                      <select
-                        aria-label={ar ? "حالة التجهيز" : "Preparation status"}
-                        value={filters.preparation || "all"}
-                        onChange={(event) =>
-                          setFilter("preparation", event.target.value)
-                        }
-                      >
-                        <option value="all">{t("all")}</option>
-                        <option value="not_started">
-                          {ar ? "لم يبدأ" : "Not started"}
-                        </option>
-                        <option value="needs_preparation">
-                          {ar ? "ينقصهم تجهيز" : "Needs preparation"}
-                        </option>
-                        <option value="incomplete">
-                          {ar ? "ناقص" : "Incomplete"}
-                        </option>
-                        <option value="complete">
-                          {ar ? "مكتمل" : "Complete"}
-                        </option>
-                      </select>
-                    </label>
-                  )}
-
-                  <label>
-                    {t("visitType")}
-                    <select
-                      value={filters.visitType || "all"}
-                      onChange={(e) => setFilter("visitType", e.target.value)}
+                      aria-label={ar ? "حالة الدفع" : "Payment status"}
+                      value={filters.payment || "all"}
+                      onChange={(event) =>
+                        setFilter("payment", event.target.value)
+                      }
                     >
                       <option value="all">{t("all")}</option>
-                      {list(clinic.visitTypes).map((type) => (
-                        <option key={type.id} value={type.id}>
-                          {type[ar ? "nameAr" : "nameEn"] || type.id}
-                        </option>
-                      ))}
+                      <option value="paid">{ar ? "تم الدفع" : "Paid"}</option>
+                      <option value="unpaid">
+                        {ar ? "غير مدفوع" : "Unpaid"}
+                      </option>
                     </select>
                   </label>
+                )}
+                {canFilterPreparation && (
                   <label>
-                    {ar ? "المصدر" : "Source"}
-                    <input
-                      maxLength={100}
-                      value={filters.source || ""}
-                      onChange={(e) => setFilter("source", e.target.value)}
-                      onBlur={(e) => setFilter("source", e.target.value.trim())}
-                    />
+                    <span>{ar ? "حالة التجهيز" : "Preparation status"}</span>
+                    <select
+                      aria-label={ar ? "حالة التجهيز" : "Preparation status"}
+                      value={filters.preparation || "all"}
+                      onChange={(event) =>
+                        setFilter("preparation", event.target.value)
+                      }
+                    >
+                      <option value="all">{t("all")}</option>
+                      <option value="complete">{ar ? "جاهز" : "Ready"}</option>
+                      <option value="needs_preparation">
+                        {ar ? "غير جاهز" : "Not ready"}
+                      </option>
+                    </select>
                   </label>
-                  <label>
-                    {ar ? "من الوقت" : "From time"}
-                    <input
-                      type="time"
-                      lang="en"
-                      value={filters.fromTime || ""}
-                      onChange={(e) => setFilter("fromTime", e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    {ar ? "إلى الوقت" : "To time"}
-                    <input
-                      type="time"
-                      lang="en"
-                      value={filters.toTime || ""}
-                      onChange={(e) => setFilter("toTime", e.target.value)}
-                    />
-                  </label>
-                </div>
-              </details>
+                )}
+
+                <label>
+                  {t("visitType")}
+                  <select
+                    value={filters.visitType || "all"}
+                    onChange={(e) => setFilter("visitType", e.target.value)}
+                  >
+                    <option value="all">{t("all")}</option>
+                    {list(clinic.visitTypes).map((type) => (
+                      <option key={type.id} value={type.id}>
+                        {type[ar ? "nameAr" : "nameEn"] || type.id}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {ar ? "مصدر التسجيل" : "Registration source"}
+                  <select
+                    value={filters.source || ""}
+                    onChange={(e) => setFilter("source", e.target.value)}
+                  >
+                    <option value="">{t("all")}</option>
+                    {registrationSources.map((source) => (
+                      <option key={source} value={source}>
+                        {receptionLabel(source, lang)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
             </div>
             <State
               resource={{
@@ -799,18 +736,6 @@ export function ReceptionDesk({
                   onReordered={day.reload}
                   reorderError={day.error}
                   onAction={(row, action) => select(row, action)}
-                  onOpenFile={
-                    c.registryRead
-                      ? (row) =>
-                          navigate?.("patient-file", {
-                            patientId: row.patientId,
-                            patientNumber: row.patientNumber,
-                            canonicalPatientId: row.canonicalPatientId,
-                            canonicalPatientNumber: row.canonicalPatientNumber,
-                            patientName: row.patientName,
-                          })
-                      : undefined
-                  }
                 />
               )}
             </State>
@@ -828,58 +753,46 @@ export function ReceptionDesk({
             />
           </section>
         )}
-        {canDay &&
-          c.booking &&
-          prefs.layout === "split" &&
-          !collapsed.queue &&
-          !collapsed.appointments && (
-            <div
-              className="reception-separator"
-              role="separator"
-              aria-label={ar ? "عرض الدور" : "Queue width"}
-              aria-orientation="vertical"
-              aria-valuemin={40}
-              aria-valuemax={65}
-              aria-valuenow={prefs.queueShare}
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
-                e.preventDefault();
-                const grow = ar
-                  ? e.key === "ArrowLeft"
-                  : e.key === "ArrowRight";
-                change({
-                  queueShare: Math.max(
-                    40,
-                    Math.min(65, prefs.queueShare + (grow ? 1 : -1)),
-                  ),
-                });
-              }}
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture(e.pointerId);
-              }}
-              onPointerMove={(e) => {
-                if (
-                  !e.currentTarget.hasPointerCapture(e.pointerId) ||
-                  !split.current
-                )
-                  return;
-                const box = split.current.getBoundingClientRect();
-                const x = ar ? box.right - e.clientX : e.clientX - box.left;
-                change({
-                  queueShare: Math.max(
-                    40,
-                    Math.min(65, Math.round((x / box.width) * 100)),
-                  ),
-                });
-              }}
-              onPointerUp={(e) =>
-                e.currentTarget.releasePointerCapture(e.pointerId)
-              }
-            >
-              <span />
-            </div>
-          )}
+        {canDay && c.booking && layout === "split" && splitResizable && (
+          <div
+            className="reception-separator"
+            role="separator"
+            aria-label={ar ? "عرض الدور" : "Queue width"}
+            aria-orientation="vertical"
+            aria-valuemin={minimumShare}
+            aria-valuemax={maximumShare}
+            aria-valuenow={displayedQueueShare}
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+              e.preventDefault();
+              const grow = ar ? e.key === "ArrowLeft" : e.key === "ArrowRight";
+              change({
+                queueShare: clampShare(displayedQueueShare + (grow ? 1 : -1)),
+              });
+            }}
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              if (
+                !e.currentTarget.hasPointerCapture(e.pointerId) ||
+                !split.current
+              )
+                return;
+              const box = split.current.getBoundingClientRect();
+              const x = ar ? box.right - e.clientX : e.clientX - box.left;
+              change({
+                queueShare: clampShare(Math.round((x / box.width) * 100)),
+              });
+            }}
+            onPointerUp={(e) =>
+              e.currentTarget.releasePointerCapture(e.pointerId)
+            }
+          >
+            <span />
+          </div>
+        )}
         {c.booking && (
           <section
             className="reception-panel reception-booking-panel"
@@ -890,11 +803,6 @@ export function ReceptionDesk({
               <h2>
                 <CalendarDays size={20} aria-hidden="true" />
                 {ar ? "قائمة الحجز" : "Booking list"}
-                {bookingCount !== null && (
-                  <span className="reception-panel-count" aria-hidden="true">
-                    {bookingCount}
-                  </span>
-                )}
               </h2>
               <div className="reception-booking-header-controls">
                 <input
@@ -907,6 +815,40 @@ export function ReceptionDesk({
                     setSelectedBookingDay(event.target.value || null)
                   }
                 />
+                <div
+                  className="reception-counts reception-booking-statuses"
+                  role="group"
+                  aria-label={ar ? "حالة الحجز" : "Booking status"}
+                  aria-busy={!bookingCounts}
+                >
+                  {(["scheduled", "cancelled"] as const).map((status) => (
+                    <button
+                      key={status}
+                      type="button"
+                      data-status={status}
+                      aria-pressed={
+                        (appointmentFilters.status === "cancelled"
+                          ? "cancelled"
+                          : "scheduled") === status
+                      }
+                      onClick={() =>
+                        setAppointmentFilters((current) => ({
+                          ...current,
+                          status,
+                        }))
+                      }
+                    >
+                      <b>{bookingCounts?.[status] ?? "—"}</b>
+                      {status === "cancelled"
+                        ? ar
+                          ? "ملغى"
+                          : "Cancelled"
+                        : ar
+                          ? "محجوز"
+                          : "Booked"}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="reception-panel-header-actions">
                 <button
@@ -923,17 +865,14 @@ export function ReceptionDesk({
                   <ListFilter size={16} aria-hidden="true" />
                   <span>{ar ? "تصفية" : "Filters"}</span>
                 </button>
-                <button
-                  onClick={() =>
-                    setCollapsed((current) => ({
-                      ...current,
-                      appointments: true,
-                    }))
-                  }
-                  aria-label={ar ? "طي المواعيد" : "Collapse appointments"}
-                >
-                  <Minus size={16} aria-hidden="true" />
-                </button>
+                {canDay && (
+                  <button
+                    onClick={() => change({ layout: "queue" })}
+                    aria-label={ar ? "طي المواعيد" : "Collapse appointments"}
+                  >
+                    <Minus size={16} aria-hidden="true" />
+                  </button>
+                )}
               </div>
             </header>
             <AppointmentsPanel
@@ -941,7 +880,7 @@ export function ReceptionDesk({
               day={bookingDay}
               filtersOpen={filtersOpen.appointments}
               filterId="reception-appointment-filters"
-              onCountChange={setBookingCount}
+              onCountsChange={setBookingCounts}
               onSelect={(appointment) => {
                 updateWorkflowContext?.({
                   patientId: appointment.patientId,
@@ -964,7 +903,7 @@ export function ReceptionDesk({
           </section>
         )}
       </div>
-      {section === "results" && c.captureResults && <Results />}
+      {section === "results" && c.resultsRead && <Results />}
       {preparation && (
         <VisitPreparation
           clinic={clinic}

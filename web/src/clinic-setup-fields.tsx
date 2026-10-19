@@ -1,10 +1,18 @@
-import { Plus, Trash2 } from "lucide-react";
+import {
+  MessageCircle,
+  Phone,
+  PhoneCall,
+  Plus,
+  Smartphone,
+  Trash2,
+} from "lucide-react";
 import type { Row } from "./api";
 import { displayLocale, type Lang } from "./i18n";
 import { Field, useApp } from "./ui";
 import "./clinic-setup-fields.css";
 
 export type ClinicPhone = Record<string, unknown> & {
+  id?: string;
   number: string;
   kind: "mobile" | "landline" | "whatsapp" | "other";
   label?: string;
@@ -18,6 +26,12 @@ export type WorkingDay = {
   closes: string;
 };
 const phoneKinds = ["mobile", "landline", "whatsapp", "other"] as const;
+const phoneKindIcons = {
+  mobile: Smartphone,
+  landline: Phone,
+  whatsapp: MessageCircle,
+  other: PhoneCall,
+};
 
 export function clinicPhones(current: Row = {}): ClinicPhone[] {
   if (Array.isArray(current.phones) && current.phones.length)
@@ -25,9 +39,12 @@ export function clinicPhones(current: Row = {}): ClinicPhone[] {
       ...Object.fromEntries(
         Object.entries(phone).filter(
           ([key]) =>
-            !["number", "kind", "label", "labelAr", "labelEn"].includes(key),
+            !["id", "number", "kind", "label", "labelAr", "labelEn"].includes(
+              key,
+            ),
         ),
       ),
+      ...(typeof phone.id === "string" && phone.id ? { id: phone.id } : {}),
       number: String(phone.number || ""),
       kind: phoneKinds.includes(phone.kind) ? phone.kind : "mobile",
       ...(phone.label ? { label: String(phone.label) } : {}),
@@ -72,9 +89,12 @@ export function clinicContactValue(
     ...Object.fromEntries(
       Object.entries(phone).filter(
         ([key]) =>
-          !["number", "kind", "label", "labelAr", "labelEn"].includes(key),
+          !["id", "number", "kind", "label", "labelAr", "labelEn"].includes(
+            key,
+          ),
       ),
     ),
+    ...(phone.id ? { id: phone.id } : {}),
     number: phone.number.trim(),
     kind: phone.kind,
     ...(phone.label?.trim() ? { label: phone.label.trim() } : {}),
@@ -376,98 +396,130 @@ export function ClinicContactFields({
             ? "أضف رقماً لكل وسيلة اتصال، وحدد نوعه. الوصفان بالعربية والإنجليزية اختياريان."
             : "Add a number for each contact method and choose its type. Arabic and English descriptions are optional."}
         </p>
-        {phones.map((phone, i) => (
-          <div className="clinic-phone-row" key={i}>
-            <label className="field">
-              <span>
-                {lang === "ar" ? "رقم الهاتف" : "Phone number"}
-                <b className="required" aria-hidden="true">
-                  {" "}
-                  *
-                </b>
-              </span>
-              <input
-                type="tel"
-                lang="en"
-                autoComplete="tel"
-                required
-                value={phone.number}
-                onChange={(event) => update(i, { number: event.target.value })}
-              />
-            </label>
-            <label className="field">
-              <span>
-                {lang === "ar" ? "نوع وسيلة الإتصال" : "Contact method type"}
-              </span>
-              <select
-                value={phone.kind}
-                onChange={(event) =>
-                  update(i, { kind: event.target.value as ClinicPhone["kind"] })
-                }
-              >
-                {phoneKinds.map((kind) => (
-                  <option value={kind} key={kind}>
-                    {labels[kind]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="clinic-phone-descriptions">
-              {[
-                {
-                  key: "labelAr",
-                  dir: "rtl",
-                  language: "ar",
-                  label:
-                    lang === "ar" ? "الوصف بالعربية" : "Description in Arabic",
-                },
-                {
-                  key: "labelEn",
-                  dir: "ltr",
-                  language: "en",
-                  label:
+        {phones.map((phone, i) => {
+          const PhoneIcon = phoneKindIcons[phone.kind];
+          const title =
+            lang === "ar"
+              ? `وسيلة الاتصال ${i + 1}`
+              : `Contact method ${i + 1}`;
+          return (
+            <div
+              className="clinic-phone-row"
+              key={phone.id || i}
+              role="group"
+              aria-label={title}
+            >
+              <header className="clinic-phone-card-header">
+                <div className="clinic-phone-card-title">
+                  <span className="clinic-phone-kind-icon">
+                    <PhoneIcon size={18} aria-hidden="true" />
+                  </span>
+                  <strong>{title}</strong>
+                </div>
+                <button
+                  className="clinic-phone-remove"
+                  type="button"
+                  disabled={phones.length === 1}
+                  aria-label={
                     lang === "ar"
-                      ? "الوصف بالإنجليزية"
-                      : "Description in English",
-                },
-              ].map(({ key, dir, language, label }) => (
-                <label className="field clinic-phone-custom" key={key}>
-                  <span>{label}</span>
+                      ? `حذف رقم الهاتف ${i + 1}`
+                      : `Remove phone number ${i + 1}`
+                  }
+                  onClick={() =>
+                    onPhonesChange(phones.filter((_, index) => index !== i))
+                  }
+                >
+                  <Trash2 size={15} aria-hidden="true" />
+                  {lang === "ar" ? "حذف" : "Remove"}
+                </button>
+              </header>
+              <div className="clinic-phone-primary-fields">
+                <label className="field">
+                  <span>
+                    {lang === "ar" ? "رقم الهاتف" : "Phone number"}
+                    <b className="required" aria-hidden="true">
+                      {" "}
+                      *
+                    </b>
+                  </span>
                   <input
-                    dir={dir}
-                    lang={language}
-                    value={
-                      phoneDescriptions(phone)[key as "labelAr" | "labelEn"]
-                    }
+                    type="tel"
+                    dir="ltr"
+                    lang="en"
+                    autoComplete="tel"
+                    placeholder="01012345678"
+                    required
+                    value={phone.number}
                     onChange={(event) =>
-                      update(i, {
-                        ...phoneDescriptions(phone),
-                        label: undefined,
-                        [key]: event.target.value,
-                      })
+                      update(i, { number: event.target.value })
                     }
                   />
                 </label>
-              ))}
+                <label className="field">
+                  <span>
+                    {lang === "ar"
+                      ? "نوع وسيلة الإتصال"
+                      : "Contact method type"}
+                  </span>
+                  <select
+                    value={phone.kind}
+                    onChange={(event) =>
+                      update(i, {
+                        kind: event.target.value as ClinicPhone["kind"],
+                      })
+                    }
+                  >
+                    {phoneKinds.map((kind) => (
+                      <option value={kind} key={kind}>
+                        {labels[kind]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div className="clinic-phone-descriptions">
+                {[
+                  {
+                    key: "labelAr",
+                    dir: "rtl",
+                    language: "ar",
+                    label:
+                      lang === "ar"
+                        ? "الوصف بالعربية"
+                        : "Description in Arabic",
+                  },
+                  {
+                    key: "labelEn",
+                    dir: "ltr",
+                    language: "en",
+                    label:
+                      lang === "ar"
+                        ? "الوصف بالإنجليزية"
+                        : "Description in English",
+                  },
+                ].map(({ key, dir, language, label }) => (
+                  <label className="field clinic-phone-custom" key={key}>
+                    <span>{label}</span>
+                    <input
+                      dir={dir}
+                      lang={language}
+                      value={
+                        phoneDescriptions(phone)[key as "labelAr" | "labelEn"]
+                      }
+                      onChange={(event) =>
+                        update(i, {
+                          ...phoneDescriptions(phone),
+                          label: undefined,
+                          [key]: event.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
             </div>
-            <button
-              className="clinic-phone-remove"
-              type="button"
-              disabled={phones.length === 1}
-              aria-label={
-                lang === "ar"
-                  ? `حذف رقم الهاتف ${i + 1}`
-                  : `Remove phone number ${i + 1}`
-              }
-              onClick={() =>
-                onPhonesChange(phones.filter((_, index) => index !== i))
-              }
-            >
-              <Trash2 size={16} aria-hidden="true" />
-              {lang === "ar" ? "حذف" : "Remove"}
-            </button>
-          </div>
-        ))}
+          );
+        })}
         <button
           type="button"
           className="clinic-phone-add"

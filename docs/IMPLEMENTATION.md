@@ -18,13 +18,13 @@ Ruling: worktree creation succeeded, but its directory was outside session writa
 
 Ruling: parallel workers own disjoint modules (web, clinic workflows, document/platform adapters); root owns shared contracts, identity, patient/scheduling operations and HTTP integration. Shared schema contracts are declared before dispatch. Workers do not edit go.mod or shared migration files.
 
-Ruling: production setup requires actual clinic settings and protected paths. Development mode is explicit and separate, runs only on loopback with isolated .local data and synthetic browser-test fixtures. Missing clinic configuration and unvalidated growth data remain disabled, with actionable setup errors; no fabricated production defaults.
+Ruling: production setup requires actual clinic settings and protected paths. Development mode is explicit and separate, runs only on loopback with isolated .local data and synthetic browser-test fixtures. Missing clinic configuration remains disabled, with actionable setup errors; no fabricated production defaults.
 
 ## Interface contracts
 
 Go module github.com/misktech/praxisrx. internal/core supplies Actor, Engine, Error, ID, JSON, Require and Command transactional execution. internal/store supplies Open(ctx,path) and schema. Domain modules accept *core.Engine and expose Register(*http.ServeMux, Middleware) with Middleware func(permission string,http.HandlerFunc) http.Handler. Domain route handlers receive authenticated actor using core.ActorFrom(r.Context()). Read/write HTTP helpers in core provide Decode, Reply, Fail and Key. Core.Command commits audit and outbox atomically, serializes writes, preserves idempotency and checks command payload reuse. Commands require Idempotency-Key header; resource version is passed in request JSON for updates. UUIDs and timestamps are supplied by core.
 
-Module route families: /api/v1/staff/patients, guardians, bindings, appointments, visits, records, test-orders, stock, charges, payments, transfer-reports, refunds, chat, settings, reports, print-templates, attachments, growth; /api/v1/guardian/profile, children, appointments, records, payments, transfer-reports, chat, attachments. See internal/store/schema.sql as shared contract. Response envelopes: {data:...}, errors {error:{code,message,requestId}}. Lists return arrays. POST commands return affected entities; mutations emit outbox events and audit records. Header credentials are never accepted in lieu of sessions.
+Module route families: /api/v1/staff/patients, guardians, bindings, appointments, visits, records, test-orders, stock, charges, payments, transfer-reports, refunds, chat, settings, reports, print-templates, attachments; /api/v1/guardian/profile, children, appointments, records, payments, transfer-reports, chat, attachments. See internal/store/schema.sql as shared contract. Response envelopes: {data:...}, errors {error:{code,message,requestId}}. Lists return arrays. POST commands return affected entities; mutations emit outbox events and audit records. Header credentials are never accepted in lieu of sessions.
 
 ## Verified integration decisions
 

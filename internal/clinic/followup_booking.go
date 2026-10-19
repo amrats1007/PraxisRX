@@ -473,6 +473,43 @@ func (s *Service) followupReviewTx(ctx context.Context, tx *sql.Tx, old Followup
 	return err
 }
 
+// RestoreBookingTaskTx reuses a cancelled booking's original trusted link. A
+// replacement booking or changed clinical recommendation must be reviewed first.
+func (s *Service) RestoreBookingTaskTx(ctx context.Context, tx *sql.Tx, appointment string) error {
+	link, found, err := s.taskBookingLinkTx(ctx, tx, "", 0, appointment)
+	if err != nil || !found {
+		return err
+	}
+	f, status, snapshot, err := s.followupSourceTx(ctx, tx, link.Task.TaskID)
+	if err != nil {
+		return err
+	}
+	if link.Active != 0 || status != "pending" || snapshot != link.Snapshot {
+		return core.E("task_booking_review_required", 409)
+	}
+	var active int
+	if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM task_appointments WHERE task_id=? AND active=1", f.TaskID).Scan(&active); err != nil {
+		return err
+	}
+	if active != 0 {
+		return core.E("task_booking_review_required", 409)
+	}
+	if _, err = tx.ExecContext(ctx, "UPDATE task_appointments SET active=1,cancelled_at=NULL,cancelled_reason='' WHERE appointment_id=? AND active=0", appointment); err != nil {
+		return err
+	}
+	actor := core.ActorFrom(ctx).ID
+	// Retain the original booked/cancelled task history unchanged. The explicit
+	// restoration is an operational registry event, tied to the current task version.
+	if _, err = tx.ExecContext(ctx, "INSERT INTO registry_history(id,patient_id,body,actor_id,created_at) VALUES(?,?,?,?,?)", core.ID(), f.PatientID, core.JSON(map[string]any{"action": "task_booking_restore", "taskId": f.TaskID, "taskVersion": f.Version, "appointmentId": appointment, "sourceVisitId": f.VisitID, "recordId": f.RecordID}), actor, s.stamp()); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE tasks SET status='completed',result=?,reason='',completed_by=?,completed_at=?,version=version+1 WHERE id=? AND version=? AND status='pending'`, core.JSON(map[string]string{"appointmentId": appointment}), actor, s.stamp(), f.TaskID, f.Version); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, "INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES(?,?,?,?,?)", core.ID(), actor, "task.complete", f.TaskID, s.stamp())
+	return err
+}
+
 func (s *Service) ReopenBookingTaskTx(ctx context.Context, tx *sql.Tx, appointment, reason string) error {
 
 	link, found, err := s.taskBookingLinkTx(ctx, tx, "", 0, appointment)

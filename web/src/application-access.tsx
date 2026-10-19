@@ -1,0 +1,262 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+
+import { type Row } from "./api";
+import { useApp, useResource } from "./ui";
+
+import { applicationMutationPermissions, hasOperation } from "./permissions";
+
+type ApplicationState = {
+  id: string;
+  nameAr: string;
+  nameEn: string;
+  closed: boolean;
+  version: number;
+  canClose: boolean;
+  canOpen: boolean;
+};
+type ApplicationAccess = {
+  states: Map<string, ApplicationState>;
+  pending: boolean;
+  error: string;
+  refresh: () => void;
+  staff: boolean;
+};
+const AccessContext = createContext<ApplicationAccess | null>(null);
+const ScopeContext = createContext<string | null>(null);
+const eventName = "praxisrx-applications-changed";
+const storageKey = "praxisrx-application-access-refresh";
+const readOnlyApplications = new Set([
+  "report-visits",
+  "report-queue",
+  "report-finance",
+  "report-clinical",
+  "report-stock",
+  "reports",
+  "system-health",
+  "backup-export",
+]);
+
+export function ApplicationAccessProvider({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const { actor, epochs } = useApp();
+  const staff = !!actor;
+  const epoch = epochs["application-access"] || 0;
+  const resource = useResource<ApplicationState[]>(
+    actor ? `/${actor.portal}/application-access` : null,
+  );
+  const reload = useRef(resource.reload);
+  reload.current = resource.reload;
+  const [verifiedEpoch, setVerifiedEpoch] = useState<number | null>(null);
+  useEffect(() => {
+    if (resource.error) setVerifiedEpoch(null);
+    else if (!resource.fetching && resource.data) setVerifiedEpoch(epoch);
+  }, [resource.error, resource.fetching, resource.data, epoch]);
+  const invalidate = useCallback(() => {
+    setVerifiedEpoch(null);
+    reload.current();
+  }, []);
+  // Routine focus checks retain confirmed state. Initial reads, failed checks
+  // and known access changes still block writes until freshly confirmed.
+  const pending =
+    !!staff && resource.fetching && (!resource.data || verifiedEpoch !== epoch);
+  useEffect(() => {
+    if (!staff) return;
+    const refresh = () => reload.current();
+    const visible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    const storage = (event: StorageEvent) => {
+      if (event.key === storageKey) invalidate();
+    };
+    window.addEventListener("focus", refresh);
+    window.addEventListener(eventName, invalidate);
+    window.addEventListener("praxisrx-application-closed", invalidate);
+    window.addEventListener("storage", storage);
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener(eventName, invalidate);
+      window.removeEventListener("praxisrx-application-closed", invalidate);
+      window.removeEventListener("storage", storage);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [staff, actor?.id, invalidate]);
+  const context = useMemo(
+    () => ({
+      states: new Map(
+        (Array.isArray(resource.data) ? resource.data : []).map((state) => [
+          state.id,
+          state,
+        ]),
+      ),
+      pending,
+      error: resource.error,
+      refresh: invalidate,
+      staff,
+    }),
+    [staff, resource.data, pending, resource.error, invalidate],
+  );
+  return (
+    <AccessContext.Provider value={context}>{children}</AccessContext.Provider>
+  );
+}
+
+export function useApplicationAccess(applicationId?: string | null) {
+  const access = useContext(AccessContext);
+  const scope = useContext(ScopeContext);
+  const id = applicationId === undefined ? scope : applicationId;
+  const state = id ? access?.states.get(id) : undefined;
+  const mayMutate = useApplicationGate();
+  const managed =
+    !readOnlyApplications.has(id || "") &&
+    !!id &&
+    (applicationMutationPermissions[id]?.length > 0 || id === "documents");
+  const required = managed && !!access?.staff;
+  return {
+    id,
+    managed,
+    state,
+    pending: required && !!access?.pending,
+    error: access?.error || "",
+    canMutate: mayMutate(id),
+    refresh: access?.refresh || (() => {}),
+  };
+}
+
+export function useApplicationGate() {
+  const access = useContext(AccessContext);
+  const { actor } = useApp();
+  const latest = useRef({ access, actor });
+  latest.current = { access, actor };
+  return useCallback((id: string | null | undefined) => {
+    const { access, actor } = latest.current;
+    if (!id || !actor) return true;
+    if (id === "backup-export") id = "backups-local";
+    if (readOnlyApplications.has(id)) return true;
+    if (!(applicationMutationPermissions[id]?.length > 0 || id === "documents"))
+      return false;
+    const state = access?.states.get(id);
+    return (
+      !!state &&
+      !state.closed &&
+      !access?.pending &&
+      !access?.error &&
+      (actor.portal === "guardian" ||
+        (applicationMutationPermissions[id] || []).some((permission) =>
+          hasOperation(actor, permission),
+        ))
+    );
+  }, []);
+}
+
+export function useApplicationMutation(applicationId?: string | null) {
+  return useApplicationAccess(applicationId).canMutate;
+}
+export function useApplicationOpen(applicationId: string) {
+  const access = useApplicationAccess(applicationId);
+  return (
+    !!access.state && !access.state.closed && !access.pending && !access.error
+  );
+}
+
+export function ApplicationScope({
+  id,
+  children,
+}: {
+  id: string;
+  children: ReactNode;
+}) {
+  return <ScopeContext.Provider value={id}>{children}</ScopeContext.Provider>;
+}
+
+export function ApplicationBoundary({
+  id,
+  children,
+}: {
+  id: string;
+  children: ReactNode;
+}) {
+  return <ApplicationScope id={id}>{children}</ApplicationScope>;
+}
+
+export function commandApplication(stage: string): string | null {
+  if (stage.startsWith("patient.")) return "patients";
+  if (
+    stage.startsWith("appointment.") ||
+    stage.startsWith("booking_request.") ||
+    stage === "task.book"
+  )
+    return "appointments";
+  if (stage.startsWith("visit.intake")) return "intake";
+  if (stage.startsWith("visit.")) return "visits";
+  if (stage.startsWith("chat.")) return "chat";
+  if (stage.startsWith("result.") || stage.startsWith("external."))
+    return "results";
+  if (stage.startsWith("attachment.")) return "attachments";
+  if (stage.startsWith("refund.")) return "refunds";
+  if (
+    stage.startsWith("payment.") ||
+    stage.startsWith("register.") ||
+    stage.startsWith("transfer.")
+  )
+    return "payments";
+  return null;
+}
+
+export function mutationApplication(path: string, body?: Row): string | null {
+  if (/\/application-access\//.test(path)) return null;
+  if (/\/records\/[^/]+\/print/.test(path)) return "documents";
+  if (
+    /\/patients(?:\/[^/]+)?\/(?:profile|clinical-profile|chronic|allerg)/.test(
+      path,
+    ) ||
+    /\/(records|test-orders|prescriptions)(\/|$)/.test(path)
+  )
+    return "clinical";
+  if (/\/(?:patients)(\/|$)/.test(path)) return "patients";
+  if (
+    /\/(?:guardians|guardian-accounts|bindings|child-requests)(\/|$)/.test(path)
+  )
+    return "guardians";
+  if (/\/(?:appointments|booking-requests)(\/|$)/.test(path))
+    return "appointments";
+  if (/\/visits\/[^/]+\/observations/.test(path)) return "intake";
+  if (/\/visits(?:\/[^/]+)?\/(?:records|sign|finish)/.test(path))
+    return "clinical";
+  if (/\/visits(\/|$)/.test(path)) return "visits";
+  if (/\/(?:results|external-results)(\/|$)/.test(path)) return "results";
+  if (/\/(?:attachments|blobs)(\/|$)/.test(path)) return "attachments";
+  if (/\/tasks(\/|$)/.test(path)) return "tasks";
+  if (/\/(?:chat|threads|messages)(\/|$)/.test(path)) return "chat";
+  if (/\/refunds(\/|$)/.test(path)) return "refunds";
+  if (/\/charges(\/|$)/.test(path)) return "charges";
+  if (/\/(?:payments|transfer-reports|register)(\/|$)/.test(path))
+    return "payments";
+  if (/\/stock\/products/.test(path)) return "products";
+  if (/\/stock\/receive/.test(path)) return "stock-receipts";
+  if (/\/stock\/containers/.test(path)) return "containers";
+  if (/\/stock\/(?:reconcile|counts)/.test(path)) return "stock-reconciliation";
+  if (/\/stock\//.test(path)) return "stock-movements";
+  if (/\/print-templates/.test(path)) return "print-templates";
+  if (/\/policies/.test(path)) return "policies";
+  if (/\/users/.test(path)) return "team";
+  if (/\/backups\/r2/.test(path)) return "backups-cloud";
+  if (/\/backups/.test(path)) return "backups-local";
+  if (/\/settings\/vitals/.test(path)) return "vitals";
+  // Shared settings payloads are scoped by their application boundary; the
+  // server derives every affected application from its saved-data comparison.
+  void body;
+  return null;
+}

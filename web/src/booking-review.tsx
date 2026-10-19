@@ -12,17 +12,18 @@ import "./reception-apps.css";
 export function BookingReview({ clinic }: { clinic: Row }) {
   const { actor, lang, receptionAccessPending } = useApp(),
     ar = lang === "ar",
-    c = receptionCapabilities(actor);
+    c = receptionCapabilities(actor),
+    canReadRequests = c.review || c.bookingDelete;
   const [status, setStatus] = useState("pending"),
     [selectedDay, setDay] = useState(""),
     [selected, setSelected] = useState<BookingRequest | null>(null),
     [notice, setNotice] = useState("");
   const requests = useResource<BookingRequest[]>(
-    c.review && !receptionAccessPending
+    canReadRequests && !receptionAccessPending
       ? `/staff/booking-requests?status=${status}&limit=25${selectedDay ? "&day=" + selectedDay : ""}`
       : null,
   );
-  if (!c.review || actor?.mustChangePassword)
+  if (!canReadRequests || actor?.mustChangePassword)
     return (
       <p role="status">
         {ar

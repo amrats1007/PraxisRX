@@ -7,23 +7,23 @@ import (
 	"github.com/misktech/praxisrx/internal/core"
 )
 
-const receptionPreferencesPermission = "queue.read|queue.manage|visits.manage|visits.intake|appointments.manage|results.capture|payments.record|payments.verify"
-const receptionQueuePermission = "queue.read|queue.manage|visits.manage"
+var receptionPreferencesPermission = core.PermissionEntry("queue.read|queue.manage|visits.manage|visits.intake|appointments.manage|results.capture|payments.record|payments.verify")
+var receptionQueuePermission = core.PermissionEntry("queue.read|queue.manage|visits.manage")
 
 func receptionQueueRead(a core.Actor) bool {
-	return a.Portal == "staff" && canAny(a, receptionQueuePermission)
+	return a.Portal == "staff" && canAny(a, core.ReadPermissionEntry(receptionQueuePermission))
 }
 func receptionQueueManage(a core.Actor) bool {
 	return a.Portal == "staff" && canAny(a, "queue.manage|visits.manage")
 }
 func receptionFinancialRead(a core.Actor) bool {
-	return canAny(a, "payments.record|payments.verify|refunds.request|refunds.approve|refunds.execute|reports.read")
+	return canAny(a, core.ReadPermissionEntry("payments.record|payments.verify|refunds.request|refunds.approve|refunds.execute|reports.read"))
 }
 func receptionPaymentChoiceRead(a core.Actor) bool {
-	return a.Portal == "staff" && canAny(a, "queue.read|queue.manage|visits.manage|appointments.manage|visits.intake|clinical.read")
+	return a.Portal == "staff" && canAny(a, core.ReadPermissionEntry("queue.read|queue.manage|visits.manage|appointments.manage|visits.intake|clinical.read"))
 }
 func receptionPreparationRead(a core.Actor) bool {
-	return a.Can("visits.intake") || a.Can("clinical.read")
+	return core.CanAny(a, core.ReadPermissionEntry("visits.intake|clinical.read"))
 }
 
 func receptionStoredActor(ctx context.Context, tx *sql.Tx, id string) (core.Actor, error) {

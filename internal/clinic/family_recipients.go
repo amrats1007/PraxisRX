@@ -14,10 +14,10 @@ func chatStoredStaff(ctx context.Context, q queryer, a core.Actor, clinical bool
 	var raw string
 	var active, restricted int
 	err := q.QueryRowContext(ctx, "SELECT portal,permissions,active,must_change FROM users WHERE id=?", a.ID).Scan(&current.Portal, &raw, &active, &restricted)
-	if err != nil || a.Portal != "staff" || a.Restricted || !a.Can("chat.use") || current.Portal != "staff" || active != 1 || restricted != 0 || json.Unmarshal([]byte(raw), &current.Permissions) != nil || !current.Can("chat.use") {
+	if err != nil || a.Portal != "staff" || a.Restricted || !core.CanAny(a, "chat.use|chat.create") || current.Portal != "staff" || active != 1 || restricted != 0 || json.Unmarshal([]byte(raw), &current.Permissions) != nil || !core.CanAny(current, "chat.use|chat.create") {
 		return current, core.E("forbidden", 403)
 	}
-	if clinical && (!a.Can("clinical.write") || !current.Can("clinical.write")) {
+	if clinical && (!a.Can("clinical.create") || !current.Can("clinical.create")) {
 		return current, core.E("forbidden", 403)
 	}
 	return current, nil
@@ -147,7 +147,7 @@ func chatCreateAuthority(ctx context.Context, q queryer, a core.Actor, key, pati
 			}
 		} else {
 			var p []string
-			if json.Unmarshal([]byte(raw), &p) != nil || !(core.Actor{Permissions: p}).Can("chat.use") {
+			if json.Unmarshal([]byte(raw), &p) != nil || !core.CanAny(core.Actor{Permissions: p}, "chat.use|chat.create") {
 				return core.E("invalid_member", 400)
 			}
 		}

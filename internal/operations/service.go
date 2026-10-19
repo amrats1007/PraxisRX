@@ -99,8 +99,12 @@ func one(ctx context.Context, q queryer, statement string, args ...any) (map[str
 	return v[0], nil
 }
 func (s *Service) route(m *http.ServeMux, mw core.Middleware, method, path, permission string, h http.HandlerFunc) {
+	entry := core.PermissionEntry(permission)
+	if method == http.MethodGet || method == http.MethodHead {
+		entry = core.ReadPermissionEntry(permission)
+	}
 	guardian := strings.HasPrefix(path, "guardian/")
-	m.Handle(method+" /api/v1/"+path, mw(permission, func(w http.ResponseWriter, r *http.Request) {
+	m.Handle(method+" /api/v1/"+path, mw(entry, func(w http.ResponseWriter, r *http.Request) {
 		a := core.ActorFrom(r.Context())
 		portal := "staff"
 		if guardian {
@@ -110,7 +114,7 @@ func (s *Service) route(m *http.ServeMux, mw core.Middleware, method, path, perm
 			core.Fail(w, r, core.E("unauthorized", 401))
 			return
 		}
-		if a.Portal != portal || (!guardian && !canAny(a, permission)) {
+		if a.Portal != portal || (!guardian && !canAny(a, entry)) {
 			core.Fail(w, r, core.E("forbidden", 403))
 			return
 		}

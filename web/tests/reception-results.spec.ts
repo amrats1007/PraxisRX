@@ -80,6 +80,7 @@ test("authorized external review and correction use dedicated current versions",
   await page
     .getByRole("button", { name: "Correct external result", exact: true })
     .click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page
     .getByLabel("Result text (optional for document)")
     .fill("Corrected result");

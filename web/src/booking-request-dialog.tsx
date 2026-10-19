@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useApplicationGate } from "./application-access";
 import { api, ApiError, type Row } from "./api";
 import { date, money, State, timestamp, useApp, useResource } from "./ui";
 import Modal from "./modal";
@@ -35,6 +36,7 @@ export function BookingRequestDialog({
   onClose: () => void;
   onSaved: (context: Row) => void;
 }) {
+  const applicationWritable = useApplicationGate();
   const {
       actor,
       lang,
@@ -45,7 +47,8 @@ export function BookingRequestDialog({
       changed,
     } = useApp(),
     ar = lang === "ar",
-    c = receptionCapabilities(actor);
+    c = receptionCapabilities(actor),
+    canReadRequests = c.review || c.bookingDelete;
   const owner = useRef(actor?.id).current,
     key = `booking-request:${request.id}`;
   const [draft] = useState<ReceptionDraft>(() => {
@@ -92,12 +95,12 @@ export function BookingRequestDialog({
   const snapshot = (draft.sections.requestReview?.request ||
     request) as BookingRequest;
   const current = useResource<BookingRequest>(
-    c.review && !receptionAccessPending
+    canReadRequests && !receptionAccessPending
       ? `/staff/booking-requests/${encodeURIComponent(request.id)}`
       : null,
   );
   const patient = useResource<Row>(
-    c.review && c.registryRead && !receptionAccessPending
+    canReadRequests && c.registryRead && !receptionAccessPending
       ? `/staff/patients/${encodeURIComponent(request.patientId)}`
       : null,
   );
@@ -144,6 +147,7 @@ export function BookingRequestDialog({
     if (
       busy ||
       !online ||
+      !applicationWritable("appointments") ||
       !owns(stage) ||
       (!exact && (uncertain || reviewRequired))
     )
@@ -282,7 +286,7 @@ export function BookingRequestDialog({
   if (
     actor?.id !== owner ||
     actor?.mustChangePassword ||
-    !c.review ||
+    !canReadRequests ||
     receptionAccessPending ||
     receptionDrafts.current[key] !== draft
   )
@@ -386,7 +390,13 @@ export function BookingRequestDialog({
                 <button
                   disabled={busy || !!uncertain || current.fetching}
                   onClick={() => {
-                    if (!current.data || !owns("booking_request.reject"))
+                    if (
+                      !current.data ||
+                      !(
+                        owns("booking_request.reject") ||
+                        owns("booking_request.cancel")
+                      )
+                    )
                       return;
                     draft.sections.requestReview = {
                       request: structuredClone(current.data),
@@ -411,7 +421,7 @@ export function BookingRequestDialog({
           </State>
         </section>
       )}
-      {uncertain && (
+      {uncertain && !busy && (
         <div className="callout" role="status">
           <p>
             {ar
@@ -420,7 +430,10 @@ export function BookingRequestDialog({
           </p>
           <button
             disabled={
-              busy || !online || !owns(uncertain[0] as ReceptionCommandStage)
+              busy ||
+              !online ||
+              !applicationWritable("appointments") ||
+              !owns(uncertain[0] as ReceptionCommandStage)
             }
             onClick={() =>
               void execute(
@@ -436,9 +449,15 @@ export function BookingRequestDialog({
       {pending && (
         <fieldset
           className="booking-request-controls"
-          disabled={busy || !!uncertain || !online || receptionAccessPending}
+          disabled={
+            busy ||
+            !!uncertain ||
+            !online ||
+            receptionAccessPending ||
+            !applicationWritable("appointments")
+          }
         >
-          {c.booking && (
+          {c.review && c.bookingCreate && (
             <>
               <label className="field">
                 <span>{t("date")}</span>
@@ -512,34 +531,36 @@ export function BookingRequestDialog({
               }
             />
           </label>
-          <div className="registration-price">
-            <div>
-              <small>{ar ? "رسوم الكشف" : "Visit fee"}</small>
-              <strong>
-                {money(
-                  (snapshot.priority === "urgent"
-                    ? (type?.urgentPriceMinor ?? type?.priceMinor)
-                    : type?.priceMinor) ?? 0,
-                  lang,
-                )}
-              </strong>
+          {c.review && c.bookingCreate && (
+            <div className="registration-price">
+              <div>
+                <small>{ar ? "رسوم الكشف" : "Visit fee"}</small>
+                <strong>
+                  {money(
+                    (snapshot.priority === "urgent"
+                      ? (type?.urgentPriceMinor ?? type?.priceMinor)
+                      : type?.priceMinor) ?? 0,
+                    lang,
+                  )}
+                </strong>
+              </div>
+              <VisitPaymentChoice
+                disabled={busy}
+                mode={fields.paymentMode || "later"}
+                transferType={
+                  fields.transferType === "wallet" ? "wallet" : "instapay"
+                }
+                onModeChange={(paymentMode) =>
+                  patch("requestApproval", { paymentMode })
+                }
+                onTransferTypeChange={(transferType) =>
+                  patch("requestApproval", { transferType })
+                }
+              />
             </div>
-            <VisitPaymentChoice
-              disabled={busy}
-              mode={fields.paymentMode || "later"}
-              transferType={
-                fields.transferType === "wallet" ? "wallet" : "instapay"
-              }
-              onModeChange={(paymentMode) =>
-                patch("requestApproval", { paymentMode })
-              }
-              onTransferTypeChange={(transferType) =>
-                patch("requestApproval", { transferType })
-              }
-            />
-          </div>
+          )}
           <div className="row-actions reception-dialog-footer">
-            {c.booking && (
+            {c.review && c.bookingCreate && (
               <button
                 className="primary"
                 disabled={
@@ -557,7 +578,9 @@ export function BookingRequestDialog({
             )}
             <button
               disabled={
-                reviewRequired || !String(disposition.reason || "").trim()
+                !c.review ||
+                reviewRequired ||
+                !String(disposition.reason || "").trim()
               }
               onClick={() => void execute("reject")}
             >
@@ -565,7 +588,9 @@ export function BookingRequestDialog({
             </button>
             <button
               disabled={
-                reviewRequired || !String(disposition.reason || "").trim()
+                !c.bookingDelete ||
+                reviewRequired ||
+                !String(disposition.reason || "").trim()
               }
               onClick={() => void execute("cancel")}
             >

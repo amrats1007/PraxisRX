@@ -83,15 +83,15 @@ func TestReceptionMutationProjectionForQueueOnly(t *testing.T) {
 	for _, action := range []string{"arrive", "queue", "cancel", "room-entry", "room-exit"} {
 		t.Run(action, func(t *testing.T) {
 			h, path, body := receptionMutationFixture(t, action, false)
-			if _, err := h.db.Exec(`UPDATE users SET permissions='["queue.manage"]' WHERE id='s'`); err != nil {
+			if _, err := h.db.Exec(`UPDATE users SET permissions='["queue.manage","visits.create","visits.delete"]' WHERE id='s'`); err != nil {
 				t.Fatal(err)
 			}
-			code, out := receptionMutationAs(t, h, path, body, "operation", "queue.manage")
+			code, out := receptionMutationAs(t, h, path, body, "operation", "queue.manage", "visits.create", "visits.delete")
 			if code != 200 {
 				t.Fatal(code, out)
 			}
 			assertReceptionMutationProjected(t, out)
-			code, out = receptionMutationAs(t, h, path, body, "operation", "queue.manage")
+			code, out = receptionMutationAs(t, h, path, body, "operation", "queue.manage", "visits.create", "visits.delete")
 			if code != 200 {
 				t.Fatal("queue-only replay", code, out)
 			}
@@ -104,9 +104,9 @@ func TestReceptionMutationReplayProjectionAfterClinicalPermissionReduction(t *te
 		for _, action := range []string{"arrive", "queue", "cancel", "room-entry", "room-exit"} {
 			t.Run(permission+"/"+action, func(t *testing.T) {
 				h, path, body := receptionMutationFixture(t, action, true)
-				initialPermissions := []string{"queue.manage", permission}
+				initialPermissions := core.UpgradePermissions([]string{"queue.manage", permission})
 				if action == "arrive" && permission == "clinical.read" {
-					initialPermissions = append(initialPermissions, "clinical.write")
+					initialPermissions = append(initialPermissions, "clinical.create")
 				}
 				if _, err := h.db.Exec(`UPDATE users SET permissions=? WHERE id='s'`, core.JSON(initialPermissions)); err != nil {
 					t.Fatal(err)
@@ -128,14 +128,20 @@ func TestReceptionMutationReplayProjectionAfterClinicalPermissionReduction(t *te
 				if !strings.Contains(savedBefore, "private complaint") {
 					t.Fatal("fixture not clinically populated", savedBefore)
 				}
-				if _, err := h.db.Exec(`UPDATE users SET permissions='["queue.manage"]' WHERE id='s'`); err != nil {
+				if _, err := h.db.Exec(`UPDATE users SET permissions='["queue.manage","visits.create","visits.delete"]' WHERE id='s'`); err != nil {
 					t.Fatal(err)
 				}
-				code, out = receptionMutationAs(t, h, path, body, "clinical-operation", "queue.manage")
-				if code != 200 {
-					t.Fatal("confirmed replay rejected", code, out)
+				code, out = receptionMutationAs(t, h, path, body, "clinical-operation", "queue.manage", "visits.create", "visits.delete")
+				if action == "arrive" {
+					if code != 403 {
+						t.Fatal("revoked intake creation released cached receipt", code, out)
+					}
+				} else {
+					if code != 200 {
+						t.Fatal("confirmed operational replay rejected", code, out)
+					}
+					assertReceptionMutationProjected(t, out)
 				}
-				assertReceptionMutationProjected(t, out)
 				var savedAfter string
 				if err := h.db.QueryRow(`SELECT response FROM commands WHERE command_key='clinical-operation' AND actor_id='s'`).Scan(&savedAfter); err != nil || savedBefore != savedAfter {
 					t.Fatal("projection mutated saved command", savedAfter, err)
@@ -172,12 +178,12 @@ func TestReceptionArrivalIntakeWritesRequireClaimedAndStoredRights(t *testing.T)
 				t.Run(queuePermission+"/"+field+"/"+rights, func(t *testing.T) {
 					h, path, body := receptionMutationFixture(t, "arrive", false)
 					body = strings.TrimSuffix(body, "}") + "," + field + "}"
-					claimed, stored := []string{queuePermission}, []string{queuePermission}
+					claimed, stored := []string{queuePermission, "visits.create"}, []string{queuePermission, "visits.create"}
 					if rights == "claimed only" {
-						claimed = append(claimed, "visits.intake")
+						claimed = append(claimed, "visits.intake.create")
 					}
 					if rights == "stored only" {
-						stored = append(stored, "visits.intake")
+						stored = append(stored, "visits.intake.create")
 					}
 					if rights == "read only" {
 						claimed = append(claimed, "clinical.read")
@@ -205,9 +211,9 @@ func TestReceptionArrivalIntakeWritesRequireClaimedAndStoredRights(t *testing.T)
 }
 func TestReceptionArrivalOptionalIntakeAuthorizedAndDeferred(t *testing.T) {
 	for _, queuePermission := range []string{"queue.manage", "visits.manage"} {
-		for _, writePermission := range []string{"visits.intake", "clinical.write", "deferred"} {
+		for _, writePermission := range []string{"visits.intake.create", "clinical.create", "deferred"} {
 			t.Run(queuePermission+"/"+writePermission, func(t *testing.T) {
-				permissions := []string{queuePermission}
+				permissions := []string{queuePermission, "visits.create"}
 				includeIntake := writePermission != "deferred"
 				if includeIntake {
 					permissions = append(permissions, writePermission)
@@ -231,7 +237,7 @@ func TestReceptionArrivalOptionalIntakeAuthorizedAndDeferred(t *testing.T) {
 				} else if complaint != "" || observations != "{}" {
 					t.Fatal("deferred intake changed", complaint, observations)
 				}
-				if writePermission != "visits.intake" {
+				if writePermission != "visits.intake.create" {
 					assertReceptionMutationProjected(t, out)
 				}
 			})

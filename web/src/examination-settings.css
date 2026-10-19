@@ -15,7 +15,8 @@
   gap: 8px;
   min-width: 0;
 }
-.examination-field-list > button {
+.examination-field-list > button,
+.examination-field-select {
   display: flex;
   flex-direction: column;
   align-items: start;
@@ -24,9 +25,37 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.examination-field-list > button.active {
+.examination-field-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding-inline-end: 6px;
+  min-width: 0;
+}
+.examination-field-card.active {
   border-color: var(--teal);
   background: var(--teal-soft);
+}
+.examination-field-select {
+  min-width: 0;
+  min-height: 78px;
+  height: 100%;
+  border: 0;
+  background: transparent;
+}
+.examination-field-order {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-block: 6px;
+}
+.examination-field-order > button {
+  width: 32px;
+  min-height: 32px;
+  padding: 4px;
+  background: transparent;
 }
 .examination-field-list small {
   color: var(--muted);
@@ -78,7 +107,7 @@
   border-radius: 10px;
 }
 .examination-field-preview h3 {
-  font-size: 14px;
+  font-size: var(--font-size-section);
   color: var(--muted);
   margin-block-end: 16px;
 }
@@ -90,7 +119,7 @@
   padding: 12px 16px;
 }
 .examination-choice-group legend {
-  font-size: 14px;
+  font-size: var(--font-size-small);
   font-weight: 600;
   padding-inline: 6px;
 }

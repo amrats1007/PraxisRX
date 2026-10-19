@@ -40,7 +40,7 @@ func TestGuardianOperationRechecksBindingAfterPrecheckBeforeReplay(t *testing.T)
 		s.command(out, r, "appointment.book", "p", authorizationBarrierPayload{ready, resume}, func(*sql.Tx) (any, error) { t.Error("cached callback executed"); return nil, nil })
 	}()
 	<-ready
-	_, err := h.e.Command(t.Context(), core.Actor{ID: "s", Portal: "staff"}, "revoke", "binding.revoke", "p", nil, func(tx *sql.Tx) (any, error) {
+	_, err := h.e.Command(t.Context(), core.Actor{ID: "s", Portal: "staff", Permissions: []string{"guardians.delete"}}, "revoke", "binding.revoke", "p", nil, func(tx *sql.Tx) (any, error) {
 		_, err := tx.Exec("UPDATE bindings SET revoked_at=? WHERE guardian_id='g' AND patient_id='p'", core.Now())
 		return true, err
 	})

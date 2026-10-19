@@ -50,7 +50,7 @@ func TestChargeAdjustmentsAppendAndCannotOverReverse(t *testing.T) {
 func TestSecretaryResultRevisionsRemainImmutableAndRequireFreshReview(t *testing.T) {
 	h := setup(t)
 	order := h.create("test-orders", `{"patientId":"p","visitId":"v","name":"CBC","category":"lab"}`, "order")
-	code, out := h.actorCall([]string{"results.capture"}, "test-orders/"+order+"/result", `{"version":1,"result":{"value":4}}`, "capture")
+	code, out := h.actorCall([]string{"results.create"}, "test-orders/"+order+"/result", `{"version":1,"result":{"value":4}}`, "capture")
 	if code != 200 {
 		t.Fatal(code, out)
 	}

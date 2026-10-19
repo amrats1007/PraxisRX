@@ -429,3 +429,48 @@ The six upper patient-summary cards use content-driven heights with smaller vert
 Production build and formatting passed. Fourteen existing Chromium/WebKit cases passed, covering Arabic/English history actions, patient-bound chronic summaries and long content at 390/768/1440 widths. Desktop/mobile captures were inspected, and the read-only development view confirmed the compact layout without editing or signing clinical data. Live capture: `.local/compact-patient-summary-20261018/compact-summary-live.png`; synthetic captures: `web/test-results-compact-summary/`.
 
 Development refresh verified the previous executable/data path and created a fresh SQLite backup. All eight tracked tables retained their hashes, served JS/CSS match the current build, and SQLite integrity is ok. Evidence is in `.local/compact-patient-summary-20261018/`. No installer or version change was made.
+
+
+# Test results dialog — approved design applied, 2026-10-19
+
+## Visual truth and scope
+
+- Approved source: `.local/results-design-20261019/doctor-concept.png` (1120 x 1121), `external-concept.png` (1120 x 1360), and `phone-concept.png` (430 x 1303). The user explicitly approved the earlier design through an annotation. The later removal of the old introductory heading and paragraph remains in effect.
+- Production scope: the reception results modal uses the compact presentation of `VisitResults`. Other callers retain both visible groups and expanded external cards. Original patient/order/visit associations, API payloads, permissions, correction/review stages, file recovery and idempotency remain in the existing components.
+- Rendered evidence: `.local/results-redesign-apply-20261019/verified/reception-results-history--114f4-t-desktop-and-phone-dialogs-chromium/results-history-ar-1120.png`, `results-external-ar-1120.png`, `results-history-ar-430.png`, `results-external-ar-430.png`, and matching 390 px captures. Firefox and WebKit captures are in the sibling project directories.
+- CSS viewports: 1120 x 1400 desktop, 430 x 1600 and 390 x 1600 phone; DPR 1. The reference was a flowing document, while production retains the existing scrollable modal. Comparisons crop to the modal at native density and normalize the mobile modal width from 398 px to 410 px. No device chrome was compared.
+- State: Arabic/light; doctor tab, first test expanded, two collapsed rows; external tab with new-result form open. Synthetic patient identity, unlinked-order metadata, blank test date, and collapsed external report differ from mock content deliberately: production retains the actual record context and form defaults.
+
+## Comparison history and findings
+
+- First-pass P2: external form fields occupied only half the available card width. Fixed the parent form track and fieldset span while retaining the two-column inner field layout. Revised screenshots show full-width rows.
+- First-pass P2: mobile tabs and date metadata wrapped awkwardly, including a split year. Fixed scoped typography, non-wrapping date metadata and isolated LTR date rendering. The current 430 px and 390 px captures have readable tabs and dates without horizontal overflow.
+- First-pass P2: native file-picker copy was English in the Arabic UI. Added a localized, keyboard-accessible label over the actual native file input, plus the selected filename. File handling, validation, disabled state and retry logic are unchanged.
+- First evidence: `comparison-doctor-first.png`, `comparison-external-first.png`, `comparison-phone-first.png`. Revised combined comparisons opened and reviewed: `comparison-doctor-final.png`, `comparison-external-final.png`, `comparison-phone-final.png`; focused typography/input review: `comparison-phone-detail-final.png`.
+- No actionable P0/P1/P2 differences remain. Accepted product constraints: existing attachment disclosure remains available, cancellation of the external form is in its heading, established input labels and required indicators remain, and the external report body opens on request. These preserve existing functionality without crowding the initial list.
+
+## Required fidelity surfaces
+
+- Typography: existing Noto Sans Arabic/Inter, 23 px modal title (21 px phone), 16 px test names, restrained metadata, readable body inputs and Arabic tab labels. Dates use Cairo time and an isolated day/month/year string.
+- Spacing/layout: 1020 px maximum modal, quiet white cards on the existing light background, first test expanded, two entry columns on desktop and a single column on phones, form fields span the card correctly. The extra existing attachment disclosure explains the small height difference from the reference.
+- Colors/tokens: existing surface/background/border/teal tokens; no new saturated palette, broad color bands or gradients.
+- Assets: existing Lucide flask, document, upload, calendar, chevron and shield icons; no raster assets or illustrations in this UI. No placeholder art.
+- Copy/content: approved tab structure and card organization; original removed introductory texts remain absent. Preserve operational field labels and actual patient/visit metadata.
+
+## Interaction and verification evidence
+
+- Red: the new draft-preservation test failed because the doctor tab did not exist.
+- Green: 18 focused tests passed in one run across Chromium, Firefox and WebKit. They cover text/file preservation across collapse and tab switching, keyboard tab navigation, earlier-visit capture, original result identity, upload retries, external creation, read-only permissions, scoped recovery and Arabic desktop/phone fit.
+- Shared regression: external-upload lost-response check passed. Two older tests initially failed because they omitted the existing Edit step or the existing application-access provider. The correction form was verified byte-equivalent to the pre-task function. Updated only those test interactions/fixtures; both checks then passed. Reports and traces remain in `shared-regression` and `shared-regression-rechecked`.
+- Actual Chrome: inspected the already-open reception dialog, switched tabs, opened and cancelled the blank external form, and returned to the original doctor tab without saving. Console error inspection returned an empty list.
+- TypeScript/Vite build, Go embedded-server build, formatting and scoped diff checks passed. Existing bundle-size advisory remains.
+- Development refresh uses a guarded matching PID/executable/data path, consistent SQLite backup, retained accounts/roles and 23 clinical tables, plus served-asset hashes. Runtime receipt is recorded alongside this report after refresh.
+
+## Implementation checklist
+
+- [x] Apply the exact approved results-dialog concept and preserve the subsequent copy removal.
+- [x] Preserve original operations, authority and draft/file state.
+- [x] Compare desktop, external-form and phone evidence; repair P2 findings.
+- [x] Pass focused behavior, shared-component and responsive checks.
+
+final result: passed

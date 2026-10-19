@@ -7,7 +7,7 @@ import (
 
 func TestExternalResultCaptureNeedsNoDoctorOrder(t *testing.T) {
 	h := setup(t)
-	code, out := h.actorCall([]string{"results.capture"}, "external-results", `{"patientId":"p","visitId":"v","name":"CBC","category":"lab","testDate":"2026-10-05","source":"outside","provider":"Lab","result":{"value":4}}`, "capture")
+	code, out := h.actorCall([]string{"results.create"}, "external-results", `{"patientId":"p","visitId":"v","name":"CBC","category":"lab","testDate":"2026-10-05","source":"outside","provider":"Lab","result":{"value":4}}`, "capture")
 	if code != 200 {
 		t.Fatal(code, out)
 	}

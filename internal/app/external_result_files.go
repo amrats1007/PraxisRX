@@ -10,7 +10,7 @@ import (
 // state is deliberately checked only on mutation, so safe cached uploads replay.
 func (a *App) externalFileScope(ctx context.Context, q sqlQuery, user core.Actor, patient, id string, write bool) error {
 	if user.Portal == "staff" {
-		if write && !user.Can("results.capture") || !write && !user.Can("results.capture") && !user.Can("clinical.read") && !user.Can("clinical.sign") {
+		if write && !core.CanAny(user, "results.capture|results.create") || !write && !core.CanAny(user, "results.read|results.capture|results.create") && !user.Can("clinical.read") && !user.Can("clinical.sign") {
 			return core.E("forbidden", 403)
 		}
 	} else if write {

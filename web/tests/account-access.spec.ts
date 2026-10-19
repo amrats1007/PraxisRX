@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+import { openApplicationStates } from "./helpers/application-access-fixture";
 test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
 test.use({ serviceWorkers: "block" });
@@ -33,10 +34,14 @@ const catalog = [
   "attachments.upload",
   "printing.manage",
   "backup.manage",
-  "growth.manage",
 ];
 
-async function accounts(page: Page, language = "en") {
+async function accounts(
+  page: Page,
+  language = "en",
+  permissions = ["*"],
+  targetPermissions = ["*"],
+) {
   await page.addInitScript(
     (lang) => localStorage.setItem("praxisrx-language", lang),
     language,
@@ -47,7 +52,7 @@ async function accounts(page: Page, language = "en") {
     name: "Legacy clinician",
     username: "legacy.clinician",
     portal: "staff",
-    permissions: ["*"],
+    permissions: targetPermissions,
     active: true,
     mustChangePassword: false,
     workspaceRole: "",
@@ -56,7 +61,10 @@ async function accounts(page: Page, language = "en") {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     let data: unknown = [];
-    if (path.endsWith("/setup")) data = { required: false, development: true };
+    if (path.endsWith("/application-access"))
+      data = openApplicationStates(permissions);
+    else if (path.endsWith("/setup"))
+      data = { required: false, development: true };
     else if (path.endsWith("/public/clinic"))
       data = { clinic: { nameEn: "Test clinic" }, policies: [] };
     else if (path.endsWith("/auth/me"))
@@ -66,7 +74,7 @@ async function accounts(page: Page, language = "en") {
           name: "Account manager",
           portal: "staff",
           workspaceRole: "admin",
-          permissions: ["*"],
+          permissions,
           mustChangePassword: false,
         },
         csrf: "fixture",
@@ -116,6 +124,35 @@ async function accounts(page: Page, language = "en") {
     .click();
   return { edit, writes };
 }
+
+test("finite account managers can preserve retired grants while editing and deactivating legacy accounts", async ({
+  page,
+}) => {
+  const { edit, writes } = await accounts(
+    page,
+    "en",
+    ["users.read", "users.manage", "users.delete", "patients.read"],
+    ["patients.read", "growth.manage"],
+  );
+  await edit
+    .getByRole("combobox", { name: "Account workspace", exact: true })
+    .selectOption("assistant");
+  await edit.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0]).toMatchObject({
+    permissions: ["patients.read", "growth.manage"],
+    workspaceRole: "assistant",
+    active: true,
+  });
+  await edit
+    .getByRole("button", { name: "Deactivate account", exact: true })
+    .click();
+  await expect.poll(() => writes.length).toBe(2);
+  expect(writes[1]).toEqual({
+    permissions: ["patients.read", "growth.manage"],
+    active: false,
+  });
+});
 
 test("role-only and status edits preserve existing wildcard authority", async ({
   page,
@@ -175,10 +212,7 @@ test("editing one wildcard grant explicitly selects finite access", async ({
   page,
 }) => {
   const { edit, writes } = await accounts(page);
-  const settings = edit.getByRole("checkbox", {
-    name: "Manage clinic settings and policies",
-    exact: true,
-  });
+  const settings = edit.locator('input[value="settings.manage"]');
   await expect(settings).toBeChecked();
   await settings.uncheck();
   await edit.getByRole("button", { name: "Save", exact: true }).click();
@@ -206,12 +240,7 @@ test("clinical assistant grants require explicit preset selection", async ({
       exact: true,
     }),
   ).not.toBeChecked();
-  await expect(
-    create.getByRole("checkbox", {
-      name: "Manage inventory and movements",
-      exact: true,
-    }),
-  ).not.toBeChecked();
+  await expect(create.locator('input[value="stock.manage"]')).not.toBeChecked();
   await create
     .getByRole("button", { name: "Clinical assistant", exact: true })
     .click();
@@ -224,16 +253,8 @@ test("clinical assistant grants require explicit preset selection", async ({
       exact: true,
     }),
   ).toBeChecked();
+  await expect(create.locator('input[value="stock.manage"]')).not.toBeChecked();
   await expect(
-    create.getByRole("checkbox", {
-      name: "Manage inventory and movements",
-      exact: true,
-    }),
-  ).not.toBeChecked();
-  await expect(
-    create.getByRole("checkbox", {
-      name: "Write notes, prescriptions and test orders",
-      exact: true,
-    }),
+    create.locator('input[value="clinical.write"]'),
   ).not.toBeChecked();
 });

@@ -120,7 +120,7 @@ func receptionChoice(value string, choices ...string) bool {
 func (s *Service) validateReceptionPreferences(r *http.Request, in ReceptionPreferences) error {
 	invalid := core.E("invalid_input", 400)
 	actor := core.ActorFrom(r.Context())
-	if in.Version < 0 || !receptionChoice(in.Layout, "split", "stacked", "queue", "appointments", "bookings-overlay", "queue-overlay") || in.QueueShare < 40 || in.QueueShare > 65 || !receptionChoice(in.Density, "comfortable", "compact") || len(in.Views) > 20 {
+	if in.Version < 0 || !receptionChoice(in.Layout, "split", "stacked", "queue", "appointments", "bookings-overlay", "queue-overlay") || in.QueueShare < 1 || in.QueueShare > 99 || !receptionChoice(in.Density, "comfortable", "compact") || len(in.Views) > 20 {
 		return invalid
 	}
 	columns := map[string]bool{}

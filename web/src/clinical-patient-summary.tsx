@@ -14,7 +14,7 @@ import {
   Syringe,
   Thermometer,
 } from "lucide-react";
-import { parse, type Row } from "./api";
+import { list, parse, type Row } from "./api";
 import { displayLocale } from "./i18n";
 import { ReceptionPill } from "./reception-record";
 import { hasPermission } from "./workspace-model";
@@ -28,7 +28,13 @@ import {
 import { PatientRecordBody } from "./patient-record-card";
 import { ClinicalTestOrder } from "./clinical-test-order";
 import { ClinicalChronicConditions } from "./clinical-chronic-conditions";
+import { ClinicalEncounterSummary } from "./clinical-encounter-summary";
 import Modal from "./modal";
+import {
+  formattedMeasurementValue,
+  measurementLabel,
+  measurementLinkedDetails,
+} from "./intake-measurements";
 
 export function ClinicalPatientSummary({
   patientId,
@@ -44,7 +50,13 @@ export function ClinicalPatientSummary({
   const { lang, t, actor } = useApp(),
     ar = lang === "ar";
   const clinicalRead = hasPermission(actor, "clinical.read");
-  const intakeRead = clinicalRead || hasPermission(actor, "visits.intake");
+  const intakeRead =
+    clinicalRead ||
+    hasPermission(actor, "visits.intake") ||
+    hasPermission(actor, "visits.intake.read");
+  const intakeDefinitions = useResource<Row>(
+    intakeRead && visit?.id ? "/staff/reception/intake-settings" : null,
+  );
   const capture =
     hasPermission(actor, "clinical.write") ||
     hasPermission(actor, "results.capture");
@@ -189,7 +201,33 @@ export function ClinicalPatientSummary({
       height: ["الطول", "Height"],
       temperature: ["الحرارة", "Temperature"],
     };
-    return `${labels[key]?.[ar ? 0 : 1] || t(key)}: ${typeof value === "object" && value !== null ? `${value.value ?? "—"} ${value.unit || ""}` : String(value ?? "—")}`;
+    const observation =
+      typeof value === "object" && value !== null ? value : { value };
+    const definition = list(intakeDefinitions.data?.fields).find(
+      (field) => field.key === key,
+    ) || {
+      key,
+      nameAr: labels[key]?.[0] || t(key),
+      nameEn: labels[key]?.[1] || t(key),
+    };
+    const linked = measurementLinkedDetails(definition, observation, lang);
+    const valueText =
+      `${formattedMeasurementValue(definition, observation.value, lang)} ${observation.unit || ""}`.trim();
+    return {
+      text: [
+        valueText,
+        ...measurementLinkedDetails(definition, observation, lang, false),
+      ].join(" · "),
+      title: `${measurementLabel(definition, lang)}: ${valueText}${linked.length ? ` · ${linked.join(" · ")}` : ""}`,
+      Icon:
+        key === "temperature"
+          ? Thermometer
+          : key === "height"
+            ? Ruler
+            : key === "weight"
+              ? Scale
+              : Stethoscope,
+    };
   };
   const vaccineStatus = (entry: (typeof preview)[number]) =>
     entry.recommendation
@@ -249,6 +287,7 @@ export function ClinicalPatientSummary({
           canRead={clinicalRead}
         />
       </div>
+      <ClinicalEncounterSummary patientId={patientId} visitId={visit?.id} />
       <div
         className="clinical-history-summary-row clinical-intake-summary-row"
         aria-label={ar ? "الشكوى والقياسات" : "Complaint and measurements"}
@@ -275,22 +314,14 @@ export function ClinicalPatientSummary({
             {ar ? "القياسات:" : "Measurements:"}
           </strong>
           <div className="clinical-overview-badges">
-            {observations.slice(0, 4).map(([key, value]) => (
-              <ReceptionPill
-                key={key}
-                Icon={
-                  key === "temperature"
-                    ? Thermometer
-                    : key === "height"
-                      ? Ruler
-                      : key === "weight"
-                        ? Scale
-                        : Stethoscope
-                }
-              >
-                {measurement(key, value)}
-              </ReceptionPill>
-            ))}
+            {observations.slice(0, 4).map(([key, value]) => {
+              const badge = measurement(key, value);
+              return (
+                <ReceptionPill key={key} Icon={badge.Icon} title={badge.title}>
+                  {badge.text}
+                </ReceptionPill>
+              );
+            })}
             {observations.length > 4 && (
               <button
                 type="button"
@@ -559,9 +590,14 @@ export function ClinicalPatientSummary({
           onClose={() => setMeasurementsOpen(false)}
         >
           <div className="clinical-overview-badges">
-            {observations.map(([key, value]) => (
-              <ReceptionPill key={key}>{measurement(key, value)}</ReceptionPill>
-            ))}
+            {observations.map(([key, value]) => {
+              const badge = measurement(key, value);
+              return (
+                <ReceptionPill key={key} Icon={badge.Icon} title={badge.title}>
+                  {badge.text}
+                </ReceptionPill>
+              );
+            })}
           </div>
         </Modal>
       )}

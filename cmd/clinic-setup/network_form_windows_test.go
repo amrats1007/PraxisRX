@@ -31,7 +31,11 @@ func TestNetworkNumericInputsRemainLatinLeftToRight(t *testing.T) {
 	for _, id := range []int{networkIPControl, networkMaskControl, networkGatewayControl, networkDNSControl, networkAddressControl} {
 		h, _, _ := user32.NewProc("GetDlgItem").Call(d.window, uintptr(id))
 		font, _, _ := procSendMessage.Call(h, 0x0031, 0, 0)
-		if font != d.theme.LatinFont {
+		wantFont := d.theme.LatinFont
+		if id == networkAddressControl {
+			wantFont = d.theme.LatinSmallFont
+		}
+		if font != wantFont {
 			t.Errorf("numeric control %d uses Arabic body font", id)
 		}
 		index := int32(-20)

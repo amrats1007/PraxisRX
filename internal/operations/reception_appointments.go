@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-var receptionAppointmentKeys = []string{"status", "visitType", "priority", "source", "search", "fromTime", "toTime", "payment", "preparation", "sort"}
+var receptionAppointmentKeys = []string{"status", "visitType", "priority", "source", "search", "fromTime", "toTime", "payment", "preparation", "sort", "countsOnly"}
 
 func receptionAppointmentQuery(r *http.Request) bool {
 	for _, key := range receptionAppointmentKeys {
@@ -24,11 +24,16 @@ func receptionAppointmentQuery(r *http.Request) bool {
 // guardian reader and absent-filter staff ordering remain unchanged.
 func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) {
 	a := core.ActorFrom(r.Context())
-	if !a.Can("appointments.manage") {
+	if !core.CanAny(a, core.ReadPermissionEntry("appointments.manage")) {
 		core.Fail(w, r, core.E("forbidden", 403))
 		return
 	}
 	q := r.URL.Query()
+	if q.Has("countsOnly") && q.Get("countsOnly") != "true" && q.Get("countsOnly") != "false" {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
+	countsOnly := q.Get("countsOnly") == "true"
 	f := receptionFilters{Status: q.Get("status"), VisitType: q.Get("visitType"), Priority: q.Get("priority"), Source: q.Get("source"), Search: q.Get("search"), FromTime: q.Get("fromTime"), ToTime: q.Get("toTime"), Payment: q.Get("payment"), Preparation: q.Get("preparation"), Sort: q.Get("sort")}
 	if q.Has("payment") && !receptionPaymentChoiceRead(a) || q.Has("preparation") && !receptionPreparationRead(a) {
 		core.Fail(w, r, core.E("forbidden", 403))
@@ -89,9 +94,15 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 			args = append(args, filter.value)
 		}
 	}
-	switch f.Status {
+	status := f.Status
+	if countsOnly {
+		status = "all"
+	}
+	switch status {
 	case "scheduled":
 		where += " AND a.status='scheduled' AND v.id IS NULL"
+	case "cancelled":
+		where += " AND a.status='cancelled' AND a.arrived_at IS NULL AND v.id IS NULL"
 	case "expected":
 		where += " AND a.status<>'cancelled' AND v.id IS NULL"
 	case "arrived":
@@ -124,6 +135,8 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 	ordering := map[string]string{"": bookingOrder, "slot": bookingOrder, "name": "p.name COLLATE NOCASE,a.id", "queue": bookingOrder, "arrival": "CASE WHEN julianday(COALESCE(v.arrived_at,a.arrived_at)) IS NULL THEN 1 ELSE 0 END,julianday(COALESCE(v.arrived_at,a.arrived_at))," + bookingOrder}[f.Sort]
 	const familyProjection = `WITH RECURSIVE family(root_id,id) AS (SELECT id,id FROM patients WHERE canonical_id IS NULL UNION SELECT f.root_id,p.id FROM patients p JOIN family f ON p.canonical_id=f.id)`
 	const detailsProjection = `SELECT a.*` + appointmentPaymentFields + `,bp.booking_day,bp.booking_order,p.name AS patient_name,p.dob,p.dob_estimated,f.root_id AS canonical_patient_id,
+ COALESCE((SELECT gender FROM patients WHERE id=f.root_id),'unknown') AS gender,
+ COALESCE((SELECT phone FROM patients WHERE id=f.root_id),'') AS phone,
  CAST((SELECT number FROM patient_numbers WHERE patient_id=p.id) AS TEXT) AS patient_number,
  CAST((SELECT number FROM patient_numbers WHERE patient_id=f.root_id) AS TEXT) AS canonical_patient_number,
  v.id AS visit_id,v.queue_order,COALESCE(v.arrived_at,a.arrived_at) AS reception_arrived_at,
@@ -144,6 +157,14 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	defer tx.Rollback()
+	if countsOnly {
+		counts, err := s.receptionBookingCounts(r, tx, a, f, familyProjection, joinProjection, where, args)
+		if err == nil {
+			err = tx.Commit()
+		}
+		core.Handle(w, r, counts, err)
+		return
+	}
 	filterMoney := (f.Payment != "" && f.Payment != "all") || (f.Preparation != "" && f.Preparation != "all")
 	var candidates []map[string]any
 	if filterMoney {
@@ -209,6 +230,35 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 		core.SetPageHeaders(w, limit, offset, matched > offset+len(out))
 	}
 	core.Reply(w, 200, out)
+}
+
+// Booking facets retain the day's other filters and exclude attended bookings,
+// independently of the selected status and the list's pagination.
+func (s *Service) receptionBookingCounts(r *http.Request, tx *sql.Tx, actor core.Actor, filters receptionFilters, family, joins, where string, args []any) (map[string]any, error) {
+	where += " AND v.id IS NULL AND (a.status='scheduled' OR (a.status='cancelled' AND a.arrived_at IS NULL))"
+	filterMoney := (filters.Payment != "" && filters.Payment != "all") || (filters.Preparation != "" && filters.Preparation != "all")
+	if !filterMoney {
+		return one(r.Context(), tx, family+" SELECT COUNT(CASE WHEN a.status='scheduled' THEN 1 END) AS scheduled,COUNT(CASE WHEN a.status='cancelled' THEN 1 END) AS cancelled"+joins+where, args...)
+	}
+	candidates, err := rows(r.Context(), tx, family+" SELECT a.id,a.status,v.id AS visit_id"+appointmentPaymentFields+joins+where, args...)
+	if err != nil {
+		return nil, err
+	}
+	counts := map[string]any{"scheduled": 0, "cancelled": 0}
+	for _, item := range candidates {
+		row := ReceptionRow{AppointmentID: item["id"].(string)}
+		row.VisitID, _ = item["visitId"].(string)
+		row.PaymentMode, _ = item["paymentMode"].(string)
+		row.TransferType, _ = item["transferType"].(string)
+		if err := s.receptionFinanceTx(r.Context(), tx, actor, &row); err != nil {
+			return nil, err
+		}
+		if receptionPaymentMatches(row, filters.Payment) && receptionPreparationMatches(row, filters.Preparation) {
+			status := item["status"].(string)
+			counts[status] = counts[status].(int) + 1
+		}
+	}
+	return counts, nil
 }
 
 // Scan exactly one validated Cairo civil day, bounded independently of database

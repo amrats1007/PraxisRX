@@ -13,22 +13,265 @@ export function measurementLabel(field: Row, lang: string) {
   return field[lang === "ar" ? "nameAr" : "nameEn"] || field.key;
 }
 
-export function registrationMeasurements(fields: Row[], values: Row) {
+export const measurementType = (field: Row) => field.type || "number";
+export const hasMeasurementValue = (value: unknown) =>
+  value !== "" && value !== undefined && value !== null;
+export const linkedMeasurementName = (key: string, linkedKey: string) =>
+  `linked:${key}:${linkedKey}`;
+export const linkedMeasurementFields = (field: Row): Row[] =>
+  Array.isArray(field.linkedFields)
+    ? field.linkedFields.filter(
+        (linked: Row) => !(field.key === "height" && linked.key === "posture"),
+      )
+    : [];
+
+export function typedMeasurementValue(field: Row, raw: unknown) {
+  switch (measurementType(field)) {
+    case "number": {
+      const value = Number(raw);
+      if (!Number.isFinite(value)) throw new Error("Invalid measurement value");
+      return value;
+    }
+    case "boolean":
+      if (raw === true || raw === "true") return true;
+      if (raw === false || raw === "false") return false;
+      throw new Error("Invalid measurement value");
+    default:
+      return String(raw);
+  }
+}
+
+export function formattedMeasurementValue(
+  field: Row,
+  value: unknown,
+  lang: string,
+) {
+  if (!hasMeasurementValue(value)) return "—";
+  if (typeof value === "boolean")
+    return value
+      ? lang === "ar"
+        ? "نعم"
+        : "Yes"
+      : lang === "ar"
+        ? "لا"
+        : "No";
+  if (measurementType(field) === "select") {
+    const choice = (field.options || []).find(
+      (option: Row) => option.value === value,
+    );
+    if (choice) return measurementLabel(choice, lang);
+  }
+  return String(value);
+}
+
+export function initialLinkedMeasurementValues(
+  field: Row,
+  observation?: Row,
+  includeDefaults = true,
+) {
+  return Object.fromEntries(
+    linkedMeasurementFields(field).map((linked) => [
+      linkedMeasurementName(field.key, linked.key),
+      observation?.linkedValues?.[linked.key] ??
+        (includeDefaults ? linked.defaultValue : undefined) ??
+        "",
+    ]),
+  );
+}
+
+export function measurementLinkedDetails(
+  field: Row,
+  observation: Row,
+  lang: string,
+  includeLabels = true,
+) {
+  return Object.entries(observation.linkedValues || {}).map(([key, value]) => {
+    const linked = linkedMeasurementFields(field).find(
+      (item) => item.key === key,
+    ) || { key };
+    return `${includeLabels ? `${measurementLabel(linked, lang)}: ` : ""}${formattedMeasurementValue(linked, value, lang)}${linked.unit ? ` ${linked.unit}` : ""}`;
+  });
+}
+
+function serializedLinkedValues(
+  field: Row,
+  values: Row,
+  old: Row | undefined,
+  lang: string,
+  validateRequired = true,
+) {
+  const linkedValues = { ...old?.linkedValues };
+  for (const linked of linkedMeasurementFields(field)) {
+    const name = linkedMeasurementName(field.key, linked.key);
+    const raw = Object.prototype.hasOwnProperty.call(values, name)
+      ? values[name]
+      : (old?.linkedValues?.[linked.key] ??
+        (!old ? linked.defaultValue : undefined));
+    if (!hasMeasurementValue(raw)) {
+      delete linkedValues[linked.key];
+      if (linked.required && validateRequired)
+        throw new Error(
+          lang === "ar"
+            ? `أكمل الحقل المرتبط «${measurementLabel(linked, lang)}» للقياس «${measurementLabel(field, lang)}».`
+            : `Complete "${measurementLabel(linked, lang)}" for "${measurementLabel(field, lang)}".`,
+        );
+    } else
+      linkedValues[linked.key] =
+        old &&
+        hasMeasurementValue(old.linkedValues?.[linked.key]) &&
+        String(raw) === String(old.linkedValues[linked.key])
+          ? old.linkedValues[linked.key]
+          : typedMeasurementValue(linked, raw);
+  }
+  return linkedValues;
+}
+
+export type MeasurementAccess = {
+  create: boolean;
+  edit: boolean;
+  delete: boolean;
+};
+export function measurementAccess(
+  can: (permission: string) => boolean,
+  clinical: boolean,
+): MeasurementAccess {
+  return {
+    create:
+      can("clinical.create") || (!clinical && can("visits.intake.create")),
+    edit: can("clinical.write") || (!clinical && can("visits.intake")),
+    delete:
+      can("clinical.delete") || (!clinical && can("visits.intake.delete")),
+  };
+}
+
+export function assertMeasurementAccess(
+  previous: Row,
+  next: Row,
+  oldComplaint: string,
+  nextComplaint: string,
+  access: MeasurementAccess,
+  lang: string,
+) {
+  const check = (before: unknown, after: unknown) => {
+    const action =
+      !hasMeasurementValue(before) && hasMeasurementValue(after)
+        ? "create"
+        : hasMeasurementValue(before) && !hasMeasurementValue(after)
+          ? "delete"
+          : hasMeasurementValue(before) && before !== after
+            ? "edit"
+            : null;
+    if (action && !access[action])
+      throw new Error(
+        lang === "ar"
+          ? "لا تملك صلاحية إضافة هذه البيانات أو تعديلها أو حذفها."
+          : "You do not have permission to add, edit or delete this data.",
+      );
+  };
+  check(oldComplaint, nextComplaint);
+  for (const key of new Set([...Object.keys(previous), ...Object.keys(next)])) {
+    const before = previous[key],
+      after = next[key];
+    check(before?.value, after?.value);
+    if (before && !after) continue;
+    if (
+      before &&
+      after &&
+      (before.unit || "") !== (after.unit || "") &&
+      !access.edit
+    )
+      throw new Error(
+        lang === "ar"
+          ? "لا تملك صلاحية تعديل وحدة القياس."
+          : "You do not have permission to edit the measurement unit.",
+      );
+    check(before?.posture, after?.posture);
+    for (const linkedKey of new Set([
+      ...Object.keys(before?.linkedValues || {}),
+      ...Object.keys(after?.linkedValues || {}),
+    ]))
+      check(
+        before?.linkedValues?.[linkedKey],
+        after?.linkedValues?.[linkedKey],
+      );
+  }
+}
+
+export function registrationMeasurements(
+  fields: Row[],
+  values: Row,
+  options: { previous?: Row; automaticMetadata?: boolean; lang?: string } = {},
+) {
+  const previous = options.previous || {};
+  const lang = options.lang || "en";
   return Object.fromEntries(
     fields
       .filter(
-        (field) => values[field.key] !== "" && values[field.key] !== undefined,
+        (field) =>
+          field.key !== "chiefComplaint" &&
+          hasMeasurementValue(values[field.key]),
       )
-      .map((field) => [
-        field.key,
-        {
-          value: Number(values[field.key]),
-          unit: field.unit,
-          measuredAt: new Date().toISOString(),
-          ...(field.key === "height"
-            ? { posture: values.posture || "standing" }
-            : {}),
-        },
-      ]),
+      .map((field) => {
+        const old = previous[field.key];
+        const value =
+          old && String(values[field.key]) === String(old.value)
+            ? old.value
+            : typedMeasurementValue(field, values[field.key]);
+        const linkedValues = serializedLinkedValues(
+          field,
+          values,
+          old,
+          lang,
+          false,
+        );
+        const posture =
+          values.posture ??
+          (old ? old.posture || "" : field.defaultPosture || "standing");
+        const oldLocal = old?.measuredAt
+          ? new Date(
+              Date.parse(old.measuredAt) -
+                new Date(old.measuredAt).getTimezoneOffset() * 60000,
+            )
+              .toISOString()
+              .slice(0, 16)
+          : "";
+        const sameLinked =
+          JSON.stringify(Object.entries(linkedValues).sort()) ===
+          JSON.stringify(Object.entries(old?.linkedValues || {}).sort());
+        if (
+          old &&
+          value === old.value &&
+          (field.unit || "") === (old.unit || "") &&
+          sameLinked &&
+          (options.automaticMetadata !== false ||
+            values[field.key + "Time"] === oldLocal) &&
+          (field.key !== "height" || posture === (old.posture || ""))
+        )
+          return [field.key, old];
+        if (
+          field.key === "height" &&
+          !["standing", "recumbent"].includes(posture) &&
+          (!old || value !== old.value || old.posture)
+        )
+          throw Error(
+            lang === "ar"
+              ? "حدد وضع قياس الطول الفعلي."
+              : "Choose the actual height measurement posture.",
+          );
+        serializedLinkedValues(field, values, old, lang);
+        return [
+          field.key,
+          {
+            value,
+            unit: field.unit || "",
+            measuredAt:
+              options.automaticMetadata === false && values[field.key + "Time"]
+                ? new Date(values[field.key + "Time"]).toISOString()
+                : new Date().toISOString(),
+            ...(field.key === "height" && posture ? { posture } : {}),
+            ...(Object.keys(linkedValues).length ? { linkedValues } : {}),
+          },
+        ];
+      }),
   );
 }

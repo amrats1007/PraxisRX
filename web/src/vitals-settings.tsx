@@ -4,30 +4,55 @@ import { list, type Row } from "./api";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
 import { useApp } from "./ui";
 import "./vitals-settings.css";
+import { useApplicationMutation } from "./application-access";
 
 type Entry = { id: string; field: Row };
 const entries = (value: Row): Entry[] =>
   list(value.fields).map((field) => ({
     id: crypto.randomUUID(),
-    field: { ...field },
+    field: structuredClone(field),
   }));
+const numericKeys = new Set([
+  "weight",
+  "height",
+  "temperature",
+  "headCircumference",
+  "pulse",
+  "heartRate",
+  "respiratoryRate",
+  "oxygenSaturation",
+  "systolic",
+  "diastolic",
+]);
+const fieldType = (field: Row) =>
+  field.key === "chiefComplaint" ? "textarea" : field.type || "number";
 
 export function VitalsSettings({
   value,
   version,
   onSave,
+  canAdd = true,
+  canEdit = true,
+  canDelete = true,
 }: {
   value: Row;
   version: number;
   onSave: (value: Row) => Promise<unknown>;
+  canAdd?: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }) {
   const { actor, accessRevision, lang, online, notify, changed } = useApp();
   const ar = lang === "ar";
-  const [original] = useState(() => entries(value));
+  const [original, setOriginal] = useState(() => entries(value));
   const [rows, setRows] = useState(original);
+  const [section, setSection] = useState<"measurements" | "complaint">(
+    "measurements",
+  );
   const [selectedId, setSelected] = useState(
-    original.find((entry) => entry.field.key === "weight")?.id ||
-      original[0]?.id,
+    original.find(
+      (entry) => entry.field.key !== "chiefComplaint" && !entry.field.protected,
+    )?.id,
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -36,54 +61,112 @@ export function VitalsSettings({
     version > 0 || original.length > 0,
     JSON.stringify([actor?.id, accessRevision, version]),
   );
-  const disabled = edit.locked || busy || !online;
-  const selected = rows.find((entry) => entry.id === selectedId);
+  const applicationWritable = useApplicationMutation("vitals");
+  canAdd = canAdd && applicationWritable;
+  canEdit = canEdit && applicationWritable;
+  canDelete = canDelete && applicationWritable;
+  const unavailable = busy || !online || !applicationWritable;
+  const measurements = rows.filter(
+    (entry) => entry.field.key !== "chiefComplaint" && !entry.field.protected,
+  );
+  const selected =
+    section === "complaint"
+      ? rows.find((entry) => entry.field.key === "chiefComplaint")
+      : measurements.find((entry) => entry.id === selectedId);
+  const originalEntry = original.find((entry) => entry.id === selected?.id);
+  const isNew = !!selected && !originalEntry;
+  const editable = !unavailable && (isNew ? canAdd : canEdit && !edit.locked);
+  const dirty =
+    JSON.stringify(rows.map((entry) => entry.field)) !==
+    JSON.stringify(original.map((entry) => entry.field));
   const name = (field: Row) =>
     field[ar ? "nameAr" : "nameEn"] ||
     field[ar ? "nameEn" : "nameAr"] ||
-    field.key ||
     (ar ? "قياس جديد" : "New measurement");
-  const update = (key: string, next: string | boolean) =>
+  const update = (patch: Row) => {
+    if (!selected) return;
     setRows((current) =>
       current.map((entry) =>
-        entry.id === selectedId
-          ? { ...entry, field: { ...entry.field, [key]: next } }
+        entry.id === selected.id
+          ? { ...entry, field: { ...entry.field, ...patch } }
           : entry,
       ),
     );
+  };
+  const updateLinked = (index: number, patch: Row) => {
+    if (!selected) return;
+    update({
+      linkedFields: list(selected.field.linkedFields).map((field, at) =>
+        at === index ? { ...field, ...patch } : field,
+      ),
+    });
+  };
   const remove = (id: string) => {
-    if (disabled) return;
-    const remaining = rows.filter((entry) => entry.id !== id);
+    const entry = rows.find((row) => row.id === id);
+    if (
+      unavailable ||
+      !entry ||
+      entry.field.key === "chiefComplaint" ||
+      entry.field.protected ||
+      (original.some((row) => row.id === id) ? !canDelete : !canAdd)
+    )
+      return;
+    const remaining = rows.filter((row) => row.id !== id);
     setRows(remaining);
     if (id === selectedId) {
-      const index = rows.findIndex((entry) => entry.id === id);
-      setSelected(remaining[Math.min(index, remaining.length - 1)]?.id);
+      const remainingMeasurements = remaining.filter(
+        (row) => row.field.key !== "chiefComplaint" && !row.field.protected,
+      );
+      const index = measurements.findIndex((row) => row.id === id);
+      setSelected(
+        remainingMeasurements[Math.min(index, remainingMeasurements.length - 1)]
+          ?.id,
+      );
     }
   };
   const cancel = () => {
     setRows(original);
     setSelected(
-      original.some((entry) => entry.id === selectedId)
-        ? selectedId
-        : original[0]?.id,
+      original.find(
+        (entry) =>
+          entry.id === selectedId &&
+          entry.field.key !== "chiefComplaint" &&
+          !entry.field.protected,
+      )?.id ||
+        original.find(
+          (entry) =>
+            entry.field.key !== "chiefComplaint" && !entry.field.protected,
+        )?.id,
     );
     setError("");
     edit.end();
   };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (disabled || submitting.current) return;
+    if (unavailable || submitting.current || !dirty) return;
+    const incompleteField = (field: Row) =>
+      ["nameAr", "nameEn"].some((key) => !String(field[key] || "").trim()) ||
+      (fieldType(field) === "select" &&
+        (!list(field.options).length ||
+          list(field.options).some(
+            (option) =>
+              !String(option.nameAr || "").trim() ||
+              !String(option.nameEn || "").trim(),
+          )));
     const incomplete = rows.find((entry) =>
-      ["key", "nameAr", "nameEn"].some(
-        (key) => !String(entry.field[key] || "").trim(),
-      ),
+      [entry.field, ...list(entry.field.linkedFields)].some(incompleteField),
     );
-    if (!rows.length || incomplete) {
-      if (incomplete) setSelected(incomplete.id);
+    if (incomplete) {
+      setSection(
+        incomplete.field.key === "chiefComplaint"
+          ? "complaint"
+          : "measurements",
+      );
+      setSelected(incomplete.id);
       setError(
         ar
-          ? "أكمل رمز القياس واسمه بالعربية والإنجليزية لكل قياس."
-          : "Complete the key, Arabic name and English name for each measurement.",
+          ? "أكمل الاسم بالعربية والإنجليزية لكل حقل وخيار."
+          : "Complete the Arabic and English names for every field and option.",
       );
       return;
     }
@@ -91,7 +174,28 @@ export function VitalsSettings({
     setBusy(true);
     setError("");
     try {
-      await onSave({ ...value, fields: rows.map((entry) => entry.field) });
+      const result = await onSave({
+        ...value,
+        fields: rows.map((entry) => entry.field),
+      });
+      const savedValue =
+        result && typeof result === "object" && "value" in result
+          ? (result as Row).value
+          : undefined;
+      const savedFields =
+        savedValue && Array.isArray(savedValue.fields)
+          ? list(savedValue.fields)
+          : rows.map((entry) => entry.field);
+      const saved = savedFields.map((field, index) => ({
+        id:
+          rows.find((entry) => field.key && entry.field.key === field.key)
+            ?.id ||
+          rows[index]?.id ||
+          crypto.randomUUID(),
+        field: structuredClone(field),
+      }));
+      setRows(saved);
+      setOriginal(saved);
       edit.end();
       notify(ar ? "تم حفظ القياسات" : "Measurements saved");
       changed();
@@ -104,137 +208,621 @@ export function VitalsSettings({
       setBusy(false);
     }
   };
+  const types = [
+    ["number", ar ? "رقم" : "Number"],
+    ["text", ar ? "نص قصير" : "Short text"],
+    ["textarea", ar ? "نص طويل" : "Long text"],
+    ["select", ar ? "قائمة خيارات" : "Select list"],
+    ["date", ar ? "تاريخ" : "Date"],
+    ["boolean", ar ? "نعم / لا" : "Yes / no"],
+  ];
+  const typeControl = (
+    field: Row,
+    change: (patch: Row) => void,
+    disabled: boolean,
+    prefix: string,
+  ) => (
+    <label className="field">
+      <span>{ar ? "نوع الحقل" : "Field type"}</span>
+      <select
+        name={prefix + "type"}
+        value={fieldType(field)}
+        disabled={
+          disabled ||
+          numericKeys.has(field.key) ||
+          field.key === "chiefComplaint" ||
+          (fieldType(field) === "select" &&
+            original.some((entry) =>
+              [entry.field, ...list(entry.field.linkedFields)].some(
+                (old) =>
+                  field.key &&
+                  old.key === field.key &&
+                  list(old.options).length > 0,
+              ),
+            ) &&
+            !canDelete)
+        }
+        onChange={(event) =>
+          change({
+            type: event.target.value,
+            ...(event.target.value === "select"
+              ? { options: field.options || [] }
+              : { options: undefined }),
+            ...(event.target.value !== "number" ? { unit: undefined } : {}),
+          })
+        }
+      >
+        {types.map(([key, label]) => (
+          <option
+            value={key}
+            key={key}
+            disabled={
+              key === "select" && !canAdd && fieldType(field) !== "select"
+            }
+          >
+            {label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const optionControls = (
+    field: Row,
+    change: (patch: Row) => void,
+    originalField: Row | undefined,
+    prefix: string,
+  ) =>
+    fieldType(field) === "select" && (
+      <div className="vitals-settings-options">
+        <h4>{ar ? "خيارات الحقل" : "Field options"}</h4>
+        {list(field.options).map((option, index) => {
+          const persisted = list(originalField?.options).some(
+            (item) => item.value === option.value,
+          );
+          const disabled =
+            unavailable || (persisted ? !canEdit || edit.locked : !canAdd);
+          const removable = persisted ? canDelete : canAdd;
+          return (
+            <div className="vitals-settings-choice" key={option.value}>
+              <label className="field">
+                <span>{ar ? "الخيار بالعربية" : "Arabic option"}</span>
+                <input
+                  name={prefix + "optionAr-" + index}
+                  dir="rtl"
+                  value={option.nameAr || ""}
+                  disabled={disabled}
+                  required
+                  onChange={(event) =>
+                    change({
+                      options: list(field.options).map((item, at) =>
+                        at === index
+                          ? { ...item, nameAr: event.target.value }
+                          : item,
+                      ),
+                    })
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>{ar ? "الخيار بالإنجليزية" : "English option"}</span>
+                <input
+                  name={prefix + "optionEn-" + index}
+                  dir="ltr"
+                  value={option.nameEn || ""}
+                  disabled={disabled}
+                  required
+                  onChange={(event) =>
+                    change({
+                      options: list(field.options).map((item, at) =>
+                        at === index
+                          ? { ...item, nameEn: event.target.value }
+                          : item,
+                      ),
+                    })
+                  }
+                />
+              </label>
+              {removable && (
+                <button
+                  type="button"
+                  disabled={unavailable}
+                  aria-label={ar ? "حذف الخيار" : "Delete option"}
+                  onClick={() =>
+                    change({
+                      options: list(field.options).filter(
+                        (_, at) => at !== index,
+                      ),
+                    })
+                  }
+                >
+                  <Trash2 size={17} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          );
+        })}
+        {canAdd && (
+          <button
+            type="button"
+            disabled={unavailable}
+            onClick={() =>
+              change({
+                options: [
+                  ...list(field.options),
+                  {
+                    value: "option_" + crypto.randomUUID().replaceAll("-", ""),
+                    nameAr: "",
+                    nameEn: "",
+                  },
+                ],
+              })
+            }
+          >
+            <Plus size={17} aria-hidden="true" />{" "}
+            {ar ? "إضافة خيار" : "Add option"}
+          </button>
+        )}
+      </div>
+    );
   return (
     <section className="card vitals-settings">
-      <form className="vitals-settings-form" onSubmit={submit}>
-        <div className="vitals-settings-layout">
-          <aside
-            className="vitals-settings-list"
-            aria-label={ar ? "القياسات الحالية" : "Current measurements"}
-          >
-            <h2>
-              {ar ? "القياسات الحالية" : "Current measurements"}{" "}
-              <bdi>({rows.length})</bdi>
-            </h2>
-            <ul>
-              {rows.map((entry) => (
-                <li key={entry.id} data-selected={entry.id === selectedId}>
-                  <button
-                    type="button"
-                    className="vitals-settings-option"
-                    aria-pressed={entry.id === selectedId}
-                    aria-controls="vitals-settings-details"
-                    disabled={busy}
-                    onClick={() => setSelected(entry.id)}
-                  >
-                    <span className="vitals-settings-option-copy">
-                      <strong dir="auto">{name(entry.field)}</strong>
-                      <small dir={ar ? "ltr" : "rtl"}>
-                        {entry.field[ar ? "nameEn" : "nameAr"] || "—"}
-                      </small>
-                    </span>
-                    <span
-                      className="vitals-settings-requirement"
-                      data-required={!!entry.field.required}
-                    >
-                      {entry.field.required
-                        ? ar
-                          ? "مطلوب"
-                          : "Required"
-                        : ar
-                          ? "اختياري"
-                          : "Optional"}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className="vitals-settings-remove"
-                    disabled={disabled}
-                    aria-label={
-                      (ar ? "حذف القياس: " : "Delete measurement: ") +
-                      name(entry.field)
-                    }
-                    onClick={() => remove(entry.id)}
-                  >
-                    <Trash2 size={18} aria-hidden="true" />
-                  </button>
+      {rows.some((entry) => entry.field.protected) && (
+        <section
+          className="vitals-system-catalog"
+          aria-label={
+            ar ? "القياسات الأساسية الثابتة" : "Fixed system measurements"
+          }
+        >
+          <h2>
+            {ar ? "القياسات الأساسية الثابتة" : "Fixed system measurements"}
+          </h2>
+          <p className="muted">
+            {ar
+              ? "ثابتة في النظام ولا يمكن تعديل تعريفاتها أو حذفها."
+              : "Built into the system; their definitions cannot be edited or deleted."}
+          </p>
+          <ul>
+            {rows
+              .filter((entry) => entry.field.protected)
+              .map((entry) => (
+                <li key={entry.id}>
+                  <strong>{name(entry.field)}</strong>
+                  <span dir="ltr">{entry.field.unit}</span>
                 </li>
               ))}
-            </ul>
-            <button
-              type="button"
-              className="vitals-settings-add"
-              disabled={disabled}
-              onClick={() => {
-                const entry = {
-                  id: crypto.randomUUID(),
-                  field: { required: false },
-                };
-                setRows([...rows, entry]);
-                setSelected(entry.id);
-              }}
+          </ul>
+        </section>
+      )}
+      <div
+        className="vitals-settings-tabs"
+        role="tablist"
+        aria-label={
+          ar ? "إعدادات الشكوى والقياسات" : "Complaint and measurement settings"
+        }
+      >
+        <button
+          type="button"
+          role="tab"
+          id="complaint-tab"
+          aria-controls="measurements-panel"
+          aria-selected={section === "complaint"}
+          onClick={() => setSection("complaint")}
+        >
+          {ar ? "الشكوى الرئيسية" : "Chief complaint"}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="measurements-tab"
+          aria-controls="measurements-panel"
+          aria-selected={section === "measurements"}
+          onClick={() => setSection("measurements")}
+        >
+          {ar ? "القياسات" : "Measurements"}
+        </button>
+      </div>
+      <form className="vitals-settings-form" onSubmit={submit}>
+        <div
+          className="vitals-settings-layout"
+          data-section={section}
+          role="tabpanel"
+          id="measurements-panel"
+          aria-labelledby={
+            section === "complaint" ? "complaint-tab" : "measurements-tab"
+          }
+        >
+          {section === "measurements" && (
+            <aside
+              className="vitals-settings-list"
+              aria-label={ar ? "القياسات" : "Measurements"}
             >
-              <Plus size={20} aria-hidden="true" />{" "}
-              {ar ? "إضافة قياس" : "Add measurement"}
-            </button>
-          </aside>
+              <ul>
+                {measurements.map((entry) => (
+                  <li key={entry.id} data-selected={entry.id === selectedId}>
+                    <button
+                      type="button"
+                      className="vitals-settings-option"
+                      aria-pressed={entry.id === selectedId}
+                      aria-controls="vitals-settings-details"
+                      disabled={busy}
+                      onClick={() => setSelected(entry.id)}
+                    >
+                      <span className="vitals-settings-option-copy">
+                        <strong dir="auto">{name(entry.field)}</strong>
+                        <small dir={ar ? "ltr" : "rtl"}>
+                          {entry.field[ar ? "nameEn" : "nameAr"] || "—"}
+                        </small>
+                      </span>
+                      <span
+                        className="vitals-settings-requirement"
+                        data-required={!!entry.field.required}
+                      >
+                        {entry.field.required
+                          ? ar
+                            ? "مطلوب"
+                            : "Required"
+                          : ar
+                            ? "اختياري"
+                            : "Optional"}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {canAdd && (
+                <button
+                  type="button"
+                  className="vitals-settings-add"
+                  disabled={unavailable}
+                  onClick={() => {
+                    const entry = {
+                      id: crypto.randomUUID(),
+                      field: {
+                        key: "",
+                        nameAr: "",
+                        nameEn: "",
+                        type: "number",
+                        required: false,
+                      },
+                    };
+                    setRows([...rows, entry]);
+                    setSelected(entry.id);
+                  }}
+                >
+                  <Plus size={20} aria-hidden="true" />{" "}
+                  {ar ? "إضافة قياس" : "Add measurement"}
+                </button>
+              )}
+            </aside>
+          )}
           <section
             className="vitals-settings-details"
             id="vitals-settings-details"
             aria-label={ar ? "تفاصيل القياس" : "Measurement details"}
           >
-            <header>
-              <h2>{ar ? "تفاصيل القياس" : "Measurement details"}</h2>
-              {selected && (
-                <button
-                  type="button"
-                  className="vitals-settings-delete"
-                  disabled={disabled}
-                  onClick={() => remove(selected.id)}
-                >
-                  <Trash2 size={18} aria-hidden="true" />{" "}
-                  {ar ? "حذف القياس" : "Delete measurement"}
-                </button>
-              )}
-            </header>
+            {section !== "complaint" && (
+              <header>
+                <h2>{ar ? "تفاصيل القياس" : "Measurement details"}</h2>
+                {selected && (isNew ? canAdd : canDelete) && (
+                  <button
+                    type="button"
+                    className="vitals-settings-delete"
+                    disabled={unavailable}
+                    onClick={() => remove(selected.id)}
+                  >
+                    <Trash2 size={18} aria-hidden="true" />{" "}
+                    {ar ? "حذف" : "Delete"}
+                  </button>
+                )}
+              </header>
+            )}
             {selected ? (
-              <fieldset disabled={disabled}>
-                {[
-                  ["nameAr", ar ? "الاسم بالعربية" : "Arabic name", "rtl"],
-                  ["nameEn", ar ? "الاسم بالإنجليزية" : "English name", "ltr"],
-                  ["key", ar ? "رمز القياس" : "Measurement key", "ltr"],
-                  ["unit", ar ? "الوحدة" : "Unit", "ltr"],
-                ].map(([key, label, direction]) => (
-                  <label className="field" key={key}>
-                    <span>{label}</span>
-                    <input
-                      name={key}
-                      dir={direction}
-                      value={selected.field[key] ?? ""}
-                      required={key !== "unit"}
-                      onChange={(event) => update(key, event.target.value)}
-                    />
-                  </label>
-                ))}
-                <div className="vitals-settings-required">
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      name="required"
-                      checked={!!selected.field.required}
-                      onChange={(event) =>
-                        update("required", event.target.checked)
-                      }
-                    />
-                    {ar ? "مطلوب" : "Required"}
-                  </label>
-                  <p>
-                    {ar
-                      ? "يجب إدخال هذا القياس عند تسجيل المريض"
-                      : "This measurement must be entered when registering the patient"}
-                  </p>
-                </div>
-              </fieldset>
+              <>
+                <fieldset disabled={!editable}>
+                  {[
+                    ["nameAr", ar ? "الاسم بالعربية" : "Arabic name", "rtl"],
+                    [
+                      "nameEn",
+                      ar ? "الاسم بالإنجليزية" : "English name",
+                      "ltr",
+                    ],
+                  ].map(([key, label, direction]) => (
+                    <label className="field" key={key}>
+                      <span>{label}</span>
+                      <input
+                        name={key}
+                        dir={direction}
+                        value={selected.field[key] ?? ""}
+                        required
+                        onChange={(event) =>
+                          update({ [key]: event.target.value })
+                        }
+                      />
+                    </label>
+                  ))}
+                  {typeControl(selected.field, update, !editable, "")}
+                  {section !== "complaint" &&
+                    fieldType(selected.field) === "number" && (
+                      <label className="field">
+                        <span>{ar ? "الوحدة" : "Unit"}</span>
+                        <input
+                          name="unit"
+                          dir="ltr"
+                          value={selected.field.unit || ""}
+                          readOnly={numericKeys.has(selected.field.key)}
+                          onChange={(event) =>
+                            update({ unit: event.target.value })
+                          }
+                        />
+                      </label>
+                    )}
+                  {section !== "complaint" && (
+                    <label className="field">
+                      <span>{ar ? "رمز القياس" : "Measurement key"}</span>
+                      <input
+                        name="key"
+                        aria-label={ar ? "رمز القياس" : "Measurement key"}
+                        aria-describedby="vitals-measurement-key-hint"
+                        dir="ltr"
+                        value={selected.field.key || ""}
+                        readOnly
+                        placeholder={
+                          ar
+                            ? "ينشأ تلقائيًا عند الحفظ"
+                            : "Generated automatically when saved"
+                        }
+                      />
+                      <small
+                        className="vitals-settings-hint"
+                        id="vitals-measurement-key-hint"
+                      >
+                        {ar
+                          ? "ينشئ النظام الرمز ويحافظ عليه تلقائيًا."
+                          : "The system creates and preserves this key automatically."}
+                      </small>
+                    </label>
+                  )}
+                  <div className="vitals-settings-required">
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        name="required"
+                        checked={!!selected.field.required}
+                        disabled={section === "complaint"}
+                        onChange={(event) =>
+                          update({ required: event.target.checked })
+                        }
+                      />
+                      {ar ? "مطلوب" : "Required"}
+                    </label>
+                    <p>
+                      {section === "complaint"
+                        ? ar
+                          ? "تُسجل الشكوى الرئيسية بصورة مستقلة مع الزيارة."
+                          : "The chief complaint is recorded separately with the visit."
+                        : ar
+                          ? "يجب إدخال هذا القياس عند تسجيل دخول المريض لغرفة الكشف"
+                          : "This measurement must be entered when the patient enters the examination room"}
+                    </p>
+                  </div>
+                </fieldset>
+                {optionControls(
+                  selected.field,
+                  update,
+                  originalEntry?.field,
+                  "",
+                )}
+                {section !== "complaint" && (
+                  <section
+                    className="vitals-settings-linked"
+                    aria-label={ar ? "الحقول المرتبطة" : "Linked fields"}
+                  >
+                    <header>
+                      <div>
+                        <h3>{ar ? "الحقول المرتبطة" : "Linked fields"}</h3>
+                        <p>
+                          {ar
+                            ? "أضف تفاصيل تُسجل مع هذا القياس في الزيارة."
+                            : "Add details recorded alongside this measurement during a visit."}
+                        </p>
+                      </div>
+                    </header>
+                    {selected.field.key === "height" && (
+                      <div className="vitals-settings-height-posture">
+                        <h4>{ar ? "وضع قياس الطول" : "Height posture"}</h4>
+                        <label className="field">
+                          <span>
+                            {ar
+                              ? "وضع قياس الطول الافتراضي"
+                              : "Default height posture"}
+                          </span>
+                          <select
+                            name="defaultPosture"
+                            aria-label={
+                              ar
+                                ? "وضع قياس الطول الافتراضي"
+                                : "Default height posture"
+                            }
+                            disabled={!editable}
+                            value={selected.field.defaultPosture || "standing"}
+                            onChange={(event) =>
+                              update({ defaultPosture: event.target.value })
+                            }
+                          >
+                            <option value="standing">
+                              {ar ? "واقف" : "Standing"}
+                            </option>
+                            <option value="recumbent">
+                              {ar ? "مستلقي" : "Recumbent"}
+                            </option>
+                          </select>
+                        </label>
+                        <p>
+                          {ar
+                            ? "حقل قائمة خيارات أساسي يُحفظ مع الطول."
+                            : "A built-in select field saved with height."}
+                        </p>
+                      </div>
+                    )}
+                    {list(selected.field.linkedFields).map((field, index) => {
+                      const oldField = list(
+                        originalEntry?.field.linkedFields,
+                      ).find((old) => field.key && old.key === field.key);
+                      const linkEditable =
+                        !unavailable &&
+                        (!oldField ? canAdd : canEdit && !edit.locked);
+                      const linkRemovable =
+                        !unavailable && (!oldField ? canAdd : canDelete);
+                      return (
+                        <div
+                          className="vitals-settings-linked-card"
+                          key={field.key || "new-" + index}
+                        >
+                          <header>
+                            <h4>
+                              {name(field) ===
+                              (ar ? "قياس جديد" : "New measurement")
+                                ? ar
+                                  ? "حقل مرتبط جديد"
+                                  : "New linked field"
+                                : name(field)}
+                            </h4>
+                            {(!oldField ? canAdd : canDelete) && (
+                              <button
+                                type="button"
+                                className="vitals-settings-delete"
+                                disabled={!linkRemovable}
+                                aria-label={
+                                  (ar
+                                    ? "حذف الحقل المرتبط: "
+                                    : "Delete linked field: ") + name(field)
+                                }
+                                onClick={() =>
+                                  update({
+                                    linkedFields: list(
+                                      selected.field.linkedFields,
+                                    ).filter((_, at) => at !== index),
+                                  })
+                                }
+                              >
+                                <Trash2 size={17} aria-hidden="true" />{" "}
+                                {ar ? "حذف" : "Delete"}
+                              </button>
+                            )}
+                          </header>
+                          <fieldset disabled={!linkEditable}>
+                            {[
+                              [
+                                "nameAr",
+                                ar ? "الاسم بالعربية" : "Arabic name",
+                                "rtl",
+                              ],
+                              [
+                                "nameEn",
+                                ar ? "الاسم بالإنجليزية" : "English name",
+                                "ltr",
+                              ],
+                            ].map(([key, label, direction]) => (
+                              <label className="field" key={key}>
+                                <span>{label}</span>
+                                <input
+                                  name={"linked-" + index + "-" + key}
+                                  dir={direction}
+                                  required
+                                  value={field[key] || ""}
+                                  onChange={(event) =>
+                                    updateLinked(index, {
+                                      [key]: event.target.value,
+                                    })
+                                  }
+                                />
+                              </label>
+                            ))}
+                            {typeControl(
+                              field,
+                              (patch) => updateLinked(index, patch),
+                              !linkEditable,
+                              "linked-" + index + "-",
+                            )}
+                            <label className="field">
+                              <span>{ar ? "رمز الحقل" : "Field key"}</span>
+                              <input
+                                name={"linked-" + index + "-key"}
+                                dir="ltr"
+                                value={field.key || ""}
+                                readOnly
+                                placeholder={
+                                  ar
+                                    ? "ينشأ تلقائيًا عند الحفظ"
+                                    : "Generated automatically when saved"
+                                }
+                              />
+                            </label>
+                            {fieldType(field) === "number" && (
+                              <label className="field">
+                                <span>{ar ? "الوحدة" : "Unit"}</span>
+                                <input
+                                  name={"linked-" + index + "-unit"}
+                                  dir="ltr"
+                                  value={field.unit || ""}
+                                  onChange={(event) =>
+                                    updateLinked(index, {
+                                      unit: event.target.value,
+                                    })
+                                  }
+                                />
+                              </label>
+                            )}
+                            <label className="check">
+                              <input
+                                type="checkbox"
+                                name={"linked-" + index + "-required"}
+                                checked={!!field.required}
+                                onChange={(event) =>
+                                  updateLinked(index, {
+                                    required: event.target.checked,
+                                  })
+                                }
+                              />
+                              {ar ? "مطلوب" : "Required"}
+                            </label>
+                          </fieldset>
+                          {optionControls(
+                            field,
+                            (patch) => updateLinked(index, patch),
+                            oldField,
+                            "linked-" + index + "-",
+                          )}
+                        </div>
+                      );
+                    })}
+                    {canAdd && (
+                      <button
+                        type="button"
+                        className="vitals-settings-add-link"
+                        disabled={unavailable}
+                        onClick={() =>
+                          update({
+                            linkedFields: [
+                              ...list(selected.field.linkedFields),
+                              {
+                                key: "",
+                                nameAr: "",
+                                nameEn: "",
+                                type: "text",
+                                required: false,
+                              },
+                            ],
+                          })
+                        }
+                      >
+                        <Plus size={18} aria-hidden="true" />{" "}
+                        {ar ? "إضافة حقل مرتبط" : "Add linked field"}
+                      </button>
+                    )}
+                  </section>
+                )}
+              </>
             ) : (
               <p className="vitals-settings-empty">
                 {ar
@@ -250,30 +838,36 @@ export function VitalsSettings({
           </p>
         )}
         <footer className="form-actions vitals-settings-actions">
-          {edit.locked ? (
+          {edit.locked && !dirty && canEdit ? (
             <FormEditButton
               lang={lang}
-              disabled={busy || !online}
+              disabled={unavailable}
               onClick={edit.begin}
             />
           ) : (
-            <>
-              <button
-                type="submit"
-                className="primary"
-                disabled={busy || !online}
-              >
-                {busy ? (
-                  <LoaderCircle size={18} className="spin" aria-hidden="true" />
-                ) : (
-                  <Save size={18} aria-hidden="true" />
-                )}
-                {ar ? "حفظ" : "Save"}
-              </button>
-              <button type="button" onClick={cancel} disabled={busy}>
-                {ar ? "إلغاء" : "Cancel"}
-              </button>
-            </>
+            (dirty || !edit.locked) && (
+              <>
+                <button
+                  type="submit"
+                  className="primary"
+                  disabled={unavailable || !dirty}
+                >
+                  {busy ? (
+                    <LoaderCircle
+                      size={18}
+                      className="spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Save size={18} aria-hidden="true" />
+                  )}
+                  {ar ? "حفظ" : "Save"}
+                </button>
+                <button type="button" onClick={cancel} disabled={busy}>
+                  {ar ? "إلغاء" : "Cancel"}
+                </button>
+              </>
+            )
           )}
         </footer>
       </form>

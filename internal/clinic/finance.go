@@ -255,7 +255,7 @@ func (s *Service) transferReport(w http.ResponseWriter, r *http.Request) {
 			core.Fail(w, r, core.E("invalid_input", 400))
 			return
 		}
-		ctx := financeAuthority(r.Context(), "payments.record", func(tx *sql.Tx) error {
+		ctx := financeAuthority(r.Context(), "payments.create", func(tx *sql.Tx) error {
 			if err := appointmentReportIdentity(r.Context(), tx, in.AppointmentID, in.PatientID, in.VisitID); err != nil {
 				return err
 			}

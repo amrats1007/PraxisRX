@@ -48,7 +48,7 @@ export function TreatmentPlan({
       className="clinical-treatment-plan"
     >
       <State resource={records}>
-        {write ? (
+        {(current ? write : hasPermission(actor, "clinical.create")) ? (
           <CommandForm
             key={`${current?.id || "new"}:${current?.version || 0}`}
             editFirst={!!current}

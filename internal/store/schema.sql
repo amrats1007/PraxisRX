@@ -51,9 +51,12 @@ CREATE TABLE IF NOT EXISTS public_assets(id TEXT PRIMARY KEY,kind TEXT NOT NULL 
 CREATE TABLE IF NOT EXISTS print_paper_assets(id TEXT PRIMARY KEY,media_type TEXT NOT NULL,blob_key TEXT NOT NULL UNIQUE,hash TEXT NOT NULL,actor_id TEXT NOT NULL,created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS print_templates(id TEXT PRIMARY KEY, name TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', tested_at TEXT, tested_by TEXT, test_reason TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS print_artifacts(id TEXT PRIMARY KEY, patient_id TEXT NOT NULL REFERENCES patients(id), record_id TEXT NOT NULL REFERENCES records(id), template_id TEXT NOT NULL REFERENCES print_templates(id), template_version INTEGER NOT NULL, record_version INTEGER NOT NULL, hash TEXT NOT NULL, blob_key TEXT NOT NULL, created_by TEXT NOT NULL, created_at TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS growth_packs(id TEXT PRIMARY KEY, name TEXT NOT NULL, reference TEXT NOT NULL, version TEXT NOT NULL, source_url TEXT NOT NULL, checksum TEXT NOT NULL, body TEXT NOT NULL, validated_by TEXT, validated_at TEXT, active INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS backups(id TEXT PRIMARY KEY, path TEXT NOT NULL, hash TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS commands(actor_id TEXT NOT NULL, command_key TEXT NOT NULL, action TEXT NOT NULL, resource TEXT NOT NULL, payload_hash TEXT NOT NULL, response TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(actor_id,command_key));
+CREATE TABLE IF NOT EXISTS command_permissions(actor_id TEXT NOT NULL,command_key TEXT NOT NULL,requirements TEXT NOT NULL,PRIMARY KEY(actor_id,command_key),FOREIGN KEY(actor_id,command_key) REFERENCES commands(actor_id,command_key));
+CREATE TABLE IF NOT EXISTS command_applications(actor_id TEXT NOT NULL,command_key TEXT NOT NULL,applications TEXT NOT NULL,PRIMARY KEY(actor_id,command_key),FOREIGN KEY(actor_id,command_key) REFERENCES commands(actor_id,command_key));
+CREATE TABLE IF NOT EXISTS application_access(application_id TEXT PRIMARY KEY,closed INTEGER NOT NULL CHECK(closed IN (0,1)),version INTEGER NOT NULL CHECK(version>0),updated_by TEXT NOT NULL,updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS data_migrations(key TEXT PRIMARY KEY,applied_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS audit(id TEXT PRIMARY KEY, actor_id TEXT NOT NULL, action TEXT NOT NULL, resource TEXT NOT NULL, created_at TEXT NOT NULL, request_id TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS outbox(seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, actor_id TEXT NOT NULL, action TEXT NOT NULL, resource TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS notification_reads(user_id TEXT NOT NULL REFERENCES users(id), event_id TEXT NOT NULL, read_at TEXT NOT NULL, PRIMARY KEY(user_id,event_id));
@@ -85,3 +88,6 @@ CREATE INDEX IF NOT EXISTS patient_recent ON patients(created_at,id);
 CREATE INDEX IF NOT EXISTS appointment_recent ON appointments(created_at,id);
 CREATE INDEX IF NOT EXISTS visit_recent ON visits(created_at,id);
 CREATE INDEX IF NOT EXISTS registry_timeline ON registry_history(patient_id,created_at,id);
+
+
+CREATE TABLE IF NOT EXISTS measurement_catalog_history(key TEXT PRIMARY KEY,body TEXT NOT NULL,applied_at TEXT NOT NULL);

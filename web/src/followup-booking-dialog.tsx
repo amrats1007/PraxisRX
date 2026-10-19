@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useApplicationGate } from "./application-access";
 import { PatientName } from "./patient-name";
 import { api, ApiError, type Row } from "./api";
 import { money, timestamp, useApp, useResource } from "./ui";
@@ -32,6 +33,7 @@ export function FollowupBookingDialog({
   onClose: () => void;
   onSaved: (context: Row) => void;
 }) {
+  const applicationWritable = useApplicationGate();
   const {
       actor,
       lang,
@@ -177,6 +179,8 @@ export function FollowupBookingDialog({
     if (
       busy ||
       !online ||
+      !applicationWritable("appointments") ||
+      !applicationWritable("tasks") ||
       !owns() ||
       (!exact && (unresolved || review || active))
     )
@@ -357,7 +361,16 @@ export function FollowupBookingDialog({
           {ar ? "حجز موعد" : "Book appointment"}
         </button>
       </div>
-      <fieldset disabled={busy || unresolved || review || !!active}>
+      <fieldset
+        disabled={
+          busy ||
+          unresolved ||
+          review ||
+          !!active ||
+          !applicationWritable("appointments") ||
+          !applicationWritable("tasks")
+        }
+      >
         <div className="form-grid">
           <label className="field">
             <span>{ar ? "تاريخ الموعد" : "Appointment date"}</span>
@@ -482,8 +495,16 @@ export function FollowupBookingDialog({
             ? "الحجز لا يُثبت الحضور"
             : "Arrival is recorded when the child attends"}
         </small>
-        {unresolved ? (
-          <button disabled={busy || !online} onClick={() => execute(true)}>
+        {unresolved && !busy ? (
+          <button
+            disabled={
+              busy ||
+              !online ||
+              !applicationWritable("appointments") ||
+              !applicationWritable("tasks")
+            }
+            onClick={() => execute(true)}
+          >
             {ar ? "إعادة نفس محاولة الحجز" : "Retry same booking"}
           </button>
         ) : (
@@ -492,6 +513,8 @@ export function FollowupBookingDialog({
             disabled={
               busy ||
               !online ||
+              !applicationWritable("appointments") ||
+              !applicationWritable("tasks") ||
               review ||
               !!active ||
               !selectedStart ||

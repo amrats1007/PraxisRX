@@ -1,3 +1,4 @@
+import { resourceAccess } from "./permissions";
 import { type Row } from "./api";
 import { Card, useApp, useResource } from "./ui";
 import { hasPermission } from "./workspace-model";
@@ -17,7 +18,7 @@ export function PatientGuardianLinks({
 }) {
   const { actor, lang } = useApp(),
     ar = lang === "ar",
-    allowed = hasPermission(actor, "guardians.manage");
+    allowed = resourceAccess(actor, "guardians.manage");
   const guardians = useResource<Row[]>(
     allowed ? "/staff/guardians?search=&limit=25" : null,
   );
@@ -43,10 +44,12 @@ export function PatientGuardianLinks({
           </p>
         )}
         <BindingReview patientId={patient.id} />
-        <VerifyBinding
-          patientId={patient.id}
-          guardians={guardians.data || []}
-        />
+        {hasPermission(actor, "guardians.create") && (
+          <VerifyBinding
+            patientId={patient.id}
+            guardians={guardians.data || []}
+          />
+        )}
       </Card>
       <ChildRequestReview patientId={patient.id} />
       <ProvisionGuardian />

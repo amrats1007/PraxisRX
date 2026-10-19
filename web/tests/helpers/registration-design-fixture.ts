@@ -47,13 +47,16 @@ export async function registrationDesignFixture(
   await serveRegistrationBuild(page);
   const fixture = await receptionFixture(page, {
     permissions: patientOnly
-      ? ["patients.register", ...extraPermissions]
+      ? ["patients.register", "patients.create", ...extraPermissions]
       : [
           "queue.read",
           "queue.manage",
+          "visits.create",
           "appointments.manage",
+          "appointments.create",
           "patients.read",
           "patients.register",
+          "patients.create",
           ...extraPermissions,
         ],
     lang,

@@ -97,8 +97,8 @@ func (a *App) fileScope(ctx context.Context, q sqlQuery, user core.Actor, patien
 		if n != 1 {
 			return core.E("not_found", 404)
 		}
-	} else if !write && owner != user.ID && !user.Can("clinical.read") && !(order != "" && user.Can("results.capture")) && !(thread != "" && user.Can("chat.use")) {
-		if len(attachmentIDs) != 1 || !user.Can("payments.verify") || record != "" || order != "" || thread != "" {
+	} else if !write && owner != user.ID && !user.Can("clinical.read") && !(order != "" && core.CanAny(user, "results.read|results.capture|results.create")) && !(thread != "" && core.CanAny(user, "chat.use|chat.create")) {
+		if len(attachmentIDs) != 1 || !core.CanAny(user, "payments.read|payments.verify") || record != "" || order != "" || thread != "" {
 			return core.E("forbidden", 403)
 		}
 		if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM payment_reports p JOIN attachments f ON f.id=p.proof_id AND f.patient_id=p.patient_id WHERE f.id=? AND f.patient_id=? AND f.record_id IS NULL AND f.test_order_id IS NULL AND f.thread_id IS NULL AND NOT EXISTS(SELECT 1 FROM external_result_files ef WHERE ef.attachment_id=f.id)", attachmentIDs[0], patient).Scan(&n); err != nil {
@@ -453,7 +453,7 @@ func (a *App) download(w http.ResponseWriter, r *http.Request) {
 	user := core.ActorFrom(r.Context())
 	// The extra sign-only route grant is ONLY for the external review workflow.
 	// In particular, it cannot reactivate a prior uploader's general-file rights.
-	if user.Portal == "staff" && user.Can("clinical.sign") && !user.Can("attachments.upload") && !user.Can("clinical.read") && !user.Can("results.capture") && !user.Can("chat.use") && !user.Can("payments.verify") {
+	if user.Portal == "staff" && user.Can("clinical.sign") && !user.Can("attachments.upload") && !user.Can("clinical.read") && !core.CanAny(user, "results.read|results.capture|results.create") && !core.CanAny(user, "chat.use|chat.create") && !core.CanAny(user, "payments.read|payments.verify") {
 		var linked int
 		if err = a.Engine.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM external_result_files WHERE attachment_id=?", v.ID).Scan(&linked); err != nil {
 			core.Fail(w, r, err)

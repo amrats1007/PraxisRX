@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useApplicationGate } from "./application-access";
 import { api, type Row } from "./api";
 import { Card, Empty, State, useApp, useResource } from "./ui";
 import { PatientSearch, PatientIdentity } from "./patient-search";
@@ -11,6 +12,7 @@ import {
 } from "./reception-command";
 import "./reception-apps.css";
 export function FamilyMessages({ clinic }: { clinic: Row }) {
+  const applicationWritable = useApplicationGate();
   const {
       actor,
       lang,
@@ -101,7 +103,9 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
   const owns = () =>
     mounted.current &&
     live.current.actor?.id === owner &&
-    live.current.c.messaging &&
+    !!live.current.actor?.permissions.some(
+      (p) => p === "*" || p === "chat.create",
+    ) &&
     live.current.c.registryRead &&
     !live.current.receptionAccessPending &&
     live.current.patient?.id === patient?.id &&
@@ -113,6 +117,7 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
   const create = async () => {
     if (
       !owns() ||
+      !applicationWritable("chat") ||
       busy ||
       !online ||
       !patient ||
@@ -231,7 +236,14 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
                 void create();
               }}
             >
-              <fieldset disabled={busy || unresolved || receptionAccessPending}>
+              <fieldset
+                disabled={
+                  busy ||
+                  unresolved ||
+                  receptionAccessPending ||
+                  !applicationWritable("chat")
+                }
+              >
                 <label>
                   {ar ? "جهة اتصال أسرة متحققة" : "Verified family recipient"}
                   <select
@@ -266,11 +278,12 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
                 disabled={
                   busy ||
                   !online ||
+                  !applicationWritable("chat") ||
                   receptionAccessPending ||
                   (!unresolved && (!fields.guardianId || !fields.title?.trim()))
                 }
               >
-                {unresolved
+                {unresolved && !busy
                   ? ar
                     ? "إعادة نفس محاولة إنشاء المحادثة"
                     : "Retry same conversation creation"

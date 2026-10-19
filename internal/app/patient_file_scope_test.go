@@ -9,7 +9,7 @@ import (
 
 func TestPatientFileSignOnlyReviewerReadsExactExternalFileWithoutOwnGeneralFileGrant(t *testing.T) {
 	a, _, _ := fileFixture(t)
-	capture := fileActor(t, a, "scope-capture", "staff", []string{"results.capture", "attachments.upload"})
+	capture := fileActor(t, a, "scope-capture", "staff", []string{"results.create", "attachments.upload"})
 	reviewer := fileActor(t, a, "scope-reviewer", "staff", []string{"clinical.sign", "attachments.upload"})
 	out := fileJSON(t, a, capture, "POST", "/api/v1/staff/external-results", "scope-source", `{"patientId":"child","name":"Outside report","category":"lab","result":{"text":"Synthetic result"}}`)
 	fileStatus(t, out, 200)

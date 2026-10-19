@@ -1,9 +1,12 @@
+import { resourceAccess } from "./permissions";
 import { PatientRecordBody } from "./patient-record-card";
+import { ApplicationScope, useApplicationGate } from "./application-access";
 import { PatientName } from "./patient-name";
 import { TreatmentPlan } from "./treatment-plan";
 import { VisitResults } from "./visit-results";
 import { ExternalResultCard } from "./external-result-form";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { ResourceLoadingBoundary } from "./resource-loading-boundary";
 import {
   BarChart3,
   CalendarDays,
@@ -24,7 +27,6 @@ import "./clinical-intake.css";
 import { ClinicalNoteField } from "./clinical-note-field";
 import { EncounterDocumentation } from "./encounter-documentation";
 import { PrescriptionComposer } from "./prescription-composer";
-import { GrowthPlot } from "./growth";
 import { ClinicalDatalists } from "./clinical-master";
 import { Attachments } from "./communication";
 import {
@@ -67,7 +69,8 @@ export function Results() {
     });
   return (
     <>
-      {hasPermission(actor, "clinical.write") && <ClinicalDatalists />}
+      {(hasPermission(actor, "clinical.write") ||
+        hasPermission(actor, "clinical.create")) && <ClinicalDatalists />}
       <div className="toolbar">
         <SelectPatient
           patients={patientOptions}
@@ -119,10 +122,18 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
     actor?.permissions.some((p) => p === "*" || p === permission);
   const mayReadClinical = guardian || can("clinical.read");
   const doctor = !guardian && staffWorkspaceRole(actor) === "doctor";
-  const mayWriteClinical = !guardian && can("clinical.write");
+  const mayWriteClinical =
+    !guardian && (can("clinical.create") || can("clinical.write"));
   const mayReadTests =
     guardian ||
-    ["clinical.read", "clinical.write", "results.capture"].some(can);
+    [
+      "clinical.read",
+      "clinical.write",
+      "clinical.create",
+      "clinical.delete",
+      "results.capture",
+      "results.create",
+    ].some(can);
   const [patientId, setPatient] = useState(workflowContext?.patientId || "");
   const [visitId, setVisit] = useState(
     guardian ? "" : workflowContext?.visitId || "",
@@ -138,7 +149,7 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
               "treatmentPlan",
             ]
           : ["records", "clinicalProfile"]),
-        ...(!guardian ? ["growth"] : []),
+        ...(doctor ? ["growth"] : []),
       ]
     : [];
   const documentationTabs = mayWriteClinical
@@ -157,6 +168,18 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
   const availableTabs = [...readTabs, ...documentationTabs, ...followupTabs];
   const [tab, setTab] = useState(availableTabs[0] || "records");
   const tabNavigation = useRef<HTMLElement>(null);
+  const tabPanel = useRef<HTMLDivElement>(null);
+  const [transitionHeight, setTransitionHeight] = useState<number>();
+  const releaseTransitionHeight = useCallback(
+    () => setTransitionHeight(undefined),
+    [],
+  );
+  const selectTab = (key: string) => {
+    if (key === tab) return;
+    // Prevent the page collapsing to a loading message between tab contents.
+    setTransitionHeight(tabPanel.current?.getBoundingClientRect().height);
+    setTab(key);
+  };
   const [, setDraftRevision] = useState(0);
   useEffect(() => {
     if (!availableTabs.includes(tab)) setTab(availableTabs[0] || "records");
@@ -169,8 +192,13 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
     if (guardian || !nav || !active) return;
     const rail = nav.getBoundingClientRect();
     const selected = active.getBoundingClientRect();
-    if (selected.left < rail.left || selected.right > rail.right)
-      active.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const offset =
+      selected.left < rail.left
+        ? selected.left - rail.left
+        : selected.right > rail.right
+          ? selected.right - rail.right
+          : 0;
+    if (offset) nav.scrollBy({ left: offset, behavior: "instant" });
   }, [guardian, patientId, availableTabs.join("|"), tab]);
   useEffect(() => {
     const context =
@@ -316,11 +344,6 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
       ? prefix + "/test-orders?patientId=" + patientId + "&limit=25"
       : null,
   );
-  const growth = useResource<Row>(
-    !guardian && can("clinical.read") && patientId
-      ? "/staff/patients/" + patientId + "/growth"
-      : null,
-  );
   const tabIcons = {
     visitIntake: Stethoscope,
     records: FileText,
@@ -345,7 +368,7 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
         key={key}
         aria-pressed={tab === key}
         aria-controls={!guardian ? "clinical-tab-panel" : undefined}
-        onClick={() => setTab(key)}
+        onClick={() => selectTab(key)}
       >
         {!guardian && <Icon size={18} aria-hidden="true" />}
         <span>
@@ -383,439 +406,406 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
     );
   });
   return (
-    <div
-      className="clinical-workspace"
-      onChange={() => setDraftRevision((revision) => revision + 1)}
+    <ApplicationScope
+      id={
+        tab === "visitIntake"
+          ? "intake"
+          : tab === "test"
+            ? "results"
+            : "clinical"
+      }
     >
-      {doctor && (
-        <div className="clinical-overview">
-          <ClinicalRoomList
-            resource={roomVisits}
-            selectedVisitId={visitId}
-            onSelect={selectRoomVisit}
-            hasUnsaved={(v) => hasUnsavedVisitDrafts(v.patientId, v.id)}
-          />
-          {patientId ? (
-            <ClinicalPatientSummary
-              key={patientId + "|" + visitId}
-              patientId={patientId}
-              visit={activeVisit}
-              tests={tests}
-              onOpenTests={() => setTab("test")}
+      <div
+        className="clinical-workspace"
+        onChange={() => setDraftRevision((revision) => revision + 1)}
+      >
+        {doctor && (
+          <div className="clinical-overview">
+            <ClinicalRoomList
+              resource={roomVisits}
+              selectedVisitId={visitId}
+              onSelect={selectRoomVisit}
+              hasUnsaved={(v) => hasUnsavedVisitDrafts(v.patientId, v.id)}
             />
-          ) : (
-            <section className="clinical-patient-summary clinical-overview-placeholder">
-              <Stethoscope size={30} />
-              <h2>
-                {lang === "ar"
-                  ? "اختر مريضًا من قائمة الغرفة"
-                  : "Select a patient from the room list"}
-              </h2>
-              <p>
-                {lang === "ar"
-                  ? "ستظهر بيانات الزيارة والسجل المرتبط بالمريض هنا."
-                  : "The selected patient’s visit and clinical history appear here."}
-              </p>
-            </section>
-          )}
-        </div>
-      )}
-      {!doctor && (
-        <div className="toolbar">
-          <SelectPatient
-            patients={patientOptions}
-            value={patientId}
-            clinical={doctor}
-            searchable={!doctor}
-            onChange={(v) => {
-              setPatient(v);
-              setVisit("");
-              updateWorkflowContext?.({
-                patientId: v,
-                patientName: patientOptions.find((patient) => patient.id === v)
-                  ?.name,
-                visitId: "",
-              });
-            }}
-          />
-          {!guardian && !doctor && (
-            <label className="field">
-              <span>{t("clinical")}</span>
-              <select
-                aria-label={t("clinical")}
-                value={visitId}
-                onChange={(e) => {
-                  setVisit(e.target.value);
-                  updateWorkflowContext?.({
-                    patientId,
-                    patientName: patientOptions.find(
-                      (patient) => patient.id === patientId,
-                    )?.name,
-                    visitId: e.target.value,
-                  });
-                }}
-              >
-                <option value="">
-                  {lang === "ar" ? "سجل بدون زيارة" : "Record without visit"}
-                </option>
-                {visits.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {field(v, "patientName")} ·{" "}
-                    {date(field(v, "arrivedAt"), lang)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {!guardian && !doctor && (
-            <More
-              resource={visitHistory}
-              label={lang === "ar" ? "تحميل زيارات أقدم" : "Load older visits"}
-            />
-          )}
-          {guardian && (
-            <More
-              resource={patients}
-              label={
-                lang === "ar" ? "تحميل أطفال إضافيين" : "Load more children"
-              }
-            />
-          )}
-          {doctor && (
-            <More
-              resource={patients}
-              label={
-                lang === "ar" ? "تحميل مرضى إضافيين" : "Load more patients"
-              }
-            />
-          )}
-        </div>
-      )}
-      {!guardian && <ClinicalDatalists />}
-      {!guardian && !doctor && patientId && (
-        <div className="callout clinical-context" aria-live="polite">
-          <strong>
-            <PatientName>
-              {patientOptions.find((p) => p.id === patientId)?.name ||
-                (clinicalContext?.patientId === patientId
-                  ? clinicalContext?.patientName
-                  : "")}
-            </PatientName>
-          </strong>
-          <span>
-            {visitId
-              ? activeVisit?.arrivedAt
-                ? date(activeVisit.arrivedAt, lang)
-                : lang === "ar"
-                  ? "الزيارة المحددة"
-                  : "Selected visit"
-              : lang === "ar"
-                ? "سجل تاريخي دون زيارة"
-                : "Historical record without a visit"}
-          </span>
-          <small>
-            {lang === "ar"
-              ? "المسودة مرتبطة بهذا الطفل وهذه الزيارة."
-              : "Drafts are bound to this child and visit."}
-          </small>
-          {activeVisit && (
-            <span>
-              <Badge>{activeVisit.status}</Badge>
-              {activeVisit.clinicalFinalizedAt && <Badge>signed</Badge>}
-            </span>
-          )}
-          {activeVisit &&
-            (activeVisit.chiefComplaint || parse(activeVisit.observations)) && (
-              <p>
-                {activeVisit.chiefComplaint}
-                {Object.entries(parse(activeVisit.observations) || {}).map(
-                  ([key, observation]) => (
-                    <span key={key}>
-                      {" "}
-                      · {t(key)}: {(observation as Row)?.value}{" "}
-                      {(observation as Row)?.unit}
-                    </span>
-                  ),
-                )}
-              </p>
-            )}
-        </div>
-      )}
-      {guardian && <p className="callout">{t("signedOnly")}</p>}
-      {!patientId ? (
-        doctor ? null : (
-          <Card>
-            <Empty />
-          </Card>
-        )
-      ) : (
-        <div className={guardian ? undefined : "clinical-tabbed-surface"}>
-          <nav
-            ref={tabNavigation}
-            className={guardian ? "tabs" : "tabs clinical-workflow-tabs"}
-            aria-label={
-              lang === "ar" ? "أقسام رعاية الطفل" : "Child care sections"
-            }
-          >
-            {guardian ? (
-              <div className="guardian-record-tabs">
-                <div>{navigationButtons}</div>
-              </div>
-            ) : (
-              navigationButtons
-            )}
-          </nav>
-          <div
-            id={!guardian ? "clinical-tab-panel" : undefined}
-            className={guardian ? undefined : "clinical-tab-content"}
-          >
-            {doctor && mayReadClinical && tab === "visitIntake" && (
-              <Card className="clinical-intake-card">
-                {visitId ? (
-                  <VisitIntake
-                    key={patientId + "|" + visitId}
-                    visitId={visitId}
-                    draftKey={intakeDraftKey}
-                    clinical
-                  />
-                ) : (
-                  <p className="muted">
-                    {lang === "ar"
-                      ? "اختر زيارة لعرض الشكوى والقياسات والعلامات الحيوية المسجلة بها."
-                      : "Select a visit to view its complaint, measurements and vital signs."}
-                  </p>
-                )}
-              </Card>
-            )}
-            {mayReadClinical && tab === "records" && (
-              <State
-                resource={records}
-                moreLabel={
-                  lang === "ar" ? "تحميل سجلات أقدم" : "Load older records"
-                }
-              >
-                <div className="timeline">
-                  {!(records.data || []).length &&
-                    (guardian ? (
-                      <Empty />
-                    ) : (
-                      <div className="empty clinical-records-empty">
-                        <span>
-                          <FileText size={30} aria-hidden="true" />
-                        </span>
-                        {t("empty")}
-                      </div>
-                    ))}
-                  {(records.data || []).map((r) => (
-                    <Record
-                      key={r.id}
-                      record={r}
-                      guardian={guardian}
-                      artifacts={(issued.data || []).filter(
-                        (item) => item.recordId === r.id,
-                      )}
-                    />
-                  ))}
-                </div>
-              </State>
-            )}
-            {mayReadClinical && tab === "records" && (
-              <Card
-                title={
-                  lang === "ar"
-                    ? "تصدير السجل الزمني"
-                    : "Export clinical timeline"
-                }
-              >
-                <CommandForm
-                  submitLabel={t("download")}
-                  onSubmit={(v) =>
-                    download(
-                      prefix +
-                        "/records/export?patientId=" +
-                        patientId +
-                        "&format=" +
-                        v.format +
-                        "&from=" +
-                        v.from +
-                        "&to=" +
-                        v.to,
-                      "PraxisRX-timeline-" + patientId + "." + v.format,
-                    )
-                  }
-                >
-                  <Field
-                    name="from"
-                    label={lang === "ar" ? "من تاريخ" : "From"}
-                    type="date"
-                    required
-                  />
-                  <Field
-                    name="to"
-                    label={lang === "ar" ? "إلى تاريخ" : "To"}
-                    type="date"
-                    required
-                  />
-                  <Field
-                    name="format"
-                    label={lang === "ar" ? "صيغة الملف" : "File format"}
-                    required
-                    options={["pdf", "docx", "xlsx"].map((value) => ({
-                      value,
-                      label: value.toUpperCase(),
-                    }))}
-                  />
-                </CommandForm>
-              </Card>
-            )}
-            {mayReadClinical && tab === "clinicalProfile" && (
-              <ClinicalProfile
-                key={patientId}
-                patientId={patientId}
-                guardian={guardian}
-              />
-            )}
-            {doctor &&
-              (mayReadClinical || mayWriteClinical) &&
-              ["medicalExamination", "diagnosis"].includes(tab) &&
-              (visitId ? (
-                <EncounterDocumentation
-                  showTitle={false}
-                  key={patientId + "|" + visitId + "|" + tab}
-                  patientId={patientId}
-                  visitId={visitId}
-                  kind={
-                    tab === "diagnosis" ? "diagnosis" : "medical_examination"
-                  }
-                />
-              ) : (
-                <p className="empty">
-                  {lang === "ar"
-                    ? "اختر زيارة لتسجيل الفحص والتشخيص"
-                    : "Select a visit to document examination and diagnosis"}
-                </p>
-              ))}
-            {mayReadTests && tab === "test" && (
-              <Tests
-                guardian={guardian}
-                patientId={patientId}
-                visitId={visitId}
-                resource={tests}
-              />
-            )}{" "}
-            {!guardian &&
-              tab === "treatmentPlan" &&
-              (mayReadClinical || mayWriteClinical) && (
-                <TreatmentPlan
-                  showTitle={false}
-                  key={patientId + "|" + visitId}
-                  patientId={patientId}
-                  visitId={visitId}
-                />
-              )}
-            {mayWriteClinical && tab === "prescription" && (
-              <PrescriptionComposer
+            {patientId ? (
+              <ClinicalPatientSummary
                 key={patientId + "|" + visitId}
                 patientId={patientId}
-                visitId={visitId}
+                visit={activeVisit}
+                tests={tests}
+                onOpenTests={() => selectTab("test")}
+              />
+            ) : (
+              <section className="clinical-patient-summary clinical-overview-placeholder">
+                <Stethoscope size={30} />
+                <h2>
+                  {lang === "ar"
+                    ? "اختر مريضًا من قائمة الغرفة"
+                    : "Select a patient from the room list"}
+                </h2>
+                <p>
+                  {lang === "ar"
+                    ? "ستظهر بيانات الزيارة والسجل المرتبط بالمريض هنا."
+                    : "The selected patient’s visit and clinical history appear here."}
+                </p>
+              </section>
+            )}
+          </div>
+        )}
+        {!doctor && (
+          <div className="toolbar">
+            <SelectPatient
+              patients={patientOptions}
+              value={patientId}
+              clinical={doctor}
+              searchable={!doctor}
+              onChange={(v) => {
+                setPatient(v);
+                setVisit("");
+                updateWorkflowContext?.({
+                  patientId: v,
+                  patientName: patientOptions.find(
+                    (patient) => patient.id === v,
+                  )?.name,
+                  visitId: "",
+                });
+              }}
+            />
+            {!guardian && !doctor && (
+              <label className="field">
+                <span>{t("clinical")}</span>
+                <select
+                  aria-label={t("clinical")}
+                  value={visitId}
+                  onChange={(e) => {
+                    setVisit(e.target.value);
+                    updateWorkflowContext?.({
+                      patientId,
+                      patientName: patientOptions.find(
+                        (patient) => patient.id === patientId,
+                      )?.name,
+                      visitId: e.target.value,
+                    });
+                  }}
+                >
+                  <option value="">
+                    {lang === "ar" ? "سجل بدون زيارة" : "Record without visit"}
+                  </option>
+                  {visits.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {field(v, "patientName")} ·{" "}
+                      {date(field(v, "arrivedAt"), lang)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {!guardian && !doctor && (
+              <More
+                resource={visitHistory}
+                label={
+                  lang === "ar" ? "تحميل زيارات أقدم" : "Load older visits"
+                }
               />
             )}
-            {mayWriteClinical && tab === "followup" && (
-              <Card>
-                <RecordComposer
-                  key={patientId + "|" + visitId + "|" + tab}
-                  kind="followup"
-                  patientId={patientId}
-                  visitId={visitId}
-                />
-              </Card>
+            {guardian && (
+              <More
+                resource={patients}
+                label={
+                  lang === "ar" ? "تحميل أطفال إضافيين" : "Load more children"
+                }
+              />
             )}
-            {mayWriteClinical && tab === "vaccine" && (
-              <>
-                <VaccineDocumentation
-                  showTitle={false}
-                  key={"documentation|" + patientId + "|" + visitId}
-                  patientId={patientId}
-                  visitId={visitId}
-                />
-                {(can("vaccinations.administer") || can("stock.manage")) && (
-                  <Vaccination
-                    key={"administration|" + patientId + "|" + visitId}
+            {doctor && (
+              <More
+                resource={patients}
+                label={
+                  lang === "ar" ? "تحميل مرضى إضافيين" : "Load more patients"
+                }
+              />
+            )}
+          </div>
+        )}
+        {!guardian && <ClinicalDatalists />}
+        {!guardian && !doctor && patientId && (
+          <div className="callout clinical-context" aria-live="polite">
+            <strong>
+              <PatientName>
+                {patientOptions.find((p) => p.id === patientId)?.name ||
+                  (clinicalContext?.patientId === patientId
+                    ? clinicalContext?.patientName
+                    : "")}
+              </PatientName>
+            </strong>
+            <span>
+              {visitId
+                ? activeVisit?.arrivedAt
+                  ? date(activeVisit.arrivedAt, lang)
+                  : lang === "ar"
+                    ? "الزيارة المحددة"
+                    : "Selected visit"
+                : lang === "ar"
+                  ? "سجل تاريخي دون زيارة"
+                  : "Historical record without a visit"}
+            </span>
+            <small>
+              {lang === "ar"
+                ? "المسودة مرتبطة بهذا الطفل وهذه الزيارة."
+                : "Drafts are bound to this child and visit."}
+            </small>
+            {activeVisit && (
+              <span>
+                <Badge>{activeVisit.status}</Badge>
+                {activeVisit.clinicalFinalizedAt && <Badge>signed</Badge>}
+              </span>
+            )}
+            {activeVisit &&
+              (activeVisit.chiefComplaint ||
+                parse(activeVisit.observations)) && (
+                <p>
+                  {activeVisit.chiefComplaint}
+                  {Object.entries(parse(activeVisit.observations) || {}).map(
+                    ([key, observation]) => (
+                      <span key={key}>
+                        {" "}
+                        · {t(key)}: {(observation as Row)?.value}{" "}
+                        {(observation as Row)?.unit}
+                      </span>
+                    ),
+                  )}
+                </p>
+              )}
+          </div>
+        )}
+        {guardian && <p className="callout">{t("signedOnly")}</p>}
+        {!patientId ? (
+          doctor ? null : (
+            <Card>
+              <Empty />
+            </Card>
+          )
+        ) : (
+          <div className={guardian ? undefined : "clinical-tabbed-surface"}>
+            <nav
+              ref={tabNavigation}
+              className={guardian ? "tabs" : "tabs clinical-workflow-tabs"}
+              aria-label={
+                lang === "ar" ? "أقسام رعاية الطفل" : "Child care sections"
+              }
+            >
+              {guardian ? (
+                <div className="guardian-record-tabs">
+                  <div>{navigationButtons}</div>
+                </div>
+              ) : (
+                navigationButtons
+              )}
+            </nav>
+            <ResourceLoadingBoundary
+              transitionKey={`${patientId}|${visitId}|${tab}`}
+              onReady={releaseTransitionHeight}
+            >
+              <div
+                ref={tabPanel}
+                id={!guardian ? "clinical-tab-panel" : undefined}
+                className={guardian ? undefined : "clinical-tab-content"}
+                aria-busy={transitionHeight !== undefined}
+                style={
+                  transitionHeight === undefined
+                    ? undefined
+                    : { minHeight: transitionHeight }
+                }
+              >
+                {doctor && mayReadClinical && tab === "visitIntake" && (
+                  <Card className="clinical-intake-card">
+                    {visitId ? (
+                      <VisitIntake
+                        key={patientId + "|" + visitId}
+                        visitId={visitId}
+                        draftKey={intakeDraftKey}
+                        clinical
+                      />
+                    ) : (
+                      <p className="muted">
+                        {lang === "ar"
+                          ? "اختر زيارة لعرض الشكوى والقياسات والعلامات الحيوية المسجلة بها."
+                          : "Select a visit to view its complaint, measurements and vital signs."}
+                      </p>
+                    )}
+                  </Card>
+                )}
+                {mayReadClinical && tab === "records" && (
+                  <State
+                    resource={records}
+                    moreLabel={
+                      lang === "ar" ? "تحميل سجلات أقدم" : "Load older records"
+                    }
+                  >
+                    <div className="timeline">
+                      {!(records.data || []).length &&
+                        (guardian ? (
+                          <Empty />
+                        ) : (
+                          <div className="empty clinical-records-empty">
+                            <span>
+                              <FileText size={30} aria-hidden="true" />
+                            </span>
+                            {t("empty")}
+                          </div>
+                        ))}
+                      {(records.data || []).map((r) => (
+                        <Record
+                          key={r.id}
+                          record={r}
+                          guardian={guardian}
+                          artifacts={(issued.data || []).filter(
+                            (item) => item.recordId === r.id,
+                          )}
+                        />
+                      ))}
+                    </div>
+                  </State>
+                )}
+                {mayReadClinical && tab === "records" && (
+                  <Card
+                    title={
+                      lang === "ar"
+                        ? "تصدير السجل الزمني"
+                        : "Export clinical timeline"
+                    }
+                  >
+                    <CommandForm
+                      submitLabel={t("download")}
+                      onSubmit={(v) =>
+                        download(
+                          prefix +
+                            "/records/export?patientId=" +
+                            patientId +
+                            "&format=" +
+                            v.format +
+                            "&from=" +
+                            v.from +
+                            "&to=" +
+                            v.to,
+                          "PraxisRX-timeline-" + patientId + "." + v.format,
+                        )
+                      }
+                    >
+                      <Field
+                        name="from"
+                        label={lang === "ar" ? "من تاريخ" : "From"}
+                        type="date"
+                        required
+                      />
+                      <Field
+                        name="to"
+                        label={lang === "ar" ? "إلى تاريخ" : "To"}
+                        type="date"
+                        required
+                      />
+                      <Field
+                        name="format"
+                        label={lang === "ar" ? "صيغة الملف" : "File format"}
+                        required
+                        options={["pdf", "docx", "xlsx"].map((value) => ({
+                          value,
+                          label: value.toUpperCase(),
+                        }))}
+                      />
+                    </CommandForm>
+                  </Card>
+                )}
+                {mayReadClinical && tab === "clinicalProfile" && (
+                  <ClinicalProfile
+                    key={patientId}
+                    patientId={patientId}
+                    guardian={guardian}
+                  />
+                )}
+                {doctor &&
+                  (mayReadClinical || mayWriteClinical) &&
+                  ["medicalExamination", "diagnosis"].includes(tab) &&
+                  (visitId ? (
+                    <EncounterDocumentation
+                      showTitle={false}
+                      key={patientId + "|" + visitId + "|" + tab}
+                      patientId={patientId}
+                      visitId={visitId}
+                      kind={
+                        tab === "diagnosis"
+                          ? "diagnosis"
+                          : "medical_examination"
+                      }
+                    />
+                  ) : (
+                    <p className="empty">
+                      {lang === "ar"
+                        ? "اختر زيارة لتسجيل الفحص والتشخيص"
+                        : "Select a visit to document examination and diagnosis"}
+                    </p>
+                  ))}
+                {mayReadTests && tab === "test" && (
+                  <Tests
+                    guardian={guardian}
+                    patientId={patientId}
+                    visitId={visitId}
+                    resource={tests}
+                  />
+                )}{" "}
+                {!guardian &&
+                  tab === "treatmentPlan" &&
+                  (mayReadClinical || mayWriteClinical) && (
+                    <TreatmentPlan
+                      showTitle={false}
+                      key={patientId + "|" + visitId}
+                      patientId={patientId}
+                      visitId={visitId}
+                    />
+                  )}
+                {mayWriteClinical && tab === "prescription" && (
+                  <PrescriptionComposer
+                    key={patientId + "|" + visitId}
                     patientId={patientId}
                     visitId={visitId}
                   />
                 )}
-              </>
-            )}{" "}
-            {tab === "growth" && (
-              <Card
-                title={lang === "ar" ? "قياسات النمو" : "Growth observations"}
-              >
-                <State resource={growth}>
-                  {growth.data?.enabled === false || growth.data?.disabled ? (
-                    <p className="callout">
-                      {growth.data?.message ||
-                        (lang === "ar"
-                          ? "نتائج النمو غير متاحة: أكمل تاريخ الميلاد والقياسات، ثم ارفع مرجعاً رسمياً وراجعه وفعّله من الإعدادات."
-                          : "Growth results are unavailable. Complete DOB and measurements, then upload, validate and activate an official reference in settings.")}
-                    </p>
-                  ) : (
-                    <>
-                      <GrowthPlot growth={growth.data || {}} />
-                      <Rows
-                        rows={list(
-                          growth.data?.observations || growth.data?.points,
-                        )}
-                        columns={[
-                          {
-                            key: "measuredAt",
-                            title: t("date"),
-                            render: (r) => date(r.measuredAt, lang),
-                          },
-                          {
-                            key: "metric",
-                            title: lang === "ar" ? "القياس" : "Metric",
-                          },
-                          {
-                            key: "value",
-                            title: lang === "ar" ? "القيمة" : "Value",
-                          },
-                          {
-                            key: "z",
-                            title: "Z-score",
-                            render: (r) => r.z ?? "—",
-                          },
-                          {
-                            key: "unavailable",
-                            title: t("status"),
-                            render: (r) =>
-                              r.unavailable || r.percentileUnavailable
-                                ? lang === "ar"
-                                  ? r.unavailable ===
-                                    "cdc_extended_bmi_reference_required"
-                                    ? "يتطلب مرجع CDC الموسع لمؤشر كتلة الجسم"
-                                    : r.percentileUnavailable
-                                      ? "النسبة المئوية غير متاحة خارج نطاق المرجع المعتمد"
-                                      : "غير متاح — راجع المرجع والقياس"
-                                  : r.unavailable ===
-                                      "cdc_extended_bmi_reference_required"
-                                    ? "Extended CDC BMI reference required"
-                                    : r.percentileUnavailable
-                                      ? "Percentile unavailable outside validated reference domain"
-                                      : "Unavailable — check reference and measurement"
-                                : r.reference,
-                          },
-                        ]}
-                      />
-                    </>
-                  )}
-                </State>
-              </Card>
-            )}
+                {mayWriteClinical && tab === "followup" && (
+                  <Card>
+                    <RecordComposer
+                      key={patientId + "|" + visitId + "|" + tab}
+                      kind="followup"
+                      patientId={patientId}
+                      visitId={visitId}
+                    />
+                  </Card>
+                )}
+                {mayWriteClinical && tab === "vaccine" && (
+                  <>
+                    <VaccineDocumentation
+                      showTitle={false}
+                      key={"documentation|" + patientId + "|" + visitId}
+                      patientId={patientId}
+                      visitId={visitId}
+                    />
+                    {(can("clinical.create") ||
+                      (can("clinical.write") &&
+                        can("vaccinations.administer"))) &&
+                      (can("vaccinations.administer") ||
+                        can("stock.manage")) && (
+                        <Vaccination
+                          key={"administration|" + patientId + "|" + visitId}
+                          patientId={patientId}
+                          visitId={visitId}
+                        />
+                      )}
+                  </>
+                )}{" "}
+              </div>
+            </ResourceLoadingBoundary>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </ApplicationScope>
   );
 }
 function RecordComposer({
@@ -1237,6 +1227,7 @@ function Record({
   guardian: boolean;
   artifacts?: Row[];
 }) {
+  const applicationWritable = useApplicationGate();
   const { t, lang, notify, actor } = useApp();
   const can = (permission: string) =>
     actor?.permissions.some((p) => p === "*" || p === permission);
@@ -1292,7 +1283,10 @@ function Record({
           {r.status === "draft" && (
             <>
               {can("clinical.write") && r.kind !== "test_result" && (
-                <button onClick={() => setAmend(!amend)}>
+                <button
+                  disabled={!applicationWritable("clinical")}
+                  onClick={() => setAmend(!amend)}
+                >
                   {lang === "ar" ? "مراجعة المسودة" : "Revise draft"}
                 </button>
               )}
@@ -1309,17 +1303,28 @@ function Record({
           {r.status === "signed" && (
             <>
               {can("clinical.write") && r.kind !== "test_result" && (
-                <button onClick={() => setAmend(!amend)}>
+                <button
+                  disabled={!applicationWritable("clinical")}
+                  onClick={() => setAmend(!amend)}
+                >
                   {lang === "ar" ? "إضافة تعديل موثق" : "Create amendment"}
                 </button>
               )}
               {can("records.print") && (
-                <button onClick={() => setPrint(!print)}>{t("print")}</button>
+                <button
+                  disabled={!applicationWritable("documents")}
+                  onClick={() => setPrint(!print)}
+                >
+                  {t("print")}
+                </button>
               )}
             </>
           )}
           {can("clinical.restrict") && (
-            <button onClick={() => setRestrict(!restrict)}>
+            <button
+              disabled={!applicationWritable("clinical")}
+              onClick={() => setRestrict(!restrict)}
+            >
               {lang === "ar" ? "إدارة رؤية ولي الأمر" : "Guardian visibility"}
             </button>
           )}
@@ -1393,32 +1398,34 @@ function Record({
         </CommandForm>
       )}
       {print && (
-        <CommandForm
-          submitLabel={t("print")}
-          onSubmit={async (v) => {
-            const artifact = await api(
-              "/staff/records/" + r.id + "/print",
-              "POST",
-              { templateId: v.templateId },
-            );
-            await download(
-              "/staff/print-artifacts/" + artifact.id,
-              "prescription.pdf",
-            );
-            notify(artifact.hash);
-          }}
-        >
-          <Field
-            name="templateId"
-            label={
-              lang === "ar" ? "قالب الطباعة المنشور" : "Published template"
-            }
-            required
-            options={(templates.data || [])
-              .filter((x) => x.status === "published")
-              .map((x) => ({ value: x.id, label: x.name }))}
-          />
-        </CommandForm>
+        <ApplicationScope id="documents">
+          <CommandForm
+            submitLabel={t("print")}
+            onSubmit={async (v) => {
+              const artifact = await api(
+                "/staff/records/" + r.id + "/print",
+                "POST",
+                { templateId: v.templateId },
+              );
+              await download(
+                "/staff/print-artifacts/" + artifact.id,
+                "prescription.pdf",
+              );
+              notify(artifact.hash);
+            }}
+          >
+            <Field
+              name="templateId"
+              label={
+                lang === "ar" ? "قالب الطباعة المنشور" : "Published template"
+              }
+              required
+              options={(templates.data || [])
+                .filter((x) => x.status === "published")
+                .map((x) => ({ value: x.id, label: x.name }))}
+            />
+          </CommandForm>
+        </ApplicationScope>
       )}
     </Card>
   );
@@ -1465,7 +1472,9 @@ function Tests({
               </p>
             )}
             {!guardian &&
-              (can("clinical.write") || can("results.capture")) &&
+              (test.status === "ordered"
+                ? can("clinical.create") || can("results.create")
+                : can("clinical.write") || can("results.capture")) &&
               test.status !== "cancelled" && (
                 <CommandForm
                   editFirst={test.status !== "ordered"}
@@ -1540,7 +1549,7 @@ function Tests({
         ))}
         {!(resource.data || []).length && <Empty />}
       </State>
-      {!guardian && can("clinical.write") && (
+      {!guardian && can("clinical.create") && (
         <Card title={lang === "ar" ? "طلب فحص" : "Order test"}>
           <CommandForm
             onSubmit={(v) =>
@@ -1709,7 +1718,9 @@ export function Tasks() {
   if (!allPatients && workflowContext?.visitId)
     query.set("visitId", workflowContext.visitId);
   const r = useResource<Row[]>(
-    can("tasks.manage") ? "/staff/tasks?" + query.toString() : null,
+    resourceAccess(actor, "tasks.manage")
+      ? "/staff/tasks?" + query.toString()
+      : null,
   );
   const stock = useResource<Row>(
     ["clinical.write", "vaccinations.administer", "stock.manage"].some(can)
@@ -1802,13 +1813,24 @@ export function TaskCompletion({
   draft?: Record<string, string>;
   onDraft?: (fields: Record<string, string>) => void;
 }) {
-  const { t, lang } = useApp();
-  const [status, setStatus] = useState(
-    draft?.status || (allowComplete ? "completed" : "declined"),
+  const { t, lang, actor } = useApp();
+  const permittedStatuses = (
+    allowComplete
+      ? ["completed", "declined", "cancelled"]
+      : ["declined", "cancelled"]
+  ).filter((value) =>
+    hasPermission(
+      actor,
+      value === "cancelled" ? "tasks.delete" : "tasks.manage",
+    ),
   );
+  const initialStatus = permittedStatuses.includes(draft?.status || "")
+    ? draft!.status
+    : permittedStatuses[0];
+  const [status, setStatus] = useState(initialStatus);
   return (
     <CommandForm
-      draft={draft}
+      draft={draft && { ...draft, status: initialStatus }}
       onDraft={onDraft}
       onSubmit={(v) =>
         api("/staff/tasks/" + task.id + "/complete", "POST", {
@@ -1834,15 +1856,10 @@ export function TaskCompletion({
       <Field
         name="status"
         label={t("status")}
-        defaultValue={
-          draft?.status || (allowComplete ? "completed" : "declined")
-        }
+        defaultValue={initialStatus}
         onValue={(value) => setStatus(value)}
         required
-        options={(allowComplete
-          ? ["completed", "declined", "cancelled"]
-          : ["declined", "cancelled"]
-        ).map((x) => ({
+        options={permittedStatuses.map((x) => ({
           value: x,
           label: statusLabel ? statusLabel(x) : t(x),
         }))}

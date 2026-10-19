@@ -1,0 +1,325 @@
+package documents
+
+import (
+	"fmt"
+	"strings"
+)
+
+const prescriptionColumnGap = 4.0
+
+func (l Layout) prescriptionFlow() *PrescriptionFlow {
+	if l.PrescriptionStyle == nil {
+		return nil
+	}
+	return l.PrescriptionStyle.Flow
+}
+
+// prescriptionFlowPages allocates one scene shared by PDF and SVG. Shapes keep
+// their original glyph coordinates; translated lines retain logical text and
+// searchable PDF coordinates on the allocated sheet.
+func prescriptionFlowPages(l Layout, values map[string]string, medicines ...[]PrescriptionMedicine) ([][]drawnLine, error) {
+	flow, style := l.prescriptionFlow(), *l.PrescriptionStyle
+	bottom, err := prescriptionFlowBottom(l, values)
+	if err != nil {
+		return nil, err
+	}
+	if bottom != l.HeightMm-l.Margins.Bottom {
+		if err := validateFlowTypography(l, bottom); err != nil {
+			return nil, err
+		}
+	}
+	width := l.WidthMm - l.Margins.Right - flow.StartX
+	capacity := bottom - flow.StartY
+	var static []drawnLine
+	var staticFields []Field
+	var medicineField, instructionField *Field
+	for _, field := range l.Fields {
+		if !field.Visible {
+			continue
+		}
+		switch field.Key {
+		case "medicines":
+			f := field
+			medicineField = &f
+		case "instructions":
+			f := field
+			instructionField = &f
+		default:
+			staticFields = append(staticFields, field)
+		}
+	}
+	// Reserve fixed serializer/font overhead, then bound actual visible input
+	// before shaping any potentially large clinical or static text.
+	budget := &flowBudget{sceneBytes: 1 << 20}
+	var texts []string
+	if medicineField != nil {
+		if len(medicines) > 0 && medicines[0] != nil {
+			if len(medicines[0]) > 250 {
+				return nil, fmt.Errorf("too many medicine items")
+			}
+			for i, medicine := range medicines[0] {
+				if strings.TrimSpace(medicine.name()) == "" {
+					return nil, fmt.Errorf("medicine name required")
+				}
+				text := formattedMedicineText(style, medicine, i)
+				if err := budget.addText(text); err != nil {
+					return nil, err
+				}
+				texts = append(texts, text)
+			}
+		} else if text := values["medicines"]; strings.TrimSpace(text) != "" {
+			// Unstructured historical content remains printable as one item.
+			if err := budget.addText(text); err != nil {
+				return nil, err
+			}
+			texts = []string{text}
+		}
+	}
+	if instructionField != nil {
+		if err := budget.addText(values["instructions"]); err != nil {
+			return nil, err
+		}
+	}
+	for _, field := range staticFields {
+		if err := budget.addText(flowFieldText(field, values)); err != nil {
+			return nil, err
+		}
+	}
+	for _, field := range staticFields {
+		lines, err := shapeFieldWithBudget(field, flowFieldText(field, values), l.HeightMm, budget)
+		if err != nil {
+			return nil, err
+		}
+		static = append(static, lines...)
+	}
+	pages := [][]drawnLine{append([]drawnLine(nil), static...)}
+	y := flow.StartY
+	newPage := func() error {
+		if len(pages) >= maxPrescriptionFlowPages {
+			return fmt.Errorf("prescription flow page limit exceeded")
+		}
+		for _, line := range static {
+			if err := budget.addLine(line); err != nil {
+				return err
+			}
+		}
+		pages = append(pages, append([]drawnLine(nil), static...))
+		y = flow.StartY
+		return nil
+	}
+	appendLine := func(line drawnLine, delta float64) {
+		pages[len(pages)-1] = append(pages[len(pages)-1], translateFlowLine(line, delta))
+	}
+	appendSeparator := func(separator string, at float64) error {
+		line := flowSeparator(flow.StartX, at, width, separator, l.HeightMm)
+		if err := budget.addLine(line); err != nil {
+			return err
+		}
+		pages[len(pages)-1] = append(pages[len(pages)-1], line)
+		return nil
+	}
+	shape := func(field Field, text string, x, w float64) ([]drawnLine, error) {
+		if strings.TrimSpace(text) == "" {
+			return nil, nil
+		}
+		field.X, field.Y, field.Width, field.Height = x, 0, w, 1e9
+		return shapeFlowField(field, text, l.HeightMm, budget)
+	}
+
+	var rows [][][]drawnLine
+	if medicineField != nil {
+		columnWidth := (width - float64(flow.MedicinesPerRow-1)*prescriptionColumnGap) / float64(flow.MedicinesPerRow)
+		for i, text := range texts {
+			column := i % flow.MedicinesPerRow
+			if column == 0 {
+				rows = append(rows, nil)
+			}
+			if medicineField.RTL {
+				column = flow.MedicinesPerRow - 1 - column
+			}
+			lines, err := shape(*medicineField, text, flow.StartX+float64(column)*(columnWidth+prescriptionColumnGap), columnWidth)
+			if err != nil {
+				return nil, err
+			}
+			if len(lines) == 0 {
+				return nil, fmt.Errorf("empty medicine content")
+			}
+			rows[len(rows)-1] = append(rows[len(rows)-1], lines)
+		}
+	}
+	printedMedicines := false
+	for _, row := range rows {
+		height := 0.0
+		for _, column := range row {
+			height = max(height, column[len(column)-1].Bottom)
+			for _, line := range column {
+				if line.Bottom-line.Top > capacity+.0001 {
+					return nil, fmt.Errorf("prescription flow cannot fit a medicine line")
+				}
+			}
+		}
+		gap := 0.0
+		if printedMedicines && y > flow.StartY {
+			gap = style.MedicineSpacing
+		}
+		// A normal row moves as a unit. An oversized row takes the available
+		// space and continues each column independently on subsequent sheets.
+		minimumHeight := height
+		if height > capacity {
+			minimumHeight = 0
+			for _, column := range row {
+				minimumHeight = max(minimumHeight, column[0].Bottom-column[0].Top)
+			}
+		}
+		if y+gap+minimumHeight > bottom+.0001 {
+			if err := newPage(); err != nil {
+				return nil, err
+			}
+			gap = 0
+		}
+		if gap > 0 && style.Separator != "" && style.Separator != "none" {
+			if err := appendSeparator(style.Separator, y+gap/2); err != nil {
+				return nil, err
+			}
+		}
+		y += gap
+		if height <= capacity {
+			for _, column := range row {
+				for _, line := range column {
+					appendLine(line, y)
+				}
+			}
+			y += height
+		} else {
+			remaining := make([][]drawnLine, len(row))
+			copy(remaining, row)
+			for {
+				used, more := 0.0, false
+				for i, column := range remaining {
+					if len(column) == 0 {
+						continue
+					}
+					origin, consumed := column[0].Top, 0
+					for _, line := range column {
+						if y+line.Bottom-origin > bottom+.0001 {
+							break
+						}
+						appendLine(line, y-origin)
+						used = max(used, line.Bottom-origin)
+						consumed++
+					}
+					remaining[i] = column[consumed:]
+					more = more || len(remaining[i]) > 0
+				}
+				y += used
+				if !more {
+					break
+				}
+				if err := newPage(); err != nil {
+					return nil, err
+				}
+			}
+		}
+		printedMedicines = true
+	}
+
+	if instructionField != nil {
+		instructions, err := shape(*instructionField, values["instructions"], flow.StartX, width)
+		if err != nil {
+			return nil, err
+		}
+		previousBottom := 0.0
+		for i, line := range instructions {
+			height := line.Bottom - line.Top
+			gap := line.Top - previousBottom
+			separator := false
+			if i == 0 {
+				gap = 0
+				if printedMedicines {
+					gap = 2
+					separator = flow.InstructionSeparator != "none"
+					if separator {
+						gap = 4
+					}
+				}
+			}
+			if height > capacity+.0001 || (separator && gap+height > capacity+.0001) {
+				return nil, fmt.Errorf("prescription flow cannot fit an instruction line")
+			}
+			if y+gap+height > bottom+.0001 {
+				if err := newPage(); err != nil {
+					return nil, err
+				}
+				if !separator {
+					gap = 0
+				}
+			}
+			if separator {
+				if err := appendSeparator(flow.InstructionSeparator, y+gap/2); err != nil {
+					return nil, err
+				}
+			}
+			y += gap
+			appendLine(line, y-line.Top)
+			y += height
+			previousBottom = line.Bottom
+		}
+	}
+	return pages, nil
+}
+
+func formattedMedicineText(style PrescriptionStyle, medicine PrescriptionMedicine, index int) string {
+	prefix := ""
+	switch style.Marker {
+	case "bullet":
+		prefix = "• "
+	case "number":
+		prefix = fmt.Sprintf("%d. ", index+1)
+	case "rx":
+		prefix = "Rx / "
+	}
+	text := prefix + medicine.name()
+	if details := medicine.details(); details != "" {
+		if style.DetailsOnNewLine {
+			text += "\n" + details
+		} else {
+			text += " — " + details
+		}
+	}
+	return text
+}
+
+func translateFlowLine(line drawnLine, delta float64) drawnLine {
+	line.Y += delta
+	line.Top += delta
+	line.Bottom += delta
+	line.PathOffsetY += delta
+	line.PDFPath = fmt.Sprintf("q 1 0 0 1 0 %.4f cm\n%sQ\n", -delta*ptPerMM, line.PDFPath)
+	return line
+}
+
+func flowSeparator(x, y, width float64, style string, paperHeight float64) drawnLine {
+	dash := "[]"
+	if style == "dashed" {
+		dash = fmt.Sprintf("[%.4f %.4f]", 1.5*ptPerMM, ptPerMM)
+	}
+	return drawnLine{Stroke: true, Dashed: style == "dashed", Top: y, Bottom: y, SVGPath: fmt.Sprintf("M%g %g L%g %g", x, y, x+width, y), PDFPath: fmt.Sprintf("q 0 G %.4f w %s 0 d %.4f %.4f m %.4f %.4f l S Q\n", .2*ptPerMM, dash, x*ptPerMM, (paperHeight-y)*ptPerMM, (x+width)*ptPerMM, (paperHeight-y)*ptPerMM)}
+}
+
+func flowSVG(l Layout, pages [][]drawnLine) string {
+	var svg strings.Builder
+	fmt.Fprintf(&svg, `<svg xmlns="http://www.w3.org/2000/svg" width="%gmm" height="%gmm" viewBox="0 0 %g %g" data-page-count="%d">`, l.WidthMm, l.HeightMm*float64(len(pages)), l.WidthMm, l.HeightMm*float64(len(pages)), len(pages))
+	background := "white"
+	if l.Preprinted {
+		background = "none"
+	}
+	for i, page := range pages {
+		fmt.Fprintf(&svg, `<svg xmlns="http://www.w3.org/2000/svg" data-page="%d" x="0" y="%g" width="%g" height="%g" viewBox="0 0 %g %g"><rect width="%g" height="%g" fill="%s"/><g fill="#111">`, i+1, float64(i)*l.HeightMm, l.WidthMm, l.HeightMm, l.WidthMm, l.HeightMm, l.WidthMm, l.HeightMm, background)
+		for _, line := range page {
+			writeSVGLine(&svg, line)
+		}
+		svg.WriteString("</g></svg>")
+	}
+	svg.WriteString("</svg>")
+	return svg.String()
+}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Row } from "./api";
 import Modal from "./modal";
-import { PatientIdentity } from "./patient-search";
+import { PatientName } from "./patient-name";
 import { receptionCapabilities } from "./reception-model";
 import { commandAttempt, type ReceptionDraft } from "./reception-state";
 import {
@@ -59,7 +59,7 @@ export function ReceptionAppointmentCancel({
     [],
   );
   const allowed =
-    receptionCapabilities(actor).booking &&
+    receptionCapabilities(actor).bookingDelete &&
     !actor?.mustChangePassword &&
     !receptionAccessPending;
   const live = useRef({ allowed, actorId: actor?.id });
@@ -75,83 +75,84 @@ export function ReceptionAppointmentCancel({
   return (
     <Modal
       id="reception-cancel-booking-dialog"
-      title={ar ? "إلغاء الموعد" : "Cancel appointment"}
-      subtitle={
-        ar
-          ? "مراجعة الحجز وتوثيق سبب الإلغاء"
-          : "Review the booking and record the cancellation reason"
-      }
+      title={ar ? "إلغاء الزيارة" : "Cancel visit"}
+      subtitle={<PatientName>{appointment.patientName}</PatientName>}
       closeLabel={t("close")}
       onClose={onClose}
     >
-      <form
-        className="reception-cancellation-form"
-        onSubmit={async (event) => {
-          event.preventDefault();
-          if (
-            busy ||
-            !online ||
-            !live.current.allowed ||
-            live.current.actorId !== owner
-          )
-            return;
-          const previous = draft.attempts["appointment.cancel"];
-          const attempt =
-            previous &&
-            (previous.status === "uncertain" ||
-              isReceptionAttemptRunning(previous))
-              ? previous
-              : commandAttempt(
-                  previous,
-                  `/staff/appointments/${appointment.id}/cancel`,
-                  "POST",
-                  { version: appointment.version, reason: reason.trim() },
-                );
-          draft.attempts["appointment.cancel"] = attempt;
-          setBusy(true);
-          setError("");
-          try {
-            await runReceptionAttempt(attempt);
-            if (receptionDrafts.current[key] === draft)
-              delete receptionDrafts.current[key];
-            changed();
+      <div className="visit-preparation">
+        <form
+          id="reception-cancel-booking-form"
+          className="reception-cancellation-form form-grid"
+          onSubmit={async (event) => {
+            event.preventDefault();
             if (
-              mounted.current &&
-              live.current.allowed &&
-              live.current.actorId === owner
-            ) {
-              notify(t("success"));
-              onSaved();
+              busy ||
+              !online ||
+              !live.current.allowed ||
+              live.current.actorId !== owner
+            )
+              return;
+            const previous = draft.attempts["appointment.cancel"];
+            const attempt =
+              previous &&
+              (previous.status === "uncertain" ||
+                isReceptionAttemptRunning(previous))
+                ? previous
+                : commandAttempt(
+                    previous,
+                    `/staff/appointments/${appointment.id}/cancel`,
+                    "POST",
+                    { version: appointment.version, reason: reason.trim() },
+                  );
+            draft.attempts["appointment.cancel"] = attempt;
+            setBusy(true);
+            setError("");
+            try {
+              await runReceptionAttempt(attempt);
+              if (receptionDrafts.current[key] === draft)
+                delete receptionDrafts.current[key];
+              changed();
+              if (
+                mounted.current &&
+                live.current.allowed &&
+                live.current.actorId === owner
+              ) {
+                notify(t("success"));
+                onSaved();
+              }
+            } catch (failure) {
+              if (mounted.current) setError((failure as Error).message);
+            } finally {
+              if (mounted.current) setBusy(false);
             }
-          } catch (failure) {
-            if (mounted.current) setError((failure as Error).message);
-          } finally {
-            if (mounted.current) setBusy(false);
-          }
-        }}
-      >
-        <div className="reception-registration-identity">
-          <PatientIdentity
-            patient={{
-              ...appointment,
-              id: appointment.canonicalPatientId || appointment.patientId,
-              name: appointment.patientName,
-            }}
-          />
-        </div>
-        <label>
-          {ar ? "سبب إلغاء الموعد" : "Cancellation reason"}
-          <textarea
-            required={!unresolved}
-            maxLength={10000}
-            value={reason}
-            disabled={busy || unresolved}
-            onChange={(event) => {
-              setReason(event.target.value);
-              draft.sections.appointmentCancel = { reason: event.target.value };
-            }}
-          />
-        </label>
+          }}
+        >
+          <label className="field wide">
+            <span>
+              {ar ? "سبب إلغاء الزيارة" : "Cancellation reason"}
+              <b className="required" aria-hidden="true">
+                {" "}
+                *
+              </b>
+            </span>
+            <input
+              name="reason"
+              type="text"
+              aria-label={ar ? "سبب إلغاء الزيارة" : "Cancellation reason"}
+              required={!unresolved}
+              maxLength={10000}
+              value={reason}
+              disabled={busy || unresolved}
+              onChange={(event) => {
+                setReason(event.target.value);
+                draft.sections.appointmentCancel = {
+                  reason: event.target.value,
+                };
+              }}
+            />
+          </label>
+        </form>
         {uncertain && (
           <p role="status">
             {ar
@@ -167,31 +168,34 @@ export function ReceptionAppointmentCancel({
           </p>
         )}
         {error && <p role="alert">{error}</p>}
-        <div className="reception-dialog-footer">
+        <div className="reception-dialog-footer reception-preparation-footer">
           <button type="button" disabled={busy} onClick={onClose}>
-            {ar ? "العودة للحجز" : "Back to booking"}
+            {ar ? "إلغاء" : "Cancel"}
           </button>
-          <button
-            type="submit"
-            className="primary"
-            disabled={busy || !online || (!unresolved && !reason.trim())}
-          >
-            {busy
-              ? t("loading")
-              : pending
-                ? ar
-                  ? "متابعة الإلغاء"
-                  : "Continue cancellation"
-                : uncertain
+          <div className="reception-preparation-save-action">
+            <button
+              type="submit"
+              form="reception-cancel-booking-form"
+              className="primary"
+              disabled={busy || !online || (!unresolved && !reason.trim())}
+            >
+              {busy
+                ? t("loading")
+                : pending
                   ? ar
-                    ? "إعادة محاولة الإلغاء"
-                    : "Retry cancellation"
-                  : ar
-                    ? "تأكيد إلغاء الموعد"
-                    : "Confirm cancellation"}
-          </button>
+                    ? "متابعة الإلغاء"
+                    : "Continue cancellation"
+                  : uncertain
+                    ? ar
+                      ? "إعادة محاولة الإلغاء"
+                      : "Retry cancellation"
+                    : ar
+                      ? "حفظ"
+                      : "Save"}
+            </button>
+          </div>
         </div>
-      </form>
+      </div>
     </Modal>
   );
 }

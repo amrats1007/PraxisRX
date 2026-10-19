@@ -178,7 +178,7 @@ func (t *wizardTheme) paintNativeOption(hwnd, dc uintptr) {
 			}
 		}
 	}
-	t.DrawText(dc, windowText(hwnd), textRect, t.TextFont(), text, flags)
+	t.DrawText(dc, windowText(hwnd), textRect, t.LabelTextFont(), text, flags)
 	if KeyboardFocusVisible(hwnd) && !disabled {
 		t.DrawFocusRing(dc, rect, t.Colors.Teal)
 	}

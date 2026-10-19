@@ -52,14 +52,18 @@ func (s *Service) bookingRequestCommand(w http.ResponseWriter, r *http.Request, 
 	ctx := r.Context()
 	actor := core.ActorFrom(ctx)
 	if actor.Portal == "staff" {
-		if !actor.Can("appointments.review") || action == "booking_request.approve" && !actor.Can("appointments.manage") {
+		required := "appointments.review"
+		if action == "booking_request.cancel" {
+			required = "appointments.delete"
+		}
+		if !actor.Can(required) || action == "booking_request.approve" && !actor.Can("appointments.create") {
 			core.Fail(w, r, core.E("forbidden", 403))
 			return
 		}
 		if action == "booking_request.approve" {
-			ctx = receptionCommandAuthority(ctx, actor, "appointments.review", "appointments.manage")
+			ctx = receptionCommandAuthority(ctx, actor, "appointments.review", "appointments.create")
 		} else {
-			ctx = receptionCommandAuthority(ctx, actor, "appointments.review")
+			ctx = receptionCommandAuthority(ctx, actor, required)
 		}
 	}
 	ctx = core.WithCommandAuthorization(ctx, func(tx *sql.Tx) error {

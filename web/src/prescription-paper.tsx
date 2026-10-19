@@ -15,11 +15,13 @@ export function prescriptionText(medicines: Row[]) {
 export function PrescriptionPaper({
   layout,
   image,
+  pageNumber,
   onLoad,
   onError,
 }: {
   layout: Row;
   image: string;
+  pageNumber?: number;
   onLoad?: () => void;
   onError?: () => void;
 }) {
@@ -35,6 +37,7 @@ export function PrescriptionPaper({
   return (
     <div
       className="prescription-paper"
+      data-page={pageNumber}
       style={{ aspectRatio: `${layout.widthMm}/${layout.heightMm}` }}
     >
       {reference && (
@@ -65,55 +68,170 @@ export function PrescriptionPaper({
     </div>
   );
 }
+
+function prescriptionSheets(source: string, layout: Row): string[] | null {
+  const document = new DOMParser().parseFromString(source, "image/svg+xml");
+  const root = document.documentElement;
+  if (
+    root.localName !== "svg" ||
+    document.getElementsByTagName("parsererror").length
+  )
+    throw new Error("Invalid prescription preview");
+  if (!root.hasAttribute("data-page-count")) return null;
+  const count = Number(root.getAttribute("data-page-count"));
+  if (!Number.isInteger(count) || count < 1 || count > 100)
+    throw new Error("Invalid prescription page count");
+  const sheets = Array.from(root.children).filter(
+    (child) => child.localName === "svg" && child.hasAttribute("data-page"),
+  );
+  if (sheets.length !== count)
+    throw new Error("Incomplete prescription preview");
+  const shared = Array.from(root.children).filter((child) =>
+    ["defs", "style"].includes(child.localName),
+  );
+  return sheets.map((sheet, index) => {
+    if (Number(sheet.getAttribute("data-page")) !== index + 1)
+      throw new Error("Invalid prescription page order");
+    const page = sheet.cloneNode(true) as Element;
+    page.removeAttribute("x");
+    page.removeAttribute("y");
+    page.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    page.setAttribute("width", `${layout.widthMm}mm`);
+    page.setAttribute("height", `${layout.heightMm}mm`);
+    for (const child of shared.slice().reverse())
+      page.insertBefore(child.cloneNode(true), page.firstChild);
+    return new XMLSerializer().serializeToString(page);
+  });
+}
+
+type PreviewRequest = {
+  active: boolean;
+  failed: boolean;
+  loaded: Set<number>;
+  revoke: () => void;
+};
+
 export function PrescriptionPreview({
   template,
   values,
+  medicines,
   previewKey,
   onReady,
 }: {
   template?: Row;
   values: Row;
+  medicines?: Row[];
   previewKey: string;
   onReady: (key: string) => void;
 }) {
   const { lang } = useApp(),
     ar = lang === "ar";
+  const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{
     key: string;
-    image?: string;
+    signature: string;
+    images?: string[];
+    request?: PreviewRequest;
     error?: string;
-  }>({ key: "" });
+  }>({ key: "", signature: "" });
   const callback = useRef(onReady);
   callback.current = onReady;
   const serialized = JSON.stringify(values),
-    layout = parse(template?.body) || {};
+    serializedMedicines = JSON.stringify(medicines),
+    serializedLayout = JSON.stringify(parse(template?.body)),
+    layout = parse(template?.body) || {},
+    signature = JSON.stringify([
+      template?.id,
+      template?.version,
+      serialized,
+      serializedMedicines,
+      serializedLayout,
+      previewKey,
+      attempt,
+    ]);
+  const currentSignature = useRef(signature);
+  currentSignature.current = signature;
   useEffect(() => {
-    let active = true,
-      url = "";
+    const urls = new Set<string>();
+    const request: PreviewRequest = {
+      active: true,
+      failed: false,
+      loaded: new Set(),
+      revoke: () => {
+        for (const url of urls) URL.revokeObjectURL(url);
+        urls.clear();
+      },
+    };
     callback.current("");
-    setResult({ key: previewKey });
+    setResult({ key: previewKey, signature });
     if (!template) return;
     const timer = setTimeout(() => {
-      preview(`/staff/print-templates/${template.id}/preview`, {
-        body: parse(template.body),
-        values: JSON.parse(serialized),
-        format: "svg",
-      })
-        .then((image) => {
-          url = image;
-          if (active) setResult({ key: previewKey, image });
-          else URL.revokeObjectURL(image);
+      preview(
+        template.id
+          ? `/staff/print-templates/${template.id}/preview`
+          : "/staff/print-templates/preview",
+        {
+          body: JSON.parse(serializedLayout),
+          values: JSON.parse(serialized),
+          medicines: serializedMedicines
+            ? JSON.parse(serializedMedicines)
+            : undefined,
+          format: "svg",
+        },
+      )
+        .then(async (image) => {
+          urls.add(image);
+          if (!request.active) {
+            request.revoke();
+            return;
+          }
+          const response = await fetch(image);
+          if (!response.ok)
+            throw new Error("Could not load prescription preview");
+          const source = await response.text();
+          if (!request.active) {
+            request.revoke();
+            return;
+          }
+          const sheets = prescriptionSheets(
+            source,
+            JSON.parse(serializedLayout),
+          );
+          const images = sheets
+            ? sheets.map((sheet) => {
+                const url = URL.createObjectURL(
+                  new Blob([sheet], { type: "image/svg+xml" }),
+                );
+                urls.add(url);
+                return url;
+              })
+            : [image];
+          if (sheets) {
+            URL.revokeObjectURL(image);
+            urls.delete(image);
+          }
+          setResult({ key: previewKey, signature, images, request });
         })
         .catch((e) => {
-          if (active) setResult({ key: previewKey, error: e.message });
+          request.revoke();
+          if (request.active)
+            setResult({ key: previewKey, signature, error: e.message });
         });
     }, 250);
     return () => {
-      active = false;
+      request.active = false;
       clearTimeout(timer);
-      if (url) URL.revokeObjectURL(url);
+      request.revoke();
     };
-  }, [template?.id, template?.version, serialized, previewKey]);
+  }, [
+    template?.id,
+    template?.version,
+    serialized,
+    serializedMedicines,
+    serializedLayout,
+    previewKey,
+    attempt,
+  ]);
   if (!template)
     return (
       <p className="empty">
@@ -122,30 +240,80 @@ export function PrescriptionPreview({
           : "Choose a published prescription layout to preview."}
       </p>
     );
-  if (result.key !== previewKey || !result.image)
+  if (result.signature !== signature || !result.images)
     return (
-      <p
-        role={result.error ? "alert" : "status"}
-        className={result.error ? "callout" : "muted"}
-      >
-        {result.error || (ar ? "جارٍ تجهيز المعاينة…" : "Preparing preview…")}
-      </p>
+      <>
+        <p
+          role={
+            result.signature === signature && result.error ? "alert" : "status"
+          }
+          className={
+            result.signature === signature && result.error ? "callout" : "muted"
+          }
+        >
+          {(result.signature === signature && result.error) ||
+            (ar ? "جارٍ تجهيز المعاينة…" : "Preparing preview…")}
+        </p>
+        {result.signature === signature && result.error && (
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setAttempt((value) => value + 1)}
+          >
+            {ar ? "إعادة تجهيز المعاينة" : "Retry preview"}
+          </button>
+        )}
+        <PrescriptionPaper layout={layout} image="" />
+      </>
     );
   return (
-    <PrescriptionPaper
-      key={previewKey}
-      layout={layout}
-      image={result.image}
-      onLoad={() => callback.current(previewKey)}
-      onError={() => {
-        callback.current("");
-        setResult({
-          key: previewKey,
-          error: ar
-            ? "تعذر تحميل معاينة الروشتة. أعد اختيار القالب للمحاولة."
-            : "Could not load the prescription preview. Select the layout again to retry.",
-        });
-      }}
-    />
+    <div className="prescription-pages" data-page-count={result.images.length}>
+      {result.images.map((image, index) => (
+        <figure className="prescription-sheet" key={image}>
+          {result.images!.length > 1 && (
+            <figcaption className="muted">
+              {ar
+                ? `الورقة ${index + 1} من ${result.images!.length}`
+                : `Sheet ${index + 1} of ${result.images!.length}`}
+            </figcaption>
+          )}
+          <PrescriptionPaper
+            layout={layout}
+            image={image}
+            pageNumber={index + 1}
+            onLoad={() => {
+              const request = result.request!;
+              if (
+                !request.active ||
+                request.failed ||
+                currentSignature.current !== result.signature
+              )
+                return;
+              request.loaded.add(index);
+              if (request.loaded.size === result.images!.length)
+                callback.current(previewKey);
+            }}
+            onError={() => {
+              const request = result.request!;
+              if (
+                !request.active ||
+                currentSignature.current !== result.signature
+              )
+                return;
+              request.failed = true;
+              request.revoke();
+              callback.current("");
+              setResult({
+                key: previewKey,
+                signature,
+                error: ar
+                  ? "تعذر تحميل معاينة الروشتة. أعد المحاولة."
+                  : "Could not load the prescription preview. Try again.",
+              });
+            }}
+          />
+        </figure>
+      ))}
+    </div>
   );
 }

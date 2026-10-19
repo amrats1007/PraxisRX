@@ -305,7 +305,7 @@ test("optional external result never blocks server room entry and unavailable fe
     ),
   ).toBeFalsy();
 });
-test("queue urgency and display sorting never submit queue mutations", async ({
+test("queue urgency and display filters never submit queue mutations", async ({
   page,
 }) => {
   const calls = await preparationFixture(page);
@@ -359,9 +359,9 @@ test("queue urgency and display sorting never submit queue mutations", async ({
   await page.evaluate(() => (window as any).preparationRefresh());
   await expect(page.locator("tbody tr").last()).toContainText("Later arrival");
   await openReceptionFilters(page, "queue");
-  await page.getByLabel("Queue sort").selectOption("name");
-  await page.locator(".reception-queue-search-filters > summary").click();
-  await page.getByLabel("Queue priority").selectOption("urgent");
+  await page
+    .getByRole("combobox", { name: "Visit priority", exact: true })
+    .selectOption("urgent");
   expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
 });
 test("mobile preparation internal scroll focus Escape and bilingual themes", async ({
@@ -646,7 +646,9 @@ test("registration priority and carry-forward refresh preserve dirty intake and 
   ).toBe(3);
   await page.keyboard.press("Escape");
   await openReceptionFilters(page, "queue");
-  await page.getByLabel("Queue sort").selectOption("arrival");
+  await page
+    .getByRole("searchbox", { name: "Search", exact: true })
+    .fill("Nour");
   expect(
     calls.filter((c) => c.path.endsWith("/queue") && c.method === "POST"),
   ).toHaveLength(0);

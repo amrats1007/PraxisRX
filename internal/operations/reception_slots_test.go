@@ -15,7 +15,7 @@ import (
 func receptionSlotsRequest(t *testing.T, h *harness, permission, method, path, body string) (int, map[string]any) {
 	t.Helper()
 	r := httptest.NewRequest(method, "/api/v1/staff/"+path, strings.NewReader(body))
-	r = r.WithContext(core.WithActor(r.Context(), core.Actor{ID: "s", Portal: "staff", Permissions: []string{permission}}))
+	r = r.WithContext(core.WithActor(r.Context(), core.Actor{ID: "s", Portal: "staff", Permissions: strings.Split(permission, "|")}))
 	if method != http.MethodGet {
 		r.Header.Set("Idempotency-Key", "reception-slot-arrival")
 	}
@@ -45,7 +45,7 @@ func TestReceptionSlotsQueueManagerCanRegisterReturnedInterval(t *testing.T) {
 	for _, permission := range []string{"queue.manage", "visits.manage"} {
 		t.Run(permission, func(t *testing.T) {
 			h := setup(t)
-			permissions, err := json.Marshal([]string{permission})
+			permissions, err := json.Marshal([]string{permission, "visits.create"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -70,7 +70,7 @@ func TestReceptionSlotsQueueManagerCanRegisterReturnedInterval(t *testing.T) {
 				}
 			}
 			body := fmt.Sprintf(`{"patientId":"p","visitType":"consult","priority":"normal","slotAt":%q}`, first["startAt"])
-			status, out := receptionSlotsRequest(t, h, permission, http.MethodPost, "visits", body)
+			status, out := receptionSlotsRequest(t, h, permission+"|visits.create", http.MethodPost, "visits", body)
 			if status != http.StatusOK || out["data"].(map[string]any)["status"] != "waiting" {
 				t.Fatalf("returned interval could not register arrival: %d %v", status, out)
 			}

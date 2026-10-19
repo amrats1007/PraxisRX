@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useApplicationGate } from "./application-access";
 import { api, ApiError, type Row } from "./api";
 import { Card, State, useApp, useResource } from "./ui";
 import { PatientSearch, PatientIdentity } from "./patient-search";
@@ -12,6 +13,7 @@ import {
 } from "./reception-command";
 import "./reception-apps.css";
 export function PatientMerge() {
+  const applicationWritable = useApplicationGate();
   const {
       actor,
       lang,
@@ -153,6 +155,7 @@ export function PatientMerge() {
   const submit = async () => {
     if (
       !owns() ||
+      !applicationWritable("patients") ||
       busy ||
       !online ||
       !reviewed ||
@@ -420,6 +423,7 @@ export function PatientMerge() {
               disabled={
                 busy ||
                 unresolved ||
+                !applicationWritable("patients") ||
                 draft.completedStages.includes("patient.merge")
               }
             >
@@ -490,6 +494,7 @@ export function PatientMerge() {
               disabled={
                 busy ||
                 !online ||
+                !applicationWritable("patients") ||
                 (!unresolved &&
                   (!complete ||
                     stale ||
@@ -498,7 +503,7 @@ export function PatientMerge() {
                     draft.completedStages.includes("patient.merge")))
               }
             >
-              {unresolved
+              {unresolved && !busy
                 ? ar
                   ? "إعادة المحاولة نفسها ومراجعة النتيجة"
                   : "Retry same attempt and review outcome"

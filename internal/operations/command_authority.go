@@ -41,11 +41,17 @@ func (s *Service) command(w http.ResponseWriter, r *http.Request, action, resour
 	a := core.ActorFrom(ctx)
 	if a.Portal == "staff" {
 		switch action {
-		case "visit.arrive", "visit.queue", "visit.cancel", "visit.carry_forward":
+		case "visit.arrive":
+			ctx = receptionCommandAuthority(ctx, a, "visits.create")
+		case "visit.cancel":
+			ctx = receptionCommandAuthority(ctx, a, "visits.delete")
+		case "visit.queue", "visit.carry_forward", "visit.restore":
 			ctx = receptionCommandAuthority(ctx, a, "queue.manage|visits.manage")
 		case "patient.merge":
 			ctx = receptionCommandAuthority(ctx, a, "patients.merge", "patients.read")
-		case "appointment.book", "appointment.update", "appointment.swap", "appointment.reorder":
+		case "appointment.book":
+			ctx = receptionCommandAuthority(ctx, a, "appointments.create")
+		case "appointment.update", "appointment.swap", "appointment.reorder", "appointment.restore":
 			ctx = receptionCommandAuthority(ctx, a, "appointments.manage")
 		}
 	}
@@ -67,9 +73,20 @@ func handleOperationCommandResult(w http.ResponseWriter, r *http.Request, action
 		switch action {
 		case "appointment.book", "appointment.update":
 			result = projectAppointmentComplaint(result, core.ActorFrom(r.Context()))
+		case "appointment.restore":
+			actor := core.ActorFrom(r.Context())
+			if row, ok := result.(map[string]any); ok {
+				projected := make(map[string]any, len(row))
+				for key, value := range row {
+					if (key != "priceMinor" || receptionFinancialRead(actor)) && (key != "chiefComplaint" || receptionPreparationRead(actor)) {
+						projected[key] = value
+					}
+				}
+				result = projected
+			}
 		case "appointment.swap", "appointment.reorder":
 			result = projectAppointmentSwap(result, core.ActorFrom(r.Context()))
-		case "visit.arrive", "visit.queue", "visit.cancel", "visit.room_entry", "visit.room_exit", "visit.registration", "visit.payment_choice", "visit.carry_forward":
+		case "visit.arrive", "visit.queue", "visit.cancel", "visit.restore", "visit.room_entry", "visit.room_exit", "visit.registration", "visit.payment_choice", "visit.carry_forward":
 			if row, ok := result.(map[string]any); ok {
 				projected := make(map[string]any, len(row))
 				for key, value := range row {

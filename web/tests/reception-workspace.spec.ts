@@ -376,9 +376,7 @@ test("booking browser date and operating day survive live room refresh", async (
   ).toContainText("2 years 11 months");
   await expect(page.locator(".reception-operating-day")).toHaveCount(0);
 });
-test("filters reset page and name sort does not reorder work", async ({
-  page,
-}) => {
+test("filters reset page without reordering work", async ({ page }) => {
   const f = await receptionFixture(page, { permissions: ["queue.read"] });
   await expect(page.getByText("Little Nour", { exact: true })).toBeVisible();
   f.setDay({ ...f.day(), hasMore: true });
@@ -391,12 +389,13 @@ test("filters reset page and name sort does not reorder work", async ({
     .toBe(true);
   await openReceptionFilters(page, "queue");
   await page
-    .getByRole("combobox", { name: "Queue sort", exact: true })
-    .selectOption("name");
+    .getByRole("combobox", { name: "Visit priority", exact: true })
+    .selectOption("urgent");
   await expect
     .poll(() =>
       f.requests.some(
-        (path) => path.includes("sort=name") && !path.includes("offset=200"),
+        (path) =>
+          path.includes("priority=urgent") && !path.includes("offset=200"),
       ),
     )
     .toBe(true);
@@ -580,7 +579,8 @@ test("stored appointment view restores server filters columns and density withou
   await openReceptionFilters(page, "appointments");
   await page.getByLabel("Booking date", { exact: true }).fill("2026-10-14");
   await page
-    .getByLabel("Search appointments", { exact: true })
+    .locator(".reception-booking-panel")
+    .getByRole("searchbox", { name: "Search", exact: true })
     .fill("Transient");
   await page
     .getByRole("button", { name: "Urgent bookings", exact: true })
@@ -589,7 +589,9 @@ test("stored appointment view restores server filters columns and density withou
     "2026-10-14",
   );
   await expect(
-    page.getByLabel("Search appointments", { exact: true }),
+    page
+      .locator(".reception-booking-panel")
+      .getByRole("searchbox", { name: "Search", exact: true }),
   ).toHaveValue("");
   await expect
     .poll(() => {
@@ -604,11 +606,9 @@ test("stored appointment view restores server filters columns and density withou
     .toMatchObject({
       day: "2026-10-14",
       priority: "urgent",
-      status: "waiting",
+      status: "scheduled",
       visitType: "exam",
       source: "phone",
-      fromTime: "09:30",
-      toTime: "12:00",
       sort: "name",
     });
   const query = new URL(
@@ -616,6 +616,8 @@ test("stored appointment view restores server filters columns and density withou
     "http://fixture.invalid",
   ).searchParams;
   expect(query.get("search") || "").toBe("");
+  expect(query.has("fromTime")).toBe(false);
+  expect(query.has("toTime")).toBe(false);
   await expect(page.locator(".reception-appointments-table")).toHaveClass(
     /compact/,
   );
@@ -655,7 +657,8 @@ test("appointment filters reset the server page without a queue mutation", async
     )
     .toBe(true);
   await page
-    .getByRole("combobox", { name: "Appointment priority", exact: true })
+    .locator(".reception-booking-panel")
+    .getByRole("combobox", { name: "Visit priority", exact: true })
     .selectOption("urgent");
   await expect
     .poll(() => {

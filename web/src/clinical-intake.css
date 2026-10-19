@@ -1,72 +1,191 @@
-.clinical-intake-card {
+.clinical-intake-card.card {
   min-width: 0;
+  margin: 0;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
-.clinical-intake-description {
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.8;
+.clinical-intake-card .form-grid {
+  margin: 0;
 }
-.clinical-intake-card .form-grid > fieldset,
-.clinical-intake-readonly {
+.clinical-intake-card .form-grid > fieldset {
+  display: block;
+  padding-block-end: 24px;
+  border-block-end: 1px solid var(--border);
+}
+.clinical-intake-layout {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  grid-template-columns: minmax(240px, 0.8fr) minmax(0, 1.7fr);
+  align-items: start;
+  gap: 32px;
   min-width: 0;
 }
-.clinical-intake-card .form-grid > fieldset > *,
+.clinical-intake-layout[data-has-measurements="false"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.clinical-intake-layout > section,
 .clinical-intake-card .field {
   min-width: 0;
 }
-.clinical-intake-card .form-grid > fieldset > .wide,
-.clinical-intake-readonly > .wide {
+.clinical-intake-section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 18px;
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
+  color: var(--navy);
+}
+.clinical-intake-section-title svg {
+  flex-shrink: 0;
+  color: var(--muted);
+  stroke-width: 1.6;
+}
+.clinical-intake-complaint .field > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.clinical-intake-complaint textarea,
+.clinical-intake-complaint-value {
+  min-height: 218px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--font-size-control);
+  line-height: var(--line-control);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.clinical-intake-complaint textarea:not(:disabled) {
+  background: var(--surface);
+}
+.clinical-intake-measurement-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+}
+.clinical-intake-metric {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.clinical-intake-metric[data-measurement="height"] {
   grid-column: 1 / -1;
 }
-.clinical-intake-card .form-grid > fieldset > div {
-  display: grid;
-  align-content: start;
+.clinical-intake-metric .field {
   gap: 10px;
 }
-.clinical-intake-card .form-grid > button {
-  margin-block-start: 16px;
-  min-width: 110px;
-}
-.clinical-intake-card details {
-  margin-block-start: 18px;
-  border-top: 1px solid var(--border);
-  padding-block-start: 14px;
+.clinical-intake-metric .field > span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
   overflow-wrap: anywhere;
 }
-.clinical-intake-card details pre {
-  max-width: 100%;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.clinical-intake-readonly > div {
-  display: block;
-  min-width: 0;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border);
-}
-.clinical-intake-readonly dd {
-  margin-block-start: 5px;
-  font-size: 14px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.clinical-intake-readonly small {
-  display: block;
-  margin-block-start: 5px;
+.clinical-intake-unit {
+  flex-shrink: 0;
   color: var(--muted);
+  font-family: var(--font-latin);
+  font-size: var(--font-size-small);
+  font-weight: 400;
 }
-@media (max-width: 999px) {
-  .clinical-intake-card .form-grid > fieldset,
-  .clinical-intake-readonly {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.clinical-intake-metric input[type="number"] {
+  min-height: var(--control-height);
+  padding: 8px 12px;
+  font-family: var(--font-latin);
+  font-size: var(--font-size-control);
+  font-weight: 500;
+  line-height: var(--line-control);
+  font-variant-numeric: tabular-nums;
+}
+.clinical-intake-metric input:disabled,
+.clinical-intake-metric select:disabled,
+.clinical-intake-complaint textarea:disabled {
+  opacity: 1;
+  -webkit-text-fill-color: var(--text);
+}
+.clinical-intake-metric select {
+  min-height: var(--control-height);
+  padding-block: var(--space-1);
+  font-size: var(--font-size-control);
+}
+.clinical-intake-metric .measurement-height-group {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.clinical-intake-card .form-grid > button {
+  min-width: 110px;
+  margin-block-start: 24px;
+}
+.clinical-intake-value {
+  display: block;
+}
+.clinical-intake-value dt {
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  color: var(--text);
+}
+.clinical-intake-value dd {
+  margin: 10px 0 0;
+  font-family: var(--font-latin);
+  font-size: var(--font-size-body);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+.clinical-intake-value dd > .muted {
+  display: inline-block;
+  margin-inline-start: 8px;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-small);
+}
+@media (max-width: 1099px) {
+  .clinical-intake-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .clinical-intake-complaint textarea,
+  .clinical-intake-complaint-value {
+    min-height: 130px;
   }
 }
 @media (max-width: 599px) {
-  .clinical-intake-card .form-grid > fieldset,
-  .clinical-intake-readonly {
+  .clinical-intake-card.card {
+    padding: 4px;
+  }
+  .clinical-intake-measurement-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .clinical-intake-metric {
+    padding: 12px;
+  }
+  .clinical-intake-metric .measurement-height-group {
+    gap: 12px;
+  }
+  .clinical-intake-metric input[type="number"] {
+    font-size: var(--font-size-control);
+  }
+}
+@media (max-width: 359px) {
+  .clinical-intake-metric .measurement-height-group {
     grid-template-columns: minmax(0, 1fr);
   }
 }

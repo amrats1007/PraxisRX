@@ -1,9 +1,10 @@
-import { useEffect, useState, useRef } from "react";
+import { hasOperation, resourceAccess } from "./permissions";
+import { useEffect, useState } from "react";
 import { AccountAccess } from "./account-access";
 import { VitalsSettings } from "./vitals-settings";
 import { ExaminationSettings } from "./examination-settings";
 import { MedicationSettings } from "./medication-settings";
-import { PrescriptionPaper } from "./prescription-paper";
+import { PrintLayouts } from "./print-template-settings";
 import { administrationApplication } from "./administration-model";
 import { MasterDataSettings } from "./clinical-master";
 import { LogoPicker, uploadClinicLogo } from "./branding";
@@ -29,15 +30,7 @@ import {
   portalCapacityDrafts,
   portalCapacityValue,
 } from "./portal-capacity-fields";
-import {
-  api,
-  downloadCommand,
-  field,
-  list,
-  parse,
-  preview,
-  type Row,
-} from "./api";
+import { api, downloadCommand, field, list, parse, type Row } from "./api";
 import {
   Action,
   Badge,
@@ -67,8 +60,6 @@ const applicationSettings: Record<string, string> = {
   "medical-history": "clinicalMasterData",
   allergens: "clinicalMasterData",
   investigations: "clinicalMasterData",
-  "growth-references": "growth",
-  "growth-metrics": "growth",
   "task-rules": "workflow",
   policies: "policies",
   "payment-channels": "paymentChannels",
@@ -84,7 +75,6 @@ const applicationSettings: Record<string, string> = {
 const settingPermissions: Record<string, string> = {
   users: "users.manage",
   printing: "printing.manage",
-  growth: "growth.manage",
   backup: "backup.manage",
 };
 const clinicSectionFields: Record<string, string[]> = {
@@ -120,8 +110,7 @@ export function Settings({
   applicationSection?: string;
 } = {}) {
   const { t, lang, actor } = useApp();
-  const allowed = (permission: string) =>
-    !!actor?.permissions.some((p) => p === "*" || p === permission);
+  const allowed = (permission: string) => resourceAccess(actor, permission);
   const choices = [
     "clinic",
     "schedule",
@@ -133,7 +122,6 @@ export function Settings({
     "policies",
     "workflow",
     "printing",
-    "growth",
     "backup",
   ].filter((key) => allowed(settingPermissions[key] || "settings.manage"));
   const [tab, setTab] = useState(
@@ -150,9 +138,7 @@ export function Settings({
   }, [choices.join("|"), tab]);
   const selectedTab = applicationId ? applicationSettings[applicationId] : tab;
   const applicationPermissions =
-    applicationId === "growth-metrics"
-      ? ["settings.manage", "growth.manage"]
-      : applicationId === "system-health"
+    applicationId === "system-health"
         ? ["settings.manage"]
         : [settingPermissions[selectedTab] || "settings.manage"];
   const canUseApplication =
@@ -167,8 +153,7 @@ export function Settings({
       "stock",
       "paymentChannels",
       "workflow",
-    ].includes(selectedTab) ||
-    applicationId === "growth-metrics";
+    ].includes(selectedTab);
   const r = useResource<Row>(
     canUseApplication && allowed("settings.manage") && needsSettingData
       ? "/staff/settings"
@@ -205,7 +190,6 @@ export function Settings({
                         ? "سير العمل والأمان"
                         : "Workflow & security",
                     printing: lang === "ar" ? "قوالب الطباعة" : "Print layouts",
-                    growth: lang === "ar" ? "مراجع النمو" : "Growth references",
                     backup: lang === "ar" ? "النسخ الاحتياطية" : "Backups",
                   } as Row
                 )[k]
@@ -244,55 +228,6 @@ export function Settings({
         />
       ) : selectedTab === "printing" ? (
         <PrintLayouts />
-      ) : selectedTab === "growth" ? (
-        <>
-          {applicationId !== "growth-references" &&
-            r.data &&
-            allowed("settings.manage") && (
-              <Card
-                title={
-                  lang === "ar"
-                    ? "قياسات النمو الاختيارية"
-                    : "Optional growth metrics"
-                }
-              >
-                <CommandForm
-                  editFirst
-                  editKey={
-                    "growth.optionalMetrics:" +
-                    (r.data?._versions?.["growth.optionalMetrics"] ?? 0)
-                  }
-                  onSubmit={(v, form) =>
-                    api("/staff/settings/growth.optionalMetrics", "PUT", {
-                      version:
-                        r.data?._versions?.["growth.optionalMetrics"] ?? 0,
-                      value: new FormData(form).getAll("metrics"),
-                    })
-                  }
-                >
-                  {["bmi", "headCircumference"].map((key) => (
-                    <label className="check" key={key}>
-                      <input
-                        name="metrics"
-                        type="checkbox"
-                        value={key}
-                        defaultChecked={list(
-                          r.data?.["growth.optionalMetrics"],
-                        ).includes(key as any)}
-                      />
-                      {t(key)}
-                    </label>
-                  ))}
-                  <p className="wide muted">
-                    {lang === "ar"
-                      ? "يتطلب كل قياس بيانات مرجعية ملائمة معتمدة ومفعلة."
-                      : "Each metric requires matching approved and active reference data."}
-                  </p>
-                </CommandForm>
-              </Card>
-            )}
-          {applicationId !== "growth-metrics" && <GrowthPacks />}
-        </>
       ) : selectedTab === "clinicalMasterData" ? (
         <State resource={r}>
           {r.data &&
@@ -361,7 +296,10 @@ function SettingEditor({
   applicationId?: string;
   applicationSection?: string;
 }) {
-  const { t, lang, navigate } = useApp();
+  const { t, lang, navigate, actor } = useApp();
+  const canAdd = hasOperation(actor, "settings.create"),
+    canEdit = hasOperation(actor, "settings.manage"),
+    canDelete = hasOperation(actor, "settings.delete");
   const current = values[key] || {};
   const clinicSection =
     applicationId === "clinic" ? applicationSection || "identity" : undefined;
@@ -404,6 +342,9 @@ function SettingEditor({
   if (key === "vitals")
     return (
       <VitalsSettings
+        canAdd={canAdd}
+        canEdit={canEdit}
+        canDelete={canDelete}
         value={current}
         version={values._versions?.vitals ?? 0}
         onSave={(value) => update("vitals", value)}
@@ -425,7 +366,7 @@ function SettingEditor({
             }
           >
             <CommandForm
-              editFirst
+              editFirst={canEdit}
               editKey={"refundPolicy:" + (values._versions?.refundPolicy ?? 0)}
               reset={false}
               onSubmit={async (v) => {
@@ -477,7 +418,7 @@ function SettingEditor({
             }
           >
             <CommandForm
-              editFirst
+              editFirst={canEdit}
               editKey={"taskRules:" + (values._versions?.taskRules ?? 0)}
               reset={false}
               onSubmit={() => update("taskRules", taskRules)}
@@ -487,6 +428,7 @@ function SettingEditor({
                   <EditRow
                     key={i}
                     row={rule}
+                    existing={list(values.taskRules).includes(rule)}
                     fields={["recordKind", "taskKind", "title"]}
                     labels={{
                       recordKind: lang === "ar" ? "نوع السجل" : "Record kind",
@@ -505,6 +447,7 @@ function SettingEditor({
                 ))}
                 <button
                   type="button"
+                  disabled={!canAdd}
                   onClick={() =>
                     setTaskRules([...taskRules, { enabled: true }])
                   }
@@ -518,7 +461,7 @@ function SettingEditor({
         {(!applicationId || applicationId === "security") && (
           <Card title={lang === "ar" ? "أمان الجلسات" : "Session security"}>
             <CommandForm
-              editFirst
+              editFirst={canEdit}
               editKey={"security:" + (values._versions?.security ?? 0)}
               reset={false}
               onSubmit={(v) =>
@@ -607,7 +550,10 @@ function SettingEditor({
   return (
     <Card title={title}>
       <CommandForm
-        editFirst={!!values._versions?.[key] || Object.keys(current).length > 0}
+        editFirst={
+          canEdit &&
+          (!!values._versions?.[key] || Object.keys(current).length > 0)
+        }
         editKey={
           key +
           ":" +
@@ -806,8 +752,11 @@ function SettingEditor({
                 </p>
                 {services.map((service, i) => (
                   <EditRow
-                    key={i}
+                    key={service.id || i}
                     row={service}
+                    existing={list(current.services).some(
+                      (v) => v === service || (!!v.id && v.id === service.id),
+                    )}
                     fields={["nameAr", "nameEn"]}
                     labels={{
                       nameAr:
@@ -831,6 +780,7 @@ function SettingEditor({
                 ))}
                 <button
                   type="button"
+                  disabled={!canAdd}
                   onClick={() => setServices([...services, { enabled: true }])}
                 >
                   {t("new")}
@@ -864,6 +814,9 @@ function SettingEditor({
                 {scheduleTypes.map((type, i) => (
                   <EditRow
                     key={i}
+                    existing={list(current.visitTypes).some(
+                      (v) => v.id === type.id,
+                    )}
                     row={{
                       ...type,
                       price: type.price ?? Number(type.priceMinor) / 100,
@@ -910,6 +863,7 @@ function SettingEditor({
                 ))}
                 <button
                   type="button"
+                  disabled={!canAdd}
                   onClick={() =>
                     setTypes([
                       ...scheduleTypes,
@@ -929,6 +883,9 @@ function SettingEditor({
               <EditRow
                 key={i}
                 row={c}
+                existing={list(values.paymentChannels).some(
+                  (v) => v === c || (!!v.id && v.id === c.id),
+                )}
                 fields={[
                   "id",
                   "type",
@@ -953,6 +910,7 @@ function SettingEditor({
             ))}
             <button
               type="button"
+              disabled={!canAdd}
               onClick={() => setChannels([...channels, { enabled: true }])}
             >
               {t("new")}
@@ -965,6 +923,7 @@ function SettingEditor({
 }
 function EditRow({
   row,
+  existing = true,
   fields,
   labels,
   onChange,
@@ -972,19 +931,27 @@ function EditRow({
   requiredToggle = false,
 }: {
   row: Row;
+  existing?: boolean;
   fields: string[];
   labels: Row;
   onChange: (r: Row) => void;
   onDelete: () => void;
   requiredToggle?: boolean;
 }) {
-  const { lang } = useApp();
+  const { lang, actor } = useApp();
+  const canEdit =
+    hasOperation(actor, "settings.manage") ||
+    (!existing && hasOperation(actor, "settings.create"));
+  const canDelete =
+    hasOperation(actor, "settings.delete") ||
+    (!existing && hasOperation(actor, "settings.create"));
   return (
     <div className="edit-row">
       {fields.map((k) => (
         <label className="field" key={k}>
           <span>{labels[k] || k}</span>
           <input
+            disabled={!canEdit}
             value={row[k] ?? ""}
             required={["id", "key", "nameAr", "nameEn"].includes(k)}
             type={
@@ -1004,6 +971,7 @@ function EditRow({
       ))}
       <label className="check">
         <input
+          disabled={!canEdit}
           type="checkbox"
           checked={requiredToggle ? !!row.required : row.enabled !== false}
           onChange={(e) =>
@@ -1021,7 +989,7 @@ function EditRow({
             ? "مفعل"
             : "Enabled"}
       </label>
-      <button type="button" onClick={onDelete}>
+      <button type="button" disabled={!canDelete} onClick={onDelete}>
         ×
       </button>
     </div>
@@ -1173,7 +1141,7 @@ function Policies({ view }: { view?: "versions" | "new" } = {}) {
   );
 }
 function Backups({ view }: { view?: string } = {}) {
-  const { t, lang } = useApp();
+  const { t, lang, actor } = useApp();
   const showLocal = !view || view === "backups-local";
   const showCloud = !view || view === "backups-cloud";
   const showRecoveryPackage = !view || view === "recovery-package";
@@ -1205,7 +1173,10 @@ function Backups({ view }: { view?: string } = {}) {
               ]}
             />
           </State>
-          <Action path="/staff/backups">
+          <Action
+            disabled={!hasOperation(actor, "backup.create")}
+            path="/staff/backups"
+          >
             {lang === "ar" ? "إنشاء نسخة الآن" : "Create backup now"}
           </Action>
         </Card>
@@ -1233,6 +1204,7 @@ function Backups({ view }: { view?: string } = {}) {
                   : "No"}
             </p>
             <CommandForm
+              disabled={!hasOperation(actor, "backup.manage")}
               editFirst={!!r2.data?.version || !!r2.data?.endpoint}
               editKey={"r2:" + (r2.data?.version ?? 0)}
               onSubmit={(v) =>
@@ -1285,7 +1257,10 @@ function Backups({ view }: { view?: string } = {}) {
               <Field name="reason" label={t("reason")} required />
             </CommandForm>
             {r2.data?.enabled && r2.data?.credentialsConfigured && (
-              <Action path="/staff/backups/r2/upload">
+              <Action
+                disabled={!hasOperation(actor, "backup.create")}
+                path="/staff/backups/r2/upload"
+              >
                 {lang === "ar"
                   ? "رفع نسخة مشفرة فعلية الآن"
                   : "Upload an actual encrypted backup now"}
@@ -1315,6 +1290,7 @@ function Backups({ view }: { view?: string } = {}) {
           )}
           {showRecoveryPackage && (
             <CommandForm
+              disabled={!hasOperation(actor, "backup.manage")}
               submitLabel={
                 lang === "ar"
                   ? "تنزيل حزمة الاسترداد"
@@ -1342,6 +1318,7 @@ function Backups({ view }: { view?: string } = {}) {
           )}
           {showBackupExport && (
             <CommandForm
+              disabled={!hasOperation(actor, "backup.manage")}
               submitLabel={
                 lang === "ar"
                   ? "تنزيل النسخ المشفرة"
@@ -1393,707 +1370,6 @@ function Backups({ view }: { view?: string } = {}) {
           )}
         </Card>
       )}
-    </>
-  );
-}
-const emptyLayout = () => ({
-  widthMm: 148,
-  heightMm: 210,
-  orientation: "portrait",
-  margins: { top: 8, right: 8, bottom: 8, left: 8 },
-  fields: [] as Row[],
-});
-function PrintLayouts() {
-  const { t, lang, notify, changed, online } = useApp();
-  const r = useResource<Row[]>("/staff/print-templates");
-  const [selected, setSelected] = useState<Row | null>(null);
-  const [body, setBody] = useState<Row>(emptyLayout());
-  const editable = (layout: Row) =>
-    JSON.stringify({
-      widthMm: layout.widthMm,
-      heightMm: layout.heightMm,
-      orientation: layout.orientation,
-      margins: layout.margins,
-      fields: layout.fields,
-      preprinted: !!layout.preprinted,
-      referenceAssetId: layout.referenceAssetId || "",
-    });
-  const dirty = selected
-    ? editable(body) !== editable(parse(selected.body))
-    : true;
-  const [image, setImage] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [previewValues, setPreviewValues] = useState<Row>({});
-  const previewIdentity = JSON.stringify([selected?.id, body, previewValues]),
-    previewIdentityRef = useRef(previewIdentity);
-  previewIdentityRef.current = previewIdentity;
-  useEffect(() => setImage(""), [previewIdentity]);
-  useEffect(
-    () => () => {
-      if (image) URL.revokeObjectURL(image);
-    },
-    [image],
-  );
-  async function render() {
-    if (!selected) return;
-    setBusy(true);
-    const identity = previewIdentity;
-    try {
-      const output = await preview(
-        "/staff/print-templates/" + selected.id + "/preview",
-        {
-          body,
-          values: previewValues,
-          format: "svg",
-        },
-      );
-      if (previewIdentityRef.current === identity) setImage(output);
-      else URL.revokeObjectURL(output);
-    } catch (e) {
-      notify((e as Error).message, true);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <>
-      <Card title={lang === "ar" ? "قوالب الطباعة" : "Print layouts"}>
-        <State resource={r}>
-          <Rows
-            rows={r.data || []}
-            onSelect={(row) => {
-              setSelected(row);
-              setBody(parse(row.body));
-              setImage("");
-            }}
-            columns={[
-              { key: "name", title: t("name") },
-              {
-                key: "status",
-                title: t("status"),
-                render: (r) => <Badge>{r.status}</Badge>,
-              },
-              { key: "version", title: t("version") },
-              {
-                key: "testedAt",
-                title: lang === "ar" ? "اختبار الطباعة" : "Physical test",
-                render: (r) => date(field(r, "testedAt"), lang),
-              },
-            ]}
-          />
-        </State>
-        <button
-          onClick={() => {
-            setSelected(null);
-            setBody(emptyLayout());
-            setImage("");
-          }}
-        >
-          {t("new")}
-        </button>
-        <button
-          onClick={() => {
-            setSelected(null);
-            setBody({
-              ...emptyLayout(),
-              preprinted: true,
-              referenceAssetId: "",
-              fields: [
-                {
-                  id: crypto.randomUUID(),
-                  key: "medicines",
-                  text: "",
-                  x: 15,
-                  y: 50,
-                  width: 118,
-                  height: 125,
-                  font: "Amiri",
-                  fontSize: 12,
-                  alignment: "left",
-                  rtl: false,
-                  visible: true,
-                },
-                {
-                  id: crypto.randomUUID(),
-                  key: "instructions",
-                  text: "",
-                  x: 15,
-                  y: 178,
-                  width: 118,
-                  height: 24,
-                  font: "Amiri",
-                  fontSize: 12,
-                  alignment: "right",
-                  rtl: true,
-                  visible: true,
-                },
-              ],
-            });
-            setImage("");
-          }}
-        >
-          {lang === "ar"
-            ? "روشتة ورق جاهز جديدة"
-            : "New preprinted prescription"}
-        </button>
-      </Card>
-      <div className="print-layout">
-        <Card title={selected?.name || t("new")}>
-          <CommandForm
-            key={selected?.id || (body.preprinted ? "new-preprinted" : "new")}
-            editFirst={!!selected}
-            editKey={selected?.id + ":" + selected?.version}
-            reset={false}
-            onSubmit={async (v) => {
-              const result = await api(
-                selected
-                  ? "/staff/print-templates/" + selected.id + "/draft"
-                  : "/staff/print-templates",
-                "POST",
-                selected
-                  ? { name: v.name, version: selected.version, body }
-                  : { name: v.name, body },
-              );
-              setSelected(result);
-              setBody(result.body);
-              setImage("");
-              changed();
-            }}
-          >
-            <Field
-              name="name"
-              label={t("name")}
-              required
-              defaultValue={selected?.name}
-            />
-            <div className="wide print-reference-upload">
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={!!body.preprinted}
-                  onChange={(e) => {
-                    setBody({ ...body, preprinted: e.target.checked });
-                    setImage("");
-                  }}
-                />
-                {lang === "ar"
-                  ? "الطباعة على ورق روشتة جاهز"
-                  : "Print on preprinted prescription paper"}
-              </label>
-              {body.preprinted && (
-                <>
-                  <label className="field">
-                    <span>
-                      {lang === "ar"
-                        ? "صورة روشتة الطبيب (PNG أو JPEG)"
-                        : "Physician paper image (PNG or JPEG)"}
-                    </span>
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg"
-                      disabled={busy || !online}
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        setBusy(true);
-                        try {
-                          const data = new FormData();
-                          data.append("file", file);
-                          const result = await api(
-                            "/staff/print-paper-assets",
-                            "POST",
-                            data,
-                          );
-                          setBody((previous) => ({
-                            ...previous,
-                            referenceAssetId: result.id,
-                          }));
-                          setImage("");
-                        } catch (error) {
-                          notify((error as Error).message, true);
-                        } finally {
-                          setBusy(false);
-                          e.target.value = "";
-                        }
-                      }}
-                    />
-                  </label>
-                  <p className="muted">
-                    {lang === "ar"
-                      ? "الصورة مرجع للمعاينة ولا تُطبع. اضبط حقل الأدوية داخل المساحة الفارغة ثم اختبر الموضع على ورق الروشتة."
-                      : "The image is a preview reference and is not printed. Position the medicines field in the blank area, then test on the prescription paper."}
-                  </p>
-                  {body.referenceAssetId && (
-                    <PrescriptionPaper layout={body} image="" />
-                  )}
-                </>
-              )}
-            </div>
-            <div className="wide edit-row">
-              {["widthMm", "heightMm"].map((key) => (
-                <label className="field" key={key}>
-                  <span>
-                    {key === "widthMm"
-                      ? lang === "ar"
-                        ? "عرض الورق مم"
-                        : "Paper width mm"
-                      : lang === "ar"
-                        ? "ارتفاع الورق مم"
-                        : "Paper height mm"}
-                  </span>
-                  <input
-                    type="number"
-                    lang="en"
-                    min={50}
-                    max={500}
-                    step="any"
-                    value={body[key]}
-                    onChange={(e) =>
-                      setBody({ ...body, [key]: Number(e.target.value) })
-                    }
-                  />
-                </label>
-              ))}
-              <label className="field">
-                <span>
-                  {lang === "ar" ? "اتجاه الورق" : "Paper orientation"}
-                </span>
-                <select
-                  value={body.orientation}
-                  onChange={(e) => {
-                    const orientation = e.target.value;
-                    const swap =
-                      orientation === "landscape"
-                        ? body.widthMm < body.heightMm
-                        : body.widthMm > body.heightMm;
-                    setBody({
-                      ...body,
-                      orientation,
-                      ...(swap
-                        ? { widthMm: body.heightMm, heightMm: body.widthMm }
-                        : {}),
-                    });
-                  }}
-                >
-                  <option value="portrait">
-                    {lang === "ar" ? "رأسي" : "Portrait"}
-                  </option>
-                  <option value="landscape">
-                    {lang === "ar" ? "أفقي" : "Landscape"}
-                  </option>
-                </select>
-              </label>
-            </div>
-            <div className="wide edit-row">
-              {["top", "right", "bottom", "left"].map((k) => (
-                <label key={k} className="field">
-                  <span>
-                    {lang === "ar" ? "هامش" : "Margin"} {k} mm
-                  </span>
-                  <input
-                    type="number"
-                    lang="en"
-                    min={0}
-                    value={body.margins[k]}
-                    onChange={(e) =>
-                      setBody({
-                        ...body,
-                        margins: {
-                          ...body.margins,
-                          [k]: Number(e.target.value),
-                        },
-                      })
-                    }
-                  />
-                </label>
-              ))}
-            </div>
-            <div className="wide">
-              {list(body.fields).map((f, i) => (
-                <div className="print-field" key={i}>
-                  <div className="edit-row">
-                    {[
-                      "id",
-                      "key",
-                      "text",
-                      "x",
-                      "y",
-                      "width",
-                      "height",
-                      "fontSize",
-                    ].map((k) => (
-                      <label className="field" key={k}>
-                        <span>
-                          {k}
-                          {["x", "y", "width", "height"].includes(k)
-                            ? " mm"
-                            : ""}
-                        </span>
-                        <input
-                          value={f[k] ?? ""}
-                          type={
-                            ["x", "y", "width", "height", "fontSize"].includes(
-                              k,
-                            )
-                              ? "number"
-                              : "text"
-                          }
-                          onChange={(e) =>
-                            setBody({
-                              ...body,
-                              fields: body.fields.map((x: Row, j: number) =>
-                                i === j
-                                  ? {
-                                      ...x,
-                                      [k]: [
-                                        "x",
-                                        "y",
-                                        "width",
-                                        "height",
-                                        "fontSize",
-                                      ].includes(k)
-                                        ? Number(e.target.value)
-                                        : e.target.value,
-                                    }
-                                  : x,
-                              ),
-                            })
-                          }
-                        />
-                      </label>
-                    ))}
-                  </div>
-                  <div className="edit-row">
-                    {["font", "alignment"].map((k) => (
-                      <label className="field" key={k}>
-                        <span>{k}</span>
-                        <select
-                          value={f[k]}
-                          onChange={(e) =>
-                            setBody({
-                              ...body,
-                              fields: body.fields.map((x: Row, j: number) =>
-                                i === j ? { ...x, [k]: e.target.value } : x,
-                              ),
-                            })
-                          }
-                        >
-                          {(k === "font"
-                            ? ["Amiri", "NotoSans"]
-                            : ["left", "right", "center"]
-                          ).map((v) => (
-                            <option key={v}>{v}</option>
-                          ))}
-                        </select>
-                      </label>
-                    ))}
-                    {["rtl", "visible"].map((k) => (
-                      <label className="check" key={k}>
-                        <input
-                          type="checkbox"
-                          checked={f[k]}
-                          onChange={(e) =>
-                            setBody({
-                              ...body,
-                              fields: body.fields.map((x: Row, j: number) =>
-                                i === j ? { ...x, [k]: e.target.checked } : x,
-                              ),
-                            })
-                          }
-                        />
-                        {k}
-                      </label>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setBody({
-                          ...body,
-                          fields: body.fields.filter(
-                            (_: Row, j: number) => i !== j,
-                          ),
-                        })
-                      }
-                    >
-                      ×
-                    </button>
-                  </div>
-                </div>
-              ))}
-              <button
-                type="button"
-                onClick={() =>
-                  setBody({
-                    ...body,
-                    fields: [
-                      ...body.fields,
-                      {
-                        id: crypto.randomUUID(),
-                        key: "instructions",
-                        text: "",
-                        x: 8,
-                        y: 8,
-                        width: 100,
-                        height: 20,
-                        font: "Amiri",
-                        fontSize: 12,
-                        alignment: "right",
-                        rtl: true,
-                        visible: true,
-                      },
-                    ],
-                  })
-                }
-              >
-                {t("new")} {lang === "ar" ? "حقل" : "field"}
-              </button>
-            </div>
-          </CommandForm>
-          {selected && dirty && (
-            <p className="callout">
-              {lang === "ar"
-                ? "احفظ التعديلات كإصدار جديد قبل اختبار الطباعة والنشر."
-                : "Save changes as a new version before physical testing and publication."}
-            </p>
-          )}
-          {selected && selected.status === "draft" && !dirty && (
-            <>
-              <details>
-                <summary>
-                  {lang === "ar"
-                    ? "توثيق اختبار طباعة فعلي"
-                    : "Record physical print test"}
-                </summary>
-                <CommandForm
-                  onSubmit={async (v, form) => {
-                    if (!new FormData(form).has("printed"))
-                      throw new Error(
-                        lang === "ar"
-                          ? "أكّد تنفيذ الطباعة الفعلية"
-                          : "Confirm actual physical print",
-                      );
-                    const result = await api(
-                      "/staff/print-templates/" + selected.id + "/test",
-                      "POST",
-                      {
-                        version: selected.version,
-                        printed: true,
-                        reason: v.reason,
-                      },
-                    );
-                    setSelected(result);
-                  }}
-                >
-                  <label className="check wide">
-                    <input type="checkbox" name="printed" required />
-                    {lang === "ar"
-                      ? "طبعت هذا الإصدار وراجعت المحاذاة وحجم الخط والهوامش"
-                      : "I physically printed this version and checked alignment, font size and margins"}
-                  </label>
-                  <Field name="reason" label={t("notes")} required />
-                </CommandForm>
-              </details>
-              {field(selected, "testedAt") && (
-                <Action
-                  path={"/staff/print-templates/" + selected.id + "/publish"}
-                  body={{ version: selected.version }}
-                  onDone={setSelected}
-                >
-                  {lang === "ar"
-                    ? "نشر الإصدار المختبر"
-                    : "Publish tested version"}
-                </Action>
-              )}
-            </>
-          )}
-        </Card>
-        <Card
-          title={
-            lang === "ar"
-              ? "معاينة فعلية من محرّك الطباعة"
-              : "Preview from the print engine"
-          }
-        >
-          <p className="muted">
-            {lang === "ar"
-              ? "أدخل نصاً للمعاينة. راجع طول النص الحقيقي قبل الاختبار على الورق."
-              : "Enter preview text. Check actual text length before physical testing."}
-          </p>
-          {[
-            "clinicNameAr",
-            "clinicNameEn",
-            "specialtyAr",
-            "specialtyEn",
-            "address",
-            "phone",
-            "phones",
-            "patientName",
-            "dob",
-            "recordDate",
-            "physician",
-            "medicines",
-            "tests",
-            "instructions",
-            "diagnosis",
-          ].map((k) => (
-            <label className="field" key={k}>
-              <span>
-                {(
-                  {
-                    specialtyAr:
-                      lang === "ar"
-                        ? "التخصص والمؤهلات بالعربية"
-                        : "Specialty and qualifications in Arabic",
-                    specialtyEn:
-                      lang === "ar"
-                        ? "التخصص والمؤهلات بالإنجليزية"
-                        : "Specialty and qualifications in English",
-                    address: lang === "ar" ? "عنوان العيادة" : "Clinic address",
-                    phone:
-                      lang === "ar"
-                        ? "رقم الاتصال الأول للعيادة"
-                        : "First clinic contact number",
-                    phones:
-                      lang === "ar"
-                        ? "كل أرقام اتصال العيادة"
-                        : "All clinic contact numbers",
-                  } as Row
-                )[k] || t(k)}
-              </span>
-              <textarea
-                value={previewValues[k] || ""}
-                onChange={(e) =>
-                  setPreviewValues({ ...previewValues, [k]: e.target.value })
-                }
-              />
-              {[
-                "clinicNameAr",
-                "clinicNameEn",
-                "specialtyAr",
-                "specialtyEn",
-                "address",
-                "phone",
-                "phones",
-              ].includes(k) && (
-                <small>
-                  {lang === "ar"
-                    ? "اختياري: تستخدم المعاينة بيانات العيادة المحفوظة ما لم تدخل نصاً بديلاً."
-                    : "Optional: the preview uses saved clinic details unless you enter different text."}
-                </small>
-              )}
-            </label>
-          ))}
-          <button
-            className="primary"
-            disabled={!selected || !online || busy}
-            onClick={render}
-          >
-            {lang === "ar" ? "إنشاء المعاينة" : "Generate preview"}
-          </button>
-          {image ? (
-            <PrescriptionPaper layout={body} image={image} />
-          ) : (
-            <Empty />
-          )}
-        </Card>
-      </div>
-    </>
-  );
-}
-function GrowthPacks() {
-  const { t, lang } = useApp();
-  const r = useResource<Row[]>("/staff/growth-packs");
-  return (
-    <>
-      <Card
-        title={
-          lang === "ar" ? "مراجع النمو المعتمدة" : "Growth reference packs"
-        }
-      >
-        <p className="callout">
-          {lang === "ar"
-            ? "لا تتوفر نتائج النمو دون مرجع موثق ومتحقق. رفع الملف لا يعتمد المرجع ولا يفعله."
-            : "Growth results require a sourced, verified reference. Upload does not validate or activate a pack."}
-        </p>
-        <State resource={r}>
-          <Rows
-            rows={r.data || []}
-            columns={[
-              { key: "name", title: t("name") },
-              {
-                key: "reference",
-                title: lang === "ar" ? "المرجع" : "Reference",
-              },
-              { key: "version", title: t("version") },
-              {
-                key: "validatedAt",
-                title: lang === "ar" ? "التحقق" : "Validation",
-                render: (r) => date(field(r, "validatedAt"), lang),
-              },
-              {
-                key: "active",
-                title: t("status"),
-                render: (r) => <Badge>{r.active ? "open" : "closed"}</Badge>,
-              },
-              {
-                key: "actions",
-                title: t("actions"),
-                render: (r) => (
-                  <div className="row-actions">
-                    {!field(r, "validatedAt") ? (
-                      <Action
-                        path={"/staff/growth-packs/" + r.id + "/validate"}
-                        body={{ checksum: r.checksum }}
-                      >
-                        {lang === "ar"
-                          ? "اعتماد بعد مراجعة القيم المرجعية"
-                          : "Approve after fixture review"}
-                      </Action>
-                    ) : (
-                      !r.active && (
-                        <Action
-                          path={"/staff/growth-packs/" + r.id + "/activate"}
-                          body={{ checksum: r.checksum }}
-                        >
-                          {lang === "ar" ? "تفعيل" : "Activate"}
-                        </Action>
-                      )
-                    )}
-                  </div>
-                ),
-              },
-            ]}
-          />
-        </State>
-      </Card>
-      <Card
-        title={
-          lang === "ar"
-            ? "رفع مرجع رسمي مع حالات التحقق"
-            : "Upload sourced reference with independent fixtures"
-        }
-      >
-        <CommandForm
-          onSubmit={async (_v, form) => {
-            const file = (form.elements.namedItem("file") as HTMLInputElement)
-              .files?.[0];
-            if (!file) throw new Error("Select a reference file");
-            const body = JSON.parse(await file.text());
-            return api("/staff/growth-packs", "POST", body);
-          }}
-        >
-          <Field
-            name="file"
-            label={
-              lang === "ar"
-                ? "ملف JSON موثق (بيانات LMS وقيم التحقق المستقلة)"
-                : "Sourced JSON file (LMS tables and independent expected values)"
-            }
-            type="file"
-            required
-          />
-        </CommandForm>
-      </Card>
     </>
   );
 }

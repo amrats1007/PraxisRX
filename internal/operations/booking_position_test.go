@@ -74,10 +74,10 @@ func TestDailyBookingInsertionEditDayMoveAndCancelAreAtomic(t *testing.T) {
 	checkPosition(t, h, c, "2026-10-06", 2, 2, true)
 	h.post("appointments/"+c+"/cancel", `{"version":2,"reason":"Cannot attend"}`, "cancel", 200)
 	checkPosition(t, h, c, "2026-10-06", 2, 3, false)
-	checkPosition(t, h, a, "2026-10-06", 3, 4, true)
+	checkPosition(t, h, a, "2026-10-06", 1, 5, true)
 	next := dailyBooking(t, h, "2026-10-06", 0, "next")
-	if next["bookingOrder"] != float64(4) {
-		t.Fatal("cancellation compressed the other booking", next)
+	if next["bookingOrder"] != float64(2) {
+		t.Fatal("next booking did not follow the compacted positions", next)
 	}
 	noAttendance(t, h)
 }
@@ -164,7 +164,7 @@ func TestDailyBookingAttendanceKeepsPositionAndUsesArrivalForWaiting(t *testing.
 		t.Fatal("fabricated timed lateness", notes)
 	}
 	h.post("visits", body, "arrive", 200)
-	checkPosition(t, h, daily["id"].(string), "2026-10-06", 12, 2, true)
+	checkPosition(t, h, daily["id"].(string), "2026-10-06", 12, 2, false)
 	data := receptionData(t, h, "?attendedOnly=true", "queue.read")
 	list := data["rows"].([]any)
 	if len(list) != 2 || list[0].(map[string]any)["visitId"] != direct["id"] || list[1].(map[string]any)["bookingOrder"] != float64(12) {

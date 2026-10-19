@@ -32,6 +32,11 @@ import "@fontsource/inter/latin-700.css";
 import { api, setCSRF, setLanguage, field, type Actor, type Row } from "./api";
 import { dictionary, displayLocale, type Lang } from "./i18n";
 import { AppContext, State, useApp, useResource } from "./ui";
+import {
+  ApplicationAccessProvider,
+  ApplicationBoundary,
+  ApplicationScope,
+} from "./application-access";
 import { Login, PasswordChange, Setup, PolicyAcknowledgement } from "./auth";
 import { Appointments, Patients, Queue } from "./operations";
 import { PatientFile } from "./patient-file";
@@ -78,6 +83,7 @@ import "./style.css";
 import "./landing.css";
 import "./workspace-shell.css";
 import "./system-header.css";
+import "./design-system.css";
 function App() {
   const [lang, setLang] = useState<Lang>(() =>
     localStorage.getItem("praxisrx-language") === "en" ? "en" : "ar",
@@ -479,6 +485,21 @@ function App() {
   };
   const controls = (
     <div className="preference-controls">
+      {canOpenChat && (
+        <button
+          type="button"
+          className="system-chat"
+          title={t("chat")}
+          aria-label={t("chat")}
+          aria-haspopup="dialog"
+          onClick={(event) => {
+            event.currentTarget.focus();
+            setChatOpenFor(chatScope);
+          }}
+        >
+          <MessageCircle size={20} aria-hidden="true" />
+        </button>
+      )}
       <button
         type="button"
         className="preference-icon"
@@ -693,276 +714,251 @@ function App() {
             (actor.portal === "staff" || policiesAcknowledged) && (
               <Notifications />
             )}
-          {canOpenChat && (
-            <button
-              type="button"
-              className="system-chat"
-              title={t("chat")}
-              aria-label={t("chat")}
-              aria-haspopup="dialog"
-              onClick={(event) => {
-                event.currentTarget.focus();
-                setChatOpenFor(chatScope);
-              }}
-            >
-              <MessageCircle size={20} aria-hidden="true" />
-            </button>
-          )}
         </>
       )}
     </SystemHeader>
   );
   return (
     <AppContext.Provider value={context}>
-      {!actor ? (
-        <>
-          {header}
-          <main className="public-main">
-            {development && (
-              <p className="development-banner">
-                {lang === "ar"
-                  ? "وضع التطوير — بيانات اختبار معزولة، غير مخصص للمرضى الحقيقيين"
-                  : "Development mode — isolated test data; do not use real patient information"}
-              </p>
-            )}
-            <State resource={{ loading, error, reload: boot }}>
-              {setup ? (
-                <Setup
-                  development={development}
-                  onDone={async (result) => {
-                    acceptAuth(result);
-                    await boot();
-                  }}
-                />
-              ) : portal ? (
-                <Login portal={portal} onLogin={acceptAuth} clinic={clinic} />
-              ) : (
-                <Landing clinic={clinic} />
-              )}
-            </State>
-          </main>
-          <Attribution publicPage dark={dark} />
-        </>
-      ) : (
-        <>
-          {header}
-          <div
-            className="app-shell"
-            data-workspace={location.surface}
-            data-reception={reception || undefined}
-            data-doctor={doctor || undefined}
-          >
-            {!administrative && !reception && !doctor && (
-              <>
-                <div
-                  className={"mobile-overlay " + (mobile ? "show" : "")}
-                  onClick={() => setMobile(false)}
-                />
-                <aside
-                  id="workspace-navigation"
-                  className={"sidebar " + (mobile ? "show" : "")}
-                >
-                  <div className="sidebar-heading">
-                    <div className="clinic-label">
-                      <strong>
-                        {field(clinic, lang === "ar" ? "nameAr" : "nameEn") ||
-                          t("systemName")}
-                      </strong>
-                      <span className="workspace-marker">{surfaceTitle}</span>
-                    </div>
-                    <button
-                      className="mobile-close"
-                      title={lang === "ar" ? "إغلاق القائمة" : "Close menu"}
-                      aria-label={
-                        lang === "ar" ? "إغلاق القائمة" : "Close menu"
-                      }
-                      onClick={() => setMobile(false)}
-                    >
-                      <X size={18} aria-hidden="true" />
-                    </button>
-                  </div>
-                  <span className="sidebar-nav-label">
-                    {lang === "ar"
-                      ? administrative
-                        ? "مهام الإدارة"
-                        : actor.portal === "guardian"
-                          ? "رعاية العائلة"
-                          : "مهام يومك"
-                      : administrative
-                        ? "Management tools"
-                        : actor.portal === "guardian"
-                          ? "Family care"
-                          : "Your daily work"}
-                  </span>
-                  <nav aria-label={surfaceTitle}>
-                    {nav.map((n) => (
-                      <button
-                        key={n.id}
-                        className={active === n.id ? "active" : ""}
-                        aria-current={active === n.id ? "page" : undefined}
-                        onClick={() => navigate(n.id)}
-                      >
-                        <n.icon size={20} />
-                        <span>{workspacePageTitle(n.id, lang, t)}</span>
-                        {active === n.id && <ChevronLeft size={15} />}
-                      </button>
-                    ))}
-                  </nav>
-                  <div className="sidebar-footer">
-                    <div className="avatar">{actor.name?.slice(0, 1)}</div>
-                    <div>
-                      <strong>{actor.name}</strong>
-                      <small>
-                        {actor.portal === "staff"
-                          ? workspaceTitle(actor, location.surface, lang)
-                          : t("guardian")}
-                      </small>
-                    </div>
-                  </div>
-                </aside>
-              </>
-            )}
-            <div className="workspace">
-              <main className="workspace-main">
-                {development && (
-                  <p className="development-banner">
-                    {lang === "ar"
-                      ? "وضع التطوير — بيانات اختبار معزولة، غير مخصص للمرضى الحقيقيين"
-                      : "Development mode — isolated test data; do not use real patient information"}
-                  </p>
-                )}
-                {!reception &&
-                  !(
-                    doctor &&
-                    (active === "dashboard" || active === "clinical")
-                  ) &&
-                  (!administrative || active === "administration") && (
-                    <div className="page-heading">
-                      <div>
-                        {!administrative && (
-                          <p>
-                            {new Intl.DateTimeFormat(displayLocale(lang), {
-                              dateStyle: "full",
-                              timeZone: "Africa/Cairo",
-                            }).format(new Date())}
-                          </p>
-                        )}
-                        <h1>{pageTitle}</h1>
-                        {doctor && active !== "dashboard" && (
-                          <p className="doctor-page-description">
-                            {
-                              (
-                                {
-                                  clinical:
-                                    lang === "ar"
-                                      ? "راجع ملف الطفل ووثّق الرعاية وتابع زيارته."
-                                      : "Review the child’s history, document care and follow up.",
-                                  patients:
-                                    lang === "ar"
-                                      ? "ابحث عن الطفل واختر ملفه لعرض بياناته وإدارة زيارته."
-                                      : "Find a child and open their file to review details and manage their visit.",
-                                  "patient-file":
-                                    lang === "ar"
-                                      ? "ابحث عن المريض واستعرض أقسام ملفه حسب صلاحيات حسابك."
-                                      : "Find a patient and review the file sections available to your account.",
-                                  appointments:
-                                    lang === "ar"
-                                      ? "عرض المواعيد لليوم المختار وإدارة حضور المرضى."
-                                      : "Review appointments for the selected day and manage arrivals.",
-                                  chat:
-                                    lang === "ar"
-                                      ? "محادثات داخل العيادة مرتبطة بالمرضى."
-                                      : "Patient-related conversations within the clinic.",
-                                } as Record<string, string>
-                              )[active]
-                            }
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                {!online && (
-                  <p className="offline-banner" role="alert">
-                    {t("offline")}
-                  </p>
-                )}
-                {actor.mustChangePassword || password ? (
-                  <PasswordChange
-                    onDone={(result) => {
+      <ApplicationAccessProvider>
+        {!actor ? (
+          <>
+            {header}
+            <main className="public-main">
+              <State resource={{ loading, error, reload: boot }}>
+                {setup ? (
+                  <Setup
+                    development={development}
+                    onDone={async (result) => {
                       acceptAuth(result);
-                      setPassword(false);
+                      await boot();
                     }}
                   />
-                ) : actor.portal === "guardian" && !policiesAcknowledged ? (
-                  <PolicyAcknowledgement onDone={acceptAuth} />
-                ) : reception ? (
-                  <ReceptionShell>
+                ) : portal ? (
+                  <Login portal={portal} onLogin={acceptAuth} clinic={clinic} />
+                ) : (
+                  <Landing clinic={clinic} />
+                )}
+              </State>
+            </main>
+            <Attribution publicPage dark={dark} />
+          </>
+        ) : (
+          <>
+            {header}
+            <div
+              className="app-shell"
+              data-workspace={location.surface}
+              data-reception={reception || undefined}
+              data-doctor={doctor || undefined}
+            >
+              {!administrative && !reception && !doctor && (
+                <>
+                  <div
+                    className={"mobile-overlay " + (mobile ? "show" : "")}
+                    onClick={() => setMobile(false)}
+                  />
+                  <aside
+                    id="workspace-navigation"
+                    className={"sidebar " + (mobile ? "show" : "")}
+                  >
+                    <div className="sidebar-heading">
+                      <div className="clinic-label">
+                        <strong>
+                          {field(clinic, lang === "ar" ? "nameAr" : "nameEn") ||
+                            t("systemName")}
+                        </strong>
+                        <span className="workspace-marker">{surfaceTitle}</span>
+                      </div>
+                      <button
+                        className="mobile-close"
+                        title={lang === "ar" ? "إغلاق القائمة" : "Close menu"}
+                        aria-label={
+                          lang === "ar" ? "إغلاق القائمة" : "Close menu"
+                        }
+                        onClick={() => setMobile(false)}
+                      >
+                        <X size={18} aria-hidden="true" />
+                      </button>
+                    </div>
+                    <span className="sidebar-nav-label">
+                      {lang === "ar"
+                        ? administrative
+                          ? "مهام الإدارة"
+                          : actor.portal === "guardian"
+                            ? "رعاية العائلة"
+                            : "مهام يومك"
+                        : administrative
+                          ? "Management tools"
+                          : actor.portal === "guardian"
+                            ? "Family care"
+                            : "Your daily work"}
+                    </span>
+                    <nav aria-label={surfaceTitle}>
+                      {nav.map((n) => (
+                        <button
+                          key={n.id}
+                          className={active === n.id ? "active" : ""}
+                          aria-current={active === n.id ? "page" : undefined}
+                          onClick={() => navigate(n.id)}
+                        >
+                          <n.icon size={20} />
+                          <span>{workspacePageTitle(n.id, lang, t)}</span>
+                          {active === n.id && <ChevronLeft size={15} />}
+                        </button>
+                      ))}
+                    </nav>
+                    <div className="sidebar-footer">
+                      <div className="avatar">{actor.name?.slice(0, 1)}</div>
+                      <div>
+                        <strong>{actor.name}</strong>
+                        <small>
+                          {actor.portal === "staff"
+                            ? workspaceTitle(actor, location.surface, lang)
+                            : t("guardian")}
+                        </small>
+                      </div>
+                    </div>
+                  </aside>
+                </>
+              )}
+              <div className="workspace">
+                <main className="workspace-main">
+                  {!reception &&
+                    !(
+                      doctor &&
+                      (active === "dashboard" || active === "clinical")
+                    ) &&
+                    (!administrative || active === "administration") && (
+                      <div className="page-heading">
+                        <div>
+                          {!administrative && (
+                            <p>
+                              {new Intl.DateTimeFormat(displayLocale(lang), {
+                                dateStyle: "full",
+                                timeZone: "Africa/Cairo",
+                              }).format(new Date())}
+                            </p>
+                          )}
+                          <h1>{pageTitle}</h1>
+                          {doctor && active !== "dashboard" && (
+                            <p className="doctor-page-description">
+                              {
+                                (
+                                  {
+                                    clinical:
+                                      lang === "ar"
+                                        ? "راجع ملف الطفل ووثّق الرعاية وتابع زيارته."
+                                        : "Review the child’s history, document care and follow up.",
+                                    patients:
+                                      lang === "ar"
+                                        ? "ابحث عن الطفل واختر ملفه لعرض بياناته وإدارة زيارته."
+                                        : "Find a child and open their file to review details and manage their visit.",
+                                    "patient-file":
+                                      lang === "ar"
+                                        ? "ابحث عن المريض واستعرض أقسام ملفه حسب صلاحيات حسابك."
+                                        : "Find a patient and review the file sections available to your account.",
+                                    appointments:
+                                      lang === "ar"
+                                        ? "عرض المواعيد لليوم المختار وإدارة حضور المرضى."
+                                        : "Review appointments for the selected day and manage arrivals.",
+                                    chat:
+                                      lang === "ar"
+                                        ? "محادثات داخل العيادة مرتبطة بالمرضى."
+                                        : "Patient-related conversations within the clinic.",
+                                  } as Record<string, string>
+                                )[active]
+                              }
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  {!online && (
+                    <p className="offline-banner" role="alert">
+                      {t("offline")}
+                    </p>
+                  )}
+                  {actor.mustChangePassword || password ? (
+                    <PasswordChange
+                      onDone={(result) => {
+                        acceptAuth(result);
+                        setPassword(false);
+                      }}
+                    />
+                  ) : actor.portal === "guardian" && !policiesAcknowledged ? (
+                    <PolicyAcknowledgement onDone={acceptAuth} />
+                  ) : reception ? (
+                    <ReceptionShell>
+                      <Content
+                        key={actor.id + "|" + accessRevision}
+                        page={active}
+                        guardian={false}
+                        clinic={clinic}
+                        administrative={false}
+                        section={location.section}
+                      />
+                    </ReceptionShell>
+                  ) : (
                     <Content
                       key={actor.id + "|" + accessRevision}
                       page={active}
-                      guardian={false}
+                      guardian={actor.portal === "guardian"}
                       clinic={clinic}
-                      administrative={false}
+                      administrative={administrative}
                       section={location.section}
                     />
-                  </ReceptionShell>
-                ) : (
-                  <Content
-                    key={actor.id + "|" + accessRevision}
-                    page={active}
-                    guardian={actor.portal === "guardian"}
-                    clinic={clinic}
-                    administrative={administrative}
-                    section={location.section}
-                  />
-                )}
-              </main>
-              <Attribution dark={dark} />
+                  )}
+                </main>
+                <Attribution dark={dark} />
+              </div>
             </div>
+          </>
+        )}
+        {canOpenChat && chatOpenFor === chatScope && (
+          <Modal
+            id="system-chat-dialog"
+            title={t("chat")}
+            closeLabel={lang === "ar" ? "إغلاق" : "Close"}
+            onClose={() => setChatOpenFor(null)}
+          >
+            <ApplicationBoundary id="chat">
+              <Chat guardian={actor.portal === "guardian"} />
+            </ApplicationBoundary>
+          </Modal>
+        )}
+        {installHelp && (
+          <Modal
+            id="app-install-dialog"
+            title={t("install")}
+            closeLabel={lang === "ar" ? "إغلاق" : "Close"}
+            onClose={() => setInstallHelp(false)}
+          >
+            <p>
+              {lang === "ar"
+                ? "ثبّت PraxisRX للوصول إلى العيادة مباشرة من جهازك."
+                : "Install PraxisRX to open your clinic directly from your device."}
+            </p>
+            <p>
+              {lang === "ar"
+                ? "افتح قائمة المتصفح واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»، إذا كان الخيار متاحاً."
+                : 'Open the browser menu and choose "Install app" or "Add to Home Screen", if available.'}
+            </p>
+          </Modal>
+        )}
+        {toast && (
+          <div
+            className={"toast " + (toast.error ? "error" : "")}
+            role={toast.error ? "alert" : "status"}
+          >
+            {toast.error ? <ShieldCheck size={20} /> : <Check size={20} />}
+            <span>{toast.message}</span>
+            <button onClick={() => setToast(null)} aria-label="Close">
+              <X size={16} />
+            </button>
           </div>
-        </>
-      )}
-      {canOpenChat && chatOpenFor === chatScope && (
-        <Modal
-          id="system-chat-dialog"
-          title={t("chat")}
-          closeLabel={lang === "ar" ? "إغلاق" : "Close"}
-          onClose={() => setChatOpenFor(null)}
-        >
-          <Chat guardian={actor.portal === "guardian"} />
-        </Modal>
-      )}
-      {installHelp && (
-        <Modal
-          id="app-install-dialog"
-          title={t("install")}
-          closeLabel={lang === "ar" ? "إغلاق" : "Close"}
-          onClose={() => setInstallHelp(false)}
-        >
-          <p>
-            {lang === "ar"
-              ? "ثبّت PraxisRX للوصول إلى العيادة مباشرة من جهازك."
-              : "Install PraxisRX to open your clinic directly from your device."}
-          </p>
-          <p>
-            {lang === "ar"
-              ? "افتح قائمة المتصفح واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»، إذا كان الخيار متاحاً."
-              : 'Open the browser menu and choose "Install app" or "Add to Home Screen", if available.'}
-          </p>
-        </Modal>
-      )}
-      {toast && (
-        <div
-          className={"toast " + (toast.error ? "error" : "")}
-          role={toast.error ? "alert" : "status"}
-        >
-          {toast.error ? <ShieldCheck size={20} /> : <Check size={20} />}
-          <span>{toast.message}</span>
-          <button onClick={() => setToast(null)} aria-label="Close">
-            <X size={16} />
-          </button>
-        </div>
-      )}
+        )}
+      </ApplicationAccessProvider>
     </AppContext.Provider>
   );
 }
@@ -995,7 +991,11 @@ function Content({
     case "patient-file":
       return <PatientFile clinic={clinic} />;
     case "patient-merge":
-      return <PatientMerge />;
+      return (
+        <ApplicationBoundary id="patients">
+          <PatientMerge />
+        </ApplicationBoundary>
+      );
     case "dashboard":
       return staffWorkspaceRole(actor) === "assistant" ? (
         <ReceptionHome />
@@ -1007,18 +1007,44 @@ function Content({
     case "home":
       return <GuardianHome clinic={clinic} />;
     case "patients":
-      return <Patients />;
+      return (
+        <ApplicationBoundary id="patients">
+          <Patients />
+        </ApplicationBoundary>
+      );
     case "appointments":
-      return <Appointments guardian={guardian} clinic={clinic} />;
+      return (
+        <ApplicationBoundary id="appointments">
+          <Appointments guardian={guardian} clinic={clinic} />
+        </ApplicationBoundary>
+      );
     case "queue":
-      return <Queue clinic={clinic} />;
+      return (
+        <ApplicationBoundary id="visits">
+          <Queue clinic={clinic} />
+        </ApplicationBoundary>
+      );
     case "clinical":
     case "records":
-      return <Clinical guardian={guardian} />;
+      return guardian ? (
+        <Clinical guardian />
+      ) : (
+        <ApplicationScope id="clinical">
+          <Clinical />
+        </ApplicationScope>
+      );
     case "tasks":
-      return <Tasks />;
+      return (
+        <ApplicationBoundary id="tasks">
+          <Tasks />
+        </ApplicationBoundary>
+      );
     case "results":
-      return <Results />;
+      return (
+        <ApplicationBoundary id="results">
+          <Results />
+        </ApplicationBoundary>
+      );
     case "finance":
       return (
         <Finance
@@ -1030,15 +1056,27 @@ function Content({
     case "stock":
       return <Stock />;
     case "chat":
-      return <Chat guardian={guardian} />;
+      return (
+        <ApplicationBoundary id="chat">
+          <Chat guardian={guardian} />
+        </ApplicationBoundary>
+      );
     case "reports":
       return <Reports />;
     case "settings":
       return <Settings initialSection={section} />;
     case "children":
-      return <GuardianChildren />;
+      return (
+        <ApplicationBoundary id="guardians">
+          <GuardianChildren />
+        </ApplicationBoundary>
+      );
     case "profile":
-      return <Profile />;
+      return (
+        <ApplicationBoundary id="guardians">
+          <Profile />
+        </ApplicationBoundary>
+      );
     default:
       return null;
   }

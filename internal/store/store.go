@@ -50,6 +50,9 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	if err == nil && migrated > SchemaVersion {
 		return fail(fmt.Errorf("database schema is newer than executable"))
 	}
+	if err = backupBeforeMeasurementCatalog(ctx, db, path); err != nil {
+		return fail(err)
+	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return fail(err)
@@ -72,6 +75,18 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 		return fail(err)
 	}
 	if err = applyReceptionSchema(ctx, tx, numbered); err != nil {
+		return fail(err)
+	}
+	if err = applyPermissionSplit(ctx, tx); err != nil {
+		return fail(err)
+	}
+	if err = applyApplicationAccessUpgrade(ctx, tx); err != nil {
+		return fail(err)
+	}
+	if err = applyClinicCollectionIDs(ctx, tx); err != nil {
+		return fail(err)
+	}
+	if err = applySystemMeasurementCatalog(ctx, tx); err != nil {
 		return fail(err)
 	}
 	if _, err = tx.ExecContext(ctx, "INSERT OR IGNORE INTO schema_version(version,applied_at) VALUES(1,strftime('%Y-%m-%dT%H:%M:%fZ','now'))"); err != nil {

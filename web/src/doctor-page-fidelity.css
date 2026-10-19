@@ -1,31 +1,31 @@
 /* The selected first design, with the later compact application navigation. */
 .app-shell[data-doctor="true"] .page-heading .doctor-page-description {
-  font-size: 17px;
+  font-size: var(--font-size-small);
 }
 .app-shell[data-doctor="true"] .page-heading > div > p:first-child {
-  font-size: 15px;
+  font-size: var(--font-size-small);
 }
 .app-shell[data-doctor="true"]
   :is(.staff-home, .doctor-patients, .doctor-appointments) {
-  font-size: 16px;
+  font-size: var(--font-size-body);
 }
 .app-shell[data-doctor="true"]
   :is(.staff-home, .doctor-patients, .doctor-appointments)
   button {
-  font-size: 15px;
+  font-size: var(--font-size-action);
   min-height: 44px;
 }
 .app-shell[data-doctor="true"]
   :is(.staff-home, .doctor-patients, .doctor-appointments)
   .card-title
   h2 {
-  font-size: 21px;
-  line-height: 1.6;
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
 }
 .app-shell[data-doctor="true"]
   :is(.doctor-patients, .doctor-appointments)
   table {
-  font-size: 16px;
+  font-size: var(--font-size-label);
 }
 .app-shell[data-doctor="true"] .doctor-patients table {
   min-width: 720px;
@@ -40,7 +40,7 @@
   outline-offset: 3px;
 }
 .app-shell[data-doctor="true"] :is(.doctor-patients, .doctor-appointments) th {
-  font-size: 15px;
+  font-size: var(--font-size-label);
   padding-block: 16px;
 }
 .app-shell[data-doctor="true"] :is(.doctor-patients, .doctor-appointments) td {
@@ -49,14 +49,14 @@
 .app-shell[data-doctor="true"]
   :is(.doctor-patients, .doctor-appointments)
   .row-select {
-  font-size: 18px;
+  font-size: var(--font-size-control);
 }
 .app-shell[data-doctor="true"] .staff-home {
   gap: 20px;
 }
 .app-shell[data-doctor="true"] .staff-home-intro > div > p {
   max-width: none;
-  font-size: 16px;
+  font-size: var(--font-size-body);
 }
 .app-shell[data-doctor="true"] .staff-home-stats > div {
   grid-template-rows: auto auto;
@@ -65,19 +65,19 @@
 }
 .app-shell[data-doctor="true"] .staff-home-stats span {
   grid-row: 1;
-  font-size: 15px;
+  font-size: var(--font-size-body);
 }
 .app-shell[data-doctor="true"] .staff-home-stats strong {
   grid-row: 2;
-  font-size: 28px;
-  line-height: 1.4;
+  font-size: var(--font-size-stat);
+  line-height: var(--line-body);
 }
 .app-shell[data-doctor="true"] .staff-home .card-title > .badge {
   min-width: 38px;
   height: 38px;
   justify-content: center;
   border-radius: 50%;
-  font-size: 18px;
+  font-size: var(--font-size-section);
   font-weight: 700;
   color: var(--teal);
   background: var(--teal-soft);
@@ -87,14 +87,14 @@
   gap: 10px;
 }
 .app-shell[data-doctor="true"] .staff-home-current h3 {
-  font-size: 25px;
-  line-height: 1.5;
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
 }
 .app-shell[data-doctor="true"] .staff-home-current > p {
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 15px;
+  font-size: var(--font-size-body);
 }
 .app-shell[data-doctor="true"] .staff-home-current > p > svg {
   flex-shrink: 0;
@@ -119,13 +119,13 @@
   min-width: 0;
 }
 .app-shell[data-doctor="true"] .staff-home-person strong {
-  font-size: 18px;
-  line-height: 1.5;
+  font-size: var(--font-size-section);
+  line-height: var(--line-body);
   overflow-wrap: anywhere;
 }
 .app-shell[data-doctor="true"] .staff-home-person-meta {
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: var(--font-size-small);
+  line-height: var(--line-label);
   margin-top: 2px;
 }
 .app-shell[data-doctor="true"] .staff-home-person > button {
@@ -136,7 +136,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   color: var(--muted);
   white-space: nowrap;
 }
@@ -149,13 +149,13 @@
 .app-shell[data-doctor="true"] .staff-home-task > div > strong {
   order: 2;
   flex: 1;
-  font-size: 16px;
+  font-size: var(--font-size-body);
   font-weight: 400;
 }
 .app-shell[data-doctor="true"] .staff-home-task > div > p {
   flex: 1;
   color: var(--navy);
-  font-size: 18px;
+  font-size: var(--font-size-body);
   font-weight: 700;
   margin: 0;
 }
@@ -172,7 +172,7 @@
 .app-shell[data-doctor="true"] .doctor-patients .toolbar > .primary {
   min-height: 52px;
   padding-inline: 22px;
-  font-size: 17px;
+  font-size: var(--font-size-action);
 }
 .app-shell[data-doctor="true"] .doctor-patients .search {
   min-height: 52px;
@@ -180,8 +180,8 @@
   padding: 0 5px;
 }
 .app-shell[data-doctor="true"] .doctor-patients .search > input {
-  min-height: 50px;
-  font-size: 16px;
+  min-height: var(--control-height);
+  font-size: var(--font-size-control);
 }
 .app-shell[data-doctor="true"] .doctor-patients .search > button {
   padding: 8px;
@@ -206,7 +206,7 @@
   padding-inline-end: 100px;
 }
 .app-shell[data-doctor="true"] .patient-profile > .card-title h2 {
-  font-size: 25px;
+  font-size: var(--font-size-section);
 }
 .app-shell[data-doctor="true"] .patient-profile-aside {
   display: flex;
@@ -234,7 +234,7 @@
   color: var(--muted);
   margin-bottom: 2px;
   padding-inline-end: 100px;
-  font-size: 15px;
+  font-size: var(--font-size-small);
 }
 .app-shell[data-doctor="true"] .patient-profile > .row-actions {
   margin-top: 16px;
@@ -244,7 +244,7 @@
   min-height: 52px;
   color: var(--teal);
   border-color: var(--teal);
-  font-size: 16px;
+  font-size: var(--font-size-action);
 }
 .app-shell[data-doctor="true"]
   .patient-profile
@@ -258,11 +258,11 @@
   margin: 24px 0 20px;
 }
 .app-shell[data-doctor="true"] .patient-profile-tabs button {
-  font-size: 15px;
+  font-size: var(--font-size-body);
   min-height: 48px;
 }
 .doctor-profile-section-title {
-  font-size: 18px;
+  font-size: var(--font-size-section);
   margin: 16px 0 8px;
 }
 .app-shell[data-doctor="true"] .patient-profile-summary {
@@ -270,16 +270,16 @@
 }
 .app-shell[data-doctor="true"] .patient-profile-summary > div {
   padding-block: 6px;
-  font-size: 16px;
+  font-size: var(--font-size-body);
   gap: 12px;
 }
 .app-shell[data-doctor="true"] .patient-profile-summary :is(dt, dd) {
-  font-size: 16px;
-  line-height: 1.6;
+  font-size: var(--font-size-label);
+  line-height: var(--line-label);
 }
 .app-shell[data-doctor="true"] .patient-profile-tools,
 .app-shell[data-doctor="true"] .patient-profile details {
-  font-size: 14px;
+  font-size: var(--font-size-body);
 }
 .doctor-patient-meta {
   display: flex;
@@ -287,7 +287,7 @@
   align-items: center;
   gap: 4px 10px;
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--font-size-small);
   font-weight: 400;
 }
 .doctor-appointment-patient {
@@ -317,7 +317,7 @@
   margin-inline-start: 0;
   min-height: 52px;
   padding-inline: 26px;
-  font-size: 17px;
+  font-size: var(--font-size-action);
 }
 .appointment-date-controls {
   display: contents;
@@ -341,8 +341,8 @@
 }
 .app-shell[data-doctor="true"] .appointment-date-controls input {
   min-width: 0;
-  min-height: 50px;
-  font-size: 17px;
+  min-height: var(--control-height);
+  font-size: var(--font-size-control);
 }
 .app-shell[data-doctor="true"] .appointment-date-controls button {
   min-height: 50px;
@@ -360,7 +360,7 @@
 .app-shell[data-doctor="true"] .appointment-directory th {
   color: var(--navy);
   background: var(--surface);
-  font-size: 17px;
+  font-size: var(--font-size-label);
   font-weight: 700;
   border-bottom: 1px solid var(--border);
 }
@@ -373,7 +373,7 @@
 }
 .app-shell[data-doctor="true"] .appointment-directory .badge,
 .app-shell[data-doctor="true"] .appointment-detail .badge {
-  font-size: 14px;
+  font-size: var(--font-size-small);
   padding: 6px 16px;
   border-radius: 24px;
 }
@@ -397,7 +397,7 @@
   margin-top: auto;
   padding: 24px 14px 8px;
   color: var(--muted);
-  font-size: 15px;
+  font-size: var(--font-size-body);
 }
 .app-shell[data-doctor="true"] .appointment-detail {
   padding: 20px 18px;
@@ -410,8 +410,8 @@
   border-bottom: 1px solid var(--border);
 }
 .app-shell[data-doctor="true"] .appointment-detail > h3 {
-  font-size: 23px;
-  line-height: 1.6;
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
 }
 .app-shell[data-doctor="true"] .appointment-detail > dl {
   margin-top: 12px;
@@ -424,19 +424,19 @@
   padding-inline-start: 32px;
   padding-inline-end: 0;
   border-bottom: 0;
-  font-size: 16px;
+  font-size: var(--font-size-body);
 }
 .app-shell[data-doctor="true"] .appointment-detail dt {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 15px;
-  line-height: 1.4;
+  font-size: var(--font-size-label);
+  line-height: var(--line-label);
   color: var(--navy);
 }
 .app-shell[data-doctor="true"] .appointment-detail dd {
-  font-size: 16px;
-  line-height: 1.4;
+  font-size: var(--font-size-body);
+  line-height: var(--line-body);
 }
 .app-shell[data-doctor="true"] .appointment-detail dt > svg {
   position: absolute;
@@ -495,27 +495,27 @@ html[data-theme="dark"]
 }
 @media (max-width: 599px) {
   .app-shell[data-doctor="true"] .page-heading .doctor-page-description {
-    font-size: 15px;
+    font-size: var(--font-size-small);
   }
   .app-shell[data-doctor="true"] .staff-home-stats > div {
     padding: 14px 12px;
     gap: 0 8px;
   }
   .app-shell[data-doctor="true"] .staff-home-stats span {
-    font-size: 13px;
+    font-size: var(--font-size-small);
   }
   .app-shell[data-doctor="true"] .staff-home-person {
     flex-wrap: wrap;
     flex-direction: row;
   }
   .app-shell[data-doctor="true"] .staff-home-arrival {
-    font-size: 12px;
+    font-size: var(--font-size-small);
     width: 100%;
     order: 2;
   }
   .app-shell[data-doctor="true"] .staff-home-person > button {
     min-width: 0;
-    font-size: 13px;
+    font-size: var(--font-size-action);
   }
   .app-shell[data-doctor="true"] .staff-home-task > div {
     flex-direction: column;

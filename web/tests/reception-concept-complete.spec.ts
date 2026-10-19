@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { receptionFixture } from "./helpers/reception-fixture";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 
@@ -15,6 +16,7 @@ async function conceptFixture(
   page: Page,
   { theme = "light", permissions = ["*"] } = {},
 ) {
+  await serveRegistrationBuild(page);
   await page.clock.install({ time: new Date("2026-10-13T06:00:00Z") });
   const fixture = await receptionFixture(page, {
     permissions,
@@ -358,15 +360,24 @@ async function conceptFixture(
           : appointment,
       );
       data = appointments.find((appointment) => appointment.id === "a2");
-    } else if (path === "/staff/appointments" && method === "GET")
-      data = appointments.filter(
+    } else if (path === "/staff/appointments" && method === "GET") {
+      const matching = appointments.filter(
         (appointment) =>
           (!url.searchParams.get("source") ||
             appointment.source === url.searchParams.get("source")) &&
           (!url.searchParams.get("patientId") ||
             appointment.patientId === url.searchParams.get("patientId")),
       );
-    else if (path === "/staff/booking-requests")
+      data =
+        url.searchParams.get("countsOnly") === "true"
+          ? Object.fromEntries(
+              ["scheduled", "cancelled"].map((status) => [
+                status,
+                matching.filter((item) => item.status === status).length,
+              ]),
+            )
+          : matching;
+    } else if (path === "/staff/booking-requests")
       data = requests.filter(
         (item) =>
           !url.searchParams.get("status") ||
@@ -567,23 +578,30 @@ test("booking count follows the actual list and each row exposes review and canc
 }) => {
   await conceptFixture(page);
   const bookings = page.locator(".reception-booking-panel");
-  await expect(bookings.locator(".reception-panel-count")).toHaveText("2");
+  await expect(bookings.locator("h2 .reception-panel-count")).toHaveCount(0);
+  await expect(bookings.locator('[data-status="scheduled"] b')).toHaveText("2");
+  await expect(bookings.locator('[data-status="cancelled"] b')).toHaveText("0");
   const rows = bookings.locator(".reception-appointments-table tbody tr");
   await expect(rows).toHaveCount(2);
   for (const row of await rows.all()) {
+    await row.locator(".reception-action-menu > summary").click();
+    const menu = page.locator(".reception-action-menu-items");
     await expect(
-      row.getByRole("button", { name: /مراجعة.*الحجز|مراجعة.*تعديل/ }),
+      menu.getByRole("button", { name: "تعديل الزيارة", exact: true }),
     ).toBeVisible();
     await expect(
-      row.getByRole("button", { name: /إلغاء.*(موعد|حجز)/ }),
+      menu.getByRole("button", { name: "إلغاء الزيارة", exact: true }),
     ).toBeVisible();
+    await page.keyboard.press("Escape");
   }
-  await bookings
-    .getByRole("button", { name: /مراجعة.*الحجز|مراجعة.*تعديل/ })
-    .first()
+  await rows.first().locator(".reception-action-menu > summary").click();
+  await page
+    .locator(".reception-action-menu-items")
+    .getByRole("button", { name: "تعديل الزيارة", exact: true })
     .click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("ليلى عمر");
+  await dialog.getByRole("button", { name: "تعديل", exact: true }).click();
   await expect(
     dialog.getByRole("button", { name: /حفظ.*(موعد|حجز)|حفظ/ }),
   ).toBeVisible();
@@ -937,16 +955,20 @@ test("booking cancellation documents reason and preserves appointment version", 
   const row = page
     .locator(".reception-appointments-table tbody tr")
     .filter({ hasText: "ليلى عمر" });
-  await row.getByRole("button", { name: "إلغاء الموعد", exact: true }).click();
+  await row.locator(".reception-action-menu > summary").click();
+  await page
+    .locator(".reception-action-menu-items")
+    .getByRole("button", { name: "إلغاء الزيارة", exact: true })
+    .click();
   const dialog = page.locator("#reception-cancel-booking-dialog");
   await expect(dialog).toContainText("ليلى عمر");
   const save = dialog.getByRole("button", {
-    name: "تأكيد إلغاء الموعد",
+    name: "حفظ",
     exact: true,
   });
   await expect(save).toBeDisabled();
   await dialog
-    .getByLabel("سبب إلغاء الموعد", { exact: true })
+    .getByLabel("سبب إلغاء الزيارة", { exact: true })
     .fill("طلب ولي الأمر تغيير يوم الزيارة");
   await page.screenshot({
     path: test.info().outputPath("concept-cancel-booking.png"),
@@ -972,8 +994,11 @@ test("booking cancellation documents reason and preserves appointment version", 
   });
   expect(cancelled.key).toBeTruthy();
   await expect(dialog).toHaveCount(0);
+  await row.locator(".reception-action-menu > summary").click();
   await expect(
-    row.getByRole("button", { name: "إلغاء الموعد", exact: true }),
+    page
+      .locator(".reception-action-menu-items")
+      .getByRole("button", { name: "إلغاء الزيارة", exact: true }),
   ).toHaveCount(0);
 });
 

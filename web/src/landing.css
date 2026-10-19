@@ -77,8 +77,8 @@ html[data-theme="dark"] .landing {
   display: block;
   margin: 0 0 6px;
   color: var(--muted);
-  font-size: 16px;
-  line-height: 1.8;
+  font-size: var(--font-size-body);
+  line-height: var(--line-body);
 }
 .landing-welcome + .landing-identity {
   margin-top: 18px;
@@ -86,29 +86,29 @@ html[data-theme="dark"] .landing {
 .landing-slogan {
   color: var(--teal);
   font-weight: 500;
-  font-size: clamp(15px, 1.35vw, 18px);
-  line-height: 1.8;
+  font-size: var(--font-size-body);
+  line-height: var(--line-body);
   margin: 0 0 20px;
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
 .landing-identity .clinic-specialty {
   color: var(--teal);
-  font-size: 14px;
+  font-size: var(--font-size-body);
   font-weight: 600;
-  line-height: 1.8;
+  line-height: var(--line-body);
 }
 .landing-hero h1 {
   margin: 0 0 4px;
-  font-size: clamp(24px, 2.4vw, 31px);
-  line-height: 1.6;
+  font-size: var(--font-size-page);
+  line-height: var(--line-heading);
   overflow-wrap: anywhere;
 }
 .landing-description {
   max-width: 540px;
-  font-size: 15px;
+  font-size: var(--font-size-small);
   color: var(--muted);
-  line-height: 2;
+  line-height: var(--line-label);
   margin-bottom: 0;
 }
 .landing-description > span {
@@ -157,7 +157,7 @@ html[data-theme="dark"] .landing {
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow);
-  font-size: 12px;
+  font-size: var(--font-size-small);
   white-space: nowrap;
 }
 .landing-guardian-tooltip::after {
@@ -172,7 +172,7 @@ html[data-theme="dark"] .landing {
   gap: 7px;
   align-items: center;
   margin: 14px 0 0;
-  font-size: 11px;
+  font-size: var(--font-size-small);
   color: var(--muted);
 }
 .landing-account-note svg {
@@ -224,7 +224,7 @@ html[data-theme="dark"] .landing {
 }
 .landing-care-caption {
   color: var(--navy);
-  font-size: 13px;
+  font-size: var(--font-size-small);
   font-weight: 600;
   text-align: center;
 }
@@ -299,7 +299,7 @@ html[data-theme="dark"] .landing {
   min-width: 0;
 }
 .landing-panel-heading p {
-  font-size: 12px;
+  font-size: var(--font-size-small);
   color: var(--muted);
   margin: 3px 0 0;
 }
@@ -315,7 +315,7 @@ html[data-theme="dark"] .landing {
   color: var(--teal);
 }
 .landing-panel h2 {
-  font-size: 18px;
+  font-size: var(--font-size-section);
 }
 .landing .clinic-contact-details {
   gap: 18px;
@@ -331,8 +331,8 @@ html[data-theme="dark"] .landing {
 .landing .clinic-address {
   flex: 1 1 200px;
   min-width: 0;
-  font-size: 14px;
-  line-height: 1.9;
+  font-size: var(--font-size-body);
+  line-height: var(--line-body);
 }
 .landing .clinic-phones {
   gap: 9px;
@@ -361,7 +361,7 @@ html[data-theme="dark"] .landing {
 }
 .landing .clinic-phone-label {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-small);
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -370,10 +370,10 @@ html[data-theme="dark"] .landing {
 }
 .landing .clinic-phones bdi {
   color: var(--teal);
-  font-family: Inter, "Noto Sans Arabic", sans-serif;
+  font-family: var(--font-latin);
   font-weight: 600;
   margin-inline-start: auto;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   overflow-wrap: anywhere;
 }
 [dir="rtl"] .landing .clinic-phones bdi {
@@ -395,7 +395,7 @@ html[data-theme="dark"] .landing {
   text-decoration: none;
   background: var(--teal-soft);
   color: var(--teal);
-  font-size: 13px;
+  font-size: var(--font-size-small);
   font-weight: 600;
 }
 .landing .clinic-map-link:hover {
@@ -414,14 +414,14 @@ html[data-theme="dark"] .landing {
   align-items: center;
   margin: 0 0 3px;
   padding-inline-start: 57px;
-  font-size: 18px;
+  font-size: var(--font-size-section);
 }
 .landing .clinic-hours-description {
   margin: 0 0 22px;
   padding-inline-start: 57px;
   color: var(--muted);
-  font-size: 12px;
-  line-height: 1.8;
+  font-size: var(--font-size-small);
+  line-height: var(--line-label);
 }
 .landing .clinic-weekly-hours dl > div {
   min-height: 45px;
@@ -435,11 +435,11 @@ html[data-theme="dark"] .landing {
 }
 .landing .clinic-weekly-hours dt {
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--font-size-label);
   font-weight: 500;
 }
 .landing .clinic-weekly-hours dd {
-  font-size: 12px;
+  font-size: var(--font-size-small);
   color: var(--muted);
 }
 .landing .clinic-weekly-hours bdi {
@@ -448,8 +448,8 @@ html[data-theme="dark"] .landing {
   border-radius: 7px;
   color: var(--teal);
   background: var(--teal-soft);
-  font-family: Inter, "Noto Sans Arabic", sans-serif;
-  font-size: 12px;
+  font-family: var(--font-latin);
+  font-size: var(--font-size-small);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
@@ -458,18 +458,18 @@ html[data-theme="dark"] .landing {
 }
 .landing-section-heading h2 {
   color: var(--navy);
-  font-size: 23px;
-  line-height: 1.7;
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
 }
 .landing-section-heading p {
   color: var(--muted);
   margin: 5px 0 0;
-  font-size: 13px;
-  line-height: 1.9;
+  font-size: var(--font-size-small);
+  line-height: var(--line-label);
 }
 .landing-kicker {
   display: block;
-  font-size: 12px;
+  font-size: var(--font-size-small);
   color: var(--teal);
   font-weight: 600;
   margin-bottom: 5px;
@@ -507,14 +507,14 @@ html[data-theme="dark"] .landing {
 }
 .landing-benefit h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-section);
   color: var(--navy);
 }
 .landing-benefit p {
   grid-column: 2;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 1.9;
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
   margin: 0;
 }
 .landing-services ul {
@@ -589,16 +589,16 @@ html[data-theme="dark"] .landing {
     border-radius: 17px;
   }
   .landing-welcome {
-    font-size: 14px;
+    font-size: var(--font-size-body);
   }
   .landing-identity .clinic-specialty {
-    font-size: 12px;
+    font-size: var(--font-size-small);
   }
   .landing-hero h1 {
-    font-size: 23px;
+    font-size: var(--font-size-page);
   }
   .landing-description {
-    font-size: 13px;
+    font-size: var(--font-size-small);
   }
   .landing .landing-actions {
     display: grid;
@@ -607,10 +607,10 @@ html[data-theme="dark"] .landing {
   }
   .landing .landing-actions .button {
     min-height: 48px;
-    font-size: 13px;
+    font-size: var(--font-size-action);
   }
   .landing-account-note {
-    font-size: 10px;
+    font-size: var(--font-size-small);
   }
   .landing-panel {
     padding: 22px 19px;
@@ -618,7 +618,7 @@ html[data-theme="dark"] .landing {
   }
   .landing-panel h2,
   .landing .clinic-weekly-hours h2 {
-    font-size: 16px;
+    font-size: var(--font-size-section);
   }
   .landing-hours-panel > .landing-panel-icon {
     top: 22px;
@@ -630,10 +630,10 @@ html[data-theme="dark"] .landing {
   }
   .landing .clinic-weekly-hours bdi {
     padding-inline: 8px;
-    font-size: 11px;
+    font-size: var(--font-size-small);
   }
   .landing-section-heading h2 {
-    font-size: 21px;
+    font-size: var(--font-size-section);
   }
   .landing-benefit {
     padding: 19px;

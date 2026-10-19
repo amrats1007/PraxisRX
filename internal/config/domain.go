@@ -32,6 +32,7 @@ type Clinic struct {
 	Services        []Service     `json:"services"`
 }
 type ClinicPhone struct {
+	ID      string `json:"id,omitempty"`
 	Number  string `json:"number"`
 	Kind    string `json:"kind"`
 	Label   string `json:"label,omitempty"`
@@ -39,6 +40,7 @@ type ClinicPhone struct {
 	LabelEn string `json:"labelEn,omitempty"`
 }
 type Service struct {
+	ID      string `json:"id,omitempty"`
 	NameAr  string `json:"nameAr"`
 	NameEn  string `json:"nameEn"`
 	Enabled bool   `json:"enabled"`

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { buildSync } from "esbuild";
+import { openApplicationStates } from "./helpers/application-access-fixture";
 import {
   openReceptionFilters,
   receptionFixture,
@@ -10,7 +11,7 @@ test.use({ serviceWorkers: "block" });
 test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 const code = buildSync({
   stdin: {
-    contents: `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{RegistrationDialog}from'./src/registration-dialog';import{ExternalResultCard}from'./src/external-result-form';import{QueuePanel}from'./src/reception-queue';import{AppContext}from'./src/ui';import{dictionary}from'./src/i18n';const which=document.body.dataset.case;const actor={id:'synthetic',portal:'staff',permissions:which==='external'?['clinical.sign']:['*']};function Fixture(){const[ready,setReady]=useState(false);window.reviewReady=()=>setReady(true);const context={lang:'en',t:k=>dictionary.en[k]||k,actor,online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:{current:{}},receptionDrafts:{current:{}},changed:()=>{},notify:()=>{}};const patient={id:'original-child',name:'Synthetic Child',dob:'2022-01-01',phone:'01000000000'};const appointment={id:'original-appointment',patientId:patient.id,patientName:patient.name,version:3,visitType:'exam',priority:'normal',status:'no_show',startAt:'2020-01-14T09:00:00Z',endAt:'2020-01-14T09:05:00Z',priceMinor:2500};const row={id:'visit:visit-a',kind:'visit',patientId:patient.id,canonicalPatientId:patient.id,patientName:patient.name,dob:patient.dob,visitId:'visit-a',version:1,status:'waiting',operatingDay:'2026-10-14',visitType:'exam',priority:'normal',source:'staff',readiness:{paymentStatus:ready?'settled':'outstanding',preparationStatus:ready?'complete':'incomplete',settled:ready,hasPendingTransfer:false}};return <AppContext.Provider value={context}>{which==='external'?<ExternalResultCard id='external-a'/>:which==='queue'?<QueuePanel day={{day:'2026-10-14',rows:[row],counts:{expected:0,waiting:1,inRoom:0, postConsultation: 0,previous:0},room:null}} columns={['name'] } onSelect={()=>{}}/>:<RegistrationDialog clinic={{visitTypes:[{id:'exam',nameEn:'Examination',enabled:true,priceMinor:2500}]}} patient={patient} appointment={appointment} initialMode='arrival' onClose={()=>{}} onSaved={c=>{window.reviewSaved=c;}}/>}</AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
+    contents: `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{RegistrationDialog}from'./src/registration-dialog';import{ExternalResultCard}from'./src/external-result-form';import{QueuePanel}from'./src/reception-queue';import{AppContext}from'./src/ui';import{ApplicationAccessProvider}from'./src/application-access';import{dictionary}from'./src/i18n';const which=document.body.dataset.case;const actor={id:'synthetic',portal:'staff',permissions:which==='external'?['clinical.sign']:['*']};function Fixture(){const[ready,setReady]=useState(false);window.reviewReady=()=>setReady(true);const context={lang:'en',t:k=>dictionary.en[k]||k,actor,online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:{current:{}},receptionDrafts:{current:{}},changed:()=>{},notify:()=>{}};const patient={id:'original-child',name:'Synthetic Child',dob:'2022-01-01',phone:'01000000000'};const appointment={id:'original-appointment',patientId:patient.id,patientName:patient.name,version:3,visitType:'exam',priority:'normal',status:'no_show',startAt:'2020-01-14T09:00:00Z',endAt:'2020-01-14T09:05:00Z',priceMinor:2500};const row={id:'visit:visit-a',kind:'visit',patientId:patient.id,canonicalPatientId:patient.id,patientName:patient.name,dob:patient.dob,visitId:'visit-a',version:1,status:'waiting',operatingDay:'2026-10-14',visitType:'exam',priority:'normal',source:'staff',readiness:{paymentStatus:ready?'settled':'outstanding',preparationStatus:ready?'complete':'incomplete',settled:ready,hasPendingTransfer:false}};return <AppContext.Provider value={context}><ApplicationAccessProvider>{which==='external'?<ExternalResultCard id='external-a'/>:which==='queue'?<QueuePanel day={{day:'2026-10-14',rows:[row],counts:{expected:0,waiting:1,inRoom:0, postConsultation: 0,previous:0},room:null}} columns={['name'] } onSelect={()=>{}}/>:<RegistrationDialog clinic={{visitTypes:[{id:'exam',nameEn:'Examination',enabled:true,priceMinor:2500}]}} patient={patient} appointment={appointment} initialMode='arrival' onClose={()=>{}} onSaved={c=>{window.reviewSaved=c;}}/>}</ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
     resolveDir: process.cwd(),
     loader: "tsx",
   },
@@ -47,6 +48,10 @@ async function fixture(page: any, kind: string) {
         body: Buffer.from("%PDF-1.4 Synthetic report"),
       });
     let data: any = [];
+    if (path.endsWith("/application-access"))
+      data = openApplicationStates(
+        kind === "external" ? ["clinical.sign"] : ["*"],
+      );
     if (path.includes("/external-results/"))
       data = {
         id: "external-a",
@@ -190,7 +195,6 @@ for (const permission of ["none", "payments.record", "visits.intake"])
     });
     await page.reload();
     await openReceptionFilters(page, "queue");
-    await page.getByText("More filters", { exact: true }).click();
     const payment = page.getByRole("combobox", {
       name: "Visit fee status",
       exact: true,
@@ -266,29 +270,40 @@ test("review fix stored authorized readiness view restores its protected filters
         name: "Financial readiness",
         panel: "queue",
         sort: "queue",
-        filters: { payment: "outstanding", preparation: "incomplete" },
+        filters: {
+          payment: "unpaid",
+          preparation: "incomplete",
+          source: "Custom source",
+          fromTime: "08:00",
+          toTime: "09:00",
+        },
       },
     ],
   });
   await page.reload();
   await openReceptionFilters(page, "queue");
-  await page.getByText("More filters", { exact: true }).click();
   await page
     .getByRole("button", { name: "Financial readiness", exact: true })
     .click();
   await expect(
-    page.getByRole("combobox", { name: "Visit fee status", exact: true }),
-  ).toHaveValue("outstanding");
+    page.getByRole("combobox", { name: "Payment status", exact: true }),
+  ).toHaveValue("unpaid");
   await expect(
     page.getByRole("combobox", { name: "Preparation status", exact: true }),
-  ).toHaveValue("incomplete");
+  ).toHaveValue("needs_preparation");
+  await expect(
+    page.getByRole("combobox", { name: "Registration source", exact: true }),
+  ).toHaveValue("Custom source");
   await expect
     .poll(() =>
       f.requests.some((path) => {
         const q = new URL(path, "http://fixture.invalid").searchParams;
         return (
-          q.get("payment") === "outstanding" &&
-          q.get("preparation") === "incomplete"
+          q.get("payment") === "unpaid" &&
+          q.get("preparation") === "needs_preparation" &&
+          q.get("source") === "Custom source" &&
+          !q.has("fromTime") &&
+          !q.has("toTime")
         );
       }),
     )
@@ -296,13 +311,13 @@ test("review fix stored authorized readiness view restores its protected filters
   await expect(
     page
       .locator(".reception-queue-table")
-      .getByRole("columnheader", { name: "Visit fee", exact: true }),
+      .getByRole("columnheader", { name: "Payment method", exact: true }),
   ).toBeVisible();
   await expect(
     page
       .locator(".reception-queue-table")
       .getByRole("columnheader", { name: "Preparation", exact: true }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   expect(f.mutations).toHaveLength(0);
 });
 
@@ -332,7 +347,6 @@ test("review fix old protected preferences omit revoked data while retaining per
   });
   await page.reload();
   await openReceptionFilters(page, "queue");
-  await page.getByText("Search, status and priority", { exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Preserved view", exact: true }),
   ).toBeVisible();
@@ -340,7 +354,7 @@ test("review fix old protected preferences omit revoked data while retaining per
     .getByRole("button", { name: "Preserved view", exact: true })
     .click();
   await expect(
-    page.getByRole("combobox", { name: "Queue priority", exact: true }),
+    page.getByRole("combobox", { name: "Visit priority", exact: true }),
   ).toHaveValue("urgent");
   await expect(
     page
@@ -359,12 +373,11 @@ test("review fix old protected preferences omit revoked data while retaining per
     .toContain("priority=urgent");
   await page.reload();
   await openReceptionFilters(page, "queue");
-  await page.getByText("Search, status and priority", { exact: true }).click();
   await page
     .getByRole("button", { name: "Preserved view", exact: true })
     .click();
   await expect(
-    page.getByRole("combobox", { name: "Queue priority", exact: true }),
+    page.getByRole("combobox", { name: "Visit priority", exact: true }),
   ).toHaveValue("urgent");
   expect(f.mutations).toHaveLength(0);
   expect(

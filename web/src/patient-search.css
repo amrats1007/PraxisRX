@@ -55,9 +55,9 @@
 .patient-search-result-name {
   min-width: 0;
   color: var(--navy);
-  font-size: 14px;
+  font-size: var(--font-size-body);
   font-weight: 700;
-  line-height: 1.6;
+  line-height: var(--line-body);
   overflow-wrap: anywhere;
   text-align: start;
 }
@@ -82,16 +82,12 @@
   border-radius: 6px;
   background: var(--surface);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-small);
   font-weight: 400;
-  line-height: 1.5;
+  line-height: var(--line-body);
 }
 
 .patient-search-result-detail > svg {
-  flex: 0 0 auto;
-}
-
-.patient-search-result-label {
   flex: 0 0 auto;
 }
 
@@ -124,8 +120,8 @@
   padding-block-start: 7px;
   border-block-start: 1px dashed var(--border);
   color: var(--muted);
-  font-size: 11px;
-  line-height: 1.6;
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
 }
 
 .patient-search-result-contacts-label,
@@ -191,6 +187,6 @@
   }
 
   .patient-search-result-name {
-    font-size: 13px;
+    font-size: var(--font-size-small);
   }
 }

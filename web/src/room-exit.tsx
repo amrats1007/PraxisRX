@@ -5,6 +5,7 @@ import { PatientName } from "./patient-name";
 import { receptionCapabilities } from "./reception-model";
 import { PreparationForm } from "./visit-preparation-form";
 import { Field, useApp } from "./ui";
+import { useApplicationMutation } from "./application-access";
 
 export function RoomExitForm({
   visitId,
@@ -75,6 +76,7 @@ export function RoomExitAction({
   onDone?: (result: Row) => void;
 }) {
   const { actor, lang, online, receptionAccessPending } = useApp();
+  const applicationWritable = useApplicationMutation("visits");
   const [open, setOpen] = useState(false);
   const [submitTarget, setSubmitTarget] = useState<HTMLElement | null>(null);
   const ar = lang === "ar";
@@ -82,7 +84,11 @@ export function RoomExitAction({
     return null;
   return (
     <>
-      <button type="button" disabled={!online} onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        disabled={!online || !applicationWritable}
+        onClick={() => setOpen(true)}
+      >
         {children}
       </button>
       {open && (

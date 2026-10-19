@@ -17,7 +17,8 @@ import {
 import type { Row } from "./api";
 import { useApp } from "./ui";
 import { useReceptionListReorder } from "./reception-list-reorder";
-import { displayLocale } from "./i18n";
+import { ReceptionVisitRestore } from "./reception-visit-restore";
+import { displayLocale, westernDigits } from "./i18n";
 import {
   Ruler,
   FlaskConical,
@@ -33,6 +34,7 @@ import {
   UserRound,
   Stethoscope,
   Building2,
+  Phone,
 } from "lucide-react";
 import {
   ReceptionActionMenu,
@@ -55,39 +57,31 @@ const visitActions = [
     en: "Test results",
     Icon: FlaskConical,
   },
-  {
-    action: "payment",
-    ar: "طريقة الدفع",
-    en: "Payment method",
-    Icon: CreditCard,
-  },
+  { action: "edit", ar: "تعديل الزيارة", en: "Edit visit", Icon: Pencil },
   {
     action: "cancel",
     ar: "إلغاء الزيارة",
     en: "Cancel visit",
     Icon: CalendarX2,
   },
-  { action: "edit", ar: "تعديل", en: "Edit", Icon: Pencil },
 ] as const;
 const labels: Record<string, [string, string]> = {
-  name: ["الطفل", "Child"],
+  name: ["المريض", "Patient"],
   status: ["الحالة", "Status"],
   slot: ["وقت التسجيل / الحضور", "Registration / arrival time"],
   visitType: ["نوع الزيارة", "Visit type"],
   source: ["المصدر", "Source"],
   queueOrder: ["الدور", "Queue"],
   age: ["العمر", "Age"],
-  dob: ["تاريخ الميلاد", "Birth date"],
   identity: ["رقم الملف", "File number"],
-  nationalId: ["الرقم القومى", "National ID"],
+  gender: ["النوع", "Gender"],
+  phone: ["رقم الهاتف", "Phone number"],
   payment: ["طريقة الدفع", "Payment method"],
-  notes: ["الملاحظات", "Notes"],
 };
 export function QueuePanel({
   day,
   clinic,
   onAction,
-  onOpenFile,
   columns = ["name", "status", "slot", "visitType"],
   density = "comfortable",
   reorderSort = "queue",
@@ -100,7 +94,6 @@ export function QueuePanel({
   day: ReceptionDay;
   clinic?: Row;
   onAction?: (row: ReceptionRow, action: ReceptionVisitAction) => void;
-  onOpenFile?: (row: ReceptionRow) => void;
   columns?: string[];
   density?: string;
   reorderSort?: string;
@@ -152,6 +145,15 @@ export function QueuePanel({
       return null;
     const direct = row.registrationOrigin === "direct";
     const at = direct ? row.slotAt : row.arrivedAt;
+    const calendarDate =
+      at && Number.isFinite(Date.parse(at))
+        ? new Intl.DateTimeFormat(displayLocale("en"), {
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+            timeZone: "Africa/Cairo",
+          }).format(new Date(at))
+        : null;
     const label = direct
       ? lang === "ar"
         ? "وقت التسجيل"
@@ -175,19 +177,24 @@ export function QueuePanel({
         Icon={direct ? CalendarClock : UserCheck}
         title={`${label}: ${fullTime}`}
       >
-        <span className="reception-visit-time-label">{label}</span>
-        {" · "}
+        {calendarDate && (
+          <>
+            <bdi dir="ltr">{calendarDate}</bdi>
+            {" · "}
+          </>
+        )}
         <bdi>{time(at)}</bdi>
       </ReceptionFact>
     );
   };
   const paymentBadge = (row: ReceptionRow) => (
     <ReceptionPill
+      className="reception-payment-method"
       Icon={CreditCard}
       tone={
         row.paymentMode === "cash" || row.paymentMode === "transfer"
           ? "teal"
-          : "neutral"
+          : "danger"
       }
       label={visitPaymentLabel(row, lang)}
     >
@@ -219,32 +226,63 @@ export function QueuePanel({
       </ReceptionFact>
     </small>
   );
+  const fileBadge = (row: ReceptionRow) => (
+    <ReceptionFact
+      className="reception-patient-reference"
+      Icon={Folder}
+      title={lang === "ar" ? "الملف" : "Patient number"}
+    >
+      <bdi dir="ltr">{receptionPatientReference(row)}</bdi>
+    </ReceptionFact>
+  );
+  const genderBadge = (row: ReceptionRow) => (
+    <ReceptionFact
+      className="reception-patient-gender"
+      Icon={UserRound}
+      title={t("gender")}
+    >
+      {row.gender === "male" || row.gender === "female"
+        ? t(row.gender)
+        : lang === "ar"
+          ? "غير محدد"
+          : "Unspecified"}
+    </ReceptionFact>
+  );
+  const phoneBadge = (row: ReceptionRow) => (
+    <ReceptionFact
+      className="reception-patient-phone"
+      Icon={Phone}
+      title={t("phone")}
+    >
+      {row.phone?.trim() ? (
+        <bdi dir="ltr">{westernDigits(row.phone).trim()}</bdi>
+      ) : lang === "ar" ? (
+        "غير مسجل"
+      ) : (
+        "Not recorded"
+      )}
+    </ReceptionFact>
+  );
   const nationalIdBadge = (row: ReceptionRow) =>
-    capabilities.registryRead && patientNationalId(row) ? (
+    row.status !== "in_room" &&
+    row.status !== "post_consultation" &&
+    capabilities.registryRead &&
+    patientNationalId(row) ? (
       <PatientNationalIdBadge patient={row} />
     ) : null;
   const value = (row: ReceptionRow, column: string) =>
     column === "name" ? (
       <div className="reception-row-primary">{heading(row)}</div>
-    ) : column === "nationalId" ? (
-      nationalIdBadge(row) || "—"
-    ) : column === "dob" ? (
-      row.dob ? (
-        <bdi dir={lang === "ar" ? "rtl" : "ltr"}>
-          {row.dobEstimated ? "≈ " : ""}
-          {row.dob.split("-").reverse().join("/")}
-        </bdi>
-      ) : (
-        "—"
-      )
-    ) : column === "notes" ? (
-      <ReceptionVisitNotes notes={row.notes} lang={lang} />
+    ) : column === "gender" ? (
+      genderBadge(row)
+    ) : column === "phone" ? (
+      phoneBadge(row)
     ) : column === "payment" ? (
       paymentBadge(row) || "—"
     ) : column === "slot" ? (
       visitTimeBadge(row) || "—"
     ) : column === "status" ? (
-      ["waiting", "in_room", "post_consultation"].includes(
+      ["waiting", "in_room", "post_consultation", "cancelled"].includes(
         row.status,
       ) ? null : (
         <ReceptionPill
@@ -266,9 +304,7 @@ export function QueuePanel({
         </ReceptionPill>
       )
     ) : column === "identity" ? (
-      <bdi dir="ltr" title={receptionPatientReference(row)}>
-        {receptionPatientReference(row)}
-      </bdi>
+      fileBadge(row)
     ) : column === "age" ? (
       identity(row)
     ) : column === "source" ? (
@@ -299,6 +335,8 @@ export function QueuePanel({
         "slot",
         "identity",
         "age",
+        "gender",
+        "phone",
         "queueOrder",
         "payment",
       ].includes(column),
@@ -307,20 +345,14 @@ export function QueuePanel({
     presentation === "ledger"
       ? [
           "name",
-          "age",
-          "dob",
           "identity",
-          "nationalId",
-          ...visible.filter(
-            (column) =>
-              ![
-                "name",
-                "status",
-                "age",
-                "dob",
-                "identity",
-                "nationalId",
-              ].includes(column),
+          "age",
+          "gender",
+          "phone",
+          "payment",
+          "slot",
+          ...["visitType", "source"].filter((column) =>
+            visible.includes(column),
           ),
         ]
       : [...visible];
@@ -329,14 +361,14 @@ export function QueuePanel({
     day.rows.some((row) => row.kind === "visit" && row.readiness?.paymentStatus)
   )
     ledgerColumns.push("payment");
-  if (presentation === "ledger" && !ledgerColumns.includes("notes"))
-    ledgerColumns.push("notes");
   const actions = (row: ReceptionRow) => {
     const canAct =
       !!onAction &&
       row.kind === "visit" &&
       !!row.visitId &&
-      ["waiting", "in_room", "post_consultation"].includes(row.status);
+      ["waiting", "in_room", "post_consultation", "cancelled"].includes(
+        row.status,
+      );
     const inRoom = row.status === "in_room";
     const roomAction = inRoom ? "exit" : "entry";
     const roomLabel = inRoom
@@ -358,8 +390,9 @@ export function QueuePanel({
           title={label}
           disabled={
             receptionAccessPending ||
-            (action === "cancel" && row.status !== "waiting") ||
-            (action === "edit" && row.status !== "waiting")
+            (row.status === "cancelled" && action !== "edit") ||
+            (row.status === "post_consultation" && action === "measurements") ||
+            (action === "cancel" && row.status !== "waiting")
           }
           onClick={(event) => {
             event.currentTarget.focus();
@@ -372,54 +405,50 @@ export function QueuePanel({
       );
     };
     const extra = canAct
-      ? visitActions.filter(
-          ({ action }) =>
-            actionPermissions[action] &&
-            (row.status !== "post_consultation" ||
-              action === "payment" ||
-              action === "results"),
-        )
+      ? visitActions.filter(({ action }) => actionPermissions[action])
       : [];
     return (
       <div className="reception-row-actions">
-        {canAct && actionPermissions[roomAction] && (
-          <button
-            type="button"
-            className={`reception-icon-action reception-room-action${inRoom ? " reception-room-exit-action" : ""}`}
-            aria-label={roomLabel}
-            disabled={
-              receptionAccessPending ||
-              (!inRoom &&
-                row.readiness?.preparationStatus != null &&
-                row.readiness.preparationStatus !== "complete")
-            }
-            title={roomLabel}
-            onClick={(event) => {
-              event.currentTarget.focus();
-              onAction?.(row, roomAction);
-            }}
-          >
-            {inRoom ? (
-              <LogOut size={18} aria-hidden="true" />
-            ) : (
-              <DoorOpen size={18} aria-hidden="true" />
-            )}
-          </button>
-        )}
-        {(extra.length > 0 || onOpenFile) && (
+        {row.status === "cancelled" &&
+          row.visitId &&
+          capabilities.queueManage && (
+            <ReceptionVisitRestore
+              row={row}
+              disabled={reorderFetching || !!reorderError}
+              onSaved={onReordered}
+            />
+          )}
+        {canAct &&
+          row.status !== "cancelled" &&
+          actionPermissions[roomAction] && (
+            <button
+              type="button"
+              className={`reception-icon-action reception-room-action${inRoom ? " reception-room-exit-action" : ""}`}
+              aria-label={roomLabel}
+              disabled={
+                receptionAccessPending ||
+                (!inRoom &&
+                  row.readiness?.preparationStatus != null &&
+                  row.readiness.preparationStatus !== "complete")
+              }
+              title={roomLabel}
+              onClick={(event) => {
+                event.currentTarget.focus();
+                onAction?.(row, roomAction);
+              }}
+            >
+              {inRoom ? (
+                <LogOut size={18} aria-hidden="true" />
+              ) : (
+                <DoorOpen size={18} aria-hidden="true" />
+              )}
+            </button>
+          )}
+        {extra.length > 0 && (
           <ReceptionActionMenu
             label={lang === "ar" ? "مزيد من الإجراءات" : "More actions"}
           >
             {extra.map(actionButton)}
-            {onOpenFile && (
-              <button
-                className="reception-menu-action"
-                onClick={() => onOpenFile(row)}
-              >
-                <Folder size={18} aria-hidden="true" />
-                <span>{lang === "ar" ? "ملف المريض" : "Patient file"}</span>
-              </button>
-            )}
           </ReceptionActionMenu>
         )}
       </div>
@@ -467,15 +496,10 @@ export function QueuePanel({
                         {visible.includes("status") && value(row, "status")}
                       </div>
                       <ReceptionBadgeStrip lang={lang}>
-                        <ReceptionFact
-                          className="reception-patient-reference"
-                          Icon={Folder}
-                          title={lang === "ar" ? "الملف" : "Patient number"}
-                        >
-                          <bdi dir="ltr">{receptionPatientReference(row)}</bdi>
-                        </ReceptionFact>
+                        {fileBadge(row)}
                         {identity(row)}
-                        {nationalIdBadge(row)}
+                        {genderBadge(row)}
+                        {phoneBadge(row)}
                         {paymentBadge(row)}
                         {visitTimeBadge(row)}
                         {secondaryColumns.map((column) => (
@@ -486,8 +510,18 @@ export function QueuePanel({
                             {value(row, column)}
                           </span>
                         ))}
+                        {nationalIdBadge(row)}
                       </ReceptionBadgeStrip>
-                      <ReceptionVisitNotes notes={row.notes} lang={lang} />
+                      <ReceptionVisitNotes
+                        priority={row.priority}
+                        notes={row.notes}
+                        lang={lang}
+                        cancellationReason={
+                          row.status === "cancelled"
+                            ? row.cancellationReason
+                            : undefined
+                        }
+                      />
                     </div>
                     {actions(row)}
                   </div>
@@ -509,11 +543,23 @@ export function QueuePanel({
                               : "reception-fact-cell"
                       }
                     >
-                      {column === "name" && !visible.includes("queueOrder") ? (
-                        <div className="reception-ledger-patient">
-                          {rank(row)}
-                          <div>{value(row, column)}</div>
-                        </div>
+                      {column === "name" ? (
+                        <>
+                          <div className="reception-ledger-patient">
+                            {rank(row)}
+                            <div>{value(row, column)}</div>
+                          </div>
+                          <ReceptionVisitNotes
+                            priority={row.priority}
+                            notes={row.notes}
+                            lang={lang}
+                            cancellationReason={
+                              row.status === "cancelled"
+                                ? row.cancellationReason
+                                : undefined
+                            }
+                          />
+                        </>
                       ) : (
                         value(row, column)
                       )}
@@ -579,6 +625,11 @@ export function QueueCounts({
           status: "post_consultation",
           count: day?.counts.postConsultation,
           label: lang === "ar" ? "تم الكشف" : "Consulted",
+        },
+        {
+          status: "cancelled",
+          count: day ? (day.counts.cancelled ?? 0) : undefined,
+          label: lang === "ar" ? "ملغى" : "Cancelled",
         },
       ].map(({ status, count, label }) => (
         <button

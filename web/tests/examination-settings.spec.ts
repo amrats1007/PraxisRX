@@ -1,9 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+import { openApplicationStates } from "./helpers/application-access-fixture";
 
 test.use({ serviceWorkers: "block" });
 async function fixture(page: Page, lang: string) {
   await serveRegistrationBuild(page);
+  const permissions = ["settings.manage", "settings.create", "settings.delete"];
   await page.addInitScript(
     (value) => localStorage.setItem("praxisrx-language", value),
     lang,
@@ -35,7 +37,10 @@ async function fixture(page: Page, lang: string) {
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     let data: any = [];
-    if (path.endsWith("/setup")) data = { required: false, development: true };
+    if (path.endsWith("/application-access"))
+      data = openApplicationStates(permissions);
+    else if (path.endsWith("/setup"))
+      data = { required: false, development: true };
     else if (path.endsWith("/public/clinic"))
       data = {
         clinic: { nameAr: "عيادة اختبار", nameEn: "Test clinic" },
@@ -48,7 +53,7 @@ async function fixture(page: Page, lang: string) {
           name: "Test admin",
           portal: "staff",
           workspaceRole: "admin",
-          permissions: ["settings.manage"],
+          permissions,
           mustChangePassword: false,
         },
         csrf: "test",
@@ -118,8 +123,10 @@ for (const lang of ["ar", "en"]) {
         .getByLabel((ar ? "الاختيار بالإنجليزية " : "English choice ") + i)
         .fill("Choice " + i);
     }
-    await editor
-      .getByRole("button", { name: ar ? "لأعلى" : "Move up", exact: true })
+    await card
+      .locator(".examination-field-card")
+      .filter({ hasText: ar ? "فحص الصدر" : "Chest examination" })
+      .getByRole("button", { name: /لأعلى|Move up/ })
       .click();
     await card
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })

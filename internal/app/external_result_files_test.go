@@ -13,7 +13,7 @@ import (
 
 func TestExternalResultDirectFileAndPDFRequireReviewedSignedEligibility(t *testing.T) {
 	a, doctor, guardian := fileFixture(t)
-	capture := fileActor(t, a, "capture", "staff", []string{"results.capture", "attachments.upload"})
+	capture := fileActor(t, a, "capture", "staff", []string{"results.create", "results.capture", "attachments.upload"})
 	out := fileJSON(t, a, capture, "POST", "/api/v1/staff/external-results", "capture", `{"patientId":"child","name":"External CBC","category":"lab","result":{"value":7}}`)
 	fileStatus(t, out, 200)
 	external := fileData(t, out)["id"].(string)

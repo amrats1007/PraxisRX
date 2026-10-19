@@ -1,5 +1,6 @@
 import { test, expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+import { openApplicationStates } from "./helpers/application-access-fixture";
 
 test.use({ serviceWorkers: "block" });
 
@@ -87,6 +88,8 @@ async function workflow(
         },
         policies: [],
       };
+    else if (url.pathname.endsWith("/application-access"))
+      data = openApplicationStates(permissions);
     else if (url.pathname.endsWith("/auth/me"))
       data = {
         actor: {
@@ -606,13 +609,16 @@ test("reception intake survives collapse and admin switch then loses only revoke
   await serveRegistrationBuild(page);
   const base = [
     "patients.read",
+    "appointments.read",
     "visits.manage",
     "visits.intake",
+    "visits.intake.create",
     "settings.manage",
   ];
   const fixture = await workflow(page, "assistant", [...base], "/staff/queue");
   await openWaitingMeasurements(page);
   const intake = page.getByRole("dialog");
+  await intake.getByRole("button", { name: "Edit", exact: true }).click();
   await intake
     .getByLabel("Chief complaint", { exact: true })
     .fill("Reception retained draft");
@@ -621,9 +627,7 @@ test("reception intake survives collapse and admin switch then loses only revoke
   await page
     .getByRole("button", { name: "Collapse queue", exact: true })
     .click();
-  await page
-    .getByRole("button", { name: "Restore queue", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Both lists", exact: true }).click();
   await openWaitingMeasurements(page);
   await expect(
     intake.getByLabel("Chief complaint", { exact: true }),
@@ -639,7 +643,9 @@ test("reception intake survives collapse and admin switch then loses only revoke
   await expect(
     intake.getByLabel("Chief complaint", { exact: true }),
   ).toHaveValue("Reception retained draft");
-  await fixture.updatePermissions(base.filter((p) => p !== "visits.intake"));
+  await fixture.updatePermissions(
+    base.filter((p) => !p.startsWith("visits.intake")),
+  );
   await page.keyboard.press("Escape");
   await page
     .locator(".reception-queue-table .reception-action-menu > summary")

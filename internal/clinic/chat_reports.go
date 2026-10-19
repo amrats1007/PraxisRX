@@ -51,7 +51,7 @@ func (s *Service) recipients(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	staff, err := pageRows(w, r, s.E.DB, "SELECT id,name,permissions FROM users WHERE portal='staff' AND active=1 AND must_change=0 AND EXISTS(SELECT 1 FROM json_each(CASE WHEN json_valid(users.permissions) THEN users.permissions ELSE '[]' END) WHERE value IN('*','chat.use')) ORDER BY created_at DESC,id DESC")
+	staff, err := pageRows(w, r, s.E.DB, "SELECT id,name,permissions FROM users WHERE portal='staff' AND active=1 AND must_change=0 AND EXISTS(SELECT 1 FROM json_each(CASE WHEN json_valid(users.permissions) THEN users.permissions ELSE '[]' END) WHERE value IN('*','chat.use','chat.create')) ORDER BY created_at DESC,id DESC")
 	if err != nil {
 		core.Fail(w, r, err)
 		return
@@ -62,7 +62,7 @@ func (s *Service) recipients(w http.ResponseWriter, r *http.Request) {
 		if json.Unmarshal([]byte(member["permissions"].(string)), &permissions) != nil {
 			continue
 		}
-		if (core.Actor{Permissions: permissions}).Can("chat.use") {
+		if core.CanAny(core.Actor{Permissions: permissions}, "chat.use|chat.create") {
 			out = append(out, map[string]any{"id": member["id"], "name": member["name"]})
 		}
 	}
@@ -208,7 +208,7 @@ func (s *Service) createThread(w http.ResponseWriter, r *http.Request) {
 				staffCount++
 				if id != a.ID {
 					var perms []string
-					if json.Unmarshal([]byte(permissions), &perms) != nil || !(core.Actor{Permissions: perms}).Can("chat.use") {
+					if json.Unmarshal([]byte(permissions), &perms) != nil || !core.CanAny(core.Actor{Permissions: perms}, "chat.use|chat.create") {
 						return nil, core.E("invalid_member", 400)
 					}
 				}
@@ -280,7 +280,7 @@ func (s *Service) saveClinical(w http.ResponseWriter, r *http.Request) {
 	s.command(w, r, "chat.save_clinical", id, in, func(tx *sql.Tx) (any, error) {
 		ctx := r.Context()
 		a := core.ActorFrom(ctx)
-		if !a.Can("chat.use") {
+		if !core.CanAny(a, "chat.use|chat.create") {
 			return nil, core.E("forbidden", 403)
 		}
 		patient, err := threadAccess(ctx, tx, a, id)

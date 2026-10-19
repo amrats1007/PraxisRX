@@ -1,4 +1,5 @@
 import { expect, type Page, type WebSocketRoute } from "@playwright/test";
+import { openApplicationStates } from "./application-access-fixture";
 export const defaultIntakeSettings = {
   fields: [
     {
@@ -77,8 +78,10 @@ export async function receptionFixture(
     { lang, theme },
   );
   let socket: WebSocketRoute | undefined;
+  let connectionCount = 0;
   await page.routeWebSocket("**/api/v1/staff/events", (route) => {
     socket = route;
+    connectionCount++;
   });
   const requests: string[] = [],
     mutations: {
@@ -154,7 +157,10 @@ export async function receptionFixture(
         key: req.headers()["idempotency-key"],
       });
     let data: any = [];
-    if (path.endsWith("/setup")) data = { required: false, development: true };
+    if (path.endsWith("/application-access"))
+      data = openApplicationStates(permissions);
+    else if (path.endsWith("/setup"))
+      data = { required: false, development: true };
     else if (path.endsWith("/public/clinic"))
       data = {
         clinic: {
@@ -213,17 +219,20 @@ export async function receptionFixture(
       }
       data = prefs;
     } else if (path.endsWith("/appointments"))
-      data = [
-        {
-          id: "a2",
-          patientId: "p2",
-          patientName: "Little Adam",
-          startAt: "2026-10-14T09:00:00Z",
-          status: "confirmed",
-          visitType: "exam",
-          version: 1,
-        },
-      ];
+      data =
+        url.searchParams.get("countsOnly") === "true"
+          ? { scheduled: 1, cancelled: 0 }
+          : [
+              {
+                id: "a2",
+                patientId: "p2",
+                patientName: "Little Adam",
+                startAt: "2026-10-14T09:00:00Z",
+                status: "confirmed",
+                visitType: "exam",
+                version: 1,
+              },
+            ];
     else if (path.endsWith("/dashboard"))
       data = { queue: [], tasks: [], room: null, counts: {} };
     else if (path.endsWith("/register")) data = null;
@@ -251,6 +260,9 @@ export async function receptionFixture(
     },
     pushEvent: (action: string) =>
       socket?.send(JSON.stringify({ action, resource: "queue" })),
+    connectionCount: () => connectionCount,
+    disconnect: () =>
+      socket?.close({ code: 1012, reason: "Synthetic restart" }),
     setDay: (value: any) => {
       day = value;
     },

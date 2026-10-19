@@ -15,14 +15,14 @@ func saveAppointmentComplaint(ctx context.Context, tx *sql.Tx, id string, compla
 		return nil // Older clients may edit scheduling without changing intake.
 	}
 	actor := core.ActorFrom(ctx)
-	if actor.Portal != "staff" || !canAny(actor, "visits.intake|clinical.write") {
+	if actor.Portal != "staff" || !canAny(actor, "visits.intake|visits.intake.create|visits.intake.delete|clinical.write|clinical.create|clinical.delete") {
 		return core.E("forbidden", 403)
 	}
 	current, err := receptionStoredActor(ctx, tx, actor.ID)
 	if err != nil {
 		return err
 	}
-	if !canAny(current, "visits.intake|clinical.write") {
+	if !canAny(current, "visits.intake|visits.intake.create|visits.intake.delete|clinical.write|clinical.create|clinical.delete") {
 		return core.E("forbidden", 403)
 	}
 	if len(*complaint) > 10000 {

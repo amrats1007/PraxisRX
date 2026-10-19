@@ -36,7 +36,7 @@
 .visit-capacity-total strong,
 .visit-capacity-type strong {
   align-self: center;
-  font-size: 12px;
+  font-size: var(--font-size-small);
   overflow-wrap: anywhere;
 }
 .visit-capacity-editor .field {

@@ -3,11 +3,12 @@ package store
 import (
 	"context"
 	"database/sql"
+	"github.com/misktech/praxisrx/internal/core"
 	"path/filepath"
 	"testing"
 )
 
-func TestExistingSchemaOneAddsOptionalWorkspaceMetadataWithoutChangingAccounts(t *testing.T) {
+func TestExistingSchemaOnePreservesIdentityAndExpandsBundledOperationGrants(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "legacy.db")
 	legacy, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -26,16 +27,22 @@ func TestExistingSchemaOneAddsOptionalWorkspaceMetadataWithoutChangingAccounts(t
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer db.Close()
 	var hash, permissions, role string
 	var schema int
 	err = db.QueryRow("SELECT password_hash,permissions,COALESCE(w.workspace_role,'') FROM users u LEFT JOIN staff_workspace_roles w ON w.user_id=u.id WHERE u.id='doctor'").Scan(&hash, &permissions, &role)
-	if err != nil || hash != "unchanged-hash" || permissions != `["clinical.write","users.manage","settings.manage"]` || role != "" {
+	expected := core.JSON(core.UpgradeApplicationPermissions(core.UpgradeReadPermissions(core.UpgradePermissions([]string{"clinical.write", "users.manage", "settings.manage"}))))
+	if err != nil || hash != "unchanged-hash" || permissions != expected || role != "" {
 		t.Fatalf("legacy authority or identity changed: hash=%q permissions=%q role=%q error=%v", hash, permissions, role, err)
 	}
 	if err = db.QueryRow("SELECT MAX(version) FROM schema_version").Scan(&schema); err != nil || schema != 1 {
 		t.Fatalf("compatible metadata changed persisted schema contract: %d %v", schema, err)
 	}
 	if _, err = db.Exec("INSERT INTO staff_workspace_roles(user_id,workspace_role) VALUES('doctor','doctor')"); err != nil {
+		t.Fatal(err)
+	}
+	// A later deliberate revocation must survive every subsequent open.
+	if _, err = db.Exec(`UPDATE users SET permissions='["clinical.write","users.manage","settings.manage"]' WHERE id='doctor'`); err != nil {
 		t.Fatal(err)
 	}
 	db.Close()
@@ -46,5 +53,8 @@ func TestExistingSchemaOneAddsOptionalWorkspaceMetadataWithoutChangingAccounts(t
 	defer db.Close()
 	if err = db.QueryRow("SELECT workspace_role FROM staff_workspace_roles WHERE user_id='doctor'").Scan(&role); err != nil || role != "doctor" {
 		t.Fatalf("reopening lost workspace role: %q %v", role, err)
+	}
+	if err = db.QueryRow("SELECT permissions FROM users WHERE id='doctor'").Scan(&permissions); err != nil || permissions != `["clinical.write","users.manage","settings.manage"]` {
+		t.Fatalf("reopening recreated revoked permissions: %s %v", permissions, err)
 	}
 }

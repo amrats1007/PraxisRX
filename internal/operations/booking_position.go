@@ -86,7 +86,7 @@ func (s *Service) shiftBookingPositions(ctx context.Context, tx *sql.Tx, day, ex
 }
 
 // An omitted rank preserves a same-day edit; a new day appends atomically.
-// Cancellation and a move to another day leave gaps rather than renumbering.
+// Moving to another day preserves the other day's positions until departure.
 func (s *Service) setBookingPosition(ctx context.Context, tx *sql.Tx, id, day string, requested *int64) ([]string, error) {
 	var oldDay string
 	var oldOrder int64
@@ -136,9 +136,33 @@ func (s *Service) setBookingPosition(ctx context.Context, tx *sql.Tx, id, day st
 	return affected, err
 }
 
-func deactivateBookingPosition(ctx context.Context, tx *sql.Tx, id string) error {
-	_, err := tx.ExecContext(ctx, `UPDATE appointment_booking_positions SET active=0 WHERE appointment_id=?`, id)
-	return err
+// Cancellation or attendance retires the original position and closes gaps in
+// the remaining day. Retired positions stay available as historical metadata.
+func (s *Service) deactivateBookingPosition(ctx context.Context, tx *sql.Tx, id string) error {
+	var day string
+	err := tx.QueryRowContext(ctx, `SELECT booking_day FROM appointment_booking_positions WHERE appointment_id=? AND active=1`, id).Scan(&day)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE appointment_booking_positions SET active=0 WHERE appointment_id=?`, id); err != nil {
+		return err
+	}
+	list, err := rows(ctx, tx, `SELECT booking_order FROM appointment_booking_positions WHERE booking_day=? AND active=1 ORDER BY booking_order,appointment_id`, day)
+	if err != nil {
+		return err
+	}
+	for i, position := range list {
+		old, rank := position["bookingOrder"].(int64), int64(i+1)
+		if old != rank {
+			if _, err = s.shiftBookingPositions(ctx, tx, day, id, old, old, rank-old); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 type appointmentReorderInput struct {

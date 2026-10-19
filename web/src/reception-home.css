@@ -11,14 +11,14 @@
   gap: 16px;
 }
 .reception-home-intro h1 {
-  font-size: clamp(21px, 2vw, 27px);
+  font-size: var(--font-size-page);
   margin: 0 0 8px;
 }
 .reception-home-intro p,
 .reception-home-panel p {
   color: var(--muted);
-  font-size: 14px;
-  line-height: 1.8;
+  font-size: var(--font-size-body);
+  line-height: var(--line-body);
   margin: 0;
   max-width: 75ch;
 }
@@ -27,7 +27,7 @@
   align-items: center;
   gap: 8px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-small);
   padding-block: 8px;
 }
 .reception-home-start button {
@@ -49,7 +49,7 @@
   border: 1px solid var(--border);
   border-radius: 14px;
   padding: 18px;
-  font-size: 13px;
+  font-size: var(--font-size-small);
   color: var(--muted);
 }
 .reception-home-metric-icon {
@@ -66,8 +66,8 @@
 }
 .reception-home-metrics strong {
   color: var(--navy);
-  font-size: 27px;
-  line-height: 1.2;
+  font-size: var(--font-size-stat);
+  line-height: var(--line-body);
   grid-column: 1;
 }
 .reception-home-panels {
@@ -91,7 +91,7 @@
 }
 .reception-home-panel h2 {
   margin: 0;
-  font-size: 17px;
+  font-size: var(--font-size-section);
 }
 .reception-home-panel svg {
   color: var(--teal);
@@ -105,7 +105,7 @@
   background: var(--teal-soft);
   border-radius: 8px;
   color: var(--teal);
-  font-size: 13px;
+  font-size: var(--font-size-small);
   margin-bottom: 18px;
 }
 .reception-home-status-dot {
@@ -115,7 +115,7 @@
   background: currentColor;
 }
 .reception-home-room h3 {
-  font-size: 20px;
+  font-size: var(--font-size-section);
   margin: 0 0 12px;
   overflow-wrap: anywhere;
 }
@@ -137,13 +137,13 @@
   overflow-wrap: anywhere;
 }
 .reception-home-waiting li strong {
-  font-size: 14px;
+  font-size: var(--font-size-body);
 }
 .reception-home-waiting li small {
   display: block;
   color: var(--muted);
   margin-top: 3px;
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .reception-home-queue-order {
   display: grid;
@@ -158,7 +158,7 @@
 .reception-home-desk-link {
   margin-top: 18px;
   color: var(--teal);
-  font-size: 13px;
+  font-size: var(--font-size-small);
   white-space: normal;
   text-align: start;
 }
@@ -185,7 +185,7 @@
   .reception-home-metrics > div {
     padding: 14px;
     grid-template-columns: minmax(0, 1fr);
-    font-size: 12px;
+    font-size: var(--font-size-small);
   }
   .reception-home-metric-icon {
     grid-column: 1;
@@ -194,6 +194,6 @@
     height: 36px;
   }
   .reception-home-metrics strong {
-    font-size: 24px;
+    font-size: var(--font-size-stat);
   }
 }

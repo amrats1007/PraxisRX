@@ -588,7 +588,16 @@ export function useReceptionListReorder(options: Options) {
               className="reception-reorder-feedback"
               data-reorder-kind={options.kind}
             >
-              <p role="status" aria-live="polite" aria-atomic="true">
+              <p
+                className={
+                  uncertain || recovery
+                    ? undefined
+                    : "reception-reorder-announcement"
+                }
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+              >
                 {pending ? (
                   <>
                     <LoaderCircle

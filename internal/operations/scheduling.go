@@ -24,6 +24,7 @@ func (s *Service) scheduling(m *http.ServeMux, mw core.Middleware) {
 		s.route(m, mw, "POST", portal+"/appointments/{id}/cancel", "appointments.manage", s.cancelAppointment)
 	}
 	s.route(m, mw, "POST", "staff/appointments/{id}/no-show", "appointments.manage", s.noShow)
+	s.route(m, mw, "POST", "staff/appointments/{id}/restore", "appointments.manage", s.restoreAppointment)
 	s.route(m, mw, "PUT", "staff/appointments/{id}", "appointments.manage", s.updateAppointment)
 	s.route(m, mw, "POST", "staff/appointments/{id}/swap", "appointments.manage", s.swapAppointments)
 	s.route(m, mw, "POST", "staff/appointments/{id}/reorder", "appointments.manage", s.reorderAppointments)
@@ -122,6 +123,7 @@ type appointmentInput struct {
 type reservationOptions struct {
 	WalkIn               bool
 	ExcludeAppointmentID string
+	CancelledEdit        bool
 }
 
 func canonicalPatient(ctx context.Context, q queryer, id string) (string, error) {
@@ -136,6 +138,9 @@ func canonicalPatient(ctx context.Context, q queryer, id string) (string, error)
 }
 
 func (s *Service) reserveTx(ctx context.Context, tx *sql.Tx, a core.Actor, in appointmentInput, opts reservationOptions) (map[string]any, error) {
+	if opts.CancelledEdit && (in.BookingOrder != nil || opts.ExcludeAppointmentID == "" || core.ActorFrom(ctx).Portal != "staff") {
+		return nil, core.E("invalid_input", 400)
+	}
 	if in.Day != "" {
 		if core.ActorFrom(ctx).Portal != "staff" || opts.WalkIn {
 			return nil, core.E("forbidden", 403)
@@ -263,7 +268,14 @@ func (s *Service) reserveTx(ctx context.Context, tx *sql.Tx, a core.Actor, in ap
 	if err != nil {
 		return nil, err
 	}
-	affected, err := s.setBookingPosition(ctx, tx, id, in.Day, in.BookingOrder)
+	var affected []string
+	if opts.CancelledEdit && in.Day != "" {
+		// Editing an inactive booking changes its date without reserving a rank
+		// or shifting active bookings. Only explicit restoration activates it.
+		_, err = tx.ExecContext(ctx, `INSERT INTO appointment_booking_positions(appointment_id,booking_day,booking_order,active) VALUES(?,?,1,0) ON CONFLICT(appointment_id) DO UPDATE SET booking_day=excluded.booking_day,active=0`, id, in.Day)
+	} else {
+		affected, err = s.setBookingPosition(ctx, tx, id, in.Day, in.BookingOrder)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -578,7 +590,7 @@ func (s *Service) cancelAppointment(w http.ResponseWriter, r *http.Request) {
 		if _, err = tx.ExecContext(ctx, "UPDATE appointments SET status='cancelled',cancelled_reason=?,version=version+1 WHERE id=?", in.Reason, id); err != nil {
 			return nil, err
 		}
-		if err = deactivateBookingPosition(ctx, tx, id); err != nil {
+		if err = s.deactivateBookingPosition(ctx, tx, id); err != nil {
 			return nil, err
 		}
 		if err = clinic.New(s.e).ReleaseAppointmentAdvancesTx(ctx, tx, id, in.Reason); err != nil {

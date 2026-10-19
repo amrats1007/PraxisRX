@@ -201,12 +201,9 @@ export function PatientSearchResult({ patient }: { patient: Row }) {
                 className="patient-search-result-detail"
                 data-field={field}
                 key={field}
-                title={value}
+                title={`${label}: ${value}`}
               >
                 <Icon size={13} aria-hidden="true" />
-                <span className="patient-search-result-label">
-                  {label}
-                </span>{" "}
                 <bdi
                   dir={
                     field === "dob"

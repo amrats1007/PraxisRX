@@ -201,7 +201,7 @@ test("combined Clear returns to blank creation and removes both arrival and book
   await booking(dialog);
   await dialog
     .getByLabel("Payment treatment", { exact: true })
-    .selectOption("cash");
+    .selectOption("later");
   await clear.click();
   await expect(
     dialog.getByRole("button", { name: "Register visit", exact: true }),
@@ -226,7 +226,7 @@ test("combined Clear returns to blank creation and removes both arrival and book
   ).toHaveValue("");
   await expect(
     dialog.getByLabel("Payment treatment", { exact: true }),
-  ).toHaveValue("later");
+  ).toHaveValue("cash");
   expect(
     await dialog
       .locator(".registration-contact-details input")
@@ -247,7 +247,7 @@ test("combined Clear returns to blank creation and removes both arrival and book
   ).toHaveValue("");
   await expect(
     dialog.getByLabel("Payment treatment", { exact: true }),
-  ).toHaveValue("later");
+  ).toHaveValue("cash");
   expect(f.mutations).toEqual([]);
 });
 

@@ -28,6 +28,9 @@ async function statusFixture(page: Page, lang: "ar" | "en") {
     canonicalPatientId: `status-patient-${index}`,
     patientNumber: String(8100 + index),
     patientName,
+    gender: "female",
+    phone: "+201001112233",
+    nationalId: status === "waiting" ? "" : "32305010112347",
     status,
     priority,
     queueOrder: index + 1,
@@ -103,7 +106,7 @@ for (const lang of ["ar", "en"] as const)
       consulted = f.badge("post_consultation"),
       rows = f.queue.locator("tbody tr");
     await expect.poll(() => f.requests[0]?.get("status")).toBe("waiting");
-    await expect(f.counts.getByRole("button")).toHaveCount(3);
+    await expect(f.counts.getByRole("button")).toHaveCount(4);
     await expect(waiting).toHaveAttribute("aria-pressed", "true");
     await expect(room).toHaveAttribute("aria-pressed", "false");
     await expect(consulted).toHaveAttribute("aria-pressed", "false");
@@ -117,7 +120,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(rows.nth(0)).toContainText("Alpha Waiting");
     await expect(rows.nth(1)).toContainText("Beta Waiting");
     if (ar)
-      await f.queue.locator(":scope > header").screenshot({
+      await f.queue.screenshot({
         path: test.info().outputPath("waiting-selected-ar-1440.png"),
       });
 
@@ -142,6 +145,10 @@ for (const lang of ["ar", "en"] as const)
     await expect(waiting.locator("b")).toHaveText("3");
     await expect(room.locator("b")).toHaveText("1");
     await expect(consulted.locator("b")).toHaveText("2");
+    if (ar)
+      await f.queue.screenshot({
+        path: test.info().outputPath("in-room-selected-ar-1440.png"),
+      });
 
     await consulted.click();
     await expect.poll(() => f.latest().get("status")).toBe("post_consultation");
@@ -149,32 +156,63 @@ for (const lang of ["ar", "en"] as const)
     await expect(rows.nth(0)).toContainText("Alpha Consulted");
     await expect(rows.nth(1)).toContainText("Beta Consulted");
     if (ar) {
+      await f.queue.screenshot({
+        path: test.info().outputPath("consulted-selected-ar-1440.png"),
+      });
       await page.setViewportSize({ width: 390, height: 900 });
-      await f.queue.locator(":scope > header").screenshot({
+      await f.queue.screenshot({
         path: test.info().outputPath("consulted-selected-ar-390.png"),
       });
       await page.setViewportSize({ width: 1440, height: 900 });
     }
 
     await openReceptionFilters(page, "queue", lang);
-    const searchDetails = f.queue.locator(".reception-queue-search-filters");
-    await searchDetails.locator(":scope > summary").click();
-    const statusSelect = f.queue.getByRole("combobox", {
+    if (ar) {
+      const filters = f.queue.locator(".reception-filters");
+      await filters.screenshot({
+        path: test.info().outputPath("merged-queue-filters-ar-1440.png"),
+      });
+      await page.setViewportSize({ width: 390, height: 900 });
+      await filters.screenshot({
+        path: test.info().outputPath("merged-queue-filters-ar-390.png"),
+      });
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
+    await expect(
+      f.queue.getByRole("combobox", {
         name: ar ? "حالة الدور" : "Queue status",
         exact: true,
       }),
-      priority = f.queue.getByRole("combobox", {
-        name: ar ? "أولوية الدور" : "Queue priority",
+    ).toHaveCount(0);
+    const priority = f.queue.getByRole("combobox", {
+        name: ar ? "أولوية الزيارة" : "Visit priority",
         exact: true,
       }),
       search = f.queue.getByRole("searchbox", {
-        name: ar ? "البحث في الدور" : "Search queue",
+        name: ar ? "بحث" : "Search",
         exact: true,
       });
-    await expect(statusSelect).toHaveValue("post_consultation");
-    await statusSelect.selectOption("all");
-    await expect(f.counts.locator('[aria-pressed="true"]')).toHaveCount(0);
-    await statusSelect.selectOption("post_consultation");
+    const preparation = f.queue.getByRole("combobox", {
+      name: ar ? "حالة التجهيز" : "Preparation status",
+      exact: true,
+    });
+    await expect(preparation.locator("option")).toHaveText(
+      ar ? ["الكل", "جاهز", "غير جاهز"] : ["All", "Ready", "Not ready"],
+    );
+    await preparation.selectOption("complete");
+    await expect.poll(() => f.latest().get("preparation")).toBe("complete");
+    await preparation.selectOption("needs_preparation");
+    await expect
+      .poll(() => f.latest().get("preparation"))
+      .toBe("needs_preparation");
+    await preparation.selectOption("all");
+    const source = f.queue.getByRole("combobox", {
+      name: ar ? "مصدر التسجيل" : "Registration source",
+      exact: true,
+    });
+    await source.selectOption("phone");
+    await expect.poll(() => f.latest().get("source")).toBe("phone");
+    await source.selectOption("");
     await expect(consulted).toHaveAttribute("aria-pressed", "true");
     await priority.selectOption("urgent");
     await search.fill("Alpha");
@@ -187,7 +225,7 @@ for (const lang of ["ar", "en"] as const)
     expect(f.latest().get("search")).toBe("Alpha");
     await expect(priority).toHaveValue("urgent");
     await expect(search).toHaveValue("Alpha");
-    await expect(statusSelect).toHaveValue("waiting");
+    await expect(waiting).toHaveAttribute("aria-pressed", "true");
     await expect(rows).toHaveCount(1);
     await expect(rows).toContainText("Alpha Waiting");
 
@@ -237,8 +275,10 @@ for (const lang of ["ar", "en"] as const)
           ),
           overlapHeight = Math.max(
             0,
-            Math.min(bounds.counts.y + bounds.counts.height, box.y + box.height) -
-              Math.max(bounds.counts.y, box.y),
+            Math.min(
+              bounds.counts.y + bounds.counts.height,
+              box.y + box.height,
+            ) - Math.max(bounds.counts.y, box.y),
           );
         expect(overlapWidth * overlapHeight).toBeLessThanOrEqual(1);
       }

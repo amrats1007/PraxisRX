@@ -87,8 +87,28 @@ for (const lang of ["ar", "en"] as const) {
           previous: 0,
         },
       });
+      await page.route("**/api/v1/staff/reception/day?**", (route) => {
+        const selected = new URL(route.request().url()).searchParams.get(
+          "status",
+        );
+        const day = f.day();
+        return route.fulfill({
+          json: {
+            data: {
+              ...day,
+              rows: day.rows.filter((row: any) =>
+                !selected || ["all", "arrived"].includes(selected)
+                  ? true
+                  : row.status === selected,
+              ),
+            },
+          },
+        });
+      });
       f.pushEvent("reception.queue.changed");
-      const exit = page.locator(".reception-queue-panel").getByRole("button", {
+      const queue = page.locator(".reception-queue-panel");
+      await queue.locator('[data-status="in_room"]').click();
+      const exit = queue.getByRole("button", {
         name: ar ? "خروج من الغرفة" : "Exit room",
         exact: true,
       });
@@ -160,10 +180,23 @@ for (const lang of ["ar", "en"] as const) {
       expect(calls).toHaveLength(1);
       expect(calls[0].body).toEqual({ version: 4, status });
       expect(calls[0].key).toBeTruthy();
-      const queue = page.locator(".reception-queue-panel");
+      await expect(queue.locator('[data-status="in_room"] b')).toHaveText("0");
+      await expect(queue.locator(`[data-status="${status}"] b`)).toHaveText(
+        "1",
+      );
+      await expect(queue.locator("tbody tr")).toHaveCount(0);
       await queue
         .locator(`.reception-queue-counts [data-status="${status}"]`)
         .click();
+      await expect(queue.locator("tbody tr")).toHaveCount(1);
+      await expect(queue.locator("tbody tr")).toContainText(visit.patientName);
+      await expect(queue.locator(`[data-status="${status}"]`)).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await queue.screenshot({
+        path: test.info().outputPath(`exit-destination-${lang}-${status}.png`),
+      });
       const entry = queue.getByRole("button", {
         name: ar ? "دخول الغرفة" : "Enter room",
         exact: true,

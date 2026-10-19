@@ -1,12 +1,20 @@
 import { useState } from "react";
 import { Pencil } from "lucide-react";
+import { useApplicationMutation } from "./application-access";
 
 // Edit permission belongs to this record and authority, never to its neighbour.
-export function useFormEditMode(required: boolean, scope: string) {
+export function useFormEditMode(
+  required: boolean,
+  scope: string,
+  applicationId?: string | null,
+) {
+  const applicationWritable = useApplicationMutation(applicationId);
   const [state, setState] = useState({ scope, editing: false });
   if (state.scope !== scope) setState({ scope, editing: false });
   return {
-    locked: required && (state.scope !== scope || !state.editing),
+    locked:
+      !applicationWritable ||
+      (required && (state.scope !== scope || !state.editing)),
     begin: () => setState({ scope, editing: true }),
     end: () => setState({ scope, editing: false }),
   };
@@ -23,11 +31,12 @@ export function FormEditButton({
   disabled?: boolean;
   className?: string;
 }) {
+  const applicationWritable = useApplicationMutation();
   return (
     <button
       type="button"
       className={className}
-      disabled={disabled}
+      disabled={disabled || !applicationWritable}
       onClick={onClick}
     >
       <Pencil size={17} aria-hidden="true" /> {lang === "ar" ? "تعديل" : "Edit"}

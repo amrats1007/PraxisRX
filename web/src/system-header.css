@@ -104,9 +104,9 @@ html {
 .clinic-header-name {
   min-width: 0;
   max-width: 36ch;
-  font-family: Inter, "Noto Sans Arabic", sans-serif;
-  font-size: 18px;
-  line-height: 1.5;
+  font-family: var(--font-latin);
+  font-size: var(--font-size-section);
+  line-height: var(--line-body);
   text-align: start;
   overflow-wrap: anywhere;
 }
@@ -136,9 +136,9 @@ html {
   padding-inline-start: 18px;
   border-inline-start: 1px solid var(--border);
   color: var(--teal);
-  font-size: 13px;
+  font-size: var(--font-size-small);
   font-weight: 600;
-  line-height: 1.6;
+  line-height: var(--line-body);
   overflow-wrap: anywhere;
 }
 
@@ -187,7 +187,7 @@ html {
   flex: 0 1 auto;
   padding: 8px 12px;
   color: var(--teal);
-  font-size: 11px;
+  font-size: var(--font-size-small);
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -223,7 +223,7 @@ html {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: var(--font-size-small);
 }
 
 .system-header .system-logout,
@@ -346,7 +346,7 @@ html {
 @media (max-width: 700px) {
   .system-header .brand,
   html[lang="ar"] .system-header .brand {
-    font-size: 20px;
+    font-size: var(--font-size-section);
   }
 
   .system-header .brand-symbol-frame {
@@ -384,11 +384,11 @@ html {
     flex-basis: 100%;
     padding-inline-start: 0;
     border-inline-start: 0;
-    font-size: 11px;
+    font-size: var(--font-size-small);
   }
 
   .clinic-header-name {
-    font-size: 16px;
+    font-size: var(--font-size-body);
   }
 }
 

@@ -5,14 +5,17 @@ import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 test.use({ serviceWorkers: "block" });
 test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
-async function fixture(page: Page, lang: "ar" | "en") {
+async function fixture(page: Page, lang: "ar" | "en", permissions?: string[]) {
   const f = await receptionFixture(page, {
-    permissions: [
+    permissions: permissions || [
       "queue.read",
       "queue.manage",
+      "visits.create",
       "appointments.manage",
+      "appointments.create",
       "patients.read",
       "patients.register",
+      "patients.create",
     ],
     lang,
   });
@@ -96,11 +99,109 @@ async function fixture(page: Page, lang: "ar" | "en") {
 }
 
 for (const lang of ["ar", "en"] as const)
-  for (const method of ["cash", "instapay", "wallet"] as const)
+  test(`${lang} visit creation without queue editing can register a selected patient`, async ({
+    page,
+  }) => {
+    const f = await fixture(page, lang, ["patients.read", "visits.create"]);
+    await expect(
+      f.dialog.getByRole("button", {
+        name: f.ar ? "تسجيل زيارة" : "Register visit",
+        exact: true,
+      }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await page.route("**/api/v1/staff/visits", (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            ...route.request().postDataJSON(),
+            id: "create-only-visit",
+            visitId: "create-only-visit",
+            status: "waiting",
+            version: 1,
+          },
+        },
+      }),
+    );
+    const sent = page.waitForRequest(
+      (request) =>
+        request.method() === "POST" &&
+        new URL(request.url()).pathname === "/api/v1/staff/visits",
+    );
+    await f.dialog
+      .getByRole("button", { name: f.ar ? "حفظ" : "Save", exact: true })
+      .click();
+    expect((await sent).postDataJSON()).toMatchObject({
+      patientId: f.patient.id,
+      paymentMode: "cash",
+    });
+    await expect(f.dialog).toHaveCount(0);
+    expect(
+      f.mutations
+        .filter((write) => write.method === "POST")
+        .map((write) => write.path),
+    ).toEqual([]);
+  });
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} selected patient arrival saves the default cash method without a payment command`, async ({
+    page,
+  }) => {
+    const f = await fixture(page, lang);
+    const arrivals: any[] = [];
+    await expect(
+      f.dialog.getByRole("combobox", {
+        name: f.ar ? "طريقة الدفع" : "Payment treatment",
+        exact: true,
+      }),
+    ).toHaveValue("cash");
+    await page.route("**/api/v1/staff/visits", (route) => {
+      const body = route.request().postDataJSON();
+      arrivals.push(body);
+      return route.fulfill({
+        json: {
+          data: {
+            ...body,
+            id: "default-cash-visit",
+            visitId: "default-cash-visit",
+            status: "waiting",
+            version: 1,
+          },
+        },
+      });
+    });
+    await f.dialog
+      .getByRole("button", { name: f.ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(f.dialog).toHaveCount(0);
+    expect(arrivals).toHaveLength(1);
+    expect(arrivals[0]).toMatchObject({
+      patientId: f.patient.id,
+      paymentMode: "cash",
+    });
+    expect(
+      f.requests.filter((request) =>
+        /\/payments|transfer-reports|\/register(?:\?|\/|$)/.test(request),
+      ),
+    ).toEqual([]);
+    expect(f.writes).toEqual([]);
+    expect(f.mutations).toEqual([]);
+  });
+}
+
+for (const lang of ["ar", "en"] as const)
+  for (const method of ["cash", "later", "instapay", "wallet"] as const)
     test(`${lang} selected patient booking records ${method}, closes and preserves its method when reopened`, async ({
       page,
     }) => {
       const f = await fixture(page, lang);
+      const paymentMode =
+        method === "cash" || method === "later" ? method : "transfer";
+      const isTransfer = paymentMode === "transfer";
+      const payment = f.dialog.getByRole("combobox", {
+        name: f.ar ? "طريقة الدفع" : "Payment treatment",
+        exact: true,
+      });
+      await expect(payment).toHaveValue("cash");
       const registrations: any[] = [];
       let booking: any;
       await page.route("**/api/v1/staff/appointments?**", (route) =>
@@ -131,13 +232,10 @@ for (const lang of ["ar", "en"] as const)
       await f.dialog
         .getByLabel(f.ar ? "التاريخ" : "Date", { exact: true })
         .fill(f.day().day);
-      const payment = f.dialog.getByRole("combobox", {
-        name: f.ar ? "طريقة الدفع" : "Payment treatment",
-        exact: true,
-      });
       await expect(payment).toBeEnabled();
-      await payment.selectOption(method === "cash" ? "cash" : "transfer");
-      if (method !== "cash")
+      await expect(payment).toHaveValue("cash");
+      if (method !== "cash") await payment.selectOption(paymentMode);
+      if (isTransfer)
         await f.dialog
           .getByRole("combobox", {
             name: f.ar ? "نوع التحويل" : "Transfer type",
@@ -151,9 +249,9 @@ for (const lang of ["ar", "en"] as const)
       expect(registrations).toHaveLength(1);
       expect(registrations[0]).toMatchObject({
         patientId: f.patient.id,
-        paymentMode: method === "cash" ? "cash" : "transfer",
+        paymentMode,
       });
-      if (method !== "cash") expect(registrations[0].transferType).toBe(method);
+      if (isTransfer) expect(registrations[0].transferType).toBe(method);
       const row = page
         .locator(".reception-booking-panel tbody tr")
         .filter({ hasText: f.patient.name });
@@ -165,10 +263,8 @@ for (const lang of ["ar", "en"] as const)
         }),
       ).toHaveCount(0);
       await row.locator(".reception-child").click();
-      await expect(payment).toHaveValue(
-        method === "cash" ? "cash" : "transfer",
-      );
-      if (method !== "cash")
+      await expect(payment).toHaveValue(paymentMode);
+      if (isTransfer)
         await expect(
           f.dialog.getByRole("combobox", {
             name: f.ar ? "نوع التحويل" : "Transfer type",
@@ -300,7 +396,7 @@ for (const lang of ["ar", "en"] as const) {
   });
 }
 
-test("generic registration preserves its selected patient and exact uncertain arrival when reopened", async ({
+test("selected patient registration preserves its exact uncertain arrival when reopened", async ({
   page,
 }) => {
   const f = await fixture(page, "en"),
@@ -325,11 +421,6 @@ test("generic registration preserves its selected patient and exact uncertain ar
       },
     });
   });
-  const open = page
-    .locator(".reception-heading-actions")
-    .getByRole("button", { name: "Register / book visit", exact: true });
-  await f.dialog.press("Escape");
-  await open.click();
   const dialog = page.getByRole("dialog"),
     search = dialog.getByRole("combobox", {
       name: "Search patient",
@@ -340,8 +431,6 @@ test("generic registration preserves its selected patient and exact uncertain ar
       name: "Retry same request",
       exact: true,
     });
-  await search.fill("Nour");
-  await dialog.getByRole("option").filter({ hasText: f.patient.name }).click();
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(retry).toBeVisible();
   await expect.poll(() => arrivals.length).toBe(1);
@@ -349,11 +438,17 @@ test("generic registration preserves its selected patient and exact uncertain ar
   expect(arrivals[0].key).toBeTruthy();
   await dialog.press("Escape");
 
-  await open.click();
+  await f.search.fill("");
+  await f.search.fill("Nour");
+  await page
+    .locator(".reception-patient-search")
+    .getByRole("option")
+    .filter({ hasText: f.patient.name })
+    .click();
   await expect(
     summary.getByText(f.patient.name, { exact: true }),
   ).toBeVisible();
-  await expect(search).toBeDisabled();
+  await expect(search).toHaveCount(0);
   await expect(dialog.locator("#registration-new-patient-fields")).toHaveCount(
     0,
   );
@@ -367,92 +462,25 @@ test("generic registration preserves its selected patient and exact uncertain ar
 });
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} generic registration reopens with blank search without borrowing a previous patient or visit`, async ({
+  test(`${lang} new patient registration starts blank without borrowing a selected patient's visit`, async ({
     page,
   }) => {
-    const f = await fixture(page, lang),
-      query = f.ar ? "نور" : "Nour",
-      open = page.locator(".reception-heading-actions").getByRole("button", {
-        name: f.ar ? "تسجيل/حجز زيارة" : "Register / book visit",
-        exact: true,
-      });
-    await f.dialog.press("Escape");
-    await open.click();
-    const dialog = page.getByRole("dialog"),
-      summary = dialog.locator(".reception-registration-identity"),
-      newPatient = dialog.locator("#registration-new-patient-fields"),
-      search = dialog.getByRole("combobox", {
-        name: f.ar ? "البحث عن المريض" : "Search patient",
-        exact: true,
-      }),
-      notes = dialog.getByRole("textbox", {
+    const f = await fixture(page, lang);
+    await f.dialog
+      .getByRole("textbox", {
         name: f.ar ? "ملاحظات" : "Organizational notes",
         exact: true,
-      }),
-      source = dialog.getByRole("combobox", {
+      })
+      .fill("Previous patient's visit note");
+    await f.dialog
+      .getByRole("combobox", {
         name: f.ar ? "مصدر التسجيل / الحجز" : "Registration / booking source",
         exact: true,
-      }),
-      queue = dialog.getByRole("spinbutton", {
-        name: f.ar ? "الدور" : "Queue position",
-        exact: true,
-      });
-    await expect(search).toBeVisible();
-    await expect(search).toHaveValue("");
-    await expect(summary).toHaveCount(0);
-    await expect(newPatient).toHaveCount(0);
-    await expect(
-      dialog.getByRole("button", {
-        name: f.ar ? "طفل جديد" : "New child",
-        exact: true,
-      }),
-    ).toHaveCount(0);
-    await search.fill(query);
-    await dialog
-      .getByRole("option")
-      .filter({ hasText: f.patient.name })
-      .click();
-    await expect(search).toBeVisible();
-    await expect(
-      dialog.getByRole("button", {
-        name: f.ar ? "طفل جديد" : "New child",
-        exact: true,
-      }),
-    ).toHaveCount(0);
-    await expect(
-      summary.getByText(f.patient.name, { exact: true }),
-    ).toBeVisible();
-    await notes.fill("Previous patient organizational note");
-    await source.selectOption("phone");
-    await queue.fill("73");
-    await dialog.press("Escape");
-
-    await open.click();
-    await expect.soft(search).toBeVisible();
-    await expect.soft(search).toHaveValue("");
-    await expect.soft(summary).toHaveCount(0);
-    await expect.soft(newPatient).toHaveCount(0);
-    await expect.soft(notes).toHaveValue("");
-    await expect.soft(source).toHaveValue("walk-in");
-    await expect.soft(queue).toHaveCount(0);
-    await dialog.press("Escape");
-
+      })
+      .selectOption("phone");
+    await f.dialog.press("Escape");
     await f.search.fill("");
-    await f.search.fill(query);
-    await page
-      .locator(".reception-patient-search")
-      .getByRole("option")
-      .filter({ hasText: f.patient.name })
-      .click();
-    await expect(
-      summary.getByText(f.patient.name, { exact: true }),
-    ).toBeVisible();
-    await expect(search).toHaveCount(0);
-    await expect(newPatient).toHaveCount(0);
-    await dialog.press("Escape");
-
-    await f.search.fill("");
-    await f.search.fill(query);
+    await f.search.fill(f.ar ? "نور" : "Nour");
     await page
       .locator(".reception-patient-search")
       .getByRole("option", {
@@ -460,11 +488,26 @@ for (const lang of ["ar", "en"] as const) {
         exact: true,
       })
       .click();
-    await expect(newPatient).toBeVisible();
-    await expect(newPatient.locator('[name="name"]')).toHaveValue("");
-    await expect(newPatient.locator('[name="phone"]')).toHaveValue("");
-    await expect(summary).toHaveCount(0);
-    await expect(search).toHaveCount(0);
+    const dialog = page.getByRole("dialog"),
+      fields = dialog.locator("#registration-new-patient-fields");
+    await expect(fields).toBeVisible();
+    await expect(fields.locator('[name="name"]')).toHaveValue("");
+    await expect(fields.locator('[name="phone"]')).toHaveValue("");
+    await expect(
+      dialog.locator(".reception-registration-identity"),
+    ).toHaveCount(0);
+    await expect(
+      dialog.getByRole("textbox", {
+        name: f.ar ? "ملاحظات" : "Organizational notes",
+        exact: true,
+      }),
+    ).toHaveValue("");
+    await expect(
+      dialog.getByRole("combobox", {
+        name: f.ar ? "مصدر التسجيل / الحجز" : "Registration / booking source",
+        exact: true,
+      }),
+    ).toHaveValue("walk-in");
     expect(f.writes).toEqual([]);
     expect(f.mutations).toEqual([]);
   });

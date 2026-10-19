@@ -11,6 +11,7 @@ import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { PatientName } from "./patient-name";
 import { RoomExitAction } from "./room-exit";
 import { DoctorApplications } from "./doctor-shell";
+import { resourceAccess } from "./permissions";
 import { Badge, Card, date, More, State, useApp, useResource } from "./ui";
 import {
   hasPermission,
@@ -22,6 +23,7 @@ import "./staff-home.css";
 export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
   const { actor, lang, t, navigate } = useApp();
   const can = (permission: string) => hasPermission(actor, permission);
+  const canReadTasks = resourceAccess(actor, "tasks.manage");
   const doctor = staffWorkspaceRole(actor) === "doctor";
   const IntroHeading = doctor ? "h1" : "h2";
   const availablePages = new Set(
@@ -31,7 +33,7 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
     can("patients.read") ? "/staff/dashboard" : null,
   );
   const ownTasks = useResource<Row[]>(
-    !doctor && can("tasks.manage") && !can("patients.read")
+    !doctor && canReadTasks && !can("patients.read")
       ? "/staff/tasks?status=pending"
       : null,
   );
@@ -165,7 +167,7 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
                 <span>{label}</span>
               </div>
             ))}
-            {can("tasks.manage") && (
+            {canReadTasks && (
               <div>
                 <ClipboardCheck size={27} aria-hidden="true" />
                 <strong>
@@ -321,14 +323,14 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
             >
               {visitList(
                 handoffs,
-                can("tasks.manage") ? "tasks" : "queue",
+                canReadTasks ? "tasks" : "queue",
                 lang === "ar" ? "متابعة الإجراءات" : "Continue follow-up",
               )}
             </Card>
           )}
         </State>
       )}
-      {!doctor && can("tasks.manage") && (
+      {!doctor && canReadTasks && (
         <Card
           title={
             lang === "ar"

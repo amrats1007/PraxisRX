@@ -63,7 +63,7 @@ func TestFamilyMessageRechecksMembershipBeforeReplay(t *testing.T) {
 			thread := h.create("chat", `{"title":"Parent discussion","patientId":"p","guardianId":"g"}`, "thread")
 			path := "chat/" + thread + "/messages"
 			body := `{"body":"Appointment reminder, reviewed explicitly"}`
-			w := familyCall(h, "POST", path, body, "send", []string{"chat.use"})
+			w := familyCall(h, "POST", path, body, "send", []string{"chat.create"})
 			if w.Code != 200 {
 				t.Fatal(w.Code, w.Body.String())
 			}
@@ -84,7 +84,7 @@ func TestFamilyMessageRechecksMembershipBeforeReplay(t *testing.T) {
 				h.db.Exec(`UPDATE chat_threads SET patient_id='new-child' WHERE id=?`, thread)
 				want = 409
 			}
-			w = familyCall(h, "POST", path, body, "send", []string{"chat.use"})
+			w = familyCall(h, "POST", path, body, "send", []string{"chat.create"})
 			if w.Code != want {
 				t.Fatal("stale cached send", change, w.Code, w.Body.String())
 			}

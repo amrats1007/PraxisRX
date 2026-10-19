@@ -8,6 +8,7 @@ import { Settings } from "./settings";
 import { Finance, Stock } from "./finance";
 import { Reports } from "./communication";
 import type { Row } from "./api";
+import { ApplicationScope } from "./application-access";
 
 export function AdministrationApplication({
   id,
@@ -63,127 +64,130 @@ export function AdministrationApplication({
     return <Settings applicationId={id} applicationSection={selected?.id} />;
   };
   return (
-    <div className="administration-application" data-application-id={id}>
-      <header className="administration-app-header">
-        <div className="administration-app-identity">
-          <div className="administration-app-breadcrumb">
-            <button onClick={() => navigate?.("administration")}>
-              {ar ? "الإدارة" : "Administration"}
-            </button>
-            <Separator size={14} aria-hidden="true" />
-            <button
-              onClick={() => navigate?.(id)}
-              aria-current={!selected ? "page" : undefined}
-            >
-              {application.title[index]}
-            </button>
-            {selected && (
-              <>
-                <Separator size={14} aria-hidden="true" />
-                <span aria-current="page">{selected.title[index]}</span>
-              </>
-            )}
-          </div>
-          <div className="administration-app-title">
-            <span className="workspace-tool-icon">
-              <application.icon size={27} aria-hidden="true" />
-            </span>
-            <div>
-              <h1>{application.title[index]}</h1>
-              <p>{application.description[index]}</p>
-            </div>
-          </div>
-        </div>
-        <button
-          className="administration-back"
-          onClick={() => navigate?.("administration")}
-        >
-          <Back size={19} aria-hidden="true" />
-          {ar ? "العودة إلى الإدارة" : "Back to administration"}
-        </button>
-        {application.sections.length > 0 && (
-          <nav
-            className="administration-app-tabs administration-app-navigation"
-            aria-label={`${application.title[index]} ${ar ? "أقسام" : "sections"}`}
-          >
-            <button
-              className={!selected ? "active" : ""}
-              aria-current={!selected ? "page" : undefined}
-              onClick={() => navigate?.(id)}
-            >
-              {ar ? "الرئيسية" : "Home"}
-            </button>
-            {application.sections.map((item) => (
-              <button
-                key={item.id}
-                className={selected?.id === item.id ? "active" : ""}
-                aria-current={selected?.id === item.id ? "page" : undefined}
-                onClick={() => navigate?.(`${id}?section=${item.id}`)}
-              >
-                {item.title[index]}
+    <ApplicationScope id={id}>
+      <div className="administration-application" data-application-id={id}>
+        <header className="administration-app-header">
+          <div className="administration-app-identity">
+            <div className="administration-app-breadcrumb">
+              <button onClick={() => navigate?.("administration")}>
+                {ar ? "الإدارة" : "Administration"}
               </button>
-            ))}
-          </nav>
-        )}
-      </header>
-      {home ? (
-        <>
-          <section className="workspace-welcome administration-welcome administration-app-welcome">
-            <div>
-              <h2>
-                {id === "clinic"
-                  ? ar
-                    ? "هوية واضحة لعيادتك"
-                    : "A clear identity for your clinic"
-                  : application.title[index]}
-              </h2>
-              <p>
-                {ar
-                  ? "اختر القسم الذي تريد إدارته."
-                  : "Choose the section you need to manage."}
-              </p>
+              <Separator size={14} aria-hidden="true" />
+              <button
+                onClick={() => navigate?.(id)}
+                aria-current={!selected ? "page" : undefined}
+              >
+                {application.title[index]}
+              </button>
+              {selected && (
+                <>
+                  <Separator size={14} aria-hidden="true" />
+                  <span aria-current="page">{selected.title[index]}</span>
+                </>
+              )}
             </div>
-            <application.icon size={64} aria-hidden="true" />
-          </section>
-          <section className="administration-group">
-            <h2>{ar ? "أقسام التطبيق" : "Application sections"}</h2>
-            <div className="administration-grid administration-sections-grid">
-              {application.sections.map((item) => {
-                const Icon = item.icon || application.icon;
-                return (
-                  <button
-                    key={item.id}
-                    className="administration-tool"
-                    onClick={() => navigate?.(`${id}?section=${item.id}`)}
-                  >
-                    <span className="workspace-tool-icon">
-                      <Icon size={23} aria-hidden="true" />
-                    </span>
-                    <span>
-                      <strong>{item.title[index]}</strong>
-                      <small>{item.description[index]}</small>
-                    </span>
-                    <Forward size={18} aria-hidden="true" />
-                  </button>
-                );
-              })}
+            <div className="administration-app-title">
+              <span className="workspace-tool-icon">
+                <application.icon size={27} aria-hidden="true" />
+              </span>
+              <div>
+                <h1>{application.title[index]}</h1>
+                <p>{application.description[index]}</p>
+              </div>
             </div>
-          </section>
-        </>
-      ) : (
-        <section
-          className="administration-app-content"
-          key={`${id}|${selected?.id || ""}`}
-        >
-          {selected && (
-            <div className="administration-section-heading">
-              <h2>{selected.title[index]}</h2>
-              <p>{selected.description[index]}</p>
-            </div>
+          </div>
+          <button
+            className="administration-back"
+            onClick={() => navigate?.("administration")}
+          >
+            <Back size={19} aria-hidden="true" />
+            {ar ? "العودة إلى الإدارة" : "Back to administration"}
+          </button>
+          {application.sections.length > 0 && (
+            <nav
+              className="administration-app-tabs administration-app-navigation"
+              aria-label={`${application.title[index]} ${ar ? "أقسام" : "sections"}`}
+            >
+              <button
+                className={!selected ? "active" : ""}
+                aria-current={!selected ? "page" : undefined}
+                onClick={() => navigate?.(id)}
+              >
+                {ar ? "الرئيسية" : "Home"}
+              </button>
+              {application.sections.map((item) => (
+                <button
+                  key={item.id}
+                  className={selected?.id === item.id ? "active" : ""}
+                  aria-current={selected?.id === item.id ? "page" : undefined}
+                  onClick={() => navigate?.(`${id}?section=${item.id}`)}
+                >
+                  {item.title[index]}
+                </button>
+              ))}
+            </nav>
           )}
-          {view()}
-        </section>
-      )}
-    </div>
+        </header>
+
+        {home ? (
+          <>
+            <section className="workspace-welcome administration-welcome administration-app-welcome">
+              <div>
+                <h2>
+                  {id === "clinic"
+                    ? ar
+                      ? "هوية واضحة لعيادتك"
+                      : "A clear identity for your clinic"
+                    : application.title[index]}
+                </h2>
+                <p>
+                  {ar
+                    ? "اختر القسم الذي تريد إدارته."
+                    : "Choose the section you need to manage."}
+                </p>
+              </div>
+              <application.icon size={64} aria-hidden="true" />
+            </section>
+            <section className="administration-group">
+              <h2>{ar ? "أقسام التطبيق" : "Application sections"}</h2>
+              <div className="administration-grid administration-sections-grid">
+                {application.sections.map((item) => {
+                  const Icon = item.icon || application.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      className="administration-tool"
+                      onClick={() => navigate?.(`${id}?section=${item.id}`)}
+                    >
+                      <span className="workspace-tool-icon">
+                        <Icon size={23} aria-hidden="true" />
+                      </span>
+                      <span>
+                        <strong>{item.title[index]}</strong>
+                        <small>{item.description[index]}</small>
+                      </span>
+                      <Forward size={18} aria-hidden="true" />
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          </>
+        ) : (
+          <section
+            className="administration-app-content"
+            key={`${id}|${selected?.id || ""}`}
+          >
+            {selected && (
+              <div className="administration-section-heading">
+                <h2>{selected.title[index]}</h2>
+                <p>{selected.description[index]}</p>
+              </div>
+            )}
+            {view()}
+          </section>
+        )}
+      </div>
+    </ApplicationScope>
   );
 }

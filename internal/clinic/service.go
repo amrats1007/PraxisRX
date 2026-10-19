@@ -90,7 +90,11 @@ func validObject(v json.RawMessage) bool {
 }
 func required(v string) bool { return strings.TrimSpace(v) != "" }
 func (s *Service) route(mux *http.ServeMux, mw core.Middleware, method, path, perm string, guardian bool, h http.HandlerFunc) {
-	mux.Handle(method+" /api/v1/"+path, mw(perm, func(w http.ResponseWriter, r *http.Request) {
+	entry := core.PermissionEntry(perm)
+	if method == http.MethodGet || method == http.MethodHead {
+		entry = core.ReadPermissionEntry(perm)
+	}
+	mux.Handle(method+" /api/v1/"+path, mw(entry, func(w http.ResponseWriter, r *http.Request) {
 		a := core.ActorFrom(r.Context())
 		if a.ID == "" {
 			core.Fail(w, r, core.E("unauthorized", 401))
@@ -100,7 +104,7 @@ func (s *Service) route(mux *http.ServeMux, mw core.Middleware, method, path, pe
 		if guardian {
 			portal = "guardian"
 		}
-		if a.Portal != portal || (!guardian && !canAny(a, perm)) {
+		if a.Portal != portal || (!guardian && !canAny(a, entry)) {
 			core.Fail(w, r, core.E("forbidden", 403))
 			return
 		}
@@ -718,7 +722,7 @@ func (s *Service) completeTask(w http.ResponseWriter, r *http.Request) {
 		}
 		if (kind == "vaccine" || kind == "vaccination" || kind == "administer_vaccine") && in.Status == "completed" {
 			a := core.ActorFrom(ctx)
-			if (!a.Can("clinical.write") && !a.Can("vaccinations.administer")) || (!a.Can("stock.manage") && !a.Can("vaccinations.administer")) {
+			if (!a.Can("clinical.create") && !a.Can("vaccinations.administer")) || (!a.Can("stock.manage") && !a.Can("vaccinations.administer")) {
 				return nil, core.E("forbidden", 403)
 			}
 			details, result, err := s.taskVaccineOrder(ctx, tx, id, patient, visit, body, in.Result)

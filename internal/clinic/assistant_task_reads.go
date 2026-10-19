@@ -24,7 +24,7 @@ const assistantDueDate = `COALESCE(json_extract(h.source_snapshot,'$.targetDate'
 
 func taskReadAllowed(r *http.Request) error {
 	a := core.ActorFrom(r.Context())
-	if a.Portal != "staff" || !a.Can("tasks.manage") {
+	if a.Portal != "staff" || !core.CanAny(a, core.ReadPermissionEntry("tasks.manage")) {
 		return core.E("forbidden", 403)
 	}
 	return nil

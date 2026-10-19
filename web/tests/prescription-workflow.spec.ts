@@ -2,14 +2,16 @@ import { test, expect, type Page } from "@playwright/test";
 import { buildSync } from "esbuild";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { openApplicationStates } from "./helpers/application-access-fixture";
 test.use({ serviceWorkers: "block" });
 const code = buildSync({
   stdin: {
     resolveDir: process.cwd(),
     loader: "tsx",
     contents: `
-import React,{useState,useRef} from 'react';import {createRoot} from 'react-dom/client';import {PrescriptionComposer} from './src/prescription-composer';import {ClinicalProfile} from './src/clinical-history';import {MedicationSettings} from './src/medication-settings';import {Settings} from './src/settings';import {AppContext} from './src/ui';import {dictionary} from './src/i18n';
-const config=JSON.parse(document.body.dataset.config);function Fixture(){const [refresh,setRefresh]=useState(0),[patient,setPatient]=useState('p1'),[notice,setNotice]=useState('');const drafts=useRef({});const app={lang:config.lang,t:k=>dictionary[config.lang][k]||k,actor:{id:'doctor',portal:'staff',permissions:config.permissions||['clinical.read','clinical.write','clinical.sign','records.print']},online:true,refresh,epochs:{},accessRevision:0,drafts,receptionDrafts:{current:{}},receptionAccessPending:false,notify:setNotice,changed:()=>setRefresh(x=>x+1)};return <AppContext.Provider value={app}><p role="status">{notice}</p>{config.mode==='printing'?<Settings applicationId="print-templates"/>:config.mode==='history'?<ClinicalProfile patientId="p1"/>:config.mode==='medications'?<MedicationSettings values={config.settings}/>:<><nav><button onClick={()=>setPatient('p1')}>Patient one</button><button onClick={()=>setPatient('p2')}>Patient two</button></nav><PrescriptionComposer key={patient} patientId={patient} visitId={patient==='p1'?'v1':'v2'}/></>}</AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
+import React,{useState,useRef} from 'react';import {createRoot} from 'react-dom/client';import {PrescriptionComposer} from './src/prescription-composer';import {ClinicalProfile} from './src/clinical-history';import {MedicationSettings} from './src/medication-settings';import {Settings} from './src/settings';import {AppContext} from './src/ui';import {ApplicationAccessProvider} from './src/application-access';import {dictionary} from './src/i18n';import {setLanguage} from './src/api';
+const config=JSON.parse(document.body.dataset.config);setLanguage(config.lang);function Fixture(){const [refresh,setRefresh]=useState(0),[patient,setPatient]=useState('p1'),[notice,setNotice]=useState('');const [mode,setMode]=useState(config.mode);const drafts=useRef({});const app={lang:config.lang,t:k=>dictionary[config.lang][k]||k,actor:{id:'doctor',portal:'staff',permissions:config.permissions},online:true,refresh,epochs:{},accessRevision:0,drafts,receptionDrafts:{current:{}},receptionAccessPending:false,notify:setNotice,changed:()=>setRefresh(x=>x+1)};return <AppContext.Provider value={app}><ApplicationAccessProvider><p role="status">{notice}</p>{config.mode==='printing'&&<button onClick={()=>setMode(mode==='printing'?'doctor':'printing')}>{mode==='printing'?'Doctor view':'Print settings'}</button>}{mode==='printing'?<Settings applicationId="print-templates"/>:config.mode==='history'?<ClinicalProfile patientId="p1"/>:config.mode==='medications'?<MedicationSettings values={config.settings}/>:<><nav><button onClick={()=>setPatient('p1')}>Patient one</button><button onClick={()=>setPatient('p2')}>Patient two</button></nav><PrescriptionComposer key={patient} patientId={patient} visitId={patient==='p1'?'v1':'v2'}/></>}</ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
   bundle: true,
   platform: "browser",
@@ -40,10 +42,22 @@ const dose = (id: string, name: string) => ({
   enabled: true,
 });
 async function fixture(page: Page, config: any = {}) {
+  const permissions: string[] =
+    config.permissions ||
+    (config.mode === "medications"
+      ? ["settings.read", "settings.manage", "settings.create"]
+      : [
+          "clinical.read",
+          "clinical.write",
+          "clinical.create",
+          "clinical.sign",
+          "records.print",
+        ]);
   const writes: any[] = [],
     previews: any[] = [],
     records: any[] = [];
   let failPreview = false,
+    emptyPreviewError = false,
     delayPreview = false,
     release: () => void = () => {};
   const catalog = {
@@ -64,6 +78,14 @@ async function fixture(page: Page, config: any = {}) {
       },
     ],
   };
+  for (let i = 0; i < (config.extraMedicines || 0); i++)
+    catalog.medications.push({
+      id: `extra-${i}`,
+      nameAr: `دواء إضافي ${i + 1}`,
+      nameEn: `Extra medicine ${i + 1}`,
+      enabled: true,
+      doses: [dose(`extra-dose-${i}`, `جرعة إضافية ${i + 1}`)],
+    });
   const layout = {
     widthMm: 148,
     heightMm: 210,
@@ -94,10 +116,21 @@ async function fixture(page: Page, config: any = {}) {
         font: "Amiri",
         fontSize: 12,
         alignment: "right",
+        rtl: true,
         visible: true,
       },
     ],
   };
+  let templateSequence = 0;
+  const templateRows: any[] = [
+    {
+      id: "template",
+      name: "ورق روشتة الاختبار",
+      body: layout,
+      status: "published",
+      version: 3,
+    },
+  ];
   const settings = {
     clinicalMasterData: {
       ...catalog,
@@ -122,29 +155,61 @@ async function fixture(page: Page, config: any = {}) {
       if (!path.startsWith("/api/"))
         return route.fulfill({
           contentType: "text/html; charset=utf-8",
-          body: `<html lang="${config.lang || "ar"}" dir="${config.lang === "en" ? "ltr" : "rtl"}"><head><meta charset="utf-8"><style>${css}</style></head><body data-config='${JSON.stringify({ lang: "ar", ...config, settings })}'><main style="padding:20px;max-width:1600px;margin:auto"><div id="root"></div></main></body></html>`,
+          body: `<html lang="${config.lang || "ar"}" dir="${config.lang === "en" ? "ltr" : "rtl"}"><head><meta charset="utf-8"><style>${css}</style></head><body data-config='${JSON.stringify({ lang: "ar", ...config, permissions, settings })}'><main style="padding:20px;max-width:1600px;margin:auto"><div id="root"></div></main></body></html>`,
         });
       let data: any = null;
-      if (path.endsWith("/clinical-master-data")) data = { value: catalog };
+      if (path.endsWith("/application-access"))
+        data = openApplicationStates(permissions);
+      else if (path.endsWith("/clinical-master-data"))
+        data = { value: catalog };
       else if (path.endsWith("/print-templates") && req.method() === "GET")
-        data = [
-          {
-            id: "template",
-            name: "ورق روشتة الاختبار",
-            body: layout,
-            status: "published",
-            version: 3,
-          },
-        ];
+        data = templateRows;
       else if (path.endsWith("/preview")) {
         const body = req.postDataJSON();
         previews.push(body);
         if (delayPreview)
           await new Promise<void>((resolve) => (release = resolve));
+        if (failPreview && emptyPreviewError)
+          return route.fulfill({ status: 500, body: "" });
         if (failPreview)
           return route.fulfill({
             status: 422,
             json: { error: { message: "Text does not fit the paper" } },
+          });
+        if (config.previewPages && body.format !== "pdf") {
+          const count = config.previewPages;
+          return route.fulfill({
+            contentType: "image/svg+xml",
+            body: `<svg xmlns="http://www.w3.org/2000/svg" data-page-count="${count}" viewBox="0 0 148 ${210 * count}">${Array.from({ length: count }, (_, i) => `<svg data-page="${i + 1}" x="0" y="${210 * i}" width="148" height="210" viewBox="0 0 148 210"><text x="15" y="60">Page ${i + 1}</text></svg>`).join("")}</svg>`,
+          });
+        }
+        if (process.env.PRAXISRX_PRINT_RENDERER) {
+          try {
+            const pdf = body.format === "pdf";
+            const rendered = execFileSync(
+              process.env.PRAXISRX_PRINT_RENDERER,
+              [],
+              {
+                input: JSON.stringify(body),
+                ...(pdf ? {} : { encoding: "utf8" as const }),
+                maxBuffer: 8 * 1024 * 1024,
+              },
+            );
+            return route.fulfill({
+              contentType: pdf ? "application/pdf" : "image/svg+xml",
+              body: rendered,
+            });
+          } catch (error) {
+            return route.fulfill({
+              status: 422,
+              json: { error: { message: String(error) } },
+            });
+          }
+        }
+        if (body.format === "pdf")
+          return route.fulfill({
+            contentType: "application/pdf",
+            body: "%PDF-1.4\n%%EOF",
           });
         return route.fulfill({
           contentType: "image/svg+xml",
@@ -172,15 +237,24 @@ async function fixture(page: Page, config: any = {}) {
       } else if (req.method() !== "GET") {
         const body = req.postDataJSON();
         writes.push({ path, method: req.method(), body });
-        if (path.endsWith("/print-templates"))
+        if (path.endsWith("/print-templates") || path.endsWith("/draft")) {
           data = {
-            id: "new-template",
+            id: "new-template-" + ++templateSequence,
             name: body.name,
             body: body.body,
             status: "draft",
             version: 1,
           };
-        else if (path.endsWith("/print"))
+          templateRows.unshift(data);
+        } else if (path.endsWith("/test") || path.endsWith("/publish")) {
+          const saved = templateRows.find((t) =>
+            path.includes("/" + t.id + "/"),
+          );
+          saved.version++;
+          if (path.endsWith("/test")) saved.testedAt = "2026-10-18T12:00:00Z";
+          else saved.status = "published";
+          data = { ...saved };
+        } else if (path.endsWith("/print"))
           data = { id: "artifact", hash: "test" };
         else if (path.endsWith("/settings/clinicalMasterData"))
           data = { value: body.value, version: 4 };
@@ -228,9 +302,18 @@ async function fixture(page: Page, config: any = {}) {
     writes,
     previews,
     records,
+    templateRows,
     settings,
     fail() {
       failPreview = true;
+    },
+    failEmpty() {
+      failPreview = true;
+      emptyPreviewError = true;
+    },
+    recover() {
+      failPreview = false;
+      emptyPreviewError = false;
     },
     delay() {
       delayPreview = true;
@@ -405,6 +488,395 @@ test("prescription failed or pending preview cannot print stale content", async 
     page.getByRole("button", { name: "طباعة", exact: true }),
   ).toBeDisabled();
 });
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} failed preview can retry after an empty server response without losing the unsaved layout or examples`, async ({ page }) => {
+    const ar = lang === "ar";
+    const f = await fixture(page, { mode: "printing", lang, permissions: ["printing.manage", "printing.create"] });
+    f.failEmpty();
+    await page.getByRole("button", { name: ar ? "إضافة" : "Add", exact: true }).click();
+    await page.getByLabel(ar ? "الاسم" : "Name", { exact: true }).fill("Retained unsaved layout");
+    await page.getByLabel(ar ? "عدد الأدوية في الصف" : "Medicines per row").selectOption("2");
+    await page.getByRole("button", { name: ar ? "دواء اختبار أ" : "Test medicine A", exact: true }).click();
+    await page.getByRole("button", { name: ar ? "جرعة أ" : "Dose A" }).click();
+    await page.getByLabel(ar ? "تعليمات إضافية للروشتة" : "Additional prescription instructions").fill("Retained preview instructions");
+    await expect.poll(() => f.previews.at(-1)?.values.instructions).toBe("Retained preview instructions");
+    await expect(page.getByRole("alert")).toHaveText(ar ? "تعذر تجهيز معاينة الطباعة. تحقق من الاتصال ثم أعد المحاولة." : "Could not prepare the print preview. Check the connection and try again.");
+    const download = page.getByRole("button", { name: ar ? "تنزيل نسخة اختبار الطباعة" : "Download a print-test copy", exact: true });
+    await expect(download).toBeDisabled();
+    await expect(page.locator(".prescription-overlay")).toHaveCount(0);
+    const failedBody = structuredClone(f.previews.at(-1));
+    await page.screenshot({path: test.info().outputPath(`preview-empty-error-${lang}.png`), fullPage: true});
+    f.recover();
+    f.delay();
+    const beforeRetry = f.previews.length;
+    await page.getByRole("button", { name: ar ? "إعادة تجهيز المعاينة" : "Retry preview", exact: true }).click();
+    await expect.poll(() => f.previews.length).toBeGreaterThan(beforeRetry);
+    await expect(page.getByRole("button", { name: ar ? "إعادة تجهيز المعاينة" : "Retry preview", exact: true })).toHaveCount(0);
+    await expect(download).toBeDisabled();
+    f.release();
+    await expect(page.locator(".prescription-preview-panel")).toHaveAttribute("data-ready", "true");
+    expect(f.previews.at(-1)).toEqual(failedBody);
+    await expect(page.getByLabel(ar ? "الاسم" : "Name", { exact: true })).toHaveValue("Retained unsaved layout");
+    await expect(page.getByLabel(ar ? "عدد الأدوية في الصف" : "Medicines per row")).toHaveValue("2");
+    await expect(page.getByLabel(ar ? "تعليمات إضافية للروشتة" : "Additional prescription instructions")).toHaveValue("Retained preview instructions");
+    await expect(download).toBeEnabled();
+    expect(f.writes).toHaveLength(0);
+    expect(f.records).toHaveLength(0);
+    await page.screenshot({path: test.info().outputPath(`preview-recovered-${lang}.png`), fullPage: true});
+  });
+}
+
+test("legacy administration preview uses flow without changing the published revision", async ({
+  page,
+}) => {
+  const f = await fixture(page, {
+    mode: "printing",
+    permissions: [
+      "printing.manage",
+      "printing.create",
+      "clinical.read",
+      "clinical.write",
+      "clinical.create",
+      "records.print",
+    ],
+  });
+  await page
+    .getByRole("cell", { name: "ورق روشتة الاختبار", exact: true })
+    .click();
+  await expect.poll(() => f.previews.length).toBeGreaterThan(0);
+  expect(f.previews.at(-1).body.prescriptionStyle.flow).toEqual({
+    startX: 15,
+    startY: 50,
+    medicinesPerRow: 1,
+    instructionSeparator: "none",
+  });
+  expect(f.templateRows[0].body.prescriptionStyle).toBeUndefined();
+  expect(f.writes).toHaveLength(0);
+  await expect(
+    page.getByText(
+      "المعاينة تعرض تعديلاتك الحالية. احفظها كإصدار جديد لاعتمادها للطبيب.",
+    ),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "تعديل", exact: true }).click();
+  await expect(page.getByLabel("عرض مساحة الأدوية (مم)")).toHaveCount(0);
+  await expect(page.getByLabel("بداية التعليمات من أعلى (مم)")).toHaveCount(0);
+  await page.getByText("بداية الطباعة وهوامش الورق", { exact: true }).click();
+  await page.getByLabel("بداية الطباعة من اليسار (مم)").fill("17");
+  await page.getByLabel("بداية الطباعة من أعلى (مم)").fill("52");
+  await page.getByLabel("هامش الورق السفلي (مم)").fill("12");
+  await page.getByRole("button", { name: "حفظ", exact: true }).click();
+  await expect.poll(() => f.writes.length).toBe(1);
+  expect(f.writes[0].body.body.prescriptionStyle.flow).toMatchObject({
+    startX: 17,
+    startY: 52,
+  });
+  expect(f.writes[0].body.body.margins.bottom).toBe(12);
+  expect(
+    f.templateRows.find((row) => row.id === "template").body.prescriptionStyle,
+  ).toBeUndefined();
+  await expect(
+    page.getByText(
+      "المعاينة تعرض تعديلاتك الحالية. احفظها كإصدار جديد لاعتمادها للطبيب.",
+    ),
+  ).toHaveCount(0);
+  await expect(
+    page.getByLabel("طبعت نسخة اختبار وراجعت مواضع الأدوية والتعليمات"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Doctor view", exact: true }).click();
+  await page
+    .getByRole("button", { name: "دواء اختبار أ", exact: true })
+    .click();
+  await page.getByRole("button", { name: "جرعة أ" }).click();
+  await expect
+    .poll(() => f.previews.at(-1)?.body?.prescriptionStyle)
+    .toBeUndefined();
+});
+
+test("every flow sheet repeats its reference and waits for the last image before readiness", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const stopLastSheet = (event: Event) => {
+      const image = event.target;
+      if (
+        image instanceof HTMLImageElement &&
+        image.classList.contains("prescription-overlay") &&
+        image.closest('[data-page="2"]')
+      ) {
+        event.stopImmediatePropagation();
+        (window as any).releaseLastSheet = () => {
+          document.removeEventListener("load", stopLastSheet, true);
+          image.dispatchEvent(new Event("load"));
+        };
+      }
+    };
+    document.addEventListener("load", stopLastSheet, true);
+  });
+  await fixture(page, { previewPages: 2 });
+  await page
+    .getByRole("button", { name: "دواء اختبار أ", exact: true })
+    .click();
+  await page.getByRole("button", { name: "جرعة أ" }).click();
+  await page.getByLabel("قالب ورق الروشتة الجاهز").selectOption("template");
+  await expect(page.locator(".prescription-paper")).toHaveCount(2);
+  await expect(
+    page.getByAltText("ورق روشتة الطبيب — مرجع المعاينة"),
+  ).toHaveCount(2);
+  await expect
+    .poll(() => page.evaluate(() => typeof (window as any).releaseLastSheet))
+    .toBe("function");
+  await expect(page.locator(".prescription-preview-panel")).toHaveAttribute(
+    "data-ready",
+    "false",
+  );
+  const sheets = await page
+    .locator(".prescription-overlay")
+    .evaluateAll(async (images) =>
+      Promise.all(
+        images.map(async (image) =>
+          (await fetch((image as HTMLImageElement).src)).text(),
+        ),
+      ),
+    );
+  expect(sheets[0]).toContain("Page 1");
+  expect(sheets[1]).toContain("Page 2");
+  for (const sheet of sheets) {
+    expect(sheet).toContain('viewBox="0 0 148 210"');
+    expect(sheet).not.toContain('y="210"');
+  }
+  await page.evaluate(() => (window as any).releaseLastSheet());
+  await expect(page.locator(".prescription-preview-panel")).toHaveAttribute(
+    "data-ready",
+    "true",
+  );
+  const urls = await page
+    .locator(".prescription-overlay")
+    .evaluateAll((images) =>
+      images.map((image) => (image as HTMLImageElement).src),
+    );
+  await page
+    .locator(
+      '.prescription-paper[data-page="2"] > img:not(.prescription-overlay)',
+    )
+    .dispatchEvent("error");
+  await expect(page.getByRole("alert")).toContainText(
+    "تعذر تحميل معاينة الروشتة",
+  );
+  await expect(page.locator(".prescription-preview-panel")).toHaveAttribute(
+    "data-ready",
+    "false",
+  );
+  await expect(page.locator(".prescription-overlay")).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      (urls) =>
+        Promise.all(
+          urls.map((url) =>
+            fetch(url).then(
+              () => true,
+              () => false,
+            ),
+          ),
+        ),
+      urls,
+    ),
+  ).toEqual([false, false]);
+});
+
+test("stale multipage responses revoke their URLs and cannot restore readiness", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const create = URL.createObjectURL.bind(URL),
+      revoke = URL.revokeObjectURL.bind(URL);
+    (window as any).previewURLs = new Set<string>();
+    (window as any).previewURLsCreated = 0;
+    URL.createObjectURL = (blob) => {
+      const url = create(blob);
+      (window as any).previewURLsCreated++;
+      (window as any).previewURLs.add(url);
+      return url;
+    };
+    URL.revokeObjectURL = (url) => {
+      (window as any).previewURLs.delete(url);
+      revoke(url);
+    };
+  });
+  const f = await fixture(page, { previewPages: 2 });
+  await page
+    .getByRole("button", { name: "دواء اختبار أ", exact: true })
+    .click();
+  await page.getByRole("button", { name: "جرعة أ" }).click();
+  await page.getByLabel("قالب ورق الروشتة الجاهز").selectOption("template");
+  await expect(page.locator(".prescription-preview-panel")).toHaveAttribute(
+    "data-ready",
+    "true",
+  );
+  await expect
+    .poll(() => page.evaluate(() => (window as any).previewURLs.size))
+    .toBe(2);
+  const created = await page.evaluate(() => (window as any).previewURLsCreated);
+  const count = f.previews.length;
+  f.delay();
+  await page.getByRole("button", { name: "جرعة ب" }).click();
+  await expect.poll(() => f.previews.length).toBeGreaterThan(count);
+  await page.getByLabel("قالب ورق الروشتة الجاهز").selectOption("");
+  f.release();
+  await expect
+    .poll(() => page.evaluate(() => (window as any).previewURLsCreated))
+    .toBeGreaterThan(created);
+  await expect
+    .poll(() => page.evaluate(() => (window as any).previewURLs.size))
+    .toBe(0);
+  await expect(page.locator(".prescription-paper")).toHaveCount(0);
+  await expect(page.locator(".prescription-preview-panel")).toHaveAttribute(
+    "data-ready",
+    "false",
+  );
+});
+
+test("preview rejects more than 100 sheets without retaining URLs or enabling print", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const create = URL.createObjectURL.bind(URL),
+      revoke = URL.revokeObjectURL.bind(URL);
+    (window as any).previewURLs = new Set<string>();
+    URL.createObjectURL = (blob) => {
+      const url = create(blob);
+      (window as any).previewURLs.add(url);
+      return url;
+    };
+    URL.revokeObjectURL = (url) => {
+      (window as any).previewURLs.delete(url);
+      revoke(url);
+    };
+  });
+  const f = await fixture(page, {
+    mode: "printing",
+    previewPages: 101,
+    permissions: ["printing.manage", "printing.create"],
+  });
+  await page
+    .getByRole("cell", { name: "ورق روشتة الاختبار", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "دواء اختبار أ", exact: true })
+    .click();
+  await page.getByRole("button", { name: "جرعة أ" }).click();
+  await expect.poll(() => f.previews.at(-1)?.medicines?.length).toBe(1);
+  await expect(page.getByRole("alert")).toContainText(
+    "Invalid prescription page count",
+  );
+  await expect(page.locator(".prescription-preview-panel")).toHaveAttribute(
+    "data-ready",
+    "false",
+  );
+  await expect(page.locator(".prescription-overlay")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", {
+      name: "تنزيل نسخة اختبار الطباعة",
+      exact: true,
+    }),
+  ).toBeDisabled();
+  await expect
+    .poll(() => page.evaluate(() => (window as any).previewURLs.size))
+    .toBe(0);
+});
+
+test("actual flow renderer shows continuation sheets and downloads their PDF", async ({
+  page,
+}) => {
+  test.skip(
+    !process.env.PRAXISRX_PRINT_RENDERER,
+    "Requires the actual Go print renderer",
+  );
+  const f = await fixture(page, {
+    mode: "printing",
+    extraMedicines: 7,
+    permissions: ["printing.manage", "printing.create"],
+  });
+  await page
+    .getByRole("cell", { name: "ورق روشتة الاختبار", exact: true })
+    .click();
+  await page.getByRole("button", { name: "تعديل", exact: true }).click();
+  await page.getByLabel("عدد الأدوية في الصف").selectOption("2");
+  await page.getByLabel("علامة بداية الدواء").selectOption("number");
+  await page.getByLabel("الفاصل قبل التعليمات").selectOption("dashed");
+  for (const [medicine, doseName] of [
+    ["دواء اختبار أ", "جرعة أ"],
+    ["دواء اختبار ب", "جرعة ج"],
+    ...Array.from({ length: 7 }, (_, i) => [
+      `دواء إضافي ${i + 1}`,
+      `جرعة إضافية ${i + 1}`,
+    ]),
+  ]) {
+    await page.getByRole("button", { name: medicine, exact: true }).click();
+    await page.getByRole("button", { name: doseName }).click();
+  }
+  const arabicInstruction =
+    "تعليمات اختبار 01: تُطبع بعد كل الأدوية وفق ترتيب المحتوى.";
+  await page
+    .getByLabel("تعليمات إضافية للروشتة")
+    .fill(
+      [
+        arabicInstruction,
+        ...Array.from(
+          { length: 45 },
+          (_, i) => `تعليمات متابعة ${i + 1} Follow-up instruction ${i + 1}`,
+        ),
+        "Final flow instruction",
+      ].join("\n"),
+    );
+  await expect(page.locator(".prescription-preview-panel")).toHaveAttribute(
+    "data-ready",
+    "true",
+    { timeout: 30000 },
+  );
+  expect(
+    f.previews.at(-1).body.fields.find((field: any) => field.key === "instructions")
+      .rtl,
+  ).toBe(true);
+  expect(f.previews.at(-1).values.instructions.split("\n")[0]).toBe(
+    arabicInstruction,
+  );
+  const count = await page.locator(".prescription-overlay").count();
+  expect(count).toBeGreaterThan(1);
+  await expect(
+    page.getByAltText("ورق روشتة الطبيب — مرجع المعاينة"),
+  ).toHaveCount(count);
+  const sheets = await page
+    .locator(".prescription-overlay")
+    .evaluateAll(async (images) =>
+      Promise.all(
+        images.map(async (image) =>
+          (await fetch((image as HTMLImageElement).src)).text(),
+        ),
+      ),
+    );
+  expect(sheets.join("\n")).toContain("Extra medicine 7");
+  expect(sheets.join("\n")).toContain("Final flow instruction");
+  for (const sheet of sheets) expect(sheet).toContain('viewBox="0 0 148 210"');
+  await page.screenshot({
+    path: test.info().outputPath("prescription-flow-continuation.png"),
+    fullPage: true,
+  });
+  const download = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: "تنزيل نسخة اختبار الطباعة", exact: true })
+    .click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("PraxisRX-prescription-test.pdf");
+  expect(
+    readFileSync((await file.path())!)
+      .subarray(0, 5)
+      .toString(),
+  ).toBe("%PDF-");
+  expect(f.previews.at(-1).format).toBe("pdf");
+  expect(f.writes).toHaveLength(0);
+  expect(f.records).toHaveLength(0);
+});
 test("first history fields appear with no selectors or Add buttons and blank rows stay unknown", async ({
   page,
 }) => {
@@ -453,11 +925,14 @@ test("paper settings upload the reference and save a preprinted medicine layout 
 }) => {
   const f = await fixture(page, {
     mode: "printing",
-    permissions: ["printing.manage"],
+    permissions: ["printing.manage", "printing.create"],
   });
-  await page
-    .getByRole("button", { name: "روشتة ورق جاهز جديدة", exact: true })
-    .click();
+  await page.getByRole("button", { name: "إضافة", exact: true }).waitFor();
+  await page.screenshot({
+    path: test.info().outputPath("paper-template-list.png"),
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "إضافة", exact: true }).click();
   await page.getByLabel("صورة روشتة الطبيب (PNG أو JPEG)").setInputFiles({
     name: "paper.png",
     mimeType: "image/png",
@@ -479,6 +954,18 @@ test("paper settings upload the reference and save a preprinted medicine layout 
   expect(saved.body.body).toMatchObject({
     preprinted: true,
     referenceAssetId: "paper",
+    prescriptionStyle: {
+      medicineSpacing: 4,
+      detailsOnNewLine: true,
+      marker: "none",
+      separator: "none",
+      flow: {
+        startX: 15,
+        startY: 50,
+        medicinesPerRow: 1,
+        instructionSeparator: "none",
+      },
+    },
     fields: expect.arrayContaining([
       {
         id: expect.any(String),
@@ -500,12 +987,219 @@ test("paper settings upload the reference and save a preprinted medicine layout 
     page.getByRole("button", { name: "نشر الإصدار المختبر", exact: true }),
   ).toHaveCount(0);
   expect(f.writes.some((w) => /\/test$|\/publish$/.test(w.path))).toBe(false);
+  await page.screenshot({
+    path: test.info().outputPath("paper-settings.png"),
+    fullPage: true,
+  });
 });
+test("saved prescription formatting survives reload and drives the doctor's preview", async ({
+  page,
+}) => {
+  const f = await fixture(page, {
+    mode: "printing",
+    permissions: [
+      "printing.manage",
+      "printing.create",
+      "clinical.read",
+      "clinical.write",
+      "clinical.create",
+      "clinical.sign",
+      "records.print",
+    ],
+  });
+  await page.getByRole("button", { name: "إضافة", exact: true }).click();
+  await page.getByLabel("الاسم", { exact: true }).fill("تنسيق الروشتة");
+  await page.getByLabel("المسافة بين الأدوية (مم)").fill("9");
+  await page.getByLabel("تباعد سطور الأدوية (مم)").fill("1.5");
+  await page.getByLabel("علامة بداية الدواء").selectOption("number");
+  await page.getByLabel("الفاصل بين الأدوية").selectOption("dashed");
+  await page.getByLabel("الجرعة في سطر مستقل").check();
+  await page.getByLabel("عدد الأدوية في الصف").selectOption("2");
+  await page.getByLabel("الفاصل قبل التعليمات").selectOption("solid");
+  await page
+    .getByRole("button", { name: "دواء اختبار أ", exact: true })
+    .click();
+  await page.getByRole("button", { name: /جرعة أ/, exact: false }).click();
+  await page.getByLabel("تعليمات إضافية للروشتة").fill("تعليمات معاينة مؤقتة");
+  await expect
+    .poll(() => f.previews.at(-1)?.medicines?.[0]?.medicineId)
+    .toBe("m1");
+  expect(f.previews.at(-1).body.prescriptionStyle).toMatchObject({
+    medicineSpacing: 9,
+    marker: "number",
+    separator: "dashed",
+    detailsOnNewLine: true,
+    flow: {
+      startX: 15,
+      startY: 50,
+      medicinesPerRow: 2,
+      instructionSeparator: "solid",
+    },
+  });
+  await page.getByRole("button", { name: "حفظ", exact: true }).click();
+  const saved = f.writes.find((w) => w.path.endsWith("/print-templates"));
+  expect(saved.body.body.prescriptionStyle).toMatchObject({
+    medicineSpacing: 9,
+    marker: "number",
+    separator: "dashed",
+    flow: {
+      startX: 15,
+      startY: 50,
+      medicinesPerRow: 2,
+      instructionSeparator: "solid",
+    },
+  });
+  expect(
+    saved.body.body.fields.find((f: any) => f.key === "medicines").lineSpacing,
+  ).toBe(1.5);
+  expect(JSON.stringify(saved.body)).not.toContain("تعليمات معاينة مؤقتة");
+  expect(f.records).toHaveLength(0);
+  await page.reload();
+  await page.addScriptTag({ content: code });
+  await page.getByRole("cell", { name: "تنسيق الروشتة", exact: true }).click();
+  await expect(page.getByLabel("المسافة بين الأدوية (مم)")).toHaveValue("9");
+  await expect(page.getByLabel("الفاصل بين الأدوية")).toHaveValue("dashed");
+  await expect(page.getByLabel("عدد الأدوية في الصف")).toHaveValue("2");
+  await expect(page.getByLabel("الفاصل قبل التعليمات")).toHaveValue("solid");
+  await expect(page.locator(".prescription-selected-row")).toHaveCount(0);
+  await page
+    .getByLabel("طبعت نسخة اختبار وراجعت مواضع الأدوية والتعليمات")
+    .check();
+  await page
+    .getByLabel("ملاحظات اختبار الطباعة")
+    .fill("Synthetic print test affirmation");
+  await page
+    .getByRole("button", { name: "اعتماد القالب للطبيب", exact: true })
+    .click();
+  await expect
+    .poll(() => f.writes.filter((w) => w.path.endsWith("/publish")).length)
+    .toBe(1);
+  await page.getByRole("button", { name: "Doctor view", exact: true }).click();
+  await expect(page.getByLabel("قالب ورق الروشتة الجاهز")).toHaveValue(
+    "new-template-1",
+  );
+  await page
+    .getByRole("button", { name: "دواء اختبار ب", exact: true })
+    .click();
+  await page.getByRole("button", { name: /جرعة ج/, exact: false }).click();
+  await page.getByLabel("تعليمات إضافية للروشتة").fill("تعليمات الطبيب");
+  await expect
+    .poll(() => f.previews.at(-1)?.medicines?.[0]?.medicineId)
+    .toBe("m2");
+  expect(f.previews.at(-1).body.prescriptionStyle).toMatchObject({
+    medicineSpacing: 9,
+    marker: "number",
+    separator: "dashed",
+    flow: {
+      startX: 15,
+      startY: 50,
+      medicinesPerRow: 2,
+      instructionSeparator: "solid",
+    },
+  });
+  await expect
+    .poll(() => f.previews.at(-1)?.values.instructions)
+    .toBe("تعليمات الطبيب");
+});
+
+for (const [lang, width] of [
+  ["ar", 390],
+  ["en", 1440],
+] as const) {
+  test(`${lang} prescription formatting and sample paper fit ${width}px`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await page.setViewportSize({ width, height: 900 });
+    await fixture(page, {
+      mode: "printing",
+      lang,
+      permissions: ["printing.manage"],
+    });
+    await page
+      .getByRole("cell", { name: "ورق روشتة الاختبار", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await page
+      .getByLabel(ar ? "علامة بداية الدواء" : "Medicine marker")
+      .selectOption("number");
+    await page
+      .getByLabel(ar ? "الفاصل بين الأدوية" : "Medicine separator")
+      .selectOption("solid");
+    await page
+      .getByLabel(
+        ar ? "المسافة بين الأدوية (مم)" : "Space between medicines (mm)",
+      )
+      .fill("4");
+    await page
+      .getByLabel(ar ? "الجرعة في سطر مستقل" : "Dose on a separate line")
+      .check();
+    await page
+      .getByRole("button", {
+        name: ar ? "دواء اختبار أ" : "Test medicine A",
+        exact: true,
+      })
+      .click();
+    await page.getByRole("button", { name: ar ? /جرعة أ/ : /Dose A/ }).click();
+    await page
+      .getByRole("button", {
+        name: ar ? "دواء اختبار ب" : "Test medicine B",
+        exact: true,
+      })
+      .click();
+    await page.getByRole("button", { name: ar ? /جرعة ج/ : /Dose C/ }).click();
+    await page
+      .getByLabel(
+        ar ? "تعليمات إضافية للروشتة" : "Additional prescription instructions",
+      )
+      .fill(
+        ar
+          ? "تعليمات المعاينة\nسطر تعليمات ثانٍ"
+          : "Preview instruction\nSecond instruction line",
+      );
+    await expect(page.locator(".prescription-preview-panel")).toHaveAttribute(
+      "data-ready",
+      "true",
+    );
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    ).toBe(true);
+    if (process.env.PRAXISRX_PRINT_RENDERER) {
+      const svg = await page
+        .getByAltText(
+          ar ? "معاينة الأدوية والجرعات" : "Medicine and dose preview",
+        )
+        .evaluate(async (image: HTMLImageElement) =>
+          (await fetch(image.src)).text(),
+        );
+      expect(svg).toContain('aria-label="1. Test medicine A"');
+      expect(svg).toContain('aria-label="2. Test medicine B"');
+      expect(svg).toContain('stroke-width="0.2"');
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({
+      path: test
+        .info()
+        .outputPath(`prescription-designer-${lang}-${width}.png`),
+      fullPage: true,
+    });
+  });
+}
+
 test("prescription signing remains available without print permission", async ({
   page,
 }) => {
   const f = await fixture(page, {
-    permissions: ["clinical.read", "clinical.write", "clinical.sign"],
+    permissions: [
+      "clinical.read",
+      "clinical.write",
+      "clinical.create",
+      "clinical.sign",
+    ],
   });
   await page.getByRole("button", { name: "دواء اختبار أ" }).click();
   await page.getByRole("button", { name: "جرعة أ" }).click();

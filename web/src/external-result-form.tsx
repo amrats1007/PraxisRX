@@ -1,4 +1,7 @@
 import { useState, useRef, useEffect } from "react";
+import { Upload } from "lucide-react";
+import { ResultHistoryCard, resultStatusLabel } from "./result-history-card";
+import { useApplicationGate } from "./application-access";
 import { api, download, field, parse, type Row } from "./api";
 import { Field, State, useApp, useResource } from "./ui";
 import { receptionPatientReference } from "./reception-model";
@@ -152,10 +155,12 @@ export function ExternalResultCard({
   id,
   guardian = false,
   record,
+  compact = false,
 }: {
   id: string;
   guardian?: boolean;
   record?: Row;
+  compact?: boolean;
 }) {
   const { actor, lang, receptionAccessPending, notify, receptionDrafts } =
       useApp(),
@@ -165,9 +170,11 @@ export function ExternalResultCard({
       actor?.permissions.some((x) => x === "*" || x === p);
   const allowed =
     guardian ||
+    can("results.read") ||
     can("clinical.read") ||
     can("clinical.sign") ||
-    can("results.capture");
+    can("results.capture") ||
+    can("results.create");
   const r = useResource<ExternalResult>(
       allowed
         ? (guardian ? "/guardian" : "/staff") +
@@ -203,20 +210,26 @@ export function ExternalResultCard({
   return (
     <State resource={r}>
       {x && (
-        <article className="card">
-          <h4>{x.name}</h4>
-          <p>
-            {ar
-              ? (
-                  {
-                    captured: "بانتظار مراجعة الطبيب",
-                    reviewed_signed: "معتمدة من الطبيب",
-                    superseded: "نتيجة سابقة لها تصحيح",
-                  } as Record<string, string>
-                )[x.status] || x.status
-              : x.status}{" "}
-            · {x.testDate} · {x.source} · {x.provider}
-          </p>
+        <ResultHistoryCard
+          title={x.name}
+          compact={compact}
+          external
+          reviewed={x.status === "reviewed_signed"}
+          status={
+            compact
+              ? resultStatusLabel(x.status, ar)
+              : ar
+                ? (
+                    {
+                      captured: "بانتظار مراجعة الطبيب",
+                      reviewed_signed: "معتمدة من الطبيب",
+                      superseded: "نتيجة سابقة لها تصحيح",
+                    } as Record<string, string>
+                  )[x.status] || x.status
+                : x.status
+          }
+          meta={[x.testDate, x.source, x.provider].filter(Boolean).join(" · ")}
+        >
           <p>
             {ar ? "هوية المصدر الأصلية" : "Original source identity"}:{" "}
             {receptionPatientReference(x)} {x.sourceId && " · " + x.sourceId}
@@ -232,6 +245,8 @@ export function ExternalResultCard({
               : "The uploaded document is the result report"}
           </p>
           {(guardian ||
+            can("results.read") ||
+            can("results.create") ||
             can("clinical.read") ||
             can("clinical.sign") ||
             can("results.capture")) &&
@@ -399,16 +414,17 @@ export function ExternalResultCard({
             )}
           {!guardian &&
             can("attachments.upload") &&
-            can("results.capture") &&
+            (can("results.capture") || can("results.create")) &&
             (x.status === "captured" || uploadRecovery) && (
               <ResultUpload
+                compact={compact}
                 patientId={x.patientId}
                 visitId={x.visitId}
                 externalResultId={x.id}
                 onSaved={() => r.reload()}
               />
             )}
-        </article>
+        </ResultHistoryCard>
       )}
     </State>
   );
@@ -419,13 +435,16 @@ export function ResultUpload({
   testOrderId,
   visitId,
   onSaved,
+  compact = false,
 }: {
   patientId: string;
   externalResultId?: string;
   testOrderId?: string;
   visitId?: string;
   onSaved: () => void;
+  compact?: boolean;
 }) {
+  const applicationWritable = useApplicationGate();
   const app = useApp(),
     { lang, actor, receptionAccessPending, receptionDrafts, changed } = app,
     ar = lang === "ar",
@@ -436,6 +455,7 @@ export function ResultUpload({
       patientId,
     }),
     [busy, setBusy] = useState(false),
+    [selectedFileName, setSelectedFileName] = useState(""),
     [error, setError] = useState(""),
     [, render] = useState(0),
     owner = useRef(actor?.id).current,
@@ -463,7 +483,14 @@ export function ResultUpload({
       attempt &&
       (attempt.status === "uncertain" || isReceptionAttemptRunning(attempt));
   const submit = async (file?: File, reason?: string) => {
-    if (!owns() || busy || draft.versions["reviewRequired:" + stage]) return;
+    if (
+      !owns() ||
+      !applicationWritable("results") ||
+      !applicationWritable("attachments") ||
+      busy ||
+      draft.versions["reviewRequired:" + stage]
+    )
+      return;
     setBusy(true);
     setError("");
     try {
@@ -562,7 +589,7 @@ export function ResultUpload({
       </div>
     );
   return (
-    <div>
+    <div className={compact ? "result-upload" : undefined}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -577,33 +604,101 @@ export function ResultUpload({
           void submit(file, reason);
         }}
       >
-        <fieldset disabled={busy || !!unresolved || receptionAccessPending}>
-          <Field
-            name="file"
-            type="file"
-            label={ar ? "ملف النتيجة" : "Result document"}
-            required
-          />
-          {testOrderId && (
+        <fieldset
+          disabled={
+            busy ||
+            !!unresolved ||
+            receptionAccessPending ||
+            !applicationWritable("results") ||
+            !applicationWritable("attachments")
+          }
+        >
+          {compact ? (
+            <div className="result-upload-picker">
+              <Upload size={25} aria-hidden="true" />
+              <p>
+                {ar
+                  ? "أرفق تقرير الفحص أو صورته"
+                  : "Attach the test report or its image"}
+              </p>
+              <label className="result-upload-file-control">
+                <span>{ar ? "اختيار ملف" : "Choose file"}</span>
+                <input
+                  name="file"
+                  type="file"
+                  required
+                  aria-label={ar ? "ملف النتيجة" : "Result document"}
+                  onChange={(event) =>
+                    setSelectedFileName(
+                      event.currentTarget.files?.[0]?.name || "",
+                    )
+                  }
+                />
+              </label>
+              {selectedFileName && (
+                <span className="result-upload-file-name" dir="auto">
+                  {selectedFileName}
+                </span>
+              )}
+            </div>
+          ) : (
             <Field
-              name="reason"
-              label={
-                ar
-                  ? "سبب إضافة أو تصحيح المستند"
-                  : "Additional/revised document reason"
-              }
+              name="file"
+              type="file"
+              label={ar ? "ملف النتيجة" : "Result document"}
+              required
             />
           )}
+          {testOrderId &&
+            (compact ? (
+              <details className="result-upload-reason">
+                <summary>
+                  {ar
+                    ? "إضافة سبب لتصحيح المستند"
+                    : "Add a document correction reason"}
+                </summary>
+                <Field
+                  name="reason"
+                  label={
+                    ar
+                      ? "سبب إضافة أو تصحيح المستند"
+                      : "Additional/revised document reason"
+                  }
+                />
+              </details>
+            ) : (
+              <Field
+                name="reason"
+                label={
+                  ar
+                    ? "سبب إضافة أو تصحيح المستند"
+                    : "Additional/revised document reason"
+                }
+              />
+            ))}
           <button
-            disabled={busy || !!unresolved || receptionAccessPending}
+            disabled={
+              busy ||
+              !!unresolved ||
+              receptionAccessPending ||
+              !applicationWritable("results") ||
+              !applicationWritable("attachments")
+            }
             type="submit"
           >
             {ar ? "رفع المستند" : "Upload result document"}
           </button>
         </fieldset>
       </form>
-      {unresolved && (
-        <button disabled={busy} onClick={() => void submit()}>
+      {unresolved && !busy && (
+        <button
+          disabled={
+            busy ||
+            !applicationWritable("results") ||
+            !applicationWritable("attachments")
+          }
+          onClick={() => void submit()}
+        >
           {ar ? "إعادة رفع نفس المستند" : "Retry same upload"}
         </button>
       )}

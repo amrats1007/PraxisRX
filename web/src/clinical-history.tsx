@@ -1,3 +1,4 @@
+import { hasOperation, resourceAccess } from "./permissions";
 import { useEffect, useState } from "react";
 import {
   CirclePlus,
@@ -40,9 +41,7 @@ export function ClinicalProfile({
   revision?: Row;
 }) {
   const { actor } = useApp();
-  const allowed = actor?.permissions.some(
-    (p) => p === "*" || p === "clinical.write",
-  );
+  const allowed = resourceAccess(actor, "clinical.write");
   const r = useResource<Row>(
     (guardian ? "/guardian" : "/staff") +
       "/clinical-profiles?patientId=" +
@@ -52,7 +51,7 @@ export function ClinicalProfile({
     !guardian && allowed ? "/staff/clinical-master-data" : null,
   );
   const savedDrafts = useResource<Row[]>(
-    !guardian && allowed && !revision
+    !guardian && hasOperation(actor, "clinical.read") && !revision
       ? "/staff/records?patientId=" +
           encodeURIComponent(patientId) +
           "&kind=longitudinal_history&status=draft&limit=25"
@@ -71,7 +70,8 @@ export function ClinicalProfile({
   return (
     <Card className="medical-history-card">
       <State resource={r}>
-        {!guardian && allowed ? (
+        {!guardian &&
+        hasOperation(actor, current ? "clinical.write" : "clinical.create") ? (
           <State resource={catalog}>
             <State resource={savedDrafts}>
               <ProfileForm

@@ -12,13 +12,15 @@ import (
 )
 
 type VisitRegistrationInput struct {
-	Version              int64  `json:"version"`
-	VisitType            string `json:"visitType"`
-	Priority             string `json:"priority"`
-	Source               string `json:"source"`
-	Notes                string `json:"notes"`
-	Reason               string `json:"reason"`
-	PriceAdjustmentMinor *int64 `json:"priceAdjustmentMinor,omitempty"`
+	Version              int64   `json:"version"`
+	VisitType            string  `json:"visitType"`
+	Priority             string  `json:"priority"`
+	Source               string  `json:"source"`
+	Notes                string  `json:"notes"`
+	Reason               string  `json:"reason"`
+	PriceAdjustmentMinor *int64  `json:"priceAdjustmentMinor,omitempty"`
+	PaymentMode          *string `json:"paymentMode,omitempty"`
+	TransferType         string  `json:"transferType,omitempty"`
 }
 
 func visitOperatingDay(ctx context.Context, q queryer, id string) (string, error) {
@@ -88,7 +90,7 @@ func (s *Service) registration(w http.ResponseWriter, r *http.Request) {
 		if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM room_sessions WHERE visit_id=?`, id).Scan(&entered); err != nil {
 			return nil, err
 		}
-		if old["status"] != "waiting" || entered > 0 {
+		if (old["status"] != "waiting" && old["status"] != "cancelled") || entered > 0 {
 			return nil, core.E("visit_not_waiting", 409)
 		}
 		c, err := schedule(ctx, tx)
@@ -107,7 +109,15 @@ func (s *Service) registration(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		reg := old["registration"].(map[string]any)
-		if err = s.history(ctx, tx, old["patientId"].(string), map[string]any{"action": "visit_registration", "visitId": id, "reason": in.Reason, "before": map[string]any{"visitType": old["visitType"], "priority": old["priority"], "requirements": old["requirements"], "registration": reg}, "after": map[string]any{"visitType": in.VisitType, "priority": in.Priority, "requirements": required, "source": in.Source, "notes": in.Notes}}); err != nil {
+		appointment, _ := old["appointmentId"].(string)
+		if err = saveRegistrationPayment(ctx, tx, appointment, in.PaymentMode, in.TransferType); err != nil {
+			return nil, err
+		}
+		paymentMode, transferType := old["paymentMode"], old["transferType"]
+		if in.PaymentMode != nil {
+			paymentMode, transferType = *in.PaymentMode, in.TransferType
+		}
+		if err = s.history(ctx, tx, old["patientId"].(string), map[string]any{"action": "visit_registration", "visitId": id, "reason": in.Reason, "before": map[string]any{"visitType": old["visitType"], "priority": old["priority"], "requirements": old["requirements"], "registration": reg, "paymentMode": old["paymentMode"], "transferType": old["transferType"]}, "after": map[string]any{"visitType": in.VisitType, "priority": in.Priority, "requirements": required, "source": in.Source, "notes": in.Notes, "paymentMode": paymentMode, "transferType": transferType}}); err != nil {
 			return nil, err
 		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO visit_registration(visit_id,operating_day,source,notes) VALUES(?,?,?,?) ON CONFLICT(visit_id) DO UPDATE SET source=excluded.source,notes=excluded.notes`, id, reg["operatingDay"], in.Source, in.Notes); err != nil {
@@ -229,7 +239,7 @@ func (s *Service) preparation(w http.ResponseWriter, r *http.Request) {
 	}
 	// Intersect claimed and stored rights, including per-field projection rights.
 	perms := []string{}
-	for _, p := range strings.Split(preparationPermission, "|") {
+	for _, p := range strings.Split(core.ReadPermissionEntry(preparationPermission), "|") {
 		if a.Can(p) && current.Can(p) {
 			perms = append(perms, p)
 		}
@@ -238,7 +248,7 @@ func (s *Service) preparation(w http.ResponseWriter, r *http.Request) {
 		perms = append(perms, "patients.read")
 	}
 	a.Permissions = perms
-	if !canAny(a, preparationPermission) {
+	if !canAny(a, core.ReadPermissionEntry(preparationPermission)) {
 		core.Fail(w, r, core.E("forbidden", 403))
 		return
 	}
@@ -258,7 +268,7 @@ func (s *Service) preparation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	loc := start.Location()
-	rs, err := tx.QueryContext(ctx, receptionCandidates+` WHERE c.visit_id=? AND c.status IN ('waiting','in_room','post_consultation')`, day, day, core.Time(start), core.Time(next), day, core.Time(start), core.Time(next), r.PathValue("id"))
+	rs, err := tx.QueryContext(ctx, receptionCandidates+` WHERE c.visit_id=? AND c.status IN ('waiting','in_room','post_consultation','cancelled')`, day, day, core.Time(start), core.Time(next), day, core.Time(start), core.Time(next), core.Time(start), core.Time(next), core.Time(start), core.Time(next), r.PathValue("id"))
 	if err != nil {
 		core.Fail(w, r, err)
 		return
@@ -286,7 +296,15 @@ func (s *Service) preparation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := map[string]any{"visit": row}
+	var roomEntries int
+	if receptionQueueManage(a) || receptionPreparationRead(a) {
+		if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM room_sessions WHERE visit_id=?", row.VisitID).Scan(&roomEntries); err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+	}
 	if receptionQueueManage(a) {
+		out["registrationEditable"] = (row.Status == "waiting" || row.Status == "cancelled") && roomEntries == 0
 		warnings, warningErr := s.roomEntryWarnings(ctx, tx, row.VisitID, row.Status)
 		if warningErr != nil {
 			core.Fail(w, r, warningErr)
@@ -303,12 +321,7 @@ func (s *Service) preparation(w http.ResponseWriter, r *http.Request) {
 		// Only the actual measurement definition needed to render intake is exposed.
 		// Decode into a closed projection so unrelated settings cannot escape.
 		var definitions struct {
-			Fields []struct {
-				Key    string `json:"key"`
-				NameAr string `json:"nameAr"`
-				NameEn string `json:"nameEn"`
-				Unit   string `json:"unit"`
-			} `json:"fields"`
+			Fields []intakeField `json:"fields"`
 		}
 		var raw string
 		if err = tx.QueryRowContext(ctx, "SELECT value FROM settings WHERE key='vitals'").Scan(&raw); err != nil && err != sql.ErrNoRows {
@@ -319,7 +332,7 @@ func (s *Service) preparation(w http.ResponseWriter, r *http.Request) {
 			core.Fail(w, r, core.E("invalid_vitals", 409))
 			return
 		}
-		out["intake"] = map[string]any{"version": v["version"], "chiefComplaint": v["chiefComplaint"], "observations": v["observations"], "observationHistory": v["observationHistory"], "requirements": v["requirements"], "fields": definitions.Fields}
+		out["intake"] = map[string]any{"version": v["version"], "chiefComplaint": v["chiefComplaint"], "observations": v["observations"], "observationHistory": v["observationHistory"], "requirements": v["requirements"], "fields": definitions.Fields, "clinicalCorrectionRequired": roomEntries > 0}
 	}
 	if row.Readiness.Payment != nil {
 		out["payment"] = row.Readiness.Payment

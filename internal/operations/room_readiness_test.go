@@ -327,7 +327,8 @@ func TestCurrentCohortAcrossCairoDST(t *testing.T) {
 			h.post("visits/current/room-exit", `{"version":2,"status":"waiting"}`, "return-to-waiting", 200)
 			h.post("visits/old/room-entry", `{"version":1}`, "enter-old", 200)
 			h.post("visits/old/room-exit", `{"version":2}`, "exit-old", 200)
-			h.post("visits/current/room-entry", `{"version":3}`, "enter", 200)
+			h.post("visits/current/room-entry", `{"version":3}`, "stale-position", 409)
+			h.post("visits/current/room-entry", `{"version":4}`, "enter", 200)
 			h.post("visits/old/carry-forward", `{"version":0,"reason":"late"}`, "stale", 409)
 		})
 	}

@@ -54,12 +54,9 @@ func (s *Service) visitPaymentChoice(w http.ResponseWriter, r *http.Request) {
 		if in.PaymentMode == nil {
 			return nil, core.E("invalid_input", 400)
 		}
-		var appointment, status string
-		if err := tx.QueryRowContext(ctx, "SELECT appointment_id,status FROM visits WHERE id=?", id).Scan(&appointment, &status); err != nil {
+		var appointment string
+		if err := tx.QueryRowContext(ctx, "SELECT appointment_id FROM visits WHERE id=?", id).Scan(&appointment); err != nil {
 			return nil, err
-		}
-		if status == "cancelled" {
-			return nil, core.E("visit_not_waiting", 409)
 		}
 		if err := saveRegistrationPayment(ctx, tx, appointment, in.PaymentMode, in.TransferType); err != nil {
 			return nil, err

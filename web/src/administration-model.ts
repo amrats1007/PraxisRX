@@ -1,5 +1,5 @@
+import { resourceAccess } from "./permissions";
 import {
-  Activity,
   Archive,
   Banknote,
   Building2,
@@ -22,7 +22,6 @@ import {
   Pill,
   Printer,
   Receipt,
-  Ruler,
   ShieldCheck,
   SlidersHorizontal,
   Stethoscope,
@@ -57,7 +56,7 @@ export const administrationGroups: { id: string; title: AdministrationText }[] =
     { id: "team", title: ["الفريق والأمان", "Team & security"] },
     {
       id: "clinical",
-      title: ["الإعداد الطبي والنمو", "Clinical setup & growth"],
+      title: ["الإعداد الطبي", "Clinical setup"],
     },
     { id: "workflow", title: ["سير العمل والسياسات", "Workflow & policies"] },
     { id: "finance", title: ["الإدارة المالية", "Financial administration"] },
@@ -109,7 +108,11 @@ const app = (
   permissions,
   sections,
 });
-const financePermissions = ["refunds.approve", "refunds.execute"];
+const financePermissions = [
+  "refunds.approve",
+  "refunds.execute",
+  "refunds.read",
+];
 export const administrationApplications: AdministrationApplication[] = [
   app(
     "clinic",
@@ -198,7 +201,10 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "vitals",
     "clinical",
-    ["القياسات والعلامات الحيوية", "Vitals & measurements"],
+    [
+      "الشكوى والقياسات والعلامات الحيوية",
+      "Complaint, measurements & vital signs",
+    ],
     ["الحقول والوحدات", "Measurement fields and units"],
     HeartPulse,
   ),
@@ -212,14 +218,14 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "examination",
     "clinical",
-    ["بنود الفحص الطبى", "Medical examination fields"],
+    ["الفحص الطبى", "Medical examination"],
     ["البنود وأنواع الإدخال والاختيارات", "Fields, input types and choices"],
     Stethoscope,
   ),
   app(
     "medical-history",
     "clinical",
-    ["بنود التاريخ المرضى", "Medical history fields"],
+    ["التاريخ المرضى", "Medical history"],
     [
       "الحساسية والأمراض المزمنة وبنود التاريخ",
       "Allergies, chronic conditions and history fields",
@@ -247,24 +253,6 @@ export const administrationApplications: AdministrationApplication[] = [
     ["دليل أسماء الفحوص", "Investigation names"],
     FlaskConical,
   ),
-  app(
-    "growth-references",
-    "clinical",
-    ["مراجع النمو", "Growth references"],
-    ["الرفع والاعتماد والتفعيل", "Upload, validate and activate references"],
-    Activity,
-    ["growth.manage"],
-  ),
-  {
-    ...app(
-      "growth-metrics",
-      "clinical",
-      ["إعدادات قياسات النمو", "Growth measurement settings"],
-      ["القياسات الاختيارية", "Optional growth measurements"],
-      Ruler,
-    ),
-    allPermissions: ["growth.manage"],
-  },
   app(
     "task-rules",
     "workflow",
@@ -308,7 +296,7 @@ export const administrationApplications: AdministrationApplication[] = [
     ["مراجعة المدفوعات", "Payment review"],
     ["المقبوضات المؤكدة", "Settled receipts"],
     Wallet,
-    financePermissions,
+    [...financePermissions, "payments.read"],
   ),
   app(
     "charges",
@@ -316,7 +304,7 @@ export const administrationApplications: AdministrationApplication[] = [
     ["الرسوم والأرصدة", "Charges & balances"],
     ["الرسوم والرصيد المقدم", "Charges and advance credit"],
     Receipt,
-    financePermissions,
+    [...financePermissions, "payments.read"],
   ),
   app(
     "refunds",
@@ -477,8 +465,7 @@ export function administrationApplicationAllowed(
   actor: Actor | null,
   application: AdministrationApplication,
 ) {
-  const has = (permission: string) =>
-    !!actor?.permissions.some((value) => value === "*" || value === permission);
+  const has = (permission: string) => resourceAccess(actor, permission);
   return (
     actor?.portal === "staff" &&
     application.permissions.some(has) &&
@@ -496,6 +483,8 @@ export function legacyAdministrationApplication(
   page: string,
   section?: string,
 ): { page: string; section?: string } | undefined {
+  if (["growth-references", "growth-metrics"].includes(page))
+    return { page: "vitals" };
   if (page === "stock") return { page: "products" };
   if (page === "reports") return { page: "report-visits" };
   if (page === "finance") return { page: "refunds" };
@@ -511,7 +500,7 @@ export function legacyAdministrationApplication(
     policies: "policies",
     workflow: "task-rules",
     printing: "print-templates",
-    growth: "growth-references",
+    growth: "vitals",
     backup: "backups-local",
   };
   return { page: settings[section || ""] || "administration" };

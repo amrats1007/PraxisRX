@@ -4,3 +4,4 @@
 # Preserve upstream license text, including its original whitespace.
 web/public/THIRD-PARTY-NOTICES.txt -whitespace
 internal/documents/fonts/*-OFL.txt -whitespace
+cmd/clinic-client-setup/assets/fonts/*-OFL.txt -whitespace

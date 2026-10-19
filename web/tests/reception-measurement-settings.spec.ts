@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { registrationDesignFixture } from "./helpers/registration-design-fixture";
+import { readdirSync } from "node:fs";
+import {
+  registrationDesignFixture,
+  serveRegistrationBuild,
+} from "./helpers/registration-design-fixture";
 import { preparationFixture, row } from "./reception-preparation-fixture";
 
 test.use({ serviceWorkers: "block" });
@@ -37,12 +41,85 @@ const definitions = [
 
 for (const lang of ["ar", "en"] as const) {
   const ar = lang === "ar";
+  test(`${lang} registration groups height with its configured posture and saves them together`, async ({
+    page,
+  }) => {
+    const f = await registrationDesignFixture(page, {
+      lang,
+      extraPermissions: ["visits.intake", "visits.intake.create"],
+    });
+    await page.route("**/api/v1/staff/reception/intake-settings", (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            fields: [
+              {
+                key: "height",
+                nameAr: "الطول",
+                nameEn: "Height",
+                unit: "cm",
+                required: true,
+                defaultPosture: "recumbent",
+              },
+            ],
+            visitTypes: [{ id: "exam", requiredFields: ["height"] }],
+          },
+        },
+      }),
+    );
+    const writes: any[] = [];
+    await page.route("**/api/v1/staff/visits", (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      const body = route.request().postDataJSON();
+      writes.push(body);
+      return route.fulfill({
+        json: { data: { ...body, id: "height-visit", version: 1 } },
+      });
+    });
+    await page
+      .locator(".reception-patient-search")
+      .getByRole("combobox")
+      .fill("Nour");
+    await page
+      .locator(".reception-patient-search")
+      .getByRole("option")
+      .filter({ hasText: f.patient.name })
+      .click();
+    const dialog = page.getByRole("dialog");
+    await dialog
+      .locator(".registration-intake-details > summary")
+      .first()
+      .click();
+    const height = dialog.getByRole("group", {
+      name: ar ? "الطول ووضع القياس" : "Height and measurement posture",
+      exact: true,
+    });
+    await expect(
+      height.getByLabel(ar ? "وضع قياس الطول" : "Height posture", {
+        exact: true,
+      }),
+    ).toHaveValue("recumbent");
+    await height
+      .getByLabel(ar ? "الطول" : "Height", { exact: true })
+      .fill("96");
+    await height
+      .getByLabel(ar ? "وضع قياس الطول" : "Height posture", { exact: true })
+      .selectOption("standing");
+    await dialog
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(dialog).toHaveCount(0);
+    expect(writes[0].observations).toMatchObject({
+      height: { value: 96, unit: "cm", posture: "standing" },
+    });
+    expect(writes[0].observations).not.toHaveProperty("posture");
+  });
   test(`${lang} registration reads configured fields and visit-type requirements and submits custom values`, async ({
     page,
   }) => {
     const f = await registrationDesignFixture(page, {
       lang,
-      extraPermissions: ["visits.intake"],
+      extraPermissions: ["visits.intake", "visits.intake.create"],
     });
     let fields = structuredClone(definitions);
     await page.route("**/api/v1/staff/reception/intake-settings", (route) =>
@@ -140,13 +217,26 @@ for (const lang of ["ar", "en"] as const) {
   test(`${lang} complaint dialog follows configured fields and saved requirements while allowing partial intake`, async ({
     page,
   }) => {
-    await preparationFixture(page, ["queue.read", "visits.intake"]);
-    await page.evaluate(
-      (value) => (window as any).preparationLanguage(value),
-      lang,
+    await preparationFixture(page, [
+      "queue.read",
+      "visits.intake",
+      "visits.intake.create",
+      "visits.intake.delete",
+    ]);
+    await serveRegistrationBuild(page);
+    const stylesheet = readdirSync("dist/assets").find((name) =>
+      name.endsWith(".css"),
     );
+    await page.addStyleTag({ url: `/assets/${stylesheet}` });
+    await page.evaluate((value) => {
+      (window as any).preparationLanguage(value);
+      document.documentElement.lang = value;
+      document.documentElement.dir = value === "ar" ? "rtl" : "ltr";
+    }, lang);
     let fields = structuredClone(definitions),
-      version = 3;
+      version = 3,
+      complaint = "",
+      observations: Record<string, any> = {};
     const writes: any[] = [];
     await page.route(
       "**/api/v1/staff/reception/visits/visit-a/preparation",
@@ -157,8 +247,8 @@ for (const lang of ["ar", "en"] as const) {
               visit: { ...row, version },
               intake: {
                 version,
-                chiefComplaint: "",
-                observations: {},
+                chiefComplaint: complaint,
+                observations,
                 requirements: ["chiefComplaint", "headCircumference", "pulse"],
                 fields,
                 observationHistory: [],
@@ -168,7 +258,10 @@ for (const lang of ["ar", "en"] as const) {
         }),
     );
     await page.route("**/api/v1/staff/visits/visit-a/observations", (route) => {
-      writes.push(route.request().postDataJSON());
+      const body = route.request().postDataJSON();
+      writes.push(body);
+      complaint = body.chiefComplaint;
+      observations = body.observations;
       version++;
       return route.fulfill({ json: { data: { ...row, version } } });
     });
@@ -183,6 +276,15 @@ for (const lang of ["ar", "en"] as const) {
       })
       .click();
     const dialog = page.getByRole("dialog");
+    await expect(dialog.locator(".modal-subtitle")).toContainText(
+      row.patientName,
+    );
+    await expect(
+      dialog.getByRole("button", {
+        name: ar ? "إلغاء" : "Cancel",
+        exact: true,
+      }),
+    ).toBeVisible();
     const head = dialog.getByLabel(
       (ar ? "محيط الرأس" : "Head circumference") + " · cm",
       { exact: true },
@@ -220,6 +322,9 @@ for (const lang of ["ar", "en"] as const) {
     ).toBeVisible();
     await head.fill("49");
     await dialog
+      .getByLabel(ar ? "الشكوى الرئيسية" : "Chief complaint", { exact: true })
+      .fill(ar ? "شكوى محفوظة للاختبار" : "Saved synthetic complaint");
+    await dialog
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
       .click();
     await expect(dialog).toHaveCount(0);
@@ -228,5 +333,71 @@ for (const lang of ["ar", "en"] as const) {
       headCircumference: { value: 49, unit: "cm" },
     });
     expect(writes[0].observations).not.toHaveProperty("pulse");
+    fields = [
+      ...fields,
+      {
+        key: "height",
+        nameAr: "الطول",
+        nameEn: "Height",
+        unit: "cm",
+        required: false,
+        linkedFields: [
+          {
+            key: "instrument",
+            type: "text",
+            nameAr: "أداة القياس",
+            nameEn: "Instrument",
+          },
+        ],
+      } as any,
+    ];
+    observations.height = {
+      value: 100,
+      unit: "cm",
+      posture: "recumbent",
+      linkedValues: { instrument: "Infant board" },
+    };
+    await menu.locator(":scope > summary").click();
+    await page
+      .getByRole("button", {
+        name: ar ? "الشكوى والقياسات" : "Complaint and measurements",
+        exact: true,
+      })
+      .click();
+    const footer = dialog.locator(".reception-preparation-footer");
+    await expect(head).toHaveValue("49");
+    await expect(dialog.locator(".measurement-clear")).toHaveCount(0);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(
+        footer.getByRole("button", {
+          name: ar ? "تعديل" : "Edit",
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        footer.getByRole("button", {
+          name: ar ? "إلغاء" : "Cancel",
+          exact: true,
+        }),
+      ).toBeVisible();
+      expect(
+        await dialog.evaluate(
+          (element) => element.scrollWidth - element.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(1);
+      await dialog.screenshot({
+        path: test.info().outputPath(`complaint-dialog-${lang}-${width}.png`),
+      });
+    }
+    await footer
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await head.fill("51");
+    await footer
+      .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
+      .click();
+    await expect(dialog).toHaveCount(0);
+    expect(writes).toHaveLength(1);
   });
 }

@@ -45,10 +45,10 @@ func taskBookingHTTPFixture(t *testing.T) (*App, fileClient, string, string) {
 }
 func TestTaskBookingRequiresBothPermissionsBeforeReplay(t *testing.T) {
 	for _, replay := range []bool{false, true} {
-		for _, lost := range []string{"tasks.manage", "appointments.manage"} {
+		for _, lost := range []string{"tasks.manage", "appointments.create"} {
 			t.Run(core.JSON([]any{replay, lost}), func(t *testing.T) {
 				app, admin, id, input := taskBookingHTTPFixture(t)
-				booker := fileActor(t, app, "booker", "staff", []string{"tasks.manage", "appointments.manage"})
+				booker := fileActor(t, app, "booker", "staff", []string{"tasks.manage", "appointments.create"})
 				path := "/api/v1/staff/tasks/" + id + "/book"
 				if replay {
 					fileStatus(t, fileJSON(t, app, booker, "POST", path, "book", input), 200)
@@ -65,7 +65,7 @@ func TestTaskBookingRequiresBothPermissionsBeforeReplay(t *testing.T) {
 				case <-time.After(15 * time.Second):
 					t.Fatal("not authenticated decode boundary")
 				}
-				remaining := "appointments.manage"
+				remaining := "appointments.create"
 				if lost == remaining {
 					remaining = "tasks.manage"
 				}

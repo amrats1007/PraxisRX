@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ApplicationScope, useApplicationMutation } from "./application-access";
 import { FamilyMessageComposer } from "./family-message-composer";
 import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { PatientName } from "./patient-name";
@@ -29,6 +30,7 @@ function ReactMetric({ label, value }: { label: string; value: any }) {
   );
 }
 export function Chat({ guardian = false }: { guardian?: boolean }) {
+  const applicationWritable = useApplicationMutation("chat");
   const { t, lang, actor, accessRevision } = useApp();
   const prefix = guardian ? "/guardian" : "/staff";
   const lookup = (permission: string) =>
@@ -62,15 +64,17 @@ export function Chat({ guardian = false }: { guardian?: boolean }) {
   );
   const [create, setCreate] = useState(false);
   const doctor = !guardian && staffWorkspaceRole(actor) === "doctor";
-  const newConversation = (!guardian || children(patients.data).length > 0) && (
-    <button
-      className="primary"
-      aria-expanded={create}
-      onClick={() => setCreate(!create)}
-    >
-      {t("new")} {lang === "ar" ? "محادثة" : "thread"}
-    </button>
-  );
+  const newConversation = (guardian || hasPermission(actor, "chat.create")) &&
+    (!guardian || children(patients.data).length > 0) && (
+      <button
+        className="primary"
+        disabled={!applicationWritable}
+        aria-expanded={create}
+        onClick={() => setCreate(!create)}
+      >
+        {t("new")} {lang === "ar" ? "محادثة" : "thread"}
+      </button>
+    );
   return (
     <div className={doctor ? "doctor-chat" : ""}>
       {!doctor && <div className="toolbar">{newConversation}</div>}
@@ -246,7 +250,7 @@ export function Conversation({
               >
                 <p>{m.body}</p>
                 <small>{date(field(m, "createdAt"), lang)}</small>
-                {!guardian && hasPermission(actor, "clinical.write") && (
+                {!guardian && hasPermission(actor, "clinical.create") && (
                   <details>
                     <summary>
                       {lang === "ar"
@@ -294,6 +298,7 @@ export function Conversation({
           <FamilyMessageComposer thread={thread} />
         ) : (
           <CommandForm
+            disabled={!guardian && !hasPermission(actor, "chat.create")}
             submitLabel={t("send")}
             onSubmit={(v) =>
               api(prefix + "/chat/" + thread.id + "/messages", "POST", v)
@@ -327,6 +332,7 @@ export function Attachments({
   guardian?: boolean;
   readOnly?: boolean;
 }) {
+  const applicationWritable = useApplicationMutation("attachments");
   const { t, lang } = useApp();
   const prefix = guardian ? "/guardian" : "/staff";
   const r = useResource<Row[]>(
@@ -378,6 +384,7 @@ export function Attachments({
       </State>
       {!readOnly && (
         <CommandForm
+          disabled={!applicationWritable}
           submitLabel={t("upload")}
           onSubmit={async (v, form) => {
             const input = form.elements.namedItem("file") as HTMLInputElement;
@@ -858,40 +865,46 @@ export function GuardianChildren() {
         </State>
       </Card>
       {patient && (
-        <Card
-          title={
-            lang === "ar"
-              ? "تحديث بيانات التواصل للطفل"
-              : "Update child contact information"
-          }
-        >
-          <CommandForm
-            editFirst
-            editKey={patient.id + ":" + patient.version}
-            key={patient.id + "|" + patient.version}
-            reset={false}
-            onSubmit={(values) =>
-              api("/guardian/children/" + patient.id + "/demographics", "PUT", {
-                version: patient.version,
-                phone: values.phone,
-                address: values.address,
-              })
+        <ApplicationScope id="patients">
+          <Card
+            title={
+              lang === "ar"
+                ? "تحديث بيانات التواصل للطفل"
+                : "Update child contact information"
             }
           >
-            <Field
-              name="phone"
-              label={t("phone")}
-              type="tel"
-              defaultValue={patient.phone}
-            />
-            <Field
-              name="address"
-              label={t("address")}
-              type="textarea"
-              defaultValue={patient.address}
-            />
-          </CommandForm>
-        </Card>
+            <CommandForm
+              editFirst
+              editKey={patient.id + ":" + patient.version}
+              key={patient.id + "|" + patient.version}
+              reset={false}
+              onSubmit={(values) =>
+                api(
+                  "/guardian/children/" + patient.id + "/demographics",
+                  "PUT",
+                  {
+                    version: patient.version,
+                    phone: values.phone,
+                    address: values.address,
+                  },
+                )
+              }
+            >
+              <Field
+                name="phone"
+                label={t("phone")}
+                type="tel"
+                defaultValue={patient.phone}
+              />
+              <Field
+                name="address"
+                label={t("address")}
+                type="textarea"
+                defaultValue={patient.address}
+              />
+            </CommandForm>
+          </Card>
+        </ApplicationScope>
       )}
       <Card title={t("requestChild")}>
         <p className="callout">

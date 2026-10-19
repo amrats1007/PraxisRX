@@ -106,14 +106,20 @@ async function setup(
   return f;
 }
 
-async function checkBadge(scope: Locator, lang: "ar" | "en") {
+async function checkBadge(
+  scope: Locator,
+  lang: "ar" | "en",
+  showNameIcon = true,
+) {
   const nameIcon = scope.locator(".patient-name-icon");
-  await expect(nameIcon).toHaveCount(1);
-  await expect(nameIcon).toBeVisible();
-  await expect(nameIcon).toHaveAttribute("aria-hidden", "true");
-  await expect(nameIcon.locator("svg")).toHaveClass(/lucide-user-round/);
-  const iconBox = (await nameIcon.boundingBox())!;
-  expect(Math.abs(iconBox.width - iconBox.height)).toBeLessThanOrEqual(1);
+  await expect(nameIcon).toHaveCount(showNameIcon ? 1 : 0);
+  if (showNameIcon) {
+    await expect(nameIcon).toBeVisible();
+    await expect(nameIcon).toHaveAttribute("aria-hidden", "true");
+    await expect(nameIcon.locator("svg")).toHaveClass(/lucide-user-round/);
+    const iconBox = (await nameIcon.boundingBox())!;
+    expect(Math.abs(iconBox.width - iconBox.height)).toBeLessThanOrEqual(1);
+  }
   const badge = scope.locator(".patient-national-id-badge");
   await expect(badge).toHaveCount(1);
   const strip = scope.locator(".reception-badge-strip");
@@ -209,7 +215,7 @@ for (const lang of ["ar", "en"] as const) {
         .locator(".patient-national-id-badge"),
     ).toHaveCount(0);
     await entry.click();
-    await checkBadge(page.locator(".patient-profile"), lang);
+    await checkBadge(page.locator(".patient-profile"), lang, false);
   });
 
   test(`${lang} national ID badges appear on reception and doctor home patient cards`, async ({

@@ -79,6 +79,55 @@ async function fixture(page: Page, lang: "ar" | "en") {
 }
 
 for (const lang of ["ar", "en"] as const) {
+  test(`${lang} preview handles empty and non-JSON error responses without exposing parser errors`, async ({ page }) => {
+    await fixture(page, lang);
+    await page.route("**/api/v1/preview-response/**", async (route) => {
+      const kind = route.request().url().split("/").at(-1);
+      await route.fulfill({
+        status: kind === "empty" ? 500 : 502,
+        contentType: kind === "html" ? "text/html" : "application/json",
+        headers: { "X-Request-ID": requestId },
+        body: kind === "empty" ? "" : kind === "html" ? "<h1>Temporary proxy failure</h1>" : "null",
+      });
+    });
+    const outcomes = await page.evaluate(async () => {
+      const results = [];
+      for (const kind of ["empty", "html", "null"]) {
+        try { await (window as any).messageAPI.preview("/preview-response/" + kind, {}); }
+        catch (error) {
+          const actual = error as any;
+          results.push({ code: actual.code, message: actual.message, httpStatus: actual.httpStatus, requestId: actual.requestId });
+        }
+      }
+      return results;
+    });
+    expect(outcomes).toHaveLength(3);
+    for (const [index, outcome] of outcomes.entries()) {
+      expect(outcome).toEqual({
+        code: "preview_failed",
+        message: lang === "ar" ? "تعذر تجهيز معاينة الطباعة. تحقق من الاتصال ثم أعد المحاولة." : "Could not prepare the print preview. Check the connection and try again.",
+        httpStatus: index === 0 ? 500 : 502,
+        requestId,
+      });
+    }
+  });
+
+  test(`${lang} preview reports interrupted connections with a readable localized error`, async ({ page }) => {
+    await fixture(page, lang);
+    await page.route("**/api/v1/preview-connection", (route) => route.abort("connectionfailed"));
+    const outcome = await page.evaluate(async () => {
+      try { await (window as any).messageAPI.preview("/preview-connection", {}); }
+      catch (error) {
+        const actual = error as any;
+        return { code: actual.code, message: actual.message };
+      }
+    });
+    expect(outcome).toEqual({
+      code: "disconnected",
+      message: lang === "ar" ? "تعذر تجهيز معاينة الطباعة. تحقق من الاتصال ثم أعد المحاولة." : "Could not prepare the print preview. Check the connection and try again.",
+    });
+  });
+
   test(`${lang} API errors contain only the supplied message across all request helpers`, async ({
     page,
   }) => {

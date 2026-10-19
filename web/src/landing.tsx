@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Baby,
+  BriefcaseMedical,
   CalendarDays,
   Clock3,
   HeartPulse,
@@ -233,13 +234,20 @@ export function Landing({ clinic }: { clinic: Row }) {
           className="landing-panel landing-services"
           aria-labelledby="landing-services-title"
         >
-          <div className="landing-section-heading">
-            <span className="landing-kicker">
-              {arabic ? "في عيادتنا" : "At our clinic"}
+          <div className="landing-panel-heading">
+            <span className="landing-panel-icon">
+              <BriefcaseMedical size={22} aria-hidden="true" />
             </span>
-            <h2 id="landing-services-title">
-              {arabic ? "خدمات العيادة" : "Clinic services"}
-            </h2>
+            <div>
+              <h2 id="landing-services-title">
+                {arabic ? "خدمات العيادة" : "Clinic services"}
+              </h2>
+              <p>
+                {arabic
+                  ? "تعرّف على خدمات العيادة لرعاية طفلك ومتابعة صحته."
+                  : "Explore clinic services to care for your child and monitor their health."}
+              </p>
+            </div>
           </div>
           <ul>
             {services.map((service: Row, index: number) => (

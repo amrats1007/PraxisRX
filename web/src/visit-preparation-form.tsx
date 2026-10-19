@@ -3,6 +3,12 @@ import { createPortal } from "react-dom";
 import { api, type Row } from "./api";
 import { useApp } from "./ui";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
+import Modal from "./modal";
+import {
+  ApplicationScope,
+  commandApplication,
+  useApplicationMutation,
+} from "./application-access";
 import {
   commandAttempt,
   receptionCommandPermissions,
@@ -36,6 +42,7 @@ export function PreparationForm({
   method = "POST",
   body,
   onSaved,
+  onError,
   children,
   label,
   adopt,
@@ -44,6 +51,7 @@ export function PreparationForm({
   submitTarget,
   submitClassName,
   submitLabel,
+  confirmation,
   editFirst = false,
 }: {
   draftKey: string;
@@ -55,6 +63,8 @@ export function PreparationForm({
   method?: string;
   body: (values: Row) => Row;
   onSaved?: (result: Row) => void;
+  // Return true when the caller has presented the error instead of inline text.
+  onError?: (error: unknown) => boolean;
   children: ReactNode;
   label: ReactNode;
   adopt?: { id: string; version: number; onAdopt: () => void };
@@ -63,20 +73,34 @@ export function PreparationForm({
   submitTarget?: HTMLElement | null;
   submitClassName?: string;
   submitLabel?: string;
+  confirmation?: {
+    title: string;
+    message: string;
+    confirmLabel: string;
+    subject?: ReactNode;
+    disabled?: boolean;
+  };
   editFirst?: boolean;
 }) {
   const app = useApp(),
     { actor, receptionDrafts, receptionAccessPending, online, lang, changed } =
       app,
     ar = lang === "ar";
+  const applicationId = commandApplication(stage);
   const edit = useFormEditMode(
     editFirst,
     JSON.stringify([actor?.id, app.accessRevision, draftKey, section, version]),
+    applicationId,
   );
+  const applicationWritable = useApplicationMutation(applicationId);
+  const writable = useRef(applicationWritable);
+  writable.current = applicationWritable;
   const draft = usePreparationDraft(draftKey),
     [revision, render] = useState(0),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [confirming, setConfirming] = useState(false);
+  const submitting = useRef(false);
   const owner = useRef(actor?.id).current,
     mounted = useRef(true),
     live = useRef(app);
@@ -140,9 +164,24 @@ export function PreparationForm({
     }
   }, [allowed, revision, version, JSON.stringify(initial)]);
   if (!allowed) return null;
-  const submit = async () => {
-    if (!owns() || busy || recovery || !online || (edit.locked && !unresolved))
+  const submit = async (confirmed = false) => {
+    if (
+      !owns() ||
+      !writable.current ||
+      busy ||
+      submitting.current ||
+      confirmation?.disabled ||
+      recovery ||
+      !online ||
+      (edit.locked && !unresolved)
+    )
       return;
+    if (confirmation && !unresolved && !confirmed) {
+      setConfirming(true);
+      return;
+    }
+    setConfirming(false);
+    submitting.current = true;
     setBusy(true);
     setError("");
     try {
@@ -171,160 +210,223 @@ export function PreparationForm({
       changed();
       render((x) => x + 1);
     } catch (e) {
-      if (owns()) setError((e as Error).message);
+      if (owns() && !onError?.(e)) setError((e as Error).message);
     } finally {
+      submitting.current = false;
       if (mounted.current) setBusy(false);
     }
   };
   return (
-    <div>
-      {recovery ? (
-        <div role="alert">
-          <p>
-            {ar
-              ? "يلزم تبني سجل موجود بعد مراجعة النتيجة السابقة؛ غياب السجل من الصفحة لا يثبت عدم التنفيذ."
-              : "Review and adopt an existing record to resolve the previous command. Absence from this page does not prove it failed."}
-          </p>
-          {recoveryReview && (
-            <ExistingRecordRecovery
-              key={draftKey + ":" + stage + ":" + (recoveryReview.scope || "")}
-              draft={draft}
-              stage={stage}
-              section={section}
-              owns={owns}
-              review={recoveryReview}
-              onResolved={() => render((x) => x + 1)}
-            />
-          )}
-          {adopt && (
-            <button
-              onClick={() => {
-                if (!owns()) return;
-                delete draft.versions["reviewRequired:" + stage];
-                delete draft.sections[section];
-                delete draft.versions[section];
-                adopt.onAdopt();
-                render((x) => x + 1);
-              }}
-            >
-              {ar ? "اعتماد السجل الحالي" : "Adopt current record"} · {adopt.id}
-            </button>
-          )}
-        </div>
-      ) : (
-        <>
-          <form
-            ref={form}
-            id={formId}
-            className="form-grid"
-            onChange={(e) => {
-              if (!owns() || unresolved || edit.locked) return;
-              draft.sections[section] = {
-                ...draft.sections[section],
-                ...Object.fromEntries(new FormData(e.currentTarget).entries()),
-              };
-              draft.versions["dirty:" + section] = 1;
-            }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              void submit();
-            }}
-          >
-            <fieldset disabled={busy || !online || !!unresolved || edit.locked}>
-              {children}
-            </fieldset>
-            {submitTarget && formId ? (
-              createPortal(
-                edit.locked ? (
-                  <FormEditButton
-                    lang={lang}
-                    className={submitClassName}
-                    onClick={edit.begin}
-                    disabled={busy || !online || !!unresolved}
-                  />
-                ) : (
-                  <button
-                    type="submit"
-                    form={formId}
-                    className={submitClassName}
-                    aria-label={submitLabel}
-                    title={submitLabel}
-                    disabled={busy || !online || !!unresolved}
-                  >
-                    {label}
+    <ApplicationScope id={applicationId || ""}>
+      <div>
+        {confirmation &&
+          confirming &&
+          createPortal(
+            <Modal
+              id="reception-restore-confirmation-dialog"
+              title={confirmation.title}
+              subtitle={confirmation.subject}
+              className="reception-restore-confirmation"
+              closeLabel={ar ? "إغلاق" : "Close"}
+              onClose={() => setConfirming(false)}
+              footer={
+                <div className="reception-dialog-footer">
+                  <button type="button" onClick={() => setConfirming(false)}>
+                    {ar ? "إلغاء" : "Cancel"}
                   </button>
-                ),
-                submitTarget,
-              )
-            ) : edit.locked ? (
-              <FormEditButton
-                lang={lang}
-                className={submitClassName}
-                onClick={edit.begin}
-                disabled={busy || !online || !!unresolved}
-              />
-            ) : (
-              <button
-                type="submit"
-                className={submitClassName}
-                aria-label={submitLabel}
-                title={submitLabel}
-                disabled={busy || !online || !!unresolved}
-              >
-                {label}
-              </button>
-            )}
-          </form>
-          {unresolved && (
-            <button disabled={busy || !online} onClick={() => void submit()}>
-              {ar ? "إعادة المحاولة بنفس الطلب" : "Retry same request"}
-            </button>
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={
+                      busy ||
+                      !online ||
+                      !applicationWritable ||
+                      confirmation.disabled
+                    }
+                    onClick={() => void submit(true)}
+                  >
+                    {confirmation.confirmLabel}
+                  </button>
+                </div>
+              }
+            >
+              <p>{confirmation.message}</p>
+            </Modal>,
+            document.body,
           )}
-          {stale && (
-            <div role="alert">
+        {recovery ? (
+          <div role="alert">
+            <p>
               {ar
-                ? "تغير السجل. المسودة تحتفظ بنسختها الأصلية؛ راجع قبل الحفظ."
-                : "Record changed. This draft keeps its original version; review before saving."}
-              <details>
-                <summary>
-                  {ar
-                    ? "البيانات الحالية للمراجعة"
-                    : "Current values for review"}
-                </summary>
-                <pre>
-                  {JSON.stringify(
-                    Object.fromEntries(
-                      Object.entries(initial).filter(
-                        ([name]) => !name.startsWith("__"),
-                      ),
-                    ),
-                    null,
-                    2,
-                  )}
-                </pre>
-              </details>
+                ? "يلزم تبني سجل موجود بعد مراجعة النتيجة السابقة؛ غياب السجل من الصفحة لا يثبت عدم التنفيذ."
+                : "Review and adopt an existing record to resolve the previous command. Absence from this page does not prove it failed."}
+            </p>
+            {recoveryReview && (
+              <ExistingRecordRecovery
+                key={
+                  draftKey + ":" + stage + ":" + (recoveryReview.scope || "")
+                }
+                draft={draft}
+                stage={stage}
+                section={section}
+                owns={owns}
+                review={recoveryReview}
+                onResolved={() => render((x) => x + 1)}
+              />
+            )}
+            {adopt && (
               <button
-                disabled={!!unresolved || busy}
                 onClick={() => {
                   if (!owns()) return;
-                  draft.versions[section] = version!;
-                  if (section === "intake")
-                    draft.sections[section].__observations =
-                      initial.__observations;
-                  delete draft.attempts[stage];
+                  delete draft.versions["reviewRequired:" + stage];
+                  delete draft.sections[section];
+                  delete draft.versions[section];
+                  adopt.onAdopt();
                   render((x) => x + 1);
                 }}
               >
-                {ar
-                  ? "استخدام النسخة الحالية بعد المراجعة"
-                  : "Use reviewed current version"}
+                {ar ? "اعتماد السجل الحالي" : "Adopt current record"} ·{" "}
+                {adopt.id}
               </button>
-            </div>
-          )}
-        </>
-      )}
-      {error && <p role="alert">{error}</p>}
-    </div>
+            )}
+          </div>
+        ) : (
+          <>
+            <form
+              ref={form}
+              id={formId}
+              className="form-grid"
+              onChange={(e) => {
+                if (!owns() || !writable.current || unresolved || edit.locked)
+                  return;
+                draft.sections[section] = {
+                  ...draft.sections[section],
+                  ...Object.fromEntries(
+                    new FormData(e.currentTarget).entries(),
+                  ),
+                };
+                draft.versions["dirty:" + section] = 1;
+              }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                void submit();
+              }}
+            >
+              <fieldset
+                disabled={
+                  busy ||
+                  !online ||
+                  !applicationWritable ||
+                  !!unresolved ||
+                  edit.locked
+                }
+              >
+                {children}
+              </fieldset>
+              {submitTarget && formId ? (
+                createPortal(
+                  edit.locked ? (
+                    <FormEditButton
+                      lang={lang}
+                      className={submitClassName}
+                      onClick={edit.begin}
+                      disabled={
+                        busy || !online || !applicationWritable || !!unresolved
+                      }
+                    />
+                  ) : (
+                    <button
+                      type="submit"
+                      form={formId}
+                      className={submitClassName}
+                      aria-label={submitLabel}
+                      title={submitLabel}
+                      disabled={
+                        busy || !online || !applicationWritable || !!unresolved
+                      }
+                    >
+                      {label}
+                    </button>
+                  ),
+                  submitTarget,
+                )
+              ) : edit.locked ? (
+                <FormEditButton
+                  lang={lang}
+                  className={submitClassName}
+                  onClick={edit.begin}
+                  disabled={
+                    busy || !online || !applicationWritable || !!unresolved
+                  }
+                />
+              ) : (
+                <button
+                  type="submit"
+                  className={submitClassName}
+                  aria-label={submitLabel}
+                  title={submitLabel}
+                  disabled={
+                    busy || !online || !applicationWritable || !!unresolved
+                  }
+                >
+                  {label}
+                </button>
+              )}
+            </form>
+            {unresolved && !busy && (
+              <button
+                disabled={busy || !online || !applicationWritable}
+                onClick={() => void submit()}
+              >
+                {ar ? "إعادة المحاولة بنفس الطلب" : "Retry same request"}
+              </button>
+            )}
+            {stale && (
+              <div role="alert">
+                {ar
+                  ? "تغير السجل. المسودة تحتفظ بنسختها الأصلية؛ راجع قبل الحفظ."
+                  : "Record changed. This draft keeps its original version; review before saving."}
+                <details>
+                  <summary>
+                    {ar
+                      ? "البيانات الحالية للمراجعة"
+                      : "Current values for review"}
+                  </summary>
+                  <pre>
+                    {JSON.stringify(
+                      Object.fromEntries(
+                        Object.entries(initial).filter(
+                          ([name]) => !name.startsWith("__"),
+                        ),
+                      ),
+                      null,
+                      2,
+                    )}
+                  </pre>
+                </details>
+                <button
+                  disabled={!!unresolved || busy}
+                  onClick={() => {
+                    if (!owns()) return;
+                    draft.versions[section] = version!;
+                    if (section === "intake")
+                      draft.sections[section].__observations =
+                        initial.__observations;
+                    delete draft.attempts[stage];
+                    render((x) => x + 1);
+                  }}
+                >
+                  {ar
+                    ? "استخدام النسخة الحالية بعد المراجعة"
+                    : "Use reviewed current version"}
+                </button>
+              </div>
+            )}
+          </>
+        )}
+        {error && <p role="alert">{error}</p>}
+      </div>
+    </ApplicationScope>
   );
 }
 

@@ -72,17 +72,14 @@ for (const width of [1920, 901, 390, 320])
       bookings.locator(
         ".reception-booking-tools .reception-filter-fields > label",
       ),
-    ).toHaveCount(9);
+    ).toHaveCount(4);
     await expect(
-      bookings.getByLabel("بحث المواعيد", { exact: true }),
+      bookings.getByRole("searchbox", { name: "بحث", exact: true }),
     ).toBeVisible();
     await expect(
       bookings.getByLabel("مصدر الموعد", { exact: true }),
-    ).toHaveValue("phone");
+    ).toHaveCount(0);
     await source.selectOption("all");
-    await expect(
-      bookings.getByLabel("مصدر الموعد", { exact: true }),
-    ).toHaveValue("");
     await expect
       .poll(() => {
         const path = f.requests

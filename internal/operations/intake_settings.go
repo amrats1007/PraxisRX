@@ -8,15 +8,10 @@ import (
 	"net/http"
 
 	"github.com/misktech/praxisrx/internal/core"
+	"github.com/misktech/praxisrx/internal/measurements"
 )
 
-type intakeField struct {
-	Key      string `json:"key"`
-	NameAr   string `json:"nameAr"`
-	NameEn   string `json:"nameEn"`
-	Unit     string `json:"unit"`
-	Required bool   `json:"required"`
-}
+type intakeField = measurements.Definition
 
 func intakeFields(ctx context.Context, q queryer) ([]intakeField, error) {
 	var raw string

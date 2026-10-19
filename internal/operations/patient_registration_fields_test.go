@@ -48,7 +48,7 @@ func TestPatientDuplicateWarningReturnsMatchesAndAllowsExplicitConfirmation(t *t
 func TestDuplicateWarningRespectsReadPermission(t *testing.T) {
 	h := setup(t)
 	r := httptest.NewRequest("POST", "/api/v1/staff/patients", strings.NewReader(`{"name":"Child","dob":"2023-01-01","gender":"female","phone":"01022222222"}`))
-	r = r.WithContext(core.WithActor(r.Context(), core.Actor{ID: "s", Portal: "staff", Permissions: []string{"patients.register"}}))
+	r = r.WithContext(core.WithActor(r.Context(), core.Actor{ID: "s", Portal: "staff", Permissions: []string{"patients.create"}}))
 	r.Header.Set("Idempotency-Key", "limited-duplicate-review")
 	w := httptest.NewRecorder()
 	h.mux.ServeHTTP(w, r)

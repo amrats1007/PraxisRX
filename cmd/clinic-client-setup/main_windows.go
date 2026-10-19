@@ -118,17 +118,18 @@ func run(args []string) error {
 }
 
 type wizard struct {
-	o        options
-	c        clientsetup.Controller
-	n        *clientsetup.Native
-	exe      string
-	window   uintptr
-	edits    map[int]uintptr
-	status   uintptr
-	manual   uintptr
-	kit      clientkit.Manifest
-	root     []byte
-	adapters []setup.NetworkAdapter
+	presentation *clientPresentation
+	o            options
+	c            clientsetup.Controller
+	n            *clientsetup.Native
+	exe          string
+	window       uintptr
+	edits        map[int]uintptr
+	status       uintptr
+	manual       uintptr
+	kit          clientkit.Manifest
+	root         []byte
+	adapters     []setup.NetworkAdapter
 }
 
 func (w *wizard) load() error {
@@ -247,18 +248,37 @@ func (w *wizard) text(id int) string {
 	getText.Call(w.edits[id], uintptr(unsafe.Pointer(&b[0])), uintptr(len(b)))
 	return windows.UTF16ToString(b)
 }
-func control(parent uintptr, class, text string, style uintptr, x, y, width, height, id int) uintptr {
-	h, _, _ := createWindow.Call(0, uintptr(unsafe.Pointer(wide(class))), uintptr(unsafe.Pointer(wide(text))), 0x50000000|style, uintptr(x), uintptr(y), uintptr(width), uintptr(height), parent, uintptr(id), 0, 0)
-	font, _, _ := windows.NewLazySystemDLL("gdi32.dll").NewProc("GetStockObject").Call(17)
-	send.Call(h, 0x30, font, 1)
-	return h
-}
 func (w *wizard) show() error {
 	if e := w.load(); e != nil {
 		message(0, e.Error(), 0x10)
 		return e
 	}
 	w.adaptors()
+	var work struct{ Left, Top, Right, Bottom int32 }
+	if ok, _, _ := user.NewProc("SystemParametersInfoW").Call(0x30, 0, uintptr(unsafe.Pointer(&work)), 0); ok == 0 {
+		return errors.New("read client setup work area")
+	}
+	requested := 96
+	dpiProc := user.NewProc("GetDpiForSystem")
+	if dpiProc.Find() == nil {
+		if dpi, _, _ := dpiProc.Call(); dpi > 0 {
+			requested = int(dpi)
+		}
+	}
+	frameWidth, frameHeight, err := clientFrameSize(requested)
+	if err != nil {
+		return err
+	}
+	dpi, err := clientFittedDPIForFrame(requested, int(work.Right-work.Left), int(work.Bottom-work.Top), frameWidth, frameHeight)
+	if err != nil {
+		return err
+	}
+	w.presentation, err = newClientPresentation(dpi)
+	if err != nil {
+		return err
+	}
+	defer w.presentation.close()
+	px := w.presentation.px
 	instanceValue, _, e := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetModuleHandleW").Call(0)
 	instance := windows.Handle(instanceValue)
 	if instance == 0 {
@@ -266,8 +286,15 @@ func (w *wizard) show() error {
 	}
 	class := wide("PraxisRXClientSetupWindow")
 	callback := syscall.NewCallback(func(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
+		if result, handled := w.presentation.color(msg, wp, lp); handled {
+			return result
+		}
 		switch msg {
 		case 0x111:
+			if id := int(wp & 0xffff); id >= 10 && id <= 14 && (wp>>16 == 0x100 || wp>>16 == 0x200) {
+				frame, _, _ := user.NewProc("GetDlgItem").Call(hwnd, uintptr(id+200))
+				user.NewProc("InvalidateRect").Call(frame, 0, 1)
+			}
 			var e error
 			switch int(wp & 0xffff) {
 			case 1:
@@ -285,6 +312,7 @@ func (w *wizard) show() error {
 			}
 			return 0
 		case 2:
+			w.window = 0
 			user.NewProc("PostQuitMessage").Call(0)
 			return 0
 		}
@@ -300,40 +328,25 @@ func (w *wizard) show() error {
 		Menu, Name               *uint16
 		SmallIcon                uintptr
 	}
-	wc := windowClass{Proc: callback, Instance: instance, Background: 16, Name: class}
+	wc := windowClass{Proc: callback, Instance: instance, Background: w.presentation.background, Name: class}
 	wc.Size = uint32(unsafe.Sizeof(wc))
 	if v, _, err := user.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&wc))); v == 0 {
 		return err
 	}
-	h, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(wide("PraxisRX — إعداد جهاز العميل / Client setup"))), 0x10CF0000, 100, 100, 850, 650, 0, 0, uintptr(instance), 0)
+	h, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(wide("PraxisRX — إعداد جهاز العميل / Client setup"))), 0x10CA0000, uintptr(work.Left+16), uintptr(work.Top+16), uintptr(px(850)+frameWidth), uintptr(px(712)+frameHeight), 0, 0, uintptr(instance), 0)
 	if h == 0 {
 		return err
 	}
 	w.window = h
-	control(h, "STATIC", "إعداد جهاز العيادة / Clinic client installation and repair", 0, 20, 20, 790, 28, 0)
-	control(h, "EDIT", setup.DisplayOrigin(w.kit.Origin)+"\r\nSHA256: "+w.kit.RootSHA256, 0x800|4|0x200000, 20, 55, 790, 62, 0)
-	w.manual = control(h, "BUTTON", "شبكة بدون DHCP: عنوان ثابت للعميل / No DHCP: configure static client address", 3, 20, 135, 790, 30, 9)
-	if w.o.manual {
-		send.Call(w.manual, 0xF1, 1, 0)
+	defer func() {
+		if w.window != 0 {
+			user.NewProc("DestroyWindow").Call(w.window)
+		}
+	}()
+	w.createControls(h)
+	if w.presentation.controlError != nil {
+		return w.presentation.controlError
 	}
-	labels := []string{"Adapter GUID / محول الشبكة", "Client IPv4 / عنوان العميل", "Prefix length / طول البادئة", "Gateway (optional) / البوابة اختيارية", "DNS (comma separated, optional) / اختياري"}
-	prefix := w.kit.PrefixLength
-	if w.o.prefix != 0 {
-		prefix = w.o.prefix
-	}
-	values := []string{w.o.adapter, w.o.ip, strconv.Itoa(prefix), w.o.gateway, w.o.dns}
-	for i, label := range labels {
-		control(h, "STATIC", label, 0, 20, 180+i*44, 350, 26, 0)
-		w.edits[10+i] = control(h, "EDIT", values[i], 0x800000|0x80|0x10000, 380, 175+i*44, 430, 28, 10+i)
-	}
-	var list string
-	for _, a := range w.adapters {
-		list += a.Name + " : " + a.GUID + "\r\n"
-	}
-	control(h, "EDIT", list, 0x800|4|0x200000, 20, 405, 790, 65, 0)
-	control(h, "BUTTON", "تثبيت / إصلاح — Install / Repair", 0x10000, 20, 485, 380, 40, 1)
-	control(h, "BUTTON", "إزالة — Remove", 0x10000, 430, 485, 380, 40, 2)
-	w.status = control(h, "EDIT", "يحافظ الوضع العادي على إعدادات DHCP. / Normal mode preserves client addressing.", 0x800|4, 20, 545, 790, 50, 0)
 	type msg struct {
 		Window         uintptr
 		Message        uint32
@@ -348,11 +361,41 @@ func (w *wizard) show() error {
 		if int32(v) <= 0 {
 			break
 		}
+		if handled, _, _ := user.NewProc("IsDialogMessageW").Call(h, uintptr(unsafe.Pointer(&m))); handled != 0 {
+			continue
+		}
 		user.NewProc("TranslateMessage").Call(uintptr(unsafe.Pointer(&m)))
 		user.NewProc("DispatchMessageW").Call(uintptr(unsafe.Pointer(&m)))
 	}
 	return nil
 }
+func (w *wizard) createControls(h uintptr) {
+	w.control(h, "STATIC", "إعداد جهاز العيادة / Clinic client installation and repair", 0, 20, 20, 790, 42, 100)
+	w.control(h, "EDIT", setup.DisplayOrigin(w.kit.Origin)+"\r\nSHA256: "+w.kit.RootSHA256, 0x800|4|0x200000, 20, 70, 790, 62, 0)
+	w.manual = w.control(h, "BUTTON", "شبكة بدون DHCP: عنوان ثابت للعميل / No DHCP: configure static client address", 3|0x10000, 20, 140, 790, 36, 9)
+	if w.o.manual {
+		send.Call(w.manual, 0xF1, 1, 0)
+	}
+	labels := []string{"Adapter GUID / محول الشبكة", "Client IPv4 / عنوان العميل", "Prefix length / طول البادئة", "Gateway (optional) / البوابة اختيارية", "DNS (comma separated, optional) / اختياري"}
+	prefix := w.kit.PrefixLength
+	if w.o.prefix != 0 {
+		prefix = w.o.prefix
+	}
+	values := []string{w.o.adapter, w.o.ip, strconv.Itoa(prefix), w.o.gateway, w.o.dns}
+	for i, label := range labels {
+		w.control(h, "STATIC", label, 0, 20, 196+i*60, 350, 38, 0)
+		w.edits[10+i] = w.control(h, "EDIT", values[i], 0x800000|0x80|0x10000, 380, 190+i*60, 430, 48, 10+i)
+	}
+	var list string
+	for _, a := range w.adapters {
+		list += a.Name + " : " + a.GUID + "\r\n"
+	}
+	w.control(h, "EDIT", list, 0x800|4|0x200000, 20, 494, 790, 56, 0)
+	w.control(h, "BUTTON", "تثبيت / إصلاح — Install / Repair", 0x10000, 20, 566, 380, 44, 1)
+	w.control(h, "BUTTON", "إزالة — Remove", 0x10000, 430, 566, 380, 44, 2)
+	w.status = w.control(h, "EDIT", "يحافظ الوضع العادي على إعدادات DHCP. / Normal mode preserves client addressing.", 0x800|4, 20, 626, 790, 64, 99)
+}
+
 func (w *wizard) adaptors() {
 	a, e := setup.DiscoverNetworkAdapters(context.Background())
 	if e == nil {

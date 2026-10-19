@@ -93,8 +93,8 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 	if user.Portal != "staff" {
 		return event, false, false, nil
 	}
-	queue := user.Can("queue.read") || user.Can("queue.manage") || user.Can("visits.manage")
-	intake := user.Can("visits.intake")
+	queue := user.Can("queue.read") || core.CanAny(user, core.ReadPermissionEntry("queue.manage")) || core.CanAny(user, core.ReadPermissionEntry("visits.manage"))
+	intake := core.CanAny(user, core.ReadPermissionEntry("visits.intake"))
 	prefix := func(values ...string) bool {
 		for _, value := range values {
 			if strings.HasPrefix(event.Action, value) {
@@ -138,12 +138,12 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 		return event, false, true, nil
 	}
 	if prefix("appointment.") {
-		if user.Can("patients.read") || user.Can("appointments.manage") {
+		if user.Can("patients.read") || core.CanAny(user, core.ReadPermissionEntry("appointments.manage")) {
 			return event, true, true, nil
 		}
 		if queue {
 			switch event.Action {
-			case "appointment.book", "appointment.update", "appointment.swap", "appointment.reorder", "appointment.cancel", "appointment.no_show", "appointment.funding":
+			case "appointment.book", "appointment.update", "appointment.swap", "appointment.reorder", "appointment.cancel", "appointment.no_show", "appointment.funding", "appointment.restore":
 				// Coarse invalidation also covers removal when today's appointment
 				// moves to a future date, without exposing any appointment metadata.
 				return changed()
@@ -152,16 +152,16 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 		return event, false, true, nil
 	}
 	if event.Action == "patient.update" || event.Action == "patient.merge" || event.Action == "patient.guardian_demographics" {
-		if event.Action == "patient.merge" && !queue && !intake && !user.Can("patients.read") && actor != user.ID && !user.Can("settings.manage") {
+		if event.Action == "patient.merge" && !queue && !intake && !user.Can("patients.read") && actor != user.ID && !core.CanAny(user, core.ReadPermissionEntry("settings.manage")) {
 			for _, permission := range []string{"clinical.read", "clinical.sign", "results.capture", "attachments.upload", "tasks.manage", "payments.record", "payments.verify", "refunds.request", "refunds.approve", "refunds.execute", "chat.use", "guardians.manage"} {
-				if user.Can(permission) {
+				if core.CanAny(user, core.ReadPermissionEntry(permission)) {
 					event.Action = "patient.family.changed"
 					event.Resource = "patients"
 					return event, true, true, nil
 				}
 			}
 		}
-		if actor == user.ID || user.Can("settings.manage") {
+		if actor == user.ID || core.CanAny(user, core.ReadPermissionEntry("settings.manage")) {
 			return event, false, false, nil
 		}
 		identityChanged := func() (Event, bool, bool, error) {
@@ -169,7 +169,7 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 			event.Resource = "patients"
 			return event, true, true, nil
 		}
-		if queue || user.Can("appointments.manage") {
+		if queue || core.CanAny(user, core.ReadPermissionEntry("appointments.manage")) {
 			return identityChanged()
 		}
 		if intake {
@@ -185,8 +185,8 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 	}
 	financial := prefix("payment.", "transfer.", "refund.", "charge.", "register.")
 	clinical := prefix("record.", "clinical.", "test.", "external.")
-	financialAllowed := user.Can("payments.record") || user.Can("payments.verify") || user.Can("refunds.approve") || user.Can("refunds.execute")
-	clinicalAllowed := user.Can("clinical.read") || ((prefix("test.", "external.")) && user.Can("results.capture")) || (prefix("external.") && user.Can("clinical.sign"))
+	financialAllowed := core.CanAny(user, core.ReadPermissionEntry("payments.record|payments.verify|refunds.approve|refunds.execute"))
+	clinicalAllowed := user.Can("clinical.read") || ((prefix("test.", "external.")) && core.CanAny(user, core.ReadPermissionEntry("results.capture"))) || (prefix("external.") && user.Can("clinical.sign"))
 	limitedRefresh := (financial && !financialAllowed) || (clinical && !clinicalAllowed)
 	if limitedRefresh && queue {
 		return changed()
@@ -231,7 +231,7 @@ func (a *App) receptionFamilyPresent(ctx context.Context, patient string) (bool,
 // subscribers through projections within their existing appointment/queue scope.
 func (a *App) bookingRequestEvent(ctx context.Context, user core.Actor, actor string, event Event) (Event, bool, error) {
 	if user.Portal == "staff" {
-		if user.Can("appointments.review") {
+		if core.CanAny(user, "appointments.review|appointments.read") {
 			if event.Action == "booking_request.create" {
 				event.Action = "booking_request.changed"
 				event.Resource = "requests"
@@ -252,12 +252,12 @@ func (a *App) bookingRequestEvent(ctx context.Context, user core.Actor, actor st
 		if err != nil {
 			return Event{}, false, err
 		}
-		if user.Can("appointments.manage") || user.Can("patients.read") {
+		if core.CanAny(user, core.ReadPermissionEntry("appointments.manage")) || user.Can("patients.read") {
 			event.Action = "appointment.book"
 			event.Resource = appointment
 			return event, true, nil
 		}
-		if user.Can("queue.read") || user.Can("queue.manage") || user.Can("visits.manage") {
+		if user.Can("queue.read") || core.CanAny(user, core.ReadPermissionEntry("queue.manage")) || core.CanAny(user, core.ReadPermissionEntry("visits.manage")) {
 			event.Action = "reception.queue.changed"
 			event.Resource = "queue"
 			return event, true, nil

@@ -28,13 +28,18 @@ type Service struct {
 func New(e *core.Engine, v Vault) *Service { return &Service{e: e, v: v} }
 func (s *Service) Register(m *http.ServeMux, mw core.Middleware) {
 	m.Handle("POST /api/v1/staff/print-paper-assets", mw("printing.manage", s.uploadPaper))
-	m.Handle("GET /api/v1/staff/print-paper-assets/{id}", mw("printing.manage|records.print", s.paperAsset))
+	m.Handle("POST /api/v1/staff/print-templates/preview", mw(core.ReadPermissionEntry("printing.manage"), s.preview))
+	m.Handle("GET /api/v1/staff/print-paper-assets/{id}", mw(core.ReadPermissionEntry("printing.manage|records.print"), s.paperAsset))
 	routes := []struct {
 		method, path, perm string
 		fn                 http.HandlerFunc
-	}{{"GET", "staff/print-templates", "printing.manage|records.print", s.templates}, {"POST", "staff/print-templates", "printing.manage", s.createTemplate}, {"POST", "staff/print-templates/{id}/draft", "printing.manage", s.cloneTemplate}, {"POST", "staff/print-templates/{id}/preview", "printing.manage|records.print", s.preview}, {"POST", "staff/print-templates/{id}/test", "printing.manage", s.testTemplate}, {"POST", "staff/print-templates/{id}/publish", "printing.manage", s.publishTemplate}, {"POST", "staff/records/{id}/print", "records.print", s.printRecord}, {"GET", "staff/print-artifacts/{id}", "records.read|clinical.read", s.artifact}, {"GET", "guardian/print-artifacts/{id}", "guardian.records.read", s.artifact}, {"GET", "staff/print-artifacts", "records.read|clinical.read", s.artifacts}, {"GET", "guardian/print-artifacts", "guardian.records.read", s.artifacts}, {"GET", "staff/records/export", "clinical.read", s.recordsExport}, {"GET", "guardian/records/export", "guardian.records.read", s.recordsExport}, {"GET", "staff/reports/export", "reports.read", s.report}, {"GET", "staff/growth-packs", "growth.manage", s.packs}, {"POST", "staff/growth-packs", "growth.manage", s.createPack}, {"POST", "staff/growth-packs/{id}/validate", "growth.manage", s.validatePack}, {"POST", "staff/growth-packs/{id}/activate", "growth.manage", s.activatePack}, {"GET", "staff/patients/{id}/growth", "clinical.read", s.growth}}
+	}{{"GET", "staff/print-templates", "printing.manage|records.print", s.templates}, {"POST", "staff/print-templates", "printing.manage", s.createTemplate}, {"POST", "staff/print-templates/{id}/draft", "printing.manage", s.cloneTemplate}, {"POST", "staff/print-templates/{id}/preview", "printing.manage|records.print", s.preview}, {"POST", "staff/print-templates/{id}/test", "printing.manage", s.testTemplate}, {"POST", "staff/print-templates/{id}/publish", "printing.manage", s.publishTemplate}, {"POST", "staff/records/{id}/print", "records.print", s.printRecord}, {"GET", "staff/print-artifacts/{id}", "records.read|clinical.read", s.artifact}, {"GET", "guardian/print-artifacts/{id}", "guardian.records.read", s.artifact}, {"GET", "staff/print-artifacts", "records.read|clinical.read", s.artifacts}, {"GET", "guardian/print-artifacts", "guardian.records.read", s.artifacts}, {"GET", "staff/records/export", "clinical.read", s.recordsExport}, {"GET", "guardian/records/export", "guardian.records.read", s.recordsExport}, {"GET", "staff/reports/export", "reports.read", s.report}}
 	for _, route := range routes {
-		m.Handle(route.method+" /api/v1/"+route.path, mw(route.perm, route.fn))
+		entry := route.perm
+		if route.method == http.MethodGet || strings.HasSuffix(route.path, "/preview") {
+			entry = core.ReadPermissionEntry(entry)
+		}
+		m.Handle(route.method+" /api/v1/"+route.path, mw(entry, route.fn))
 	}
 }
 func docError(err error) error {
@@ -82,12 +87,12 @@ const templateCols = "id,name,body,status,tested_at,tested_by,test_reason,versio
 
 func (s *Service) templates(w http.ResponseWriter, r *http.Request) {
 	actor := core.ActorFrom(r.Context())
-	if actor.Portal != "staff" || !(actor.Can("printing.manage") || actor.Can("records.print")) {
+	if actor.Portal != "staff" || !(core.CanAny(actor, "printing.manage|printing.create|printing.read") || actor.Can("records.print")) {
 		core.Fail(w, r, core.E("forbidden", 403))
 		return
 	}
 	filter := ""
-	if !actor.Can("printing.manage") {
+	if !core.CanAny(actor, "printing.manage|printing.create|printing.read") {
 		filter = " WHERE status='published'"
 	}
 	rows, err := s.e.DB.QueryContext(r.Context(), "SELECT "+templateCols+" FROM print_templates"+filter+" ORDER BY created_at DESC LIMIT 500")
@@ -154,30 +159,38 @@ func (s *Service) saveTemplate(w http.ResponseWriter, r *http.Request, clone boo
 }
 func (s *Service) preview(w http.ResponseWriter, r *http.Request) {
 	actor := core.ActorFrom(r.Context())
-	if actor.Portal != "staff" || !(actor.Can("printing.manage") || actor.Can("records.print")) {
+	if actor.Portal != "staff" || !(core.CanAny(actor, "printing.manage|printing.create|printing.read") || actor.Can("records.print")) {
 		core.Fail(w, r, core.E("forbidden", 403))
 		return
 	}
 	var p struct {
-		Body   Layout            `json:"body"`
-		Values map[string]string `json:"values"`
-		Format string            `json:"format"`
+		Body      Layout                 `json:"body"`
+		Values    map[string]string      `json:"values"`
+		Format    string                 `json:"format"`
+		Medicines []PrescriptionMedicine `json:"medicines,omitempty"`
 	}
 	if err := core.Decode(r, &p); err != nil {
 		core.Fail(w, r, err)
 		return
 	}
-	stored, err := scanTemplate(s.e.DB.QueryRowContext(r.Context(), "SELECT "+templateCols+" FROM print_templates WHERE id=?", r.PathValue("id")))
-	if err != nil {
-		core.Fail(w, r, docError(err))
+	customLayout := core.CanAny(actor, "printing.manage|printing.create")
+	if r.PathValue("id") == "" && !customLayout {
+		core.Fail(w, r, core.E("forbidden", 403))
 		return
 	}
-	if !actor.Can("printing.manage") {
-		if stored.Status != "published" {
-			core.Fail(w, r, core.E("published_template_required", 409))
+	if r.PathValue("id") != "" {
+		stored, err := scanTemplate(s.e.DB.QueryRowContext(r.Context(), "SELECT "+templateCols+" FROM print_templates WHERE id=?", r.PathValue("id")))
+		if err != nil {
+			core.Fail(w, r, docError(err))
 			return
 		}
-		p.Body = stored.Body
+		if !customLayout {
+			if !actor.Can("printing.read") && stored.Status != "published" {
+				core.Fail(w, r, core.E("published_template_required", 409))
+				return
+			}
+			p.Body = stored.Body
+		}
 	}
 	if err := validatePaperReference(s.e.DB, r.Context(), p.Body.ReferenceAssetID); err != nil {
 		core.Fail(w, r, err)
@@ -185,6 +198,9 @@ func (s *Service) preview(w http.ResponseWriter, r *http.Request) {
 	}
 	if p.Values == nil {
 		p.Values = map[string]string{}
+	}
+	if p.Medicines != nil {
+		p.Values["medicines"] = prescriptionMedicineText(p.Medicines)
 	}
 	if p.Body.Preprinted {
 		visible := map[string]bool{}
@@ -204,7 +220,7 @@ func (s *Service) preview(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	b, svg, err := Render(p.Body, p.Values)
+	b, svg, err := Render(p.Body, p.Values, p.Medicines)
 	if err != nil {
 		core.Fail(w, r, core.E("layout_overflow_or_invalid", 422))
 		return
@@ -365,7 +381,7 @@ func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 		if err = addClinicTemplateValues(r.Context(), tx, values); err != nil {
 			return nil, err
 		}
-		pdf, _, err := Render(t.Body, values)
+		pdf, _, err := Render(t.Body, values, recordMedicines(clinical["medicines"]))
 		if err != nil {
 			return nil, core.E("layout_overflow_or_invalid", 422)
 		}

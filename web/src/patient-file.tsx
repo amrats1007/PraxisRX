@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { westernDigits } from "./i18n";
+import { ApplicationScope } from "./application-access";
 import { download, parse, type Row } from "./api";
 import {
   Badge,
@@ -93,10 +94,10 @@ export function PatientFile({ clinic }: { clinic: Row }) {
           c.registryRead ||
           c.clinicalRead ||
           c.booking ||
-          c.captureResults ||
+          c.resultsRead ||
           c.uploadAttachments ||
           can("clinical.sign") ||
-          c.tasks ||
+          c.tasksRead ||
           receptionFinanceAccess(actor) ||
           c.messaging ||
           can("guardians.manage"),
@@ -121,14 +122,14 @@ export function PatientFile({ clinic }: { clinic: Row }) {
         label: ar ? "النتائج والمرفقات" : "Results and attachments",
         allowed:
           c.clinicalRead ||
-          c.captureResults ||
+          c.resultsRead ||
           c.uploadAttachments ||
           can("clinical.sign"),
       },
       {
         id: "tasks",
         label: ar ? "مهام الطفل" : "Patient tasks",
-        allowed: c.tasks,
+        allowed: c.tasksRead,
       },
       {
         id: "account",
@@ -143,7 +144,12 @@ export function PatientFile({ clinic }: { clinic: Row }) {
       {
         id: "family",
         label: ar ? "روابط الأسرة" : "Family links",
-        allowed: can("guardians.manage"),
+        allowed: [
+          "guardians.read",
+          "guardians.manage",
+          "guardians.create",
+          "guardians.delete",
+        ].some(can),
       },
     ].filter((tab) => tab.allowed),
     active = tabs.some((tab) => tab.id === selectedTab)
@@ -229,373 +235,391 @@ export function PatientFile({ clinic }: { clinic: Row }) {
       </p>
     );
   return (
-    <section className="patient-file reception-app-panel">
-      <div className="patient-file-search">
-        {c.registryRead ? (
-          <PatientSearch
-            value={selection?.patientName || ""}
-            onSelect={choose}
-            onNew={() => navigate?.("reception")}
-            label={ar ? "ابحث عن ملف المريض" : "Find a patient file"}
-            showNew={false}
-          />
-        ) : (
-          <form
-            className="toolbar"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (knownId.trim()) choose({ id: knownId.trim() });
+    <ApplicationScope
+      id={
+        (
+          {
+            visits: "clinical",
+            appointments: "appointments",
+            results: "results",
+            tasks: "tasks",
+            account: "payments",
+            messages: "chat",
+            family: "guardians",
+          } as Record<string, string>
+        )[active] || "patients"
+      }
+    >
+      <section className="patient-file reception-app-panel">
+        <div className="patient-file-search">
+          {c.registryRead ? (
+            <PatientSearch
+              value={selection?.patientName || ""}
+              onSelect={choose}
+              onNew={() => navigate?.("reception")}
+              label={ar ? "ابحث عن ملف المريض" : "Find a patient file"}
+              showNew={false}
+            />
+          ) : (
+            <form
+              className="toolbar"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (knownId.trim()) choose({ id: knownId.trim() });
+              }}
+            >
+              <label className="field">
+                <span>
+                  {ar ? "معرّف الطفل المعروف" : "Known child identifier"}
+                </span>
+                <input
+                  aria-label={
+                    ar ? "معرّف الطفل المعروف" : "Known child identifier"
+                  }
+                  value={knownId}
+                  onChange={(e) => setKnownId(e.target.value)}
+                />
+              </label>
+              <button type="submit">
+                {ar ? "فتح الأقسام المخوّلة" : "Open authorized sections"}
+              </button>
+            </form>
+          )}
+          <button
+            onClick={() => {
+              patient.reload();
+              setRefresh((v) => v + 1);
             }}
           >
-            <label className="field">
-              <span>
-                {ar ? "معرّف الطفل المعروف" : "Known child identifier"}
-              </span>
-              <input
-                aria-label={
-                  ar ? "معرّف الطفل المعروف" : "Known child identifier"
-                }
-                value={knownId}
-                onChange={(e) => setKnownId(e.target.value)}
-              />
-            </label>
-            <button type="submit">
-              {ar ? "فتح الأقسام المخوّلة" : "Open authorized sections"}
-            </button>
-          </form>
-        )}
-        <button
-          onClick={() => {
-            patient.reload();
-            setRefresh((v) => v + 1);
-          }}
-        >
-          {ar ? "تحديث الملف" : "Refresh file"}
-        </button>
-        {selection && (
-          <button onClick={clear}>
-            {ar ? "مسح الطفل المحدد" : "Clear selected child"}
+            {ar ? "تحديث الملف" : "Refresh file"}
           </button>
-        )}
-      </div>
-      {selection ? (
-        <>
-          <Card className="patient-file-header reception-file-identity">
-            <div className="patient-file-identity">
-              <div>
-                <h2>
-                  <PatientName>
-                    {identity.name ||
-                      selection.patientName ||
-                      (ar ? "ملف الطفل" : "Patient file")}
-                  </PatientName>
-                </h2>
-                {c.registryRead && patient.data && (
-                  <p>
-                    {patientBirthDate(patient.data, lang)} ·{" "}
-                    {receptionAge(patient.data.dob, day(), lang)} ·{" "}
-                    {westernDigits(patient.data.phone) || "—"}
-                  </p>
-                )}
-                <p className="reception-file-number">
-                  <PatientNationalIdBadge patient={identity} />{" "}
-                  {ar ? "رقم المريض: " : "Patient number: "}
-                  <bdi dir="ltr">{patientNumber}</bdi>
-                  {c.registryRead && patient.data?.address && (
-                    <span>{patient.data.address}</span>
+          {selection && (
+            <button onClick={clear}>
+              {ar ? "مسح الطفل المحدد" : "Clear selected child"}
+            </button>
+          )}
+        </div>
+        {selection ? (
+          <>
+            <Card className="patient-file-header reception-file-identity">
+              <div className="patient-file-identity">
+                <div>
+                  <h2>
+                    <PatientName>
+                      {identity.name ||
+                        selection.patientName ||
+                        (ar ? "ملف الطفل" : "Patient file")}
+                    </PatientName>
+                  </h2>
+                  {c.registryRead && patient.data && (
+                    <p>
+                      {patientBirthDate(patient.data, lang)} ·{" "}
+                      {receptionAge(patient.data.dob, day(), lang)} ·{" "}
+                      {westernDigits(patient.data.phone) || "—"}
+                    </p>
                   )}
-                </p>
-                <button
-                  aria-expanded={showId}
-                  aria-controls="patient-file-identifier"
-                  onClick={() => setShowId(!showId)}
-                >
-                  {ar ? "معرّف المريض الحالي" : "Current patient identifier"}
-                </button>
-                {showId && (
-                  <p id="patient-file-identifier">
+                  <p className="reception-file-number">
+                    <PatientNationalIdBadge patient={identity} />{" "}
+                    {ar ? "رقم المريض: " : "Patient number: "}
                     <bdi dir="ltr">{patientNumber}</bdi>
-                    <button
-                      disabled={patientNumber === "—"}
-                      onClick={() =>
-                        navigator.clipboard
-                          .writeText(patientNumber)
-                          .then(() =>
-                            notify(
-                              ar
-                                ? "تم نسخ معرّف المريض"
-                                : "Patient identifier copied",
-                            ),
-                          )
-                          .catch((e) => notify(e.message, true))
-                      }
-                    >
-                      {ar ? "نسخ المعرّف" : "Copy identifier"}
-                    </button>
-                    {group && group !== selection.patientId && (
-                      <>
-                        <br />
-                        {ar
-                          ? "مرجع تجميع التاريخ: "
-                          : "History grouping reference: "}
-                        <bdi dir="ltr">{canonicalNumber}</bdi>
-                      </>
+                    {c.registryRead && patient.data?.address && (
+                      <span>{patient.data.address}</span>
                     )}
                   </p>
-                )}
-                {selection.visitId && (
-                  <p className="muted">
-                    {ar
-                      ? "الزيارة المحددة محفوظة لهوية المصدر الأصلية: "
-                      : "Selected visit retains its original source identity: "}
-                    <bdi>{selection.visitId}</bdi>
-                  </p>
-                )}
-              </div>
-              <div className="row-actions">
-                {workspaceNavigation(actor, "work").some(
-                  (item) => item.id === "reception",
-                ) && (
                   <button
-                    onClick={() =>
-                      navigate?.("reception", {
-                        ...selection,
-                        canonicalPatientId: group || selection.patientId,
-                      })
-                    }
+                    aria-expanded={showId}
+                    aria-controls="patient-file-identifier"
+                    onClick={() => setShowId(!showId)}
                   >
-                    {ar ? "العودة لمكتب الاستقبال" : "Return to reception"}
+                    {ar ? "معرّف المريض الحالي" : "Current patient identifier"}
                   </button>
-                )}
-                {c.registryRead && c.registryWrite && patient.data && (
-                  <button onClick={() => setEdit(true)}>
-                    {ar ? "تعديل بيانات الطفل" : "Edit patient details"}
-                  </button>
-                )}
-              </div>
-            </div>
-          </Card>
-          <div
-            className="patient-file-tabs"
-            role="tablist"
-            aria-label={ar ? "أقسام ملف الطفل" : "Patient file sections"}
-          >
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                role="tab"
-                aria-selected={active === tab.id}
-                aria-controls={`patient-file-${tab.id}`}
-                id={`patient-tab-${tab.id}`}
-                tabIndex={active === tab.id ? 0 : -1}
-                onKeyDown={(e) => {
-                  const at = tabs.findIndex((item) => item.id === tab.id);
-                  let next = at;
-                  if (e.key === "Home") next = 0;
-                  else if (e.key === "End") next = tabs.length - 1;
-                  else if (e.key === "ArrowRight")
-                    next = (at + (ar ? -1 : 1) + tabs.length) % tabs.length;
-                  else if (e.key === "ArrowLeft")
-                    next = (at + (ar ? 1 : -1) + tabs.length) % tabs.length;
-                  else return;
-                  e.preventDefault();
-                  setTab(tabs[next].id);
-                  document
-                    .getElementById(`patient-tab-${tabs[next].id}`)
-                    ?.focus();
-                }}
-                onClick={() => setTab(tab.id)}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-          <section
-            role="tabpanel"
-            id={`patient-file-${active}`}
-            aria-labelledby={`patient-tab-${active}`}
-            key={`${selection.patientId}|${refresh}|${active}`}
-          >
-            {active === "overview" && (
-              <div className="reception-file-overview">
-                {c.registryRead && (
-                  <article className="reception-app-row">
-                    <strong>
-                      {ar
-                        ? "البيانات الأساسية والأسرة"
-                        : "Basic details and family"}
-                    </strong>
-                    <small>
-                      {patient.data?.guardianName ||
-                        patient.data?.phone ||
-                        (ar
-                          ? "أرقام التواصل · العلاقة بولي الأمر · سجل تعديلات الهوية"
-                          : "Contact details · Family relationships · Identity amendment history")}
-                    </small>
-                    <div className="row-actions">
-                      <button onClick={() => setTab("details")}>
-                        {ar ? "البيانات الأساسية" : "Basic details"}
+                  {showId && (
+                    <p id="patient-file-identifier">
+                      <bdi dir="ltr">{patientNumber}</bdi>
+                      <button
+                        disabled={patientNumber === "—"}
+                        onClick={() =>
+                          navigator.clipboard
+                            .writeText(patientNumber)
+                            .then(() =>
+                              notify(
+                                ar
+                                  ? "تم نسخ معرّف المريض"
+                                  : "Patient identifier copied",
+                              ),
+                            )
+                            .catch((e) => notify(e.message, true))
+                        }
+                      >
+                        {ar ? "نسخ المعرّف" : "Copy identifier"}
                       </button>
-                      {can("guardians.manage") && (
-                        <button onClick={() => setTab("family")}>
-                          {ar ? "روابط الأسرة" : "Family links"}
-                        </button>
+                      {group && group !== selection.patientId && (
+                        <>
+                          <br />
+                          {ar
+                            ? "مرجع تجميع التاريخ: "
+                            : "History grouping reference: "}
+                          <bdi dir="ltr">{canonicalNumber}</bdi>
+                        </>
                       )}
-                    </div>
-                  </article>
-                )}
-                {(c.clinicalRead || c.booking) && (
-                  <article className="reception-app-row">
-                    <strong>
-                      {ar ? "الزيارات والمواعيد" : "Visits and appointments"}
-                    </strong>
-                    <small>
+                    </p>
+                  )}
+                  {selection.visitId && (
+                    <p className="muted">
                       {ar
-                        ? "زيارة اليوم · الزيارات السابقة · المواعيد المرتبطة بالطفل"
-                        : "Today's visit · Previous visits · Appointments linked to the child"}
-                    </small>
-                    <div className="row-actions">
-                      {c.clinicalRead && (
-                        <button onClick={() => setTab("visits")}>
-                          {ar ? "عرض الزيارات" : "View visits"}
-                        </button>
-                      )}
-                      {c.booking && (
-                        <button onClick={() => setTab("appointments")}>
-                          {ar ? "عرض المواعيد" : "View appointments"}
-                        </button>
-                      )}
-                    </div>
-                  </article>
-                )}
-                {(c.clinicalRead ||
-                  c.captureResults ||
-                  c.uploadAttachments ||
-                  can("clinical.sign")) && (
-                  <article className="reception-app-row">
-                    <strong>
-                      {ar
-                        ? "ملف سريري حسب صلاحية الحساب"
-                        : "Clinical file according to account access"}
-                    </strong>
-                    <small>
-                      {ar
-                        ? "البيانات والنتائج والمرفقات المسموح بعرضها"
-                        : "Authorized clinical data, results and attachments"}
-                    </small>
-                    <button onClick={() => setTab("results")}>
-                      {ar
-                        ? "عرض النتائج والمرفقات"
-                        : "View results and attachments"}
+                        ? "الزيارة المحددة محفوظة لهوية المصدر الأصلية: "
+                        : "Selected visit retains its original source identity: "}
+                      <bdi>{selection.visitId}</bdi>
+                    </p>
+                  )}
+                </div>
+                <div className="row-actions">
+                  {workspaceNavigation(actor, "work").some(
+                    (item) => item.id === "reception",
+                  ) && (
+                    <button
+                      onClick={() =>
+                        navigate?.("reception", {
+                          ...selection,
+                          canonicalPatientId: group || selection.patientId,
+                        })
+                      }
+                    >
+                      {ar ? "العودة لمكتب الاستقبال" : "Return to reception"}
                     </button>
-                  </article>
-                )}
-                {receptionFinanceAccess(actor) && (
-                  <article className="reception-app-row">
-                    <strong>
-                      {ar ? "الحساب المالي" : "Financial account"}
-                    </strong>
-                    <small>
-                      {ar
-                        ? "الرسوم والمدفوعات والإيصالات حسب الصلاحية"
-                        : "Charges, payments and receipts according to account access"}
-                    </small>
-                    <button onClick={() => setTab("account")}>
-                      {ar ? "عرض حساب الطفل" : "View patient account"}
+                  )}
+                  {c.registryRead && c.registryWrite && patient.data && (
+                    <button onClick={() => setEdit(true)}>
+                      {ar ? "تعديل بيانات الطفل" : "Edit patient details"}
                     </button>
-                  </article>
-                )}
-                {c.tasks && (
-                  <article className="reception-app-row">
-                    <strong>{ar ? "مهام الطفل" : "Patient tasks"}</strong>
-                    <button onClick={() => setTab("tasks")}>
-                      {ar ? "عرض المهام" : "View tasks"}
-                    </button>
-                  </article>
-                )}
-                {c.messaging && (
-                  <article className="reception-app-row">
-                    <strong>{ar ? "مراسلات الأسرة" : "Family messages"}</strong>
-                    <button onClick={() => setTab("messages")}>
-                      {ar ? "عرض المحادثات" : "View conversations"}
-                    </button>
-                  </article>
-                )}
+                  )}
+                </div>
               </div>
-            )}
-            {active === "details" && (
-              <State resource={patient}>
-                {patient.data && <PatientDetails patient={patient.data} />}
-              </State>
-            )}
-            {active === "visits" && (
-              <>
-                <PatientVisitHistory
-                  patientId={selection.patientId}
-                  onVisit={openVisit}
-                />
-                {selection.visitId && (
-                  <PatientClinicalHistory
+            </Card>
+            <div
+              className="patient-file-tabs"
+              role="tablist"
+              aria-label={ar ? "أقسام ملف الطفل" : "Patient file sections"}
+            >
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  role="tab"
+                  aria-selected={active === tab.id}
+                  aria-controls={`patient-file-${tab.id}`}
+                  id={`patient-tab-${tab.id}`}
+                  tabIndex={active === tab.id ? 0 : -1}
+                  onKeyDown={(e) => {
+                    const at = tabs.findIndex((item) => item.id === tab.id);
+                    let next = at;
+                    if (e.key === "Home") next = 0;
+                    else if (e.key === "End") next = tabs.length - 1;
+                    else if (e.key === "ArrowRight")
+                      next = (at + (ar ? -1 : 1) + tabs.length) % tabs.length;
+                    else if (e.key === "ArrowLeft")
+                      next = (at + (ar ? 1 : -1) + tabs.length) % tabs.length;
+                    else return;
+                    e.preventDefault();
+                    setTab(tabs[next].id);
+                    document
+                      .getElementById(`patient-tab-${tabs[next].id}`)
+                      ?.focus();
+                  }}
+                  onClick={() => setTab(tab.id)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <section
+              role="tabpanel"
+              id={`patient-file-${active}`}
+              aria-labelledby={`patient-tab-${active}`}
+              key={`${selection.patientId}|${refresh}|${active}`}
+            >
+              {active === "overview" && (
+                <div className="reception-file-overview">
+                  {c.registryRead && (
+                    <article className="reception-app-row">
+                      <strong>
+                        {ar
+                          ? "البيانات الأساسية والأسرة"
+                          : "Basic details and family"}
+                      </strong>
+                      <small>
+                        {patient.data?.guardianName ||
+                          patient.data?.phone ||
+                          (ar
+                            ? "أرقام التواصل · العلاقة بولي الأمر · سجل تعديلات الهوية"
+                            : "Contact details · Family relationships · Identity amendment history")}
+                      </small>
+                      <div className="row-actions">
+                        <button onClick={() => setTab("details")}>
+                          {ar ? "البيانات الأساسية" : "Basic details"}
+                        </button>
+                        {can("guardians.manage") && (
+                          <button onClick={() => setTab("family")}>
+                            {ar ? "روابط الأسرة" : "Family links"}
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  )}
+                  {(c.clinicalRead || c.booking) && (
+                    <article className="reception-app-row">
+                      <strong>
+                        {ar ? "الزيارات والمواعيد" : "Visits and appointments"}
+                      </strong>
+                      <small>
+                        {ar
+                          ? "زيارة اليوم · الزيارات السابقة · المواعيد المرتبطة بالطفل"
+                          : "Today's visit · Previous visits · Appointments linked to the child"}
+                      </small>
+                      <div className="row-actions">
+                        {c.clinicalRead && (
+                          <button onClick={() => setTab("visits")}>
+                            {ar ? "عرض الزيارات" : "View visits"}
+                          </button>
+                        )}
+                        {c.booking && (
+                          <button onClick={() => setTab("appointments")}>
+                            {ar ? "عرض المواعيد" : "View appointments"}
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  )}
+                  {(c.clinicalRead ||
+                    c.resultsRead ||
+                    c.uploadAttachments ||
+                    can("clinical.sign")) && (
+                    <article className="reception-app-row">
+                      <strong>
+                        {ar
+                          ? "ملف سريري حسب صلاحية الحساب"
+                          : "Clinical file according to account access"}
+                      </strong>
+                      <small>
+                        {ar
+                          ? "البيانات والنتائج والمرفقات المسموح بعرضها"
+                          : "Authorized clinical data, results and attachments"}
+                      </small>
+                      <button onClick={() => setTab("results")}>
+                        {ar
+                          ? "عرض النتائج والمرفقات"
+                          : "View results and attachments"}
+                      </button>
+                    </article>
+                  )}
+                  {receptionFinanceAccess(actor) && (
+                    <article className="reception-app-row">
+                      <strong>
+                        {ar ? "الحساب المالي" : "Financial account"}
+                      </strong>
+                      <small>
+                        {ar
+                          ? "الرسوم والمدفوعات والإيصالات حسب الصلاحية"
+                          : "Charges, payments and receipts according to account access"}
+                      </small>
+                      <button onClick={() => setTab("account")}>
+                        {ar ? "عرض حساب الطفل" : "View patient account"}
+                      </button>
+                    </article>
+                  )}
+                  {c.tasks && (
+                    <article className="reception-app-row">
+                      <strong>{ar ? "مهام الطفل" : "Patient tasks"}</strong>
+                      <button onClick={() => setTab("tasks")}>
+                        {ar ? "عرض المهام" : "View tasks"}
+                      </button>
+                    </article>
+                  )}
+                  {c.messaging && (
+                    <article className="reception-app-row">
+                      <strong>
+                        {ar ? "مراسلات الأسرة" : "Family messages"}
+                      </strong>
+                      <button onClick={() => setTab("messages")}>
+                        {ar ? "عرض المحادثات" : "View conversations"}
+                      </button>
+                    </article>
+                  )}
+                </div>
+              )}
+              {active === "details" && (
+                <State resource={patient}>
+                  {patient.data && <PatientDetails patient={patient.data} />}
+                </State>
+              )}
+              {active === "visits" && (
+                <>
+                  <PatientVisitHistory
                     patientId={selection.patientId}
-                    visitId={selection.visitId}
+                    onVisit={openVisit}
                   />
-                )}
-              </>
-            )}
-            {active === "appointments" && (
-              <PatientAppointments
-                patientId={selection.patientId}
-                clinic={clinic}
-              />
-            )}
-            {active === "results" && (
-              <PatientResultHistory
-                patientId={selection.patientId}
-                visitId={selection.visitId}
-              />
-            )}
-            {active === "tasks" && (
-              <PatientTasks patientId={selection.patientId} />
-            )}
-            {active === "account" && (
-              <PatientAccount patientId={selection.patientId} />
-            )}
-            {active === "messages" && (
-              <PatientMessages patientId={selection.patientId} />
-            )}
-            {active === "family" && (
-              <PatientGuardianLinks
-                patient={
-                  patient.data || {
-                    id: selection.patientId,
-                    name: selection.patientName,
+                  {selection.visitId && (
+                    <PatientClinicalHistory
+                      patientId={selection.patientId}
+                      visitId={selection.visitId}
+                    />
+                  )}
+                </>
+              )}
+              {active === "appointments" && (
+                <PatientAppointments
+                  patientId={selection.patientId}
+                  clinic={clinic}
+                />
+              )}
+              {active === "results" && (
+                <PatientResultHistory
+                  patientId={selection.patientId}
+                  visitId={selection.visitId}
+                />
+              )}
+              {active === "tasks" && (
+                <PatientTasks patientId={selection.patientId} />
+              )}
+              {active === "account" && (
+                <PatientAccount patientId={selection.patientId} />
+              )}
+              {active === "messages" && (
+                <PatientMessages patientId={selection.patientId} />
+              )}
+              {active === "family" && (
+                <PatientGuardianLinks
+                  patient={
+                    patient.data || {
+                      id: selection.patientId,
+                      name: selection.patientName,
+                    }
                   }
-                }
-                visitId={selection.visitId}
+                  visitId={selection.visitId}
+                />
+              )}
+            </section>
+            {editOpen && patient.data && (
+              <RegistrationDialog
+                clinic={clinic}
+                patient={patient.data}
+                initialMode="booking"
+                onClose={() => setEdit(false)}
+                onSaved={() => {
+                  setEdit(false);
+                  patient.reload();
+                }}
               />
             )}
-          </section>
-          {editOpen && patient.data && (
-            <RegistrationDialog
-              clinic={clinic}
-              patient={patient.data}
-              initialMode="booking"
-              onClose={() => setEdit(false)}
-              onSaved={() => {
-                setEdit(false);
-                patient.reload();
-              }}
-            />
-          )}
-        </>
-      ) : (
-        <p className="callout">
-          {ar
-            ? "اختر طفلًا لعرض أقسام ملفه حسب صلاحيات حسابك"
-            : "Select a child to view the sections authorized for your account"}
-        </p>
-      )}
-    </section>
+          </>
+        ) : (
+          <p className="callout">
+            {ar
+              ? "اختر طفلًا لعرض أقسام ملفه حسب صلاحيات حسابك"
+              : "Select a child to view the sections authorized for your account"}
+          </p>
+        )}
+      </section>
+    </ApplicationScope>
   );
 }
 function PatientDetails({ patient }: { patient: Row }) {
@@ -776,12 +800,22 @@ function PatientResultHistory({
     can = (p: string) => hasPermission(actor, p),
     query = `patientId=${encodeURIComponent(patientId)}${visitId ? "&visitId=" + encodeURIComponent(visitId) : ""}&limit=25`;
   const tests = useResource<Row[]>(
-      ["clinical.read", "clinical.write", "results.capture"].some(can)
+      [
+        "clinical.read",
+        "clinical.write",
+        "results.capture",
+        "results.read",
+      ].some(can)
         ? `/staff/test-orders?${query}`
         : null,
     ),
     external = useResource<Row[]>(
-      ["clinical.read", "clinical.sign", "results.capture"].some(can)
+      [
+        "clinical.read",
+        "clinical.sign",
+        "results.capture",
+        "results.read",
+      ].some(can)
         ? `/staff/external-results?${query}`
         : null,
     ),
@@ -857,7 +891,9 @@ function PatientTasks({ patientId }: { patientId: string }) {
   const { actor, lang } = useApp(),
     ar = lang === "ar",
     tasks = useResource<Row[]>(
-      hasPermission(actor, "tasks.manage")
+      ["tasks.read", "tasks.manage", "tasks.delete"].some((permission) =>
+        hasPermission(actor, permission),
+      )
         ? `/staff/tasks?patientId=${encodeURIComponent(patientId)}&limit=25`
         : null,
     );

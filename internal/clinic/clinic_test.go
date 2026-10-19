@@ -33,6 +33,9 @@ func setup(t *testing.T) *harness {
 			t.Fatal(err)
 		}
 	}
+	if _, err = db.Exec(`UPDATE users SET permissions='["*"]' WHERE id='s'`); err != nil {
+		t.Fatal(err)
+	}
 	mux := http.NewServeMux()
 	e := core.New(db)
 	e.Now = func() time.Time { return time.Date(2026, 10, 6, 9, 0, 0, 0, time.UTC) }

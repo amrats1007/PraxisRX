@@ -48,16 +48,16 @@
   min-width: 0;
 }
 .doctor-app-card-copy strong {
-  font-size: 13px;
+  font-size: var(--font-size-small);
   font-weight: 700;
-  line-height: 1.4;
+  line-height: var(--line-body);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .doctor-app-card-copy small {
-  font-size: 11px;
-  line-height: 1.4;
+  font-size: var(--font-size-small);
+  line-height: var(--line-label);
   font-weight: 400;
   color: var(--muted);
   white-space: nowrap;
@@ -85,14 +85,14 @@
   width: 100%;
 }
 .app-shell[data-doctor="true"] .page-heading h1 {
-  font-size: clamp(1.6rem, 2.3vw, 2.15rem);
+  font-size: var(--font-size-page);
   margin-block: 2px 6px;
 }
 .app-shell[data-doctor="true"] .page-heading p {
-  font-size: 13px;
+  font-size: var(--font-size-small);
 }
 .app-shell[data-doctor="true"] .page-heading .doctor-page-description {
-  font-size: 15px;
+  font-size: var(--font-size-small);
   margin-top: 6px;
 }
 .app-shell[data-doctor="true"] .card {
@@ -101,10 +101,10 @@
   min-width: 0;
 }
 .app-shell[data-doctor="true"] .card-title h2 {
-  font-size: 17px;
+  font-size: var(--font-size-section);
 }
 .app-shell[data-doctor="true"] table {
-  font-size: 14px;
+  font-size: var(--font-size-label);
 }
 .app-shell[data-doctor="true"] th {
   font-weight: 500;
@@ -123,7 +123,7 @@
 .app-shell[data-doctor="true"] .staff-home-intro h1 {
   margin-top: 0;
   margin-bottom: 0.5rem;
-  font-size: 22px;
+  font-size: var(--font-size-page);
 }
 .app-shell[data-doctor="true"] .staff-home-intro {
   background: transparent;
@@ -225,7 +225,7 @@
   text-align: start;
 }
 .app-shell[data-doctor="true"] .clinical-context > strong {
-  font-size: 21px;
+  font-size: var(--font-size-section);
   margin-inline-end: auto;
 }
 .app-shell[data-doctor="true"] .clinical-context > p {
@@ -234,10 +234,10 @@
 }
 .app-shell[data-doctor="true"] .clinical-context > small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 .app-shell[data-doctor="true"] .clinical-context > span {
-  font-size: 14px;
+  font-size: var(--font-size-body);
 }
 .app-shell[data-doctor="true"] .clinical-documentation-card {
   padding: 0;
@@ -438,7 +438,7 @@ html[dir="rtl"] .doctor-appointments .appointments-layout > * {
   max-width: 85%;
 }
 .doctor-chat .message p {
-  font-size: 14px;
+  font-size: var(--font-size-body);
 }
 .doctor-chat .conversation-card > .form-grid > fieldset {
   grid-template-columns: minmax(0, 1fr) auto;

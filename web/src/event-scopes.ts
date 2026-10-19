@@ -1,5 +1,6 @@
 export function resourceScope(path: string | null) {
   if (!path) return "";
+  if (path.includes("/application-access")) return "application-access";
   if (path.includes("/clinical-master-data")) return "settings";
   if (path.includes("/reception/preferences")) return "reception-preferences";
   if (path.includes("/reception/booking-position")) return "appointments";
@@ -9,7 +10,6 @@ export function resourceScope(path: string | null) {
   if (path.includes("/reception/day")) return "reception";
   if (path.includes("/notifications")) return "notifications";
   if (path.includes("/dashboard")) return "dashboard";
-  if (path.includes("/growth")) return "growth";
   if (path.includes("/print-")) return "printing";
   if (path.includes("/backups") || path.endsWith("/health")) return "backup";
   if (
@@ -42,6 +42,7 @@ export function resourceScope(path: string | null) {
   return "identity";
 }
 export function eventScopes(action: string) {
+  if (action.startsWith("application.")) return ["application-access"];
   if (action === "visit.finalize")
     return [
       "reception",
@@ -50,7 +51,6 @@ export function eventScopes(action: string) {
       "records",
       "tasks",
       "printing",
-      "growth",
       "patients",
     ];
   if (action === "patient.merge" || action === "patient.family.changed")
@@ -115,7 +115,6 @@ export function eventScopes(action: string) {
       "booking-requests",
       "chat",
       "attachments",
-      "growth",
     ];
   if (action === "session.changed")
     return [
@@ -146,7 +145,6 @@ export function eventScopes(action: string) {
       "patients",
       "tasks",
       "finance",
-      "growth",
     ];
   if (/^(record|clinical|test)\./.test(action))
     return [
@@ -154,7 +152,6 @@ export function eventScopes(action: string) {
       "records",
       "tests",
       "tasks",
-      "growth",
       "printing",
       "dashboard",
     ];
@@ -181,7 +178,6 @@ export function eventScopes(action: string) {
       "dashboard",
     ];
   if (/^(print|template)/.test(action)) return ["printing", "records"];
-  if (/^growth\./.test(action)) return ["growth", "settings"];
   if (/^backup\./.test(action)) return ["backup"];
   return [];
 }

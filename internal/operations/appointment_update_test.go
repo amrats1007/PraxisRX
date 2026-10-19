@@ -178,15 +178,20 @@ func TestAppointmentUpdateConcurrentOneWinner(t *testing.T) {
 		t.Fatal(wins, conflicts)
 	}
 }
-func TestAppointmentUpdateAttendedAndReasonRequired(t *testing.T) {
+func TestAppointmentUpdateWithoutReasonPreservesAuditAndRejectsAttendance(t *testing.T) {
 	h := setup(t)
 	id := booking(t, h, "p", "2026-10-06T13:00:00+03:00", "book")
 	code, _ := h.call("staff", "PUT", "appointments/"+id, `{"version":1,"startAt":"2026-10-06T14:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "no-reason")
-	if code != 400 {
+	if code != 200 {
 		t.Fatal(code)
 	}
+	var reason, actor string
+	var before, after int
+	if err := h.db.QueryRow(`SELECT json_extract(body,'$.reason'),actor_id,json_extract(body,'$.before.version'),json_extract(body,'$.after.version') FROM registry_history WHERE json_extract(body,'$.action')='appointment_update'`).Scan(&reason, &actor, &before, &after); err != nil || reason != "" || actor != "s" || before != 1 || after != 2 {
+		t.Fatal("Missing or fabricated update history", reason, actor, before, after, err)
+	}
 	arrival(t, h, "p", id, "arrive")
-	code, out := h.call("staff", "PUT", "appointments/"+id, updateBody(2, "2026-10-06T14:00:00+03:00"), "attended")
+	code, out := h.call("staff", "PUT", "appointments/"+id, updateBody(3, "2026-10-06T14:00:00+03:00"), "attended")
 	if code != 409 || out["error"].(map[string]any)["code"] != "appointment_already_attended" {
 		t.Fatal(code, out)
 	}

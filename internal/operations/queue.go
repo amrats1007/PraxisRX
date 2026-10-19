@@ -16,6 +16,45 @@ func (s *Service) queueDay() (string, error) {
 	return s.e.Now().In(loc).Format("2006-01-02"), nil
 }
 
+// Remove a waiting position without reapplying scheduled-time sorting or
+// changing room, completed, future or cancelled visits. The caller cancels the
+// removed visit in this same transaction.
+func (s *Service) removeWaitingQueuePosition(ctx context.Context, tx *sql.Tx, id string) error {
+	list, err := s.currentQueue(ctx, tx)
+	if err != nil {
+		return err
+	}
+	found := false
+	for _, visit := range list {
+		if visit["id"] == id && visit["status"] == "waiting" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return nil
+	}
+	return compactWaitingPositions(ctx, tx, list, id)
+}
+
+// Reuse the cohort's existing order, including a reasoned manual order. Room
+// occupants keep their historical rank but no longer reserve a waiting place.
+func compactWaitingPositions(ctx context.Context, tx *sql.Tx, list []map[string]any, excludeID string) error {
+	var rank int64
+	for _, visit := range list {
+		if visit["id"] == excludeID || visit["status"] != "waiting" {
+			continue
+		}
+		rank++
+		if visit["queueOrder"].(int64) != rank {
+			if _, err := tx.ExecContext(ctx, "UPDATE visits SET queue_order=?,version=version+1 WHERE id=?", rank, visit["id"]); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // A reasoned override lasts while any of its waiting cohort remains active,
 // including across midnight. Later arrivals append to that same queue.
 func (s *Service) autoOrderWaiting(ctx context.Context, tx *sql.Tx) error {

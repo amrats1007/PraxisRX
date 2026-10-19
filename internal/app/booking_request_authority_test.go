@@ -45,7 +45,7 @@ func TestBookingRequestHTTPRechecksOriginBeforeMutationAndReplay(t *testing.T) {
 		for _, change := range []string{"binding", "policy", "guardian disabled", "guardian portal", "reviewer session"} {
 			t.Run(map[bool]string{false: "fresh", true: "replay"}[replay]+"/"+change, func(t *testing.T) {
 				app, admin, _, id := bookingHTTPFixture(t)
-				reviewer := fileActor(t, app, "reviewer", "staff", []string{"appointments.review", "appointments.manage"})
+				reviewer := fileActor(t, app, "reviewer", "staff", []string{"appointments.review", "appointments.create"})
 				path := "/api/v1/staff/booking-requests/" + id + "/approve"
 				if replay {
 					fileStatus(t, fileJSON(t, app, reviewer, "POST", path, "approve", `{"version":1}`), 200)

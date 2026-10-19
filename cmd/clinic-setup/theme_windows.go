@@ -107,6 +107,7 @@ type wizardTheme struct {
 	Colors                                                  themeColors
 	BodyFont, LatinFont, HeadingFont, TitleFont, BrandFont  uintptr
 	LatinHeadingFont, LatinTitleFont                        uintptr
+	LabelFont, LatinLabelFont, SmallFont, LatinSmallFont    uintptr
 	backgroundBrush, surfaceBrush, softBrush, disabledBrush uintptr
 	fontResources                                           []uintptr
 	controlError                                            error
@@ -162,6 +163,18 @@ func (t *wizardTheme) TextFont() uintptr {
 	}
 	return t.BodyFont
 }
+func (t *wizardTheme) LabelTextFont() uintptr {
+	if t.Language == "en" {
+		return t.LatinLabelFont
+	}
+	return t.LabelFont
+}
+func (t *wizardTheme) SmallTextFont() uintptr {
+	if t.Language == "en" {
+		return t.LatinSmallFont
+	}
+	return t.SmallFont
+}
 func (t *wizardTheme) HeadingTextFont() uintptr {
 	if t.Language == "en" {
 		return t.LatinHeadingFont
@@ -212,13 +225,17 @@ func newWizardTheme(dpi int) (theme *wizardTheme, err error) {
 		family       string
 		size, weight int
 	}{
-		{&theme.BodyFont, "Noto Sans Arabic", 14, 400},
-		{&theme.LatinFont, "Inter", 14, 400},
-		{&theme.HeadingFont, "Noto Sans Arabic SemiBold", 16, 600},
-		{&theme.TitleFont, "Noto Sans Arabic SemiBold", 23, 600},
-		{&theme.BrandFont, "Inter SemiBold", 25, 600},
-		{&theme.LatinHeadingFont, "Inter SemiBold", 16, 600},
-		{&theme.LatinTitleFont, "Inter SemiBold", 23, 600},
+		{&theme.BodyFont, "Noto Sans Arabic", 16, 400},
+		{&theme.LatinFont, "Inter", 16, 400},
+		{&theme.LabelFont, "Noto Sans Arabic", 14, 400},
+		{&theme.LatinLabelFont, "Inter", 14, 400},
+		{&theme.SmallFont, "Noto Sans Arabic", 13, 400},
+		{&theme.LatinSmallFont, "Inter", 13, 400},
+		{&theme.HeadingFont, "Noto Sans Arabic SemiBold", 18, 600},
+		{&theme.TitleFont, "Noto Sans Arabic SemiBold", 24, 600},
+		{&theme.BrandFont, "Inter SemiBold", 24, 600},
+		{&theme.LatinHeadingFont, "Inter SemiBold", 18, 600},
+		{&theme.LatinTitleFont, "Inter SemiBold", 24, 600},
 	} {
 		*font.destination, err = theme.createFont(font.family, font.size, font.weight)
 		if err != nil {
@@ -268,7 +285,7 @@ func (t *wizardTheme) Close() {
 	t.detachThemeButtons()
 	t.detachStatusScrollControls()
 	t.detachFocusControls()
-	for _, object := range []*uintptr{&t.BodyFont, &t.LatinFont, &t.HeadingFont, &t.TitleFont, &t.BrandFont, &t.LatinHeadingFont, &t.LatinTitleFont, &t.backgroundBrush, &t.surfaceBrush, &t.softBrush, &t.disabledBrush} {
+	for _, object := range []*uintptr{&t.BodyFont, &t.LatinFont, &t.LabelFont, &t.LatinLabelFont, &t.SmallFont, &t.LatinSmallFont, &t.HeadingFont, &t.TitleFont, &t.BrandFont, &t.LatinHeadingFont, &t.LatinTitleFont, &t.backgroundBrush, &t.surfaceBrush, &t.softBrush, &t.disabledBrush} {
 		if *object != 0 {
 			procDeleteObject.Call(*object)
 			*object = 0
@@ -344,6 +361,14 @@ func (t *wizardTheme) DrawText(hdc uintptr, text string, rect themeRect, font ui
 func (t *wizardTheme) StyleControl(id int, hwnd uintptr) {
 	t.installFocusControl(hwnd)
 	font := t.TextFont()
+	var class [16]uint16
+	themeGetClassName.Call(hwnd, uintptr(unsafe.Pointer(&class[0])), uintptr(len(class)))
+	if name := windows.UTF16ToString(class[:]); strings.EqualFold(name, "STATIC") || strings.EqualFold(name, "BUTTON") {
+		font = t.LabelTextFont()
+	}
+	if id == controlStatus || id == errorLabelControl || id == networkCurrentControl || id == 4130 {
+		font = t.SmallTextFont()
+	}
 	if id == controlData || id == controlBackup || id == controlPassphrase || id == controlToken {
 		font = t.LatinFont
 	}
@@ -408,7 +433,7 @@ func (t *wizardTheme) DrawButton(item *drawItemInfo) bool {
 	if pressed {
 		textRect.Top += t.px(1)
 	}
-	font, flags := t.TextFont(), uint32(themeDrawTextCenter|themeDrawTextVCenter|themeDrawTextSingle)
+	font, flags := t.LabelTextFont(), uint32(themeDrawTextCenter|themeDrawTextVCenter|themeDrawTextSingle)
 	if t.Language == "ar" {
 		flags |= themeDrawTextRTL
 	}

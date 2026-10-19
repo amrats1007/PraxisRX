@@ -3,10 +3,39 @@
 package main
 
 import (
+	"encoding/binary"
 	"runtime"
 	"testing"
 	"unsafe"
 )
+
+func TestSetupTypographyUsesSharedScaleAtEachDPI(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	for _, dpi := range []int{96, 144, 192} {
+		theme, err := newWizardTheme(dpi)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, font := range []struct {
+			handle uintptr
+			size   int
+		}{
+			{theme.BodyFont, 16}, {theme.LatinFont, 16},
+			{theme.HeadingFont, 18}, {theme.LatinHeadingFont, 18},
+			{theme.TitleFont, 24}, {theme.LatinTitleFont, 24},
+		} {
+			var data [128]byte
+			if n, _, _ := themeGetObject.Call(font.handle, uintptr(len(data)), uintptr(unsafe.Pointer(&data[0]))); n == 0 {
+				t.Fatal("read native font")
+			}
+			if got, want := int32(binary.LittleEndian.Uint32(data[:4])), -theme.px(font.size); got != want {
+				t.Errorf("native font at %d DPI = %d, want %d", dpi, got, want)
+			}
+		}
+		theme.Close()
+	}
+}
 
 var (
 	themeGetPixel  = gdi32.NewProc("GetPixel")

@@ -16,11 +16,7 @@ func TestPatientFileClinicalReaderHasVisitHistoryWithoutRegistryGrant(t *testing
 	New(h.e).Register(m, func(permission string, fn http.HandlerFunc) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			a := core.ActorFrom(r.Context())
-			if !a.Can(permission) && permission != "patients.read|clinical.read" {
-				core.Fail(w, r, core.E("forbidden", 403))
-				return
-			}
-			if permission == "patients.read|clinical.read" && !a.Can("patients.read") && !a.Can("clinical.read") {
+			if !core.CanAny(a, permission) {
 				core.Fail(w, r, core.E("forbidden", 403))
 				return
 			}

@@ -7,7 +7,17 @@ export type ReceptionCapabilities = {
   review: boolean;
   registryRead: boolean;
   registryWrite: boolean;
+  registryCreate: boolean;
+  bookingCreate: boolean;
+  bookingDelete: boolean;
+  visitCreate: boolean;
+  visitDelete: boolean;
+  resultsCreate: boolean;
+  paymentCreate: boolean;
   intake: boolean;
+  intakeRead: boolean;
+  resultsRead: boolean;
+  tasksRead: boolean;
   captureResults: boolean;
   uploadAttachments: boolean;
   recordPayment: boolean;
@@ -24,27 +34,66 @@ export function receptionCapabilities(
     actor?.portal === "staff" &&
     actor.permissions.some((value) => value === "*" || value === p);
   return {
-    queueRead: can("queue.read") || can("queue.manage") || can("visits.manage"),
+    queueRead:
+      can("visits.read") ||
+      can("queue.read") ||
+      can("queue.manage") ||
+      can("visits.manage") ||
+      can("visits.create") ||
+      can("visits.delete"),
     queueManage: can("queue.manage") || can("visits.manage"),
-    booking: can("appointments.manage"),
+    booking:
+      can("appointments.read") ||
+      can("appointments.manage") ||
+      can("appointments.create") ||
+      can("appointments.delete"),
+    bookingCreate: can("appointments.create"),
+    bookingDelete: can("appointments.delete"),
+    visitCreate: can("visits.create"),
+    visitDelete: can("visits.delete"),
+    registryCreate: can("patients.create"),
+    resultsCreate: can("results.create"),
+    paymentCreate: can("payments.create"),
     review: can("appointments.review"),
     registryRead: can("patients.read"),
     registryWrite: can("patients.register"),
-    intake: can("visits.intake"),
+    intake:
+      can("visits.intake") ||
+      can("visits.intake.create") ||
+      can("visits.intake.delete"),
+    intakeRead:
+      can("visits.intake.read") ||
+      can("visits.intake") ||
+      can("visits.intake.create") ||
+      can("visits.intake.delete"),
+    resultsRead:
+      can("results.read") ||
+      can("results.capture") ||
+      can("results.create") ||
+      can("clinical.read") ||
+      can("clinical.sign"),
+    tasksRead: can("tasks.read") || can("tasks.manage") || can("tasks.delete"),
     captureResults: can("results.capture"),
     uploadAttachments: can("attachments.upload"),
     recordPayment: can("payments.record"),
     verifyPayment: can("payments.verify"),
-    tasks: can("tasks.manage"),
+    tasks: can("tasks.manage") || can("tasks.delete"),
     merge: can("patients.merge"),
-    messaging: can("chat.use"),
+    messaging: can("chat.use") || can("chat.create"),
     clinicalRead: can("clinical.read"),
   };
 }
 export function receptionFinanceAccess(actor: Actor | null) {
   return (
     actor?.portal === "staff" &&
-    ["payments.record", "payments.verify", "refunds.request"].some(
+    [
+      "payments.record",
+      "payments.create",
+      "payments.verify",
+      "payments.read",
+      "refunds.read",
+      "refunds.request",
+    ].some(
       (p) => actor.permissions.includes("*") || actor.permissions.includes(p),
     )
   );
@@ -58,10 +107,15 @@ export function receptionVisitActionPermissions(actor: Actor | null) {
     actor?.portal === "staff" &&
     actor.permissions.some((value) => value === "*" || value === permission);
   return {
-    measurements: c.intake || c.clinicalRead,
-    results: c.captureResults || c.clinicalRead || can("clinical.sign"),
+    measurements: c.intakeRead || c.clinicalRead,
+    results:
+      c.resultsCreate ||
+      c.resultsRead ||
+      c.captureResults ||
+      c.clinicalRead ||
+      can("clinical.sign"),
     payment: c.queueManage,
-    cancel: c.queueManage,
+    cancel: c.visitDelete,
     edit: c.queueManage,
     entry: c.queueManage,
     exit: c.queueManage,
@@ -72,8 +126,8 @@ export function receptionPreferencesAccess(actor: Actor | null) {
   return (
     c.queueRead ||
     c.booking ||
-    c.intake ||
-    c.captureResults ||
+    c.intakeRead ||
+    c.resultsRead ||
     c.recordPayment ||
     c.verifyPayment
   );
@@ -120,6 +174,8 @@ export type ReceptionRow = {
   nationalId?: string;
   dob: string;
   dobEstimated?: boolean;
+  gender?: string;
+  phone?: string;
   appointmentId?: string;
   registrationOrigin?: "direct" | "booking";
   paymentMode?: "later" | "cash" | "transfer";
@@ -137,6 +193,7 @@ export type ReceptionRow = {
   priority: string;
   source: string;
   notes: string;
+  cancellationReason?: string;
   readiness?: ReceptionReadiness;
   appointmentFunding?: AppointmentFunding;
 };
@@ -150,6 +207,7 @@ export type ReceptionDay = {
     waiting: number;
     inRoom: number;
     postConsultation: number;
+    cancelled?: number;
     previous: number;
   };
   room: ReceptionRow | null;
@@ -323,15 +381,22 @@ export function patientFileAccess(actor: Actor | null) {
     c.registryRead ||
     c.clinicalRead ||
     c.booking ||
-    c.tasks ||
-    c.captureResults ||
+    c.tasksRead ||
+    c.resultsRead ||
     c.uploadAttachments ||
     c.messaging ||
     receptionFinanceAccess(actor) ||
     !!(
       actor?.portal === "staff" &&
       actor.permissions.some((p) =>
-        ["*", "guardians.manage", "clinical.sign"].includes(p),
+        [
+          "*",
+          "guardians.manage",
+          "guardians.create",
+          "guardians.delete",
+          "guardians.read",
+          "clinical.sign",
+        ].includes(p),
       )
     )
   );
