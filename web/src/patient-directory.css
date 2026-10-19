@@ -1,0 +1,297 @@
+.app-shell .doctor-patients .patient-directory {
+  min-height: 0;
+  padding: 14px;
+  align-self: start;
+}
+
+.doctor-patients .patient-directory .toolbar {
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.doctor-patients .patient-directory .search {
+  margin: 0;
+  max-width: none;
+  min-height: 44px;
+  height: 44px;
+}
+
+.doctor-patients .patient-directory .search input {
+  min-width: 0;
+  min-height: 36px;
+  padding-block: 5px;
+}
+
+.doctor-patients .patient-directory .toolbar > .primary {
+  flex-shrink: 0;
+  min-height: 44px;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.doctor-patients .patient-directory :is(th, td) {
+  padding: 9px 10px;
+}
+
+.doctor-patients .patient-directory table {
+  min-width: 600px;
+  table-layout: auto;
+}
+
+.doctor-patients .patient-directory :is(th:first-child, td:first-child) {
+  min-width: 160px;
+}
+
+.doctor-patients .patient-directory :is(th:last-child, td:last-child) {
+  min-width: 140px;
+}
+
+.doctor-patients .patient-directory-visits table {
+  min-width: 520px;
+}
+
+.doctor-patients .patient-directory-visits td:first-child {
+  white-space: nowrap;
+}
+
+.doctor-patients .patient-directory :is(td:nth-child(2), td:nth-child(3)) {
+  white-space: nowrap;
+}
+
+.app-shell .doctor-patients .patient-profile {
+  padding: 16px;
+  min-width: 0;
+}
+
+.doctor-patients .patient-profile-tabs {
+  margin: 8px 0 12px;
+}
+
+.doctor-patients .patient-profile-summary {
+  margin-block: 8px;
+}
+
+.doctor-patients .patient-profile-summary > div {
+  display: grid;
+  grid-template-columns: minmax(90px, 0.6fr) minmax(0, 1fr);
+  gap: 12px;
+  padding-block: 7px;
+}
+
+.doctor-patients .patient-profile-summary :is(dt, dd) {
+  margin: 0;
+}
+
+.doctor-patients .patient-contacts-title {
+  font-size: var(--font-size-body);
+  margin-block: 14px 8px;
+}
+
+.doctor-patients .patient-contact {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding-block: 7px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.doctor-patients .patient-edit-button {
+  margin-top: 12px;
+}
+
+@media (max-width: 600px) {
+  .doctor-patients .patient-directory .toolbar {
+    flex-wrap: wrap;
+  }
+  .doctor-patients .patient-directory .search {
+    flex-basis: 100%;
+  }
+}
+
+/* Reception directory: selected side-by-side patient view. */
+.reception-patients .master-detail {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 22px;
+}
+
+.reception-patients :is(.patient-directory, .patient-profile) {
+  margin-bottom: 0;
+}
+
+.reception-patients .patient-directory .toolbar {
+  margin-bottom: 16px;
+  gap: 12px;
+}
+
+.reception-patients .patient-directory :is(.search, .toolbar > .primary) {
+  height: 48px;
+  min-height: 48px;
+}
+
+.reception-patients .patient-directory table {
+  font-size: var(--font-size-body);
+}
+
+.reception-patients .patient-directory th {
+  padding-block: 12px;
+  font-size: var(--font-size-label);
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.reception-patients .patient-directory td {
+  padding-block: 16px;
+}
+
+.reception-patients .patient-directory .row-select {
+  font-weight: 600;
+}
+
+.reception-patients .patient-directory tr:has([aria-pressed="true"]) {
+  background: var(--teal-soft);
+}
+
+.reception-patients
+  .patient-directory
+  tr:has([aria-pressed="true"])
+  td:first-child {
+  box-shadow: inset -4px 0 var(--teal);
+}
+
+[dir="ltr"]
+  .reception-patients
+  .patient-directory
+  tr:has([aria-pressed="true"])
+  td:first-child {
+  box-shadow: inset 4px 0 var(--teal);
+}
+
+.reception-patients .patient-directory .reception-pagination {
+  margin-top: 12px;
+}
+
+.reception-patients .patient-profile-tabs {
+  margin: 0 0 20px;
+}
+
+.reception-patients .patient-profile-tabs button {
+  min-height: 44px;
+  font-size: var(--font-size-action);
+}
+
+.reception-patients .patient-directory-identity {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 0 16px;
+  min-width: 0;
+}
+
+.reception-patients .patient-directory-identity > div {
+  min-width: 0;
+}
+
+.reception-patients .patient-directory-identity h2 {
+  font-size: var(--font-size-section);
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+
+.reception-patients .patient-directory-identity .patient-name-icon {
+  width: 36px;
+  height: 36px;
+}
+
+.reception-patients .patient-directory-identity p {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  margin: 0;
+}
+
+.reception-patients .patient-profile-summary {
+  margin: 0;
+  border-top: 1px solid var(--border);
+}
+
+.reception-patients .patient-profile-summary > div {
+  grid-template-columns: minmax(90px, 0.75fr) minmax(0, 1.75fr);
+  padding-block: 9px;
+  font-size: var(--font-size-body);
+}
+
+.reception-patients .patient-profile-summary dd {
+  text-align: center;
+}
+
+.reception-patients .patient-profile-summary .patient-name-icon {
+  display: none;
+}
+
+.reception-patients .patient-contacts-title {
+  margin: 22px 0 14px;
+  font-size: var(--font-size-section);
+}
+
+.reception-patients .patient-contacts table {
+  min-width: 0;
+  table-layout: fixed;
+  font-size: var(--font-size-action);
+}
+
+.reception-patients .patient-contacts :is(th, td) {
+  padding: 10px 6px;
+  overflow-wrap: anywhere;
+}
+
+.reception-patients .patient-contacts th {
+  font-size: var(--font-size-small);
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--bg);
+}
+
+.reception-patients .patient-contacts td small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.reception-patients .patient-edit-button {
+  min-height: 44px;
+  margin-top: 22px;
+}
+
+@media (max-width: 1050px) {
+  .reception-patients .master-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .app-shell .reception-patients .patient-profile {
+    padding: 12px;
+  }
+
+  .reception-patients .patient-profile-tabs button {
+    padding-inline: 8px;
+  }
+
+  .reception-patients .patient-profile-summary > div {
+    grid-template-columns: minmax(80px, 0.8fr) minmax(0, 1.3fr);
+    gap: 10px;
+    font-size: var(--font-size-action);
+  }
+
+  .reception-patients .patient-contacts table {
+    font-size: var(--font-size-small);
+  }
+
+  .reception-patients .patient-contacts td bdi {
+    overflow-wrap: anywhere;
+  }
+}

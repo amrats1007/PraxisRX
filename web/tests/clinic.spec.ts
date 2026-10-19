@@ -1726,6 +1726,7 @@ test("temporary guardian password and current-policy acknowledgements gate the r
     }),
   ).toHaveCount(0);
   await page.getByLabel("كلمة المرور الجديدة", { exact: true }).fill(password);
+  await page.getByLabel("تأكيد كلمة المرور", { exact: true }).fill(password);
   await page.getByRole("button", { name: "حفظ", exact: true }).click();
   const gate = page.locator(".card").filter({
     has: page.getByRole("heading", {

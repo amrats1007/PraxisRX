@@ -1,7 +1,21 @@
 import { useEffect, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowRightLeft,
+  CalendarDays,
+  FileText,
+  IdCard,
+  MapPin,
+  Pencil,
+  Phone,
+  RefreshCw,
+  Search,
+  UserRound,
+} from "lucide-react";
 import { westernDigits } from "./i18n";
 import { ApplicationScope } from "./application-access";
-import { download, parse, type Row } from "./api";
+import { api, download, parse, type Row } from "./api";
 import {
   Badge,
   Card,
@@ -18,14 +32,14 @@ import { PatientSearch } from "./patient-search";
 import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { PatientName } from "./patient-name";
 import { AppointmentSchedule } from "./appointment-schedule";
-import { patientBirthDate } from "./patient-birth";
-import { PatientVisitHistory } from "./patient-visit-history";
+import { PatientFileVisits } from "./patient-file-visits";
 import {
   PatientRecordCard,
   PatientExternalResult,
 } from "./patient-record-card";
 import { PatientGuardianLinks } from "./patient-guardian-links";
-import { RegistrationDialog } from "./registration-dialog";
+import Modal from "./modal";
+import { PatientDemographics } from "./patient-demographics";
 import { ProfileSummary } from "./clinical-history";
 import { hasPermission, workspaceNavigation } from "./workspace-model";
 import {
@@ -39,10 +53,12 @@ import {
 import type { ReceptionDraft } from "./reception-state";
 import "./patient-file.css";
 import "./reception-apps.css";
+import "./patient-file-design.css";
 export function PatientFile({ clinic }: { clinic: Row }) {
   const {
       actor,
       lang,
+      t,
       workflowContext,
       updateWorkflowContext,
       navigate,
@@ -81,9 +97,11 @@ export function PatientFile({ clinic }: { clinic: Row }) {
             }) ||
             null,
     ),
-    [selectedTab, setTab] = useState(initial.tab || "overview"),
+    [selectedTab, setTab] = useState(
+      initial.tab || (c.clinicalRead ? "visits" : "overview"),
+    ),
     [knownId, setKnownId] = useState(""),
-    [editOpen, setEdit] = useState(false),
+    [editingPatient, setEdit] = useState<Row | null>(null),
     [showId, setShowId] = useState(false),
     [refresh, setRefresh] = useState(0);
   const tabs = [
@@ -104,7 +122,7 @@ export function PatientFile({ clinic }: { clinic: Row }) {
       },
       {
         id: "details",
-        label: ar ? "بيانات الطفل" : "Patient details",
+        label: ar ? "بيانات المريض" : "Patient details",
         allowed: c.registryRead,
       },
       {
@@ -128,12 +146,12 @@ export function PatientFile({ clinic }: { clinic: Row }) {
       },
       {
         id: "tasks",
-        label: ar ? "مهام الطفل" : "Patient tasks",
+        label: ar ? "المهام" : "Patient tasks",
         allowed: c.tasksRead,
       },
       {
         id: "account",
-        label: ar ? "حساب الطفل" : "Patient account",
+        label: ar ? "الحساب" : "Patient account",
         allowed: receptionFinanceAccess(actor),
       },
       {
@@ -180,7 +198,7 @@ export function PatientFile({ clinic }: { clinic: Row }) {
     };
     setSelection(value);
     setShowId(false);
-    setTab(tabs[0]?.id || "details");
+    setTab(c.clinicalRead ? "visits" : tabs[0]?.id || "details");
     updateWorkflowContext?.(value);
   };
   const openVisit = (visit: Row) => {
@@ -201,11 +219,12 @@ export function PatientFile({ clinic }: { clinic: Row }) {
     };
     setSelection(value);
     updateWorkflowContext?.(value);
+    return value;
   };
   const clear = () => {
     setSelection(null);
     setKnownId("");
-    setEdit(false);
+    setEdit(null);
     setShowId(false);
     saved.sections.fileContext = {
       cleared: true,
@@ -250,16 +269,31 @@ export function PatientFile({ clinic }: { clinic: Row }) {
         )[active] || "patients"
       }
     >
-      <section className="patient-file reception-app-panel">
+      <section
+        className="patient-file reception-app-panel"
+        data-design="visits"
+      >
         <div className="patient-file-search">
           {c.registryRead ? (
-            <PatientSearch
-              value={selection?.patientName || ""}
-              onSelect={choose}
-              onNew={() => navigate?.("reception")}
-              label={ar ? "ابحث عن ملف المريض" : "Find a patient file"}
-              showNew={false}
-            />
+            <div className="file-search-field">
+              <PatientSearch
+                value={selection?.patientName || ""}
+                onSelect={choose}
+                onNew={() => navigate?.("reception")}
+                label={ar ? "ابحث عن ملف المريض" : "Find a patient file"}
+                showNew={false}
+                placeholder={
+                  ar
+                    ? "اسم المريض، رقم المريض، الهاتف أو العنوان"
+                    : "Patient name, patient number, phone or address"
+                }
+              />
+              <Search
+                className="file-search-icon"
+                size={20}
+                aria-hidden="true"
+              />
+            </div>
           ) : (
             <form
               className="toolbar"
@@ -286,98 +320,109 @@ export function PatientFile({ clinic }: { clinic: Row }) {
             </form>
           )}
           <button
+            type="button"
+            className="file-refresh"
             onClick={() => {
               patient.reload();
               setRefresh((v) => v + 1);
             }}
           >
+            <RefreshCw size={18} aria-hidden="true" />
             {ar ? "تحديث الملف" : "Refresh file"}
           </button>
           {selection && (
-            <button onClick={clear}>
-              {ar ? "مسح الطفل المحدد" : "Clear selected child"}
+            <button type="button" onClick={clear}>
+              <ArrowRightLeft size={18} aria-hidden="true" />
+              {ar ? "تغيير المريض" : "Change patient"}
             </button>
           )}
         </div>
         {selection ? (
           <>
             <Card className="patient-file-header reception-file-identity">
-              <div className="patient-file-identity">
-                <div>
-                  <h2>
-                    <PatientName>
-                      {identity.name ||
-                        selection.patientName ||
-                        (ar ? "ملف الطفل" : "Patient file")}
-                    </PatientName>
-                  </h2>
-                  {c.registryRead && patient.data && (
-                    <p>
-                      {patientBirthDate(patient.data, lang)} ·{" "}
-                      {receptionAge(patient.data.dob, day(), lang)} ·{" "}
-                      {westernDigits(patient.data.phone) || "—"}
-                    </p>
-                  )}
-                  <p className="reception-file-number">
-                    <PatientNationalIdBadge patient={identity} />{" "}
-                    {ar ? "رقم المريض: " : "Patient number: "}
-                    <bdi dir="ltr">{patientNumber}</bdi>
-                    {c.registryRead && patient.data?.address && (
-                      <span>{patient.data.address}</span>
-                    )}
-                  </p>
-                  <button
-                    aria-expanded={showId}
-                    aria-controls="patient-file-identifier"
-                    onClick={() => setShowId(!showId)}
-                  >
-                    {ar ? "معرّف المريض الحالي" : "Current patient identifier"}
-                  </button>
-                  {showId && (
-                    <p id="patient-file-identifier">
-                      <bdi dir="ltr">{patientNumber}</bdi>
+              <div className="file-identity-row">
+                <h2>
+                  <PatientName>
+                    {identity.name ||
+                      selection.patientName ||
+                      (ar ? "ملف الطفل" : "Patient file")}
+                  </PatientName>
+                </h2>
+                <dl className="file-identity-facts">
+                  <div>
+                    <dt>{ar ? "رقم المريض" : "Patient number"}</dt>
+                    <dd className="reception-file-number">
                       <button
-                        disabled={patientNumber === "—"}
-                        onClick={() =>
-                          navigator.clipboard
-                            .writeText(patientNumber)
-                            .then(() =>
-                              notify(
-                                ar
-                                  ? "تم نسخ معرّف المريض"
-                                  : "Patient identifier copied",
-                              ),
-                            )
-                            .catch((e) => notify(e.message, true))
+                        type="button"
+                        className="file-identifier-toggle"
+                        aria-label={
+                          ar
+                            ? "معرّف المريض الحالي"
+                            : "Current patient identifier"
                         }
+                        aria-expanded={showId}
+                        aria-controls="patient-file-identifier"
+                        onClick={() => setShowId(!showId)}
                       >
-                        {ar ? "نسخ المعرّف" : "Copy identifier"}
+                        <IdCard size={18} aria-hidden="true" />
                       </button>
-                      {group && group !== selection.patientId && (
-                        <>
-                          <br />
-                          {ar
-                            ? "مرجع تجميع التاريخ: "
-                            : "History grouping reference: "}
-                          <bdi dir="ltr">{canonicalNumber}</bdi>
-                        </>
-                      )}
-                    </p>
+                      <bdi dir="ltr">{patientNumber}</bdi>
+                      <PatientNationalIdBadge patient={identity} />
+                    </dd>
+                  </div>
+                  {c.registryRead && patient.data && (
+                    <>
+                      <div>
+                        <dt>{ar ? "العمر" : "Age"}</dt>
+                        <dd>
+                          <CalendarDays size={18} aria-hidden="true" />
+                          <span>
+                            {patient.data.dobEstimated ? "≈ " : ""}
+                            {receptionAge(patient.data.dob, day(), lang)}
+                          </span>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{ar ? "الجنس" : "Gender"}</dt>
+                        <dd>
+                          <UserRound size={18} aria-hidden="true" />
+                          {patient.data.gender ? t(patient.data.gender) : "—"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{ar ? "رقم الهاتف" : "Phone"}</dt>
+                        <dd>
+                          <Phone size={18} aria-hidden="true" />
+                          <bdi dir="ltr">
+                            {westernDigits(patient.data.phone) || "—"}
+                          </bdi>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{ar ? "العنوان" : "Address"}</dt>
+                        <dd>
+                          <MapPin size={18} aria-hidden="true" />
+                          <span>{patient.data.address || "—"}</span>
+                        </dd>
+                      </div>
+                    </>
                   )}
-                  {selection.visitId && (
-                    <p className="muted">
-                      {ar
-                        ? "الزيارة المحددة محفوظة لهوية المصدر الأصلية: "
-                        : "Selected visit retains its original source identity: "}
-                      <bdi>{selection.visitId}</bdi>
-                    </p>
+                </dl>
+                <div className="row-actions file-identity-actions">
+                  {c.registryRead && c.registryWrite && patient.data && (
+                    <button
+                      type="button"
+                      onClick={() => setEdit(patient.data!)}
+                    >
+                      <Pencil size={17} aria-hidden="true" />
+                      {ar ? "تعديل البيانات" : "Edit patient details"}
+                    </button>
                   )}
-                </div>
-                <div className="row-actions">
                   {workspaceNavigation(actor, "work").some(
                     (item) => item.id === "reception",
                   ) && (
                     <button
+                      type="button"
                       onClick={() =>
                         navigate?.("reception", {
                           ...selection,
@@ -385,16 +430,50 @@ export function PatientFile({ clinic }: { clinic: Row }) {
                         })
                       }
                     >
+                      {ar ? (
+                        <ArrowLeft size={17} aria-hidden="true" />
+                      ) : (
+                        <ArrowRight size={17} aria-hidden="true" />
+                      )}
                       {ar ? "العودة لمكتب الاستقبال" : "Return to reception"}
-                    </button>
-                  )}
-                  {c.registryRead && c.registryWrite && patient.data && (
-                    <button onClick={() => setEdit(true)}>
-                      {ar ? "تعديل بيانات الطفل" : "Edit patient details"}
                     </button>
                   )}
                 </div>
               </div>
+              {showId && (
+                <div
+                  id="patient-file-identifier"
+                  className="file-identifier-details"
+                >
+                  <bdi dir="ltr">{patientNumber}</bdi>
+                  <button
+                    disabled={patientNumber === "—"}
+                    onClick={() =>
+                      navigator.clipboard
+                        .writeText(patientNumber)
+                        .then(() =>
+                          notify(
+                            ar
+                              ? "تم نسخ معرّف المريض"
+                              : "Patient identifier copied",
+                          ),
+                        )
+                        .catch((e) => notify(e.message, true))
+                    }
+                  >
+                    {ar ? "نسخ المعرّف" : "Copy identifier"}
+                  </button>
+                  {group && group !== selection.patientId && (
+                    <>
+                      <br />
+                      {ar
+                        ? "مرجع تجميع التاريخ: "
+                        : "History grouping reference: "}
+                      <bdi dir="ltr">{canonicalNumber}</bdi>
+                    </>
+                  )}
+                </div>
+              )}
             </Card>
             <div
               className="patient-file-tabs"
@@ -552,18 +631,31 @@ export function PatientFile({ clinic }: { clinic: Row }) {
                 </State>
               )}
               {active === "visits" && (
-                <>
-                  <PatientVisitHistory
-                    patientId={selection.patientId}
-                    onVisit={openVisit}
-                  />
+                <PatientFileVisits
+                  patientId={selection.patientId}
+                  selectedVisitId={selection.visitId}
+                  patientNumber={patientNumber}
+                  clinic={clinic}
+                  onVisit={openVisit}
+                  onOpen={
+                    workspaceNavigation(actor, "work").some(
+                      (item) => item.id === "clinical",
+                    )
+                      ? (visit) => {
+                          const value = openVisit(visit);
+                          if (value) navigate?.("clinical", value);
+                        }
+                      : undefined
+                  }
+                >
                   {selection.visitId && (
                     <PatientClinicalHistory
+                      key={`${selection.patientId}|${selection.visitId}`}
                       patientId={selection.patientId}
                       visitId={selection.visitId}
                     />
                   )}
-                </>
+                </PatientFileVisits>
               )}
               {active === "appointments" && (
                 <PatientAppointments
@@ -598,18 +690,42 @@ export function PatientFile({ clinic }: { clinic: Row }) {
                 />
               )}
             </section>
-            {editOpen && patient.data && (
-              <RegistrationDialog
-                clinic={clinic}
-                patient={patient.data}
-                initialMode="booking"
-                onClose={() => setEdit(false)}
-                onSaved={() => {
-                  setEdit(false);
-                  patient.reload();
-                }}
-              />
-            )}
+            {editingPatient &&
+              c.registryRead &&
+              c.registryWrite &&
+              !receptionAccessPending && (
+                <ApplicationScope id="patients">
+                  <Modal
+                    title={
+                      ar ? "تعديل البيانات الأساسية" : "Edit basic details"
+                    }
+                    closeLabel={ar ? "إغلاق" : "Close"}
+                    onClose={() => setEdit(null)}
+                    className="patient-demographics-dialog"
+                  >
+                    <PatientDemographics
+                      key={`${editingPatient.id}|${editingPatient.version}`}
+                      patient={editingPatient}
+                      editFirst={false}
+                      hideIdentityStatus
+                      submitLabel={ar ? "حفظ" : "Save"}
+                      onSubmit={async (values) => {
+                        await api(
+                          `/staff/patients/${encodeURIComponent(editingPatient.id)}`,
+                          "PUT",
+                          {
+                            ...values,
+                            version: editingPatient.version,
+                            temporary: values.temporary === "true",
+                          },
+                        );
+                        setEdit(null);
+                        patient.reload();
+                      }}
+                    />
+                  </Modal>
+                </ApplicationScope>
+              )}
           </>
         ) : (
           <p className="callout">
@@ -726,21 +842,41 @@ function PatientClinicalHistory({
           <ProfileSummary profile={parse(profile.data.body)?.profile || {}} />
         </Card>
       )}
-      <State resource={records}>
+      <State resource={{ ...records, hasMore: false }}>
+        {records.data?.length === 0 && (
+          <p className="file-muted">
+            {ar
+              ? "لا توجد سجلات محفوظة لهذه الزيارة."
+              : "No saved records for this visit."}
+          </p>
+        )}
         {(records.data || []).map((record) => (
-          <div key={record.id}>
-            <PatientRecordCard record={record} />
-            <button onClick={() => setDetail(record.id)}>
-              {ar ? "مراجعة النسخة الحالية للسجل" : "Review current record"}
-            </button>
-          </div>
+          <PatientRecordCard
+            key={record.id}
+            record={record}
+            presentation="file"
+            footer={
+              <button type="button" onClick={() => setDetail(record.id)}>
+                <FileText size={16} aria-hidden="true" />
+                {ar ? "عرض السجل" : "Review current record"}
+              </button>
+            }
+          />
         ))}
         <More resource={records} />
       </State>
       {detailId && (
-        <State resource={detail}>
-          {detail.data && <PatientRecordCard record={detail.data} />}
-        </State>
+        <Modal
+          title={ar ? "السجل السريري" : "Clinical record"}
+          closeLabel={ar ? "إغلاق" : "Close"}
+          onClose={() => setDetail("")}
+        >
+          <State resource={detail}>
+            {detail.data && (
+              <PatientRecordCard record={detail.data} presentation="file" />
+            )}
+          </State>
+        </Modal>
       )}
     </>
   );

@@ -251,6 +251,7 @@ export function ClinicalPatientSummary({
   return (
     <section
       className="clinical-patient-summary"
+      tabIndex={0}
       aria-label={ar ? "ملخص المريض والزيارة" : "Patient and visit summary"}
     >
       <div className="clinical-history-summary-row">

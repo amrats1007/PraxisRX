@@ -125,7 +125,7 @@
 }
 .medical-history-entry-table {
   --control-height: var(--control-height-compact);
-  --history-columns: repeat(3, minmax(0, 1fr)) 32px;
+  --history-columns: repeat(3, minmax(0, 1fr)) 70px;
   border: 1px solid var(--border);
   border-radius: 7px;
   overflow: hidden;
@@ -133,7 +133,7 @@
 }
 .medical-history-entry-table[data-kind="condition"] {
   --history-columns: minmax(0, 1.1fr) minmax(0, 0.85fr) minmax(148px, 1.1fr)
-    minmax(0, 1.2fr) 32px;
+    minmax(0, 1.2fr) 70px;
 }
 .medical-history-column-headings,
 .medical-history-entry-table .medical-history-entry-row {
@@ -196,31 +196,31 @@
   border-color: transparent;
   padding-inline: 0;
 }
-.medical-history-remove {
+.medical-history-row-actions {
+  display: flex;
+  gap: 6px;
+  justify-self: end;
+}
+.medical-history-form > fieldset:disabled .medical-history-row-actions {
+  display: none;
+}
+.medical-history-row-actions > button {
   width: 32px;
   min-height: 32px;
   padding: 6px;
-  color: var(--danger);
   align-self: center;
 }
-.medical-history-remove:disabled {
-  display: none;
+.medical-history-remove {
+  color: var(--danger);
+}
+.medical-history-add {
+  color: var(--teal);
 }
 .medical-history-empty {
   color: var(--muted);
   font-size: var(--font-size-small);
   padding: 12px;
   margin: 0;
-}
-.medical-history-add {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 40px;
-  padding: 7px 12px;
-}
-.medical-history-add:disabled {
-  opacity: 0.5;
 }
 .medical-history-narratives {
   border-top: 1px solid var(--border);
@@ -271,8 +271,8 @@
     clip-path: none;
     white-space: normal;
   }
-  .medical-history-entry-table[data-kind="condition"] .medical-history-remove {
-    justify-self: end;
+  .medical-history-entry-table[data-kind="condition"]
+    .medical-history-row-actions {
     grid-column: 1 / -1;
   }
 }
@@ -318,8 +318,12 @@
     clip-path: none;
     white-space: normal;
   }
-  .medical-history-remove {
-    justify-self: end;
+  .medical-history-row-actions {
+    grid-column: 1 / -1;
+  }
+  .medical-history-row-actions > button {
+    width: 40px;
+    min-height: 40px;
   }
   .medical-history-form .form-actions {
     flex-wrap: wrap;

@@ -363,6 +363,16 @@ for (const lang of ["ar", "en"] as const)
         exact: true,
       })
       .click();
+    await page
+      .getByRole("dialog", {
+        name: f.ar ? "تأكيد تسجيل الحضور" : "Confirm attendance",
+        exact: true,
+      })
+      .getByRole("button", {
+        name: f.ar ? "تسجيل الحضور" : "Confirm attendance",
+        exact: true,
+      })
+      .click();
     await expect.poll(() => f.writes.length).toBe(2);
     expect(f.writes[1].body).toEqual({
       patientId: f.patient.id,

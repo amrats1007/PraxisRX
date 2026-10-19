@@ -1,4 +1,7 @@
 import { parse, download, type Row } from "./api";
+import type { ReactNode } from "react";
+import { Clock3, FileText, UserRound } from "lucide-react";
+import { fileDateTime } from "./patient-file-date";
 import {
   More,
   Badge,
@@ -15,9 +18,11 @@ import { EncounterRecordBody } from "./encounter-record-body";
 export function PatientRecordBody({
   record,
   legacy = false,
+  compact = false,
 }: {
   record: Row;
   legacy?: boolean;
+  compact?: boolean;
 }) {
   const { t, lang } = useApp();
   if (record.kind === "diagnosis" || record.kind === "medical_examination")
@@ -55,9 +60,11 @@ export function PatientRecordBody({
         .filter(([k]) => !["tasks", "amendment", "provenance"].includes(k))
         .map(([key, value]) => (
           <div key={key}>
-            <strong>
-              {t(key === "profile" ? "longitudinal_history" : key)}
-            </strong>
+            {!(compact && key === "text") && (
+              <strong>
+                {t(key === "profile" ? "longitudinal_history" : key)}
+              </strong>
+            )}
             {key === "profile" ? (
               <ProfileSummary profile={value as Row} />
             ) : Array.isArray(value) ? (
@@ -99,9 +106,13 @@ export function PatientRecordBody({
 export function PatientRecordCard({
   record,
   artifacts,
+  presentation,
+  footer,
 }: {
   record: Row;
   artifacts?: Row[];
+  presentation?: "file";
+  footer?: ReactNode;
 }) {
   const { lang, t, actor, notify } = useApp(),
     ar = lang === "ar",
@@ -116,16 +127,47 @@ export function PatientRecordCard({
   const documents = artifacts || issued.data || [];
   return (
     <Card
-      title={t(record.kind === "note" ? "clinicalNote" : record.kind)}
-      aside={<Badge>{t(record.status)}</Badge>}
+      className={presentation === "file" ? "file-record-card" : ""}
+      title={
+        <>
+          {presentation === "file" && <FileText size={21} aria-hidden="true" />}
+          {t(record.kind === "note" ? "clinicalNote" : record.kind)}
+        </>
+      }
+      aside={
+        presentation === "file" ? undefined : <Badge>{t(record.status)}</Badge>
+      }
     >
       <div className="record-meta">
-        {date(record.createdAt, lang)}
-        {record.signedAt && (
+        {presentation === "file" ? (
           <>
-            {" "}
-            · {ar ? "تاريخ الاعتماد: " : "Signed: "}
-            {date(record.signedAt, lang)}
+            <span>
+              <Clock3 size={16} aria-hidden="true" />
+              <bdi dir="ltr">{fileDateTime(record.createdAt, lang)}</bdi>
+            </span>
+            <span>
+              <UserRound size={16} aria-hidden="true" />
+              {t(record.status)}
+              {record.signedAt &&
+                new Date(record.signedAt).getTime() !==
+                  new Date(record.createdAt).getTime() && (
+                  <>
+                    {" "}
+                    · <bdi dir="ltr">{fileDateTime(record.signedAt, lang)}</bdi>
+                  </>
+                )}
+            </span>
+          </>
+        ) : (
+          <>
+            {date(record.createdAt, lang)}
+            {record.signedAt && (
+              <>
+                {" "}
+                · {ar ? "تاريخ الاعتماد: " : "Signed: "}
+                {date(record.signedAt, lang)}
+              </>
+            )}
           </>
         )}
         {record.restricted && (
@@ -137,7 +179,7 @@ export function PatientRecordCard({
       {record.kind === "external_test_result" && body.externalResultId ? (
         <PatientExternalResult id={body.externalResultId} />
       ) : (
-        <PatientRecordBody record={record} />
+        <PatientRecordBody record={record} compact={presentation === "file"} />
       )}
       {(hasPermission(actor, "clinical.read") ||
         hasPermission(actor, "records.read")) &&
@@ -156,6 +198,7 @@ export function PatientRecordCard({
           </button>
         ))}
       {!artifacts && <More resource={issued} />}
+      {footer && <div className="file-record-actions">{footer}</div>}
     </Card>
   );
 }

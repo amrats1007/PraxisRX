@@ -828,7 +828,14 @@
 }
 
 .reception-desk .reception-list-table .reception-record-content {
+  --reception-badge-arrow-size: 24px;
   min-width: 0;
+}
+
+.reception-desk
+  .reception-record-content:has(> .reception-badge-strip[data-overflow="true"])
+  > .reception-row-notes {
+  margin-inline-start: calc(var(--reception-badge-arrow-size) + 4px);
 }
 
 .reception-desk
@@ -952,6 +959,9 @@
 }
 
 @media (pointer: coarse) {
+  .reception-desk .reception-list-table .reception-record-content {
+    --reception-badge-arrow-size: 44px;
+  }
   .reception-desk .reception-badge-strip {
     --reception-badge-arrow-size: 44px;
   }

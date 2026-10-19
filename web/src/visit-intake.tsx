@@ -244,6 +244,7 @@ export function VisitIntake({
         }
       />
       {!measurementsOnly &&
+        !clinical &&
         access.delete &&
         intake.chiefComplaint &&
         currentValues.chiefComplaint && (
@@ -318,6 +319,7 @@ export function VisitIntake({
         />
       </MeasurementInputGroup>
       {!measurementsOnly &&
+        !clinical &&
         access.delete &&
         observations[f.key] &&
         hasMeasurementValue(currentValues[f.key]) && (

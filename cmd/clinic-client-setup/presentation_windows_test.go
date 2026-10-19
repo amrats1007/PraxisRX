@@ -66,14 +66,11 @@ func TestClientFormFitsDisplaysAndKeepsItsSharedFontScale(t *testing.T) {
 		}
 		comctl := windows.NewLazySystemDLL("comctl32.dll")
 		callback := windows.NewCallback(func(hwnd uintptr, msg uint32, wp, lp, id, ref uintptr) uintptr {
-			if value, handled := p.color(msg, wp, lp); handled {
+			if value, handled := p.handlePaint(hwnd, msg, wp); handled {
 				return value
 			}
-			if msg == 0x318 || msg == 0x14 {
-				var r struct{ Left, Top, Right, Bottom int32 }
-				user.NewProc("GetClientRect").Call(hwnd, uintptr(unsafe.Pointer(&r)))
-				user.NewProc("FillRect").Call(wp, uintptr(unsafe.Pointer(&r)), p.background)
-				return 1
+			if value, handled := p.color(msg, wp, lp); handled {
+				return value
 			}
 			result, _, _ := comctl.NewProc("DefSubclassProc").Call(hwnd, uintptr(msg), wp, lp)
 			return result

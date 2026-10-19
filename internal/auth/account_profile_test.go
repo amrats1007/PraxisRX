@@ -1,0 +1,105 @@
+package auth
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/misktech/praxisrx/internal/core"
+)
+
+func TestStaffAccountProfileUpdatesOnlyOwnNameAndPhone(t *testing.T) {
+	f := fixture(t)
+	client := f.actor("profile-worker", "staff", []string{"queue.read"})
+	f.actor("other-worker", "staff", []string{"*"})
+	if _, err := f.db.Exec("UPDATE users SET phone='01000000001',address='Retained address' WHERE id='profile-worker'"); err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/v1/staff/auth/profile"
+	read := f.request(client, "GET", path, "", "")
+	wantStatus(t, read, 200)
+	got := data(t, read)
+	if got["username"] != "profile-worker" || got["name"] != "profile-worker" || got["phone"] != "01000000001" {
+		t.Fatalf("profile %v", got)
+	}
+	if strings.Contains(read.Body.String(), "password") || strings.Contains(read.Body.String(), "permissions") || strings.Contains(read.Body.String(), "Retained address") {
+		t.Fatal("profile exposes unrelated account fields")
+	}
+	body := `{"name":"  Updated worker  ","phone":"01000000002"}`
+	first := f.request(client, "PUT", path, "own-save", body)
+	wantStatus(t, first, 200)
+	wantStatus(t, f.request(client, "PUT", path, "own-save", body), 200)
+	wantStatus(t, f.request(client, "PUT", path, "own-save", `{"name":"Changed again","phone":"01000000003"}`), 409)
+	var name, phone, address, permissions string
+	if err := f.db.QueryRow("SELECT name,phone,address,permissions FROM users WHERE id='profile-worker'").Scan(&name, &phone, &address, &permissions); err != nil {
+		t.Fatal(err)
+	}
+	if name != "Updated worker" || phone != "01000000002" || address != "Retained address" || permissions != `["queue.read"]` {
+		t.Fatalf("unexpected update %q %q %q %s", name, phone, address, permissions)
+	}
+	if err := f.db.QueryRow("SELECT name FROM users WHERE id='other-worker'").Scan(&name); err != nil || name != "other-worker" {
+		t.Fatalf("other account changed %q %v", name, err)
+	}
+	var count int
+	if err := f.db.QueryRow("SELECT COUNT(*) FROM audit WHERE action='account.profile.update'").Scan(&count); err != nil || count != 1 {
+		t.Fatalf("audit count %d %v", count, err)
+	}
+}
+
+func TestStaffAccountProfileRejectsUnauthorizedRestrictedAndTamperedWrites(t *testing.T) {
+	f := fixture(t)
+	client := f.actor("profile-worker", "staff", []string{})
+	guardian := f.actor("profile-guardian", "guardian", []string{})
+	path := "/api/v1/staff/auth/profile"
+	body := `{"name":"Own account","phone":"01012345678"}`
+	wantStatus(t, f.request(authClient{}, "GET", path, "", ""), 401)
+	wantStatus(t, f.request(guardian, "GET", path, "", ""), 401)
+	wrongCSRF := client
+	wrongCSRF.csrf = "wrong"
+	wantStatus(t, f.request(wrongCSRF, "PUT", path, "csrf", body), 403)
+	for _, body := range []string{
+		`{"name":" ","phone":"01012345678"}`,
+		`{"name":"Own account","phone":"bad"}`,
+		`{"name":"Own account","phone":"01012345678","id":"other-worker"}`,
+		`{"name":"Own account","phone":"01012345678","permissions":["*"]}`,
+		`{"name":"Own account","phone":"01012345678","workspaceRole":"admin"}`,
+		`{"name":"Own account","phone":"01012345678","username":"admin"}`,
+		`{"name":"Own account","phone":"01012345678","address":"Overwrite"}`,
+	} {
+		wantStatus(t, f.request(client, "PUT", path, core.ID(), body), 400)
+	}
+	wantStatus(t, f.request(client, "PUT", path, "allowed", body), 200)
+	if _, err := f.db.Exec("UPDATE users SET must_change=1 WHERE id='profile-worker'"); err != nil {
+		t.Fatal(err)
+	}
+	wantStatus(t, f.request(client, "GET", path, "", ""), 403)
+	wantStatus(t, f.request(client, "PUT", path, "restricted", body), 403)
+	if _, err := f.db.Exec("UPDATE users SET must_change=0,active=0 WHERE id='profile-worker'"); err != nil {
+		t.Fatal(err)
+	}
+	wantStatus(t, f.request(client, "PUT", path, "allowed", body), 401)
+}
+
+func TestStaffAccountProfileRespectsClosedAccountApplication(t *testing.T) {
+	f := fixture(t)
+	f.actor("profile-admin", "staff", []string{"*"})
+	client := f.actor("profile-worker", "staff", []string{"queue.read"})
+	if _, err := f.svc.e.SetApplicationClosed(t.Context(), core.Actor{ID: "profile-admin", Portal: "staff", Permissions: []string{"*"}}, "close-team-profile", "team", 0, true); err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/v1/staff/auth/profile"
+	wantStatus(t, f.request(client, "GET", path, "", ""), 200)
+	wantStatus(t, f.request(client, "PUT", path, "closed", `{"name":"Own account","phone":"01012345678"}`), 423)
+}
+
+func TestGuardianProfilePartialUpdatePreservesUnshownAddress(t *testing.T) {
+	f := fixture(t)
+	client := f.actor("own-guardian", "guardian", []string{})
+	if _, err := f.db.Exec("UPDATE users SET address='Latest saved address' WHERE id='own-guardian'"); err != nil {
+		t.Fatal(err)
+	}
+	wantStatus(t, f.request(client, "PUT", "/api/v1/guardian/profile", "personal-only", `{"name":"Updated guardian","phone":"01012345678"}`), 200)
+	var address string
+	if err := f.db.QueryRow("SELECT address FROM users WHERE id='own-guardian'").Scan(&address); err != nil || address != "Latest saved address" {
+		t.Fatalf("unshown address overwritten %q %v", address, err)
+	}
+}

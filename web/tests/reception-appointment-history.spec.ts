@@ -142,6 +142,16 @@ for (const lang of ["ar", "en"] as const)
         })
         .first()
         .click();
+      await page
+        .getByRole("dialog", {
+          name: lang === "ar" ? "تأكيد تسجيل الحضور" : "Confirm attendance",
+          exact: true,
+        })
+        .getByRole("button", {
+          name: lang === "ar" ? "تسجيل الحضور" : "Confirm attendance",
+          exact: true,
+        })
+        .click();
       await expect(page.locator(".toast")).toContainText(message);
       await expect(f.panel).not.toContainText(oldMessage);
       await expect(f.panel).not.toContainText(message);
@@ -180,6 +190,10 @@ for (const status of [400, 503])
     await f.panel
       .getByRole("button", { name: "Record attendance", exact: true })
       .first()
+      .click();
+    await page
+      .getByRole("dialog", { name: "Confirm attendance", exact: true })
+      .getByRole("button", { name: "Confirm attendance", exact: true })
       .click();
     await expect(f.panel.getByRole("alert")).toHaveText(message);
     await expect(page.locator(".toast")).toHaveCount(0);

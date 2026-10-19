@@ -124,6 +124,7 @@ type wizard struct {
 	n            *clientsetup.Native
 	exe          string
 	window       uintptr
+	controls     []uintptr
 	edits        map[int]uintptr
 	status       uintptr
 	manual       uintptr
@@ -244,8 +245,14 @@ func (w *wizard) install() error {
 	return nil
 }
 func (w *wizard) text(id int) string {
+	return w.controlText(w.edits[id])
+}
+func (w *wizard) controlText(h uintptr) string {
+	if h == 0 {
+		return ""
+	}
 	b := make([]uint16, 2048)
-	getText.Call(w.edits[id], uintptr(unsafe.Pointer(&b[0])), uintptr(len(b)))
+	getText.Call(h, uintptr(unsafe.Pointer(&b[0])), uintptr(len(b)))
 	return windows.UTF16ToString(b)
 }
 func (w *wizard) show() error {
@@ -286,6 +293,9 @@ func (w *wizard) show() error {
 	}
 	class := wide("PraxisRXClientSetupWindow")
 	callback := syscall.NewCallback(func(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
+		if result, handled := w.presentation.handlePaint(hwnd, msg, wp); handled {
+			return result
+		}
 		if result, handled := w.presentation.color(msg, wp, lp); handled {
 			return result
 		}
@@ -293,18 +303,34 @@ func (w *wizard) show() error {
 		case 0x111:
 			if id := int(wp & 0xffff); id >= 10 && id <= 14 && (wp>>16 == 0x100 || wp>>16 == 0x200) {
 				frame, _, _ := user.NewProc("GetDlgItem").Call(hwnd, uintptr(id+200))
-				user.NewProc("InvalidateRect").Call(frame, 0, 1)
+				if frame != 0 {
+					user.NewProc("InvalidateRect").Call(frame, 0, 1)
+				}
 			}
 			var e error
 			switch int(wp & 0xffff) {
 			case 1:
-				setText.Call(w.status, uintptr(unsafe.Pointer(wide("جار التحقق والتنفيذ / Verifying and applying…"))))
+				setText.Call(w.status, uintptr(unsafe.Pointer(wide(clientText(w.presentation.lang, "applying")))))
 				e = w.install()
 				if e == nil {
-					setText.Call(w.status, uintptr(unsafe.Pointer(wide("اكتملت العملية / Operation complete"))))
+					setText.Call(w.status, uintptr(unsafe.Pointer(wide(clientText(w.presentation.lang, "complete")))))
 				}
 			case 2:
 				e = w.remove(hwnd)
+			case 3:
+				lang := "en"
+				if w.presentation.lang == "en" {
+					lang = "ar"
+				}
+				e = w.presentation.setPresentation(lang, w.presentation.dark)
+				if e == nil {
+					w.rebuildPresentation()
+				}
+			case 4:
+				e = w.presentation.setPresentation(w.presentation.lang, !w.presentation.dark)
+				user.NewProc("RedrawWindow").Call(hwnd, 0, 0, 0x0185)
+			case 9:
+				w.syncManualFields()
 			}
 			if e != nil {
 				setText.Call(w.status, uintptr(unsafe.Pointer(wide(e.Error()))))
@@ -328,12 +354,12 @@ func (w *wizard) show() error {
 		Menu, Name               *uint16
 		SmallIcon                uintptr
 	}
-	wc := windowClass{Proc: callback, Instance: instance, Background: w.presentation.background, Name: class}
+	wc := windowClass{Proc: callback, Instance: instance, Name: class}
 	wc.Size = uint32(unsafe.Sizeof(wc))
 	if v, _, err := user.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&wc))); v == 0 {
 		return err
 	}
-	h, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(wide("PraxisRX — إعداد جهاز العميل / Client setup"))), 0x10CA0000, uintptr(work.Left+16), uintptr(work.Top+16), uintptr(px(850)+frameWidth), uintptr(px(712)+frameHeight), 0, 0, uintptr(instance), 0)
+	h, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(wide("PraxisRX — "+clientText(w.presentation.lang, "title")))), 0x12CA0000, uintptr(work.Left+16), uintptr(work.Top+16), uintptr(px(clientWidth)+frameWidth), uintptr(px(clientHeight)+frameHeight), 0, 0, uintptr(instance), 0)
 	if h == 0 {
 		return err
 	}
@@ -370,30 +396,43 @@ func (w *wizard) show() error {
 	return nil
 }
 func (w *wizard) createControls(h uintptr) {
-	w.control(h, "STATIC", "إعداد جهاز العيادة / Clinic client installation and repair", 0, 20, 20, 790, 42, 100)
-	w.control(h, "EDIT", setup.DisplayOrigin(w.kit.Origin)+"\r\nSHA256: "+w.kit.RootSHA256, 0x800|4|0x200000, 20, 70, 790, 62, 0)
-	w.manual = w.control(h, "BUTTON", "شبكة بدون DHCP: عنوان ثابت للعميل / No DHCP: configure static client address", 3|0x10000, 20, 140, 790, 36, 9)
-	if w.o.manual {
-		send.Call(w.manual, 0xF1, 1, 0)
-	}
-	labels := []string{"Adapter GUID / محول الشبكة", "Client IPv4 / عنوان العميل", "Prefix length / طول البادئة", "Gateway (optional) / البوابة اختيارية", "DNS (comma separated, optional) / اختياري"}
+	w.createControlsWithValues(h, nil)
+}
+
+func (w *wizard) createControlsWithValues(h uintptr, retained map[int]string) {
 	prefix := w.kit.PrefixLength
 	if w.o.prefix != 0 {
 		prefix = w.o.prefix
 	}
-	values := []string{w.o.adapter, w.o.ip, strconv.Itoa(prefix), w.o.gateway, w.o.dns}
-	for i, label := range labels {
-		w.control(h, "STATIC", label, 0, 20, 196+i*60, 350, 38, 0)
-		w.edits[10+i] = w.control(h, "EDIT", values[i], 0x800000|0x80|0x10000, 380, 190+i*60, 430, 48, 10+i)
+	values := map[int]string{10: w.o.adapter, 11: w.o.ip, 12: strconv.Itoa(prefix), 13: w.o.gateway, 14: w.o.dns}
+	for id, value := range retained {
+		values[id] = value
 	}
-	var list string
+	var adapters []string
 	for _, a := range w.adapters {
-		list += a.Name + " : " + a.GUID + "\r\n"
+		adapters = append(adapters, a.Name+" : "+a.GUID)
 	}
-	w.control(h, "EDIT", list, 0x800|4|0x200000, 20, 494, 790, 56, 0)
-	w.control(h, "BUTTON", "تثبيت / إصلاح — Install / Repair", 0x10000, 20, 566, 380, 44, 1)
-	w.control(h, "BUTTON", "إزالة — Remove", 0x10000, 430, 566, 380, 44, 2)
-	w.status = w.control(h, "EDIT", "يحافظ الوضع العادي على إعدادات DHCP. / Normal mode preserves client addressing.", 0x800|4, 20, 626, 790, 64, 99)
+	values[101], values[102] = setup.DisplayOrigin(w.kit.Origin), clientFingerprintText(w.kit.RootSHA256)
+	values[107] = clientAdapterText(adapters, w.presentation.lang)
+	for _, field := range clientFieldsFor(w.presentation.lang) {
+		value := values[field.ID]
+		if field.Key != "" {
+			value = clientText(w.presentation.lang, field.Key)
+		}
+		control := w.control(h, field.Class, value, field.Style, field.X, field.Y, field.W, field.H, field.ID)
+		switch field.ID {
+		case 9:
+			w.manual = control
+		case 99:
+			w.status = control
+		case 10, 11, 12, 13, 14:
+			w.edits[field.ID] = control
+		}
+	}
+	if w.o.manual {
+		send.Call(w.manual, 0xF1, 1, 0)
+	}
+	w.syncManualFields()
 }
 
 func (w *wizard) adaptors() {

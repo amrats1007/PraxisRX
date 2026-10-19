@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+import { openApplicationStates } from "./helpers/application-access-fixture";
 
 // Exercise the production shell with isolated API fixtures on every surface.
 test.use({ serviceWorkers: "block" });
@@ -52,7 +53,7 @@ const labels = {
   en: {
     language: "Language",
     theme: "Appearance",
-    account: "Change password",
+    account: "My profile",
     logout: "Sign out",
     menu: "Menu",
     closeMenu: "Close menu",
@@ -62,7 +63,7 @@ const labels = {
   ar: {
     language: "اللغة",
     theme: "المظهر",
-    account: "تغيير كلمة المرور",
+    account: "الملف الشخصي",
     logout: "تسجيل الخروج",
     menu: "القائمة",
     closeMenu: "إغلاق القائمة",
@@ -167,7 +168,16 @@ async function fixture(
         requestsHasMore: false,
       };
     else if (path === "/guardian/policies") data = { policies: [] };
-    else if (path === "/guardian/profile") data = { name: accountName };
+    else if (path === "/guardian/profile" || path === "/staff/auth/profile")
+      data = {
+        id: "synthetic-" + state.surface,
+        username: "synthetic.account",
+        name: accountName,
+        phone: "01000000001",
+        address: "Synthetic address",
+      };
+    else if (path.endsWith("/application-access"))
+      data = openApplicationStates(permissions);
     else if (path === "/staff/settings")
       data = {
         clinic,
@@ -743,8 +753,12 @@ for (const theme of ["light", "dark"] as const) {
       .getByRole("button", { name: labels.en.account, exact: true })
       .click();
     const workAction = await buttonColors(
-      page.locator('main button.primary[type="submit"]'),
+      page.locator('main button.primary[type="submit"]:visible'),
     );
+    await page.screenshot({
+      path: test.info().outputPath(`account-profile-${theme}-en.png`),
+      fullPage: true,
+    });
     await header(page)
       .getByRole("button", { name: labels.en.administration, exact: true })
       .click();
@@ -753,6 +767,7 @@ for (const theme of ["light", "dark"] as const) {
     expect(await headerColors(page)).toEqual(publicHeader);
     await show("staff", "/staff/admin/clinic?section=contact");
     await expect(page.locator('input[name="email"]')).toHaveValue(clinic.email);
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     const adminAction = await buttonColors(
       page.locator('main button.primary[type="submit"]'),
     );

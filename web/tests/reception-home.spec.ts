@@ -19,7 +19,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(page.locator(".reception-home")).toBeVisible();
     await expect(
       page.locator(".reception-home .reception-app-cards button"),
-    ).toHaveCount(4);
+    ).toHaveCount(3);
     await expect(page.locator(".sidebar, .reception-desk")).toHaveCount(0);
     fixture.setDay({
       ...fixture.day(),
@@ -56,9 +56,9 @@ for (const lang of ["ar", "en"] as const) {
       fixture.requests.some((path) => /\/staff\/dashboard/.test(path)),
     ).toBe(false);
     await page
-      .locator(".reception-app-cards")
+      .locator(".reception-home-feature")
       .getByRole("button", {
-        name: ar ? "مكتب حجز وتسجيل" : "Booking and registration desk",
+        name: ar ? "فتح مكتب حجز وتسجيل" : "Open Booking and registration desk",
         exact: true,
       })
       .click();
@@ -115,6 +115,62 @@ test("intake home uses only granted visit summaries", async ({ page }) => {
   ).toEqual([]);
 });
 
+test("home waiting duration follows the server clock and preserves every occupied room", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2030-01-14T06:00:00Z") });
+  const fixture = await receptionFixture(page, {
+    permissions: ["*"],
+    path: "/staff",
+  });
+  const waiting = {
+    ...fixture.day().rows[0],
+    arrivedAt: "2026-10-19T09:00:00Z",
+    operatingDay: "2026-10-19",
+    notes: "Not a clinical complaint",
+  };
+  const firstRoom = {
+    ...waiting,
+    id: "room-one",
+    visitId: "room-one",
+    patientName: "First room patient",
+    status: "in_room",
+  };
+  const secondRoom = {
+    ...firstRoom,
+    id: "room-two",
+    visitId: "room-two",
+    patientName: "Second room patient",
+    queueOrder: 2,
+  };
+  fixture.setDay({
+    ...fixture.day(),
+    day: "2026-10-19",
+    serverNow: "2026-10-19T09:12:00Z",
+    nextDayAt: "2026-10-19T21:00:00Z",
+    rows: [waiting],
+    room: firstRoom,
+    rooms: [firstRoom, secondRoom],
+  });
+  fixture.pushEvent("reception.queue.changed");
+  const table = page.getByRole("table", { name: "Waiting list" });
+  await expect(table).toContainText("12 minutes");
+  await expect(table).toContainText("Examination");
+  await expect(table).not.toContainText("Not a clinical complaint");
+  await expect(page.locator(".reception-home-room")).toContainText(
+    "First room patient",
+  );
+  await expect(page.locator(".reception-home-room")).toContainText(
+    "Second room patient",
+  );
+  await expect(page.locator(".reception-home-room")).not.toContainText(
+    "Room available",
+  );
+  await page.clock.runFor(60000);
+  await expect(table).toContainText("13 minutes");
+  expect(fixture.mutations).toHaveLength(0);
+});
+
 test("a failed home summary shows a retry instead of empty statistics", async ({
   page,
 }) => {
@@ -138,6 +194,86 @@ test("a failed home summary shows a retry instead of empty statistics", async ({
     .getByRole("button")
     .click();
   await expect(page.locator('[data-metric="waiting"] strong')).toHaveText("1");
+  expect(fixture.mutations).toHaveLength(0);
+});
+
+test("populated Arabic home preserves waiting and room context on desktop and phone", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const fixture = await receptionFixture(page, {
+    permissions: ["*"],
+    lang: "ar",
+    path: "/staff",
+  });
+  const names = [
+    "محمد ناصر الدوسري",
+    "لينا عبدالله المقرن",
+    "علي أحمد الزهراني",
+  ];
+  const rows = names.map((patientName, index) => ({
+    ...fixture.day().rows[0],
+    id: `waiting-${index}`,
+    visitId: `waiting-${index}`,
+    patientId: `patient-${index}`,
+    patientName,
+    queueOrder: index + 1,
+    operatingDay: "2026-10-19",
+    arrivedAt: [
+      "2026-10-19T09:29:00Z",
+      "2026-10-19T09:13:00Z",
+      "2026-10-19T09:00:00Z",
+    ][index],
+  }));
+  const room = {
+    ...rows[0],
+    id: "occupied-room",
+    visitId: "occupied-room",
+    patientName: "سارة خالد العتيبي",
+    status: "in_room",
+  };
+  fixture.setDay({
+    ...fixture.day(),
+    day: "2026-10-19",
+    serverNow: "2026-10-19T09:41:00Z",
+    nextDayAt: "2026-10-19T21:00:00Z",
+    rows,
+    room,
+    rooms: [room],
+    counts: {
+      expected: 8,
+      waiting: 6,
+      inRoom: 1,
+      postConsultation: 2,
+      previous: 0,
+    },
+  });
+  fixture.pushEvent("reception.queue.changed");
+  await expect(page.locator(".reception-home-room")).toContainText(
+    room.patientName,
+  );
+  await expect(page.locator(".reception-home-waiting tbody tr")).toHaveCount(3);
+  for (const width of [1487, 390]) {
+    await page.setViewportSize({ width, height: width === 1487 ? 1058 : 900 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    expect(
+      await page
+        .locator(".reception-home-table-scroll")
+        .evaluate((table) => table.scrollWidth <= table.clientWidth + 1),
+    ).toBe(true);
+    for (const name of names)
+      await expect(page.locator(".reception-home-waiting")).toContainText(name);
+    await page.screenshot({
+      path: test.info().outputPath(`selected-reception-home-${width}.png`),
+      fullPage: true,
+    });
+  }
+  expect(errors).toEqual([]);
   expect(fixture.mutations).toHaveLength(0);
 });
 

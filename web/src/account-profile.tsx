@@ -1,0 +1,318 @@
+import { useEffect, useState } from "react";
+import { ArrowLeft, ArrowRight, LockKeyhole, UserRound } from "lucide-react";
+import { api, type Row } from "./api";
+import { CommandForm, State, useApp, useResource } from "./ui";
+import { PasswordChange } from "./auth";
+import { useApplicationAccess } from "./application-access";
+import { staffWorkspaceRole } from "./workspace-model";
+import "./account-profile.css";
+
+export function AccountProfile({
+  workspace,
+  onBack,
+  onUpdated,
+  onAuthUpdated,
+}: {
+  workspace: string;
+  onBack: () => void;
+  onUpdated: (profile: Row) => void;
+  onAuthUpdated: (result: Row) => void;
+}) {
+  const { actor, lang } = useApp();
+  const ar = lang === "ar";
+  const [tab, setTab] = useState("personal");
+  const guardian = actor?.portal === "guardian";
+  const role = guardian ? "guardian" : staffWorkspaceRole(actor);
+  const roleName = {
+    guardian: ar ? "ولي الأمر" : "Guardian",
+    doctor: ar ? "الطبيب" : "Doctor",
+    assistant: ar ? "الاستقبال" : "Reception",
+    admin: ar ? "الإدارة" : "Administration",
+  }[role];
+  const path = guardian ? "/guardian/profile" : "/staff/auth/profile";
+  const profile = useResource<Row>(path, "page");
+  const access = useApplicationAccess(
+    guardian ? "guardians" : role === "admin" ? "administrators" : "team",
+  );
+  // Editing one's own details needs no account-management grant. Application
+  // closure and pending/failed access checks still apply to the personal form.
+  const writable =
+    !!access.state && !access.state.closed && !access.pending && !access.error;
+  const name = String(profile.data?.name || actor?.name || "—");
+  const initial = Array.from(name.trim())[0];
+  const Arrow = ar ? ArrowLeft : ArrowRight;
+  return (
+    <section
+      className="account-profile"
+      aria-labelledby="account-profile-title"
+    >
+      <header className="account-profile-heading">
+        <h1 id="account-profile-title">{ar ? "الملف الشخصي" : "My profile"}</h1>
+        <p>
+          {ar
+            ? "إدارة بياناتك وإعدادات حسابك."
+            : "Manage your details and account settings."}
+        </p>
+      </header>
+      <div className="account-profile-layout">
+        <aside
+          className="account-identity"
+          aria-label={ar ? "هوية الحساب" : "Account identity"}
+        >
+          <span className="account-identity-avatar" aria-hidden="true">
+            {initial || <UserRound size={40} />}
+          </span>
+          <h2>
+            <bdi>{name}</bdi>
+          </h2>
+          <p>{roleName}</p>
+          <dl>
+            <div>
+              <dt>{ar ? "اسم المستخدم" : "Username"}</dt>
+              <dd>
+                <bdi>{profile.data?.username || "—"}</bdi>
+              </dd>
+            </div>
+            <div>
+              <dt>{ar ? "مساحة العمل" : "Workspace"}</dt>
+              <dd>{workspace}</dd>
+            </div>
+          </dl>
+          <button type="button" onClick={onBack}>
+            {ar ? "العودة إلى مساحة العمل" : "Back to workspace"}
+            <Arrow size={20} aria-hidden="true" />
+          </button>
+        </aside>
+        <div className="account-profile-content">
+          <div
+            className="account-profile-tabs"
+            role="tablist"
+            aria-label={ar ? "إعدادات الحساب" : "Account settings"}
+            onKeyDown={(event) => {
+              if (
+                !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
+              )
+                return;
+              event.preventDefault();
+              const next =
+                event.key === "Home"
+                  ? "personal"
+                  : event.key === "End"
+                    ? "security"
+                    : tab === "personal"
+                      ? "security"
+                      : "personal";
+              setTab(next);
+              event.currentTarget
+                .querySelector<HTMLButtonElement>(`#account-tab-${next}`)
+                ?.focus();
+            }}
+          >
+            {[
+              ["personal", ar ? "البيانات الشخصية" : "Personal details"],
+              [
+                "security",
+                ar ? "الأمان وكلمة المرور" : "Security and password",
+              ],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`account-tab-${id}`}
+                aria-controls={`account-panel-${id}`}
+                aria-selected={tab === id}
+                tabIndex={tab === id ? 0 : -1}
+                onClick={() => setTab(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div
+            role="tabpanel"
+            id="account-panel-personal"
+            aria-labelledby="account-tab-personal"
+            hidden={tab !== "personal"}
+          >
+            <h2>{ar ? "البيانات الشخصية" : "Personal details"}</h2>
+            <p className="account-profile-description">
+              {ar
+                ? "حدّث بياناتك الشخصية وبيانات التواصل الخاصة بحسابك."
+                : "Update your personal and contact details."}
+            </p>
+            <State
+              resource={{
+                loading: !profile.data && profile.loading,
+                error: profile.error,
+                reload: profile.reload,
+              }}
+            >
+              {null}
+            </State>
+            {profile.data && (
+              <PersonalDetails
+                profile={profile.data}
+                path={path}
+                role={roleName}
+                writable={writable}
+                guardian={guardian}
+                onSaved={(saved) => {
+                  onUpdated({ ...saved, id: actor!.id });
+                  profile.reload();
+                }}
+              />
+            )}
+          </div>
+          <div
+            role="tabpanel"
+            id="account-panel-security"
+            aria-labelledby="account-tab-security"
+            hidden={tab !== "security"}
+          >
+            <h2>{ar ? "الأمان وكلمة المرور" : "Security and password"}</h2>
+            <p className="account-profile-description">
+              {ar
+                ? "استخدم كلمة مرور خاصة بحسابك للحفاظ على أمانه."
+                : "Use a password unique to your account to keep it secure."}
+            </p>
+            <PasswordChange embedded onDone={onAuthUpdated} />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function PersonalDetails({
+  profile,
+  path,
+  role,
+  writable,
+  guardian,
+  onSaved,
+}: {
+  profile: Row;
+  path: string;
+  role: string;
+  writable: boolean;
+  guardian: boolean;
+  onSaved: (saved: Row) => void;
+}) {
+  const { lang } = useApp();
+  const ar = lang === "ar";
+  const [name, setName] = useState(profile.name || "");
+  const [phone, setPhone] = useState(profile.phone || "");
+  const [baseline, setBaseline] = useState({
+    name: profile.name || "",
+    phone: profile.phone || "",
+  });
+  useEffect(() => {
+    // Background refreshes must not overwrite an in-progress personal draft.
+    if (name === baseline.name && phone === baseline.phone) {
+      const next = { name: profile.name || "", phone: profile.phone || "" };
+      setName(next.name);
+      setPhone(next.phone);
+      setBaseline(next);
+    }
+  }, [profile.name, profile.phone]);
+  return (
+    <>
+      {!writable && (
+        <p className="callout" role="status">
+          {ar
+            ? "تعديل بيانات الحساب غير متاح حاليًا."
+            : "Account details are currently read-only."}
+        </p>
+      )}
+      <CommandForm
+        className="account-personal-form"
+        reset={false}
+        disabled={!writable}
+        submitLabel={ar ? "حفظ التعديلات" : "Save changes"}
+        onCancel={() => {
+          setName(baseline.name);
+          setPhone(baseline.phone);
+        }}
+        onSubmit={async () => {
+          const saved = await api<Row>(path, "PUT", {
+            name,
+            phone,
+          });
+          const next = { name: saved.name, phone: saved.phone };
+          setName(next.name);
+          setPhone(next.phone);
+          setBaseline(next);
+          onSaved(saved);
+        }}
+      >
+        <label className="field">
+          <span>
+            {ar ? "الاسم الكامل" : "Full name"}
+            <b className="required" aria-hidden="true">
+              {" "}
+              *
+            </b>
+          </span>
+          <input
+            name="name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            autoComplete="name"
+            required
+          />
+        </label>
+        <label className="field">
+          <span>
+            {ar ? "رقم الهاتف" : "Phone number"}
+            <b className="required" aria-hidden="true">
+              {" "}
+              *
+            </b>
+          </span>
+          <input
+            name="phone"
+            type="tel"
+            dir="ltr"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            autoComplete="tel"
+            required
+          />
+        </label>
+        <label className="field account-readonly">
+          <span>{ar ? "اسم المستخدم" : "Username"}</span>
+          <span className="account-locked-field">
+            <LockKeyhole size={17} aria-hidden="true" />
+            <input
+              name="username"
+              dir="ltr"
+              value={profile.username || "—"}
+              readOnly
+            />
+          </span>
+        </label>
+        <label className="field account-readonly">
+          <span>
+            {guardian
+              ? ar
+                ? "نوع الحساب"
+                : "Account type"
+              : ar
+                ? "الدور الوظيفي"
+                : "Role"}
+          </span>
+          <span className="account-locked-field">
+            <LockKeyhole size={17} aria-hidden="true" />
+            <input name="role" value={role} readOnly />
+          </span>
+        </label>
+        <p className="account-profile-help">
+          {ar
+            ? "يُدار اسم المستخدم والدور من إدارة الحسابات."
+            : "Username and role are managed through account administration."}
+        </p>
+      </CommandForm>
+    </>
+  );
+}

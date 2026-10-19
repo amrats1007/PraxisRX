@@ -278,6 +278,8 @@ func (s *Service) Register(m *http.ServeMux) {
 		m.HandleFunc("POST /api/v1/"+p+"/auth/change-password", func(w http.ResponseWriter, r *http.Request) { s.changePassword(w, r, p) })
 	}
 	m.HandleFunc("POST /api/v1/guardian/auth/register", s.registerGuardian)
+	m.HandleFunc("GET /api/v1/staff/auth/profile", s.staffAccountProfile)
+	m.HandleFunc("PUT /api/v1/staff/auth/profile", s.staffAccountProfile)
 	m.Handle("GET /api/v1/staff/users", s.Middleware("users.manage", s.users))
 	m.Handle("POST /api/v1/staff/users", s.Middleware("users.manage", s.createUser))
 	m.Handle("POST /api/v1/staff/guardian-accounts", s.Middleware("guardians.manage", s.createGuardianAccount))
@@ -878,9 +880,9 @@ func (s *Service) profile(w http.ResponseWriter, r *http.Request) {
 }
 func (s *Service) updateProfile(w http.ResponseWriter, r *http.Request) {
 	var b struct {
-		Name    string `json:"name"`
-		Phone   string `json:"phone"`
-		Address string `json:"address"`
+		Name    string  `json:"name"`
+		Phone   string  `json:"phone"`
+		Address *string `json:"address,omitempty"`
 	}
 	if err := core.Decode(r, &b); err != nil {
 		core.Fail(w, r, err)
@@ -892,7 +894,7 @@ func (s *Service) updateProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	a := core.ActorFrom(r.Context())
 	result, err := s.e.Command(r.Context(), a, core.Key(r), "profile.update", a.ID, b, func(tx *sql.Tx) (any, error) {
-		_, err := tx.Exec("UPDATE users SET name=?,phone=?,address=? WHERE id=?", b.Name, b.Phone, b.Address, a.ID)
+		_, err := tx.Exec("UPDATE users SET name=?,phone=?,address=COALESCE(?,address) WHERE id=?", b.Name, b.Phone, b.Address, a.ID)
 		return b, err
 	})
 	core.Handle(w, r, result, err)

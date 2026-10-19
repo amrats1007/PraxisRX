@@ -15,6 +15,7 @@ export function PatientDemographics({
   onDraft,
   hideIdentityStatus = false,
   submitLabel,
+  editFirst = !!patient,
 }: {
   patient?: Row;
   draft?: Row;
@@ -22,6 +23,7 @@ export function PatientDemographics({
   onSubmit: (v: Row) => Promise<any>;
   hideIdentityStatus?: boolean;
   submitLabel?: string;
+  editFirst?: boolean;
 }) {
   const { t, lang } = useApp();
   const [temporary, setTemporary] = useState(
@@ -42,7 +44,7 @@ export function PatientDemographics({
   }, [contacts]);
   return (
     <CommandForm
-      editFirst={!!patient}
+      editFirst={editFirst}
       editKey={patient?.id + ":" + patient?.version}
       key={patient?.id}
       reset={false}

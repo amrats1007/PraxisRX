@@ -1,0 +1,400 @@
+.reception-access-boundary[data-page="patient-file"] > .reception-app-page {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.reception-access-boundary[data-page="patient-file"]
+  > .reception-app-page
+  > h1 {
+  margin-bottom: 20px;
+}
+.patient-file[data-design="visits"] {
+  gap: 18px;
+}
+.patient-file[data-design="visits"] .patient-file-search {
+  align-items: center;
+  gap: 12px;
+}
+.file-search-field {
+  position: relative;
+  flex: 0 1 790px;
+  min-width: 0;
+}
+.file-search-field .patient-search > label {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  font-size: var(--font-size-label);
+  color: var(--muted);
+}
+.file-search-field input {
+  flex: 1;
+  min-width: 0;
+  padding-inline-end: 42px;
+}
+.file-search-icon {
+  position: absolute;
+  inset-inline-end: 14px;
+  bottom: 14px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.patient-file-search > .file-refresh {
+  margin-inline-start: auto;
+}
+.patient-file[data-design="visits"] button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+.patient-file[data-design="visits"] button > svg {
+  flex-shrink: 0;
+}
+.patient-file[data-design="visits"] .patient-file-header {
+  padding: 25px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+.file-identity-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+}
+.file-identity-row > h2 {
+  font-size: var(--font-size-section);
+  max-width: 210px;
+  overflow-wrap: anywhere;
+}
+.file-identity-facts {
+  display: flex;
+  min-width: 0;
+  align-items: stretch;
+}
+.file-identity-facts > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 12px;
+  border: 0;
+  border-inline-start: 1px solid var(--border);
+}
+.file-identity-facts dd {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--font-size-label);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.file-identity-facts dd > svg {
+  flex-shrink: 0;
+}
+.file-identity-facts dt {
+  font-size: var(--font-size-small);
+  color: var(--muted);
+}
+.patient-file[data-design="visits"] .file-identifier-toggle {
+  padding: 0;
+  min-height: 30px;
+  width: 30px;
+  border: 0;
+  background: transparent;
+}
+.file-identity-actions {
+  flex-wrap: wrap;
+  max-width: 350px;
+}
+.file-identity-actions button {
+  padding-inline: 12px;
+  font-size: var(--font-size-small);
+}
+.file-identifier-details {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: var(--font-size-label);
+}
+.patient-file[data-design="visits"] .patient-file-tabs {
+  gap: 0;
+  border-bottom: 1px solid var(--border);
+  padding: 0;
+}
+.patient-file[data-design="visits"] .patient-file-tabs > button {
+  border: 0;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  padding: 10px 16px;
+  color: var(--muted);
+  min-height: 50px;
+  flex: 1 0 auto;
+}
+.patient-file[data-design="visits"]
+  .patient-file-tabs
+  > [aria-selected="true"] {
+  color: var(--teal);
+  border-bottom-color: var(--teal);
+  font-weight: 700;
+}
+.file-visits-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.95fr) minmax(0, 1.95fr);
+  align-items: stretch;
+  gap: 10px;
+}
+.file-panel {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  padding: 20px;
+}
+.file-visits-list > h2 {
+  margin: 0 0 18px;
+  font-size: var(--font-size-section);
+}
+.file-visit-options {
+  display: grid;
+}
+.patient-file[data-design="visits"] .file-visit-option {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 118px;
+  text-align: start;
+  padding: 16px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+}
+.patient-file[data-design="visits"] .file-visit-option[aria-pressed="true"] {
+  min-height: 102px;
+  border: 1px solid var(--teal);
+  border-inline-start-width: 4px;
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+.file-visit-option-main,
+.file-visit-option-meta {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.file-visit-option-main > strong {
+  font-size: var(--font-size-section);
+}
+.file-visit-option-main > span {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+}
+.file-visit-option-meta {
+  font-size: var(--font-size-small);
+  color: var(--muted);
+}
+.patient-file[data-design="visits"] .file-load-older {
+  margin-top: 14px;
+  width: 100%;
+  background: var(--bg);
+  border-color: transparent;
+  min-height: 44px;
+}
+.file-visit-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 18px;
+}
+.file-visit-heading h2 {
+  font-size: var(--font-size-page);
+  margin: 0 0 6px;
+}
+.file-visit-heading > button {
+  flex-shrink: 0;
+}
+.file-visit-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--font-size-small);
+  color: var(--muted);
+  margin: 0 0 4px;
+}
+.file-visit-meta > span + span {
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: 10px;
+}
+.file-visit-source {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  margin: 0 0 3px;
+}
+.file-muted {
+  font-size: var(--font-size-small);
+  color: var(--muted);
+  margin: 0;
+}
+.file-visit-record-list {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.patient-file[data-design="visits"] .file-record-card {
+  padding: 16px;
+  display: grid;
+  grid-template-columns: minmax(135px, 170px) minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+}
+.file-record-card > .card-title {
+  grid-column: 1/-1;
+  margin-bottom: 0;
+}
+.file-record-card > .card-title h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--font-size-section);
+}
+.file-record-card > .record-meta {
+  grid-column: 1;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  border-inline-end: 1px solid var(--border);
+  padding-inline-end: 12px;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.file-record-card > .record-meta > span {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.file-record-card > .record-meta svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.file-record-card > .record-body {
+  grid-column: 2;
+  min-width: 0;
+  font-size: var(--font-size-body);
+}
+.file-record-card .record-body p {
+  margin: 0;
+}
+.file-record-card .record-body strong {
+  font-size: var(--font-size-small);
+  color: var(--muted);
+}
+.file-record-card > button,
+.file-record-actions {
+  grid-column: 1/-1;
+}
+.file-record-actions {
+  display: flex;
+  justify-content: flex-end;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.file-record-actions button {
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: var(--font-size-small);
+}
+@media (max-width: 1200px) {
+  .file-identity-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .file-identity-actions {
+    grid-column: 1/-1;
+    max-width: none;
+  }
+}
+@media (max-width: 850px) {
+  .file-identity-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .file-identity-row > h2 {
+    max-width: none;
+  }
+  .file-identity-facts {
+    flex-wrap: wrap;
+    gap: 14px 0;
+  }
+  .file-identity-facts > div {
+    flex-basis: 30%;
+  }
+  .file-visits-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .file-visits-list {
+    max-height: 430px;
+    overflow-y: auto;
+  }
+  .file-search-field {
+    flex-basis: 100%;
+  }
+  .file-search-field .patient-search > label {
+    display: grid;
+    gap: 6px;
+  }
+  .patient-file-search > .file-refresh {
+    margin-inline-start: 0;
+  }
+  .file-panel {
+    padding: 16px;
+  }
+}
+@media (max-width: 540px) {
+  .file-identity-facts > div {
+    flex-basis: 50%;
+    padding-inline: 10px;
+  }
+  .file-identity-actions > button {
+    flex: 1;
+  }
+  .file-visit-heading {
+    flex-wrap: wrap;
+  }
+  .file-visit-heading h2 {
+    font-size: var(--font-size-section);
+  }
+  .patient-file[data-design="visits"] .file-record-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .file-record-card > .record-meta,
+  .file-record-card > .record-body {
+    grid-column: 1;
+    border: 0;
+    padding: 0;
+  }
+  .file-record-card > .card-title {
+    flex-wrap: wrap;
+  }
+}

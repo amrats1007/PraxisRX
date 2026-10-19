@@ -31,6 +31,11 @@ import {
   useApp,
   useResource,
 } from "./ui";
+const emptyHistoryRow = (allergy: boolean): Row =>
+  allergy
+    ? { name: "", reaction: "", severity: "" }
+    : { name: "", status: "unknown", sinceDate: "", notes: "" };
+
 export function ClinicalProfile({
   patientId,
   guardian = false,
@@ -212,12 +217,12 @@ function ProfileForm({
   const [allergies, assignAllergies] = useState<Row[]>(
     (extra?.allergies || p.allergies || []).length
       ? extra?.allergies || p.allergies
-      : [{ name: "", reaction: "", severity: "" }],
+      : [emptyHistoryRow(true)],
   );
   const [conditions, assignConditions] = useState<Row[]>(
     (extra?.conditions || p.chronicConditions || []).length
       ? extra?.conditions || p.chronicConditions
-      : [{ name: "", status: "unknown", sinceDate: "", notes: "" }],
+      : [emptyHistoryRow(false)],
   );
   const setAllergy = (value: string) => {
     markDirty();
@@ -304,7 +309,9 @@ function ProfileForm({
   ]);
   const meaningful = (row: Row) =>
     Object.entries(row).some(
-      ([key, value]) => key !== "status" && String(value || "").trim() !== "",
+      ([key, value]) =>
+        (key !== "status" || value !== "unknown") &&
+        String(value || "").trim() !== "",
     );
   const savedBody = parse(savedProfile?.body)?.profile || {};
   const columnTitle = (k: string) =>
@@ -392,31 +399,55 @@ function ProfileForm({
               )}
             </label>
           ))}
-          <button
-            type="button"
-            className="medical-history-remove"
-            aria-label={`${lang === "ar" ? "حذف" : "Remove"}: ${row.name || i + 1}`}
-            title={lang === "ar" ? "حذف" : "Remove"}
-            onClick={() => {
-              const remaining = rows.filter((_, j) => j !== i);
-              set(
-                remaining.length
-                  ? remaining
-                  : [
-                      keys.includes("reaction")
-                        ? { name: "", reaction: "", severity: "" }
-                        : {
-                            name: "",
-                            status: "unknown",
-                            sinceDate: "",
-                            notes: "",
-                          },
-                    ],
-              );
-            }}
-          >
-            <Trash2 size={16} aria-hidden="true" />
-          </button>
+          <div className="medical-history-row-actions">
+            <button
+              type="button"
+              className="medical-history-add"
+              aria-label={
+                keys.includes("reaction")
+                  ? lang === "ar"
+                    ? "إضافة حساسية جديدة"
+                    : "Add new allergy"
+                  : lang === "ar"
+                    ? "إضافة مرض مزمن جديد"
+                    : "Add new chronic condition"
+              }
+              title={
+                keys.includes("reaction")
+                  ? lang === "ar"
+                    ? "إضافة حساسية جديدة"
+                    : "Add new allergy"
+                  : lang === "ar"
+                    ? "إضافة مرض مزمن جديد"
+                    : "Add new chronic condition"
+              }
+              onClick={() =>
+                set([
+                  ...rows.slice(0, i + 1),
+                  emptyHistoryRow(keys.includes("reaction")),
+                  ...rows.slice(i + 1),
+                ])
+              }
+            >
+              <CirclePlus size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="medical-history-remove"
+              aria-label={`${lang === "ar" ? "حذف" : "Remove"}: ${row.name || i + 1}`}
+              title={lang === "ar" ? "حذف" : "Remove"}
+              onClick={() => {
+                const remaining = rows.filter((_, j) => j !== i);
+                set(
+                  remaining.length
+                    ? remaining
+                    : [emptyHistoryRow(keys.includes("reaction"))],
+                );
+              }}
+            >
+              <Trash2 size={16} aria-hidden="true" />
+            </button>
+          </div>
         </div>
       ))}
     </div>
@@ -613,21 +644,6 @@ function ProfileForm({
                         "reaction",
                         "severity",
                       ])}
-                      {!!savedBody.allergies?.length && (
-                        <button
-                          type="button"
-                          className="medical-history-add"
-                          onClick={() =>
-                            setAllergies([
-                              ...allergies,
-                              { name: "", reaction: "", severity: "" },
-                            ])
-                          }
-                        >
-                          <CirclePlus size={17} />
-                          {lang === "ar" ? "إضافة" : "Add"}
-                        </button>
-                      )}
                       {field.required && !allergies.some(meaningful) && (
                         <label className="check">
                           <input
@@ -651,26 +667,6 @@ function ProfileForm({
                         "sinceDate",
                         "notes",
                       ])}
-                      {!!savedBody.chronicConditions?.length && (
-                        <button
-                          type="button"
-                          className="medical-history-add"
-                          onClick={() =>
-                            setConditions([
-                              ...conditions,
-                              {
-                                name: "",
-                                status: "unknown",
-                                sinceDate: "",
-                                notes: "",
-                              },
-                            ])
-                          }
-                        >
-                          <CirclePlus size={17} />
-                          {lang === "ar" ? "إضافة" : "Add"}
-                        </button>
-                      )}
                       {field.required && !conditions.some(meaningful) && (
                         <label className="check">
                           <input

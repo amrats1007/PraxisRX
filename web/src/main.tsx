@@ -38,6 +38,7 @@ import {
   ApplicationScope,
 } from "./application-access";
 import { Login, PasswordChange, Setup, PolicyAcknowledgement } from "./auth";
+import { AccountProfile } from "./account-profile";
 import { Appointments, Patients, Queue } from "./operations";
 import { PatientFile } from "./patient-file";
 import { PatientMerge } from "./patient-merge";
@@ -84,6 +85,7 @@ import "./landing.css";
 import "./workspace-shell.css";
 import "./system-header.css";
 import "./design-system.css";
+import "./patient-directory.css";
 function App() {
   const [lang, setLang] = useState<Lang>(() =>
     localStorage.getItem("praxisrx-language") === "en" ? "en" : "ar",
@@ -175,7 +177,7 @@ function App() {
   const [installBusy, setInstallBusy] = useState(false);
   const [installHelp, setInstallHelp] = useState(false);
   const [mobile, setMobile] = useState(false);
-  const [password, setPassword] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [chatOpenFor, setChatOpenFor] = useState<string | null>(null);
   const path = window.location.pathname.split("/").filter(Boolean);
   const portal =
@@ -195,7 +197,7 @@ function App() {
   const canOpenChat =
     actor &&
     !actor.mustChangePassword &&
-    !password &&
+    !profileOpen &&
     !receptionAccessPending &&
     (actor.portal === "guardian"
       ? policiesAcknowledged
@@ -223,6 +225,7 @@ function App() {
   const signOutLocal = () => {
     setChatOpenFor(null);
     setActor(null);
+    setProfileOpen(false);
     setCSRF("");
     setClinicalContext(null);
     setWorkflowContext(null);
@@ -454,7 +457,7 @@ function App() {
     setView(next);
     pushLocation(next);
     setMobile(false);
-    setPassword(false);
+    setProfileOpen(false);
   };
   async function logout() {
     try {
@@ -485,21 +488,6 @@ function App() {
   };
   const controls = (
     <div className="preference-controls">
-      {canOpenChat && (
-        <button
-          type="button"
-          className="system-chat"
-          title={t("chat")}
-          aria-label={t("chat")}
-          aria-haspopup="dialog"
-          onClick={(event) => {
-            event.currentTarget.focus();
-            setChatOpenFor(chatScope);
-          }}
-        >
-          <MessageCircle size={20} aria-hidden="true" />
-        </button>
-      )}
       <button
         type="button"
         className="preference-icon"
@@ -539,6 +527,21 @@ function App() {
       >
         <Download size={20} aria-hidden="true" />
       </button>
+      {canOpenChat && (
+        <button
+          type="button"
+          className="system-chat"
+          title={t("chat")}
+          aria-label={t("chat")}
+          aria-haspopup="dialog"
+          onClick={(event) => {
+            event.currentTarget.focus();
+            setChatOpenFor(chatScope);
+          }}
+        >
+          <MessageCircle size={20} aria-hidden="true" />
+        </button>
+      )}
       <button
         type="button"
         className="preference-icon"
@@ -618,6 +621,7 @@ function App() {
       }
       menu={
         actor &&
+        !profileOpen &&
         !administrative &&
         !doctor &&
         !reception && (
@@ -695,9 +699,13 @@ function App() {
         <>
           <button
             className="account-button"
-            title={t("changePassword")}
-            aria-label={t("changePassword")}
-            onClick={() => setPassword(!password)}
+            title={lang === "ar" ? "الملف الشخصي" : "My profile"}
+            aria-label={lang === "ar" ? "الملف الشخصي" : "My profile"}
+            aria-pressed={profileOpen}
+            onClick={() => {
+              setProfileOpen(!profileOpen);
+              setMobile(false);
+            }}
           >
             <UserRound size={20} aria-hidden="true" />
             <span className="system-account-name">{actor.name}</span>
@@ -751,8 +759,9 @@ function App() {
               data-workspace={location.surface}
               data-reception={reception || undefined}
               data-doctor={doctor || undefined}
+              data-account={profileOpen || undefined}
             >
-              {!administrative && !reception && !doctor && (
+              {!profileOpen && !administrative && !reception && !doctor && (
                 <>
                   <div
                     className={"mobile-overlay " + (mobile ? "show" : "")}
@@ -824,7 +833,9 @@ function App() {
               )}
               <div className="workspace">
                 <main className="workspace-main">
-                  {!reception &&
+                  {!profileOpen &&
+                    !actor.mustChangePassword &&
+                    !reception &&
                     !(
                       doctor &&
                       (active === "dashboard" || active === "clinical")
@@ -879,12 +890,26 @@ function App() {
                       {t("offline")}
                     </p>
                   )}
-                  {actor.mustChangePassword || password ? (
+                  {actor.mustChangePassword ? (
                     <PasswordChange
                       onDone={(result) => {
                         acceptAuth(result);
-                        setPassword(false);
+                        setProfileOpen(false);
                       }}
+                    />
+                  ) : profileOpen ? (
+                    <AccountProfile
+                      key={actor.id}
+                      workspace={surfaceTitle}
+                      onBack={() => setProfileOpen(false)}
+                      onUpdated={(saved) =>
+                        setActor((current) =>
+                          current && current.id === saved.id
+                            ? { ...current, name: saved.name }
+                            : current,
+                        )
+                      }
+                      onAuthUpdated={acceptAuth}
                     />
                   ) : actor.portal === "guardian" && !policiesAcknowledged ? (
                     <PolicyAcknowledgement onDone={acceptAuth} />
@@ -998,7 +1023,7 @@ function Content({
       );
     case "dashboard":
       return staffWorkspaceRole(actor) === "assistant" ? (
-        <ReceptionHome />
+        <ReceptionHome clinic={clinic} />
       ) : (
         <StaffHome clinic={clinic} />
       );
@@ -1009,7 +1034,7 @@ function Content({
     case "patients":
       return (
         <ApplicationBoundary id="patients">
-          <Patients />
+          <Patients clinic={clinic} />
         </ApplicationBoundary>
       );
     case "appointments":

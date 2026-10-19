@@ -79,6 +79,13 @@ func SettingsApplications(key string, previous, incoming any) []string {
 // Persist the result with the command receipt: replay must use the original set.
 func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, resource string, payload any) ([]string, error) {
 	p, _ := DecodeJSON([]byte(JSON(payload))).(map[string]any)
+	// Reviewed merges wrap the input so the review token is part of the receipt.
+	// Their binding decisions still determine which applications they mutate.
+	if action == "patient.merge" {
+		if input, ok := p["input"].(map[string]any); ok {
+			p = input
+		}
+	}
 	text := func(field string) string { value, _ := p[field].(string); return value }
 	scopes := map[string]bool{}
 	add := func(applications ...string) {
@@ -136,6 +143,8 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		return nil, nil // Bootstrap, recovery and personal/session state remain usable.
 	case "guardian.register", "profile.update":
 		add("guardians")
+	case "account.profile.update":
+		account(actor.Portal, actor.WorkspaceRole)
 	case "settings.update":
 		var previous any
 		if tx != nil {

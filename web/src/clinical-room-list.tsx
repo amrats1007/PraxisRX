@@ -47,90 +47,97 @@ export function ClinicalRoomList({
           {resource.hasMore ? "+" : ""}
         </span>
       </header>
-      <State resource={{ ...resource, hasMore: false }}>
-        <div className="clinical-room-items">
-          {visits.map((visit) => {
-            const selected = selectedVisitId === visit.id;
-            const arrived = new Date(visit.arrivedAt);
-            const valid = Number.isFinite(arrived.getTime());
-            return (
-              <div className="clinical-room-item" key={visit.id}>
-                <button
-                  type="button"
-                  className="clinical-room-option"
-                  key={visit.id}
-                  data-visit-id={visit.id}
-                  data-priority={visit.priority}
-                  aria-pressed={selected}
-                  onClick={() => onSelect(visit)}
-                  aria-label={`${field(visit, "patientName")} · ${ar ? "ملف" : "Record"} ${visit.patientNumber || "—"}`}
-                >
-                  <span className="clinical-room-name">
-                    <PatientNameIcon className="clinical-room-avatar" />
-                    <strong title={field(visit, "patientName")}>
-                      {field(visit, "patientName")}
-                    </strong>
-                    {selected && (
-                      <Check size={17} className="clinical-room-selected" />
-                    )}
-                  </span>
-                  <span className="clinical-room-badges">
-                    {visit.priority === "urgent" && (
-                      <ReceptionPill Icon={AlertTriangle} tone="danger">
-                        {ar ? "عاجل" : "Urgent"}
+      <div
+        className="clinical-room-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label={ar ? "قائمة المرضى بالغرفة" : "Room patient list"}
+      >
+        <State resource={{ ...resource, hasMore: false }}>
+          <div className="clinical-room-items">
+            {visits.map((visit) => {
+              const selected = selectedVisitId === visit.id;
+              const arrived = new Date(visit.arrivedAt);
+              const valid = Number.isFinite(arrived.getTime());
+              return (
+                <div className="clinical-room-item" key={visit.id}>
+                  <button
+                    type="button"
+                    className="clinical-room-option"
+                    key={visit.id}
+                    data-visit-id={visit.id}
+                    data-priority={visit.priority}
+                    aria-pressed={selected}
+                    onClick={() => onSelect(visit)}
+                    aria-label={`${field(visit, "patientName")} · ${ar ? "ملف" : "Record"} ${visit.patientNumber || "—"}`}
+                  >
+                    <span className="clinical-room-name">
+                      <PatientNameIcon className="clinical-room-avatar" />
+                      <strong title={field(visit, "patientName")}>
+                        {field(visit, "patientName")}
+                      </strong>
+                      {selected && (
+                        <Check size={17} className="clinical-room-selected" />
+                      )}
+                    </span>
+                    <span className="clinical-room-badges">
+                      {visit.priority === "urgent" && (
+                        <ReceptionPill Icon={AlertTriangle} tone="danger">
+                          {ar ? "عاجل" : "Urgent"}
+                        </ReceptionPill>
+                      )}
+                      <ReceptionPill
+                        Icon={Folder}
+                        title={ar ? "الملف" : "Record"}
+                      >
+                        {visit.patientNumber || "—"}
                       </ReceptionPill>
-                    )}
-                    <ReceptionPill
-                      Icon={Folder}
-                      title={ar ? "الملف" : "Record"}
-                    >
-                      {visit.patientNumber || "—"}
-                    </ReceptionPill>
-                    {(visit.patientDob || visit.dob) && (
-                      <ReceptionPill Icon={UserRound}>
-                        {receptionAge(
-                          visit.patientDob || visit.dob,
-                          requestBookingDay(visit.arrivedAt),
-                          lang,
-                        )}
+                      {(visit.patientDob || visit.dob) && (
+                        <ReceptionPill Icon={UserRound}>
+                          {receptionAge(
+                            visit.patientDob || visit.dob,
+                            requestBookingDay(visit.arrivedAt),
+                            lang,
+                          )}
+                        </ReceptionPill>
+                      )}
+                      <ReceptionPill Icon={DoorOpen}>
+                        {ar ? "بالغرفة" : "In room"}
                       </ReceptionPill>
-                    )}
-                    <ReceptionPill Icon={DoorOpen}>
-                      {ar ? "بالغرفة" : "In room"}
-                    </ReceptionPill>
-                    {valid && (
-                      <ReceptionPill Icon={Clock3}>
-                        <time dateTime={visit.arrivedAt}>
-                          {new Intl.DateTimeFormat(displayLocale(lang), {
-                            timeStyle: "short",
-                            timeZone: "Africa/Cairo",
-                          }).format(arrived)}
-                        </time>
-                      </ReceptionPill>
-                    )}
-                    <PatientNationalIdBadge patient={visit} />
-                  </span>
-                </button>
-                <FinishConsultation
-                  visit={visit}
-                  hasUnsaved={() => hasUnsaved?.(visit) || false}
-                />
-              </div>
-            );
-          })}
-        </div>
-        {!visits.length && (
-          <p className="clinical-overview-empty">
-            {ar
-              ? "لا يوجد مرضى بالغرفة حاليًا."
-              : "No patients are in the room."}
-          </p>
-        )}
-        <More
-          resource={resource}
-          label={ar ? "تحميل مرضى إضافيين" : "Load more patients"}
-        />
-      </State>
+                      {valid && (
+                        <ReceptionPill Icon={Clock3}>
+                          <time dateTime={visit.arrivedAt}>
+                            {new Intl.DateTimeFormat(displayLocale(lang), {
+                              timeStyle: "short",
+                              timeZone: "Africa/Cairo",
+                            }).format(arrived)}
+                          </time>
+                        </ReceptionPill>
+                      )}
+                      <PatientNationalIdBadge patient={visit} />
+                    </span>
+                  </button>
+                  <FinishConsultation
+                    visit={visit}
+                    hasUnsaved={() => hasUnsaved?.(visit) || false}
+                  />
+                </div>
+              );
+            })}
+          </div>
+          {!visits.length && (
+            <p className="clinical-overview-empty">
+              {ar
+                ? "لا يوجد مرضى بالغرفة حاليًا."
+                : "No patients are in the room."}
+            </p>
+          )}
+          <More
+            resource={resource}
+            label={ar ? "تحميل مرضى إضافيين" : "Load more patients"}
+          />
+        </State>
+      </div>
     </section>
   );
 }

@@ -47,11 +47,14 @@ func TestCommandApplicationsStaticOwnersAndCrossEffects(t *testing.T) {
 		{"child.request", nil, []string{"guardians"}},
 		{"guardian.register", nil, []string{"guardians"}},
 		{"profile.update", nil, []string{"guardians"}},
+		{"account.profile.update", nil, []string{"guardians"}},
 		{"record.revise_draft", nil, []string{"clinical", "tasks"}},
 		{"user.create", map[string]any{"portal": "staff", "workspaceRole": "admin"}, []string{"administrators"}},
 		{"user.create", map[string]any{"portal": "guardian"}, []string{"guardians"}},
 		{"patient.merge", map[string]any{"bindingResolutions": []any{map[string]any{"action": "revoke"}}}, []string{"guardians", "patients"}},
 		{"patient.merge", map[string]any{"bindingResolutions": []any{map[string]any{"action": "retain-source"}}}, []string{"patients"}},
+		{"patient.merge", map[string]any{"input": map[string]any{"bindingResolutions": []any{map[string]any{"action": "revoke"}}}, "reviewToken": "reviewed"}, []string{"guardians", "patients"}},
+		{"patient.merge", map[string]any{"input": map[string]any{"bindingResolutions": []any{map[string]any{"action": "retain-source"}}}, "reviewToken": "reviewed"}, []string{"patients"}},
 		{"booking_request.approve", nil, []string{"appointments"}},
 		{"appointment.book", map[string]any{"chiefComplaint": "Cough"}, []string{"appointments", "intake"}},
 		{"appointment.update", map[string]any{"chiefComplaint": ""}, []string{"appointments", "intake"}},
@@ -111,6 +114,17 @@ func applicationScopeFixture(t *testing.T) *sql.DB {
 		}
 	}
 	return db
+}
+
+func TestOwnAccountProfileUsesItsAccountApplication(t *testing.T) {
+	for _, test := range []struct{ portal, role, application string }{
+		{"staff", "assistant", "team"}, {"staff", "doctor", "team"}, {"staff", "admin", "administrators"}, {"guardian", "", "guardians"},
+	} {
+		got, err := core.CommandApplications(t.Context(), nil, core.Actor{ID: "own-account", Portal: test.portal, WorkspaceRole: test.role}, "account.profile.update", "own-account", nil)
+		if err != nil || !reflect.DeepEqual(got, []string{test.application}) {
+			t.Fatalf("%s/%s scopes %v %v", test.portal, test.role, got, err)
+		}
+	}
 }
 
 func assertApplicationScopes(t *testing.T, db *sql.DB, action, resource string, payload any, want []string) {

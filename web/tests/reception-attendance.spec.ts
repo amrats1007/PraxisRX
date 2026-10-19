@@ -1,7 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { receptionFixture } from "./helpers/reception-fixture";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 test.use({ serviceWorkers: "block" });
+test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
 async function attendanceFixture(page: Page, uncertain = false) {
   await page.clock.install({ time: new Date("2026-10-13T09:00:00Z") });
@@ -124,7 +126,11 @@ test("bookings stay outside the queue and enter waiting only after the row atten
   ).toBeTruthy();
   expect(
     f.reads
-      .filter((url) => url.pathname.endsWith("/appointments"))
+      .filter(
+        (url) =>
+          url.pathname.endsWith("/appointments") &&
+          url.searchParams.get("countsOnly") !== "true",
+      )
       .every(
         (url) =>
           url.searchParams.get("day") === "2026-10-13" &&
@@ -134,6 +140,22 @@ test("bookings stay outside the queue and enter waiting only after the row atten
   await bookings
     .getByRole("button", { name: "Record attendance", exact: true })
     .click();
+  const confirmation = page.getByRole("dialog", {
+    name: "Confirm attendance",
+    exact: true,
+  });
+  await expect(confirmation).toContainText("Booked child");
+  expect(f.writes).toHaveLength(0);
+  await confirmation
+    .getByRole("button", { name: "Cancel", exact: true })
+    .click();
+  expect(f.writes).toHaveLength(0);
+  await bookings
+    .getByRole("button", { name: "Record attendance", exact: true })
+    .click();
+  await confirmation
+    .getByRole("button", { name: "Confirm attendance", exact: true })
+    .click();
   await expect.poll(() => f.writes.length).toBe(1);
   expect(f.writes[0].body).toEqual({
     patientId: "child-a",
@@ -142,7 +164,7 @@ test("bookings stay outside the queue and enter waiting only after the row atten
   });
   expect(f.writes[0].key).toBeTruthy();
   await expect(
-    waiting.getByRole("button", { name: "Booked child", exact: true }),
+    waiting.locator(".reception-child").filter({ hasText: "Booked child" }),
   ).toBeVisible();
   await expect(
     bookings.getByRole("button", { name: "Booked child", exact: true }),
@@ -157,6 +179,10 @@ test("an uncertain attendance click retries the exact original command without a
     bookings = page.locator(".reception-booking-panel");
   await bookings
     .getByRole("button", { name: "Record attendance", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Confirm attendance", exact: true })
+    .getByRole("button", { name: "Confirm attendance", exact: true })
     .click();
   await expect.poll(() => f.writes.length).toBe(1);
   await expect(
@@ -176,6 +202,7 @@ test("an uncertain attendance click retries the exact original command without a
   await expect(
     page
       .locator(".reception-queue-panel")
-      .getByRole("button", { name: "Booked child", exact: true }),
+      .locator(".reception-child")
+      .filter({ hasText: "Booked child" }),
   ).toBeVisible();
 });

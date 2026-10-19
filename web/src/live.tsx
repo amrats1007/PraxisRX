@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Bell, Check, X } from "lucide-react";
-import { api, type Actor, type Row, list } from "./api";
+import { api, waitForSessionRotation, type Actor, type Row, list } from "./api";
 import { Action, date, Empty, State, useApp, useResource } from "./ui";
 
 import { eventScopes } from "./event-scopes";
@@ -146,13 +146,14 @@ export function useLive(
           });
         }
       };
-      socket.onclose = async (event) => {
+      socket.onclose = async () => {
         setLive(false);
         if (stopped) return;
-        if (event.code === 1008) {
-          callbacks.current.onUnauthorized();
-          return;
-        }
+        // Password changes rotate the cookie while an existing socket still
+        // carries its old token. Recheck the current HTTP session before
+        // deciding whether to sign out, including policy-violation closes.
+        await waitForSessionRotation();
+        if (stopped) return;
         try {
           const result = await api<{
             actor: Actor;

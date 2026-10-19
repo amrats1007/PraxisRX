@@ -470,6 +470,15 @@ export function AppointmentsPanel({
               label={<UserCheck size={18} aria-hidden="true" />}
               submitLabel={ar ? "الحضور" : "Record attendance"}
               submitClassName="reception-icon-action reception-attendance-action"
+              confirmation={{
+                title: ar ? "تأكيد تسجيل الحضور" : "Confirm attendance",
+                subject: <PatientName>{row.patientName}</PatientName>,
+                message: ar
+                  ? "هل تريد تسجيل حضور المريض وإضافته إلى قائمة الانتظار؟"
+                  : "Record this patient's attendance and add them to the waiting list?",
+                confirmLabel: ar ? "تسجيل الحضور" : "Confirm attendance",
+                disabled: r.fetching || !!r.error || receptionAccessPending,
+              }}
               body={(v) => ({
                 patientId: row.patientId,
                 appointmentId: row.id,

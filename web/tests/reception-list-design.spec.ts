@@ -1128,6 +1128,20 @@ for (const lang of ["ar", "en"] as const) {
                 : null,
             third = await notes.boundingBox();
           if (layout === "split") {
+            const reference = await visit
+              .locator(".reception-patient-reference")
+              .boundingBox();
+            expect(reference).not.toBeNull();
+            expect(
+              Math.abs(
+                f.ar
+                  ? priorityBox.x +
+                      priorityBox.width -
+                      reference!.x -
+                      reference!.width
+                  : priorityBox.x - reference!.x,
+              ),
+            ).toBeLessThanOrEqual(1);
             expect(third!.y).toBeGreaterThanOrEqual(
               details!.y + details!.height + 3,
             );
@@ -1820,6 +1834,10 @@ test("booking entry leaves attendance unchanged until its anchored attendance co
   await page.getByRole("dialog").press("Escape");
   await row
     .getByRole("button", { name: "Record attendance", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Confirm attendance", exact: true })
+    .getByRole("button", { name: "Confirm attendance", exact: true })
     .click();
   await expect
     .poll(

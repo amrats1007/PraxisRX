@@ -1,0 +1,439 @@
+import { test, expect, type Page, type WebSocketRoute } from "@playwright/test";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+import { openApplicationStates } from "./helpers/application-access-fixture";
+
+test.use({ serviceWorkers: "block" });
+test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
+
+async function account(
+  page: Page,
+  {
+    lang = "en",
+    portal = "staff",
+    forced = false,
+    closed = false,
+    fail = false,
+    holdPassword = false,
+  }: {
+    lang?: string;
+    portal?: "staff" | "guardian";
+    forced?: boolean;
+    closed?: boolean;
+    fail?: boolean;
+    holdPassword?: boolean;
+  } = {},
+) {
+  await page.addInitScript((lang) => {
+    localStorage.setItem("praxisrx-language", lang);
+    localStorage.setItem("praxisrx-theme", "light");
+  }, lang);
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket("**/api/v1/*/events", (route) =>
+    sockets.push(route),
+  );
+  const profile = {
+    id: "own-account",
+    username: "ahmed.mahmoud",
+    name: "أحمد محمود",
+    phone: "01000000001",
+    address: "Preserve guardian address",
+  };
+  const writes: { path: string; body: any; csrf?: string }[] = [];
+  const permissions = portal === "staff" ? ["queue.read"] : [];
+  let profileFailure = fail;
+  let csrf = "session-csrf";
+  let sessionValid = true;
+  let passwordPending = false;
+  let releasePassword: (() => void) | undefined;
+  const actor = () => ({
+    id: profile.id,
+    name: profile.name,
+    portal,
+    workspaceRole: portal === "staff" ? "assistant" : undefined,
+    permissions,
+    mustChangePassword: forced,
+  });
+  const profilePath =
+    portal === "staff" ? "/staff/auth/profile" : "/guardian/profile";
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request(),
+      path = new URL(req.url()).pathname.replace("/api/v1", "");
+    if (req.method() !== "GET")
+      writes.push({
+        path,
+        body: req.postDataJSON(),
+        csrf: req.headers()["x-csrf-token"],
+      });
+    let data: any = [];
+    if (path === "/setup") data = { required: false, development: true };
+    else if (path === "/public/clinic")
+      data = {
+        clinic: {
+          nameAr: "عيادة الخطوات الصغيرة",
+          nameEn: "Little Steps Clinic",
+        },
+        policies: [],
+        visitTypes: [],
+      };
+    else if (path.endsWith("/auth/me")) {
+      if (!sessionValid || passwordPending)
+        return route.fulfill({
+          status: 401,
+          json: { error: { code: "unauthorized", message: "Session expired" } },
+        });
+      data = {
+        actor: actor(),
+        csrf,
+        policiesAcknowledged: true,
+      };
+    } else if (path === profilePath) {
+      if (req.method() === "GET" && profileFailure)
+        return route.fulfill({
+          status: 503,
+          json: {
+            error: { code: "unavailable", message: "Profile unavailable" },
+          },
+        });
+      if (req.method() === "PUT") Object.assign(profile, req.postDataJSON());
+      data = profile;
+    } else if (path.endsWith("/auth/change-password")) {
+      if (
+        !forced &&
+        req.postDataJSON().currentPassword === "Incorrect password"
+      )
+        return route.fulfill({
+          status: 401,
+          json: {
+            error: {
+              code: "invalid_credentials",
+              message: "Incorrect current password",
+            },
+          },
+        });
+      if (holdPassword) {
+        passwordPending = true;
+        await new Promise<void>((resolve) => {
+          releasePassword = resolve;
+        });
+        passwordPending = false;
+      }
+      forced = false;
+      csrf = "rotated-csrf";
+      data = {
+        actor: actor(),
+        csrf: "rotated-csrf",
+        policiesAcknowledged: true,
+      };
+    } else if (path.endsWith("/application-access"))
+      data = openApplicationStates(permissions).map((row) =>
+        row.id === (portal === "staff" ? "team" : "guardians")
+          ? { ...row, closed }
+          : row,
+      );
+    else if (path.endsWith("/reception/day"))
+      data = {
+        day: "2026-10-20",
+        serverNow: "2026-10-20T09:00:00Z",
+        nextDayAt: "2026-10-20T21:00:00Z",
+        rows: [],
+        counts: {
+          expected: 0,
+          waiting: 0,
+          inRoom: 0,
+          postConsultation: 0,
+          previous: 0,
+        },
+        rooms: [],
+      };
+    else if (path.endsWith("/home")) data = {};
+    await route.fulfill({ json: { data } });
+  });
+  await page.goto(portal === "staff" ? "/staff/dashboard" : "/guardian/home");
+  await expect(page.locator(".account-button")).toBeVisible();
+  if (!forced) await page.locator(".account-button").click();
+  return {
+    profile,
+    writes,
+    profilePath,
+    sockets,
+    passwordPending: () => passwordPending,
+    releasePassword: () => releasePassword?.(),
+    expireSession: () => {
+      sessionValid = false;
+    },
+    setFailure: (value: boolean) => {
+      profileFailure = value;
+    },
+  };
+}
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} own profile saves allowed fields and keeps drafts across tabs`, async ({
+    page,
+  }) => {
+    const f = await account(page, { lang });
+    const root = page.locator(".account-profile");
+    await expect(root).toContainText(f.profile.username);
+    const personal = root.locator(".account-personal-form");
+    await expect(personal.locator('[name="name"]')).toHaveValue(f.profile.name);
+    await expect(personal.locator('[name="username"]')).toHaveAttribute(
+      "readonly",
+      "",
+    );
+    await personal.locator('[name="name"]').fill("Updated account name");
+    await personal.locator('[name="phone"]').fill("01000000009");
+    await root
+      .getByRole("tab", {
+        name: lang === "ar" ? "الأمان وكلمة المرور" : "Security and password",
+        exact: true,
+      })
+      .click();
+    await root
+      .getByRole("tab", {
+        name: lang === "ar" ? "البيانات الشخصية" : "Personal details",
+        exact: true,
+      })
+      .click();
+    await expect(personal.locator('[name="name"]')).toHaveValue(
+      "Updated account name",
+    );
+    await personal.locator('[type="submit"]').click();
+    await expect(page.locator(".system-account-name")).toHaveText(
+      "Updated account name",
+    );
+    expect(f.writes).toHaveLength(1);
+    expect(f.writes[0]).toMatchObject({
+      path: f.profilePath,
+      body: { name: "Updated account name", phone: "01000000009" },
+      csrf: "session-csrf",
+    });
+    expect(Object.keys(f.writes[0].body).sort()).toEqual(["name", "phone"]);
+    await personal.locator('[name="name"]').fill("Discard this draft");
+    await personal
+      .getByRole("button", {
+        name: lang === "ar" ? "إلغاء" : "Cancel",
+        exact: true,
+      })
+      .click();
+    await expect(personal.locator('[name="name"]')).toHaveValue(
+      "Updated account name",
+    );
+    await root
+      .getByRole("button", {
+        name: lang === "ar" ? "العودة إلى مساحة العمل" : "Back to workspace",
+        exact: true,
+      })
+      .click();
+    await expect(root).toHaveCount(0);
+  });
+
+test("guardian account profile preserves its existing address", async ({
+  page,
+}) => {
+  const f = await account(page, { portal: "guardian" });
+  const form = page.locator(".account-personal-form");
+  await form.locator('[name="name"]').fill("Updated guardian");
+  await form.locator('[type="submit"]').click();
+  await expect(page.locator(".system-account-name")).toHaveText(
+    "Updated guardian",
+  );
+  expect(f.writes[0].body).toEqual({
+    name: "Updated guardian",
+    phone: "01000000001",
+  });
+  expect(f.profile.address).toBe("Preserve guardian address");
+});
+
+for (const portal of ["staff", "guardian"] as const)
+  test(`${portal} security validates confirmation, retains failed fields and rotates session`, async ({
+    page,
+  }) => {
+    const f = await account(page, { portal });
+    await page
+      .getByRole("tab", { name: "Security and password", exact: true })
+      .click();
+    const form = page.locator(".account-password-form");
+    await form.locator('[name="currentPassword"]').fill("Incorrect password");
+    await form.locator('[name="newPassword"]').fill("New password 123!");
+    await form
+      .locator('[name="confirmPassword"]')
+      .fill("Different password 456!");
+    await form.locator('[type="submit"]').click();
+    await expect(page.getByRole("alert")).toContainText(
+      "Passwords do not match",
+    );
+    expect(f.writes).toHaveLength(0);
+    await form.locator('[name="confirmPassword"]').fill("New password 123!");
+    await form.locator('[type="submit"]').click();
+    await expect(page.getByRole("alert")).toContainText(
+      "Incorrect current password",
+    );
+    await expect(form.locator('[name="newPassword"]')).toHaveValue(
+      "New password 123!",
+    );
+    await form
+      .locator('[name="currentPassword"]')
+      .fill("Correct password 123!");
+    await form.locator('[type="submit"]').click();
+    await expect(form.locator('[name="newPassword"]')).toHaveValue("");
+    await expect(page.locator(".account-profile")).toBeVisible();
+    await f.sockets[0].close({ code: 1008, reason: "Old session expired" });
+    await expect.poll(() => f.sockets.length).toBeGreaterThan(1);
+    await expect(page.locator(".account-profile")).toBeVisible();
+    expect(f.writes.at(-1)?.body).toEqual({
+      currentPassword: "Correct password 123!",
+      password: "New password 123!",
+    });
+    await page
+      .getByRole("tab", { name: "Personal details", exact: true })
+      .click();
+    await page
+      .locator('.account-personal-form [name="phone"]')
+      .fill("01000000008");
+    await page.locator('.account-personal-form [type="submit"]').click();
+    await expect.poll(() => f.writes.at(-1)?.csrf).toBe("rotated-csrf");
+  });
+
+test("profile retry does not block password access", async ({ page }) => {
+  const f = await account(page, { fail: true });
+  await expect(page.locator(".account-profile")).toContainText(
+    "Profile unavailable",
+  );
+  await page
+    .getByRole("tab", { name: "Security and password", exact: true })
+    .click();
+  await expect(
+    page.locator('.account-password-form [name="newPassword"]'),
+  ).toBeVisible();
+  f.setFailure(false);
+  await page
+    .getByRole("tab", { name: "Personal details", exact: true })
+    .click();
+  await page.locator('.account-profile [role="alert"] button').click();
+  await expect(
+    page.locator('.account-personal-form [name="name"]'),
+  ).toHaveValue(f.profile.name);
+});
+
+test("background read failure and retry retain unsaved personal details", async ({
+  page,
+}) => {
+  const f = await account(page);
+  const form = page.locator(".account-personal-form");
+  await form.locator('[name="name"]').fill("Unsaved name");
+  await form.locator('[name="phone"]').fill("01000000007");
+  f.setFailure(true);
+  f.sockets[0].send(
+    JSON.stringify({ action: "patient.merge", resource: "synthetic" }),
+  );
+  await expect(page.locator('.account-profile [role="alert"]')).toContainText(
+    "Profile unavailable",
+  );
+  await expect(form.locator('[name="name"]')).toHaveValue("Unsaved name");
+  f.setFailure(false);
+  await page.locator('.account-profile [role="alert"] button').click();
+  await expect(page.locator('.account-profile [role="alert"]')).toHaveCount(0);
+  await expect(form.locator('[name="name"]')).toHaveValue("Unsaved name");
+  await expect(form.locator('[name="phone"]')).toHaveValue("01000000007");
+});
+
+test("an expired server session still signs out the profile", async ({
+  page,
+}) => {
+  const f = await account(page);
+  f.expireSession();
+  await f.sockets[0].close({ code: 1008, reason: "Session expired" });
+  await expect(page.locator(".account-profile")).toHaveCount(0);
+  await expect(page.locator('input[name="username"]')).toBeVisible();
+});
+
+for (const portal of ["staff", "guardian"] as const)
+  test(`${portal} waits for a pending password rotation before checking a closed socket`, async ({
+    page,
+  }) => {
+    const f = await account(page, { portal, holdPassword: true });
+    await page
+      .getByRole("tab", { name: "Security and password", exact: true })
+      .click();
+    const form = page.locator(".account-password-form");
+    await form
+      .locator('[name="currentPassword"]')
+      .fill("Correct password 123!");
+    await form.locator('[name="newPassword"]').fill("New password 123!");
+    await form.locator('[name="confirmPassword"]').fill("New password 123!");
+    await form.locator('[type="submit"]').click();
+    await expect.poll(f.passwordPending).toBe(true);
+    const prematureRead = page
+      .waitForRequest((req) => req.url().endsWith(`/${portal}/auth/me`), {
+        timeout: 1000,
+      })
+      .catch(() => null);
+    await f.sockets[0].close({ code: 1008, reason: "Rotating session" });
+    expect(await prematureRead).toBeNull();
+    await expect(page.locator(".account-profile")).toBeVisible();
+    f.releasePassword();
+    await expect(form.locator('[name="newPassword"]')).toHaveValue("");
+    await expect.poll(() => f.sockets.length).toBeGreaterThan(1);
+    await expect(page.locator(".account-profile")).toBeVisible();
+  });
+
+test("closed team keeps self-profile read-only while security remains usable", async ({
+  page,
+}) => {
+  const f = await account(page, { closed: true });
+  await expect(
+    page.locator('.account-personal-form [type="submit"]'),
+  ).toBeDisabled();
+  await page
+    .getByRole("tab", { name: "Security and password", exact: true })
+    .click();
+  await expect(
+    page.locator('.account-password-form [type="submit"]'),
+  ).toBeEnabled();
+  expect(f.writes).toHaveLength(0);
+});
+
+test("temporary-password gate cannot expose personal details", async ({
+  page,
+}) => {
+  const f = await account(page, { forced: true });
+  await expect(page.locator(".account-profile")).toHaveCount(0);
+  await expect(page.locator('[name="currentPassword"]')).toHaveCount(0);
+  await page.locator('[name="newPassword"]').fill("Permanent password 123!");
+  await page
+    .locator('[name="confirmPassword"]')
+    .fill("Permanent password 123!");
+  await page.locator('form [type="submit"]').click();
+  await expect(page.locator(".reception-home")).toBeVisible();
+  expect(f.writes[0].body).toEqual({ password: "Permanent password 123!" });
+});
+
+for (const width of [320, 390, 1487])
+  test(`Arabic profile fits ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1058 });
+    await account(page, { lang: "ar" });
+    await expect(
+      page.locator('.account-personal-form [name="phone"]'),
+    ).toHaveValue("01000000001");
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: test.info().outputPath(`profile-personal-${width}.png`),
+      fullPage: true,
+    });
+    await page
+      .getByRole("tab", { name: "الأمان وكلمة المرور", exact: true })
+      .click();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: test.info().outputPath(`profile-security-${width}.png`),
+      fullPage: true,
+    });
+  });

@@ -2,6 +2,19 @@
   padding-top: 0;
 }
 .clinical-overview {
+  --clinical-room-row-height: calc(
+    max(24px, var(--font-size-body) * var(--line-body)) +
+      max(22px, var(--font-size-small) * var(--line-label) + 4px) + 22px
+  );
+  --clinical-room-items-height: calc(2 * var(--clinical-room-row-height) + 8px);
+  --clinical-room-heading-height: max(
+    28px,
+    calc(var(--font-size-section) * var(--line-heading))
+  );
+  --clinical-overview-height: calc(
+    var(--clinical-room-items-height) + var(--clinical-room-heading-height) +
+      42px
+  );
   display: grid;
   grid-template-columns: minmax(250px, 27%) minmax(0, 1fr);
   align-items: stretch;
@@ -26,6 +39,24 @@
   align-self: start;
   padding: 8px;
   min-height: 0;
+  height: var(--clinical-overview-height);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+  overscroll-behavior-y: contain;
+}
+.clinical-overview .clinical-patient-summary > * {
+  flex-shrink: 0;
+}
+.clinical-room-scroll::-webkit-scrollbar,
+.clinical-overview .clinical-patient-summary::-webkit-scrollbar {
+  display: none;
+}
+.clinical-room-scroll:focus-visible,
+.clinical-overview .clinical-patient-summary:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
 }
 .clinical-overview h2,
 .clinical-overview h3,
@@ -60,6 +91,9 @@
   gap: 7px;
   font-size: var(--font-size-section);
 }
+.clinical-room-list > header {
+  flex: 0 0 var(--clinical-room-heading-height);
+}
 .clinical-room-count {
   border-radius: 50%;
   min-width: 28px;
@@ -72,16 +106,29 @@
 }
 .clinical-room-items {
   display: grid;
+  grid-auto-rows: var(--clinical-room-row-height);
   align-content: start;
   gap: 8px;
-  max-height: 430px;
-  overflow: auto;
 }
 .clinical-room-list {
   align-self: start;
+  display: flex;
+  flex-direction: column;
+  height: var(--clinical-overview-height);
+  overflow: hidden;
+}
+.clinical-room-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+  overscroll-behavior-y: contain;
 }
 .clinical-room-option {
   width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -444,7 +491,7 @@
   align-items: center;
   text-align: center;
   color: var(--muted);
-  min-height: 250px;
+  min-height: 0;
 }
 .clinical-overview-placeholder h2 {
   font-size: var(--font-size-section);
@@ -483,6 +530,10 @@
 }
 @media (max-width: 1199px) {
   .clinical-overview {
+    --clinical-room-heading-height: max(
+      28px,
+      calc(2 * var(--font-size-section) * var(--line-heading))
+    );
     grid-template-columns: minmax(230px, 30%) minmax(0, 1fr);
   }
   .clinical-history-summary-row > section {
@@ -496,16 +547,11 @@
 }
 @media (max-width: 849px) {
   .clinical-overview {
+    --clinical-room-heading-height: max(
+      28px,
+      calc(var(--font-size-section) * var(--line-heading))
+    );
     grid-template-columns: minmax(0, 1fr);
-  }
-  .clinical-room-items {
-    display: flex;
-    overflow-x: auto;
-    padding-bottom: 3px;
-    max-height: none;
-  }
-  .clinical-room-item {
-    flex: 0 0 240px;
   }
   .clinical-room-name {
     display: grid;
@@ -559,11 +605,14 @@
   .clinical-condition-entry dd {
     min-width: 0;
   }
-  .clinical-room-item {
-    flex-basis: 225px;
-  }
   .clinical-overview .clinical-overview-link,
   .clinical-overview-test > button {
     min-height: 40px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clinical-room-scroll,
+  .clinical-overview .clinical-patient-summary {
+    scroll-behavior: auto;
   }
 }

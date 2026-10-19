@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ClinicPhones } from "./clinic-presentation";
 import { ArrowRight } from "lucide-react";
-import { api, type Row } from "./api";
+import { api, withSessionRotation, type Row } from "./api";
 import { Card, CommandForm, Field, useApp, useResource, State } from "./ui";
 import { PortalEntry } from "./portal-entry";
 export function Login({
@@ -216,38 +216,77 @@ function BadgeVersion({ version }: { version: any }) {
     </small>
   );
 }
-export function PasswordChange({ onDone }: { onDone: (data: any) => void }) {
-  const { t, actor } = useApp();
-  return (
-    <Card title={t("changePassword")}>
-      <CommandForm
-        onSubmit={async (v) => {
+export function PasswordChange({
+  onDone,
+  embedded = false,
+}: {
+  onDone: (data: any) => void;
+  embedded?: boolean;
+}) {
+  const { t, actor, lang } = useApp();
+  const form = (
+    <CommandForm
+      className="account-password-form"
+      submitLabel={
+        embedded
+          ? lang === "ar"
+            ? "حفظ كلمة المرور"
+            : "Save password"
+          : undefined
+      }
+      onSubmit={async (v) => {
+        if (v.newPassword !== v.confirmPassword)
+          throw new Error(
+            lang === "ar"
+              ? "كلمتا المرور غير متطابقتين"
+              : "Passwords do not match",
+          );
+        await withSessionRotation(async () => {
           const result = await api(
             `/${actor!.portal}/auth/change-password`,
             "POST",
-            { currentPassword: v.currentPassword, password: v.newPassword },
+            {
+              ...(!actor?.mustChangePassword
+                ? { currentPassword: v.currentPassword }
+                : {}),
+              password: v.newPassword,
+            },
           );
           onDone(result);
-        }}
-      >
-        {!actor?.mustChangePassword && (
-          <Field
-            name="currentPassword"
-            label={t("currentPassword")}
-            type="password"
-            required
-          />
-        )}
+        });
+      }}
+    >
+      {!actor?.mustChangePassword && (
         <Field
-          name="newPassword"
-          label={t("newPassword")}
+          name="currentPassword"
+          label={t("currentPassword")}
           type="password"
+          autoComplete="current-password"
           required
-          help="12+"
         />
-      </CommandForm>
-    </Card>
+      )}
+      <Field
+        name="newPassword"
+        label={t("newPassword")}
+        type="password"
+        required
+        autoComplete="new-password"
+        help={
+          lang === "ar"
+            ? "استخدم كلمة مرور من ١٢ حرفاً على الأقل"
+            : "Use a password of at least 12 characters"
+        }
+      />
+      <Field
+        name="confirmPassword"
+        label={lang === "ar" ? "تأكيد كلمة المرور" : "Confirm password"}
+        type="password"
+        autoComplete="new-password"
+        required
+      />
+    </CommandForm>
   );
+  return embedded ? form : <Card title={t("changePassword")}>{form}</Card>;
 }
 export { Setup } from "./clinic-setup";
 function policySelection(policies: Row[], preferred: string) {

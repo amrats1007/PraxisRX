@@ -9,6 +9,20 @@ export type Actor = {
 };
 let csrf = "";
 let language = "ar";
+let sessionRotation: Promise<void> = Promise.resolve();
+// A password command revokes the old cookie before its replacement response
+// arrives. Socket recovery must wait until that command has settled.
+export async function withSessionRotation<T>(command: () => Promise<T>) {
+  const result = command();
+  sessionRotation = result.then(
+    () => {},
+    () => {},
+  );
+  return result;
+}
+export function waitForSessionRotation() {
+  return sessionRotation;
+}
 export function setLanguage(value: string) {
   language = value;
 }

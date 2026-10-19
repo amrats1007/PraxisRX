@@ -7,7 +7,7 @@ import {
   workspacePageTitle,
 } from "./workspace-model";
 import "./reception.css";
-export function ReceptionApplications() {
+export function ReceptionApplications({ exclude }: { exclude?: string } = {}) {
   const { actor, lang, t, navigate, receptionAccessPending } = useApp();
   const location = readWorkspaceLocation();
   const ar = lang === "ar";
@@ -23,8 +23,8 @@ export function ReceptionApplications() {
       "Find, register and manage patients",
     ],
     "patient-file": [
-      "بحث وتسجيل وربط ولي الأمر",
-      "Search, registration and guardian access",
+      "بيانات المريض وزياراته وسجلاته",
+      "Patient details, visits and records",
     ],
     "patient-merge": [
       "مراجعة السجلات المكررة ودمجها",
@@ -39,7 +39,7 @@ export function ReceptionApplications() {
       }
     >
       {workspaceNavigation(actor, "work")
-        .filter((item) => item.id !== "dashboard")
+        .filter((item) => item.id !== "dashboard" && item.id !== exclude)
         .map((item) => {
           const title = workspacePageTitle(item.id, lang, t);
           return (
@@ -90,7 +90,9 @@ export function ReceptionShell({ children }: { children: ReactNode }) {
           children
         ) : (
           <section className="reception-app-page">
-            <h1>{workspacePageTitle(location.page, lang, t)}</h1>
+            {location.page !== "patients" && (
+              <h1>{workspacePageTitle(location.page, lang, t)}</h1>
+            )}
             {children}
           </section>
         )}

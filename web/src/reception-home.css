@@ -1,26 +1,27 @@
 .reception-home {
   display: grid;
-  gap: 20px;
+  gap: 22px;
   min-width: 0;
 }
 .reception-home-intro {
   display: flex;
-  align-items: start;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 14px;
+  padding-block: 4px;
 }
 .reception-home-intro h1 {
   font-size: var(--font-size-page);
-  margin: 0 0 8px;
+  margin: 0 0 4px;
 }
 .reception-home-intro p,
+.reception-home-feature p,
 .reception-home-panel p {
   color: var(--muted);
   font-size: var(--font-size-body);
   line-height: var(--line-body);
   margin: 0;
-  max-width: 75ch;
 }
 .reception-home-intro time {
   display: inline-flex;
@@ -28,58 +29,145 @@
   gap: 8px;
   color: var(--muted);
   font-size: var(--font-size-small);
-  padding-block: 8px;
 }
-.reception-home-start button {
-  min-height: 42px;
-  max-width: 100%;
-  white-space: normal;
-}
-.reception-home-metrics {
+.reception-home-launch {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-  gap: 14px;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
 }
-.reception-home-metrics > div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px 12px;
-  background: var(--surface);
+.reception-home-launch[data-single="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.reception-home-feature,
+.reception-home-launch > .reception-app-cards {
+  min-width: 0;
   border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 18px;
-  font-size: var(--font-size-small);
-  color: var(--muted);
+  border-radius: var(--radius-card);
+  background: var(--surface);
 }
-.reception-home-metric-icon {
+.reception-home-feature {
   display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 28px;
+}
+.reception-home-feature-icon {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  grid-column: 2;
-  grid-row: 1 / 3;
-  width: 44px;
-  height: 44px;
+  width: 58px;
+  height: 58px;
   border-radius: 12px;
   background: var(--teal-soft);
   color: var(--teal);
 }
+.reception-home-feature h2 {
+  font-size: var(--font-size-page);
+  margin: 0 0 8px;
+}
+.reception-home-feature button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 52px;
+  white-space: normal;
+  font-size: var(--font-size-body);
+}
+.reception-home-launch > .reception-app-cards {
+  display: grid;
+  align-content: center;
+  gap: 10px;
+  padding: 14px;
+  margin: 0;
+}
+.reception-home-launch .reception-app-card {
+  width: 100%;
+  min-height: 82px;
+  padding: 12px 16px;
+  gap: 14px;
+  border-radius: 9px;
+}
+.reception-home-launch .reception-app-card > svg:first-child {
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  padding: 11px;
+  background: var(--teal-soft);
+  border-radius: 10px;
+}
+.reception-home-launch .reception-app-card-copy {
+  gap: 5px;
+}
+.reception-home-launch .reception-app-card-copy strong {
+  font-size: var(--font-size-body);
+}
+.reception-home-launch
+  .reception-app-card-copy
+  :is(small, strong > span:first-child) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+}
+.reception-home-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  border-block: 1px solid var(--border);
+  padding-block: 18px;
+  min-width: 0;
+}
+.reception-home-metrics > div {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 4px 12px;
+  color: var(--muted);
+  text-align: center;
+  font-size: var(--font-size-small);
+}
+.reception-home-metrics > div + div {
+  border-inline-start: 1px solid var(--border);
+}
+.reception-home-metric-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  color: var(--teal);
+  background: var(--teal-soft);
+  grid-column: 1;
+  grid-row: 1;
+}
+.reception-home-metrics > div > span:nth-child(2) {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
 .reception-home-metrics strong {
+  grid-column: 2;
+  grid-row: 1;
   color: var(--navy);
   font-size: var(--font-size-stat);
-  line-height: var(--line-body);
-  grid-column: 1;
+  line-height: 1.25;
 }
 .reception-home-panels {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
 }
 .reception-home-panel {
   min-width: 0;
-  padding: 22px;
+  padding: 20px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   background: var(--surface);
 }
 .reception-home-panel > header {
@@ -87,7 +175,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 22px;
+  margin-bottom: 18px;
 }
 .reception-home-panel h2 {
   margin: 0;
@@ -97,68 +185,109 @@
   color: var(--teal);
   flex-shrink: 0;
 }
-.reception-home-room-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
-  background: var(--teal-soft);
-  border-radius: 8px;
-  color: var(--teal);
-  font-size: var(--font-size-small);
-  margin-bottom: 18px;
+.reception-home-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
 }
-.reception-home-status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
+.reception-home-waiting table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--font-size-body);
+  min-width: 0;
 }
-.reception-home-room h3 {
-  font-size: var(--font-size-section);
-  margin: 0 0 12px;
+.reception-home-waiting :is(th, td) {
+  text-align: start;
+  vertical-align: middle;
+  padding: 10px 8px;
   overflow-wrap: anywhere;
 }
-.reception-home-waiting ol {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.reception-home-waiting th {
+  color: var(--muted);
+  background: var(--bg);
+  font-weight: 500;
 }
-.reception-home-waiting li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding-block: 12px;
+.reception-home-waiting td {
   border-bottom: 1px solid var(--border);
 }
-.reception-home-waiting li > div {
-  min-width: 0;
-  flex: 1;
-  overflow-wrap: anywhere;
+.reception-home-waiting td strong {
+  display: inline;
+  font-weight: 600;
 }
-.reception-home-waiting li strong {
-  font-size: var(--font-size-body);
-}
-.reception-home-waiting li small {
+.reception-home-waiting td small {
   display: block;
   color: var(--muted);
   margin-top: 3px;
-  font-size: var(--font-size-small);
+}
+.reception-home-order-column {
+  width: 46px;
+}
+.reception-home-visit-column {
+  width: 25%;
+  color: var(--muted);
+}
+.reception-home-duration-column {
+  width: 24%;
+  color: var(--muted);
 }
 .reception-home-queue-order {
-  display: grid;
-  place-items: center;
-  flex: 0 0 34px;
-  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
   color: var(--teal);
   background: var(--teal-soft);
-  border-radius: 9px;
-  font-weight: 700;
+  border-radius: 8px;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+.reception-home-urgent {
+  display: inline-block;
+  color: var(--danger);
+  font-size: var(--font-size-small);
+  margin-inline-start: 8px;
+}
+.reception-home-room-patient {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--teal-soft);
+}
+.reception-home-room-patient + .reception-home-room-patient {
+  margin-top: 10px;
+}
+.reception-home-room-patient > div {
+  flex: 1;
+  min-width: 0;
+}
+.reception-home-room h3 {
+  margin: 0 0 3px;
+  font-size: var(--font-size-body);
+  overflow-wrap: anywhere;
+}
+.reception-home-room-patient p {
+  font-size: var(--font-size-small);
+}
+.reception-home-room-status {
+  padding: 6px 10px;
+  background: var(--teal-soft);
+  color: var(--teal);
+  border-radius: 8px;
+  font-size: var(--font-size-small);
 }
 .reception-home-desk-link {
-  margin-top: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
   color: var(--teal);
-  font-size: var(--font-size-small);
+  font-size: var(--font-size-action);
   white-space: normal;
   text-align: start;
 }
@@ -166,34 +295,64 @@
 .reception-home-welcome {
   display: grid;
   justify-items: start;
-  gap: 14px;
-  padding-block: 22px;
+  gap: 12px;
+  padding-block: 20px;
 }
-@media (max-width: 700px) {
+@media (max-width: 1000px) {
+  .reception-home-panels {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+  .reception-home-room-patient {
+    gap: 8px;
+  }
+}
+@media (max-width: 760px) {
+  .reception-home-launch,
   .reception-home-panels {
     grid-template-columns: minmax(0, 1fr);
   }
+  .reception-home-feature {
+    padding: 22px;
+    gap: 16px;
+  }
   .reception-home-panel {
-    padding: 18px;
+    padding: 16px;
+  }
+  .reception-home-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 16px;
+  }
+  .reception-home-metrics > div:nth-child(odd) {
+    border-inline-start: 0;
   }
 }
 @media (max-width: 420px) {
-  .reception-home-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+  .reception-home {
+    gap: 16px;
+  }
+  .reception-home-feature {
+    padding: 18px;
+  }
+  .reception-home-feature h2 {
+    font-size: var(--font-size-section);
+  }
+  .reception-home-launch .reception-app-card {
+    padding: 12px;
   }
   .reception-home-metrics > div {
-    padding: 14px;
-    grid-template-columns: minmax(0, 1fr);
-    font-size: var(--font-size-small);
+    padding-inline: 8px;
+    gap: 6px 8px;
   }
-  .reception-home-metric-icon {
-    grid-column: 1;
-    grid-row: auto;
-    width: 36px;
-    height: 36px;
+  .reception-home-waiting :is(th, td) {
+    padding-inline: 4px;
   }
-  .reception-home-metrics strong {
-    font-size: var(--font-size-stat);
+  .reception-home-order-column {
+    width: 38px;
+  }
+  .reception-home-visit-column {
+    width: 22%;
+  }
+  .reception-home-room-patient {
+    padding: 12px;
   }
 }

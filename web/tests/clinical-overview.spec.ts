@@ -1137,6 +1137,223 @@ for (const lang of ["ar", "en"] as const) {
   });
 }
 
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} medical history row actions insert beside the chosen row and preserve other entries`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1487, height: 1100 });
+    const ar = lang === "ar";
+    const f = await fixture(page, { lang });
+    await page.locator('.clinical-room-list [data-visit-id="v3"]').click();
+    await page
+      .getByRole("button", {
+        name: ar ? "التاريخ المرضى" : "Medical history",
+        exact: true,
+      })
+      .click();
+    const form = page.locator(".medical-history-form");
+    const allergies = form.locator('[data-kind="allergy"]');
+    const conditions = form.locator('[data-kind="condition"]');
+    const rows = (section: ReturnType<Page["locator"]>) =>
+      section.locator(".medical-history-entry-row");
+    const addAllergy = ar ? "إضافة حساسية جديدة" : "Add new allergy";
+    const addCondition = ar
+      ? "إضافة مرض مزمن جديد"
+      : "Add new chronic condition";
+    const name = ar ? "الاسم" : "Name";
+    const reaction = ar ? "التفاعل" : "Reaction";
+    const fillAllergy = async (i: number, value: string) => {
+      await rows(allergies)
+        .nth(i)
+        .getByLabel(name, { exact: true })
+        .fill(value);
+      await rows(allergies)
+        .nth(i)
+        .getByLabel(reaction, { exact: true })
+        .fill(`Reaction ${value}`);
+    };
+    await expect(
+      allergies.getByRole("button", { name: addAllergy, exact: true }),
+    ).toBeVisible();
+    await fillAllergy(0, "Allergen A");
+    await rows(allergies)
+      .nth(0)
+      .getByRole("button", { name: addAllergy, exact: true })
+      .click();
+    await fillAllergy(1, "Allergen B");
+    await rows(allergies)
+      .nth(0)
+      .getByRole("button", { name: addAllergy, exact: true })
+      .click();
+    await fillAllergy(1, "Allergen C");
+    await expect(
+      allergies.getByLabel(name, { exact: true }).nth(2),
+    ).toHaveValue("Allergen B");
+    await rows(allergies)
+      .nth(1)
+      .getByRole("button", {
+        name: `${ar ? "حذف" : "Remove"}: Allergen C`,
+        exact: true,
+      })
+      .click();
+    await expect(rows(allergies)).toHaveCount(2);
+    const fillCondition = async (i: number, value: string) => {
+      await rows(conditions)
+        .nth(i)
+        .getByLabel(name, { exact: true })
+        .fill(value);
+      await rows(conditions)
+        .nth(i)
+        .getByLabel(ar ? "ملاحظات" : "Notes", { exact: true })
+        .fill(`Notes ${value}`);
+    };
+    await fillCondition(0, "Condition A");
+    await rows(conditions)
+      .nth(0)
+      .getByRole("button", { name: addCondition, exact: true })
+      .click();
+    await fillCondition(1, "Condition B");
+    await rows(conditions)
+      .nth(0)
+      .getByRole("button", { name: addCondition, exact: true })
+      .click();
+    await fillCondition(1, "Condition C");
+    await rows(conditions)
+      .nth(0)
+      .getByRole("button", {
+        name: `${ar ? "حذف" : "Remove"}: Condition A`,
+        exact: true,
+      })
+      .click();
+    await page.locator('.clinical-room-list [data-visit-id="v2"]').click();
+    await page.locator('.clinical-room-list [data-visit-id="v3"]').click();
+    await expect(
+      allergies.getByLabel(name, { exact: true }).nth(0),
+    ).toHaveValue("Allergen A");
+    await expect(
+      allergies.getByLabel(name, { exact: true }).nth(1),
+    ).toHaveValue("Allergen B");
+    await expect(
+      conditions.getByLabel(name, { exact: true }).nth(0),
+    ).toHaveValue("Condition C");
+    await expect(
+      conditions.getByLabel(name, { exact: true }).nth(1),
+    ).toHaveValue("Condition B");
+    await expect(form.locator("button button")).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.locator(".clinical-tabbed-surface").screenshot({
+      path: test.info().outputPath(`history-row-actions-${lang}.png`),
+    });
+    await rows(allergies)
+      .nth(1)
+      .getByRole("button", { name: addAllergy, exact: true })
+      .click();
+    await rows(conditions)
+      .nth(1)
+      .getByRole("button", { name: addCondition, exact: true })
+      .click();
+    await form
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(
+      allergies.getByLabel(name, { exact: true }).first(),
+    ).toBeDisabled();
+    expect(
+      f.writes.find((w) => w.path === "/staff/clinical-profiles")?.body.profile,
+    ).toMatchObject({
+      allergyAssessment: "recorded",
+      allergies: [
+        { name: "Allergen A", reaction: "Reaction Allergen A", severity: "" },
+        { name: "Allergen B", reaction: "Reaction Allergen B", severity: "" },
+      ],
+      conditionAssessment: "recorded",
+      chronicConditions: [
+        {
+          name: "Condition C",
+          status: "unknown",
+          sinceDate: "",
+          notes: "Notes Condition C",
+        },
+        {
+          name: "Condition B",
+          status: "unknown",
+          sinceDate: "",
+          notes: "Notes Condition B",
+        },
+      ],
+    });
+    await expect(
+      allergies.getByRole("button", { name: addAllergy, exact: true }).first(),
+    ).not.toBeVisible();
+    expect(f.runtimeErrors).toEqual([]);
+  });
+
+test("medical history deleting the last saved rows leaves blank entry rows and saves unknown assessments", async ({
+  page,
+}) => {
+  const f = await fixture(page, { lang: "en", signedConditions: true });
+  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  await page
+    .getByRole("button", { name: "Medical history", exact: true })
+    .click();
+  const form = page.locator(".medical-history-form");
+  await form.getByRole("button", { name: "Edit", exact: true }).click();
+  for (const kind of ["allergy", "condition"]) {
+    const section = form.locator(`[data-kind="${kind}"]`);
+    while (
+      await section.getByLabel("Name", { exact: true }).first().inputValue()
+    )
+      await section
+        .getByRole("button", { name: /^Remove:/ })
+        .first()
+        .click();
+    await expect(section.locator(".medical-history-entry-row")).toHaveCount(1);
+    await expect(section.getByLabel("Name", { exact: true })).toHaveValue("");
+    await expect(
+      section.getByRole("button", {
+        name:
+          kind === "allergy" ? "Add new allergy" : "Add new chronic condition",
+        exact: true,
+      }),
+    ).toBeVisible();
+  }
+  await page.locator('.clinical-room-list [data-visit-id="v2"]').click();
+  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  await expect(form.getByLabel("Name", { exact: true }).nth(0)).toHaveValue("");
+  await expect(form.getByLabel("Name", { exact: true }).nth(1)).toHaveValue("");
+  await form.getByRole("button", { name: "Edit", exact: true }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(form.getByLabel("Name", { exact: true }).first()).toBeDisabled();
+  expect(
+    f.writes.find((w) => w.path === "/staff/clinical-profiles")?.body.profile,
+  ).toMatchObject({
+    allergyAssessment: "unknown",
+    allergies: [],
+    conditionAssessment: "unknown",
+    chronicConditions: [],
+  });
+});
+
+test("medical history requires a condition name when only its nondefault status was entered", async ({
+  page,
+}) => {
+  const f = await fixture(page, { lang: "en" });
+  await page.locator('.clinical-room-list [data-visit-id="v3"]').click();
+  await page
+    .getByRole("button", { name: "Medical history", exact: true })
+    .click();
+  const form = page.locator(".medical-history-form");
+  const condition = form.locator('[data-kind="condition"]');
+  await condition.getByLabel("Status", { exact: true }).selectOption("active");
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(condition.getByLabel("Name", { exact: true })).toBeFocused();
+  expect(f.writes).toEqual([]);
+});
+
 test("medical history remains readable without edit permission", async ({
   page,
 }) => {
@@ -2626,7 +2843,7 @@ test("clinical edit-only cannot create a measurement or blank linked field", asy
   await expect(panel.getByRole("alert")).toContainText("permission");
 });
 
-test("clinical delete-only can clear a saved measurement without changing other fields", async ({
+test("clinical delete-only can clear a saved linked field without primary delete controls", async ({
   page,
 }) => {
   const f = await fixture(page, {
@@ -2640,15 +2857,24 @@ test("clinical delete-only can clear a saved measurement without changing other 
   await panel.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(panel.locator('[name="weight"]')).toBeDisabled();
   await expect(panel.locator('[name="blank"]')).toBeDisabled();
+  await expect(
+    panel.getByRole("button", { name: "Delete chief complaint", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    panel.getByRole("button", { name: "Delete · Weight", exact: true }),
+  ).toHaveCount(0);
   await panel
-    .getByRole("button", { name: "Delete · Weight", exact: true })
+    .getByRole("button", { name: "Delete · Verified", exact: true })
     .click();
   await panel.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(panel.locator('[name="weight"]')).toHaveValue("");
+  await expect(panel.locator('[name="weight"]')).toHaveValue("18");
   const removed = f.writes.find(
     (entry) => entry.path === "/staff/visits/v1/observations",
   )!;
-  expect(removed.body.observations).not.toHaveProperty("weight");
+  expect(removed.body.observations.weight.value).toBe(18);
+  expect(removed.body.observations.weight.linkedValues).not.toHaveProperty(
+    "checked",
+  );
   expect(removed.body.observations.fasting.value).toBe(false);
   expect(removed.body.chiefComplaint).toBe("سعال وحرارة منذ يومين");
 });
@@ -2805,6 +3031,7 @@ for (const lang of ["ar", "en"] as const) {
     );
     await tabs.nth(0).click();
     const panel = page.locator(".clinical-intake-card");
+    await expect(panel.locator(".measurement-clear")).toHaveCount(0);
     await expect(
       panel.locator('input[type="datetime-local"], [name="reason"]'),
     ).toHaveCount(0);
@@ -2836,6 +3063,7 @@ for (const lang of ["ar", "en"] as const) {
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
     await weight.fill("20");
+    await expect(panel.locator(".measurement-clear")).toHaveCount(0);
     await posture.selectOption("recumbent");
     await panel.locator('[name="chiefComplaint"]').fill("Reviewed complaint");
     await panel

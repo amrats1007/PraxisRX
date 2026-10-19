@@ -1,0 +1,206 @@
+import { useEffect, type ReactNode } from "react";
+import {
+  ArrowDown,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  UserRound,
+} from "lucide-react";
+import type { Row } from "./api";
+import { State, useApp, useResource } from "./ui";
+import { fileDate, fileDateTime } from "./patient-file-date";
+import { hasPermission } from "./workspace-model";
+import { receptionLabel } from "./reception-model";
+
+export function fileVisitDate(visit: Row, lang: string) {
+  return fileDate(visit.arrivedAt || visit.createdAt || visit.slotAt);
+}
+
+export function PatientFileVisits({
+  patientId,
+  selectedVisitId,
+  patientNumber,
+  clinic,
+  onVisit,
+  onOpen,
+  children,
+}: {
+  patientId: string;
+  selectedVisitId?: string;
+  patientNumber: string;
+  clinic: Row;
+  onVisit: (visit: Row) => void;
+  onOpen?: (visit: Row) => void;
+  children: ReactNode;
+}) {
+  const { actor, lang, receptionAccessPending } = useApp();
+  const ar = lang === "ar";
+  const allowed =
+    hasPermission(actor, "clinical.read") && !receptionAccessPending;
+  const visits = useResource<Row[]>(
+    allowed
+      ? `/staff/visits?patientId=${encodeURIComponent(patientId)}&limit=25`
+      : null,
+  );
+  const listed = visits.data?.find((v) => v.id === selectedVisitId);
+  const exact = useResource<Row[]>(
+    allowed && selectedVisitId && !listed
+      ? `/staff/visits?id=${encodeURIComponent(selectedVisitId)}`
+      : null,
+  );
+  const selected = listed || exact.data?.find((v) => v.id === selectedVisitId);
+  const options =
+    selected && !listed
+      ? [selected, ...(visits.data || [])]
+      : visits.data || [];
+  useEffect(() => {
+    if (
+      allowed &&
+      !selectedVisitId &&
+      visits.data?.length &&
+      !visits.error &&
+      !visits.loading
+    )
+      onVisit(visits.data[0]);
+  }, [
+    allowed,
+    selectedVisitId,
+    visits.data,
+    visits.error,
+    visits.loading,
+    onVisit,
+  ]);
+  if (!allowed) return null;
+  const Chevron = ar ? ChevronLeft : ChevronRight;
+  const typeName = (visit: Row) =>
+    (clinic.visitTypes || []).find(
+      (type: Row) => type.id === visit.visitType,
+    )?.[ar ? "nameAr" : "nameEn"] ||
+    visit.visitType ||
+    "—";
+  return (
+    <div className="file-visits-layout">
+      <aside
+        className="file-visits-list file-panel"
+        aria-labelledby="file-visits-title"
+      >
+        <h2 id="file-visits-title">
+          {ar ? "الزيارات السريرية" : "Clinical visits"}
+        </h2>
+        {!listed && selected && (
+          <p className="file-muted">
+            {ar ? "الزيارة المختارة" : "Selected visit"}
+          </p>
+        )}
+        <State resource={{ ...exact, hasMore: false }}>{null}</State>
+        <State resource={{ ...visits, hasMore: false }}>
+          <div className="file-visit-options">
+            {options.map((visit) => (
+              <button
+                type="button"
+                key={visit.id}
+                className="file-visit-option"
+                aria-pressed={visit.id === selectedVisitId}
+                aria-label={`${ar ? "عرض زيارة" : "View visit"} ${fileVisitDate(visit, lang)}`}
+                onClick={() => onVisit(visit)}
+              >
+                <Chevron size={20} aria-hidden="true" />
+                <span className="file-visit-option-main">
+                  <strong>
+                    <bdi dir="ltr">{fileVisitDate(visit, lang)}</bdi>
+                  </strong>
+                  <span>{visit.chiefComplaint || typeName(visit)}</span>
+                </span>
+                <span className="file-visit-option-meta">
+                  <span>{typeName(visit)}</span>
+                  <span>{receptionLabel(visit.status, lang)}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+          {visits.data && options.length === 0 && (
+            <p className="file-muted">
+              {ar ? "لا توجد زيارات محفوظة" : "No saved visits"}
+            </p>
+          )}
+          {visits.hasMore && (
+            <button
+              type="button"
+              className="file-load-older"
+              disabled={visits.loadingMore}
+              onClick={visits.loadMore}
+            >
+              <ArrowDown size={17} aria-hidden="true" />
+              {ar ? "تحميل زيارات أقدم" : "Load older visits"}
+            </button>
+          )}
+        </State>
+      </aside>
+      <section
+        className="file-visit-records file-panel"
+        aria-label={ar ? "سجلات الزيارة المختارة" : "Selected visit records"}
+      >
+        {selectedVisitId ? (
+          <>
+            <header className="file-visit-heading">
+              <div>
+                <h2>
+                  {ar ? "زيارة" : "Visit"}
+                  {selected && (
+                    <>
+                      {" "}
+                      <bdi dir="ltr">{fileVisitDate(selected, lang)}</bdi>
+                    </>
+                  )}
+                </h2>
+                {selected && (
+                  <p className="file-visit-meta">
+                    <CalendarDays size={16} aria-hidden="true" />
+                    <bdi dir="ltr">
+                      {fileDateTime(
+                        selected.arrivedAt || selected.createdAt,
+                        lang,
+                      )}
+                    </bdi>
+                    <span>{typeName(selected)}</span>
+                    <span>{receptionLabel(selected.status, lang)}</span>
+                  </p>
+                )}
+                <p className="file-visit-source">
+                  <UserRound size={16} aria-hidden="true" />
+                  {ar ? "رقم المريض: " : "Patient number: "}
+                  <bdi dir="ltr">
+                    {selected?.patientNumber || patientNumber}
+                  </bdi>
+                </p>
+                <p className="file-muted">
+                  {ar
+                    ? "السجلات محفوظة ببيانات الزيارة الأصلية."
+                    : "Records retain the original visit identity."}
+                </p>
+              </div>
+              {selected && onOpen && (
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => onOpen(selected)}
+                >
+                  <ExternalLink size={17} aria-hidden="true" />
+                  {ar ? "فتح الزيارة" : "Open visit"}
+                </button>
+              )}
+            </header>
+            <div className="file-visit-record-list">{children}</div>
+          </>
+        ) : (
+          <p className="file-muted">
+            {ar
+              ? "اختر زيارة لعرض سجلاتها."
+              : "Select a visit to view its records."}
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}

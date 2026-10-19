@@ -110,7 +110,14 @@ for (const lang of ["ar", "en"] as const)
       if (portal === "staff") {
         await page
           .getByRole("button", {
-            name: lang === "ar" ? "تغيير كلمة المرور" : "Change password",
+            name: lang === "ar" ? "الملف الشخصي" : "My profile",
+            exact: true,
+          })
+          .click();
+        await page
+          .getByRole("tab", {
+            name:
+              lang === "ar" ? "الأمان وكلمة المرور" : "Security and password",
             exact: true,
           })
           .click();
@@ -122,6 +129,9 @@ for (const lang of ["ar", "en"] as const)
           .fill("Synthetic password 123");
         await passwordForm
           .locator('[name="newPassword"]')
+          .fill("New synthetic password 456");
+        await passwordForm
+          .locator('[name="confirmPassword"]')
           .fill("New synthetic password 456");
         await passwordForm.locator('[type="submit"]').click();
         await expect(page.locator(".toast[role=status]")).toContainText(

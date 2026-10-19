@@ -411,6 +411,7 @@ export function Field({
   onValue?: (value: string) => void;
   list?: string;
   readOnly?: boolean;
+  autoComplete?: string;
 }) {
   return (
     <label className={type === "textarea" ? "field wide" : "field"}>

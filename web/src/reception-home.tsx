@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -8,6 +9,7 @@ import {
   DoorOpen,
   Users,
 } from "lucide-react";
+import type { Row } from "./api";
 import { displayLocale } from "./i18n";
 import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { PatientName } from "./patient-name";
@@ -18,17 +20,24 @@ import { workspaceNavigation, workspacePageTitle } from "./workspace-model";
 import { ReceptionApplications } from "./reception-shell";
 import "./reception-home.css";
 
-export function ReceptionHome() {
+export function ReceptionHome({ clinic }: { clinic: Row }) {
   const { actor, lang, t, navigate, receptionAccessPending } = useApp();
   const ar = lang === "ar";
   const numbers = new Intl.NumberFormat(displayLocale(lang));
+  const minutes = new Intl.NumberFormat(displayLocale(lang), {
+    style: "unit",
+    unit: "minute",
+    unitDisplay: "long",
+  });
   const Arrow = ar ? ArrowLeft : ArrowRight;
   const capabilities = receptionCapabilities(actor);
   const canReadDay = capabilities.queueRead || capabilities.intake;
   const applications = workspaceNavigation(actor, "work").filter(
     (item) => item.id !== "dashboard",
   );
-  const primary = applications[0];
+  const primary =
+    applications.find((item) => item.id === "reception") || applications[0];
+  const PrimaryIcon = primary?.icon || ContactRound;
   const day = useResource<ReceptionDay>(
     canReadDay && !receptionAccessPending
       ? "/staff/reception/day?status=waiting&sort=queue&limit=4"
@@ -39,8 +48,40 @@ export function ReceptionHome() {
   const snapshot = day.data;
   const waiting =
     snapshot?.rows.filter((row) => row.status === "waiting") || [];
-  const room = snapshot?.room;
-  const rooms = snapshot?.rooms || (room ? [room] : []);
+  const rooms = snapshot?.rooms || (snapshot?.room ? [snapshot.room] : []);
+  const clock = useMemo(
+    () => ({
+      serverNow: Date.parse(snapshot?.serverNow || ""),
+      receivedAt: performance.now(),
+    }),
+    [snapshot?.serverNow],
+  );
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (
+      !canReadDay ||
+      receptionAccessPending ||
+      !Number.isFinite(clock.serverNow)
+    )
+      return;
+    const timer = setInterval(() => tick((value) => value + 1), 30000);
+    return () => clearInterval(timer);
+  }, [clock, canReadDay, receptionAccessPending]);
+  const currentTime = clock.serverNow + performance.now() - clock.receivedAt;
+  const waitingDuration = (arrival?: string) => {
+    const duration = currentTime - Date.parse(arrival || "");
+    if (!Number.isFinite(duration) || duration < 0) return "—";
+    const count = Math.floor(duration / 60000);
+    return count ? minutes.format(count) : ar ? "الآن" : "Just now";
+  };
+  const visitType = (id: string) => {
+    const type = (clinic.visitTypes || []).find((item: Row) => item.id === id);
+    return (
+      (ar ? type?.nameAr || type?.nameEn : type?.nameEn || type?.nameAr) ||
+      id ||
+      "—"
+    );
+  };
   const metrics = [
     ...(capabilities.queueRead
       ? [
@@ -72,16 +113,12 @@ export function ReceptionHome() {
       <header className="reception-home-intro">
         <div>
           <h1 id="reception-home-title">
-            {ar ? "متابعة اليوم في لمحة" : "Your day at a glance"}
+            {ar ? "مساحة الاستقبال" : "Reception workspace"}
           </h1>
           <p>
-            {canReadDay
-              ? ar
-                ? "تابع الحضور والانتظار وحركة الغرفة، وانتقل إلى مكتب الحجز والتسجيل لإتمام الإجراءات."
-                : "Follow arrivals, waiting patients and room activity, then open the desk to manage each visit."
-              : ar
-                ? "ابدأ عملك من هنا، وانتقل بسهولة إلى تطبيقات الاستقبال وملفات المرضى."
-                : "Start your day here, with easy access to reception applications and patient files."}
+            {ar
+              ? "كل ما تحتاجه لبدء يومك"
+              : "Everything you need to start your day"}
           </p>
         </div>
         {snapshot?.day && (
@@ -94,14 +131,41 @@ export function ReceptionHome() {
           </time>
         )}
       </header>
-      <ReceptionApplications />
       {primary && (
-        <div className="reception-home-start">
-          <button className="primary" onClick={() => navigate?.(primary.id)}>
-            {ar ? "فتح " : "Open "}
-            {workspacePageTitle(primary.id, lang, t)}
-            <Arrow size={17} aria-hidden="true" />
-          </button>
+        <div
+          className="reception-home-launch"
+          data-single={applications.length === 1}
+        >
+          <section
+            className="reception-home-feature"
+            aria-labelledby="reception-home-feature-title"
+          >
+            <span className="reception-home-feature-icon">
+              <PrimaryIcon size={30} aria-hidden="true" />
+            </span>
+            <div>
+              <h2 id="reception-home-feature-title">
+                {workspacePageTitle(primary.id, lang, t)}
+              </h2>
+              <p>
+                {primary.id === "reception"
+                  ? ar
+                    ? "الحجز وتسجيل الحضور ومتابعة الزيارات"
+                    : "Bookings, arrivals and visit follow-up"
+                  : ar
+                    ? "افتح التطبيق لمتابعة عملك في العيادة"
+                    : "Open the application to continue your clinic work"}
+              </p>
+            </div>
+            <button className="primary" onClick={() => navigate?.(primary.id)}>
+              {ar ? "فتح " : "Open "}
+              {workspacePageTitle(primary.id, lang, t)}
+              <Arrow size={20} aria-hidden="true" />
+            </button>
+          </section>
+          {applications.length > 1 && (
+            <ReceptionApplications exclude={primary.id} />
+          )}
         </div>
       )}
       {canReadDay ? (
@@ -118,7 +182,7 @@ export function ReceptionHome() {
                 {metrics.map(({ key, label, Icon }) => (
                   <div key={key} data-metric={key}>
                     <span className="reception-home-metric-icon">
-                      <Icon size={23} aria-hidden="true" />
+                      <Icon size={25} aria-hidden="true" />
                     </span>
                     <span>{label}</span>
                     <strong>{numbers.format(snapshot.counts[key])}</strong>
@@ -127,103 +191,85 @@ export function ReceptionHome() {
               </div>
               <div className="reception-home-panels">
                 <section
-                  className="reception-home-panel reception-home-room"
-                  aria-labelledby="reception-home-room-title"
-                >
-                  <header>
-                    <h2 id="reception-home-room-title">
-                      {ar ? "غرفة الكشف الآن" : "Examination room now"}
-                    </h2>
-                    <DoorOpen size={21} aria-hidden="true" />
-                  </header>
-                  <div
-                    className="reception-home-room-status"
-                    data-occupied={!!room}
-                  >
-                    <span
-                      className="reception-home-status-dot"
-                      aria-hidden="true"
-                    />
-                    <span>
-                      {room
-                        ? ar
-                          ? "الكشف جارٍ"
-                          : "Consultation in progress"
-                        : ar
-                          ? "الغرفة متاحة"
-                          : "Room available"}
-                    </span>
-                  </div>
-                  {room ? (
-                    <>
-                      {rooms.map((visit) => (
-                        <div key={visit.visitId || visit.id}>
-                          <h3>
-                            <PatientName>{visit.patientName}</PatientName>
-                          </h3>
-                          <PatientNationalIdBadge patient={visit} />
-                        </div>
-                      ))}
-                      <p>
-                        {ar
-                          ? "تابع حالة الزيارة وإجراءات الخروج من مكتب الحجز والتسجيل."
-                          : "Follow the visit and room exit from the booking and registration desk."}
-                      </p>
-                    </>
-                  ) : (
-                    <p>
-                      {waiting.length
-                        ? ar
-                          ? "يمكن تجهيز المريض التالي من قائمة الانتظار."
-                          : "The next waiting patient can be prepared for their visit."
-                        : ar
-                          ? "لا توجد زيارة داخل الغرفة حاليًا."
-                          : "There is no consultation in the room right now."}
-                    </p>
-                  )}
-                </section>
-                <section
                   className="reception-home-panel reception-home-waiting"
                   aria-labelledby="reception-home-waiting-title"
                 >
                   <header>
                     <h2 id="reception-home-waiting-title">
-                      {ar ? "من قائمة الانتظار" : "From the waiting list"}
+                      {ar ? "قائمة الانتظار" : "Waiting list"}
                     </h2>
-                    <Users size={21} aria-hidden="true" />
+                    <Users size={22} aria-hidden="true" />
                   </header>
                   {waiting.length ? (
-                    <ol>
-                      {waiting.map((row) => (
-                        <li key={row.id}>
-                          <span className="reception-home-queue-order">
-                            {row.queueOrder
-                              ? numbers.format(row.queueOrder)
-                              : "—"}
-                          </span>
-                          <div>
-                            <strong>
-                              <PatientName>{row.patientName}</PatientName>
-                            </strong>
-                            <PatientNationalIdBadge patient={row} />
-                            <small>
-                              {row.operatingDay < snapshot.day
-                                ? ar
-                                  ? "منتظر من يوم سابق"
-                                  : "Waiting from a previous day"
-                                : ar
-                                  ? "بانتظار الكشف"
-                                  : "Waiting for consultation"}
-                            </small>
-                          </div>
-                          {row.priority === "urgent" && (
-                            <span className="badge">
-                              {ar ? "عاجل" : "Urgent"}
-                            </span>
-                          )}
-                        </li>
-                      ))}
-                    </ol>
+                    <div className="reception-home-table-scroll">
+                      <table
+                        aria-label={ar ? "قائمة الانتظار" : "Waiting list"}
+                      >
+                        <thead>
+                          <tr>
+                            <th
+                              scope="col"
+                              className="reception-home-order-column"
+                              aria-label={ar ? "الدور" : "Queue position"}
+                            >
+                              <span aria-hidden="true">#</span>
+                            </th>
+                            <th scope="col">
+                              {ar ? "اسم المريض" : "Patient name"}
+                            </th>
+                            <th
+                              scope="col"
+                              className="reception-home-visit-column"
+                            >
+                              {ar ? "نوع الزيارة" : "Visit type"}
+                            </th>
+                            <th
+                              scope="col"
+                              className="reception-home-duration-column"
+                            >
+                              {ar ? "منذ" : "Waiting"}
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {waiting.map((row) => (
+                            <tr key={row.id}>
+                              <td>
+                                <span className="reception-home-queue-order">
+                                  {row.queueOrder
+                                    ? numbers.format(row.queueOrder)
+                                    : "—"}
+                                </span>
+                              </td>
+                              <td>
+                                <strong>
+                                  <PatientName>{row.patientName}</PatientName>
+                                </strong>
+                                <PatientNationalIdBadge patient={row} />
+                                {row.priority === "urgent" && (
+                                  <span className="reception-home-urgent">
+                                    {ar ? "عاجل" : "Urgent"}
+                                  </span>
+                                )}
+                                {row.operatingDay < snapshot.day && (
+                                  <small>
+                                    {ar
+                                      ? "منتظر من يوم سابق"
+                                      : "Waiting from a previous day"}
+                                  </small>
+                                )}
+                              </td>
+                              <td className="reception-home-visit-column">
+                                {visitType(row.visitType)}
+                              </td>
+                              <td className="reception-home-duration-column">
+                                {waitingDuration(row.arrivedAt)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   ) : (
                     <div className="reception-home-empty">
                       <Users size={28} aria-hidden="true" />
@@ -243,6 +289,57 @@ export function ReceptionHome() {
                       : "View the full waiting list"}
                     <Arrow size={16} aria-hidden="true" />
                   </button>
+                </section>
+                <section
+                  className="reception-home-panel reception-home-room"
+                  aria-labelledby="reception-home-room-title"
+                >
+                  <header>
+                    <h2 id="reception-home-room-title">
+                      {ar ? "غرفة الكشف الآن" : "Examination room now"}
+                    </h2>
+                    <DoorOpen size={22} aria-hidden="true" />
+                  </header>
+                  {rooms.length ? (
+                    rooms.map((visit) => (
+                      <div
+                        className="reception-home-room-patient"
+                        key={visit.visitId || visit.id}
+                      >
+                        <span className="reception-home-queue-order">
+                          {visit.queueOrder
+                            ? numbers.format(visit.queueOrder)
+                            : "—"}
+                        </span>
+                        <div>
+                          <h3>
+                            <PatientName>{visit.patientName}</PatientName>
+                          </h3>
+                          <PatientNationalIdBadge patient={visit} />
+                          <p>
+                            {ar ? "داخل غرفة الكشف" : "In the examination room"}
+                          </p>
+                        </div>
+                        <span className="reception-home-room-status">
+                          {ar ? "الكشف جارٍ" : "In progress"}
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="reception-home-empty">
+                      <DoorOpen size={28} aria-hidden="true" />
+                      <strong>{ar ? "الغرفة متاحة" : "Room available"}</strong>
+                      <p>
+                        {waiting.length
+                          ? ar
+                            ? "يمكن تجهيز المريض التالي من قائمة الانتظار."
+                            : "The next waiting patient can be prepared for their visit."
+                          : ar
+                            ? "لا توجد زيارة داخل الغرفة حاليًا."
+                            : "There is no consultation in the room right now."}
+                      </p>
+                    </div>
+                  )}
                 </section>
               </div>
             </>

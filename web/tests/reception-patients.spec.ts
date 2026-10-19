@@ -48,7 +48,7 @@ for (const lang of ["ar", "en"] as const)
           name: lang === "ar" ? "المرضى" : "Patients",
           exact: true,
         }),
-      ).toBeVisible();
+      ).not.toBeVisible();
       await expect(page.locator(".doctor-patients")).toBeVisible();
       await expect(page.locator(".patient-file")).toHaveCount(0);
       // Application cards belong to the workspace home, not individual pages.
@@ -61,9 +61,7 @@ for (const lang of ["ar", "en"] as const)
         patient.phone,
       );
       const profile = page.locator(".patient-profile");
-      await expect(profile.locator(".card-title")).not.toContainText(
-        patient.name,
-      );
+      await expect(profile.locator(".card-title")).toHaveCount(0);
       await expect(profile.locator(":scope > .muted")).toHaveCount(0);
       await expect(profile.locator(".row-actions")).toHaveCount(0);
       await expect(profile.locator("details")).toHaveCount(0);
@@ -110,13 +108,13 @@ for (const lang of ["ar", "en"] as const)
       await page
         .getByRole("button", { name: patient.name, exact: true })
         .click();
-      await profile
-        .getByRole("button", {
+      await expect(
+        profile.getByRole("button", {
           name: lang === "ar" ? "إغلاق ملف الطفل" : "Close patient file",
           exact: true,
-        })
-        .click();
-      await expect(profile).toHaveCount(0);
+        }),
+      ).toHaveCount(0);
+      await expect(profile).toBeVisible();
       await expect(page.locator(".patient-directory")).toBeVisible();
       expect(fixture.mutations).toHaveLength(0);
     });

@@ -2,16 +2,20 @@ import { useEffect, useRef, useState } from "react";
 import { useApplicationGate } from "./application-access";
 import { api, ApiError, type Row } from "./api";
 import { Card, State, useApp, useResource } from "./ui";
+import { Info, Search, UserRound, X } from "lucide-react";
 import { PatientSearch, PatientIdentity } from "./patient-search";
-import { patientBirthDate } from "./patient-birth";
-import { AppointmentSchedule } from "./appointment-schedule";
-import { receptionCapabilities, receptionLabel } from "./reception-model";
+import {
+  receptionCapabilities,
+  receptionPatientReference,
+} from "./reception-model";
+import { MergeComparison } from "./patient-merge-comparison";
 import { commandAttempt, type ReceptionDraft } from "./reception-state";
 import {
   runReceptionAttempt,
   isReceptionAttemptRunning,
 } from "./reception-command";
 import "./reception-apps.css";
+import "./patient-merge.css";
 export function PatientMerge() {
   const applicationWritable = useApplicationGate();
   const {
@@ -39,10 +43,11 @@ export function PatientMerge() {
       attempts: {},
     });
   const [source, setSource] = useState<Row | null>(
-      selection.sections.mergeSelection?.source ||
-        (workflowContext?.patientId
+      selection.sections.mergeSelection?.source !== undefined
+        ? selection.sections.mergeSelection.source
+        : workflowContext?.patientId
           ? { id: workflowContext.patientId, name: workflowContext.patientName }
-          : null),
+          : null,
     ),
     [target, setTarget] = useState<Row | null>(
       selection.sections.mergeSelection?.target || null,
@@ -232,7 +237,7 @@ export function PatientMerge() {
     }
   };
   if (!authorized) return null;
-  const pick = (which: "source" | "target", p: Row) => {
+  const pick = (which: "source" | "target", p: Row | null) => {
     if (unresolved || busy) return;
     if (which === "source") setSource(p);
     else setTarget(p);
@@ -240,282 +245,328 @@ export function PatientMerge() {
     setNotice("");
   };
   return (
-    <section className="patient-file patient-merge reception-app-panel">
-      <p>
+    <>
+      <p className="merge-page-intro">
         {ar
-          ? "اختر الملف المكرر والملف المرجعي بعد التحقق من أنهما لنفس الطفل. يحتفظ الدمج بأصل الزيارات والمدفوعات وروابط الأسرة."
-          : "Choose the duplicate and reference file after verifying the same child. Merge preserves original visits, payments and family links."}
+          ? "راجع الملفين وروابط الأسرة قبل تأكيد الدمج."
+          : "Review both files and family links before confirming the merge."}
       </p>
-      <div className="form-grid reception-merge-files">
-        <fieldset
-          disabled={busy || unresolved}
-          aria-label={ar ? "الملف المصدر" : "Source file"}
-        >
-          <legend>{ar ? "الملف المصدر" : "Source file"}</legend>
-          <PatientSearch
-            value={source?.name || ""}
-            onSelect={(p) => pick("source", p)}
-            onNew={() => {}}
-            showNew={false}
-            label={ar ? "ابحث عن الملف المصدر" : "Find source file"}
-          />
-          {source && <PatientIdentity patient={source} />}
-        </fieldset>
-        <fieldset
-          disabled={busy || unresolved}
-          aria-label={ar ? "الملف المرجعي" : "Reference file"}
-        >
-          <legend>{ar ? "الملف المرجعي" : "Reference file"}</legend>
-          <PatientSearch
-            value={target?.name || ""}
-            onSelect={(p) => pick("target", p)}
-            onNew={() => {}}
-            showNew={false}
-            label={ar ? "ابحث عن الملف المرجعي" : "Find reference file"}
-            placeholder={
-              ar
-                ? "ابحث واختر الملف الذي سيبقى مرجعيًا"
-                : "Find the file that will remain the reference"
-            }
-          />
-          {target && <PatientIdentity patient={target} />}
-        </fieldset>
-      </div>
-      <label className="reception-merge-reason">
-        {ar ? "سبب الدمج" : "Merge reason"}
-        <textarea
-          aria-label={ar ? "سبب الدمج" : "Merge reason"}
-          required
-          disabled={
-            !pair ||
-            busy ||
-            unresolved ||
-            draft.completedStages.includes("patient.merge")
-          }
-          value={fields.reason || ""}
-          placeholder={
-            ar
-              ? "سبب موثق بعد مراجعة بيانات الطفل وروابط أولياء الأمور"
-              : "Document the reason after reviewing the child's identity and guardian links"
-          }
-          onChange={(e) => update("reason", e.target.value)}
-        />
-      </label>
-      <div className="reception-app-row reception-merge-note">
-        <strong>
-          {ar
-            ? "مراجعة الهوية وروابط أولياء الأمور قبل الدمج"
-            : "Review identity and guardian links before merging"}
-        </strong>
-        <small>
-          {ar
-            ? "أرقام الملفات القديمة والتاريخ تظل محفوظة"
-            : "Previous file numbers and history remain preserved"}
-        </small>
-      </div>
-      {source && !target && !!duplicates.data?.length && (
-        <Card title={ar ? "ملفات محتمل تكرارها" : "Possible duplicates"}>
-          {duplicates.data.map((p) => (
-            <button
-              type="button"
-              key={p.id}
-              disabled={busy || unresolved}
-              onClick={() => pick("target", p)}
-            >
-              <PatientIdentity patient={p} />
-            </button>
-          ))}
-        </Card>
-      )}
-      {pair && (
-        <>
-          <State resource={preview}>{null}</State>
-          <button
-            type="button"
-            disabled={
-              !allowed || busy || unresolved || source?.id === target?.id
-            }
-            onClick={review}
-          >
-            {ar ? "مراجعة الملفين المختارين" : "Review selected files"}
-          </button>
-        </>
-      )}
-      {(stale || draft.versions["reviewRequired:patient.merge"]) && (
-        <p role="alert">
-          {ar
-            ? "تغيّرت الملفات أو الالتزامات؛ راجع المقارنة مرة أخرى"
-            : "Files or obligations changed; review again"}
-        </p>
-      )}
-      {reviewed && (
-        <>
-          <Card
-            title={ar ? "المقارنة التي تمت مراجعتها" : "Reviewed comparison"}
-            className="reception-merge-review"
-          >
-            <div className="form-grid">
-              {[reviewed.source, reviewed.target].map((p: Row, i: number) => (
-                <div key={p.id}>
-                  <h3>
-                    {i === 0
-                      ? ar
-                        ? "المصدر"
-                        : "Source"
-                      : ar
-                        ? "المرجع"
-                        : "Reference"}
-                  </h3>
-                  <PatientIdentity patient={p} />
-                  <p>
-                    {patientBirthDate(p, lang)} ·{" "}
-                    {receptionLabel(p.gender, lang)}
-                  </p>
-                  {p.identityReason && <p>{p.identityReason}</p>}
-                </div>
-              ))}
-            </div>
-            <h3>{ar ? "المواعيد النشطة" : "Active appointments"}</h3>
-            {!reviewed.activeAppointments?.length && (
-              <p>{ar ? "لا توجد مواعيد نشطة" : "No active appointments"}</p>
-            )}
-            {reviewed.activeAppointments?.map((a: Row) => (
-              <p key={a.id}>
-                {a.patientId === reviewed.source.id
-                  ? ar
-                    ? "المصدر"
-                    : "Source"
-                  : ar
-                    ? "المرجع أو ملف سابق"
-                    : "Reference or prior file"}{" "}
-                · <AppointmentSchedule appointment={a} lang={lang} /> ·{" "}
-                {receptionLabel(a.status, lang)}
-              </p>
-            ))}
-            <h3>{ar ? "الزيارات المفتوحة" : "Open visits"}</h3>
-            {reviewed.openVisits?.map((v: Row) => (
-              <p key={v.id}>
-                {receptionLabel(v.status, lang)} · {ar ? "الدور" : "Queue"}{" "}
-                {v.queueOrder}
-              </p>
-            ))}
-            <h3>{ar ? "المهام المنتظرة" : "Pending tasks"}</h3>
-            {reviewed.pendingTaskCounts?.map((t: Row, i: number) => (
-              <p key={i}>
-                {receptionLabel(t.kind, lang)} · {t.count}
-              </p>
-            ))}
-            {!!reviewed.conflicts?.length && (
-              <p role="alert">
-                {ar
-                  ? "يوجد تعارض يمنع الدمج؛ أنهِ الزيارة المفتوحة أو راجع الملفات أولًا"
-                  : "A conflict prevents merge; resolve the open visits or review the files first"}
-              </p>
-            )}
-          </Card>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void submit();
-            }}
-          >
-            <fieldset
-              disabled={
-                busy ||
-                unresolved ||
-                !applicationWritable("patients") ||
-                draft.completedStages.includes("patient.merge")
-              }
-            >
-              {bindings.map((b) => (
-                <Card key={b.bindingId} title={b.contactName}>
-                  <p>{b.relationship}</p>
-                  <p>
-                    {ar
-                      ? "الاحتفاظ بالرابط يتيح بيانات الملف المصدر فقط، ولا يمنح بيانات الملف المرجعي."
-                      : "Retaining this link keeps source-file access only; it does not grant reference-file access."}
-                  </p>
-                  <label>
-                    {ar
-                      ? `القرار لجهة الاتصال ${b.contactName}`
-                      : `Decision for ${b.contactName}`}
-                    <select
-                      required
-                      value={resolutions[b.bindingId]?.action || ""}
-                      onChange={(e) =>
-                        update("resolutions", {
-                          ...resolutions,
-                          [b.bindingId]: {
-                            ...resolutions[b.bindingId],
-                            action: e.target.value,
-                          },
-                        })
-                      }
-                    >
-                      <option value="">
-                        {ar ? "اختر القرار" : "Choose decision"}
-                      </option>
-                      <option value="retain-source">
-                        {ar ? "احتفاظ بالمصدر فقط" : "Retain source only"}
-                      </option>
-                      <option value="revoke">
-                        {ar ? "إلغاء الرابط" : "Revoke link"}
-                      </option>
-                    </select>
-                  </label>
-                  <label>
-                    {ar
-                      ? `سبب القرار لجهة الاتصال ${b.contactName}`
-                      : `Decision reason for ${b.contactName}`}
-                    <textarea
-                      aria-label={
-                        ar
-                          ? `سبب القرار لجهة الاتصال ${b.contactName}`
-                          : `Decision reason for ${b.contactName}`
-                      }
-                      required
-                      value={resolutions[b.bindingId]?.reason || ""}
-                      onChange={(e) =>
-                        update("resolutions", {
-                          ...resolutions,
-                          [b.bindingId]: {
-                            ...resolutions[b.bindingId],
-                            reason: e.target.value,
-                          },
-                        })
-                      }
-                    />
-                  </label>
-                </Card>
-              ))}
-            </fieldset>
-            <button
-              type="submit"
-              disabled={
-                busy ||
-                !online ||
-                !applicationWritable("patients") ||
-                (!unresolved &&
-                  (!complete ||
-                    stale ||
-                    !!reviewed.conflicts?.length ||
-                    !!draft.versions["reviewRequired:patient.merge"] ||
-                    draft.completedStages.includes("patient.merge")))
-              }
-            >
-              {unresolved && !busy
+      <section className="patient-file patient-merge reception-app-panel">
+        <div className="reception-merge-files merge-file-selection">
+          {(["source", "target"] as const).map((which) => {
+            const patient = which === "source" ? source : target;
+            const title =
+              which === "source"
                 ? ar
-                  ? "إعادة المحاولة نفسها ومراجعة النتيجة"
-                  : "Retry same attempt and review outcome"
+                  ? "الملف المصدر"
+                  : "Source file"
                 : ar
-                  ? "تأكيد الدمج بعد المراجعة"
-                  : "Confirm reviewed merge"}
-            </button>
-          </form>
-        </>
-      )}
-      {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
-    </section>
+                  ? "الملف المرجعي"
+                  : "Reference file";
+            return (
+              <fieldset
+                key={which}
+                disabled={busy || unresolved}
+                aria-label={title}
+              >
+                <legend>{title}</legend>
+                <div className="merge-file-search" data-selected={!!patient}>
+                  <PatientSearch
+                    value={patient?.name || ""}
+                    onSelect={(p) => pick(which, p)}
+                    onNew={() => {}}
+                    showNew={false}
+                    label={
+                      which === "source"
+                        ? ar
+                          ? "سيتم ربطه بالملف المرجعي."
+                          : "Will be linked to the reference file."
+                        : ar
+                          ? "الملف الذي سيبقى مرجعيًا."
+                          : "The file that will remain the reference."
+                    }
+                    placeholder={
+                      ar
+                        ? "اسم المريض، رقم الملف أو الهاتف"
+                        : "Patient name, file number or phone"
+                    }
+                  />
+                  <Search
+                    className="merge-search-icon"
+                    size={19}
+                    aria-hidden="true"
+                  />
+                  {patient && (
+                    <button
+                      type="button"
+                      className="merge-clear-file"
+                      aria-label={
+                        which === "source"
+                          ? ar
+                            ? "مسح الملف المصدر"
+                            : "Clear source file"
+                          : ar
+                            ? "مسح الملف المرجعي"
+                            : "Clear reference file"
+                      }
+                      onClick={() => pick(which, null)}
+                    >
+                      <X size={17} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+                {patient && (
+                  <div className="merge-selected-file">
+                    <UserRound size={19} aria-hidden="true" />
+                    <span>{ar ? "رقم الملف:" : "File number:"}</span>
+                    <strong>
+                      <bdi dir="ltr">{receptionPatientReference(patient)}</bdi>
+                    </strong>
+                  </div>
+                )}
+              </fieldset>
+            );
+          })}
+        </div>
+        {source && !target && !!duplicates.data?.length && (
+          <Card title={ar ? "ملفات محتمل تكرارها" : "Possible duplicates"}>
+            {duplicates.data.map((p) => (
+              <button
+                type="button"
+                key={p.id}
+                disabled={busy || unresolved}
+                onClick={() => pick("target", p)}
+              >
+                <PatientIdentity patient={p} />
+              </button>
+            ))}
+          </Card>
+        )}
+        {pair && <State resource={preview}>{null}</State>}
+        {(stale || draft.versions["reviewRequired:patient.merge"]) && (
+          <p className="merge-alert" role="alert">
+            {ar
+              ? "تغيّرت الملفات أو الالتزامات؛ راجع المقارنة مرة أخرى"
+              : "Files or obligations changed; review again"}
+          </p>
+        )}
+        {reviewed && <MergeComparison preview={reviewed} />}
+        <form
+          className="merge-confirmation-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+        >
+          <div className="merge-decisions-layout">
+            <section className="merge-family-card merge-card">
+              <h2 id="merge-family-title">
+                {ar
+                  ? "مراجعة علاقة ولي الأمر في الملف المصدر"
+                  : "Review family links in the source file"}
+              </h2>
+              <fieldset
+                className="merge-family-decisions"
+                aria-labelledby="merge-family-title"
+                disabled={
+                  busy ||
+                  unresolved ||
+                  !applicationWritable("patients") ||
+                  draft.completedStages.includes("patient.merge")
+                }
+              >
+                {!reviewed && (
+                  <p className="merge-muted">
+                    {ar
+                      ? "اختر الملفين واضغط مراجعة لعرض روابط الأسرة المطلوب اتخاذ قرار بشأنها."
+                      : "Select both files and review them to see family links requiring a decision."}
+                  </p>
+                )}
+                {reviewed && !bindings.length && (
+                  <p className="merge-muted">
+                    {ar
+                      ? "لا توجد روابط أسرة في الملف المصدر تحتاج إلى قرار."
+                      : "No source-file family links require a decision."}
+                  </p>
+                )}
+                {bindings.map((b) => (
+                  <div className="merge-binding" key={b.bindingId}>
+                    <dl className="merge-binding-contact">
+                      <div>
+                        <dt>{ar ? "ولي الأمر" : "Guardian"}</dt>
+                        <dd>
+                          <span>{b.contactName}</span>
+                          {b.relationship && (
+                            <>
+                              {" "}
+                              / <span>{b.relationship}</span>
+                            </>
+                          )}
+                        </dd>
+                      </div>
+                    </dl>
+                    <label>
+                      <span className="merge-binding-field-title">
+                        {ar
+                          ? `القرار لجهة الاتصال ${b.contactName}`
+                          : `Decision for ${b.contactName}`}
+                        <span className="required" aria-hidden="true">
+                          {" "}
+                          *
+                        </span>
+                      </span>
+                      <select
+                        required
+                        value={resolutions[b.bindingId]?.action || ""}
+                        onChange={(e) =>
+                          update("resolutions", {
+                            ...resolutions,
+                            [b.bindingId]: {
+                              ...resolutions[b.bindingId],
+                              action: e.target.value,
+                            },
+                          })
+                        }
+                      >
+                        <option value="">
+                          {ar ? "اختر القرار" : "Choose decision"}
+                        </option>
+                        <option value="retain-source">
+                          {ar ? "احتفاظ بالمصدر فقط" : "Retain source only"}
+                        </option>
+                        <option value="revoke">
+                          {ar ? "إلغاء الرابط" : "Revoke link"}
+                        </option>
+                      </select>
+                    </label>
+                    <label>
+                      <span className="merge-binding-field-title">
+                        {ar
+                          ? `سبب القرار لجهة الاتصال ${b.contactName}`
+                          : `Decision reason for ${b.contactName}`}
+                        <span className="required" aria-hidden="true">
+                          {" "}
+                          *
+                        </span>
+                      </span>
+                      <textarea
+                        aria-label={
+                          ar
+                            ? `سبب القرار لجهة الاتصال ${b.contactName}`
+                            : `Decision reason for ${b.contactName}`
+                        }
+                        required
+                        value={resolutions[b.bindingId]?.reason || ""}
+                        onChange={(e) =>
+                          update("resolutions", {
+                            ...resolutions,
+                            [b.bindingId]: {
+                              ...resolutions[b.bindingId],
+                              reason: e.target.value,
+                            },
+                          })
+                        }
+                      />
+                    </label>
+                    <p className="merge-family-help">
+                      {ar
+                        ? "الاحتفاظ بالرابط يتيح بيانات الملف المصدر فقط، ولا يمنح بيانات الملف المرجعي."
+                        : "Retaining this link keeps source-file access only; it does not grant reference-file access."}
+                    </p>
+                  </div>
+                ))}
+              </fieldset>
+            </section>
+            <section className="merge-reason-card merge-card">
+              <h2 id="merge-reason-title">
+                {ar ? "سبب الدمج" : "Merge reason"}
+              </h2>
+              <label className="reception-merge-reason">
+                {ar ? "سبب الدمج" : "Merge reason"}
+                <span className="required" aria-hidden="true">
+                  {" "}
+                  *
+                </span>
+                <textarea
+                  aria-label={ar ? "سبب الدمج" : "Merge reason"}
+                  required
+                  disabled={
+                    !pair ||
+                    busy ||
+                    unresolved ||
+                    draft.completedStages.includes("patient.merge")
+                  }
+                  value={fields.reason || ""}
+                  placeholder={
+                    ar
+                      ? "سبب موثق بعد مراجعة هوية المريض وروابط أولياء الأمور"
+                      : "Document the reason after reviewing patient identity and guardian links"
+                  }
+                  onChange={(e) => update("reason", e.target.value)}
+                />
+              </label>
+            </section>
+          </div>
+          <div className="merge-footer">
+            <div className="merge-actions">
+              {reviewed && (
+                <button
+                  className="primary"
+                  type="submit"
+                  disabled={
+                    busy ||
+                    !online ||
+                    !applicationWritable("patients") ||
+                    (!unresolved &&
+                      (!complete ||
+                        stale ||
+                        !!reviewed.conflicts?.length ||
+                        !!draft.versions["reviewRequired:patient.merge"] ||
+                        draft.completedStages.includes("patient.merge")))
+                  }
+                >
+                  {unresolved && !busy
+                    ? ar
+                      ? "إعادة المحاولة نفسها ومراجعة النتيجة"
+                      : "Retry same attempt and review outcome"
+                    : ar
+                      ? "تأكيد الدمج بعد المراجعة"
+                      : "Confirm reviewed merge"}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={
+                  !pair ||
+                  !allowed ||
+                  busy ||
+                  unresolved ||
+                  source?.id === target?.id
+                }
+                onClick={review}
+              >
+                {ar ? "مراجعة الملفين المختارين" : "Review selected files"}
+              </button>
+            </div>
+            <p>
+              <Info size={17} aria-hidden="true" />
+              {ar
+                ? "السجلات الأصلية محفوظة، وصلاحيات الأسرة حسب القرار المختار."
+                : "Original records remain preserved; family access follows the chosen decision."}
+            </p>
+          </div>
+        </form>
+        {error && (
+          <p className="merge-alert" role="alert">
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p className="merge-notice" role="status">
+            {notice}
+          </p>
+        )}
+      </section>
+    </>
   );
 }

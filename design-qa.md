@@ -474,3 +474,307 @@ Development refresh verified the previous executable/data path and created a fre
 - [x] Pass focused behavior, shared-component and responsive checks.
 
 final result: passed
+
+---
+
+# Reception home - selected combined design, 2026-10-19
+
+## Visual truth and scope
+
+The user selected reception-home option 2 with the waiting list and current examination-room section from option 1. The combined concept was generated and shown before implementation. It is saved at `.local/reception-home-selected-20261019/selected-concept.png`; original source: `C:/Users/amrat/.codex/generated_images/01a15439-a5dc-7071-b02e-812b488386ae/exec-10d1be84-3987-46a4-b9f6-8bdc9259b2f8.png`.
+
+Implementation: `web/src/reception-home.tsx` and its scoped CSS, the existing permitted-application list with a primary-item exclusion, and the clinic configuration passed from the existing reception route. The home uses existing day-summary reads and navigation. Other working-tree changes are preserved.
+
+## Rendered evidence and normalization
+
+- Desktop screenshot: `.local/reception-home-selected-20261019/reception-home-desktop.png`.
+- Phone screenshot: `.local/reception-home-selected-20261019/reception-home-phone.png`.
+- Browser captures come from the production build with isolated synthetic API fixtures. The 1487 x 1058 CSS desktop viewport matches the 1487 x 1058 source, DPR 1. The full-page implementation is 1487 x 1073 pixels because the existing footer adds 15 pixels. No image-density scaling is used in the saved comparisons.
+- Phone viewport: 390 x 900 CSS pixels, DPR 1; full page 390 x 1884. The source has no phone variant, so phone evidence validates responsive composition and readable content rather than a pixel-identical mobile reference.
+- State: Arabic, light theme, staff reception home, three waiting patients, one occupied room, counts 8 / 6 / 1 / 2, operating day 19 October 2026. Names and waiting durations match the concept. Actual configured visit types replace the mock's clinical complaint examples; the summary contract does not expose clinical complaints.
+- Full-view comparisons opened together: `comparison-first.png` and `comparison-final.png`.
+- Focused side-by-side comparisons opened: `comparison-launch-final.png`, `comparison-panels-final.png`, `comparison-phone-final.png`. Full-resolution source and implementation regions are placed together before inspection; saved boards preserve their native density.
+
+## Comparison history and findings
+
+1. P2: Phone waiting durations were partly clipped by the 370-pixel local table minimum. Removed that minimum, reduced phone cell padding and queue/visit-column widths, and used body-size table text. The revised phone capture shows all three durations and complete names with natural wrapping. A populated-state assertion now checks the table container as well as the document for overflow.
+2. P2: The occupied-room row lacked the quiet highlighted surface of the selected concept. Added the existing teal-soft surface, border, radius and padding to each room row. Multiple occupied rooms remain independent, with spacing between them.
+3. Revised full-view and focused comparisons show no remaining actionable P0/P1/P2 findings. Static independent re-review found no issues after the fixes.
+
+## Required fidelity surfaces
+
+- Fonts and typography: retain the product's Noto Sans Arabic and Inter, existing page/section/body tokens, strong headings and muted secondary labels. The concept's generated lettering is interpreted through the established product scale; no new font or raster text is introduced. Table text was increased to body size after inspection. Arabic names wrap rather than truncate; phone durations are complete.
+- Spacing and layout: featured desk on the right, three application links on the left, four metrics below, wider waiting table on the right and occupied-room panel on the left. The wider waiting-table ratio follows option 1. At narrow widths the sections stack and metrics use two columns. Existing shared header/footer and clinic identity explain differences outside the home content.
+- Colors and tokens: white surfaces, light-gray page, restrained teal actions/icons and the occupied-room surface. Existing dark tokens remain supported. No gradients or new saturated palette; urgency alone uses the existing danger token.
+- Image quality and icons: existing Lucide calendar, patient, contact, merge, door and arrow icons remain vector-sharp and consistent with the current product. No raster artwork is needed. The existing clinic identity remains in the shared header; PraxisRX branding remains in the shared footer.
+- Copy and content: heading `مساحة الاستقبال`, existing exact application name `مكتب حجز وتسجيل`, permitted patient applications, waiting durations and current-room state. The table accurately says `نوع الزيارة` instead of implying clinical complaint access. Descriptions were made specific to each existing app. The occupied room never simultaneously says available.
+
+## Interaction and verification evidence
+
+- Production TypeScript/Vite build passed after the visual fixes; existing bundle-size advisory remains.
+- Final clean run: 81 / 81 reception-home cases passed across Chromium, Firefox and WebKit, no skipped, unexpected or flaky cases. Report: `.local/reception-home-selected-20261019/verified.json`.
+- Coverage includes Arabic/English, light/dark, widths 320/390/768/1920, populated desktop/phone captures, navigation, server counts, permission-limited roles, intake-only authority, failure/retry, midnight refresh and coalesced focus events.
+- A focused regression uses a client clock in 2030 and server time in 2026, then advances a minute; durations follow the server plus monotonic elapsed time. Both occupied rooms remain visible and notes are not misrepresented as a complaint.
+- Populated visual cases report no page errors or mutations. IAB read-only inspection opened the featured desk, verified its route, returned to home and inspected console errors: empty. The synthetic preview is `http://127.0.0.1:50463/staff/dashboard`; it serves the production build and rejects non-GET API operations. No clinic backend is used by this preview.
+- IAB screenshot capture was unavailable, so screenshots are the successful browser-rendered Playwright captures of the same production assets, not a claimed IAB capture. Temporary IAB viewport override was reset, and the final preview tab is retained as a deliverable.
+- Final formatting and scoped Git whitespace checks passed. No installer rebuild, version change, production data write or clinic-device acceptance is claimed.
+
+## Implementation checklist
+
+- [x] Apply option 2 with option 1 waiting/current-room layout.
+- [x] Preserve permissions, existing navigation and live summary refresh.
+- [x] Compare source and rendered desktop, focused regions and phone evidence.
+- [x] Repair phone clipping and occupied-room surface; re-capture and compare.
+- [x] Pass build, final 81-case run, formatting and independent review.
+
+final result: passed
+
+
+---
+
+# Patients directory - selected option 1, 2026-10-20
+
+## Visual truth and scope
+
+The response annotation identifies the earlier PATIENTS DIRECTORY ideation set, not the separate patient-file application or reception home. The user chose option 1: directory on the right, patient profile on the left, basic/previous-visits buttons, a compact identity block, demographic rows and family contacts. Source: `C:/Users/amrat/.codex/generated_images/01a15439-a5dc-7071-b02e-812b488386ae/exec-85d30f56-9eba-4c45-80da-09897f6d9017.png`, copied to `.local/patient-directory-selected-20261020/selected-concept.png`.
+
+Production changes are limited to the Patients presentation in `web/src/operations.tsx` and the reception-specific rules in `web/src/patient-directory.css`. The existing search, patient selection, pagination, registration dialog, edit form, permissions and previous-visit reads remain. Earlier removal of the page title, search-submit button and profile-close button is preserved. Doctor-specific presentation is unchanged.
+
+## Rendered evidence and normalization
+
+- Full-view comparison: `.local/patient-directory-selected-20261020/comparison-full.png`.
+- Focused comparisons: `comparison-profile.png` and `comparison-directory.png` in the same directory. These boards place source and implementation together; both were opened and reviewed before this report.
+- Desktop implementation: `.local/patient-directory-selected-20261020/directory-desktop.png`, 1487 x 1058 pixels. Source: 1487 x 1058 pixels. CSS viewport: 1487 x 1058, DPR 1; no density rescaling or device frame is used.
+- Phone implementation: `.local/patient-directory-selected-20261020/directory-phone.png`, 390 x 1860 pixels from a 390 x 1000 CSS viewport, DPR 1. Additional 320 and 768 px captures, previous-visit and edit-modal captures are under `capture/capture-selected-directory-a9cb1-th-realistic-Arabic-content/`. The reference has no phone variant; those views assess responsive behavior.
+- Matched state: Arabic/light, six synthetic patients, first patient selected, basic details active, one family contact, matching names, file numbers, DOB, phones and addresses. The capture freezes the date to 19 October 2026 to match the source age. The interactive preview uses the current date.
+- IAB preview: `http://127.0.0.1:62241/staff/patients`, isolated synthetic API responses, production assets and non-GET API operations rejected. It does not connect to clinic data. The IAB screenshot is `iab-preview.png`; its raster includes a surface offset, so the exact comparison uses the correctly framed browser-rendered capture above. IAB DOM measurement independently reports innerWidth/scrollWidth 1487 and no horizontal page overflow.
+
+## Findings and comparison history
+
+The first normalized full-view and focused comparisons found no actionable P0/P1/P2 differences. The design uses the selected 1.5:1 directory/profile layout and content order. Source-generated font rendering and slightly roomier page framing are interpreted through the existing product typography and compact content-driven cards. No blank height is reserved for a short directory.
+
+Intentional retained product details: patient-name icons remain in directory rows, national-ID attention badges remain available, contact addresses appear as secondary text when present, and the shared header/footer retain actual clinic/account information. These preserve useful existing information without changing the selected composition. The contact table preserves both contacts and guardians; it does not reduce the data to one displayed relative.
+
+## Required fidelity surfaces
+
+- Fonts and typography: existing Noto Sans Arabic/Inter, system body/label/action/section sizes, stronger selected names and identity, muted labels, centered demographic values. Arabic long names wrap where needed. Phone/file strings retain bidi isolation. The mock's raster lettering is not substituted for actual text.
+- Spacing/layout: quiet outer surface, table right and profile left, aligned search/add controls, highlighted selected row with an inline-edge accent, two equal profile controls, centered identity, eight compact demographic rows, then contacts and edit action. Below 1050 px the cards stack. At phone widths the four-column directory remains an explicitly labelled, keyboard-focusable horizontal scroll region; all profile/contact content fits without page overflow.
+- Colors/tokens: existing white/light-gray surfaces, borders, restrained teal actions/selection and muted text. No new gradients or palette; the screenshot's soft depth is represented by the product's existing card treatment.
+- Images/icons: no custom raster artwork is required by this reference. Existing Lucide search/patient and navigation icons and supplied clinic/product branding are retained. The identity uses the existing PatientNameIcon, not drawn placeholder art.
+- Copy/content: preserved literal requested search placeholder, column order Name / Record ID / Phone / Address, basic/previous-visits controls, national ID and age, family contacts and edit action. No removed title/close/search button has been reintroduced.
+
+## Verification and interaction evidence
+
+- TypeScript/Vite production build passed. Existing large-bundle advisory remains. Formatting and scoped Git whitespace checks passed.
+- Existing functional suite: 50 of 51 cases passed initially across Chromium, Firefox and WebKit. One WebKit case timed out during initial application loading, before the directory appeared. Its trace shows pending bootstrap/patient/access requests rather than a layout assertion failure. Re-running that exact case three times passed unchanged, with traces recorded. This is not represented as one clean 51-case run.
+- Reports: `.local/patient-directory-selected-20261020/verification.json` and `webkit-startup.json`. The suite covers immediate search, pagination reset, compact height and aligned controls, contacts/guardians retention through edits, previous visits, patient-only registration, read-only authority and doctor navigation.
+- Isolated visual capture case passed with six realistic Arabic rows at 1487/768/390/320 px, checked document fit and contact-table fit, opened previous visits and opened/cancelled Edit. No page errors or mutations were reported. `capture.json` records the run. Initial harness-only ESM configuration errors were fixed locally; production files were not changed for them.
+- IAB verification selected the patient, filtered immediately by record 2048, cleared search, opened previous visits, opened the populated edit dialog and cancelled it. Console error checks returned an empty list. The temporary viewport override was reset, and the final basic-details preview is retained as a deliverable.
+- Independent scoped source review found no actionable issues in selection, permissions, contacts, doctor isolation or edit behavior.
+
+## Implementation checklist
+
+- [x] Resolve annotation to the exact selected directory image.
+- [x] Apply option 1 using existing design-system components and tokens.
+- [x] Preserve search, pagination, registration, edits and previous visits.
+- [x] Compare full desktop, focused regions and responsive captures.
+- [x] Complete build, formatting, behavior checks and independent review.
+
+final result: passed
+
+---
+
+# Account profile - selected option 1, 2026-10-20
+
+## Visual truth and scope
+
+The user's annotation explicitly selects option 1 from the ACCOUNT PROFILE ideation set. It is separate from the patient directory and patient-file concepts. Reference: `C:/Users/amrat/.codex/generated_images/01a15439-a5dc-7071-b02e-812b488386ae/exec-fdf06141-ee36-4521-a382-895626770bfe.png`, retained as `.local/account-profile-selected-20261020/selected-concept.png`.
+
+The selected composition is implemented in `web/src/account-profile.tsx` and its scoped stylesheet: identity on the right in Arabic, personal/security tabs and form on the left, existing shared header/footer. English mirrors the reading direction. The header account action opens this profile; Back restores the existing workspace. The mandatory temporary-password gate remains ahead of the normal profile.
+
+Name and phone are connected to the current account. Username and role are read-only. The new staff endpoint derives identity from the session, rejects extra fields, revalidates command authority, respects account-application closure and retains command auditing/idempotency. The guardian endpoint preserves the existing address atomically when this form omits it. No schema migration is required.
+
+## Rendered evidence and normalization
+
+- Desktop source and implementation are both 1487 x 1058 pixels, CSS viewport 1487 x 1058, DPR 1. Matched state: Arabic/light, personal tab, Ahmed Mahmoud, reception role, username `ahmed.mahmoud`, phone `01000000001`. The comparisons have labels above the images and no density resizing or device frames.
+- Full comparison: `.local/account-profile-selected-20261020/comparison-full.png`; focused comparisons: `comparison-form.png` and `comparison-identity.png`. All three were opened and reviewed together with the selected reference.
+- Stable implementation captures: `profile-desktop.png`, `profile-phone.png` (390 px, full content), and `profile-security.png` in the same directory. Additional 320/390/1487 px Arabic personal/security captures are recorded per browser under `verified-local/`. The reference supplies no phone/security image; those states are checked against the same design system and responsive behavior.
+- English light/dark and long account/clinic names are captured by the shared-header palette cases under `verified-local/shared-header-*/account-profile-*-en.png`; both were opened and reviewed.
+- IAB preview: `http://127.0.0.1:64629/staff/dashboard`. It serves production assets and isolated synthetic data; personal saves affect memory in that helper only. The final tab remains open on the profile. Manual checks edited/cancelled a synthetic name, switched tabs and confirmed draft retention; console errors were empty. IAB screenshot capture was unavailable, so exact image comparison uses the successful browser-rendered Playwright captures of these production assets. The temporary IAB viewport override was reset.
+
+## Required fidelity surfaces
+
+- Fonts/typography: existing Noto Sans Arabic and Inter; system page/section/body/label sizes. Inputs use body size; Arabic phone and username values align with the reference while retaining LTR character direction. Long identity names wrap. Generated raster lettering is interpreted through the product's established scale.
+- Spacing/layout: two cards with an 18 px gap and approximately the reference's 410 px identity width at desktop. Underlined equal tabs, two-column personal fields, muted locked fields, divided action footer, separated Save/Cancel controls. Cards stack below 900 px and fields stack below 600 px. No horizontal page overflow at 320/390/1487 px.
+- Colors/tokens: white/light-gray surfaces, restrained teal actions, existing borders and muted text. All colors use existing tokens, including dark mode. No gradients or new palette were introduced.
+- Images/icons: a typographic first-letter avatar, consistent Lucide account/lock/arrow/save icons and existing clinic/PraxisRX branding. No custom raster asset or image placeholder is needed by the chosen design.
+- Copy/content: personal details, username, role, workspace, Back, separate security tab, current/new/confirmation password fields and the existing 12-character policy copy. Actual role, workspace and account information replace the illustrative reference data. Header actions remain permission-aware.
+
+## Findings, repairs and verification
+
+The first comparison found smaller input text, left-aligned Arabic phone/username values and touching action buttons. Scoped typography, alignment and spacing were repaired; full and focused comparisons were repeated. No actionable P0/P1/P2 visual differences remain. Minor card framing and generated-lettering differences follow existing workspace spacing and typography rather than adding a second visual system.
+
+Independent review identified that a failed background read could unmount the personal form and lose its draft. The form now stays mounted with retained data while the error/retry appears alongside it. A regression first failed against the old build, then passed after the repair.
+
+Password/session checks also exposed an existing old-socket race. Socket recovery now waits for an in-flight password rotation, then validates the current HTTP session. Both portals are covered for closure after success and closure before the replacement response is released. Expired sessions still sign out. The pending-response regressions failed before the coordination fix; final independent source review found no remaining actionable issues.
+
+- TypeScript/Vite production build passed; the existing bundle-size advisory remains. Full `internal/auth` and `internal/core` tests passed. `TestPublishedContractMatchesRegisteredCommands` passed for the documented new endpoint. Go formatting and all touched frontend formatting checks passed.
+- Final clean browser run: **72 / 72 passed** across Chromium, Firefox and WebKit, with no skipped, unexpected or flaky cases. Report: `.local/account-profile-selected-20261020/verified-local.json`. The earlier initial 45-case run and intentional red regressions are separate evidence, not added to this count.
+- Browser coverage includes allowed-field payloads, username/role restrictions, personal save/cancel, draft retention across tabs and failed refreshes, guardian address preservation, wrong/mismatched password handling, cleared secrets after success, rotated CSRF, pending rotation, real expiry, initial read retry, application closure, forced-password gates, portal-specific account/logout controls and shared light/dark palette.
+- Before the final run, an older palette test was corrected to click the clinic form's existing Edit action before comparing its Save button. A restricted-environment run then failed to launch Firefox before loading any page; the final run uses the normal local environment. No browser protection or product authority was weakened.
+
+## Local runtime evidence
+
+The development backend was rebuilt from current source and refreshed only after its recorded PID, executable, `serve --dev` command, loopback listener and exact development data/backup paths matched. Consistent SQLite backups were taken before the update. After startup, all 75 table hashes, account data, runtime keys and stored files matched the stopped baseline; SQLite integrity and foreign keys passed.
+
+`PraxisRX listeners ready` was present, setup reported `development:true, required:false`, the Vite listener returned HTTP 200 at `http://localhost:5173/`, and the new own-profile route returned the expected unauthenticated 401. Embedded JS/CSS hashes matched the current production build. No real account name or password was changed for verification. This is local development evidence; no installer/package release or clinic-device acceptance is claimed.
+
+## Implementation checklist
+
+- [x] Resolve annotation to the selected account-profile reference.
+- [x] Implement identity, personal details and security using existing system tokens.
+- [x] Connect own-account editing with authority, closure and address preservation.
+- [x] Preserve drafts and coordinate password rotation with live recovery.
+- [x] Compare desktop, focused regions, phone and English light/dark views.
+- [x] Complete build, backend/frontend checks, independent review and retained-data runtime refresh.
+
+final result: passed
+
+---
+
+# Patient merge - selected option 1, 2026-10-20
+
+## Visual truth and implementation scope
+
+The annotation selects option 1 from the patient-merge ideation set. Exact source: `C:/Users/amrat/.codex/generated_images/01a15439-a5dc-7071-b02e-812b488386ae/exec-92be60ca-4a1f-4730-931e-069cee2cfd3a.png`; retained as `.local/patient-merge-selected-20261020/selected-concept.png`. No sidebar is added.
+
+The implementation retains the existing workflow and authority checks. Two file selectors precede a single field-aligned comparison. Age, phone and address appear alongside identity details, followed by appointments, open visits and pending tasks. Source-family decisions and the documented merge reason form the lower pair of cards, with the reviewed confirmation and review actions below.
+
+The source illustration labels obligations as source-only; the backend snapshot actually includes both files and potentially prior files. The implementation therefore names each obligation's owner and labels this section accurately. Family access continues to require an explicit, reasoned retain-source/revoke decision for every binding. Existing review-token checks, fresh precommit review, conflicts, uncertain-command locking and idempotent retries remain in place.
+
+## Rendered evidence and normalization
+
+- Reference raster: 1487 x 1058. Matched browser CSS viewport: 1487 x 1058, DPR 1; Arabic/light, reviewed pair 2406/1842, the same synthetic names, birth date, phone/address differences, guardian, retained-source decision and completed reasons.
+- Full-page implementation: 1487 x 1144, retained as `.local/patient-merge-selected-20261020/merge-desktop.png`. The primary actions fit inside the 1058 px viewport; the full-page capture also includes the footer. Images are compared at native pixel density without stretching either image or introducing a device frame.
+- Full side-by-side evidence: `comparison-full.png`. Focused evidence: `comparison-selection.png`, `comparison-table.png`, `comparison-decisions.png`, all in the same folder. Each combined image was opened and inspected before this report.
+- Additional opened captures cover 768 px/tablet, 390 px/phone, 320 px/narrow phone and English/dark desktop. Stable phone/dark copies: `merge-phone.png`, `merge-dark.png`; the final production-build captures are under `verified-visual/`.
+- The readonly synthetic IAB preview is `http://127.0.0.1:61813/staff/patient-merge`. Manual checks searched and selected the source, selected a possible duplicate as reference, reviewed both files and filled every required decision/reason. Confirmation became available; no real merge was submitted. At 390 px, keyboard horizontal scrolling moved the comparison region while the page itself had no horizontal overflow. Console error checks returned an empty list. The final tab is retained and the viewport override was reset. IAB screenshot capture is unavailable in this environment; image QA uses successful browser-rendered Playwright captures of the same production assets.
+
+## Required fidelity surfaces
+
+- Typography: existing Noto Sans Arabic and Inter, system weights and page/body/label sizes. Arabic names wrap; phone numbers retain LTR ordering. Gender and task values use the existing translations. Generated lettering is interpreted using the established product scale.
+- Spacing/layout: paired selectors with search, clear and pale selected-file strips; one bordered comparison table; three compact obligation columns; paired family/reason cards; separated primary/secondary actions. Below 850 px, selectors, obligations and decision cards stack. At 440 px and below, decision labels sit above fields so wrapping cannot cover entered text. The comparison scrolls locally when both patient columns cannot fit.
+- Colors/tokens: white/light-gray surfaces, restrained teal actions and existing semantic error colors. Differences use muted neutral cells. Dark mode uses the existing tokens. No new palette, gradients or saturated decorative bands.
+- Images/icons: supplied shared clinic/PraxisRX identity plus existing Lucide search, clear, person, calendar, visit, task and information icons. The reference requires no new raster artwork. No placeholder asset or custom drawn substitute was introduced.
+- Copy/content: source/reference intent, explicit file number, reviewed field comparison, obligation ownership, source-family access restriction, merge reason and fresh reviewed confirmation. Runtime data and Cairo-local appointment formatting replace illustrative values. Equal comparison columns and existing minimum control sizes are accepted system-level adaptations; generated icon/lettering differences are P3 polish.
+
+## Findings and repair history
+
+1. [P2, repaired] The first capture had a half-width family form because a floated legend interacted with the global two-column fieldset grid. A section heading now precedes a disabled inner fieldset with explicit block layout. Raw `male`/`followup` values were also translated. Evidence: `comparison-full-before.png` and `layout-repaired/` captures.
+2. [P2, repaired] Initial vertical rhythm pushed the confirmation below the matched desktop viewport. Scoped heading/helper line height, compact control spacing, removal of inherited definition-list row padding and floating desktop labels brought both primary actions into the viewport. Final evidence: `comparison-full.png` and focused decision comparison.
+3. [P2, repaired] At 320 px, a wrapping decision label overlapped the entered reason. Small-screen labels now use ordinary block flow above the controls. A subsequent cross-browser image check found native select text clipping in WebKit and an overly short focused two-line reason at 320 px. The select uses the system control height/padding and narrow-screen reason height is 84 px. Final captures in `verified-visual/` were inspected after rebuilding.
+4. [P2 correctness, repaired] Independent review found that clearing a source selected from workflow context could restore it after leaving and returning. Initialization now distinguishes an absent saved source from an explicitly saved null. The navigation regression first failed with the original patient restored, then passed after the fix. Final independent source review found no remaining actionable correctness, authority or accessibility regressions.
+
+No actionable P0/P1/P2 visual findings remain. The reference has no phone or dark-mode frame; those views follow the same system and preserve the complete workflow.
+
+## Verification and runtime evidence
+
+- TypeScript/Vite production build passed. The existing large-bundle advisory remains. Scoped Prettier and Git whitespace checks passed.
+- The complete merge suite passed **57 / 57** cases across Chromium, Firefox and WebKit with no skipped, unexpected or flaky cases. Report: `.local/patient-merge-selected-20261020/verified-final.json`. This covers aligned comparison, clearing and navigation, required family decisions, protected access, self-merge prevention, open-visit conflicts, missed live updates, final-review conflicts, identical retries after a lost response, outcome-read retry and Arabic confirmation, plus six responsive/theme captures per browser.
+- The final subsequent changes are CSS-only: label flow and reason height at widths up to 440 px, plus the select's system control height/padding. All six responsive/theme captures per browser were rerun: **18 / 18 passed**. Report: `.local/patient-merge-selected-20261020/verified-visual.json`. This is a focused visual rerun, not another complete 57-case run. The earlier nine-case phone rerun is separate intermediate evidence.
+- `go test ./internal/operations -run Merge -count=1` passed. No backend contract or database change was introduced by this selected-design implementation.
+- The existing development server returns HTTP 200 for the current merge module and stylesheet at `http://localhost:5173/`. The served module contains the explicit-null initialization fix and setup returns `development:true, required:false`. Existing local accounts/data and listeners remain in use. The selected design is available at `http://localhost:5173/staff/patient-merge`.
+- Verification uses synthetic browser data and local automated backend tests. No real patient was merged and no installer, release or clinic-device acceptance is claimed.
+
+## Implementation checklist
+
+- [x] Resolve the annotation to the exact patient-merge option 1 image.
+- [x] Implement selectors, unified comparison, obligations, family decisions and reason using existing tokens.
+- [x] Preserve review, authority, conflict and retry behavior; repair cleared-source restoration.
+- [x] Compare the full desktop and focused regions together with the reference.
+- [x] Verify phone/tablet, dark/English views, affected narrow-phone repair and browser behavior.
+- [x] Complete build, focused backend checks, formatting and independent source review.
+
+final result: passed
+
+---
+
+# Patient files - selected option 2, 2026-10-20
+
+## Visual truth and scope
+
+The annotation selects patient-files option 2, resolved from its displayed-image order. Exact source: `C:/Users/amrat/.codex/generated_images/01a15439-a5dc-7071-b02e-812b488386ae/exec-df2cae26-73f3-41f8-baf8-12e954afe427.png`; retained as `.local/patient-file-selected-20261020/selected-concept.png`.
+
+The existing patient-file application now starts on clinical visits when the account has clinical-read authority. The patient identity strip and underline tabs precede a right-hand visit history and left-hand selected-visit records. The latest visit is selected automatically when no visit was already selected. Older visits, current-record reading, basic demographic editing, refresh and changing the patient use existing APIs and authority checks. Other sections retain their existing lazy loading. No route, backend contract, dependency or database migration was added.
+
+The image's Open visit action is shown only when the actor's existing workspace navigation permits the clinical workspace. The comparison fixture is a reception assistant, so this action is intentionally absent. Reading records does not implicitly grant clinical-room access. Record titles and signed status use existing translations rather than invented note types or author names. Original patient/visit anchors and the canonical grouping reference remain distinct.
+
+## Evidence and normalization
+
+- Reference: 1487 x 1058 pixels. Matched desktop CSS viewport: 1487 x 1058, Chromium DPR 1, Arabic/light, patient 2046 (Nour Ahmad Hasan), Cairo address and phone, selected completed visit 18 October 2026 and two signed notes. Native full-page implementation: 1487 x 1126, `.local/patient-file-selected-20261020/file-desktop.png`. The additional height contains existing control/metadata spacing and the footer; the complete selected-visit panel is within the matched viewport.
+- Full combined source/implementation evidence: `comparison-full-final.png`. Readable focused comparisons: `comparison-identity-final.png`, `comparison-visits-final.png`, `comparison-records-final.png`, in the same folder. All combined images were opened and assessed. Native crops are not stretched; neither image has a simulated device frame. The final desktop capture is byte-identical to the revised capture used for the final visual comparison.
+- Additional opened browser captures: 390 px phone, 320 px narrow phone, 768 px tablet and English/dark desktop. Stable copies: `file-phone.png`, `file-dark.png`; all six width/language/theme states for each browser are under `final/`. Chromium/Firefox use DPR 1; Desktop Safari/WebKit uses DPR 2 (for example, tablet capture 1536 physical px for 768 CSS px). Those are supplemental responsiveness checks, not a mismatched-density reference comparison.
+- Manual IAB preview: `http://127.0.0.1:64117/staff/patient-file`, readonly synthetic API, current production assets (`index-CprjnFHq.js`). Search and selection, automatic October selection, September selection with matching header/body, actual record reader, closing the reader, populated demographic edit form and closing without saving were checked. July was loaded and selected, then retained after switching tabs and refreshing. The no-record state was visible for that synthetic visit. Console error check returned `[]`. The final preview remains open on October and the viewport override was reset. IAB screenshot capture is unavailable in this environment; visual evidence comes from successful browser-rendered production-build test captures.
+
+## Required fidelity surfaces
+
+- Fonts/typography: existing Noto Sans Arabic and Inter, system heading/body/label sizes and weights. The hierarchy follows the selected source: page heading, patient name, tabs, visit heading, record heading and quieter metadata. Dates use fixed `DD/MM/YYYY` in LTR isolation; Cairo time is retained. Names, addresses and small-screen actions wrap without overlapping controls.
+- Spacing/layout: white identity strip with divided facts, aligned search/actions, underline tabs and approximately 1:2 visit/record columns. The revised main panels begin at y406 versus source y408. At 850 px and below, panels stack and visit history scrolls within a bounded height; record metadata/body stack on phones. Existing minimum control sizes are preserved. Screens at 320, 390, 768 and 1487 CSS px have no document-level horizontal overflow.
+- Colors/tokens: white/light-gray surfaces, restrained teal selected states and existing semantic colors; dark mode uses existing tokens. The inherited broad teal identity background was removed. No new palette, gradient or decorative imagery was introduced.
+- Images/icons: supplied clinic/PraxisRX identity and matching existing Lucide icons for search, identity, calendar, phone, address, record, refresh and actions. The reference has no new raster artwork to generate. Icons remain sharp; no placeholder artwork or custom drawn image substitute was used.
+- Copy/content: clinical visit dates, complaints, type/status, patient number, original-visit note, readable record bodies and real record-review actions. Basic editing retains national ID, age/date-of-birth choice, contacts and required correction reason. Other file tabs remain available according to authority. Slight generated-lettering/icon differences and long-value wrapping at 320 px are P3 polish; no record content is omitted to mimic the illustration.
+
+## Findings and repair history
+
+1. [P2, repaired] Initial identity surface inherited an unnecessarily broad teal fill. Scoped white-surface styling now matches the selected strip. Initial evidence: `comparison-identity-before.png`; revised evidence: `comparison-identity-final.png`.
+2. [P2, repaired] Initial rows showed duplicate paging controls because both the State wrapper and the custom visit list rendered a load-more action. State now delegates pagination to the explicit older-visits control. Inherited record-card bottom margins and repeated identical created/signed timestamps also inflated the vertical rhythm. File-only card margin/metadata rules and suppression of the redundant identical timestamp repair this without changing normal shared-card rendering. Evidence: `comparison-full-before.png`, revised full and focused comparisons.
+3. [P2, repaired] Arabic numeric dates could be visually reordered. Fixed date parts and explicit LTR isolation produce the intended day/month/year order in both the list and selected header. Revised visit/record comparisons show the correction.
+4. [P2 correctness, repaired] Independent source review found a selected visit outside page one lost its pressed row, heading metadata and optional Open visit action after a tab remount or file refresh, while its records remained selected. A regression reproduced the failure. An exact lookup through the existing `/staff/visits?id=...` query now retains and identifies that visit alongside the current page. The regression passes across all three browsers and the manual July selection check confirms the result. The follow-up independent review found no additional actionable issues and confirmed preservation of original record anchors and shared-card defaults.
+5. [Test harness, repaired] An intermediate full run passed 62/66. Two new tests clicked `.last()` before asynchronous pagination had appended the older row on Firefox/WebKit, selecting the still-visible current visit. The failure snapshots showed the current visit pressed alongside the subsequently loaded older row. The tests now wait for the exact older date control. No production change was needed for this harness race. The subsequent complete run passed 66/66 without retries or skips.
+
+No actionable P0/P1/P2 findings remain. Phone and dark-mode frames are absent from the reference, so those views preserve the established responsive system. Minor font metrics and system-sized controls are accepted product constraints rather than a reason to reduce readability.
+
+## Verification and runtime evidence
+
+- TypeScript/Vite production build passed (1744 modules). The existing bundle-size advisory remains. Scoped Prettier and Git whitespace checks passed.
+- Final full patient-file suite: **66/66 passed**, 22 cases each on Chromium, Firefox and WebKit, with no skipped, unexpected or flaky cases. Report: `.local/patient-file-selected-20261020/final.json`. Includes default latest selection, paged history, visit replacement, actual-ID record reading, retryable record failure, older-visit continuity, demographic save with the original version exactly once, cleared-file persistence, merge-event refresh, original/canonical references, registry-only and finance-only access boundaries, lazy tabs, and six responsive/theme states per browser.
+- Current development server serves both the updated patient-file module and new stylesheet with HTTP 200. Module checks confirm the new visits and demographic form components; setup returns `{"data":{"development":true,"required":false}}`. Development route: `http://localhost:5173/staff/patient-file`. Existing local accounts, data and listeners remain in use.
+- Browser validation and edit-submit checks use synthetic data. Manual preview writes are disabled. No real patient was edited, no real clinical visit was opened, and no installer/release or clinic-device acceptance is claimed by this design work.
+
+## Implementation checklist
+
+- [x] Resolve the annotation to the exact patient-files option 2 image.
+- [x] Implement identity strip, tabs, visits-first layout and selected record cards.
+- [x] Keep paging, retry, actual record identity, demographic edit and navigation authority intact.
+- [x] Fix independent-review continuity regression and verify it across browsers.
+- [x] Inspect full and focused source/implementation comparisons plus responsive/theme captures.
+- [x] Verify manual synthetic interactions, console, production build, formatting and current development route.
+
+final result: passed
+---
+
+# Clinical room overview - two-patient height, 2026-10-20
+
+- Request: fix the room list to two visible patients, enable smooth mouse scrolling with no visible scrollbar, and match the selected patient's medical panel height. Source screenshots: `C:/Users/amrat/AppData/Local/Temp/codex-clipboard-3192785d-759b-4f41-996a-24daf7c138f0.png` and `C:/Users/amrat/AppData/Local/Temp/codex-clipboard-bb2779d3-40f6-4bef-b546-d2746e66b100.png`.
+- Implementation: shared font-aware row/panel sizing; independently scrollable room list below its header; equal-height medical summary with internal scrolling for longer content. Scrollbars are hidden in both panels. Native touch/mouse scrolling, focusable labelled regions and keyboard scrolling remain available. Reduced-motion preferences disable smooth scrolling. Phone lists now also show two vertical rows.
+- Manual browser measurement at 1440 CSS px: both panels 227.6 px high; each row 74.8 px; the first two rows fully visible and later rows have zero visible height. The room scroller is 158 px high, reports no scrollbar width, and computed scroll behavior is smooth.
+- Mouse scroll moved the four-patient list to scrollTop 158.4 without moving the page. Selecting patient four kept both panels at 227.6 px. At 900 px/English, a wrapping heading initially reduced row space; reserving two heading lines repairs it. Final measurements: both panels 253.6 px, room viewport 158 px. Medical-summary PageDown moved its scrollTop to 220 with pageTop still zero and no scrollbar width. Console errors: none. The temporary synthetic preview was read-only; no clinic data was changed.
+- Evidence: `.local/clinical-room-height-20261020/overview.png`, a production-browser capture of the overview with two visible patients and aligned panel boundaries. Final captures for Arabic/English, 390/768/1440 px, dark mode and WebKit are under `final/`. Arabic/English desktop plus phone and tablet captures were opened and inspected. The retained final desktop crop is byte-identical to the inspected crop.
+- Final production build and scoped Prettier/Git whitespace checks passed. Existing clinical overview checks: **27/27 passed**, nine each on Chromium, Firefox and WebKit, no skips or flaky/unexpected outcomes. Report: `.local/clinical-room-height-20261020/final.json`. Covers responsive/long content, record-result dialogs, patient switching/drafts, live arrivals, empty state and dark mode. No new persisted tests were added for this bounded presentation change.
+- Current Vite server returns HTTP 200 for the updated stylesheet and room-list module, including the shared two-row sizing and new scroll region. Existing development accounts/data and listeners remain in use at `http://localhost:5173/staff/clinical`.
+
+final result: passed
+---
+
+# Medical history - inline add/remove actions, 2026-10-20
+
+- Source request: `C:/Users/amrat/AppData/Local/Temp/codex-clipboard-8f410085-8f4b-4343-8d8e-1f1d45d503a6.png`. Each editable allergy/chronic-condition row now has a labelled plus icon beside its delete icon. The previous footer Add control depended on pre-existing saved entries and was therefore unavailable for new/empty histories; the inline action is available in every editable row.
+- Add inserts a fresh blank entry immediately after the selected row; delete removes only the selected entry and retains one fresh blank row when the last entry is removed. Other field values and draft persistence remain intact. Controls are hidden in the locked read view and remain subject to existing permissions and save behavior. No backend contract or real clinical data was changed.
+- Empty rows are omitted from the submitted profile. A nondefault condition status now makes the row meaningful and requires its name; previously status-only input was silently discarded. Removing all recorded entries saves unknown assessment rather than implicitly declaring a negative assessment.
+- Two focused cases were observed failing before implementation: missing inline Add for a new history, and failure to require a name for status-only input. The new row-action/last-row/validation cases pass in Arabic and English as applicable across Chromium, Firefox and WebKit (12 new browser cases). Tests exercise insertion in the middle, deletion from the middle/start/end, actual submitted arrays, blank-row filtering and returning to an unsaved patient draft.
+- Broader history checks: first complete focused run **44/45 passed**. The single failure was the pre-existing WebKit test `en configured medical history controls sections and typed answers through save and reload`, which recorded 19 access-control fetch errors 12-19 ms after initiating page reload; its functional save/reload assertions succeeded. The unchanged test was rerun twice and **2/2 passed**. This is aggregate verification, not a claim of one clean 45-case run. Reports: `.local/history-row-actions-20261020/final.json` and `webkit-recheck.json`. No errors were filtered or suppressed. An intermediate new last-row test was corrected to use the existing Edit action after returning to a saved profile's locked view.
+- Build, scoped Prettier and Git whitespace checks passed. Current Vite module and stylesheet both return HTTP 200 and contain the new row controls. Existing development listeners, accounts and data remain in use at `http://localhost:5173/staff/clinical`.
+- Browser-rendered evidence: `.local/history-row-actions-20261020/history-row-actions-full.png` and focused `history-row-actions.png` (1417 x 325 crop from the 1417 x 756 component capture at CSS viewport 1487 x 1100, DPR 1). Arabic and English editable captures were opened and inspected. Existing 390/768/1487 responsive read captures also passed across the three browsers.
+- Manual readonly synthetic preview verified the locked form, Edit, inline Add in both sections and removing each newly inserted row without disturbing the original allergy. At 390 px, actions are adjacent 40 px buttons and the document stays within the viewport. At 768 px, each action group is 70 px wide and stays within its row. Browser console errors: none. No save to real clinic data was performed.
+
+final result: passed
