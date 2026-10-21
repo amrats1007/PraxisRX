@@ -2,6 +2,39 @@
   padding: 20px;
   overflow: hidden;
 }
+.vitals-room-entry-policy {
+  min-width: 0;
+  margin-block-end: 24px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.vitals-room-entry-policy > h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 12px;
+}
+.vitals-room-entry-policy > h2 svg {
+  flex-shrink: 0;
+  color: var(--teal);
+}
+.vitals-room-entry-policy > .check {
+  align-items: start;
+  gap: 10px;
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.vitals-room-entry-policy input {
+  margin-block-start: 5px;
+}
+.vitals-room-entry-policy > p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
 .vitals-settings-layout {
   display: grid;
   grid-template-columns: minmax(280px, 31%) minmax(0, 1fr);

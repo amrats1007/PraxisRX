@@ -28,19 +28,21 @@ func Applications() []Application {
 		settings("clinic", "هوية العيادة", "Clinic identity"),
 		settings("hours", "ساعات العمل", "Working hours"),
 		settings("visit-types", "أنواع الزيارات والأسعار", "Visit types and fees"),
+		settings("registration-sources", "مصادر التسجيل والحجز", "Registration and booking sources"),
 		settings("daily-capacity", "سعة الحجز اليومية", "Daily capacity"),
 		settings("portal-capacity", "حجز بوابة العائلة", "Family portal booking"),
 		{"team", "فريق العيادة", "Clinic team", "users.manage", "users.delete"},
 		{"administrators", "حسابات الإدارة", "Administrator accounts", "users.manage", "users.delete"},
 		settings("security", "أمان الجلسات والوصول", "Session and access security"),
 		settings("vitals", "الشكوى والقياسات والعلامات الحيوية", "Complaint, measurements and vital signs"),
+		settings("growth-standards", "مراجع ومعايير النمو", "Growth references and standards"),
 		settings("medications", "دليل الأدوية", "Medication catalog"),
 		settings("examination", "الفحص الطبى", "Medical examination"),
 		settings("medical-history", "التاريخ المرضى", "Medical history"),
+		settings("vaccinations", "التطعيمات", "Vaccinations"),
 		settings("diagnoses", "دليل التشخيصات", "Diagnosis catalog"),
 		settings("allergens", "مسببات الحساسية", "Allergen catalog"),
 		settings("investigations", "الفحوص والتحاليل", "Investigation catalog"),
-		settings("task-rules", "قواعد مهام المساعد", "Assistant task rules"),
 		settings("policies", "سياسات العيادة", "Clinic policies"),
 		settings("payment-channels", "قنوات الدفع", "Payment channels"),
 		{"payments", "المدفوعات", "Payments", "payments.record|payments.verify", "payments.delete"},
@@ -64,7 +66,6 @@ func Applications() []Application {
 		{"intake", "قياسات الاستقبال", "Intake measurements", "visits.intake|clinical.write", "visits.intake.delete|clinical.delete"},
 		{"clinical", "السجلات السريرية", "Clinical records", "clinical.write", "clinical.delete"},
 		{"results", "نتائج الفحوص", "Test results", "results.capture|clinical.write", "results.delete"},
-		{"tasks", "المهام", "Tasks", "tasks.manage", "tasks.delete"},
 		{"chat", "المحادثات", "Conversations", "chat.create", "chat.delete"},
 		{"attachments", "المرفقات", "Attachments", "attachments.upload", "attachments.delete"},
 		{"documents", "مستندات السجل", "Record documents", "records.print", "documents.delete"},
@@ -222,7 +223,7 @@ func legacyApplicationScopes(ctx context.Context, a Actor, action, resource stri
 		case "schedule":
 			return []string{"hours", "visit-types", "daily-capacity", "portal-capacity"}, nil
 		case "clinicalMasterData":
-			return []string{"medications", "diagnoses", "allergens", "investigations", "examination", "medical-history"}, nil
+			return []string{"medications", "diagnoses", "allergens", "investigations", "examination", "medical-history", "vaccinations"}, nil
 		}
 	}
 	return CommandApplications(ctx, nil, a, action, resource, payload)

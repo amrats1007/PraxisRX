@@ -23,9 +23,11 @@ func SettingsApplications(key string, previous, incoming any) []string {
 	case "schedule":
 		fields = map[string]string{"opens": "hours", "closes": "hours", "days": "hours", "weeklyHours": "hours", "visitTypes": "visit-types", "dailyLimits": "daily-capacity", "portalLimits": "portal-capacity"}
 	case "clinicalMasterData":
-		fields = map[string]string{"medications": "medications", "diagnoses": "diagnoses", "allergens": "allergens", "investigations": "investigations", "examinationFields": "examination", "medicalHistoryFields": "medical-history"}
+		fields = map[string]string{"medications": "medications", "diagnoses": "diagnoses", "allergens": "allergens", "investigations": "investigations", "examinationFields": "examination", "medicalHistoryFields": "medical-history", "vaccinationHistoryFields": "vaccinations", "vaccinationAdministrationFields": "vaccinations", "vaccinationRecommendationFields": "vaccinations", "vaccinationSchedule": "vaccinations"}
+	case "registrationSources":
+		return []string{"registration-sources"}
 	default:
-		application := map[string]string{"clinic": "clinic", "vitals": "vitals", "security": "security", "taskRules": "task-rules", "refundPolicy": "refund-policy", "paymentChannels": "payment-channels", "stock": "expiry-alerts", "backup": "backups-local", "r2": "backups-cloud"}[key]
+		application := map[string]string{"clinic": "clinic", "vitals": "vitals", "growthStandards": "growth-standards", "security": "security", "refundPolicy": "refund-policy", "paymentChannels": "payment-channels", "stock": "expiry-alerts", "backup": "backups-local", "r2": "backups-cloud"}[key]
 		if application == "" {
 			return nil // Unknown keys are rejected by settings validation.
 		}
@@ -111,11 +113,7 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		if funding {
 			add("payments")
 		}
-		tasks, err := exists(`SELECT EXISTS(SELECT 1 FROM task_appointments WHERE appointment_id=? AND active=1)`, id)
-		if tasks {
-			add("tasks")
-		}
-		return err
+		return nil
 	}
 	vaccination := func() {
 		add("clinical")
@@ -125,7 +123,7 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		// Invalid/unselected stock with an explicit reason creates a discrepancy.
 		// With selected stock and a reason, usability can depend on Engine.Now;
 		// conservatively retain both possible effects rather than using wall time.
-		if text("containerId") == "" || text("discrepancyReason") != "" || action == "task.complete" && text("reason") != "" {
+		if text("containerId") == "" || text("discrepancyReason") != "" {
 			add("stock-reconciliation")
 		}
 	}
@@ -208,13 +206,6 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		}
 	case "appointment.restore":
 		add("appointments")
-		tasks, err := exists("SELECT EXISTS(SELECT 1 FROM task_appointments WHERE appointment_id=?)", resource)
-		if err != nil {
-			return nil, err
-		}
-		if tasks {
-			add("tasks")
-		}
 	case "appointment.swap", "appointment.reorder", "appointment.no_show", "booking_request.approve", "booking_request.reject", "booking_request.cancel":
 		add("appointments")
 	case "booking_request.create":
@@ -222,8 +213,6 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		if text("chiefComplaint") != "" {
 			add("intake")
 		}
-	case "task.book":
-		add("tasks", "appointments")
 	case "visit.arrive":
 		add("visits", "appointments")
 		intake := text("chiefComplaint") != "" || len(applicationMap(p["observations"])) > 0
@@ -240,7 +229,7 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 	case "visit.restore":
 		add("visits")
 		if tx == nil {
-			add("appointments", "tasks")
+			add("appointments")
 		} else {
 			var appointment string
 			if err := tx.QueryRowContext(ctx, "SELECT COALESCE(appointment_id,'') FROM visits WHERE id=?", resource).Scan(&appointment); err != nil {
@@ -248,13 +237,6 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 			}
 			if appointment != "" {
 				add("appointments")
-				tasks, err := exists("SELECT EXISTS(SELECT 1 FROM task_appointments WHERE appointment_id=?)", appointment)
-				if err != nil {
-					return nil, err
-				}
-				if tasks {
-					add("tasks")
-				}
 			}
 		}
 	case "visit.cancel":
@@ -265,20 +247,13 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 				return nil, applicationScopeError(err)
 			}
 		} else {
-			add("appointments", "payments", "tasks")
+			add("appointments", "payments")
 		}
 		if appointment != "" {
 			add("appointments")
 			if err := appointmentEffects(appointment); err != nil {
 				return nil, err
 			}
-		}
-		tasks, err := exists("SELECT EXISTS(SELECT 1 FROM tasks WHERE visit_id=? AND status='pending')", resource)
-		if err != nil {
-			return nil, err
-		}
-		if tasks {
-			add("tasks")
 		}
 	case "visit.observations":
 		add("intake")
@@ -304,56 +279,22 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		}
 	case "visit.room_exit":
 		add("visits")
-		if text("status") == "post_consultation" || text("status") == "" {
-			effects, err := applicationPostTaskEffects(ctx, tx, resource, "", true, true, false)
-			if err != nil {
-				return nil, err
-			}
-			if effects {
-				add("tasks")
-			}
-		}
 	case "visit.finalize":
 		add("clinical", "visits")
-		exit, _ := p["exitRoom"].(bool)
-		effects, err := applicationPostTaskEffects(ctx, tx, resource, "", false, exit, true)
-		if err != nil {
-			return nil, err
-		}
-		if effects {
-			add("tasks")
-		}
 	case "record.sign":
 		add("clinical")
-		visit := ""
 		if tx != nil {
 			var kind string
-			if err := tx.QueryRowContext(ctx, "SELECT COALESCE(visit_id,''),kind FROM records WHERE id=?", resource).Scan(&visit, &kind); err != nil {
+			if err := tx.QueryRowContext(ctx, "SELECT kind FROM records WHERE id=?", resource).Scan(&kind); err != nil {
 				return nil, applicationScopeError(err)
 			}
 			if kind == "test_result" || kind == "external_test_result" {
 				add("results")
 			}
 		}
-		effects, err := applicationPostTaskEffects(ctx, tx, visit, resource, false, false, false)
-		if err != nil {
-			return nil, err
-		}
-		if effects {
-			add("tasks")
-		}
 	case "record.revise_draft":
 		add("clinical")
-		// The replacement draft cancels pending non-followup tasks on its
-		// source and ancestors, even before another clinical signature.
-		tasks, err := exists(`WITH RECURSIVE ancestors(id) AS(SELECT id FROM records WHERE id=? UNION SELECT r.source_id FROM records r JOIN ancestors a ON r.id=a.id WHERE r.source_id IS NOT NULL) SELECT EXISTS(SELECT 1 FROM tasks WHERE record_id IN(SELECT id FROM ancestors) AND status='pending' AND kind NOT IN ('followup','followup_review'))`, resource)
-		if err != nil {
-			return nil, err
-		}
-		if tasks {
-			add("tasks")
-		}
-	case "record.create", "record.amend", "record.vaccination_history", "record.vaccination_recommendation", "profile.create", "test.create", "test.update", "test.cancel", "chat.save_clinical":
+	case "record.create", "record.amend", "record.vaccination_history", "record.vaccination_recommendation", "record.vaccination_encounter", "record.vaccination_encounter.sign", "profile.create", "test.create", "test.update", "test.cancel", "chat.save_clinical":
 		add("clinical")
 	case "record.restrict":
 		add("clinical")
@@ -374,19 +315,6 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 			add("results", "clinical")
 		} else if text("threadId") != "" {
 			add("chat")
-		}
-	case "task.complete":
-		add("tasks")
-		if text("status") == "completed" {
-			kind := "vaccine" // Conservative without transaction state.
-			if tx != nil {
-				if err := tx.QueryRowContext(ctx, "SELECT kind FROM tasks WHERE id=?", resource).Scan(&kind); err != nil {
-					return nil, applicationScopeError(err)
-				}
-			}
-			if kind == "vaccine" || kind == "vaccination" || kind == "administer_vaccine" {
-				vaccination()
-			}
 		}
 	case "vaccine.administer":
 		vaccination()
@@ -415,6 +343,16 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		add("refunds")
 	case "refund.execute":
 		add("refunds", "payments")
+	case "refund.reception.execute":
+		add("refunds")
+		// Method-only registrations do not mutate the collection ledger.
+		ledger, err := exists(`SELECT EXISTS(SELECT 1 FROM charges c JOIN visits v ON v.id=c.visit_id WHERE (v.appointment_id=? OR v.id=?) AND c.original_id IS NULL AND c.description='consultation') OR EXISTS(SELECT 1 FROM appointment_advances WHERE appointment_id=?)`, resource, resource, resource)
+		if err != nil {
+			return nil, err
+		}
+		if ledger {
+			add("payments")
+		}
 	case "chat.create", "chat.message":
 		add("chat")
 	case "record.print":
@@ -431,7 +369,7 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		// Preserve a safe owner for newly added actions in established domains.
 		// Authentication and infrastructure actions intentionally have no owner.
 		for prefix, applications := range map[string][]string{
-			"patient.": {"patients"}, "binding.": {"guardians"}, "appointment.": {"appointments"}, "booking_request.": {"appointments"}, "visit.": {"visits"}, "record.": {"clinical"}, "profile.": {"clinical"}, "test.": {"clinical", "results"}, "external.": {"results", "clinical"}, "task.": {"tasks"}, "stock.": {"products", "stock-receipts", "containers", "stock-reconciliation", "stock-movements"}, "payment.": {"payments"}, "transfer.": {"payments"}, "register.": {"payments"}, "charge.": {"charges"}, "refund.": {"refunds"}, "chat.": {"chat"}, "attachment.": {"attachments"}, "print_": {"print-templates"},
+			"patient.": {"patients"}, "binding.": {"guardians"}, "appointment.": {"appointments"}, "booking_request.": {"appointments"}, "visit.": {"visits"}, "record.": {"clinical"}, "profile.": {"clinical"}, "test.": {"clinical", "results"}, "external.": {"results", "clinical"}, "stock.": {"products", "stock-receipts", "containers", "stock-reconciliation", "stock-movements"}, "payment.": {"payments"}, "transfer.": {"payments"}, "register.": {"payments"}, "charge.": {"charges"}, "refund.": {"refunds"}, "chat.": {"chat"}, "attachment.": {"attachments"}, "print_": {"print-templates"},
 			"backup.": {"backups-local", "backups-cloud", "recovery-package"}, "user.": {"team", "administrators", "guardians"}, "policy.": {"policies"}, "branding.": {"clinic"},
 		} {
 			if strings.HasPrefix(action, prefix) {
@@ -517,77 +455,4 @@ func applicationRegistrationIntakeChanges(ctx context.Context, tx *sql.Tx, visit
 		}
 	}
 	return !reflect.DeepEqual(DecodeJSON([]byte(previous)), next), nil
-}
-
-// A clinical signature or room exit may emit tasks or cancel an ancestor's
-// pending tasks. Reading taskRules alone is not a mutation of the rules app.
-func applicationPostTaskEffects(ctx context.Context, tx *sql.Tx, visit, signingRecord string, includeDraft, forceExited, finalize bool) (bool, error) {
-	if tx == nil {
-		return true, nil
-	}
-	if signingRecord != "" {
-		var pending bool
-		if err := tx.QueryRowContext(ctx, `WITH RECURSIVE ancestors(id) AS(SELECT source_id FROM records WHERE id=? UNION SELECT r.source_id FROM records r JOIN ancestors a ON r.id=a.id WHERE r.source_id IS NOT NULL) SELECT EXISTS(SELECT 1 FROM tasks WHERE record_id IN(SELECT id FROM ancestors) AND status='pending')`, signingRecord).Scan(&pending); err != nil {
-			return false, err
-		}
-		if pending {
-			return true, nil
-		}
-	}
-	if finalize {
-		var pending bool
-		if err := tx.QueryRowContext(ctx, `WITH RECURSIVE ancestors(id) AS(SELECT source_id FROM records WHERE visit_id=? AND status='draft' AND kind NOT IN ('test_result','external_test_result') UNION SELECT r.source_id FROM records r JOIN ancestors a ON r.id=a.id WHERE r.source_id IS NOT NULL) SELECT EXISTS(SELECT 1 FROM tasks WHERE record_id IN(SELECT id FROM ancestors) AND status='pending')`, visit).Scan(&pending); err != nil {
-			return false, err
-		}
-		if pending {
-			return true, nil
-		}
-	}
-	if visit == "" {
-		return false, nil
-	}
-	if !forceExited {
-		var exited bool
-		if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM room_sessions WHERE visit_id=? AND exited_at IS NOT NULL)", visit).Scan(&exited); err != nil {
-			return false, err
-		}
-		if !exited {
-			return false, nil
-		}
-	}
-	var raw string
-	err := tx.QueryRowContext(ctx, "SELECT value FROM settings WHERE key='taskRules'").Scan(&raw)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return false, err
-	}
-	rules := applicationList(DecodeJSON([]byte(raw)))
-	rows, err := tx.QueryContext(ctx, "SELECT id,kind,body,status FROM records r WHERE visit_id=? AND status IN ('draft','signed') AND NOT EXISTS(SELECT 1 FROM records child WHERE child.source_id=r.id AND child.status='signed')", visit)
-	if err != nil {
-		return false, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, kind, body, status string
-		if err := rows.Scan(&id, &kind, &body, &status); err != nil {
-			return false, err
-		}
-		signed := status == "signed" || id == signingRecord || finalize && kind != "test_result" && kind != "external_test_result"
-		if !signed && !includeDraft {
-			continue
-		}
-		if kind == "followup" && signed {
-			return true, nil
-		}
-		value := applicationMap(DecodeJSON([]byte(body)))
-		if len(applicationMap(value["postTask"])) > 0 {
-			return true, nil
-		}
-		for _, value := range rules {
-			rule := applicationMap(value)
-			if rule["enabled"] == true && rule["recordKind"] == kind {
-				return true, nil
-			}
-		}
-	}
-	return false, rows.Err()
 }

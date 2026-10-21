@@ -1,4 +1,4 @@
-import { CalendarDays, ClipboardList, ListChecks } from "lucide-react";
+import { CalendarDays, ClipboardList } from "lucide-react";
 import type { Row } from "./api";
 import { day, useApp } from "./ui";
 import { patientBirthDate } from "./patient-birth";
@@ -107,8 +107,8 @@ export function MergeComparison({ preview }: { preview: Row }) {
       <div className="merge-obligations">
         <h3>
           {ar
-            ? "المواعيد والزيارات والمهام المرتبطة بالملفين"
-            : "Appointments, visits and tasks linked to both files"}
+            ? "المواعيد والزيارات المرتبطة بالملفين"
+            : "Appointments and visits linked to both files"}
         </h3>
         <div className="merge-obligations-grid">
           <section aria-labelledby="merge-appointments-title">
@@ -147,25 +147,6 @@ export function MergeComparison({ preview }: { preview: Row }) {
                   <p key={v.id}>
                     {owner(v.patientId)} · {receptionLabel(v.status, lang)} ·{" "}
                     {ar ? "الدور" : "Queue"} <bdi>{v.queueOrder}</bdi>
-                  </p>
-                ))}
-              </div>
-            </div>
-          </section>
-          <section aria-labelledby="merge-tasks-title">
-            <ListChecks size={21} aria-hidden="true" />
-            <div>
-              <h4 id="merge-tasks-title">
-                {ar ? "المهام المنتظرة" : "Pending tasks"}
-              </h4>
-              <div className="merge-obligation-items" tabIndex={0}>
-                {!preview.pendingTaskCounts?.length && (
-                  <p>{ar ? "لا توجد مهام منتظرة" : "No pending tasks"}</p>
-                )}
-                {preview.pendingTaskCounts?.map((task: Row, i: number) => (
-                  <p key={i}>
-                    {owner(task.patientId)} · {t(task.kind)} ·{" "}
-                    <bdi>{task.count}</bdi>
                   </p>
                 ))}
               </div>

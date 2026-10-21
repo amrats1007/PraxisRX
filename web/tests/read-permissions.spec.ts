@@ -69,7 +69,6 @@ test("reception read capabilities never enable a business command", () => {
     "visits.read",
     "visits.intake.read",
     "results.read",
-    "tasks.read",
     "payments.read",
     "refunds.read",
     "guardians.read",
@@ -79,7 +78,6 @@ test("reception read capabilities never enable a business command", () => {
   expect(capabilities.booking).toBe(true);
   expect(capabilities.intakeRead).toBe(true);
   expect(capabilities.resultsRead).toBe(true);
-  expect(capabilities.tasksRead).toBe(true);
   expect(capabilities.intake).toBe(false);
   expect(capabilities.bookingCreate).toBe(false);
   expect(capabilities.queueManage).toBe(false);

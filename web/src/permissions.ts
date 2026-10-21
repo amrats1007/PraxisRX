@@ -1,9 +1,16 @@
 import type { Actor } from "./api";
 
 export const isRetiredPermission = (permission: string) =>
-  ["growth.read", "growth.manage", "growth.create", "growth.delete"].includes(
-    permission,
-  );
+  [
+    "growth.read",
+    "growth.manage",
+    "growth.create",
+    "growth.delete",
+    "tasks.read",
+    "tasks.manage",
+    "tasks.delete",
+    "tasks.create",
+  ].includes(permission);
 
 export const permissionOperations: Record<string, string[]> = {
   "patients.register": ["patients.create"],
@@ -14,7 +21,6 @@ export const permissionOperations: Record<string, string[]> = {
   "visits.intake": ["visits.intake.create", "visits.intake.delete"],
   "clinical.write": ["clinical.create", "clinical.delete"],
   "results.capture": ["results.create"],
-  "tasks.manage": ["tasks.delete"],
   "stock.manage": ["stock.create"],
   "settings.manage": ["settings.create", "settings.delete"],
   "users.manage": ["users.create", "users.delete"],
@@ -34,7 +40,6 @@ export const permissionReads: Record<string, string> = {
   "visits.manage": "visits.read",
   "visits.intake": "visits.intake.read",
   "results.capture": "results.read",
-  "tasks.manage": "tasks.read",
   "stock.manage": "stock.read",
   "payments.record": "payments.read",
   "payments.verify": "payments.read",
@@ -60,17 +65,19 @@ for (const application of [
   "clinic",
   "hours",
   "visit-types",
+  "registration-sources",
   "daily-capacity",
   "portal-capacity",
   "security",
   "vitals",
+  "growth-standards",
   "medications",
   "examination",
   "medical-history",
+  "vaccinations",
   "diagnoses",
   "allergens",
   "investigations",
-  "task-rules",
   "policies",
   "payment-channels",
   "refund-policy",
@@ -145,7 +152,6 @@ applicationMutationPermissions.reception = mutations(
   "visits.intake",
   "clinical.write",
   "results.capture",
-  "tasks.manage",
   "payments.record",
   "payments.verify",
   "refunds.request",
@@ -170,7 +176,6 @@ applicationMutationPermissions.results = mutations(
   "clinical.write",
   "clinical.sign",
 );
-applicationMutationPermissions.tasks = mutations("tasks.manage");
 applicationMutationPermissions.attachments = ["attachments.upload"];
 applicationMutationPermissions.documents = ["records.print"];
 applicationMutationPermissions["stock-movements"] = mutations("stock.manage");

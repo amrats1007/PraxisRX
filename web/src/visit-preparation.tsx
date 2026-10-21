@@ -7,7 +7,6 @@ import Modal from "./modal";
 import {
   type ReceptionRow,
   receptionCapabilities,
-  receptionLabel,
   receptionVisitActionPermissions,
   type ReceptionVisitAction,
 } from "./reception-model";
@@ -18,6 +17,7 @@ import { VisitPaymentChoice } from "./visit-payment-choice";
 import { VisitResults } from "./visit-results";
 import { PatientName } from "./patient-name";
 import { RoomExitForm } from "./room-exit";
+import { useRegistrationSources } from "./registration-sources";
 import "./visit-preparation.css";
 export function VisitPreparation({
   clinic,
@@ -61,17 +61,12 @@ export function VisitPreparation({
   );
   const current = (r.data?.visit || visit) as ReceptionRow,
     key = "preparation:" + visit.visitId;
+  const sourceSettings = useRegistrationSources();
   const sources = Array.from(
     new Set(
       [
-        "walk-in",
-        "phone",
-        "guardian",
-        "staff",
-        "doctor-followup",
+        ...sourceSettings.options(current.source).map((source) => source.id),
         current.source,
-        receptionDrafts.current[key]?.sections.registrationFinancial?.source,
-        receptionDrafts.current[key]?.sections.registration?.source,
       ].filter(
         (value): value is string => typeof value === "string" && !!value,
       ),
@@ -109,6 +104,7 @@ export function VisitPreparation({
     measurements: ["الشكوى والقياسات", "Complaint and measurements"],
     results: ["نتائج الفحوصات", "Test results"],
     payment: ["تعديل طريقة الدفع", "Edit payment method"],
+    refund: ["استرداد", "Refund"],
     cancel: ["إلغاء الزيارة", "Cancel visit"],
     edit: ["تعديل الزيارة", "Edit visit"],
     entry: ["دخول الغرفة", "Enter room"],
@@ -183,24 +179,34 @@ export function VisitPreparation({
                 priority: current.priority,
                 source: current.source,
                 notes: current.notes,
+                doctorNote: current.doctorNote || "",
                 paymentMode: current.paymentMode || "later",
                 transferType: current.transferType || "instapay",
               }}
               path={"/staff/visits/" + current.visitId + "/registration"}
               label={ar ? "حفظ" : "Save"}
               onSaved={onClose}
-              body={(v) => ({
-                version: v.__version,
-                visitType: v.visitType,
-                priority: v.priority,
-                source: v.source,
-                notes: v.notes || "",
-                paymentMode: v.paymentMode,
-                ...(v.paymentMode === "transfer"
-                  ? { transferType: v.transferType }
-                  : {}),
-                reason: ar ? "تعديل بيانات الزيارة" : "Visit details updated",
-              })}
+              body={(v) => {
+                if (!sourceSettings.ready || !sources.includes(v.source))
+                  throw new Error(
+                    ar
+                      ? "اختر مصدرًا مفعّلًا أو احتفظ بالمصدر المسجل للزيارة."
+                      : "Select an enabled source or retain the visit's recorded source.",
+                  );
+                return {
+                  version: v.__version,
+                  visitType: v.visitType,
+                  priority: v.priority,
+                  source: v.source,
+                  notes: v.notes || "",
+                  doctorNote: v.doctorNote ?? current.doctorNote ?? "",
+                  paymentMode: v.paymentMode,
+                  ...(v.paymentMode === "transfer"
+                    ? { transferType: v.transferType }
+                    : {}),
+                  reason: ar ? "تعديل بيانات الزيارة" : "Visit details updated",
+                };
+              }}
             >
               <section
                 className="reception-visit-edit-section wide"
@@ -234,9 +240,10 @@ export function VisitPreparation({
                   <Field
                     name="source"
                     label={ar ? "المصدر" : "Source"}
+                    disabled={!sourceSettings.ready}
                     options={sources.map((value) => ({
                       value,
-                      label: receptionLabel(value, lang),
+                      label: sourceSettings.label(value),
                     }))}
                     required
                   />
@@ -260,6 +267,14 @@ export function VisitPreparation({
                   name="notes"
                   label={ar ? "ملاحظات" : "Notes"}
                   type="textarea"
+                />
+              </div>
+              <div className="reception-visit-edit-notes wide">
+                <Field
+                  name="doctorNote"
+                  label={ar ? "ملاحظة للطبيب" : "Note to doctor"}
+                  type="textarea"
+                  defaultValue={current.doctorNote || ""}
                 />
               </div>
             </PreparationForm>

@@ -2,6 +2,7 @@ import { parse, type Row } from "./api";
 
 export const vaccinationKinds = [
   "vaccination",
+  "vaccination_administration",
   "vaccination_history",
   "vaccination_recommendation",
   "vaccine_plan",

@@ -15,6 +15,7 @@ import {
 import { ProfileSummary } from "./clinical-history";
 import { hasPermission } from "./workspace-model";
 import { EncounterRecordBody } from "./encounter-record-body";
+import { examinationLabel, examinationAnswer } from "./examination-values";
 export function PatientRecordBody({
   record,
   legacy = false,
@@ -28,7 +29,32 @@ export function PatientRecordBody({
   if (record.kind === "diagnosis" || record.kind === "medical_examination")
     return <EncounterRecordBody record={record} />;
   const parsed = parse(record.body) || {},
-    body = { ...parsed };
+    body = { ...parsed },
+    followup = record.kind === "followup";
+  if (
+    [
+      "vaccination_administration",
+      "vaccination_history",
+      "vaccination_recommendation",
+    ].includes(record.kind) &&
+    Array.isArray(body.fields)
+  )
+    return (
+      <div className="record-body">
+        {body.fields.map((field: Row) => (
+          <div key={field.id}>
+            <strong>{examinationLabel(field, lang === "ar")}</strong>
+            <p className="preserve-lines">
+              {examinationAnswer(
+                field,
+                body.answers?.[field.id],
+                lang === "ar",
+              )}
+            </p>
+          </div>
+        ))}
+      </div>
+    );
   if (record.kind === "prescription")
     return (
       <div className="record-body">
@@ -53,16 +79,28 @@ export function PatientRecordBody({
         {body.diagnosis && <p>{body.diagnosis}</p>}
       </div>
     );
-  if (!legacy) delete body.postTask;
+  delete body.postTask;
   return (
     <div className="record-body">
       {Object.entries(body)
-        .filter(([k]) => !["tasks", "amendment", "provenance"].includes(k))
+        .filter(
+          ([k]) =>
+            !["tasks", "amendment", "provenance"].includes(k) &&
+            !(followup && ["typeNameAr", "typeNameEn"].includes(k)),
+        )
         .map(([key, value]) => (
           <div key={key}>
             {!(compact && key === "text") && (
               <strong>
-                {t(key === "profile" ? "longitudinal_history" : key)}
+                {t(
+                  followup && key === "type"
+                    ? "visitType"
+                    : followup && key === "targetDate"
+                      ? "date"
+                      : key === "profile"
+                        ? "longitudinal_history"
+                        : key,
+                )}
               </strong>
             )}
             {key === "profile" ? (
@@ -96,7 +134,15 @@ export function PatientRecordBody({
                 ))}
               </dl>
             ) : (
-              <p>{String(legacy ? value || "—" : (value ?? "—"))}</p>
+              <p>
+                {followup && key === "type"
+                  ? body[lang === "ar" ? "typeNameAr" : "typeNameEn"] ||
+                    body.typeNameAr ||
+                    body.typeNameEn ||
+                    value ||
+                    "—"
+                  : String(legacy ? value || "—" : (value ?? "—"))}
+              </p>
             )}
           </div>
         ))}
@@ -202,7 +248,13 @@ export function PatientRecordCard({
     </Card>
   );
 }
-export function PatientExternalResult({ id }: { id: string }) {
+export function PatientExternalResult({
+  id,
+  attachmentsOnly = false,
+}: {
+  id: string;
+  attachmentsOnly?: boolean;
+}) {
   const { actor, lang, notify } = useApp(),
     ar = lang === "ar",
     allowed = ["clinical.read", "clinical.sign", "results.capture"].some((p) =>
@@ -216,28 +268,32 @@ export function PatientExternalResult({ id }: { id: string }) {
     <State resource={result}>
       {x && (
         <div className="patient-result-read">
-          <h4>{x.name}</h4>
-          <p>
-            {(
-              {
-                captured: ar
-                  ? "بانتظار مراجعة الطبيب"
-                  : "Awaiting doctor review",
-                reviewed_signed: ar
-                  ? "معتمدة من الطبيب"
-                  : "Reviewed and signed",
-                superseded: ar
-                  ? "نتيجة سابقة لها تصحيح"
-                  : "Earlier corrected result",
-              } as Record<string, string>
-            )[x.status] || x.status}{" "}
-            · {x.testDate || "—"} · {x.provider || x.source}
-          </p>
-          <pre className="preserve-lines">
-            {typeof x.result?.text === "string"
-              ? x.result.text
-              : JSON.stringify(x.result, null, 2)}
-          </pre>
+          {!attachmentsOnly && (
+            <>
+              <h4>{x.name}</h4>
+              <p>
+                {(
+                  {
+                    captured: ar
+                      ? "بانتظار مراجعة الطبيب"
+                      : "Awaiting doctor review",
+                    reviewed_signed: ar
+                      ? "معتمدة من الطبيب"
+                      : "Reviewed and signed",
+                    superseded: ar
+                      ? "نتيجة سابقة لها تصحيح"
+                      : "Earlier corrected result",
+                  } as Record<string, string>
+                )[x.status] || x.status}{" "}
+                · {x.testDate || "—"} · {x.provider || x.source}
+              </p>
+              <pre className="preserve-lines">
+                {typeof x.result?.text === "string"
+                  ? x.result.text
+                  : JSON.stringify(x.result, null, 2)}
+              </pre>
+            </>
+          )}
           {(x.attachmentIds || []).map((file: string) => (
             <button
               key={file}

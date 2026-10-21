@@ -1,9 +1,14 @@
 export function resourceScope(path: string | null) {
   if (!path) return "";
+  if (/\/reception\/(?:visits|appointments)\/[^/]+\/refund/.test(path))
+    return "finance";
   if (path.includes("/application-access")) return "application-access";
   if (path.includes("/clinical-master-data")) return "settings";
+  if (path.includes("/growth-standards")) return "settings";
+  if (path.includes("/registration-sources")) return "settings";
   if (path.includes("/reception/preferences")) return "reception-preferences";
   if (path.includes("/reception/booking-position")) return "appointments";
+  if (path.includes("/reception/followups")) return "followups";
   if (path.includes("/reception/visits/")) return "reception";
   if (path.includes("/external-results")) return "external-results";
   if (path.includes("/booking-requests")) return "booking-requests";
@@ -24,7 +29,6 @@ export function resourceScope(path: string | null) {
   if (path.includes("/test-orders")) return "tests";
   if (path.includes("/records") || path.includes("/clinical-profiles"))
     return "records";
-  if (path.includes("/tasks")) return "tasks";
   if (path.includes("/stock")) return "stock";
   if (path.includes("/attachments")) return "attachments";
   if (path.includes("/chat")) return "chat";
@@ -41,20 +45,35 @@ export function resourceScope(path: string | null) {
     return "patients";
   return "identity";
 }
-export function eventScopes(action: string) {
+export function eventScopes(action: string): string[] {
+  if (action === "registration.sources.changed") return ["settings"];
+  if (action === "reports.collections.changed")
+    return [
+      "reports",
+      "dashboard",
+      ...eventScopes("reception.identity.changed"),
+    ];
+  if (action === "reception.followups.changed")
+    return ["followups", "reception", "visits", "appointments", "dashboard"];
+  if (action === "profile.create") return ["records"];
+  if (action === "refund.reception.execute")
+    return ["reception", "appointments", "finance", "dashboard", "reports"];
   if (action.startsWith("application.")) return ["application-access"];
   if (action === "visit.finalize")
     return [
+      "reports",
+      "followups",
       "reception",
       "dashboard",
       "visits",
       "records",
-      "tasks",
       "printing",
       "patients",
     ];
   if (action === "patient.merge" || action === "patient.family.changed")
     return [
+      "reports",
+      "followups",
       "patients",
       "identity",
       "reception",
@@ -63,7 +82,6 @@ export function eventScopes(action: string) {
       "records",
       "tests",
       "external-results",
-      "tasks",
       "finance",
       "attachments",
       "printing",
@@ -83,6 +101,8 @@ export function eventScopes(action: string) {
     ];
   if (action === "reception.identity.changed")
     return [
+      "reports",
+      "followups",
       "reception",
       "appointments",
       "patients",
@@ -91,13 +111,13 @@ export function eventScopes(action: string) {
       "records",
       "tests",
       "external-results",
-      "tasks",
       "finance",
       "attachments",
       "printing",
       "chat",
     ];
-  if (action === "reception.queue.changed") return ["reception"];
+  if (action === "reception.queue.changed")
+    return ["reception", "followups", "reports"];
   if (
     /^reception\.(readiness|payment|preparation|registration|result)\./.test(
       action,
@@ -132,18 +152,18 @@ export function eventScopes(action: string) {
       "attachments",
       "dashboard",
       "visits",
-      "tasks",
       "stock",
     ];
   if (/^(visit|room|queue|appointment)\./.test(action))
     return [
+      "reports",
+      "followups",
       "reception",
       "dashboard",
       "visits",
       "appointments",
       "booking-requests",
       "patients",
-      "tasks",
       "finance",
     ];
   if (/^(record|clinical|test)\./.test(action))
@@ -151,25 +171,23 @@ export function eventScopes(action: string) {
       "external-results",
       "records",
       "tests",
-      "tasks",
       "printing",
       "dashboard",
+      "followups",
     ];
-  if (action === "task.book")
-    return ["tasks", "appointments", "reception", "dashboard"];
-  if (/^task\./.test(action)) return ["tasks", "dashboard", "stock", "records"];
   if (/^(charge|payment|refund|register|transfer)\./.test(action))
     return ["reception", "finance", "dashboard", "reports"];
   if (/^(chat|message)\./.test(action)) return ["chat"];
   if (/^attachment\./.test(action)) return ["attachments", "chat", "tests"];
   if (/^(stock|vaccination)\./.test(action))
-    return ["stock", "records", "tasks", "reports"];
+    return ["stock", "records", "reports"];
   if (
     /^(setting|settings|policy|clinic|user|binding|patient|child)\./.test(
       action,
     )
   )
     return [
+      "reports",
       "reception",
       "settings",
       "identity",

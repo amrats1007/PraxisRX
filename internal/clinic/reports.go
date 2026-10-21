@@ -81,7 +81,7 @@ func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Ti
 		{"outstandingMinor", "SELECT COALESCE(SUM(c.amount_minor+COALESCE((SELECT SUM(x.amount_minor) FROM charges x WHERE x.original_id=c.id),0)-COALESCE((SELECT SUM(x.amount_minor) FROM payment_allocations x WHERE x.charge_id=c.id),0)),0) FROM charges c WHERE c.original_id IS NULL", nil},
 		{"accountBalanceMinor", "SELECT COALESCE((SELECT SUM(amount_minor) FROM charges),0)-COALESCE((SELECT SUM(amount_minor) FROM payments),0)+COALESCE((SELECT SUM(amount_minor) FROM refunds WHERE status='executed'),0)", nil},
 		{"unallocatedMinor", "SELECT COALESCE(SUM(p.amount_minor-COALESCE((SELECT SUM(r.amount_minor) FROM refunds r WHERE r.payment_id=p.id AND r.status='executed'),0)-COALESCE((SELECT SUM(a.amount_minor) FROM payment_allocations a WHERE a.payment_id=p.id),0)),0) FROM payments p", nil},
-		{"clinicAdministrations", "SELECT COUNT(*) FROM records WHERE kind='vaccination' AND source_id IS NULL AND " + periodCreated, []any{a, b}},
+		{"clinicAdministrations", "SELECT COUNT(*) FROM records WHERE kind IN ('vaccination','vaccination_administration') AND source_id IS NULL AND " + periodCreated, []any{a, b}},
 		{"historyEntries", "SELECT COUNT(*) FROM records WHERE kind='vaccination_history' AND source_id IS NULL AND " + periodCreated, []any{a, b}},
 		{"recommendations", "SELECT COUNT(*) FROM records r WHERE kind='vaccination_recommendation' AND status='signed' AND NOT EXISTS(SELECT 1 FROM records child WHERE child.source_id=r.id AND child.status='signed') AND " + periodCreated, []any{a, b}},
 		{"waitingCount", "SELECT COUNT(*) FROM visits WHERE status='waiting' AND substr(arrived_at,1,19)>=substr(?,1,19) AND substr(arrived_at,1,19)<substr(?,1,19)", []any{a, b}},

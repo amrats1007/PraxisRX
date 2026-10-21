@@ -16,8 +16,11 @@ export function DoctorApplications() {
   const ar = lang === "ar";
   const Arrow = ar ? ArrowLeft : ArrowRight;
   const descriptions: Record<string, [string, string]> = {
-    dashboard: ["نظرة عامة على يوم العمل", "Your workday at a glance"],
     clinical: ["إجراء الكشف وتسجيل الزيارة", "Examine and document the visit"],
+    collections: [
+      "ملخص الزيارات والمدفوعات والاستردادات",
+      "Visits, payments and refunds at a glance",
+    ],
     "patient-file": [
       "بحث واستعراض ملف المريض",
       "Find and review patient files",
@@ -28,27 +31,30 @@ export function DoctorApplications() {
       className="doctor-app-cards"
       aria-label={ar ? "تطبيقات الطبيب" : "Doctor applications"}
     >
-      {workspaceNavigation(actor, "work").map((item) => {
-        const title = workspacePageTitle(item.id, lang, t);
-        return (
-          <button
-            key={item.id}
-            className="doctor-app-card"
-            aria-label={title}
-            aria-current={page === item.id ? "page" : undefined}
-            onClick={() => navigate?.(item.id)}
-          >
-            <item.icon size={20} aria-hidden="true" />
-            <span className="doctor-app-card-copy">
-              <strong title={title}>{title}</strong>
-              <small title={descriptions[item.id]?.[ar ? 0 : 1]}>
-                {descriptions[item.id]?.[ar ? 0 : 1]}
-              </small>
-            </span>
-            <Arrow size={14} aria-hidden="true" />
-          </button>
-        );
-      })}
+      {workspaceNavigation(actor, "work")
+        .filter((item) => item.id !== "dashboard")
+        .map((item) => {
+          const title = workspacePageTitle(item.id, lang, t);
+          return (
+            <button
+              key={item.id}
+              className="doctor-app-card"
+              data-primary={item.id === "clinical" ? "true" : undefined}
+              aria-label={title}
+              aria-current={page === item.id ? "page" : undefined}
+              onClick={() => navigate?.(item.id)}
+            >
+              <item.icon size={20} aria-hidden="true" />
+              <span className="doctor-app-card-copy">
+                <strong title={title}>{title}</strong>
+                <small title={descriptions[item.id]?.[ar ? 0 : 1]}>
+                  {descriptions[item.id]?.[ar ? 0 : 1]}
+                </small>
+              </span>
+              <Arrow size={14} aria-hidden="true" />
+            </button>
+          );
+        })}
     </nav>
   );
 }

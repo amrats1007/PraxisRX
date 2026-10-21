@@ -25,10 +25,12 @@ function ClinicalIntakeLayout({
   complaint,
   measurements,
   readOnly = false,
+  hideMeasurementsHeading = false,
 }: {
   complaint: ReactNode;
   measurements: ReactNode[];
   readOnly?: boolean;
+  hideMeasurementsHeading?: boolean;
 }) {
   const { lang } = useApp();
   const ar = lang === "ar";
@@ -36,21 +38,26 @@ function ClinicalIntakeLayout({
   return (
     <div
       className="clinical-intake-layout"
+      data-has-complaint={!!complaint}
       data-has-measurements={measurements.length > 0}
     >
-      <section className="clinical-intake-complaint">
-        <h3 className="clinical-intake-section-title">
-          <MessageSquareText size={18} aria-hidden="true" />
-          {ar ? "الشكوى الرئيسية" : "Chief complaint"}
-        </h3>
-        {complaint}
-      </section>
+      {complaint && (
+        <section className="clinical-intake-complaint">
+          <h3 className="clinical-intake-section-title">
+            <MessageSquareText size={18} aria-hidden="true" />
+            {ar ? "الشكوى الرئيسية" : "Chief complaint"}
+          </h3>
+          {complaint}
+        </section>
+      )}
       {measurements.length > 0 && (
         <section className="clinical-intake-measurements">
-          <h3 className="clinical-intake-section-title">
-            <Ruler size={18} aria-hidden="true" />
-            {ar ? "القياسات" : "Measurements"}
-          </h3>
+          {!hideMeasurementsHeading && (
+            <h3 className="clinical-intake-section-title">
+              <Ruler size={18} aria-hidden="true" />
+              {ar ? "القياسات" : "Measurements"}
+            </h3>
+          )}
           <Grid className="clinical-intake-measurement-grid">
             {measurements}
           </Grid>
@@ -67,6 +74,7 @@ export function VisitIntake({
   submitTarget,
   measurementsOnly = false,
   clinical = false,
+  clinicalSection = "all",
   onSaved,
 }: {
   visitId: string;
@@ -75,6 +83,7 @@ export function VisitIntake({
   submitTarget?: HTMLElement | null;
   measurementsOnly?: boolean;
   clinical?: boolean;
+  clinicalSection?: "all" | "complaint" | "measurements";
   onSaved?: () => void;
 }) {
   const { actor, lang, t, receptionAccessPending, notify } = useApp(),
@@ -469,8 +478,13 @@ export function VisitIntake({
         >
           {clinical ? (
             <ClinicalIntakeLayout
-              complaint={complaintInput}
-              measurements={measurementInputs}
+              hideMeasurementsHeading={clinicalSection === "measurements"}
+              complaint={
+                clinicalSection === "measurements" ? null : complaintInput
+              }
+              measurements={
+                clinicalSection === "complaint" ? [] : measurementInputs
+              }
             />
           ) : (
             <>
@@ -493,12 +507,20 @@ export function VisitIntake({
       ) : (
         <ClinicalIntakeLayout
           readOnly
-          complaint={
-            <p className="clinical-intake-complaint-value">
-              {intake.chiefComplaint || "—"}
-            </p>
+          hideMeasurementsHeading={
+            clinical && clinicalSection === "measurements"
           }
-          measurements={fields.map((field) => {
+          complaint={
+            clinical && clinicalSection === "measurements" ? null : (
+              <p className="clinical-intake-complaint-value">
+                {intake.chiefComplaint || "—"}
+              </p>
+            )
+          }
+          measurements={(clinical && clinicalSection === "complaint"
+            ? []
+            : fields
+          ).map((field) => {
             const observation = observations[field.key];
             return (
               <div

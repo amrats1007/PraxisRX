@@ -122,6 +122,10 @@ func (e *Engine) Exec(ctx context.Context, query string, args ...any) (sql.Resul
 	return e.DB.ExecContext(ctx, query, args...)
 }
 func (e *Engine) Command(ctx context.Context, a Actor, key, action, resource string, payload any, fn func(*sql.Tx) (any, error)) (any, error) {
+	// Retired business actions cannot execute or replay historical receipts.
+	if strings.HasPrefix(action, "task.") {
+		return nil, E("not_found", 404)
+	}
 	if strings.TrimSpace(key) == "" || len(key) > 128 {
 		return nil, E("idempotency_required", 400)
 	}
@@ -186,7 +190,7 @@ func (e *Engine) Command(ctx context.Context, a Actor, key, action, resource str
 			scopeErr = json.Unmarshal([]byte(scopeReceipt), &scopes)
 		} else if errors.Is(scopeErr, sql.ErrNoRows) {
 			// Older receipts predate affected-application metadata. The command
-			// already changed its funding/tasks/role state, so conservatively use
+			// already changed its funding/role state, so conservatively use
 			// every possible original effect rather than today's reduced diff.
 			scopes, scopeErr = legacyApplicationScopes(ctx, current, action, resource, payload)
 		}
@@ -321,7 +325,7 @@ func Handle(w http.ResponseWriter, r *http.Request, result any, err error) {
 	}
 }
 func Version(tx *sql.Tx, ctx context.Context, table, id string, want int64) error {
-	allowed := map[string]bool{"patients": true, "appointments": true, "visits": true, "records": true, "test_orders": true, "tasks": true, "refunds": true, "stock_lots": true, "stock_containers": true, "print_templates": true}
+	allowed := map[string]bool{"patients": true, "appointments": true, "visits": true, "records": true, "test_orders": true, "refunds": true, "stock_lots": true, "stock_containers": true, "print_templates": true}
 	if !allowed[table] {
 		return E("invalid_input", 400)
 	}

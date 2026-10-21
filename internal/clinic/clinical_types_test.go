@@ -49,6 +49,26 @@ func TestPrescriptionAndFollowupCannotBeSignedOrFinalizedWithMissingManualFields
 	followup := h.create("records", `{"patientId":"p","kind":"followup","body":{"instructions":"Return for review"}}`, "followup")
 	h.expect("staff", "records/"+followup+"/sign", `{"version":1}`, "signfollowup", 409)
 }
+func TestFollowupVisitTypeAndDateCanBeSignedAndFinalizedWithoutInstructions(t *testing.T) {
+	h := setup(t)
+	for _, body := range []string{
+		`{"targetDate":"2026-10-25"}`,
+		`{"type":"review"}`,
+		`{"type":"review","targetDate":"2026-02-30"}`,
+	} {
+		if validateClinical("followup", body) == nil {
+			t.Fatalf("incomplete follow-up accepted: %s", body)
+		}
+	}
+	signed := h.create("records", `{"patientId":"p","kind":"followup","body":{"type":"review","targetDate":"2026-10-25","typeNameAr":"متابعة","typeNameEn":"Review"}}`, "followup-visit-type")
+	h.expect("staff", "records/"+signed+"/sign", `{"version":1}`, "sign-followup-visit-type", 200)
+	draft := h.create("records", `{"patientId":"p","visitId":"v","kind":"followup","body":{"type":"review","targetDate":"2026-10-25"}}`, "finalize-followup-visit-type")
+	h.expect("staff", "visits/v/finalize", `{"version":1}`, "finalize-followup-without-instructions", 200)
+	var status string
+	if err := h.db.QueryRow("SELECT status FROM records WHERE id=?", draft).Scan(&status); err != nil || status != "signed" {
+		t.Fatal("follow-up was not signed by visit finalization", status, err)
+	}
+}
 func TestHistoricalVaccinationAndRecommendationAreSeparateFromCurrentStockAdministration(t *testing.T) {
 	h := setup(t)
 	history := h.create("vaccination-history", `{"patientId":"p","vaccineName":"Reported vaccine","administeredDate":"2024-10-06","doseStatus":"unknown","source":"document","evidenceNote":"Physician reviewed vaccination card"}`, "history")
@@ -62,26 +82,71 @@ func TestHistoricalVaccinationAndRecommendationAreSeparateFromCurrentStockAdmini
 		t.Fatal("historical/recommended vaccination fabricated current stock", movements, discrepancies)
 	}
 }
-func TestSignedPostTaskAddedAfterExitIsCreatedOnceAndPendingSourceTaskCancelled(t *testing.T) {
+func TestFollowupSigningAndRevisionsAfterRoomExitPreserveMedicalRecord(t *testing.T) {
 	h := setup(t)
-	h.db.Exec(`INSERT INTO room_sessions(id,visit_id,entered_at,entered_by,exited_at,exited_by) VALUES('room','v','2026-10-06T08:55:00Z','s','2026-10-06T09:00:00Z','s')`)
-	original := h.create("records", `{"patientId":"p","visitId":"v","kind":"note","body":{"text":"Clinical plan","postTask":{"kind":"check","title":"Original check","instructions":"Original instruction"}}}`, "original")
-	h.expect("staff", "records/"+original+"/sign", `{"version":1}`, "sign", 200)
-	var tasks int
-	h.db.QueryRow("SELECT COUNT(*) FROM tasks WHERE status='pending'").Scan(&tasks)
-	if tasks != 1 {
-		t.Fatal("post-exit signed task not created", tasks)
+	if _, err := h.db.Exec(`INSERT INTO room_sessions(id,visit_id,entered_at,entered_by,exited_at,exited_by) VALUES('room','v','2026-10-06T08:55:00Z','s','2026-10-06T09:00:00Z','s')`); err != nil {
+		t.Fatal(err)
 	}
-	child := h.create("records/"+original+"/amend", `{"version":2,"reason":"Updated followup instruction","body":{"text":"Revised plan","postTask":{"kind":"check","title":"Updated check","instructions":"Updated instruction"}}}`, "amend")
-	h.expect("staff", "records/"+child+"/sign", `{"version":1}`, "signchild", 200)
-	h.expect("staff", "records/"+child+"/sign", `{"version":1}`, "signchild", 200)
-	var pending, cancelled int
-	h.db.QueryRow("SELECT COUNT(*) FROM tasks WHERE status='pending'").Scan(&pending)
-	h.db.QueryRow("SELECT COUNT(*) FROM tasks WHERE status='cancelled' AND reason<>''").Scan(&cancelled)
-	if pending != 1 || cancelled != 1 {
-		t.Fatal(pending, cancelled)
+	original := h.create("records", `{"patientId":"p","visitId":"v","kind":"followup","body":{"type":"review","instructions":"Review breathing","targetDate":"2026-10-07","postTask":{"kind":"followup","title":"Historical coordination request"}}}`, "original-followup")
+	h.expect("staff", "records/"+original+"/sign", `{"version":1}`, "sign-original-followup", 200)
+	var originalBody string
+	if err := h.db.QueryRow("SELECT body FROM records WHERE id=?", original).Scan(&originalBody); err != nil {
+		t.Fatal(err)
+	}
+	child := h.create("records/"+original+"/amend", `{"version":2,"reason":"Adjust review timing","body":{"type":"review","instructions":"Review symptoms and breathing","timeframe":"Within two days"}}`, "amend-followup")
+	h.expect("staff", "records/"+child+"/sign", `{"version":1}`, "sign-revised-followup", 200)
+	h.expect("staff", "records/"+child+"/sign", `{"version":1}`, "sign-revised-followup", 200)
+	var preservedBody, status, source, instructions, timeframe string
+	if err := h.db.QueryRow("SELECT body FROM records WHERE id=?", original).Scan(&preservedBody); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.db.QueryRow("SELECT status,source_id,json_extract(body,'$.instructions'),json_extract(body,'$.timeframe') FROM records WHERE id=?", child).Scan(&status, &source, &instructions, &timeframe); err != nil {
+		t.Fatal(err)
+	}
+	if preservedBody != originalBody || status != "signed" || source != original || instructions != "Review symptoms and breathing" || timeframe != "Within two days" {
+		t.Fatal("followup revision changed its source or lost its instructions", preservedBody, status, source, instructions, timeframe)
 	}
 }
+
+func TestDraftRevisionPreservesClinicalLineage(t *testing.T) {
+	h := setup(t)
+	original := h.create("records", `{"patientId":"p","visitId":"v","kind":"treatment_plan","body":{"instructions":"Initial treatment instructions"}}`, "original-draft")
+	child := h.create("records/"+original+"/revise-draft", `{"version":1,"reason":"Clarify treatment instructions","body":{"instructions":"Corrected treatment instructions"}}`, "revise-draft")
+	var status, source string
+	var version int64
+	if err := h.db.QueryRow("SELECT status,version FROM records WHERE id=?", original).Scan(&status, &version); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.db.QueryRow("SELECT source_id FROM records WHERE id=?", child).Scan(&source); err != nil {
+		t.Fatal(err)
+	}
+	if status != "superseded" || version != 2 || source != original {
+		t.Fatal("clinical draft revision lost its source", status, version, source)
+	}
+	h.expect("staff", "records/"+child+"/sign", `{"version":1}`, "sign-revised-draft", 200)
+}
+
+func TestVaccinationCorrectionsPreserveHistoricalOrderProvenance(t *testing.T) {
+	h := setup(t)
+	if _, err := h.db.Exec(`INSERT INTO records(id,patient_id,visit_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('historical-vaccination','p','v','vaccination','{"doseAmount":0.5,"doseUnit":"ml","site":"arm","taskId":"retired-task","doctorOrderId":"original-order","intendedDoseAmount":0.5,"intendedDoseUnit":"ml"}','signed','s','2026-10-06T08:00:00Z','s','2026-10-06T08:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	h.expect("staff", "records/historical-vaccination/amend", `{"version":1,"reason":"Correct site","body":{"doseAmount":0.5,"doseUnit":"ml","site":"other arm","taskId":"another-task"}}`, "alter-legacy-provenance", 409)
+	child := h.create("records/historical-vaccination/amend", `{"version":1,"reason":"Correct site","body":{"doseAmount":0.5,"doseUnit":"ml","site":"other arm"}}`, "correct-historical-vaccination")
+	var raw string
+	if err := h.db.QueryRow("SELECT body FROM records WHERE id=?", child).Scan(&raw); err != nil {
+		t.Fatal(err)
+	}
+	var body map[string]any
+	if err := json.Unmarshal([]byte(raw), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body["taskId"] != "retired-task" || body["doctorOrderId"] != "original-order" || body["intendedDoseAmount"] != 0.5 || body["intendedDoseUnit"] != "ml" {
+		t.Fatal("historical administration provenance changed", body)
+	}
+	h.expect("staff", "records/"+child+"/sign", `{"version":1}`, "sign-corrected-historical-vaccination", 200)
+}
+
 func TestActualVaccinationRequiresManualDoseAndCorrectionsPreserveStockFacts(t *testing.T) {
 	h := setup(t)
 	product := h.create("stock/products", `{"name":"Vaccine","unit":"dose","unitsPerContainer":5,"lowStock":1,"openHours":24}`, "product")

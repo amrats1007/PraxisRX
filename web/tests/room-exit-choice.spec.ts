@@ -24,7 +24,6 @@ for (const lang of ["ar", "en"] as const) {
           data: {
             queue: [visit],
             room: { ...visit, visitId: visit.id },
-            tasks: [],
             counts: {},
           },
         },
@@ -32,8 +31,9 @@ for (const lang of ["ar", "en"] as const) {
     );
     await page.reload();
     await page
+      .locator(".doctor-home-room-row")
       .getByRole("button", {
-        name: ar ? "تسجيل خروج الطفل من الغرفة" : "Record room exit",
+        name: ar ? "تسجيل الخروج" : "Record room exit",
         exact: true,
       })
       .click();

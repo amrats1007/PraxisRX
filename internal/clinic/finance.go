@@ -10,6 +10,8 @@ import (
 )
 
 func (s *Service) registerFinance(mux *http.ServeMux, mw core.Middleware) {
+	s.route(mux, mw, "GET", "staff/reception/{kind}/{id}/refund-options", "refunds.execute", false, s.receptionRefundOptions)
+	s.route(mux, mw, "POST", "staff/reception/{kind}/{id}/refunds", "refunds.execute", false, s.executeReceptionRefund)
 	s.route(mux, mw, "GET", "staff/visits/{id}/refund-options", "refunds.request", false, s.visitRefundOptions)
 	s.route(mux, mw, "GET", "staff/visits/{id}/refund-requests", "refunds.request", false, s.visitRefundRequests)
 	s.route(mux, mw, "POST", "staff/visits/{id}/refund-requests", "refunds.request", false, s.requestVisitRefund)
@@ -58,10 +60,13 @@ func (s *Service) registerFinance(mux *http.ServeMux, mw core.Middleware) {
 				core.Fail(w, r, err)
 				return
 			}
-			where += " AND p.patient_id IN " + staffPatientFamily
+			where += " AND r.patient_id IN " + staffPatientFamily
 			args = append(args, root)
 		}
-		out, err := pageRows(w, r, s.E.DB, "SELECT r.*,p.patient_id FROM refunds r JOIN payments p ON p.id=r.payment_id WHERE "+where+" ORDER BY r.created_at DESC,r.id DESC", args...)
+		out, err := pageRows(w, r, s.E.DB, `SELECT r.* FROM (
+ SELECT r.id,r.payment_id,r.visit_id,r.request_group_id,r.amount_minor,r.reason,r.status,r.requested_by,r.approved_by,r.approved_at,r.executed_by,r.executed_at,r.reference,r.version,r.created_at,p.patient_id,'ledger' AS source FROM refunds r JOIN payments p ON p.id=r.payment_id
+ UNION ALL SELECT id,NULL,visit_id,NULL,amount_minor,reason,'executed',actor_id,NULL,NULL,actor_id,created_at,'',1,created_at,patient_id,'registration' FROM reception_refunds WHERE ledger_minor=0
+ ) r WHERE `+where+" ORDER BY r.created_at DESC,r.id DESC", args...)
 		core.Handle(w, r, out, err)
 	})
 	s.route(mux, mw, "POST", "staff/refunds", "refunds.request", false, s.refund)

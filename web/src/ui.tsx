@@ -1,5 +1,6 @@
 import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { PatientName, PatientNameIcon } from "./patient-name";
+import { createPortal } from "react-dom";
 import {
   createContext,
   useContext,
@@ -30,7 +31,6 @@ import {
 export type ClinicalDraft = {
   fields: Record<string, string>;
   medicines: Row[];
-  task: boolean;
 };
 type Context = {
   lang: Lang;
@@ -87,11 +87,7 @@ function mergePages<T>(pages: T[]): T {
             requestsHasMore: last.requestsHasMore,
           }
         : {}),
-      ...(Array.isArray(first.tasks)
-        ? { tasks: dedupe(pages.flatMap((page) => (page as any).tasks || [])) }
-        : {}),
       queueHasMore: last.queueHasMore,
-      tasksHasMore: last.tasksHasMore,
     } as T;
   }
   return first;
@@ -400,7 +396,7 @@ export function Field({
   label: string;
   type?: string;
   required?: boolean;
-  options?: { value: string; label: string }[];
+  options?: { value: string; label: string; disabled?: boolean }[];
   defaultValue?: any;
   help?: string;
   min?: number;
@@ -412,6 +408,7 @@ export function Field({
   list?: string;
   readOnly?: boolean;
   autoComplete?: string;
+  maxLength?: number;
 }) {
   return (
     <label className={type === "textarea" ? "field wide" : "field"}>
@@ -435,7 +432,7 @@ export function Field({
         >
           {!defaultValue && <option value="">—</option>}
           {options.map((o) => (
-            <option key={o.value} value={o.value}>
+            <option key={o.value} value={o.value} disabled={o.disabled}>
               {o.label}
             </option>
           ))}
@@ -498,6 +495,8 @@ export function CommandForm({
   submitIcon,
   editFirst = false,
   editKey = "",
+  formId,
+  actionsTarget,
 }: {
   children: ReactNode;
   onSubmit: (v: Record<string, string>, form: HTMLFormElement) => Promise<any>;
@@ -513,6 +512,8 @@ export function CommandForm({
   submitIcon?: ReactNode;
   editFirst?: boolean;
   editKey?: string;
+  formId?: string;
+  actionsTarget?: HTMLElement | null;
 }) {
   const { online, notify, t, changed, lang, actor, accessRevision } = useApp();
   const applicationWritable = useApplicationMutation();
@@ -580,6 +581,7 @@ export function CommandForm({
         <button
           className="primary"
           type="submit"
+          form={formId}
           disabled={busy || !online || disabled}
         >
           {busy ? (
@@ -602,21 +604,25 @@ export function CommandForm({
     </div>
   );
   return (
-    <form
-      ref={formRef}
-      onChange={(event) => {
-        if (!edit.locked && !busy && online && !disabled)
-          onDraft?.(values(event.currentTarget));
-      }}
-      onSubmit={submit}
-      className={`form-grid ${className}`}
-    >
-      <fieldset disabled={busy || !online || disabled || edit.locked}>
-        {children}
-        {!editFirst && actions}
-      </fieldset>
-      {editFirst && actions}
-    </form>
+    <>
+      <form
+        id={formId}
+        ref={formRef}
+        onChange={(event) => {
+          if (!edit.locked && !busy && online && !disabled)
+            onDraft?.(values(event.currentTarget));
+        }}
+        onSubmit={submit}
+        className={`form-grid ${className}`}
+      >
+        <fieldset disabled={busy || !online || disabled || edit.locked}>
+          {children}
+          {!editFirst && actionsTarget === undefined && actions}
+        </fieldset>
+        {editFirst && actionsTarget === undefined && actions}
+      </form>
+      {actionsTarget && createPortal(actions, actionsTarget)}
+    </>
   );
 }
 

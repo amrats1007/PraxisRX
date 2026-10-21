@@ -88,18 +88,34 @@ func validateClinical(kind string, raw string) error {
 		if date == "" {
 			date = textField(b, "date")
 		}
-		if !required(textField(b, "type")) || !required(textField(b, "instructions")) || (!clinicalDate(date) && !required(textField(b, "timeframe"))) {
+		if !required(textField(b, "type")) || (!clinicalDate(date) && !required(textField(b, "timeframe"))) {
 			return invalid()
 		}
 	case "vaccination":
 		if !positiveField(b, "doseAmount") || !required(textField(b, "doseUnit")) {
 			return invalid()
 		}
+	case "vaccination_administration":
+		if !validConfiguredVaccination(b) || !clinicalDate(textField(b, "administeredDate")) || !required(textField(b, "administeredAt")) {
+			return invalid()
+		}
 	case "vaccination_recommendation":
+		if _, configured := b["fields"]; configured {
+			if !validConfiguredVaccination(b) {
+				return invalid()
+			}
+			return nil
+		}
 		if !required(textField(b, "vaccineName")) || !positiveField(b, "doseAmount") || !required(textField(b, "doseUnit")) || !required(textField(b, "instructions")) || (!clinicalDate(textField(b, "targetDate")) && !required(textField(b, "timeframe"))) {
 			return invalid()
 		}
 	case "vaccination_history":
+		if _, configured := b["fields"]; configured {
+			if !validConfiguredVaccination(b) {
+				return invalid()
+			}
+			return nil
+		}
 		state := textField(b, "doseStatus")
 		if !required(textField(b, "vaccineName")) || !clinicalDate(textField(b, "administeredDate")) || !required(textField(b, "evidenceNote")) || (state != "unknown" && state != "known") || (state == "known" && (!positiveField(b, "doseAmount") || !required(textField(b, "doseUnit")))) {
 			return invalid()
@@ -108,6 +124,7 @@ func validateClinical(kind string, raw string) error {
 	return nil
 }
 func (s *Service) registerTypedClinical(mux *http.ServeMux, mw core.Middleware) {
+	s.registerVaccinationEncounters(mux, mw)
 	for _, portal := range []string{"staff", "guardian"} {
 		guardian := portal == "guardian"
 		s.route(mux, mw, "GET", portal+"/clinical-profiles", "clinical.read", guardian, func(w http.ResponseWriter, r *http.Request) {
@@ -193,10 +210,11 @@ func (s *Service) registerTypedClinical(mux *http.ServeMux, mw core.Middleware) 
 			}
 			patient, visit := textField(in, "patientId"), textField(in, "visitId")
 			s.command(w, r, "record."+item.kind, patient, in, func(tx *sql.Tx) (any, error) {
-				if validateClinical(item.kind, core.JSON(in)) != nil {
+				_, configured := in["answers"]
+				if !configured && validateClinical(item.kind, core.JSON(in)) != nil {
 					return nil, core.E("invalid_input", 400)
 				}
-				if item.kind == "vaccination_history" {
+				if item.kind == "vaccination_history" && !configured {
 					loc, e := time.LoadLocation("Africa/Cairo")
 					if e != nil {
 						return nil, e
@@ -233,6 +251,7 @@ func preserveAdministration(ctx context.Context, tx *sql.Tx, id string, b map[st
 	}
 	var original map[string]any
 	json.Unmarshal([]byte(raw), &original)
+	// Historical coordination references remain immutable administration provenance.
 	for _, key := range []string{"productId", "quantity", "containerId", "lotId", "lotNumber", "administeredAt", "doctorOrderId", "taskId", "intendedDoseAmount", "intendedDoseUnit", "stockDiscrepancyId"} {
 		if v, ok := original[key]; ok {
 			if supplied, present := b[key]; present && core.JSON(supplied) != core.JSON(v) {
@@ -281,9 +300,6 @@ func (s *Service) reviseDraft(w http.ResponseWriter, r *http.Request) {
 			return nil, e
 		}
 		if _, e = tx.ExecContext(r.Context(), "UPDATE records SET status='superseded',version=version+1 WHERE id=?", id); e != nil {
-			return nil, e
-		}
-		if e = cancelSourceTasks(r.Context(), tx, s.E, core.ActorFrom(r.Context()), child["id"].(string), in.Reason); e != nil {
 			return nil, e
 		}
 		return child, nil

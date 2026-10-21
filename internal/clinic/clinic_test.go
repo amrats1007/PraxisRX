@@ -85,21 +85,19 @@ func TestSignedVisibilityAndRestrictedAncestry(t *testing.T) {
 		t.Fatal("restricted source leaked", out)
 	}
 }
-func TestFinalizationDoesNotExitRoomOrCompleteTask(t *testing.T) {
+func TestFinalizationSignsRecordsWithoutExitingRoom(t *testing.T) {
 	h := setup(t)
 	h.db.Exec("INSERT INTO room_sessions(id,visit_id,entered_at,entered_by) VALUES('room','v','2026-10-06T08:00:00Z','s')")
-	h.db.Exec("INSERT INTO tasks(id,patient_id,visit_id,title,kind,created_at) VALUES('task','p','v','Followup','check','2026-10-06T08:00:00Z')")
 	h.create("records", `{"patientId":"p","visitId":"v","kind":"note","body":{}}`, "r")
 	code, out := h.call("staff", "POST", "visits/v/finalize", `{"version":1}`, "f")
 	if code != 200 {
 		t.Fatal(out)
 	}
-	var signed, active, pending int
+	var signed, active int
 	h.db.QueryRow("SELECT COUNT(*) FROM records WHERE status='signed'").Scan(&signed)
 	h.db.QueryRow("SELECT COUNT(*) FROM room_sessions WHERE exited_at IS NULL").Scan(&active)
-	h.db.QueryRow("SELECT COUNT(*) FROM tasks WHERE status='pending'").Scan(&pending)
-	if signed != 1 || active != 1 || pending != 1 {
-		t.Fatalf("signed %d room %d tasks %d", signed, active, pending)
+	if signed != 1 || active != 1 {
+		t.Fatalf("signed %d room %d", signed, active)
 	}
 }
 func TestRestrictedResultInvisible(t *testing.T) {

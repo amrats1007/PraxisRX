@@ -14,7 +14,7 @@ func TestReadOnlyEventVisibilityStaysInsideResource(t *testing.T) {
 		permission, action string
 	}{
 		{"results.read", "test.result"}, {"results.read", "external.capture"},
-		{"tasks.read", "task.complete"}, {"stock.read", "stock.receive"},
+		{"stock.read", "stock.receive"},
 		{"payments.read", "payment.cash"}, {"refunds.read", "refund.request"},
 		{"appointments.read", "appointment.book"}, {"visits.read", "visit.update"},
 		{"settings.read", "settings.update"},
@@ -26,6 +26,18 @@ func TestReadOnlyEventVisibilityStaysInsideResource(t *testing.T) {
 		private, visible, err := a.projectEvent(context.Background(), actor, "other", Event{Action: "record.update", Resource: "private-record"})
 		if err != nil || visible && private.Resource == "private-record" {
 			t.Fatalf("%s acquired clinical record visibility", tc.permission)
+		}
+	}
+}
+
+func TestRetiredTaskEventsAreNotPublishedEvenToTheirOriginalActor(t *testing.T) {
+	a := &App{}
+	for _, action := range []string{"task.book", "task.complete"} {
+		for _, portal := range []string{"staff", "guardian"} {
+			user := core.Actor{ID: "original-actor", Portal: portal, Permissions: []string{"*"}}
+			if a.visibleEvent(t.Context(), user, user.ID, action, "historical-resource") {
+				t.Fatal("retired event is still visible", action, portal)
+			}
 		}
 	}
 }

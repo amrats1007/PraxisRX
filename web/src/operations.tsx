@@ -7,10 +7,14 @@ import {
 } from "./intake-measurements";
 import { GuardianBookingRequests } from "./guardian-booking-requests";
 import { PatientNationalIdBadge } from "./patient-national-id-badge";
-import { PatientName, PatientNameIcon } from "./patient-name";
+import { PatientName } from "./patient-name";
 import { RoomExitAction } from "./room-exit";
-import { PatientDemographics as PatientForm } from "./patient-demographics";
+import { PatientDemographicsDialog } from "./patient-demographics-dialog";
 import { RegistrationDialog } from "./registration-dialog";
+import {
+  RegistrationSourceSelect,
+  useRegistrationSources,
+} from "./registration-sources";
 import { ReceptionPagination } from "./reception-pagination";
 import { PatientDirectoryVisits } from "./patient-directory-visits";
 import Modal from "./modal";
@@ -22,7 +26,6 @@ import {
   DoorOpen,
   Stethoscope,
   Users,
-  ClipboardList,
   X,
   Search,
   UserRound,
@@ -386,7 +389,6 @@ export function Dashboard() {
   const r = useResource("/staff/dashboard");
   const counts = r.data?.counts || r.data || {};
   const queue = list(r.data?.queue);
-  const tasks = list(r.data?.tasks);
   const room = r.data?.room;
   return (
     <State resource={r}>
@@ -398,18 +400,13 @@ export function Dashboard() {
             icon: CalendarDays,
           },
           { key: "waiting", label: "queueCount", icon: Users },
-          { key: "pendingTasks", label: "tasksCount", icon: ClipboardList },
         ].map((c) => (
           <Card key={c.key}>
             <div className="metric-icon">
               <c.icon size={23} />
             </div>
             <p>{t(c.label)}</p>
-            <strong>
-              {c.key === "pendingTasks"
-                ? String(tasks.length) + (r.data?.tasksHasMore ? "+" : "")
-                : field(counts, c.key, "—")}
-            </strong>
+            <strong>{field(counts, c.key, "—")}</strong>
           </Card>
         ))}
         {actor?.permissions.some((permission) =>
@@ -477,20 +474,6 @@ export function Dashboard() {
           </div>
         </Card>
       </div>
-      <Card title={t("tasks")}>
-        <Rows
-          rows={tasks}
-          columns={[
-            { key: "title", title: t("title") },
-            { key: "patientName", title: t("patient") },
-            {
-              key: "status",
-              title: t("status"),
-              render: (r) => <Badge>{r.status}</Badge>,
-            },
-          ]}
-        />
-      </Card>
     </State>
   );
 }
@@ -539,6 +522,15 @@ export function Patients({ clinic }: { clinic: Row }) {
   const patientContacts = patient
     ? [...list(parse(patient.contacts)), ...list(parse(patient.guardians))]
     : [];
+  const editPatientButton = can("patients.register") ? (
+    <button
+      type="button"
+      className="patient-edit-button"
+      onClick={() => setEditingPatient(patient)}
+    >
+      {lang === "ar" ? "تعديل" : "Edit"}
+    </button>
+  ) : null;
   const searchControls = (
     <div className="toolbar">
       <form
@@ -602,75 +594,88 @@ export function Patients({ clinic }: { clinic: Row }) {
       <div className={selected ? "master-detail" : ""}>
         <Card className="patient-directory" title={t("patients")}>
           {searchControls}
-          <State
-            resource={{ loading: r.loading, error: r.error, reload: r.reload }}
-          >
-            <Rows
-              scrollLabel={
-                lang === "ar"
-                  ? "قائمة المرضى، قابلة للتمرير الأفقي"
-                  : "Patients, scroll horizontally for more columns"
-              }
-              rows={r.data || []}
-              onSelect={(row) => {
-                setSelected(row);
-                setEditingPatient(null);
-                setProfileTab("basic");
+          <div className="patient-directory-rows">
+            <State
+              resource={{
+                loading: r.loading,
+                error: r.error,
+                reload: r.reload,
               }}
-              selectedId={selected?.id}
-              columns={[
-                {
-                  key: "name",
-                  title: t("name"),
-                  render: doctor
-                    ? (row) => (
-                        <span className="doctor-patient-name">
-                          {lang === "ar" ? (
-                            <ChevronLeft size={19} aria-hidden="true" />
-                          ) : (
-                            <ChevronRight size={19} aria-hidden="true" />
-                          )}
-                          <strong>
+            >
+              <Rows
+                scrollLabel={
+                  lang === "ar"
+                    ? "قائمة المرضى، قابلة للتمرير الأفقي"
+                    : "Patients, scroll horizontally for more columns"
+                }
+                rows={r.data || []}
+                onSelect={(row) => {
+                  setSelected(row);
+                  setEditingPatient(null);
+                  setProfileTab("basic");
+                }}
+                selectedId={selected?.id}
+                columns={[
+                  {
+                    key: "name",
+                    title: t("name"),
+                    render: doctor
+                      ? (row) => (
+                          <span className="doctor-patient-name">
+                            {lang === "ar" ? (
+                              <ChevronLeft size={19} aria-hidden="true" />
+                            ) : (
+                              <ChevronRight size={19} aria-hidden="true" />
+                            )}
+                            <strong>
+                              <PatientName>{row.name}</PatientName>
+                            </strong>
+                          </span>
+                        )
+                      : (row) => (
+                          <span className="patient-name-with-badges">
                             <PatientName>{row.name}</PatientName>
-                          </strong>
-                          <PatientNationalIdBadge patient={row} />
-                        </span>
-                      )
-                    : (row) => (
-                        <span className="patient-name-with-badges">
-                          <PatientName>{row.name}</PatientName>
-                          <PatientNationalIdBadge patient={row} />
-                        </span>
-                      ),
-                },
-                {
-                  key: "id",
-                  title: lang === "ar" ? "رقم الملف" : "Record ID",
-                  render: (r) => (
-                    <span className={doctor ? "mono" : "mono small"}>
-                      {receptionPatientReference(r)}
-                    </span>
-                  ),
-                },
-                {
-                  key: "phone",
-                  title: t("phone"),
-                  render: (row: Row) => <bdi>{row.phone || "—"}</bdi>,
-                },
-                { key: "address", title: t("address") },
-              ]}
-            />
-          </State>
-          {!r.error && (
-            <ReceptionPagination
-              page={patientPage}
-              hasPrevious={patientPage > 1}
-              hasMore={r.hasMore}
-              loading={r.fetching}
-              onPrevious={() => setPatientPage((page) => Math.max(1, page - 1))}
-              onNext={() => setPatientPage((page) => page + 1)}
-            />
-          )}
+                          </span>
+                        ),
+                  },
+                  {
+                    key: "id",
+                    title: lang === "ar" ? "رقم الملف" : "Record ID",
+                    render: (r) => (
+                      <span className={doctor ? "mono" : "mono small"}>
+                        {receptionPatientReference(r)}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "gender",
+                    title: t("gender"),
+                    render: (row: Row) => (row.gender ? t(row.gender) : "—"),
+                  },
+                  {
+                    key: "age",
+                    title: lang === "ar" ? "السن" : "Age",
+                    render: (row: Row) => doctorAge(row, day(), lang),
+                  },
+                  { key: "address", title: t("address") },
+                ]}
+              />
+            </State>
+          </div>
+          <div className="patient-directory-pagination">
+            {!r.error && (
+              <ReceptionPagination
+                page={patientPage}
+                hasPrevious={patientPage > 1}
+                hasMore={r.hasMore}
+                loading={r.fetching}
+                onPrevious={() =>
+                  setPatientPage((page) => Math.max(1, page - 1))
+                }
+                onNext={() => setPatientPage((page) => page + 1)}
+              />
+            )}
+          </div>
         </Card>
         {selected && (
           <Card
@@ -699,7 +704,6 @@ export function Patients({ clinic }: { clinic: Row }) {
             }
           >
             <State resource={profile}>
-              <PatientNationalIdBadge patient={patient || undefined} />
               {doctor && (
                 <p className="muted">
                   {lang === "ar" ? "رقم الملف" : "Record ID"}:{" "}
@@ -777,18 +781,9 @@ export function Patients({ clinic }: { clinic: Row }) {
                   </button>
                 ))}
               </div>
-              {!doctor && (
-                <div className="patient-directory-identity">
-                  <PatientNameIcon />
-                  <div>
-                    <h2>
-                      <bdi>{patient!.name || "—"}</bdi>
-                    </h2>
-                    <p>
-                      {lang === "ar" ? "رقم الملف" : "Record ID"}{" "}
-                      <bdi>{receptionPatientReference(patient!)}</bdi>
-                    </p>
-                  </div>
+              {!doctor && profileTab === "basic" && editPatientButton && (
+                <div className="patient-directory-profile-header">
+                  {editPatientButton}
                 </div>
               )}
               <div hidden={profileTab !== "basic"}>
@@ -819,6 +814,7 @@ export function Patients({ clinic }: { clinic: Row }) {
                   ))}
                 </dl>
                 <h3 className="patient-contacts-title">
+                  <Users size={21} aria-hidden="true" />
                   {lang === "ar"
                     ? "جهات الاتصال والاسرة"
                     : "Contacts and family"}
@@ -848,12 +844,7 @@ export function Patients({ clinic }: { clinic: Row }) {
                               key: "name",
                               title: t("name"),
                               render: (contact) => (
-                                <>
-                                  <strong>{contact.name || "—"}</strong>
-                                  {contact.address && (
-                                    <small>{contact.address}</small>
-                                  )}
-                                </>
+                                <strong>{contact.name || "—"}</strong>
                               ),
                             },
                             {
@@ -867,6 +858,11 @@ export function Patients({ clinic }: { clinic: Row }) {
                               render: (contact) => (
                                 <bdi>{contact.phone || "—"}</bdi>
                               ),
+                            },
+                            {
+                              key: "address",
+                              title: t("address"),
+                              render: (contact) => contact.address || "—",
                             },
                           ]}
                         />
@@ -898,17 +894,7 @@ export function Patients({ clinic }: { clinic: Row }) {
                     <BindingReview patientId={selected.id} />
                   </details>
                 )}
-                {can("patients.register") && (
-                  <button
-                    type="button"
-                    className="patient-edit-button"
-                    onClick={() => setEditingPatient(patient)}
-                  >
-                    {lang === "ar"
-                      ? "تعديل البيانات الأساسية"
-                      : "Edit basic details"}
-                  </button>
-                )}
+                {doctor && editPatientButton}
               </div>
               {profileTab === "visits" && (
                 <PatientDirectoryVisits
@@ -917,39 +903,25 @@ export function Patients({ clinic }: { clinic: Row }) {
                 />
               )}
               {editingPatient && can("patients.register") && (
-                <Modal
-                  title={
-                    lang === "ar"
-                      ? "تعديل البيانات الأساسية"
-                      : "Edit basic details"
-                  }
-                  closeLabel={lang === "ar" ? "إغلاق" : "Close"}
+                <PatientDemographicsDialog
+                  patient={editingPatient}
                   onClose={() => setEditingPatient(null)}
-                  className="patient-demographics-dialog"
-                >
-                  <PatientForm
-                    key={editingPatient.id + "|" + editingPatient.version}
-                    patient={editingPatient}
-                    editFirst={false}
-                    hideIdentityStatus
-                    submitLabel={lang === "ar" ? "حفظ" : "Save"}
-                    onSubmit={async (values) => {
-                      const saved = await api<Row>(
-                        "/staff/patients/" + editingPatient.id,
-                        "PUT",
-                        {
-                          ...values,
-                          version: editingPatient.version,
-                          temporary: values.temporary === "true",
-                        },
-                      );
-                      setSelected(saved);
-                      setEditingPatient(null);
-                      profile.reload();
-                      r.reload();
-                    }}
-                  />
-                </Modal>
+                  onSubmit={async (values) => {
+                    const saved = await api<Row>(
+                      "/staff/patients/" + editingPatient.id,
+                      "PUT",
+                      {
+                        ...values,
+                        version: editingPatient.version,
+                        temporary: values.temporary === "true",
+                      },
+                    );
+                    setSelected(saved);
+                    setEditingPatient(null);
+                    profile.reload();
+                    r.reload();
+                  }}
+                />
               )}
               {doctor && can("patients.merge") && (
                 <details>
@@ -1096,6 +1068,9 @@ function LegacyAppointments({
 }) {
   const { t, lang, actor, navigate, workflowContext, updateWorkflowContext } =
     useApp();
+  const sourceSettings = useRegistrationSources();
+  const [sourceChoice, setSourceChoice] = useState("");
+  const bookingSource = sourceChoice || sourceSettings.value.defaultBooking;
   const can = (permission: string) => hasPermission(actor, permission);
   const doctor = !guardian && staffWorkspaceRole(actor) === "doctor";
   const [selectedDay, setDay] = useState(day());
@@ -1480,6 +1455,7 @@ function LegacyAppointments({
           <Card title={t("book")}>
             <CommandForm
               reset={false}
+              disabled={!guardian && !sourceSettings.ready}
               onSubmit={(v) => {
                 if (!slot)
                   throw new Error(
@@ -1494,8 +1470,9 @@ function LegacyAppointments({
                     startAt: slot,
                     visitType,
                     priority,
-                    source: v.source || "guardian",
+                    source: guardian ? "guardian" : bookingSource,
                     notes: v.notes,
+                    ...(!guardian ? { doctorNote: v.doctorNote } : {}),
                   },
                   lang,
                   !guardian,
@@ -1606,19 +1583,23 @@ function LegacyAppointments({
                 </p>
               )}
               {!guardian && (
-                <Field
-                  name="source"
-                  label={lang === "ar" ? "مصدر الحجز" : "Booking source"}
-                  required
-                  options={["phone", "walk-in", "staff", "guardian"].map(
-                    (x) => ({
-                      value: x,
-                      label: t(x),
-                    }),
-                  )}
-                />
+                <label className="field">
+                  <span>{lang === "ar" ? "مصدر الحجز" : "Booking source"}</span>
+                  <RegistrationSourceSelect
+                    label={lang === "ar" ? "مصدر الحجز" : "Booking source"}
+                    value={bookingSource}
+                    onChange={setSourceChoice}
+                  />
+                </label>
               )}
               <Field name="notes" label={t("notes")} type="textarea" />
+              {!guardian && (
+                <Field
+                  name="doctorNote"
+                  label={lang === "ar" ? "ملاحظة للطبيب" : "Note to doctor"}
+                  type="textarea"
+                />
+              )}
             </CommandForm>
           </Card>
         </div>
@@ -1809,6 +1790,11 @@ export function Queue({ clinic }: { clinic: Row }) {
                 label={t("chiefComplaint")}
                 type="textarea"
               />
+              <Field
+                name="doctorNote"
+                label={lang === "ar" ? "ملاحظة للطبيب" : "Note to doctor"}
+                type="textarea"
+              />
             </CommandForm>
           </details>
         )}
@@ -1836,21 +1822,6 @@ export function Queue({ clinic }: { clinic: Row }) {
                 {lang === "ar" ? "فتح الزيارة عند الطبيب" : "Open doctor visit"}
               </button>
             )}
-            {can("tasks.manage") && (
-              <button
-                onClick={() =>
-                  navigate?.("tasks", {
-                    patientId: visit.patientId,
-                    patientName: visit.patientName,
-                    visitId: visit.id,
-                  })
-                }
-              >
-                {lang === "ar"
-                  ? "أوامر الطبيب لهذا الطفل"
-                  : "Doctor orders for this child"}
-              </button>
-            )}
             {can("results.capture") && (
               <button
                 onClick={() =>
@@ -1868,8 +1839,8 @@ export function Queue({ clinic }: { clinic: Row }) {
           {visit.clinicalFinalizedAt && (
             <p className="callout">
               {lang === "ar"
-                ? "تم التوقيع السريري. راجع خروج الغرفة وأوامر الطبيب."
-                : "Clinical work is signed. Review room exit and doctor tasks."}
+                ? "تم التوقيع السريري. راجع خروج الغرفة."
+                : "Clinical work is signed. Review room exit."}
             </p>
           )}
           {intakeChangedRemotely && (

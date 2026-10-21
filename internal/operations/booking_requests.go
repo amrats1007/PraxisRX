@@ -46,6 +46,7 @@ type bookingRequestInput struct {
 	Notes          string `json:"notes"`
 }
 type bookingRequestDecisionInput struct {
+	DoctorNote   *string `json:"doctorNote,omitempty"`
 	PaymentMode  *string `json:"paymentMode,omitempty"`
 	TransferType string  `json:"transferType,omitempty"`
 	Version      int64   `json:"version"`
@@ -351,7 +352,7 @@ func (s *Service) decideBookingRequest(target string) http.HandlerFunc {
 			core.Fail(w, r, err)
 			return
 		}
-		if in.Version < 1 || len(in.Reason) > 10000 || len(in.StartAt) > 100 || target != "approved" && (!req(in.Reason) || in.StartAt != "") {
+		if in.Version < 1 || len(in.Reason) > 10000 || len(in.StartAt) > 100 || target != "approved" && (!req(in.Reason) || in.StartAt != "" || in.DoctorNote != nil) {
 			core.Fail(w, r, core.E("invalid_input", 400))
 			return
 		}
@@ -391,7 +392,7 @@ func (s *Service) decideBookingRequest(target string) http.HandlerFunc {
 					start = in.StartAt
 				}
 				origin := core.Actor{ID: request.GuardianID, Portal: "guardian"}
-				ap, reserveErr := s.reserveTx(r.Context(), tx, origin, appointmentInput{PatientID: request.PatientID, StartAt: start, VisitType: request.VisitType, Priority: request.Priority, Source: "guardian", Notes: request.Notes, PaymentMode: in.PaymentMode, TransferType: in.TransferType}, reservationOptions{})
+				ap, reserveErr := s.reserveTx(r.Context(), tx, origin, appointmentInput{PatientID: request.PatientID, StartAt: start, VisitType: request.VisitType, Priority: request.Priority, Source: "guardian", Notes: request.Notes, DoctorNote: in.DoctorNote, PaymentMode: in.PaymentMode, TransferType: in.TransferType}, reservationOptions{})
 				if reserveErr != nil {
 					return nil, reserveErr
 				}

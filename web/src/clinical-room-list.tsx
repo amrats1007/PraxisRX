@@ -1,18 +1,8 @@
-import {
-  AlertTriangle,
-  Check,
-  Clock3,
-  DoorOpen,
-  Folder,
-  Users,
-  UserRound,
-} from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Timer, Users } from "lucide-react";
 import { field, type Row } from "./api";
-import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { PatientNameIcon } from "./patient-name";
-import { receptionAge, requestBookingDay } from "./reception-model";
-import { ReceptionPill } from "./reception-record";
-import { displayLocale } from "./i18n";
+import { RoomPatientBadges } from "./room-patient-badges";
 import { More, State, useApp, useResource } from "./ui";
 import { FinishConsultation } from "./finish-consultation";
 
@@ -32,6 +22,22 @@ export function ClinicalRoomList({
   const visits = (resource.data || []).filter(
     (visit) => visit.status === "in_room",
   );
+  const selectedVisit = visits.find((visit) => visit.id === selectedVisitId);
+  const [now, setNow] = useState(Date.now);
+  const hasPatients = visits.length > 0;
+  useEffect(() => {
+    if (!hasPatients) return;
+    const update = () => setNow(Date.now());
+    update();
+    const interval = window.setInterval(update, 1000);
+    document.addEventListener("visibilitychange", update);
+    window.addEventListener("focus", update);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", update);
+      window.removeEventListener("focus", update);
+    };
+  }, [hasPatients]);
   return (
     <section
       className="clinical-room-list"
@@ -42,6 +48,25 @@ export function ClinicalRoomList({
           <Users size={18} />
           {ar ? "المرضى بالغرفة" : "Patients in the room"}
         </h2>
+        <span
+          className="clinical-room-duration"
+          title={
+            selectedVisit
+              ? `${field(selectedVisit, "patientName")} · ${ar ? "الوقت بالغرفة" : "Time in room"}`
+              : ar
+                ? "اختر مريضًا لعرض وقته بالغرفة"
+                : "Select a patient to view their time in the room"
+          }
+        >
+          <Timer size={15} aria-hidden="true" />
+          <span
+            role="timer"
+            aria-label={ar ? "الوقت بالغرفة" : "Time in room"}
+            dir="ltr"
+          >
+            {selectedVisit ? roomDuration(selectedVisit, now) : "—"}
+          </span>
+        </span>
         <span className="clinical-room-count">
           {visits.length}
           {resource.hasMore ? "+" : ""}
@@ -57,8 +82,6 @@ export function ClinicalRoomList({
           <div className="clinical-room-items">
             {visits.map((visit) => {
               const selected = selectedVisitId === visit.id;
-              const arrived = new Date(visit.arrivedAt);
-              const valid = Number.isFinite(arrived.getTime());
               return (
                 <div className="clinical-room-item" key={visit.id}>
                   <button
@@ -81,40 +104,11 @@ export function ClinicalRoomList({
                       )}
                     </span>
                     <span className="clinical-room-badges">
-                      {visit.priority === "urgent" && (
-                        <ReceptionPill Icon={AlertTriangle} tone="danger">
-                          {ar ? "عاجل" : "Urgent"}
-                        </ReceptionPill>
-                      )}
-                      <ReceptionPill
-                        Icon={Folder}
-                        title={ar ? "الملف" : "Record"}
-                      >
-                        {visit.patientNumber || "—"}
-                      </ReceptionPill>
-                      {(visit.patientDob || visit.dob) && (
-                        <ReceptionPill Icon={UserRound}>
-                          {receptionAge(
-                            visit.patientDob || visit.dob,
-                            requestBookingDay(visit.arrivedAt),
-                            lang,
-                          )}
-                        </ReceptionPill>
-                      )}
-                      <ReceptionPill Icon={DoorOpen}>
-                        {ar ? "بالغرفة" : "In room"}
-                      </ReceptionPill>
-                      {valid && (
-                        <ReceptionPill Icon={Clock3}>
-                          <time dateTime={visit.arrivedAt}>
-                            {new Intl.DateTimeFormat(displayLocale(lang), {
-                              timeStyle: "short",
-                              timeZone: "Africa/Cairo",
-                            }).format(arrived)}
-                          </time>
-                        </ReceptionPill>
-                      )}
-                      <PatientNationalIdBadge patient={visit} />
+                      <RoomPatientBadges
+                        visit={visit}
+                        lang={lang}
+                        detailsOnly
+                      />
                     </span>
                   </button>
                   <FinishConsultation
@@ -140,4 +134,20 @@ export function ClinicalRoomList({
       </div>
     </section>
   );
+}
+
+function roomDuration(visit: Row, now: number) {
+  const session = [...(visit.roomSessions || [])]
+    .reverse()
+    .find((session) => !session.exitedAt);
+  const enteredAt = session?.enteredAt ? Date.parse(session.enteredAt) : NaN;
+  if (!Number.isFinite(enteredAt)) return "—";
+  const seconds = Math.max(0, Math.floor((now - enteredAt) / 1000));
+  return [
+    Math.floor(seconds / 3600),
+    Math.floor(seconds / 60) % 60,
+    seconds % 60,
+  ]
+    .map((value) => String(value).padStart(2, "0"))
+    .join(":");
 }

@@ -4,6 +4,11 @@ import { CommandForm, Field, useApp } from "./ui";
 import { usePatientMatches, PatientIdentity } from "./patient-search";
 import { PatientBirthFields, patientBirthPayload } from "./patient-birth";
 import { PatientNationalIdField } from "./patient-national-id";
+import { Pencil } from "lucide-react";
+import {
+  PatientRegistrationFields,
+  contactHasDetails,
+} from "./patient-registration-fields";
 import {
   PatientDuplicateNotice,
   usePatientDuplicateReview,
@@ -16,6 +21,10 @@ export function PatientDemographics({
   hideIdentityStatus = false,
   submitLabel,
   editFirst = !!patient,
+  registrationLayout = false,
+  onCancel,
+  formId,
+  actionsTarget,
 }: {
   patient?: Row;
   draft?: Row;
@@ -24,6 +33,10 @@ export function PatientDemographics({
   hideIdentityStatus?: boolean;
   submitLabel?: string;
   editFirst?: boolean;
+  registrationLayout?: boolean;
+  onCancel?: () => void;
+  formId?: string;
+  actionsTarget?: HTMLElement | null;
 }) {
   const { t, lang } = useApp();
   const [temporary, setTemporary] = useState(
@@ -31,19 +44,33 @@ export function PatientDemographics({
       ? !!patient?.temporary
       : (draft?.temporary ?? String(!!patient?.temporary)) === "true",
   );
-  const [contacts, setContacts] = useState<Row[]>(
-    list(draft?.contacts || parse(patient?.contacts)),
+  const [contacts, setContacts] = useState<Row[]>(() => {
+    const existing = list(draft?.contacts || parse(patient?.contacts));
+    return registrationLayout && !existing.length
+      ? [{ name: "", phone: "", relationship: "", address: "" }]
+      : existing;
+  });
+  const [input, setInput] = useState<Row>(
+    draft || (registrationLayout ? { ...patient, birthInputMode: "dob" } : {}),
   );
-  const [input, setInput] = useState<Row>(draft || {});
   const duplicate = usePatientDuplicateReview();
   const gender = input.gender ?? draft?.gender ?? patient?.gender;
   const selectedGender = ["male", "female"].includes(gender) ? gender : "";
-  const matches = usePatientMatches(String(input.phone || input.name || ""));
+  const matches = usePatientMatches(
+    registrationLayout ? "" : String(input.phone || input.name || ""),
+  );
   useEffect(() => {
     onDraft?.({ ...input, contacts });
   }, [contacts]);
   return (
     <CommandForm
+      formId={formId}
+      actionsTarget={actionsTarget}
+      onCancel={onCancel}
+      className={registrationLayout ? "patient-demographics-registration" : ""}
+      submitIcon={
+        registrationLayout ? <Pencil size={17} aria-hidden="true" /> : undefined
+      }
       editFirst={editFirst}
       editKey={patient?.id + ":" + patient?.version}
       key={patient?.id}
@@ -72,150 +99,182 @@ export function PatientDemographics({
             ? field(patient || {}, "identityReason")
             : v.identityReason,
           guardians: list(parse(patient?.guardians)),
-          contacts,
-          ...(patient ? { reason: v.reason } : {}),
+          contacts: registrationLayout
+            ? contacts.filter(contactHasDetails)
+            : contacts,
+          ...(patient && !registrationLayout ? { reason: v.reason } : {}),
         };
         return patient ? onSubmit(body) : duplicate.submit(body, onSubmit);
       }}
     >
-      {matches.rows.length > 0 && (
-        <div className="wide" role="status">
-          {lang === "ar"
-            ? "سجلات مشابهة — راجع هوية كل طفل؛ قد يشترك الإخوة في الهاتف"
-            : "Similar records — review each child; siblings can share a phone"}
-          {matches.rows.map((row) => (
-            <PatientIdentity key={row.id} patient={row} />
-          ))}
-        </div>
-      )}
-      <PatientNationalIdField
-        values={input}
-        patient={patient}
-        onChange={(patch) => {
-          duplicate.clear();
-          const next = { ...input, ...patch };
-          setInput(next);
-          onDraft?.({ ...next, contacts });
-        }}
-      />
-      <Field
-        name="name"
-        label={t("name")}
-        required
-        defaultValue={patient?.name}
-      />
-      <PatientBirthFields
-        values={input}
-        patient={patient}
-        required={!temporary}
-        onChange={(patch) => {
-          duplicate.clear();
-          const next = { ...input, ...patch };
-          setInput(next);
-          onDraft?.({ ...next, contacts });
-        }}
-      />
-      <Field
-        key={selectedGender}
-        name="gender"
-        label={t("gender")}
-        required
-        options={["male", "female"].map((k) => ({
-          value: k,
-          label: t(k),
-        }))}
-        defaultValue={selectedGender}
-      />
-      <Field
-        name="phone"
-        label={t("phone")}
-        required={!temporary}
-        type="tel"
-        defaultValue={patient?.phone}
-      />
-      <Field
-        name="address"
-        label={t("address")}
-        defaultValue={patient?.address}
-      />
-      {!hideIdentityStatus && (
-        <Field
-          name="temporary"
-          label={lang === "ar" ? "هوية المريض" : "Identity status"}
-          defaultValue={String(Boolean(patient?.temporary))}
-          onValue={(value) => setTemporary(value === "true")}
-          options={[
-            {
-              value: "false",
-              label: lang === "ar" ? "بيانات مكتملة" : "Complete identity",
-            },
-            {
-              value: "true",
-              label:
-                lang === "ar" ? "مؤقت للطوارئ" : "Temporary emergency identity",
-            },
-          ]}
-        />
-      )}
-      {!hideIdentityStatus && (
-        <Field
-          name="identityReason"
-          label={
-            lang === "ar" ? "سبب الهوية المؤقتة" : "Temporary identity reason"
-          }
-          defaultValue={field(patient || {}, "identityReason")}
-          required={temporary}
-        />
-      )}
-      <div className="wide">
-        <p>{lang === "ar" ? "جهات الاتصال" : "Contact persons"}</p>
-        {contacts.map((contact, index) => (
-          <div className="clinical-history-row" key={index}>
-            {["name", "phone", "relationship", "address"].map((key) => (
-              <label className="field" key={key}>
-                <span>{t(key)}</span>
-                <input
-                  type={key === "phone" ? "tel" : "text"}
-                  value={contact[key] || ""}
-                  required={key === "name"}
-                  onChange={(event) =>
-                    setContacts(
-                      contacts.map((item, i) =>
-                        i === index
-                          ? { ...item, [key]: event.target.value }
-                          : item,
-                      ),
-                    )
+      {registrationLayout ? (
+        <fieldset
+          className="registration-new-fields"
+          aria-label={lang === "ar" ? "بيانات المريض" : "Patient details"}
+        >
+          <PatientRegistrationFields
+            values={input}
+            patient={patient}
+            contacts={contacts}
+            genderChoices
+            requiredIdentity={!temporary}
+            onChange={(patch) => {
+              duplicate.clear();
+              const next = { ...input, ...patch };
+              setInput(next);
+              if (patch.contacts) setContacts(list(patch.contacts));
+              onDraft?.({ ...next, contacts: patch.contacts || contacts });
+            }}
+          />
+        </fieldset>
+      ) : (
+        <>
+          {matches.rows.length > 0 && (
+            <div className="wide" role="status">
+              {lang === "ar"
+                ? "سجلات مشابهة — راجع هوية كل طفل؛ قد يشترك الإخوة في الهاتف"
+                : "Similar records — review each child; siblings can share a phone"}
+              {matches.rows.map((row) => (
+                <PatientIdentity key={row.id} patient={row} />
+              ))}
+            </div>
+          )}
+          <PatientNationalIdField
+            values={input}
+            patient={patient}
+            onChange={(patch) => {
+              duplicate.clear();
+              const next = { ...input, ...patch };
+              setInput(next);
+              onDraft?.({ ...next, contacts });
+            }}
+          />
+          <Field
+            name="name"
+            label={t("name")}
+            required
+            defaultValue={patient?.name}
+          />
+          <PatientBirthFields
+            values={input}
+            patient={patient}
+            required={!temporary}
+            onChange={(patch) => {
+              duplicate.clear();
+              const next = { ...input, ...patch };
+              setInput(next);
+              onDraft?.({ ...next, contacts });
+            }}
+          />
+          <Field
+            key={selectedGender}
+            name="gender"
+            label={t("gender")}
+            required
+            options={["male", "female"].map((k) => ({
+              value: k,
+              label: t(k),
+            }))}
+            defaultValue={selectedGender}
+          />
+          <Field
+            name="phone"
+            label={t("phone")}
+            required={!temporary}
+            type="tel"
+            defaultValue={patient?.phone}
+          />
+          <Field
+            name="address"
+            label={t("address")}
+            defaultValue={patient?.address}
+          />
+          {!hideIdentityStatus && (
+            <Field
+              name="temporary"
+              label={lang === "ar" ? "هوية المريض" : "Identity status"}
+              defaultValue={String(Boolean(patient?.temporary))}
+              onValue={(value) => setTemporary(value === "true")}
+              options={[
+                {
+                  value: "false",
+                  label: lang === "ar" ? "بيانات مكتملة" : "Complete identity",
+                },
+                {
+                  value: "true",
+                  label:
+                    lang === "ar"
+                      ? "مؤقت للطوارئ"
+                      : "Temporary emergency identity",
+                },
+              ]}
+            />
+          )}
+          {!hideIdentityStatus && (
+            <Field
+              name="identityReason"
+              label={
+                lang === "ar"
+                  ? "سبب الهوية المؤقتة"
+                  : "Temporary identity reason"
+              }
+              defaultValue={field(patient || {}, "identityReason")}
+              required={temporary}
+            />
+          )}
+          <div className="wide">
+            <p>{lang === "ar" ? "جهات الاتصال" : "Contact persons"}</p>
+            {contacts.map((contact, index) => (
+              <div className="clinical-history-row" key={index}>
+                {["name", "phone", "relationship", "address"].map((key) => (
+                  <label className="field" key={key}>
+                    <span>{t(key)}</span>
+                    <input
+                      type={key === "phone" ? "tel" : "text"}
+                      value={contact[key] || ""}
+                      required={key === "name"}
+                      onChange={(event) =>
+                        setContacts(
+                          contacts.map((item, i) =>
+                            i === index
+                              ? { ...item, [key]: event.target.value }
+                              : item,
+                          ),
+                        )
+                      }
+                    />
+                  </label>
+                ))}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setContacts(contacts.filter((_, i) => i !== index))
                   }
-                />
-              </label>
+                >
+                  {lang === "ar" ? "حذف" : "Remove"}
+                </button>
+              </div>
             ))}
             <button
               type="button"
               onClick={() =>
-                setContacts(contacts.filter((_, i) => i !== index))
+                setContacts([
+                  ...contacts,
+                  { name: "", phone: "", relationship: "", address: "" },
+                ])
               }
             >
-              {lang === "ar" ? "حذف" : "Remove"}
+              {lang === "ar" ? "إضافة جهة اتصال" : "Add contact person"}
             </button>
           </div>
-        ))}
-        <button
-          type="button"
-          onClick={() =>
-            setContacts([
-              ...contacts,
-              { name: "", phone: "", relationship: "", address: "" },
-            ])
-          }
-        >
-          {lang === "ar" ? "إضافة جهة اتصال" : "Add contact person"}
-        </button>
-      </div>
+        </>
+      )}
       {duplicate.review && (
         <PatientDuplicateNotice matches={duplicate.review.matches} />
       )}
-      {patient && <Field name="reason" label={t("reason")} required />}
+      {patient && !registrationLayout && (
+        <Field name="reason" label={t("reason")} required />
+      )}
     </CommandForm>
   );
 }

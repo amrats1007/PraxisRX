@@ -91,8 +91,8 @@ export function FinishConsultation({
         >
           <p>
             {ar
-              ? "سيتم توقيع المسودات المحفوظة لهذه الزيارة، وتسجيل خروج المريض من الغرفة وتحويل الزيارة إلى «تم الكشف»."
-              : "The saved drafts for this visit will be signed, and the patient will leave the room with the visit marked consulted."}
+              ? "تسجيل خروج المريض من الغرفة وتحويل الزيارة إلى «تم الكشف»."
+              : "Record the patient's room exit and mark the visit as consulted."}
           </p>
           {unsaved && (
             <p className="callout" role="alert">

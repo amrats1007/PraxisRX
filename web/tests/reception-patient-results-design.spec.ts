@@ -43,8 +43,10 @@ for (const lang of ["ar", "en"] as const) {
         "queue.read",
         "queue.manage",
         "appointments.manage",
+        "visits.create",
         "patients.read",
         "patients.register",
+        "patients.create",
       ],
       lang,
     });
@@ -187,8 +189,9 @@ for (const lang of ["ar", "en"] as const) {
       await expect(
         first.locator(`.patient-search-result-meta [data-field="${field}"]`),
       ).toHaveCount(1);
-    await expect(first.locator('[data-field="dob"]')).toContainText(
-      ar ? "تاريخ الميلاد" : "Birth date",
+    await expect(first.locator('[data-field="dob"]')).toHaveAttribute(
+      "title",
+      ar ? /^تاريخ الميلاد:/ : /^Birth date:/,
     );
     await expect(first.locator('[data-field="dob"]')).toContainText(
       "01/05/2023",
@@ -265,10 +268,10 @@ for (const lang of ["ar", "en"] as const) {
       }),
     ).toHaveCount(0);
     await expect(
-      selected.locator(".reception-registration-identity"),
+      selected.locator(".registration-patient-heading"),
     ).toContainText(patients[1].name);
     await expect(
-      selected.locator(".reception-registration-identity"),
+      selected.locator(".registration-patient-heading"),
     ).not.toContainText(patients[0].name);
     await selected.press("Escape");
     await expect(selected).toHaveCount(0);

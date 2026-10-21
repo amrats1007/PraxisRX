@@ -258,7 +258,7 @@ test("guardian registration wizard and mobile keyboard access", async ({
   });
 });
 
-test("appointment, attendance, clinical finalization, separate room exit, assistant task API and cash refund through two real staff sessions", async ({
+test("appointment, attendance, clinical finalization, separate room exit and cash refund through two real staff sessions", async ({
   page,
   browser,
 }) => {
@@ -301,7 +301,6 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
         "appointments.manage",
         "visits.manage",
         "visits.intake",
-        "tasks.manage",
         "payments.record",
         "payments.verify",
         "refunds.request",
@@ -519,9 +518,6 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
     .getByLabel("تاريخ الولادة", { exact: true })
     .fill("Synthetic physician-entered birth history");
   await profile.getByRole("button", { name: "حفظ", exact: true }).click();
-  await profile
-    .getByRole("button", { name: "توقيع السجل", exact: true })
-    .click();
   await expect(
     profile.getByRole("button", { name: "توقيع السجل", exact: true }),
   ).toHaveCount(0);
@@ -532,35 +528,17 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
     .locator(".tabs")
     .getByRole("button", { name: "تطعيم", exact: true })
     .click();
-  const vaccinationHistory = page.locator(".card").filter({
-    has: page.getByRole("heading", {
-      name: "توثيق تطعيم سابق أو توصية",
-      exact: true,
-    }),
-  });
-  await vaccinationHistory
-    .getByLabel("اسم التطعيم", { exact: true })
-    .fill("Synthetic historical vaccine");
-  await vaccinationHistory
-    .getByLabel("تاريخ التطعيم السابق", { exact: true })
-    .fill("2024-06-15");
-  await vaccinationHistory
-    .getByLabel("معرفة الجرعة", { exact: true })
-    .selectOption("unknown");
-  await vaccinationHistory
-    .getByLabel("مصدر المعلومة", { exact: true })
-    .selectOption("guardian_report");
-  await vaccinationHistory
-    .getByLabel("تفاصيل المصدر والتحقق", { exact: true })
-    .fill(
-      "Synthetic guardian report, unknown historical dose explicitly recorded",
-    );
-  await vaccinationHistory
-    .getByRole("button", { name: "حفظ", exact: true })
-    .click();
-  await vaccinationHistory
-    .getByRole("button", { name: "توقيع السجل", exact: true })
-    .click();
+  await expect(
+    page.getByRole("button", { name: "تسجيل التطعيم", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "التطعيم القادم", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.locator(
+      '#clinical-tab-panel [name="administeredDate"], #clinical-tab-panel [name="productId"]',
+    ),
+  ).toHaveCount(0);
   await page
     .locator(".tabs")
     .getByRole("button", { name: "التوثيق السريري", exact: true })
@@ -576,8 +554,8 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
     0,
   );
   await page
-    .locator(".doctor-app-cards")
-    .getByRole("button", { name: "الرئيسية", exact: true })
+    .locator("header.system-header")
+    .getByRole("button", { name: "مساحة الطبيب", exact: true })
     .click();
   await page
     .getByRole("button", { name: "متابعة الزيارة", exact: true })
@@ -595,13 +573,9 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
   await note
     .getByLabel("الخطة العلاجية", { exact: true })
     .fill("Synthetic follow-up instruction");
-  await note.getByRole("checkbox", { name: "طلب مهمة من المساعد" }).check();
-  await note.getByLabel("نوع المهمة", { exact: true }).selectOption("check");
-  const taskTitle = "متابعة رحلة " + nonce;
-  await note.getByLabel("العنوان", { exact: true }).fill(taskTitle);
-  await note
-    .getByLabel("ملاحظات", { exact: true })
-    .fill("Synthetic assistant follow-up");
+  await expect(
+    note.getByRole("checkbox", { name: "طلب مهمة من المساعد" }),
+  ).toHaveCount(0);
   await note.getByRole("button", { name: "حفظ", exact: true }).click();
   await page
     .locator(".tabs")
@@ -671,16 +645,6 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
   );
   const roomResponse = await page.request.get("/api/v1/staff/dashboard");
   expect((await roomResponse.json()).data.room?.visitId).toBe(visit.id);
-  const taskRows = async () => {
-    const response = await secretary.request.get(
-      `/api/v1/staff/tasks?patientId=${patient.id}&visitId=${visit.id}&status=pending`,
-    );
-    expect(response.ok()).toBeTruthy();
-    return (await response.json()).data as any[];
-  };
-  expect((await taskRows()).some((task) => task.title === taskTitle)).toBe(
-    false,
-  );
   await expect
     .poll(async () => {
       const r = await secretary.request.get("/api/v1/staff/dashboard");
@@ -697,59 +661,6 @@ test("appointment, attendance, clinical finalization, separate room exit, assist
     ),
     intake.getByRole("button", { name: "خروج من الغرفة", exact: true }).click(),
   ]);
-  await expect
-    .poll(async () =>
-      (await taskRows()).some((task) => task.title === taskTitle),
-    )
-    .toBe(true);
-  const releasedTask = (await taskRows()).find(
-    (task) => task.title === taskTitle,
-  )!;
-  const secretaryAuthResponse = await secretary.request.get(
-    "/api/v1/staff/auth/me",
-  );
-  expect(secretaryAuthResponse.ok()).toBeTruthy();
-  const secretaryAuth = (await secretaryAuthResponse.json()).data;
-  const completedTask = await command(
-    secretary.request,
-    `/staff/tasks/${releasedTask.id}/complete`,
-    {
-      version: releasedTask.version,
-      status: "completed",
-      result: {
-        text: "Synthetic follow-up completed separately after room exit",
-      },
-      reason: "",
-    },
-    secretaryAuth.csrf,
-  );
-  expect(completedTask).toMatchObject({
-    patientId: patient.id,
-    visitId: visit.id,
-    status: "completed",
-    version: 2,
-    result: {
-      text: "Synthetic follow-up completed separately after room exit",
-    },
-  });
-  expect(completedTask.completedAt).toBeTruthy();
-  expect(completedTask.completedBy).toBeTruthy();
-  expect((await taskRows()).some((task) => task.id === completedTask.id)).toBe(
-    false,
-  );
-  const completedTasksResponse = await secretary.request.get(
-    "/api/v1/staff/tasks?patientId=" +
-      patient.id +
-      "&visitId=" +
-      visit.id +
-      "&status=completed",
-  );
-  expect(completedTasksResponse.ok()).toBeTruthy();
-  expect(
-    (await completedTasksResponse.json()).data.find(
-      (item: any) => item.id === completedTask.id,
-    ),
-  ).toMatchObject({ status: "completed", version: 2 });
   await secretary.goto("/staff/reception?section=payments");
   await secretary
     .getByLabel("المريض", { exact: true })
@@ -861,7 +772,7 @@ test("staff register actual patient and offline form does not submit", async ({
   await page.getByLabel("كلمة المرور", { exact: true }).fill(password);
   await page.getByRole("button", { name: "تسجيل الدخول", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "رعاية مرضاك، خطوة بخطوة", exact: true }),
+    page.getByRole("heading", { name: "مساحة الطبيب", exact: true }),
   ).toBeVisible();
   await page
     .locator(".doctor-app-cards")
@@ -897,6 +808,7 @@ test("staff register actual patient and offline form does not submit", async ({
 });
 test("actual signed record appears to verified guardian and restricted record stays hidden", async ({
   page,
+  browser,
 }) => {
   await page.goto("/staff");
   const login = await command(page.request, "/staff/auth/login", {
@@ -1006,6 +918,7 @@ test("actual signed record appears to verified guardian and restricted record st
     "/staff/records",
     {
       patientId: patient.id,
+      visitId: visit.id,
       kind: "note",
       body: {
         examination: "نتيجة اختبار خصوصية واضحة",
@@ -1020,8 +933,17 @@ test("actual signed record appears to verified guardian and restricted record st
     { version: record.version },
     csrf,
   );
-  await page.goto("/staff/clinical");
-  await page.getByLabel("المريض", { exact: true }).selectOption(patient.id);
+  await page.goto("/staff/patient-file");
+  await page
+    .getByRole("combobox", {
+      name: "ابحث عن المريض أولًا",
+      exact: true,
+    })
+    .fill(patient.name);
+  await page.getByRole("option").filter({ hasText: patient.name }).click();
+  await expect(
+    page.getByRole("tab", { name: "الزيارات السريرية", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
   await expect(
     page.getByText("نتيجة اختبار خصوصية واضحة", { exact: true }),
   ).toBeVisible();
@@ -1029,33 +951,41 @@ test("actual signed record appears to verified guardian and restricted record st
     path: "test-results/screenshots/doctor-workspace.png",
     fullPage: true,
   });
-  await command(page.request, "/guardian/auth/login", {
+  const guardianContext = await browser.newContext({
+    baseURL: String(test.info().project.use.baseURL),
+  });
+  const guardianPage = await guardianContext.newPage();
+  await command(guardianContext.request, "/guardian/auth/login", {
     username: "e2e.guardian." + nonce,
     password,
   });
-  await page.goto("/guardian/records");
-  await page.getByLabel("المريض", { exact: true }).selectOption(patient.id);
+  await guardianPage.goto("/guardian/records");
+  await guardianPage
+    .getByLabel("المريض", { exact: true })
+    .selectOption(patient.id);
   await expect(
-    page.getByText("نتيجة اختبار خصوصية واضحة", { exact: true }),
+    guardianPage.getByText("نتيجة اختبار خصوصية واضحة", { exact: true }),
   ).toBeVisible();
-  await page.screenshot({
+  await guardianPage.screenshot({
     path: "test-results/screenshots/guardian-portal.png",
     fullPage: true,
   });
-  await page.goto("/guardian/finance");
-  await page.getByLabel("المريض", { exact: true }).selectOption(patient.id);
-  await page
+  await guardianPage.goto("/guardian/finance");
+  await guardianPage
+    .getByLabel("المريض", { exact: true })
+    .selectOption(patient.id);
+  await guardianPage
     .locator(".tabs")
     .getByRole("button", { name: "التحويلات", exact: true })
     .click();
-  const proof = page.locator(".card").filter({
-    has: page.getByRole("heading", {
+  const proof = guardianPage.locator(".card").filter({
+    has: guardianPage.getByRole("heading", {
       name: "تسجيل تحويل للتحقق",
       exact: true,
     }),
   });
   await proof.getByText("إرفاق ملف", { exact: true }).first().click();
-  const imageBase64 = await page.evaluate(() => {
+  const imageBase64 = await guardianPage.evaluate(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 1;
     canvas.height = 1;
@@ -1075,7 +1005,7 @@ test("actual signed record appears to verified guardian and restricted record st
   const proofRow = proof.locator("tbody tr").filter({ hasText: proofName });
   await expect(proofRow.getByText(proofName, { exact: true })).toBeVisible();
   const [download] = await Promise.all([
-    page.waitForEvent("download"),
+    guardianPage.waitForEvent("download"),
     proofRow.getByRole("button", { name: "تنزيل", exact: true }).click(),
   ]);
   const downloaded = await readFile((await download.path())!);
@@ -1084,7 +1014,7 @@ test("actual signed record appears to verified guardian and restricted record st
   );
   expect(downloaded.readUInt32BE(16)).toBe(1);
   expect(downloaded.readUInt32BE(20)).toBe(1);
-  const pixel = await page.evaluate(async (data) => {
+  const pixel = await guardianPage.evaluate(async (data) => {
     const image = new Image();
     image.src = "data:image/png;base64," + data;
     await image.decode();
@@ -1096,10 +1026,12 @@ test("actual signed record appears to verified guardian and restricted record st
     return Array.from(context.getImageData(0, 0, 1, 1).data);
   }, downloaded.toString("base64"));
   expect(pixel).toEqual([8, 127, 128, 255]);
-  await page.goto("/guardian/records");
-  await page.getByLabel("المريض", { exact: true }).selectOption(patient.id);
+  await guardianPage.goto("/guardian/records");
+  await guardianPage
+    .getByLabel("المريض", { exact: true })
+    .selectOption(patient.id);
   await expect(
-    page.getByText("نتيجة اختبار خصوصية واضحة", { exact: true }),
+    guardianPage.getByText("نتيجة اختبار خصوصية واضحة", { exact: true }),
   ).toBeVisible();
   await command(
     page.request,
@@ -1112,8 +1044,9 @@ test("actual signed record appears to verified guardian and restricted record st
     csrf,
   );
   await expect(
-    page.getByText("نتيجة اختبار خصوصية واضحة", { exact: true }),
+    guardianPage.getByText("نتيجة اختبار خصوصية واضحة", { exact: true }),
   ).toHaveCount(0, { timeout: 2000 });
+  await guardianContext.close();
   const secretaryUsername = "e2e.secretary." + nonce;
   await command(
     page.request,
@@ -1125,7 +1058,9 @@ test("actual signed record appears to verified guardian and restricted record st
       password,
       permissions: [
         "patients.read",
+        "visits.read",
         "visits.manage",
+        "visits.intake.read",
         "visits.intake",
         "appointments.manage",
       ],
@@ -1139,17 +1074,26 @@ test("actual signed record appears to verified guardian and restricted record st
   await page.goto("/staff/queue");
   await expect(
     page.getByRole("heading", {
-      name: "مكتب الاستقبال",
+      name: "قائمة الإنتظار",
       exact: true,
-      level: 1,
+      level: 2,
     }),
   ).toBeVisible();
   await page
-    .locator(".reception-queue-panel tbody")
-    .getByText(patient.name, { exact: true })
+    .locator(".reception-queue-panel tbody tr")
+    .filter({ hasText: patient.name })
+    .locator("details.reception-action-menu > summary")
     .click();
+  await page
+    .getByRole("group", { name: "مزيد من الإجراءات", exact: true })
+    .getByRole("button", { name: "الشكوى والقياسات", exact: true })
+    .click();
+  const intake = page.getByRole("dialog", {
+    name: "الشكوى والقياسات",
+    exact: true,
+  });
   await expect(
-    page.getByRole("textbox", { name: "الشكوى الرئيسية", exact: true }),
+    intake.getByRole("textbox", { name: "الشكوى الرئيسية", exact: true }),
   ).toHaveValue("Synthetic attended fixture");
   await page.screenshot({
     path: "test-results/screenshots/secretary-queue.png",

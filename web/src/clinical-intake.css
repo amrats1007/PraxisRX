@@ -14,6 +14,14 @@
   padding-block-end: 24px;
   border-block-end: 1px solid var(--border);
 }
+.clinical-complaint-card .form-grid {
+  padding-block-end: 24px;
+  border-block-end: 1px solid var(--border);
+}
+.clinical-complaint-card .form-grid > fieldset {
+  padding-block-end: 0;
+  border-block-end: 0;
+}
 .clinical-intake-layout {
   display: grid;
   grid-template-columns: minmax(240px, 0.8fr) minmax(0, 1.7fr);
@@ -21,7 +29,8 @@
   gap: 32px;
   min-width: 0;
 }
-.clinical-intake-layout[data-has-measurements="false"] {
+.clinical-intake-layout[data-has-measurements="false"],
+.clinical-intake-layout[data-has-complaint="false"] {
   grid-template-columns: minmax(0, 1fr);
 }
 .clinical-intake-layout > section,

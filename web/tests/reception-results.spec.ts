@@ -14,11 +14,63 @@ const external = {
   restricted: false,
   attachmentIds: ["file-a"],
 };
-test("pending result cannot be signed by receptionist", async ({ page }) => {
-  await preparationFixture(page, ["results.capture"], true);
+test("pending result can be captured but cannot be signed by receptionist", async ({
+  page,
+}) => {
+  const calls = await preparationFixture(
+    page,
+    ["results.capture", "results.create"],
+    true,
+  );
+  await page.route("**/api/v1/staff/external-results**", (route) =>
+    route.fulfill({
+      json: {
+        data: new URL(route.request().url()).pathname.endsWith(
+          "/external-results",
+        )
+          ? [external]
+          : external,
+      },
+    }),
+  );
+  await page.evaluate(() => (window as any).preparationRefresh());
+  await expect(
+    page.getByText("Original result", { exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Capture external result", exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: "Review and approve result",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
+});
+
+test("result edit permission allows correction but does not grant new result creation", async ({
+  page,
+}) => {
+  await preparationFixture(page, ["results.capture"], true);
+  await page.route("**/api/v1/staff/external-results**", (route) =>
+    route.fulfill({
+      json: {
+        data: new URL(route.request().url()).pathname.endsWith(
+          "/external-results",
+        )
+          ? [external]
+          : external,
+      },
+    }),
+  );
+  await page.evaluate(() => (window as any).preparationRefresh());
+  await expect(
+    page.getByRole("button", { name: "Correct external result", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Capture external result", exact: true }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole("button", {
       name: "Review and approve result",
@@ -175,7 +227,7 @@ test("external upload lost response reuses file and key and reloads version", as
   });
   expect(observed[1].key).toBe(uploads[1].key);
 });
-test("existing doctor clinical records route uses external review instead of generic sign or print", async ({
+test("doctor result workspace reviews an existing external result through its dedicated command", async ({
   page,
 }) => {
   const calls = await preparationFixture(
@@ -187,27 +239,28 @@ test("existing doctor clinical records route uses external review instead of gen
       "results.capture",
       "records.print",
     ],
-    "clinical",
+    true,
   );
-  await page.route("**/api/v1/staff/records?*", (route) =>
-    route.fulfill({
+  await page.route("**/api/v1/staff/external-results**", (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() === "POST") {
+      calls.push({
+        path,
+        method: "POST",
+        body: request.postDataJSON(),
+        key: request.headers()["idempotency-key"],
+      });
+      return route.fulfill({
+        json: { data: { ...external, status: "reviewed_signed", version: 5 } },
+      });
+    }
+    return route.fulfill({
       json: {
-        data: [
-          {
-            id: "record-a",
-            patientId: "source-child",
-            kind: "external_test_result",
-            status: "draft",
-            version: 1,
-            body: { externalResultId: "external-a" },
-          },
-        ],
+        data: path.endsWith("/external-results") ? [external] : external,
       },
-    }),
-  );
-  await page.route("**/api/v1/staff/external-results/external-a", (route) =>
-    route.fulfill({ json: { data: external } }),
-  );
+    });
+  });
   await page.evaluate(() => (window as any).preparationRefresh());
   await expect(
     page.getByRole("button", {
@@ -215,6 +268,16 @@ test("existing doctor clinical records route uses external review instead of gen
       exact: true,
     }),
   ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Review and approve result", exact: true })
+    .click();
+  await expect
+    .poll(() => calls.filter((call) => call.method === "POST").length)
+    .toBe(1);
+  expect(calls.find((call) => call.method === "POST")).toMatchObject({
+    path: "/api/v1/staff/external-results/external-a/review",
+    body: { version: 4 },
+  });
   await expect(
     page.getByRole("button", { name: "Sign record", exact: true }),
   ).toHaveCount(0);
@@ -277,7 +340,7 @@ test("ordered result upload uses its exact order and shared retry attempt", asyn
 }) => {
   await preparationFixture(
     page,
-    ["results.capture", "attachments.upload"],
+    ["results.create", "attachments.upload"],
     true,
   );
   await page.route("**/api/v1/staff/test-orders?*", (route) =>
@@ -362,6 +425,10 @@ for (const category of ["laboratory", "lab"]) {
     await page
       .getByRole("button", { name: "Correct external result", exact: true })
       .click();
+    await expect(
+      page.getByLabel("Result text (optional for document)"),
+    ).toBeDisabled();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(page.getByLabel("Category", { exact: true })).toHaveValue(
       category,
     );
@@ -395,7 +462,7 @@ const recoveryCases = [
   ["result.restrict", "external-restrict:external-a", "external-a"],
   ["external.upload", "external-upload:external-a", "file-a"],
   ["result.upload", "test-upload:order-a", "ordered-file"],
-  ["result.capture", "results:source-child:test:order-a", "order-a"],
+  ["result.correct", "results:source-child:test:order-a", "order-a"],
 ];
 for (const [stage, key, id] of recoveryCases) {
   test(`fix1 ${stage} ${key} restores checked existing outcome only`, async ({
@@ -407,6 +474,7 @@ for (const [stage, key, id] of recoveryCases) {
       "clinical.sign",
       "clinical.restrict",
     ];
+    if (stage === "result.capture") perms.push("results.create");
     if (stage === "result.review")
       perms.splice(perms.indexOf("clinical.restrict"), 1);
     await preparationFixture(page, perms, true);

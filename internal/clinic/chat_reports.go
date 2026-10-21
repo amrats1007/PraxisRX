@@ -23,8 +23,10 @@ func (s *Service) registerChatReports(mux *http.ServeMux, mw core.Middleware) {
 	}
 	s.route(mux, mw, "POST", "staff/chat/{id}/save-clinical", "clinical.write", false, s.saveClinical)
 	s.route(mux, mw, "GET", "staff/reports", "reports.read", false, s.reports)
+	s.route(mux, mw, "GET", "staff/reports/collections", "reports.read", false, s.collections)
+	s.route(mux, mw, "GET", "staff/reports/collections/export", "reports.read", false, s.collectionsExport)
 	s.route(mux, mw, "GET", "staff/clinic-settings", "clinical.read", false, func(w http.ResponseWriter, r *http.Request) {
-		list, err := rows(r.Context(), s.E.DB, "SELECT key,value,version,updated_at FROM settings WHERE key IN ('clinic','schedule','vitals','paymentChannels','refundPolicy','taskRules','stock') ORDER BY key")
+		list, err := rows(r.Context(), s.E.DB, "SELECT key,value,version,updated_at FROM settings WHERE key IN ('clinic','schedule','vitals','paymentChannels','refundPolicy','stock') ORDER BY key")
 		if err != nil {
 			core.Fail(w, r, err)
 			return

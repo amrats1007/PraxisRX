@@ -1,91 +1,161 @@
-import { buildSync as buildTaskLabelFixture } from "esbuild";
-import { readFileSync, readdirSync, mkdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { preparationFixture, row } from "./reception-preparation-fixture";
 import { openReceptionFilters } from "./helpers/reception-fixture";
 
-test("preparation displays numeric patient references without requiring registry access", async ({
+test.use({ serviceWorkers: "block" });
+
+function patientRow(page: Page, name = row.patientName) {
+  return page
+    .locator(".reception-queue-panel tbody tr")
+    .filter({ hasText: name })
+    .first();
+}
+
+async function openAction(
+  page: Page,
+  action = "Complaint and measurements",
+  lang = "en",
+) {
+  await patientRow(page)
+    .locator("details.reception-action-menu > summary")
+    .click();
+  await page
+    .getByRole("group", {
+      name: lang === "ar" ? "مزيد من الإجراءات" : "More actions",
+      exact: true,
+    })
+    .getByRole("button", { name: action, exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: action, exact: true });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+async function preparationResponse(page: Page, data: () => any) {
+  await page.route(
+    "**/api/v1/staff/reception/visits/visit-a/preparation",
+    (route) => route.fulfill({ json: { data: data() } }),
+  );
+}
+
+async function dayResponse(page: Page, rows: () => any[]) {
+  await page.route("**/api/v1/staff/reception/day?*", (route) => {
+    const visits = rows();
+    return route.fulfill({
+      json: {
+        data: {
+          day: "2030-01-14",
+          serverNow: "2030-01-14T10:00:00Z",
+          nextDayAt: "2030-01-14T22:00:00Z",
+          rows: visits,
+          room: null,
+          counts: {
+            waiting: visits.filter((visit) => visit.status === "waiting")
+              .length,
+            expected: 0,
+            inRoom: visits.filter((visit) => visit.status === "in_room").length,
+            postConsultation: 0,
+            previous: 0,
+          },
+          hasMore: false,
+        },
+      },
+    });
+  });
+  await page.evaluate(() => (window as any).preparationRefresh());
+}
+
+function recordCall(
+  calls: Awaited<ReturnType<typeof preparationFixture>>,
+  route: any,
+) {
+  const request = route.request();
+  calls.push({
+    path: new URL(request.url()).pathname,
+    method: request.method(),
+    body: request.postDataJSON(),
+    key: request.headers()["idempotency-key"],
+  });
+}
+
+test("preparation identifies the selected patient without requiring registry access", async ({
   page,
 }) => {
   const calls = await preparationFixture(page);
-  await page
-    .getByRole("button", { name: "Maya Synthetic", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", {
-    name: "Complete pre-visit details",
-  });
-  await expect(dialog.locator(".reception-dialog-identity bdi")).toHaveText(
-    "2468",
-  );
-  const identifiers = dialog.locator("details").filter({
-    has: page.locator("summary", { hasText: "Current patient identifier" }),
-  });
-  await identifiers.locator("summary").click();
-  await expect(identifiers.locator("bdi")).toHaveText(["2468", "1234"]);
+  await expect(
+    patientRow(page).locator(".reception-patient-reference bdi"),
+  ).toHaveText("2468");
+  const dialog = await openAction(page);
+  await expect(dialog.locator(".modal-subtitle")).toHaveText("Maya Synthetic");
+  await expect(
+    dialog.getByLabel("Chief complaint", { exact: true }),
+  ).toBeVisible();
   expect(calls.some((call) => call.path.includes("/staff/patients"))).toBe(
     false,
   );
   expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
 });
 
-test("row preparation allows partial save then completion", async ({
+test("row measurements allow a partial save then completion before room entry", async ({
   page,
 }) => {
   const calls = await preparationFixture(page);
-  await page
-    .getByRole("button", { name: "Maya Synthetic", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", {
-    name: "Complete pre-visit details",
-  });
-  await expect(dialog).toBeVisible();
   await expect(
-    dialog.locator(".reception-preparation-registration"),
-  ).toHaveAttribute("open", "");
-  await expect(dialog.getByLabel("Visit type", { exact: true })).toBeVisible();
+    patientRow(page).getByRole("button", { name: "Enter room", exact: true }),
+  ).toBeDisabled();
+  let dialog = await openAction(page);
+  const save = dialog
+    .locator(".reception-preparation-footer")
+    .getByRole("button", { name: "Save", exact: true });
+  await expect(save).toHaveAttribute("form", "reception-intake-visit-a");
+  await dialog.getByLabel("Weight · kg", { exact: true }).fill("17.5");
+  await save.click();
+  await expect(dialog).toHaveCount(0);
   await expect(
-    dialog.getByLabel("Queue position", { exact: true }),
-  ).toBeVisible();
-  const footer = dialog.locator(".reception-preparation-footer");
-  await expect(
-    footer.getByRole("button", { name: "Save intake", exact: true }),
-  ).toHaveAttribute("form", "reception-intake-visit-a");
-  await expect(
-    dialog
-      .locator(".registration-intake-details")
-      .getByRole("button", { name: "Save intake", exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    dialog.locator("details").filter({
-      has: page.locator("summary", { hasText: "Register and cash receipt" }),
-    }),
-  ).not.toHaveAttribute("open", "");
+    patientRow(page).getByRole("button", { name: "Enter room", exact: true }),
+  ).toBeDisabled();
+  dialog = await openAction(page);
+  await expect(dialog.getByLabel("Weight · kg", { exact: true })).toHaveValue(
+    "17.5",
+  );
+  await dialog.getByRole("button", { name: "Edit", exact: true }).click();
   await dialog
     .getByLabel("Chief complaint", { exact: true })
     .fill("Synthetic cough");
-  await dialog
-    .getByRole("button", { name: "Save intake", exact: true })
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const writes = calls.filter((call) => call.path.endsWith("/observations"));
+  expect(writes).toHaveLength(2);
+  expect(writes[0].body).toMatchObject({
+    version: 3,
+    chiefComplaint: "",
+    observations: { weight: { value: 17.5, unit: "kg" } },
+  });
+  expect(writes[1].body).toMatchObject({
+    version: 4,
+    chiefComplaint: "Synthetic cough",
+    observations: { weight: { value: 17.5, unit: "kg" } },
+  });
+  expect(writes[1].key).not.toBe(writes[0].key);
+  await patientRow(page)
+    .getByRole("button", { name: "Enter room", exact: true })
     .click();
-  await expect(
-    dialog.getByText("Preparation complete", { exact: true }),
-  ).toBeVisible();
-  expect(
-    calls.some(
-      (x) => x.path === "/api/v1/staff/reception/visits/visit-a/preparation",
-    ),
-  ).toBeTruthy();
-  expect(
-    calls.some(
-      (x) => x.path.includes("/patients") || x.path.includes("/records"),
-    ),
-  ).toBeFalsy();
+  dialog = page.getByRole("dialog", { name: "Enter room", exact: true });
   await dialog.getByRole("button", { name: "Enter room", exact: true }).click();
   await expect(
     dialog.getByText("Visit payment is incomplete", { exact: true }),
   ).toBeVisible();
   await expect(dialog).toBeVisible();
+  expect(
+    calls.some(
+      (call) =>
+        call.path.includes("/patients") || call.path.includes("/records"),
+    ),
+  ).toBe(false);
 });
+
 test("preparation footer preserves pending-command and revoked-access guards", async ({
   page,
 }) => {
@@ -96,29 +166,33 @@ test("preparation footer preserves pending-command and revoked-access guards", a
     submissions++;
     finish = () => route.fulfill({ json: { data: { ...row, version: 4 } } });
   });
-  await page
-    .getByRole("button", { name: "Maya Synthetic", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog");
+  let dialog = await openAction(page);
   await dialog
     .getByLabel("Chief complaint", { exact: true })
     .fill("Owned partial intake");
   const save = dialog
     .locator(".reception-preparation-footer")
-    .getByRole("button", { name: "Save intake", exact: true });
+    .getByRole("button", { name: "Save", exact: true });
   await save.click();
   await expect.poll(() => submissions).toBe(1);
   await expect(save).toBeDisabled();
   await page.evaluate(() =>
     (window as any).preparationPermissions(["queue.read"]),
   );
-  await expect(
-    dialog.getByRole("button", { name: "Save intake", exact: true }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await finish!();
   await page.evaluate(() =>
-    (window as any).preparationPermissions(["queue.read", "visits.intake"]),
+    (window as any).preparationPermissions([
+      "queue.read",
+      "visits.intake",
+      "visits.intake.create",
+    ]),
   );
+  dialog = page.getByRole("dialog", {
+    name: "Complaint and measurements",
+    exact: true,
+  });
+  if (!(await dialog.count())) dialog = await openAction(page);
   await expect(
     dialog.getByText(
       "Review and adopt an existing record to resolve the previous command. Absence from this page does not prove it failed.",
@@ -126,196 +200,172 @@ test("preparation footer preserves pending-command and revoked-access guards", a
     ),
   ).toBeVisible();
   await expect(
-    dialog.getByRole("button", { name: "Save intake", exact: true }),
+    dialog.getByRole("button", { name: "Save", exact: true }),
   ).toHaveCount(0);
   expect(submissions).toBe(1);
 });
 
-test("read-only preparation has no footer write action", async ({ page }) => {
-  await preparationFixture(page, ["queue.read", "clinical.read"]);
-  await page
-    .getByRole("button", { name: "Maya Synthetic", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toBeVisible();
+test("read-only preparation exposes saved intake without a write action", async ({
+  page,
+}) => {
+  const calls = await preparationFixture(page, ["queue.read", "clinical.read"]);
+  await preparationResponse(page, () => ({
+    visit: row,
+    intake: {
+      version: 3,
+      chiefComplaint: "Reviewed cough",
+      observations: {
+        weight: { value: 17.5, unit: "kg", measuredAt: "2030-01-14T09:00:00Z" },
+      },
+      requirements: ["chiefComplaint"],
+      fields: [
+        { key: "weight", nameEn: "Weight", nameAr: "الوزن", unit: "kg" },
+      ],
+    },
+  }));
+  const dialog = await openAction(page);
   await expect(
-    dialog.locator(".reception-preparation-footer button"),
-  ).toHaveCount(0);
+    dialog.getByText("Reviewed cough", { exact: true }),
+  ).toBeVisible();
+  await expect(dialog.getByText("17.5 kg", { exact: true })).toBeVisible();
   await expect(
-    dialog.getByRole("button", { name: "Save intake", exact: true }),
+    dialog.getByRole("button", { name: /^(Save|Edit)$/ }),
   ).toHaveCount(0);
+  await expect(dialog.locator("input, textarea, select")).toHaveCount(0);
+  expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
 });
 
-test("unverified transfer is not paid", async ({ page }) => {
-  await preparationFixture(page);
-  await page
-    .getByRole("button", { name: "Maya Synthetic", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog");
-  await expect(
-    dialog.getByText("Payment outstanding", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    dialog
-      .locator(".reception-counts")
-      .getByText("Transfer awaiting verification", { exact: true }),
-  ).toBeVisible();
-});
-
-test("live intake keeps edited version and other section drafts", async ({
+test("unverified transfer never bypasses the server room-entry payment guard", async ({
   page,
 }) => {
   const calls = await preparationFixture(page);
-  await page
-    .getByRole("button", { name: "Maya Synthetic", exact: true })
+  const current = {
+    ...row,
+    paymentMode: "transfer",
+    transferType: "instapay",
+    readiness: { ...row.readiness, preparationStatus: "complete" },
+  };
+  await dayResponse(page, () => [current]);
+  await preparationResponse(page, () => ({ visit: current }));
+  await expect(
+    patientRow(page).getByLabel("InstaPay", { exact: true }),
+  ).toBeVisible();
+  await patientRow(page)
+    .getByRole("button", { name: "Enter room", exact: true })
     .click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("dialog", { name: "Enter room", exact: true });
+  await dialog.getByRole("button", { name: "Enter room", exact: true }).click();
+  await expect(
+    dialog.getByText("Visit payment is incomplete", { exact: true }),
+  ).toBeVisible();
+  expect(
+    calls.filter((call) => call.path.endsWith("/room-entry")),
+  ).toHaveLength(1);
+  expect(
+    calls.filter(
+      (call) => call.method === "POST" && /payments|transfers/.test(call.path),
+    ),
+  ).toEqual([]);
+});
+
+test("live intake keeps its edited version and a separate visit-edit draft", async ({
+  page,
+}) => {
+  const calls = await preparationFixture(page);
+  let dialog = await openAction(page, "Edit visit");
+  await dialog.getByRole("button", { name: "Edit", exact: true }).click();
+  await dialog.getByLabel("Notes", { exact: true }).fill("Keep visit draft");
+  await page.keyboard.press("Escape");
+  dialog = await openAction(page);
   await dialog
     .getByLabel("Chief complaint", { exact: true })
     .fill("Local draft");
-  await dialog
-    .getByRole("combobox", { name: "Payment treatment", exact: true })
-    .selectOption("cash");
-  await dialog
-    .getByLabel("Receipt reference", { exact: true })
-    .fill("Keep financial draft");
-  await page.route(
-    "**/api/v1/staff/reception/visits/visit-a/preparation",
-    (route) =>
-      route.fulfill({
-        json: {
-          data: {
-            visit: { ...row, version: 9 },
-            intake: {
-              version: 9,
-              chiefComplaint: "Server update",
-              observations: {},
-              requirements: ["chiefComplaint"],
-              observationHistory: [],
-            },
-          },
-        },
-      }),
-  );
+  await preparationResponse(page, () => ({
+    visit: { ...row, version: 9 },
+    intake: {
+      version: 9,
+      chiefComplaint: "Server update",
+      observations: {},
+      requirements: ["chiefComplaint"],
+      fields: [
+        { key: "weight", nameEn: "Weight", nameAr: "الوزن", unit: "kg" },
+      ],
+    },
+  }));
   await page.evaluate(() => (window as any).preparationRefresh());
   await expect(
-    dialog
-      .locator("section")
-      .filter({
-        has: page.getByRole("heading", { name: "Complaint and measurements" }),
-      })
-      .getByRole("alert")
-      .filter({ hasText: "Record changed." }),
+    dialog.getByRole("alert").filter({ hasText: "Record changed." }),
   ).toBeVisible();
   await expect(
     dialog.getByLabel("Chief complaint", { exact: true }),
   ).toHaveValue("Local draft");
-  await dialog
-    .getByLabel("Correction reason", { exact: true })
-    .fill("Review concurrent correction");
-  await dialog
-    .getByRole("button", { name: "Save intake", exact: true })
-    .click();
-  await expect
-    .poll(() => calls.filter((x) => x.path.endsWith("/observations")).length)
-    .toBe(1);
+  await dialog.getByRole("button", { name: "Edit", exact: true }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   expect(
-    calls.find((x) => x.path.endsWith("/observations"))?.body.version,
-  ).toBe(3);
-  await expect(
-    dialog.getByLabel("Receipt reference", { exact: true }),
-  ).toHaveValue("Keep financial draft");
+    calls.find((call) => call.path.endsWith("/observations"))?.body,
+  ).toMatchObject({ version: 3, chiefComplaint: "Local draft" });
+  dialog = await openAction(page, "Edit visit");
+  await expect(dialog.getByLabel("Notes", { exact: true })).toHaveValue(
+    "Keep visit draft",
+  );
+  expect(calls.filter((call) => call.path.endsWith("/registration"))).toEqual(
+    [],
+  );
 });
 
-test("optional external result never blocks server room entry and unavailable fee stays explicit", async ({
+test("optional external results never block server room entry after preparation", async ({
   page,
 }) => {
   const calls = await preparationFixture(page);
-  let unavailable = true;
-  await page.route(
-    "**/api/v1/staff/reception/visits/visit-a/preparation",
-    (route) =>
-      route.fulfill({
-        json: {
-          data: {
-            visit: {
-              ...row,
-              readiness: unavailable
-                ? {
-                    paymentStatus: "unavailable",
-                    reason: "consultation_charge_missing",
-                    hasPendingTransfer: false,
-                    preparationStatus: "complete",
-                  }
-                : {
-                    paymentStatus: "settled",
-                    settled: true,
-                    hasPendingTransfer: true,
-                    preparationStatus: "complete",
-                  },
-            },
-          },
-        },
-      }),
-  );
-  await page
-    .getByRole("button", { name: "Maya Synthetic", exact: true })
-    .click();
-  await expect(
-    page.getByText(
-      "Financial readiness unavailable — financial review required",
-      { exact: true },
-    ),
-  ).toBeVisible();
-  await expect(
-    page.getByText("Visit fee settled", { exact: true }),
-  ).toHaveCount(0);
-  unavailable = false;
-  await page.evaluate(() => (window as any).preparationRefresh());
-  await expect(
-    page.getByText("Visit fee settled", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    page
-      .locator(".reception-counts")
-      .getByText("Transfer awaiting verification", { exact: true }),
-  ).toBeVisible();
+  const current = {
+    ...row,
+    readiness: {
+      paymentStatus: "unavailable",
+      reason: "consultation_charge_missing",
+      hasPendingTransfer: false,
+      preparationStatus: "complete",
+    },
+  };
+  await dayResponse(page, () => [current]);
+  await preparationResponse(page, () => ({ visit: current }));
   await page.route("**/api/v1/staff/visits/visit-a/room-entry", (route) => {
-    calls.push({
-      path: new URL(route.request().url()).pathname,
-      method: "POST",
-      body: route.request().postDataJSON(),
-      key: route.request().headers()["idempotency-key"],
-    });
+    recordCall(calls, route);
     return route.fulfill({
-      json: { data: { ...row, status: "in_room", version: 4 } },
+      json: { data: { ...current, status: "in_room", version: 4 } },
     });
   });
-  await page
-    .getByRole("dialog")
+  await patientRow(page)
     .getByRole("button", { name: "Enter room", exact: true })
     .click();
-  await expect
-    .poll(() => calls.filter((c) => c.path.endsWith("/room-entry")).length)
-    .toBe(1);
+  const dialog = page.getByRole("dialog", { name: "Enter room", exact: true });
+  await dialog.getByRole("button", { name: "Enter room", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   expect(
-    calls.some(
-      (c) =>
-        c.method === "POST" && /external|test-orders|attachments/.test(c.path),
+    calls.filter((call) => call.path.endsWith("/room-entry")),
+  ).toHaveLength(1);
+  expect(calls.find((call) => call.path.endsWith("/room-entry"))?.body).toEqual(
+    { version: 3 },
+  );
+  expect(
+    calls.filter(
+      (call) =>
+        call.method === "POST" &&
+        /external|test-orders|attachments/.test(call.path),
     ),
-  ).toBeFalsy();
+  ).toEqual([]);
 });
+
 test("queue urgency and display filters never submit queue mutations", async ({
   page,
 }) => {
   const calls = await preparationFixture(page);
-  let current = [
+  const current = [
     {
       ...row,
       id: "first",
       visitId: "first",
       patientName: "First manual",
-      priority: "normal",
       queueOrder: 1,
     },
     {
@@ -327,26 +377,7 @@ test("queue urgency and display filters never submit queue mutations", async ({
       queueOrder: 2,
     },
   ];
-  await page.route("**/api/v1/staff/reception/day?*", (route) =>
-    route.fulfill({
-      json: {
-        data: {
-          day: "2030-01-14",
-          serverNow: "2030-01-14T10:00:00Z",
-          nextDayAt: "2030-01-14T22:00:00Z",
-          rows: current,
-          counts: {
-            waiting: current.length,
-            expected: 0,
-            inRoom: 0,
-            postConsultation: 0,
-            previous: 0,
-          },
-        },
-      },
-    }),
-  );
-  await page.evaluate(() => (window as any).preparationRefresh());
+  await dayResponse(page, () => current);
   await expect(page.locator("tbody tr").first()).toContainText("First manual");
   await expect(page.locator("tbody tr").nth(1)).toContainText("Urgent");
   current.push({
@@ -362,281 +393,256 @@ test("queue urgency and display filters never submit queue mutations", async ({
   await page
     .getByRole("combobox", { name: "Visit priority", exact: true })
     .selectOption("urgent");
-  expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
+  expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
 });
-test("mobile preparation internal scroll focus Escape and bilingual themes", async ({
+
+test("mobile measurements retain internal scrolling focus and Escape in both languages and themes", async ({
   page,
-}) => {
+}, testInfo) => {
   await preparationFixture(page);
-  const css = readdirSync(resolve("dist/assets")).find((n) =>
-    n.endsWith(".css"),
+  await preparationResponse(page, () => ({
+    visit: row,
+    intake: {
+      version: 3,
+      chiefComplaint: "",
+      observations: {},
+      requirements: ["chiefComplaint"],
+      fields: Array.from({ length: 10 }, (_, index) => ({
+        key: "custom" + index,
+        nameEn: "Measurement " + (index + 1),
+        nameAr: "قياس " + (index + 1),
+        unit: "cm",
+      })),
+    },
+  }));
+  const css = readdirSync(resolve("dist/assets")).find((name) =>
+    name.endsWith(".css"),
   )!;
   await page.addStyleTag({
     content: readFileSync(resolve("dist/assets", css), "utf8"),
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  const target = resolve(
-    "../.superpowers/sdd/2026-10-13-reception-02-preparation/screenshots",
-  );
-  mkdirSync(target, { recursive: true });
   for (const lang of ["en", "ar"]) {
-    await page.evaluate((l) => {
-      (window as any).preparationLanguage(l);
-      document.documentElement.lang = l;
-      document.documentElement.dir = l === "ar" ? "rtl" : "ltr";
+    await page.evaluate((value) => {
+      (window as any).preparationLanguage(value);
+      document.documentElement.lang = value;
+      document.documentElement.dir = value === "ar" ? "rtl" : "ltr";
     }, lang);
     for (const theme of ["light", "dark"]) {
-      await page.evaluate((t) => {
-        document.documentElement.dataset.theme = t;
+      await page.evaluate((value) => {
+        document.documentElement.dataset.theme = value;
       }, theme);
-      await page
-        .getByRole("button", { name: "Maya Synthetic", exact: true })
-        .click();
-      const dialog = page.getByRole("dialog");
-      await expect(dialog).toBeVisible();
+      const dialog = await openAction(
+        page,
+        lang === "ar" ? "الشكوى والقياسات" : "Complaint and measurements",
+        lang,
+      );
       await expect
         .poll(() =>
           dialog
             .locator(".modal-content")
             .evaluate((el) => el.scrollHeight > el.clientHeight),
         )
-        .toBeTruthy();
+        .toBe(true);
       await page.keyboard.press("Tab");
       expect(
         await dialog.evaluate((el) => el.contains(document.activeElement)),
-      ).toBeTruthy();
-      await page.screenshot({
-        path: resolve(
-          target,
-          "preparation-mobile-" + lang + "-" + theme + ".png",
-        ),
+      ).toBe(true);
+      await dialog.locator(".modal-content").evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
       });
-      await dialog
-        .locator(".modal-content")
-        .evaluate((el) => (el.scrollTop = el.scrollHeight));
+      await expect(
+        dialog.getByRole("button", {
+          name: lang === "ar" ? "حفظ" : "Save",
+          exact: true,
+        }),
+      ).toBeInViewport();
       await page.screenshot({
-        path: resolve(
-          target,
-          "preparation-mobile-" + lang + "-" + theme + "-bottom.png",
+        path: testInfo.outputPath(
+          "measurements-" + lang + "-" + theme + ".png",
         ),
       });
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
+      // The action button lives in a menu portal which closes on selection;
+      // focus returns to the surviving row disclosure.
       await expect(
-        page.getByRole("button", { name: "Maya Synthetic", exact: true }),
+        patientRow(page).locator("details.reception-action-menu > summary"),
       ).toBeFocused();
     }
   }
 });
+
 test("measurement definitions and saved provenance remain pinned during live updates", async ({
   page,
 }) => {
   const calls = await preparationFixture(page, ["visits.intake"]);
-  let unit = "mg/L";
   const observation = {
     value: 7,
     unit: "mg/L",
-    measuredAt: "2026-10-01T09:30:27Z",
-    source: "lab",
+    measuredAt: "2029-12-01T09:00:00Z",
+    posture: "",
   };
-  await page.route(
-    "**/api/v1/staff/reception/visits/visit-a/preparation",
-    (route) =>
-      route.fulfill({
-        json: {
-          data: {
-            visit: row,
-            intake: {
-              version: 3,
-              chiefComplaint: "Original",
-              observations: { marker: observation },
-              requirements: ["marker"],
-              fields: [
-                {
-                  key: "marker",
-                  nameEn: "Custom marker",
-                  nameAr: "مؤشر مخصص",
-                  unit,
-                },
-              ],
-              observationHistory: [],
-            },
-          },
+  let version = 3,
+    unit = "mg/L";
+  await preparationResponse(page, () => ({
+    visit: { ...row, version },
+    intake: {
+      version,
+      chiefComplaint: "Saved complaint",
+      observations: { marker: observation },
+      requirements: ["chiefComplaint"],
+      fields: [
+        {
+          key: "marker",
+          nameEn: version === 3 ? "Custom marker" : "Updated marker",
+          nameAr: "مؤشر مخصص",
+          unit,
         },
-      }),
-  );
-  await page
-    .getByRole("button", { name: "Maya Synthetic", exact: true })
-    .click();
-  await page
+      ],
+      observationHistory: [],
+    },
+  }));
+  const dialog = await openAction(page);
+  await dialog.getByRole("button", { name: "Edit", exact: true }).click();
+  await dialog
     .getByLabel("Chief complaint", { exact: true })
-    .fill("Updated complaint");
+    .fill("Complaint only correction");
+  version = 9;
   unit = "g/L";
   await page.evaluate(() => (window as any).preparationRefresh());
   await expect(
-    page.getByLabel("Custom marker · mg/L", { exact: true }),
+    dialog
+      .getByRole("alert")
+      .filter({ hasText: "Measurement definitions changed" }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByLabel("Custom marker · mg/L", { exact: true }),
   ).toHaveValue("7");
-  await page
-    .getByLabel("Correction reason", { exact: true })
-    .fill("Complaint correction only");
-  await page.getByRole("button", { name: "Save intake", exact: true }).click();
+  await dialog.getByRole("button", { name: "Edit", exact: true }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const write = calls.find((call) => call.path.endsWith("/observations"));
+  expect(write?.body.version).toBe(3);
+  expect(write?.body.observations.marker).toEqual(observation);
+  expect(write?.body.chiefComplaint).toBe("Complaint only correction");
+  expect(calls.some((call) => call.path.includes("workflow-settings"))).toBe(
+    false,
+  );
+});
+
+test("manual queue movement submits current source and anchor versions only on confirmation", async ({
+  page,
+}) => {
+  const calls = await preparationFixture(page);
+  const other = {
+    ...row,
+    id: "visit-b",
+    visitId: "visit-b",
+    patientName: "Nour Synthetic",
+    version: 7,
+    queueOrder: 2,
+  };
+  await dayResponse(page, () => [row, other]);
+  await page.route("**/api/v1/staff/visits/visit-a/queue/reorder", (route) => {
+    recordCall(calls, route);
+    return route.fulfill({ json: { data: { saved: true } } });
+  });
+  const grip = patientRow(page).locator(".reception-reorder-grip");
+  await expect(grip).toBeEnabled();
+  await grip.focus();
+  await grip.press("Space");
+  await grip.press("ArrowDown");
+  expect(calls.filter((call) => call.method === "POST")).toEqual([]);
+  await grip.press("Enter");
   await expect
-    .poll(() => calls.filter((c) => c.path.endsWith("/observations")).length)
+    .poll(
+      () => calls.filter((call) => call.path.endsWith("/queue/reorder")).length,
+    )
     .toBe(1);
   expect(
-    calls.find((c) => c.path.endsWith("/observations"))?.body.observations
-      .marker,
-  ).toEqual(observation);
-  expect(calls.some((c) => c.path.includes("workflow-settings"))).toBeFalsy();
-});
-test("preparation retains explicit manual queue and room-exit commands", async ({
-  page,
-}) => {
-  const calls = await preparationFixture(page);
-  await page
-    .getByRole("button", { name: "Maya Synthetic", exact: true })
-    .click();
-  await expect(
-    page.getByRole("dialog").locator(".reception-preparation-queue"),
-  ).toHaveAttribute("open", "");
-  await page
-    .getByRole("dialog")
-    .getByLabel("Queue position", { exact: true })
-    .fill("2");
-  await page
-    .getByLabel("Queue change reason", { exact: true })
-    .fill("Keep family sequence");
-  await page
-    .getByRole("button", { name: "Save queue order", exact: true })
-    .click();
-  await expect
-    .poll(() => calls.filter((c) => c.path.endsWith("/queue")).length)
-    .toBe(1);
-  expect(calls.find((c) => c.path.endsWith("/queue"))?.body).toEqual({
+    calls.find((call) => call.path.endsWith("/queue/reorder"))?.body,
+  ).toEqual({
     version: 3,
-    queueOrder: 2,
-    reason: "Keep family sequence",
+    operatingDay: "2030-01-14",
+    anchorVisitId: "visit-b",
+    anchorVersion: 7,
+    placement: "after",
+    reason: "Drag and drop reorder",
   });
-  await page.route(
-    "**/api/v1/staff/reception/visits/visit-a/preparation",
-    (route) =>
-      route.fulfill({
-        json: { data: { visit: { ...row, status: "in_room", version: 4 } } },
-      }),
-  );
-  await page.evaluate(() => (window as any).preparationRefresh());
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Exit room", exact: true })
-    .click();
-  await expect
-    .poll(() => calls.filter((c) => c.path.endsWith("/room-exit")).length)
-    .toBe(1);
-  expect(calls.find((c) => c.path.endsWith("/room-exit"))?.body.version).toBe(
-    4,
-  );
 });
-test("registration priority and carry-forward refresh preserve dirty intake and never auto-reorder", async ({
+
+test("registration priority refresh preserves dirty intake and never auto-reorders the queue", async ({
   page,
 }) => {
   const calls = await preparationFixture(page);
-  let current: any = {
+  let current = {
     ...row,
-    operatingDay: "2030-01-13",
-    queueOrder: 2,
     source: "Legacy clinic source",
+    doctorNote: "Original doctor note",
+    notes: "Organizational notes retained",
   };
-  await page.route(
-    "**/api/v1/staff/reception/visits/visit-a/preparation",
-    (route) =>
-      route.fulfill({
-        json: {
-          data: {
-            visit: current,
-            intake: {
-              version: current.version,
-              chiefComplaint: "",
-              observations: {},
-              requirements: ["chiefComplaint"],
-              fields: [],
-              observationHistory: [],
-            },
-          },
-        },
-      }),
-  );
+  await preparationResponse(page, () => ({
+    visit: current,
+    intake: {
+      version: current.version,
+      chiefComplaint: "",
+      observations: {},
+      requirements: ["chiefComplaint"],
+      fields: [],
+    },
+  }));
+  await dayResponse(page, () => [current]);
   await page.route("**/api/v1/staff/visits/visit-a/registration", (route) => {
-    const body = route.request().postDataJSON();
-    calls.push({
-      path: new URL(route.request().url()).pathname,
-      method: "POST",
-      body,
-      key: route.request().headers()["idempotency-key"],
-    });
-    current = { ...current, priority: body.priority, version: 4 };
+    recordCall(calls, route);
+    current = { ...current, ...route.request().postDataJSON(), version: 4 };
     return route.fulfill({ json: { data: current } });
   });
-  await page.route("**/api/v1/staff/visits/visit-a/carry-forward", (route) => {
-    calls.push({
-      path: new URL(route.request().url()).pathname,
-      method: "POST",
-      body: route.request().postDataJSON(),
-      key: route.request().headers()["idempotency-key"],
-    });
-    current = {
-      ...current,
-      version: 5,
-      operatingDay: "2030-01-14",
-      queueOrder: 3,
-    };
-    return route.fulfill({ json: { data: current } });
-  });
-  await page
-    .getByRole("button", { name: "Maya Synthetic", exact: true })
-    .click();
-  await page
+  let dialog = await openAction(page);
+  await dialog
     .getByLabel("Chief complaint", { exact: true })
     .fill("Keep original intake");
-  await expect(
-    page.getByRole("dialog").locator(".reception-preparation-registration"),
-  ).toHaveAttribute("open", "");
-  const source = page.getByRole("dialog").getByRole("combobox", {
-    name: "Source",
-    exact: true,
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => {
+    const draft = (window as any).preparationDrafts.current[
+      "preparation:visit-a"
+    ];
+    draft.sections.registration = {
+      visitType: "exam",
+      priority: "normal",
+      source: "Legacy clinic source",
+      notes: "Organizational notes retained",
+      paymentMode: "later",
+      transferType: "instapay",
+    };
+    draft.versions["dirty:registration"] = 1;
   });
+  dialog = await openAction(page, "Edit visit");
+  const source = dialog.getByRole("combobox", { name: "Source", exact: true });
   await expect(source).toHaveValue("Legacy clinic source");
   await expect(source.locator('option[value="staff"]')).toHaveText("Reception");
-  await page
-    .getByRole("dialog")
-    .getByLabel("Priority", { exact: true })
-    .selectOption("urgent");
-  await page.getByLabel("Registration change reason").fill("Clinical urgency");
-  await page
-    .getByRole("button", { name: "Save registration", exact: true })
-    .click();
+  await dialog.getByRole("button", { name: "Edit", exact: true }).click();
+  await dialog.getByLabel("Priority", { exact: true }).selectOption("urgent");
   await expect(
-    page.getByText("Urgent — queue order retained", { exact: true }),
-  ).toBeVisible();
-  expect(calls.find((c) => c.path.endsWith("/registration"))?.body.source).toBe(
-    "Legacy clinic source",
-  );
-  await expect(source).toHaveValue("Legacy clinic source");
-  await expect(page.getByLabel("Chief complaint", { exact: true })).toHaveValue(
-    "Keep original intake",
-  );
-  await page
-    .getByText("Carry forward a waiting visit", { exact: true })
-    .click();
-  await page.getByLabel("Carry-forward reason").fill("Returned today");
-  await page
-    .getByRole("button", { name: "Carry waiting visit to today" })
-    .click();
-  await expect
-    .poll(() => calls.filter((c) => c.path.endsWith("/carry-forward")).length)
-    .toBe(1);
+    dialog.getByLabel("Note to doctor", { exact: true }),
+  ).toHaveValue("Original doctor note");
+  await dialog.getByLabel("Note to doctor", { exact: true }).fill("");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(patientRow(page)).toContainText("Urgent");
   expect(
-    calls.find((c) => c.path.endsWith("/carry-forward"))?.body.version,
-  ).toBe(4);
+    calls.find((call) => call.path.endsWith("/registration"))?.body,
+  ).toMatchObject({
+    version: 3,
+    priority: "urgent",
+    source: "Legacy clinic source",
+    doctorNote: "",
+    notes: "Organizational notes retained",
+  });
+  dialog = await openAction(page);
+  await expect(
+    dialog.getByLabel("Chief complaint", { exact: true }),
+  ).toHaveValue("Keep original intake");
   expect(
     await page.evaluate(
       () =>
@@ -650,23 +656,23 @@ test("registration priority and carry-forward refresh preserve dirty intake and 
     .getByRole("searchbox", { name: "Search", exact: true })
     .fill("Nour");
   expect(
-    calls.filter((c) => c.path.endsWith("/queue") && c.method === "POST"),
-  ).toHaveLength(0);
+    calls.filter(
+      (call) =>
+        call.method === "POST" && /\/queue(?:\/reorder)?$/.test(call.path),
+    ),
+  ).toEqual([]);
 });
 
-test("known room-exit version rejection requires explicit reviewed retry without editable fields", async ({
+test("known room-exit version rejection requires a reviewed retry with a new command key", async ({
   page,
 }) => {
   await preparationFixture(page);
   let version = 4;
   const exits: { key: string; body: any }[] = [];
-  await page.route(
-    "**/api/v1/staff/reception/visits/visit-a/preparation",
-    (route) =>
-      route.fulfill({
-        json: { data: { visit: { ...row, status: "in_room", version } } },
-      }),
-  );
+  await dayResponse(page, () => [{ ...row, status: "in_room", version }]);
+  await preparationResponse(page, () => ({
+    visit: { ...row, status: "in_room", version },
+  }));
   await page.route("**/api/v1/staff/visits/visit-a/room-exit", (route) => {
     exits.push({
       key: route.request().headers()["idempotency-key"],
@@ -687,33 +693,34 @@ test("known room-exit version rejection requires explicit reviewed retry without
       },
     });
   });
-  await page
-    .getByRole("button", { name: "Maya Synthetic", exact: true })
-    .click();
-  await page
-    .getByRole("dialog")
+  await patientRow(page)
     .getByRole("button", { name: "Exit room", exact: true })
     .click();
-  await expect.poll(() => exits.length).toBe(1);
+  const dialog = page.getByRole("dialog", { name: "Exit room", exact: true });
+  await dialog.getByRole("button", { name: "Exit room", exact: true }).click();
+  await expect(
+    dialog.getByText("Record version changed", { exact: true }),
+  ).toBeVisible();
   await page.evaluate(() => (window as any).preparationRefresh());
-  const review = page.getByRole("button", {
+  const review = dialog.getByRole("button", {
     name: "Use reviewed current version",
     exact: true,
   });
   await expect(review).toBeVisible();
   expect(exits).toHaveLength(1);
   await review.click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Exit room", exact: true })
-    .click();
-  await expect.poll(() => exits.length).toBe(2);
-  expect(exits[0].body).toEqual({ version: 4 });
-  expect(exits[1].body).toEqual({ version: 5 });
+  await dialog
+    .getByLabel("Visit status after exit", { exact: true })
+    .selectOption("waiting");
+  await dialog.getByRole("button", { name: "Exit room", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(exits).toHaveLength(2);
+  expect(exits[0].body).toEqual({ version: 4, status: "post_consultation" });
+  expect(exits[1].body).toEqual({ version: 5, status: "waiting" });
   expect(exits[1].key).not.toBe(exits[0].key);
 });
 
-test("confirmed intake shows saved measurements after an asynchronous current-version refresh", async ({
+test("confirmed intake reloads saved measurements after an asynchronous current-version refresh", async ({
   page,
 }) => {
   await preparationFixture(page);
@@ -756,71 +763,18 @@ test("confirmed intake shows saved measurements after an asynchronous current-ve
     version = 4;
     return route.fulfill({ json: { data: { ...row, version } } });
   });
-  await page
-    .getByRole("button", { name: "Maya Synthetic", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", {
-    name: "Complete pre-visit details",
-  });
+  let dialog = await openAction(page);
   await dialog
     .getByLabel("Chief complaint", { exact: true })
     .fill("Reviewed synthetic cough");
   await dialog.getByLabel("Weight · kg", { exact: true }).fill("17.5");
-  await dialog
-    .getByRole("button", { name: "Save intake", exact: true })
-    .click();
-  await expect.poll(() => version).toBe(4);
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  dialog = await openAction(page);
   await expect(dialog.getByLabel("Weight · kg", { exact: true })).toHaveValue(
     "17.5",
   );
   await expect(
     dialog.getByLabel("Chief complaint", { exact: true }),
   ).toHaveValue("Reviewed synthetic cough");
-});
-
-test("shared task completion has readable Arabic and English labels for general and vaccine work", async ({
-  page,
-}) => {
-  for (const lang of ["ar", "en"]) {
-    await page.setContent(
-      `<html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><body><div id="root"></div></body></html>`,
-    );
-    const code = buildTaskLabelFixture({
-      stdin: {
-        contents: `import React from 'react';import {createRoot} from 'react-dom/client';import {TaskCompletion} from './src/clinical';import {AppContext} from './src/ui';import {dictionary} from './src/i18n';const lang=${JSON.stringify(lang)};createRoot(document.getElementById('root')).render(<AppContext.Provider value={{lang,t:key=>dictionary[lang][key]||key,actor:{id:'synthetic',portal:'staff',permissions:['tasks.manage']},online:true,refresh:0,changed:()=>{},notify:()=>{}}}><TaskCompletion task={{id:'synthetic-general',kind:'check',version:1}} stock={{}}/><TaskCompletion task={{id:'synthetic-vaccine',kind:'vaccination',version:1,body:{doseAmount:0,doseUnit:'ml',quantity:0}}} stock={{containers:[]}}/></AppContext.Provider>);`,
-        loader: "tsx",
-        resolveDir: process.cwd(),
-      },
-      bundle: true,
-      write: false,
-      platform: "browser",
-      format: "iife",
-      jsx: "automatic",
-      loader: { ".css": "empty" },
-    }).outputFiles[0].text;
-    await page.addScriptTag({ content: code });
-    await expect(
-      page.getByLabel(lang === "ar" ? "توثيق التنفيذ" : "Completion record", {
-        exact: true,
-      }),
-    ).toHaveCount(2);
-    for (const label of lang === "ar"
-      ? [
-          "العبوة",
-          "موضع الإعطاء",
-          "طريقة الإعطاء",
-          "كمية الجرعة المعطاة",
-          "وحدة الجرعة المعطاة",
-        ]
-      : [
-          "Container",
-          "Site",
-          "Route",
-          "Administered dose amount",
-          "Administered dose unit",
-        ])
-      await expect(page.getByLabel(label, { exact: true })).toBeVisible();
-    await expect(page.locator("body")).not.toContainText("ï؟½");
-    await expect(page.locator("body")).not.toContainText("�");
-  }
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Printer } from "lucide-react";
 import { api, parse, download, type Row } from "./api";
 import { Card, CommandForm, Field, State, useApp, useResource } from "./ui";
@@ -70,6 +70,10 @@ function PrescriptionEditor({
   const { actor, lang, online, drafts, changed, notify } = useApp(),
     ar = lang === "ar";
   const applicationWritable = useApplicationGate();
+  const formId = `prescription-form-${useId()}`;
+  const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
+    null,
+  );
   const mayPrint = hasPermission(actor, "records.print"),
     mayRead =
       hasPermission(actor, "clinical.read") ||
@@ -116,16 +120,25 @@ function PrescriptionEditor({
   }, [templates.data]);
   const template = published.find((t) => t.id === templateId);
   const values = {
-    medicines: prescriptionText(medicines),
+    medicines: prescriptionText(
+      medicines,
+      lang,
+      parse(template?.body)?.prescriptionStyle,
+    ),
     ...(instructions.trim() ? { instructions } : {}),
     ...(body.diagnosis ? { diagnosis: body.diagnosis } : {}),
   };
-  const previewKey = JSON.stringify([template?.id, template?.version, values]);
+  const previewKey = JSON.stringify([
+    template?.id,
+    template?.version,
+    values,
+    lang,
+  ]);
   const retain = (
     next: Row[],
     fields: Row = drafts.current[key]?.fields || { instructions },
   ) => {
-    drafts.current[key] = { fields, medicines: next, task: !!body.postTask };
+    drafts.current[key] = { fields, medicines: next };
     setArtifact(null);
     setPrintURL("");
   };
@@ -137,7 +150,7 @@ function PrescriptionEditor({
   };
   const canIssue =
     !!current &&
-    current.status === "signed" &&
+    ["draft", "signed"].includes(current.status) &&
     !editing &&
     !!medicines.length &&
     !!template &&
@@ -156,6 +169,7 @@ function PrescriptionEditor({
     try {
       const item = await api(`/staff/records/${current!.id}/print`, "POST", {
         templateId,
+        version: current!.version,
       });
       setArtifact(item);
       const response = await fetch(`/api/v1/staff/print-artifacts/${item.id}`, {
@@ -184,6 +198,8 @@ function PrescriptionEditor({
         )}
         <State resource={catalog}>{null}</State>
         <CommandForm
+          formId={formId}
+          actionsTarget={actionsTarget}
           editFirst={!!current}
           editKey={`${key}:${current?.version}`}
           reset={false}
@@ -225,7 +241,6 @@ function PrescriptionEditor({
                 ? {
                     version: current.version,
                     body: next,
-                    ...(signed ? { reason: v.reason } : {}),
                   }
                 : {
                     patientId,
@@ -259,56 +274,56 @@ function PrescriptionEditor({
               retain(medicineRef.current, { instructions: value });
             }}
           />
-          {current?.status === "signed" && (
-            <Field
-              name="reason"
-              label={ar ? "سبب تعديل الروشتة" : "Prescription amendment reason"}
-              required
-            />
-          )}
         </CommandForm>
-        {current?.status === "draft" &&
-          !editing &&
-          hasPermission(actor, "clinical.sign") && (
-            <button
-              className="primary"
-              disabled={!online || busy || !applicationWritable("clinical")}
-              onClick={async () => {
-                if (!applicationWritable("clinical") || !online || busy) return;
-                setBusy(true);
-                try {
-                  onSaved(
-                    await api(`/staff/records/${current.id}/sign`, "POST", {
-                      version: current.version,
-                    }),
-                  );
-                  changed();
-                } catch (e) {
-                  setError((e as Error).message);
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              {ar ? "توقيع الروشتة" : "Sign prescription"}
-            </button>
+        <div className="prescription-actions">
+          <div ref={setActionsTarget} className="prescription-save-actions" />
+          {mayPrint && (
+            <>
+              <button
+                type="button"
+                className="primary"
+                disabled={!canIssue}
+                onClick={issue}
+              >
+                <Printer size={18} />
+                {ar ? "طباعة" : "Print"}
+              </button>
+              {artifact && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    download(
+                      `/staff/print-artifacts/${artifact.id}`,
+                      "PraxisRX-prescription.pdf",
+                    ).catch((e) => notify(e.message, true))
+                  }
+                >
+                  {ar ? "تنزيل نسخة الطباعة" : "Download print copy"}
+                </button>
+              )}
+              {printURL && (
+                <a href={printURL} target="_blank" rel="noopener">
+                  {ar ? "فتح ملف الطباعة" : "Open print output"}
+                </a>
+              )}
+            </>
           )}
+        </div>
       </div>
       <aside
         className="prescription-preview-panel"
         data-ready={ready === previewKey}
       >
-        <h3>{ar ? "معاينة الروشتة" : "Prescription preview"}</h3>
         <State resource={templates}>{null}</State>
         {mayPrint ? (
           <>
-            <label className="field">
-              <span>
-                {ar
-                  ? "قالب ورق الروشتة الجاهز"
-                  : "Published preprinted prescription layout"}
-              </span>
+            <div className="field">
               <select
+                aria-label={
+                  ar
+                    ? "قالب ورق الروشتة الجاهز"
+                    : "Published preprinted prescription layout"
+                }
                 value={templateId}
                 disabled={busy || !online}
                 onChange={(e) => {
@@ -326,7 +341,7 @@ function PrescriptionEditor({
                   </option>
                 ))}
               </select>
-            </label>
+            </div>
             {!templates.loading && !published.length && (
               <p className="muted">
                 {ar
@@ -346,46 +361,23 @@ function PrescriptionEditor({
                 ? "صورة الروشتة للمعاينة فقط. تُطبع الأدوية والجرعات على ورق الروشتة الجاهز."
                 : "The paper image is a preview reference. Only medicine content is printed on the preprinted paper."}
             </p>
-            <div className="prescription-actions">
-              <button className="primary" disabled={!canIssue} onClick={issue}>
-                <Printer size={18} />
-                {ar ? "طباعة" : "Print"}
-              </button>
-              {artifact && (
-                <button
-                  onClick={() =>
-                    download(
-                      `/staff/print-artifacts/${artifact.id}`,
-                      "PraxisRX-prescription.pdf",
-                    ).catch((e) => notify(e.message, true))
-                  }
-                >
-                  {ar ? "تنزيل نسخة الطباعة" : "Download print copy"}
-                </button>
-              )}
-            </div>
             {printURL && (
-              <>
-                <iframe
-                  title={ar ? "ملف طباعة الروشتة" : "Prescription print output"}
-                  className="prescription-print-frame"
-                  src={printURL}
-                  onLoad={(e) => {
-                    try {
-                      e.currentTarget.contentWindow?.print();
-                    } catch {
-                      notify(
-                        ar
-                          ? "افتح نسخة الطباعة من الرابط للطباعة."
-                          : "Open the print copy to print.",
-                      );
-                    }
-                  }}
-                />
-                <a href={printURL} target="_blank" rel="noopener">
-                  {ar ? "فتح ملف الطباعة" : "Open print output"}
-                </a>
-              </>
+              <iframe
+                title={ar ? "ملف طباعة الروشتة" : "Prescription print output"}
+                className="prescription-print-frame"
+                src={printURL}
+                onLoad={(e) => {
+                  try {
+                    e.currentTarget.contentWindow?.print();
+                  } catch {
+                    notify(
+                      ar
+                        ? "افتح نسخة الطباعة من الرابط للطباعة."
+                        : "Open the print copy to print.",
+                    );
+                  }
+                }}
+              />
             )}
           </>
         ) : (

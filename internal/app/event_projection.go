@@ -19,6 +19,25 @@ func (a *App) projectEvent(ctx context.Context, user core.Actor, actor string, e
 	if projected, visible, handled, err := a.receptionEvent(ctx, user, actor, event); handled || err != nil {
 		return projected, visible, err
 	}
+	// File readers need collection invalidations for changes made by colleagues.
+	// Keep source identifiers private and leave existing author/admin events intact.
+	if user.Portal == "staff" && actor != user.ID && !core.CanAny(user, core.ReadPermissionEntry("settings.manage")) {
+		action, resource := "", ""
+		switch {
+		case (event.Action == "patient.create" || event.Action == "patient.update" || event.Action == "patient.guardian_demographics") && user.Can("patients.read"):
+			action, resource = "reception.identity.changed", "patients"
+		case event.Action == "profile.create" && user.Can("clinical.read"):
+			action, resource = "record.changed", "records"
+		case event.Action == "attachment.upload" && core.CanAny(user, core.ReadPermissionEntry("clinical.read|results.capture|attachments.upload")):
+			action, resource = "attachment.changed", "attachments"
+		case (event.Action == "binding.verify" || event.Action == "binding.revoke" || event.Action == "child.request") && core.CanAny(user, core.ReadPermissionEntry("guardians.manage")):
+			action, resource = "patient.family.changed", "patients"
+		}
+		if action != "" {
+			event.Action, event.Resource = action, resource
+			return event, true, nil
+		}
+	}
 	if user.Portal == "guardian" && (event.Action == "external.correct" || event.Action == "external.attachment") {
 		var patient string
 		err := a.Engine.DB.QueryRowContext(ctx, `WITH RECURSIVE chain(id,source_id,patient_id,record_id) AS (
@@ -95,6 +114,11 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 	}
 	queue := user.Can("queue.read") || core.CanAny(user, core.ReadPermissionEntry("queue.manage")) || core.CanAny(user, core.ReadPermissionEntry("visits.manage"))
 	intake := core.CanAny(user, core.ReadPermissionEntry("visits.intake"))
+	booking := core.CanAny(user, core.ReadPermissionEntry("appointments.manage|appointments.review"))
+	followupsChanged := func() (Event, bool, bool, error) {
+		event.Action, event.Resource = "reception.followups.changed", "followups"
+		return event, true, true, nil
+	}
 	prefix := func(values ...string) bool {
 		for _, value := range values {
 			if strings.HasPrefix(event.Action, value) {
@@ -108,15 +132,51 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 		event.Resource = "queue"
 		return event, true, true, nil
 	}
+	// Report readers get a coarse refresh, never payment/visit identifiers that
+	// their operational grants do not already expose.
+	if user.Can("reports.read") {
+		financialRead := core.CanAny(user, core.ReadPermissionEntry("payments.record|payments.verify|refunds.approve|refunds.execute"))
+		identityChange := event.Action == "patient.create" || event.Action == "patient.update" || event.Action == "patient.merge" || event.Action == "patient.guardian_demographics"
+		if (prefix("payment.", "transfer.", "refund.", "charge.", "register.") && !financialRead) ||
+			(prefix("visit.", "room.", "queue.") && !user.Can("patients.read") && !user.Can("clinical.read")) ||
+			(prefix("appointment.") && !user.Can("patients.read") && !core.CanAny(user, core.ReadPermissionEntry("appointments.manage"))) ||
+			(identityChange && !user.Can("patients.read")) {
+			event.Action, event.Resource = "reports.collections.changed", "collections"
+			return event, true, true, nil
+		}
+	}
 	if event.Action == "reception.preferences" {
 		return event, event.Resource == user.ID, true, nil
+	}
+	if event.Action == "settings.update" && event.Resource == "schedule" &&
+		!core.CanAny(user, core.ReadPermissionEntry("settings.manage")) && core.CanAny(user, "clinical.read|clinical.write|clinical.create") {
+		// Doctors need the public visit catalog refreshed without settings access.
+		event.Action, event.Resource = "clinic.visit-types.changed", "visit-types"
+		return event, true, true, nil
+	}
+	if event.Action == "settings.update" && event.Resource == "registrationSources" &&
+		!core.CanAny(user, core.ReadPermissionEntry("settings.manage")) && (queue || intake || booking || user.Can("patients.read") || user.Can("clinical.read") || user.Can("reports.read")) {
+		event.Action, event.Resource = "registration.sources.changed", "sources"
+		return event, true, true, nil
+	}
+	if event.Action == "settings.update" && event.Resource == "vitals" &&
+		!core.CanAny(user, core.ReadPermissionEntry("settings.manage")) && (queue || intake) {
+		// Reception needs fresh admission eligibility without access to settings.
+		return changed()
 	}
 	if prefix("room.", "visit.", "queue.") {
 		if user.Can("patients.read") {
 			return event, false, false, nil
 		}
+		if user.Can("clinical.read") {
+			event.Action, event.Resource = "visit.changed", "visits"
+			return event, true, true, nil
+		}
 		if queue {
 			return changed()
+		}
+		if booking {
+			return followupsChanged()
 		}
 		if intake {
 			var present bool
@@ -141,6 +201,9 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 		if user.Can("patients.read") || core.CanAny(user, core.ReadPermissionEntry("appointments.manage")) {
 			return event, true, true, nil
 		}
+		if booking {
+			return followupsChanged()
+		}
 		if queue {
 			switch event.Action {
 			case "appointment.book", "appointment.update", "appointment.swap", "appointment.reorder", "appointment.cancel", "appointment.no_show", "appointment.funding", "appointment.restore":
@@ -153,7 +216,7 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 	}
 	if event.Action == "patient.update" || event.Action == "patient.merge" || event.Action == "patient.guardian_demographics" {
 		if event.Action == "patient.merge" && !queue && !intake && !user.Can("patients.read") && actor != user.ID && !core.CanAny(user, core.ReadPermissionEntry("settings.manage")) {
-			for _, permission := range []string{"clinical.read", "clinical.sign", "results.capture", "attachments.upload", "tasks.manage", "payments.record", "payments.verify", "refunds.request", "refunds.approve", "refunds.execute", "chat.use", "guardians.manage"} {
+			for _, permission := range []string{"clinical.read", "clinical.sign", "results.capture", "attachments.upload", "payments.record", "payments.verify", "refunds.request", "refunds.approve", "refunds.execute", "chat.use", "guardians.manage"} {
 				if core.CanAny(user, core.ReadPermissionEntry(permission)) {
 					event.Action = "patient.family.changed"
 					event.Resource = "patients"
@@ -169,7 +232,7 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 			event.Resource = "patients"
 			return event, true, true, nil
 		}
-		if queue || core.CanAny(user, core.ReadPermissionEntry("appointments.manage")) {
+		if queue || booking {
 			return identityChanged()
 		}
 		if intake {
@@ -188,6 +251,9 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 	financialAllowed := core.CanAny(user, core.ReadPermissionEntry("payments.record|payments.verify|refunds.approve|refunds.execute"))
 	clinicalAllowed := user.Can("clinical.read") || ((prefix("test.", "external.")) && core.CanAny(user, core.ReadPermissionEntry("results.capture"))) || (prefix("external.") && user.Can("clinical.sign"))
 	limitedRefresh := (financial && !financialAllowed) || (clinical && !clinicalAllowed)
+	if limitedRefresh && clinical && booking && !queue {
+		return followupsChanged()
+	}
 	if limitedRefresh && queue {
 		return changed()
 	}
@@ -200,8 +266,9 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
  UNION SELECT patient_id FROM payments WHERE id=? UNION SELECT patient_id FROM charges WHERE id=? UNION SELECT patient_id FROM payment_reports WHERE id=?
  UNION SELECT p.patient_id FROM refunds r JOIN payments p ON p.id=r.payment_id WHERE r.id=?
  UNION SELECT patient_id FROM visits WHERE id=? AND ?='refund.visit.request'
+ UNION SELECT patient_id FROM reception_refunds WHERE scope_id=? AND ?='refund.reception.execute'
  ) SELECT EXISTS(SELECT 1 FROM visits v JOIN affected a ON a.patient_id=v.patient_id WHERE v.status IN ('waiting','in_room','post_consultation'))`,
-			event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Action).Scan(&present)
+			event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Resource, event.Action, event.Resource, event.Action).Scan(&present)
 		if err != nil {
 			return Event{}, false, true, err
 		}

@@ -8,18 +8,18 @@ import {
   ClipboardPlus,
   Eraser,
   Pencil,
-  Plus,
   Search,
-  Trash2,
   UserRound,
   UsersRound,
 } from "lucide-react";
 import { BookingRequestDialog } from "./booking-request-dialog";
-import { FollowupBookingDialog } from "./followup-booking-dialog";
-import type { BookingRequest } from "./reception-model";
+import type { BookingRequest, FollowupBookingRequest } from "./reception-model";
 import { api, ApiError, field, list, parse, type Row } from "./api";
 import { useApp, useResource, day, date, timestamp, money } from "./ui";
-import { PatientNationalIdField } from "./patient-national-id";
+import {
+  PatientRegistrationFields,
+  contactHasDetails,
+} from "./patient-registration-fields";
 import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { PatientName } from "./patient-name";
 import {
@@ -34,11 +34,7 @@ import {
 } from "./patient-search";
 import { PatientDemographics } from "./patient-demographics";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
-import {
-  PatientBirthFields,
-  patientBirthPayload,
-  patientBirthDate,
-} from "./patient-birth";
+import { patientBirthPayload, patientBirthDate } from "./patient-birth";
 import { VisitIntake } from "./visit-intake";
 import {
   MeasurementFieldInput,
@@ -47,6 +43,10 @@ import {
 import { registrationMeasurements } from "./intake-measurements";
 import { VisitPaymentChoice } from "./visit-payment-choice";
 import { ReceptionBookingEditFields } from "./reception-booking-edit";
+import {
+  RegistrationSourceSelect,
+  useRegistrationSources,
+} from "./registration-sources";
 import "./reception-dialogs.css";
 import "./registration-design.css";
 import {
@@ -66,11 +66,6 @@ import {
   receptionAppointmentDay,
   type ReceptionRow,
 } from "./reception-model";
-function contactHasDetails(contact: Row) {
-  return Object.values(contact).some(
-    (value) => String(value ?? "").trim() !== "",
-  );
-}
 function newRegistrationVisitSections(): ReceptionDraft["sections"] {
   return {
     arrival: { paymentMode: "cash" },
@@ -83,7 +78,7 @@ type RegistrationDialogProps = {
   appointment?: Row;
   visit?: ReceptionRow;
   bookingRequest?: BookingRequest;
-  followupTask?: Row;
+  followupRequest?: FollowupBookingRequest;
   initialMode: "arrival" | "booking";
   newPatient?: boolean;
   patientOnly?: boolean;
@@ -92,14 +87,7 @@ type RegistrationDialogProps = {
 };
 export function RegistrationDialog(props: RegistrationDialogProps) {
   const [resetRevision, setResetRevision] = useState(0);
-  return !props.patientOnly && props.followupTask ? (
-    <FollowupBookingDialog
-      clinic={props.clinic}
-      task={props.followupTask}
-      onClose={props.onClose}
-      onSaved={props.onSaved}
-    />
-  ) : !props.patientOnly && props.bookingRequest ? (
+  return !props.patientOnly && props.bookingRequest ? (
     <BookingRequestDialog
       clinic={props.clinic}
       request={props.bookingRequest}
@@ -120,6 +108,7 @@ function RegularRegistrationDialog({
   patient,
   appointment,
   visit,
+  followupRequest,
   initialMode,
   newPatient = false,
   patientOnly = false,
@@ -131,6 +120,7 @@ function RegularRegistrationDialog({
   patient?: Row;
   appointment?: Row;
   visit?: ReceptionRow;
+  followupRequest?: FollowupBookingRequest;
   initialMode: "arrival" | "booking";
   newPatient?: boolean;
   patientOnly?: boolean;
@@ -157,15 +147,17 @@ function RegularRegistrationDialog({
   const key = useRef(
     patientOnly
       ? "registration:patient-only:create"
-      : visit
-        ? `registration:visit:${visit.visitId}`
-        : appointment
-          ? `registration:appointment:${appointment.id}`
-          : patient
-            ? `registration:patient:${patient.id}`
-            : newPatient
-              ? "registration:create"
-              : "registration:new",
+      : followupRequest
+        ? `registration:followup:${followupRequest.id}:${followupRequest.recordVersion}`
+        : visit
+          ? `registration:visit:${visit.visitId}`
+          : appointment
+            ? `registration:appointment:${appointment.id}`
+            : patient
+              ? `registration:patient:${patient.id}`
+              : newPatient
+                ? "registration:create"
+                : "registration:new",
   ).current;
   const owner = useRef(actor?.id).current;
   const [draft] = useState<ReceptionDraft>(() => {
@@ -180,6 +172,9 @@ function RegularRegistrationDialog({
       !previous.legacyIntake &&
       Object.keys(previous.sections).every((section) =>
         ["arrival", "booking"].includes(section),
+      ) &&
+      !Object.values(previous.sections).some((values) =>
+        String(values.doctorNote ?? "").trim(),
       ) &&
       previous.completedStages.length === 0 &&
       Object.keys(previous.attempts).length === 0 &&
@@ -217,8 +212,16 @@ function RegularRegistrationDialog({
       },
       completedStages: [],
       versions: {},
-      sections:
-        appointment || visit || patientOnly
+      sections: followupRequest
+        ? {
+            booking: {
+              ...newRegistrationVisitSections().booking,
+              day: followupRequest.requestedDate,
+              visitType: followupRequest.visitType,
+              source: "doctor-followup",
+            },
+          }
+        : appointment || visit || patientOnly
           ? {}
           : newRegistrationVisitSections(),
       attempts: {},
@@ -362,6 +365,7 @@ function RegularRegistrationDialog({
         day: receptionAppointmentDay(appointment),
         source: appointment.source || "staff",
         notes: appointment.notes || "",
+        doctorNote: appointment.doctorNote || "",
         paymentMode: appointment.paymentMode || "later",
         transferType: appointment.transferType,
       };
@@ -383,7 +387,9 @@ function RegularRegistrationDialog({
     }
   }, []);
   const patientRecord = useResource<Row>(
-    (!selected || receptionPatientReference(selected) === "—") &&
+    (followupRequest ||
+      !selected ||
+      receptionPatientReference(selected) === "—") &&
       draft.context.patientId &&
       c.registryRead &&
       !receptionAccessPending
@@ -400,6 +406,50 @@ function RegularRegistrationDialog({
       : null,
   );
   const types = list(config.data?.schedule?.visitTypes || clinic.visitTypes);
+  const sourceSettings = useRegistrationSources();
+  const sourceAttempt =
+    draft.attempts[
+      mode === "booking"
+        ? editingBooking
+          ? "appointment.update"
+          : "appointment.book"
+        : "visit.arrive"
+    ];
+  const attemptedSource =
+    sourceAttempt &&
+    (sourceAttempt.status !== "pending" ||
+      isReceptionAttemptRunning(sourceAttempt))
+      ? (sourceAttempt.body.source as string | undefined)
+      : undefined;
+  const sourceCandidate =
+    attemptedSource ||
+    fields.source ||
+    pinned?.source ||
+    (mode === "booking"
+      ? sourceSettings.value.defaultBooking
+      : sourceSettings.value.defaultRegistration);
+  const sourceChoices = sourceSettings.options(
+    attemptedSource || pinned?.source,
+  );
+  const registrationSource = sourceChoices.some(
+    (source) => source.id === sourceCandidate,
+  )
+    ? sourceCandidate
+    : followupRequest && sourceCandidate === "doctor-followup"
+      ? sourceSettings.value.defaultBooking
+      : "";
+  const registrationMetadataNeedsSave = (result: Row) => {
+    const recorded = result.registration;
+    if (recorded)
+      return (
+        recorded.source !== registrationSource ||
+        (fields.notes !== undefined && recorded.notes !== fields.notes)
+      );
+    return (
+      registrationSource !== (pinned?.source || "walk-in") ||
+      fields.notes !== undefined
+    );
+  };
   const intakeSettings = useResource<Row>(
     !patientOnly && intakeCreate && !receptionAccessPending
       ? "/staff/reception/intake-settings"
@@ -707,6 +757,9 @@ function RegularRegistrationDialog({
     const hasPatientData =
       draft.legacyIntake ||
       resultFiles.current.length > 0 ||
+      Object.values(draft.sections).some((values) =>
+        String(values.doctorNote ?? "").trim(),
+      ) ||
       Object.entries(draft.sections).some(
         ([section, values]) =>
           !["arrival", "booking"].includes(section) &&
@@ -1087,9 +1140,7 @@ function RegularRegistrationDialog({
       ) {
         const needsContinuation =
           mode === "arrival" &&
-          (fields.notes !== undefined ||
-            (!!fields.source &&
-              fields.source !== (pinned?.source || "walk-in")) ||
+          (registrationMetadataNeedsSave(result) ||
             !!resultFields.order?.id ||
             !!resultFields.name ||
             resultFiles.current.length > 0);
@@ -1145,6 +1196,8 @@ function RegularRegistrationDialog({
       uncertain ||
       !online ||
       bookingReviewRequired ||
+      (!patientOnly && !sourceSettings.ready) ||
+      (!patientOnly && !registrationSource) ||
       bookingEdit.locked
     )
       return;
@@ -1161,6 +1214,11 @@ function RegularRegistrationDialog({
         reportInvalid(invalid);
         return;
       }
+      if (!patientOnly)
+        draft.sections[section] = {
+          ...draft.sections[section],
+          source: registrationSource,
+        };
       if (creating) {
         const patientForm = document.getElementById(
           "registration-new-patient-fields",
@@ -1207,6 +1265,12 @@ function RegularRegistrationDialog({
           : "visit.arrive";
       const body: Row = {
         ...(!editingBooking ? { patientId: draft.context.patientId } : {}),
+        ...(followupRequest && !editingBooking
+          ? {
+              followupRecordId: followupRequest.id,
+              followupRecordVersion: followupRequest.recordVersion,
+            }
+          : {}),
         visitType,
         priority,
         paymentMode: fields.paymentMode || "later",
@@ -1220,8 +1284,12 @@ function RegularRegistrationDialog({
       if (mode === "booking")
         Object.assign(body, {
           day: bookingDay,
-          source: fields.source || "staff",
+          source: registrationSource,
           notes: fields.notes || "",
+          ...(fields.doctorNote !== undefined ||
+          pinned?.doctorNote !== undefined
+            ? { doctorNote: fields.doctorNote ?? pinned?.doctorNote ?? "" }
+            : {}),
           ...(!editingBooking &&
           intakeCreate &&
           intakeFields.chiefComplaint !== undefined
@@ -1235,6 +1303,11 @@ function RegularRegistrationDialog({
         });
       else
         Object.assign(body, {
+          source: registrationSource,
+          ...(fields.notes !== undefined ? { notes: fields.notes } : {}),
+          ...(fields.doctorNote !== undefined
+            ? { doctorNote: fields.doctorNote }
+            : {}),
           slotAt: pinned
             ? pinned.startAt || pinned.slotAt
             : fields.slotAt
@@ -1273,10 +1346,7 @@ function RegularRegistrationDialog({
           );
       if (!saved || !ownsStage(stage)) return;
       if (mode === "arrival") {
-        if (
-          (fields.source && fields.source !== (pinned?.source || "walk-in")) ||
-          fields.notes !== undefined
-        ) {
+        if (registrationMetadataNeedsSave(saved)) {
           const updated = await execute(
             "visit.registration",
             "/staff/visits/" + encodeURIComponent(saved.id) + "/registration",
@@ -1284,8 +1354,11 @@ function RegularRegistrationDialog({
               version: Number(field(saved, "version")),
               visitType,
               priority,
-              source: fields.source || pinned?.source || "walk-in",
+              source: registrationSource,
               notes: fields.notes ?? pinned?.notes ?? "",
+              ...(fields.doctorNote !== undefined
+                ? { doctorNote: fields.doctorNote }
+                : {}),
               reason: ar
                 ? "استكمال بيانات التسجيل عند إثبات الحضور"
                 : "Complete registration details at arrival",
@@ -1559,7 +1632,13 @@ function RegularRegistrationDialog({
     return null;
   const hasSaveFooter = !visit && allowed && !editing;
   const showPatientLookup =
-    !patientOnly && !visit && !pinned && !creating && !editing && !registered;
+    !followupRequest &&
+    !patientOnly &&
+    !visit &&
+    !pinned &&
+    !creating &&
+    !editing &&
+    !registered;
   const needsPatientSelection = showPatientLookup && !draft.context.patientId;
   const errorFeedback = duplicate.review ? (
     <PatientDuplicateNotice matches={duplicate.review.matches} />
@@ -1601,7 +1680,8 @@ function RegularRegistrationDialog({
             </div>
           </div>
         )}
-        {c.registryCreate &&
+        {!followupRequest &&
+          c.registryCreate &&
           !showPatientLookup &&
           (editing ? (
             <button
@@ -1796,6 +1876,8 @@ function RegularRegistrationDialog({
               bookingReviewRequired ||
               (!creating && !draft.context.patientId) ||
               (!patientOnly && !visitType) ||
+              (!patientOnly && !sourceSettings.ready) ||
+              (!patientOnly && !registrationSource) ||
               (!patientOnly && mode === "booking" && !bookingDay)
             }
             onClick={() => void save()}
@@ -1830,7 +1912,7 @@ function RegularRegistrationDialog({
                       : "Save"}
           </button>
         )}
-        {!registered && !pinned && (
+        {!followupRequest && !registered && !pinned && (
           <button
             type="button"
             className="registration-clear"
@@ -2069,240 +2151,13 @@ function RegularRegistrationDialog({
             className="registration-new-fields"
             aria-label={ar ? "بيانات المريض" : "Patient details"}
           >
-            <div className="reception-dialog-fields registration-new-grid">
-              <PatientNationalIdField
-                values={patientFields}
-                onChange={patientEdited}
-                referenceDay={queueDay.data?.day}
-              />
-              <label className="field registration-name-field">
-                <span>
-                  {t("name")}{" "}
-                  <span className="registration-required" aria-hidden="true">
-                    *
-                  </span>
-                </span>
-                <input
-                  name="name"
-                  aria-label={t("name")}
-                  placeholder={
-                    ar
-                      ? "أدخل الاسم الكامل للمريض"
-                      : "Enter the patient's full name"
-                  }
-                  required
-                  value={patientFields.name || ""}
-                  onChange={(e) => patientEdited({ name: e.target.value })}
-                />
-              </label>
-              <PatientBirthFields
-                values={patientFields}
-                onChange={patientEdited}
-                referenceDay={queueDay.data?.day}
-                compactAge
-                hideDateLabel
-              />
-              <label className="field registration-phone-field">
-                <span>
-                  {t("phone")}{" "}
-                  <span className="registration-required" aria-hidden="true">
-                    *
-                  </span>
-                </span>
-                <input
-                  name="phone"
-                  aria-label={t("phone")}
-                  type="tel"
-                  lang="en"
-                  placeholder={
-                    ar ? "أدخل رقم الهاتف" : "Enter the phone number"
-                  }
-                  required
-                  value={patientFields.phone || ""}
-                  onChange={(e) => patientEdited({ phone: e.target.value })}
-                />
-              </label>
-              <label className="field registration-address-field">
-                <span>
-                  {t("address")}{" "}
-                  <small className="registration-disclosure-hint">
-                    ({ar ? "اختياري" : "Optional"})
-                  </small>
-                </span>
-                <input
-                  name="address"
-                  aria-label={t("address")}
-                  placeholder={
-                    ar ? "أدخل عنوان السكن" : "Enter the home address"
-                  }
-                  value={patientFields.address || ""}
-                  onChange={(e) => patientEdited({ address: e.target.value })}
-                />
-              </label>
-              {patientOnly ? (
-                <fieldset
-                  className="registration-gender-field"
-                  role="radiogroup"
-                  aria-label={t("gender")}
-                >
-                  <legend>
-                    {t("gender")}{" "}
-                    <span className="registration-required" aria-hidden="true">
-                      *
-                    </span>
-                  </legend>
-                  <div className="registration-gender-choice">
-                    {(["male", "female"] as const).map((value) => {
-                      return (
-                        <label key={value}>
-                          <input
-                            type="radio"
-                            name="gender"
-                            value={value}
-                            aria-label={t(value)}
-                            required
-                            checked={patientFields.gender === value}
-                            onChange={() => patientEdited({ gender: value })}
-                          />
-                          <span>{t(value)}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-              ) : (
-                <label className="field registration-gender-field">
-                  <span>
-                    {t("gender")}{" "}
-                    <span className="registration-required" aria-hidden="true">
-                      *
-                    </span>
-                  </span>
-                  <select
-                    name="gender"
-                    aria-label={t("gender")}
-                    required
-                    value={
-                      ["male", "female"].includes(patientFields.gender)
-                        ? patientFields.gender
-                        : ""
-                    }
-                    onChange={(e) => patientEdited({ gender: e.target.value })}
-                  >
-                    <option value="" disabled>
-                      {ar ? "اختر النوع" : "Select gender"}
-                    </option>
-                    {["male", "female"].map((value) => (
-                      <option key={value} value={value}>
-                        {t(value)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-            </div>
-            <details className="registration-contact-details" open>
-              <summary>
-                <UsersRound size={18} aria-hidden="true" />
-                <span>
-                  {ar ? "جهات الاتصال والأسرة" : "Contact persons and family"}
-                </span>
-                <small className="registration-disclosure-hint">
-                  {ar ? "اختياري" : "Optional"}
-                </small>
-              </summary>
-              <div className="registration-contact-list">
-                {patientContacts.map((contact, index) => (
-                  <div className="registration-contact-card" key={index}>
-                    <div className="registration-contact-heading">
-                      <span className="registration-contact-title">
-                        <UserRound size={16} aria-hidden="true" />
-                        {ar
-                          ? `جهة اتصال ${index + 1}`
-                          : `Contact person ${index + 1}`}
-                      </span>
-                      <button
-                        className="registration-contact-remove"
-                        type="button"
-                        aria-label={
-                          ar
-                            ? `حذف جهة اتصال ${index + 1}`
-                            : `Remove contact person ${index + 1}`
-                        }
-                        onClick={() =>
-                          patientEdited({
-                            contacts: patientContacts.filter(
-                              (_, i) => i !== index,
-                            ),
-                          })
-                        }
-                      >
-                        <Trash2 size={15} aria-hidden="true" />
-                        {ar ? "حذف" : "Remove"}
-                      </button>
-                    </div>
-                    <div className="reception-dialog-fields registration-contact-fields">
-                      {["name", "phone", "relationship", "address"].map(
-                        (name) => (
-                          <label className="field" key={name}>
-                            <span>{t(name)}</span>
-                            <input
-                              required={
-                                (name === "name" || name === "relationship") &&
-                                contactHasDetails(contact)
-                              }
-                              aria-label={`${t(name)} ${index + 1}`}
-                              type={name === "phone" ? "tel" : "text"}
-                              placeholder={
-                                ar
-                                  ? {
-                                      name: "اسم جهة الاتصال",
-                                      phone: "رقم الهاتف",
-                                      relationship: "مثل: الأب أو الأم",
-                                      address: "عنوان جهة الاتصال",
-                                    }[name]
-                                  : {
-                                      name: "Contact person's name",
-                                      phone: "Phone number",
-                                      relationship:
-                                        "For example, father or mother",
-                                      address: "Contact address",
-                                    }[name]
-                              }
-                              value={contact[name] || ""}
-                              onChange={(e) =>
-                                patientEdited({
-                                  contacts: patientContacts.map((item, i) =>
-                                    i === index
-                                      ? { ...item, [name]: e.target.value }
-                                      : item,
-                                  ),
-                                })
-                              }
-                            />
-                          </label>
-                        ),
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <button
-                className="registration-contact-add"
-                type="button"
-                onClick={() =>
-                  patientEdited({
-                    contacts: [
-                      ...patientContacts,
-                      { name: "", phone: "", relationship: "", address: "" },
-                    ],
-                  })
-                }
-              >
-                <Plus size={16} aria-hidden="true" />
-                {ar ? "إضافة جهة اتصال" : "Add contact person"}
-              </button>
-            </details>
+            <PatientRegistrationFields
+              values={patientFields}
+              contacts={patientContacts}
+              onChange={patientEdited}
+              referenceDay={queueDay.data?.day}
+              genderChoices={patientOnly}
+            />
           </fieldset>
         )}
         {!showPatientLookup && !editingBooking && patientIdentity}
@@ -2314,7 +2169,8 @@ function RegularRegistrationDialog({
               visitType,
               priority,
               day: bookingDay,
-              source: fields.source || pinned?.source || "staff",
+              source: registrationSource,
+              doctorNote: fields.doctorNote ?? pinned?.doctorNote ?? "",
             }}
             onChange={edited}
           />
@@ -2331,7 +2187,7 @@ function RegularRegistrationDialog({
                 </div>
               )}
               <div className="row-actions registration-mode-choice">
-                {c.visitCreate && (
+                {c.visitCreate && !followupRequest && (
                   <button
                     type="button"
                     disabled={!!uncertain || busy || !!pinned || registered}
@@ -2427,35 +2283,16 @@ function RegularRegistrationDialog({
                         ? "مصدر التسجيل / الحجز"
                         : "Registration / booking source"}
                     </span>
-                    <select
-                      aria-label={
+                    <RegistrationSourceSelect
+                      label={
                         ar
                           ? "مصدر التسجيل / الحجز"
                           : "Registration / booking source"
                       }
-                      value={
-                        fields.source ||
-                        pinned?.source ||
-                        (mode === "booking" ? "staff" : "walk-in")
-                      }
-                      onChange={(e) => edited({ source: e.target.value })}
-                    >
-                      {[
-                        "walk-in",
-                        "phone",
-                        "guardian",
-                        "staff",
-                        "doctor-followup",
-                      ].map((value) => (
-                        <option key={value} value={value}>
-                          {value === "doctor-followup"
-                            ? ar
-                              ? "إعادة الطبيب"
-                              : "Doctor follow-up"
-                            : receptionLabel(value, lang)}
-                        </option>
-                      ))}
-                    </select>
+                      value={registrationSource}
+                      current={attemptedSource || pinned?.source}
+                      onChange={(source) => edited({ source })}
+                    />
                   </label>
                   <label className="field wide registration-notes-field">
                     <span>{ar ? "ملاحظات" : "Organizational notes"}</span>
@@ -2468,6 +2305,15 @@ function RegularRegistrationDialog({
                       }
                       value={fields.notes ?? pinned?.notes ?? ""}
                       onChange={(e) => edited({ notes: e.target.value })}
+                    />
+                  </label>
+                  <label className="field wide registration-doctor-note-field">
+                    <span>{ar ? "ملاحظة للطبيب" : "Note to doctor"}</span>
+                    <textarea
+                      aria-label={ar ? "ملاحظة للطبيب" : "Note to doctor"}
+                      rows={2}
+                      value={fields.doctorNote ?? pinned?.doctorNote ?? ""}
+                      onChange={(e) => edited({ doctorNote: e.target.value })}
                     />
                   </label>
                   <div className="registration-payment wide">
@@ -2669,10 +2515,18 @@ function RegularRegistrationDialog({
             ] || review.visitType}{" "}
             · · {receptionLabel(review.priority, lang)} · {review.notes}
           </p>
+          {review.doctorNote?.trim() && (
+            <p className="registration-reviewed-doctor-note">
+              {ar ? "ملاحظة للطبيب" : "Note to doctor"}: {review.doctorNote}
+            </p>
+          )}
           <button
             onClick={() => {
               draft.sections[editingBooking ? "booking" : "arrival"] = {
                 ...(editingBooking ? fields : {}),
+                ...(fields.doctorNote !== undefined
+                  ? { doctorNote: fields.doctorNote }
+                  : {}),
                 appointment: structuredClone(review),
                 visitType: editingBooking
                   ? fields.visitType || review.visitType

@@ -1,6 +1,8 @@
 import { resourceAccess } from "./permissions";
 import { type Row } from "./api";
-import { Card, useApp, useResource } from "./ui";
+import { useApp, useResource } from "./ui";
+import { UsersRound } from "lucide-react";
+import { PatientFilePanel } from "./patient-file-panel";
 import { hasPermission } from "./workspace-model";
 import {
   BindingReview,
@@ -24,36 +26,41 @@ export function PatientGuardianLinks({
   );
   if (!allowed) return null;
   return (
-    <>
-      <Card
-        title={
-          ar
-            ? "روابط الأسرة والتحقق الحضوري"
-            : "Family links and in-person verification"
-        }
-      >
-        <p className="callout">
-          {ar
-            ? "التحقق من العلاقة يحتاج حضور الطفل فعليًا ومراجعة الهوية في العيادة. طلب الحجز أو الموعد المستقبلي وحده لا يُثبت العلاقة."
-            : "Relationship verification requires actual attendance and identity review in the clinic. A booking request or future appointment alone is insufficient."}
-        </p>
-        {visitId && (
-          <p>
-            {ar ? "الزيارة المحددة: " : "Selected visit: "}
-            {visitId}
+    <div className="file-family-layout">
+      <div className="file-section-stack">
+        <PatientFilePanel
+          icon={UsersRound}
+          title={
+            ar
+              ? "روابط الأسرة والتحقق الحضوري"
+              : "Family links and in-person verification"
+          }
+        >
+          <p className="callout">
+            {ar
+              ? "التحقق من العلاقة يحتاج حضور الطفل فعليًا ومراجعة الهوية في العيادة. طلب الحجز أو الموعد المستقبلي وحده لا يُثبت العلاقة."
+              : "Relationship verification requires actual attendance and identity review in the clinic. A booking request or future appointment alone is insufficient."}
           </p>
-        )}
-        <BindingReview patientId={patient.id} />
-        {hasPermission(actor, "guardians.create") && (
-          <VerifyBinding
-            patientId={patient.id}
-            guardians={guardians.data || []}
-          />
-        )}
-      </Card>
-      <ChildRequestReview patientId={patient.id} />
-      <ProvisionGuardian />
-      <GuardianCredentialRecovery guardians={guardians.data || []} />
-    </>
+          {visitId && (
+            <p>
+              {ar ? "الزيارة المحددة: " : "Selected visit: "}
+              {visitId}
+            </p>
+          )}
+          <BindingReview patientId={patient.id} />
+          {hasPermission(actor, "guardians.create") && (
+            <VerifyBinding
+              patientId={patient.id}
+              guardians={guardians.data || []}
+            />
+          )}
+        </PatientFilePanel>
+        <ChildRequestReview patientId={patient.id} />
+      </div>
+      <div className="file-section-stack">
+        <ProvisionGuardian />
+        <GuardianCredentialRecovery guardians={guardians.data || []} />
+      </div>
+    </div>
   );
 }

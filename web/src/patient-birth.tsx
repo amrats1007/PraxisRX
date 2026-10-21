@@ -64,7 +64,6 @@ export function PatientBirthFields({
   const ageEntered = ["ageYears", "ageMonths", "ageDays"].some(
     (key) => String(values[key] ?? "").trim() !== "",
   );
-  const estimated = values.dobEstimated ?? patient?.dobEstimated;
   return (
     <div
       className={`patient-birth-fields wide${compactAge ? " patient-birth-fields--compact-age" : ""}`}
@@ -125,13 +124,6 @@ export function PatientBirthFields({
               onChange({ dob: event.target.value, dobEstimated: false })
             }
           />
-          {(estimated === true || estimated === "true") && (
-            <small>
-              {ar
-                ? "تاريخ ميلاد تقريبي محسوب من السن المسجل."
-                : "Estimated birth date calculated from the recorded age."}
-            </small>
-          )}
         </label>
       ) : (
         <div

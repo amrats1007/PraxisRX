@@ -110,43 +110,6 @@ func TestSecretaryCanReadOrderWithoutGeneralClinicalRead(t *testing.T) {
 		t.Fatal("general clinical read broadened", w.Code)
 	}
 }
-func TestAssistantVaccineFulfillmentUsesSignedDoctorOrderAndEnteredDose(t *testing.T) {
-	h := setup(t)
-	product := h.create("stock/products", `{"name":"Vaccine","unit":"dose","unitsPerContainer":5,"lowStock":1,"openHours":4}`, "product")
-	receipt := h.expect("staff", "stock/receive", `{"productId":"`+product+`","lotNumber":"L","expiresAt":"2026-10-08T00:00:00Z","containers":1}`, "receive", 200)
-	container := receipt["data"].(map[string]any)["containerIds"].([]any)[0].(string)
-	sourceBody := `{"postTask":{"kind":"vaccine","title":"Give vaccine","productId":"` + product + `","quantity":1,"doseAmount":0.5,"doseUnit":"ml"}}`
-	if _, err := h.db.Exec(`INSERT INTO records(id,patient_id,visit_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('order','p','v','vaccine_plan',?,'signed','s','2026-10-06T09:00:00Z','s','2026-10-06T09:00:00Z')`, sourceBody); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := h.db.Exec(`INSERT INTO room_sessions(id,visit_id,entered_at,entered_by,exited_at,exited_by) VALUES('room','v','2026-10-06T08:55:00Z','s','2026-10-06T09:00:00Z','s')`); err != nil {
-		t.Fatal(err)
-	}
-	taskBody := `{"productId":"` + product + `","quantity":1,"doseAmount":0.5,"doseUnit":"ml"}`
-	if _, err := h.db.Exec(`INSERT INTO tasks(id,patient_id,visit_id,record_id,title,kind,body,created_at) VALUES('task','p','v','order','Give vaccine','vaccine',?,'2026-10-06T09:00:00Z')`, taskBody); err != nil {
-		t.Fatal(err)
-	}
-	perms := []string{"tasks.manage", "stock.manage", "vaccinations.administer"}
-	code, out := h.actorCall(perms, "tasks/task/complete", `{"version":1,"status":"completed","containerId":"`+container+`","result":{"doseAmount":0.6,"doseUnit":"ml","site":"arm"}}`, "wrong-dose")
-	if code != 409 {
-		t.Fatal(code, out)
-	}
-	code, out = h.actorCall(perms, "tasks/task/complete", `{"version":1,"status":"completed","containerId":"`+container+`","result":{"doseAmount":0.5,"doseUnit":"ml","site":"arm"}}`, "complete")
-	if code != 200 {
-		t.Fatal(code, out)
-	}
-	var balance, admin int
-	h.db.QueryRow("SELECT SUM(quantity) FROM stock_movements WHERE container_id=?", container).Scan(&balance)
-	h.db.QueryRow("SELECT COUNT(*) FROM records WHERE kind='vaccination' AND json_extract(body,'$.doctorOrderId')='order' AND json_extract(body,'$.doseAmount')=0.5").Scan(&admin)
-	if balance != 4 || admin != 1 {
-		t.Fatal(balance, admin)
-	}
-	code, _ = h.actorCall(perms, "vaccinations", `{"patientId":"p","productId":"`+product+`","quantity":1,"body":{"site":"arm"},"discrepancyReason":"external"}`, "direct")
-	if code != 403 {
-		t.Fatal("assistant bypassed doctor order", code)
-	}
-}
-
 func TestStaffCanonicalHistoryIncludesSourceOrdersAndChargesWithoutGuardianUnion(t *testing.T) {
 	h := setup(t)
 	h.create("test-orders", `{"patientId":"p","name":"Source lab","category":"lab"}`, "order")

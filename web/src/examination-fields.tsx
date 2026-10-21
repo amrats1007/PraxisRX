@@ -1,5 +1,11 @@
 import type { Row } from "./api";
 import { useApp } from "./ui";
+import { examinationLabel } from "./examination-values";
+export {
+  examinationAnswer,
+  examinationLabel,
+  hasExaminationOptions,
+} from "./examination-values";
 
 export const examinationTypes: Record<string, [string, string]> = {
   text: ["نص قصير", "Short text"],
@@ -16,13 +22,6 @@ export const examinationTypes: Record<string, [string, string]> = {
   tel: ["رقم هاتف", "Telephone"],
   url: ["رابط", "URL"],
 };
-export const hasExaminationOptions = (type: string) =>
-  ["select", "radio", "multiselect"].includes(type);
-export const examinationLabel = (field: Row, ar: boolean) =>
-  field[ar ? "nameAr" : "nameEn"] ||
-  field.nameAr ||
-  field.nameEn ||
-  (ar ? "بند جديد" : "New field");
 
 export function ExaminationInput({
   field,
@@ -156,26 +155,4 @@ export function ExaminationInput({
       {help && <small className="muted">{help}</small>}
     </label>
   );
-}
-
-export function examinationAnswer(field: Row, value: any, ar: boolean): string {
-  if (
-    value === undefined ||
-    value === null ||
-    value === "" ||
-    (Array.isArray(value) && !value.length)
-  )
-    return "—";
-  if (field.type === "checkbox")
-    return value === true ? (ar ? "نعم" : "Yes") : ar ? "لا" : "No";
-  if (hasExaminationOptions(field.type))
-    return (Array.isArray(value) ? value : [value])
-      .map((id) =>
-        examinationLabel(
-          (field.options || []).find((o: Row) => o.id === id) || { id },
-          ar,
-        ),
-      )
-      .join(ar ? "، " : ", ");
-  return String(value) + (field.unit ? " " + field.unit : "");
 }

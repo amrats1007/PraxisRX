@@ -85,7 +85,6 @@ func TestMergeLateFailureRollsBackIdentityBindingHistoryAndReceipt(t *testing.T)
 func TestMergeRejectsChangedObligationsAfterReview(t *testing.T) {
 	for _, change := range []string{
 		`INSERT INTO appointments(id,patient_id,start_at,end_at,visit_type,priority,source,price_minor,actor_id,created_at) VALUES('new-appointment','q','2026-10-07T09:00:00Z','2026-10-07T09:20:00Z','consult','normal','staff',10000,'s','2026-10-06T09:00:00Z')`,
-		`INSERT INTO tasks(id,patient_id,title,kind,created_at) VALUES('new-task','q','Call','call','2026-10-06T09:00:00Z')`,
 		`UPDATE bindings SET relationship='guardian' WHERE id='b'`,
 		`UPDATE patients SET phone='01022222222',version=version+1 WHERE id='q'`,
 	} {
@@ -116,7 +115,6 @@ func TestMergePreservesOriginalDataAndSearchesAliases(t *testing.T) {
 		`INSERT INTO records(id,patient_id,visit_id,kind,body,status,created_by,created_at) VALUES('original-record','p','original-visit','note','{"text":"Original signed note"}','signed','s','2026-10-06T09:00:00Z')`,
 		`INSERT INTO test_orders(id,patient_id,visit_id,name,category,created_at) VALUES('original-order','p','original-visit','Synthetic lab','lab','2026-10-06T09:00:00Z')`,
 		`INSERT INTO attachments(id,patient_id,record_id,uploaded_by,name,media_type,size,blob_key,created_at) VALUES('original-file','p','original-record','s','Synthetic attachment','image/png',1,'synthetic-blob','2026-10-06T09:00:00Z')`,
-		`INSERT INTO tasks(id,patient_id,visit_id,record_id,title,kind,created_at) VALUES('original-task','p','original-visit','original-record','Call','call','2026-10-06T09:00:00Z')`,
 		`INSERT INTO charges(id,patient_id,visit_id,description,amount_minor,actor_id,created_at) VALUES('original-charge','p','original-visit','Consult',10000,'s','2026-10-06T09:00:00Z')`,
 		`INSERT INTO payments(id,patient_id,visit_id,method,amount_minor,actor_id,created_at) VALUES('original-payment','p','original-visit','cash',10000,'s','2026-10-06T09:00:00Z')`,
 		`INSERT INTO payment_allocations(id,payment_id,charge_id,amount_minor,reason,actor_id,created_at) VALUES('original-allocation','original-payment','original-charge',10000,'Consult','s','2026-10-06T09:00:00Z')`,
@@ -125,7 +123,7 @@ func TestMergePreservesOriginalDataAndSearchesAliases(t *testing.T) {
 			t.Fatal(err, query)
 		}
 	}
-	tables := []string{"appointments", "visits", "records", "test_orders", "attachments", "tasks", "charges", "payments", "payment_allocations", "patient_numbers", "bindings"}
+	tables := []string{"appointments", "visits", "records", "test_orders", "attachments", "charges", "payments", "payment_allocations", "patient_numbers", "bindings"}
 	before := mergeState(t, h, tables)
 	token := mergePreview(t, h)["reviewToken"].(string)
 	for i := 0; i < 2; i++ {

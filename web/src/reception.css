@@ -202,6 +202,7 @@
   display: grid;
   place-items: center;
   touch-action: none;
+  user-select: none;
   border-radius: 8px;
 }
 .reception-separator > span {
@@ -240,7 +241,8 @@
 }
 .reception-filters input,
 .reception-filters select,
-.reception-booking-tools input {
+.reception-booking-tools input,
+.reception-booking-tools select {
   min-width: 0;
   width: 100%;
   padding: 8px;
@@ -582,27 +584,6 @@
   }
 }
 
-.assistant-tasks .task-source,
-.task-source {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  align-items: center;
-  margin-block: 0.75rem;
-}
-.task-source span {
-  color: var(--muted);
-  font-size: var(--font-size-small);
-}
-.task-history-row {
-  padding-block: 0.75rem;
-  border-block-end: 1px solid var(--border);
-}
-.task-history-row > span {
-  margin-inline-start: 1rem;
-  color: var(--muted);
-}
-
 .reception-readiness-badges {
   display: flex;
   flex-wrap: wrap;
@@ -634,30 +615,8 @@
   min-width: 0;
   margin: 0;
 }
-.reception-patient-search label {
-  display: block;
-  font-size: var(--font-size-small);
-  font-weight: 600;
-}
-.reception-patient-search input {
-  margin-top: 8px;
-  min-height: var(--control-height);
-  background: var(--bg);
-}
 .reception-patient-search .reception-heading-actions > button {
   min-height: var(--control-height);
-}
-.reception-patient-search [role="listbox"] {
-  display: grid;
-  max-height: 320px;
-  overflow: auto;
-  position: absolute;
-  inset-inline: 0;
-  z-index: 4;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: var(--shadow);
 }
 .reception-patient-search [role="option"] {
   justify-content: flex-start;
@@ -1171,6 +1130,12 @@ html[data-theme="dark"] .reception-view-buttons button:focus-visible {
 .reception-app-page > h1 {
   margin: 0 0 12px;
   font-size: var(--font-size-page);
+}
+.reception-app-page > .reception-page-description {
+  margin: -8px 0 16px;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  line-height: 1.6;
 }
 .reception-panel h2 {
   font-size: var(--font-size-section);

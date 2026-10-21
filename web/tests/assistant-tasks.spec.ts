@@ -1,25 +1,47 @@
 import { test, expect } from "@playwright/test";
 import { receptionFixture } from "./helpers/reception-fixture";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+import {
+  applicationMutationPermissions,
+  isRetiredPermission,
+} from "../src/permissions";
+import { administrationApplications } from "../src/administration-model";
 
 test.use({ serviceWorkers: "block" });
 
-for (const path of ["assistant-tasks", "tasks"])
-  for (const permissions of [["tasks.manage"], ["tasks.manage", "queue.read"]])
-    test(`${path} redirects task staff to their available workspace with ${permissions.join(" and ")}`, async ({
+test("task grants and rules cannot restore the retired feature", () => {
+  for (const permission of [
+    "tasks.read",
+    "tasks.manage",
+    "tasks.create",
+    "tasks.delete",
+  ])
+    expect(isRetiredPermission(permission)).toBe(true);
+  expect(applicationMutationPermissions).not.toHaveProperty("tasks");
+  expect(applicationMutationPermissions).not.toHaveProperty("task-rules");
+  expect(
+    administrationApplications.some(
+      (application) => application.id === "task-rules",
+    ),
+  ).toBe(false);
+});
+
+for (const lang of ["ar", "en"] as const)
+  for (const path of ["assistant-tasks", "tasks"])
+    test(`${lang} retired ${path} route returns home without task requests`, async ({
       page,
     }) => {
+      await serveRegistrationBuild(page);
       const fixture = await receptionFixture(page, {
-        permissions,
+        permissions: ["patients.read", "queue.read", "tasks.manage"],
+        lang,
         path: `/staff/${path}`,
       });
-      const destination = permissions.includes("queue.read")
-        ? "reception"
-        : "patient-file";
-      await expect(page).toHaveURL(new RegExp(`/staff/${destination}$`));
-      await expect(page.locator(".assistant-tasks")).toHaveCount(0);
+      await expect(page).toHaveURL(/\/staff\/dashboard$/);
+      await expect(page.locator(".reception-home")).toBeVisible();
       await expect(
-        page.locator(".reception-app-cards").getByRole("button", {
-          name: "Assistant tasks",
+        page.getByRole("button", {
+          name: lang === "ar" ? "مهام المساعد" : "Assistant tasks",
           exact: true,
         }),
       ).toHaveCount(0);
@@ -29,8 +51,4 @@ for (const path of ["assistant-tasks", "tasks"])
         ),
       ).toEqual([]);
       expect(fixture.mutations).toEqual([]);
-      await page
-        .getByRole("button", { name: "Workspace home", exact: true })
-        .click();
-      await expect(page).toHaveURL(new RegExp(`/staff/${destination}$`));
     });

@@ -1,3 +1,111 @@
+# Doctor home — selected reception-style concept 1
+
+Date: 2026-10-21
+
+final result: passed
+
+## Visual truth and comparison
+
+- User selected option 1 in `.local/doctor-home-reception-concepts-20261021/selection-map.json`.
+- Source visual truth: `C:/Users/amrat/.codex/generated_images/01a15d10-4d83-7952-9508-85ed6575d48f/exec-836a1a27-f98d-4631-a3f2-bdc63b3d44bd.png`, 1586 × 992 pixels.
+- Implementation: `.local/doctor-home-selected-20261021/implementation-desktop.png`, 1586 × 996 pixels, CSS viewport 1586 × 996, DPR 1, Arabic/light, synthetic two-room/four-waiting state. The four-pixel canvas-height difference is not a UI finding.
+- Full-view comparison: `.local/doctor-home-selected-20261021/comparison-full.png`. Source and implementation were opened together in a single comparison image at equal horizontal density.
+- Focused comparisons: `comparison-apps.png` and `comparison-visits.png` in the same folder. These show the actual launcher, titles, row spacing, actions, colors and content together with their source regions.
+- Additional evidence: `implementation-mobile.png` (320 CSS px, long synthetic names), `iab-mobile-rooms.png` (narrow in-app browser), and `iab-dark.png` (in-app browser, dark theme). The built app was opened and its room-exit dialog inspected and cancelled through the in-app browser.
+
+## Findings and comparison history
+
+- First light-theme full and focused comparisons passed with no actionable P0/P1/P2 findings. The implemented composition retains three equal application cards, a divided four-metric strip, the wider room panel on the RTL right and the waiting panel on the left.
+- Existing typography tokens and Lucide navigation icons are retained to match the actual reception product. This intentionally avoids reproducing image-generation artifacts in the reference header/icons. The application header, account controls and footer retain their existing behavior.
+- Counts retain their actual backend definitions. In particular, completedToday counts room exits, so the accurate existing label is retained instead of implying all clinical records are signed. Room numbers are omitted because the current data supplies visit IDs and entry timestamps, not room numbers.
+- Names, chief complaints, available applications, waiting types and counts come from the existing APIs. Patient-name icons and national-ID badges remain available. No sample patients or fabricated room numbers are embedded in product code.
+- Dark-theme clinical icon contrast was strengthened using the existing dark background token and verified in the rendered in-app browser. Its final screenshot shows a clear dark icon on the bright teal surface.
+
+## Required fidelity surfaces
+
+- Fonts/typography: existing Noto Sans Arabic/Inter stack, navy heading hierarchy, readable muted supporting copy, and normal wrapping for long patient names. Room complaints use one-line ellipsis with a full-text title.
+- Spacing/layout: auto-fit application grid with 235 px minimum tracks, equal 180 px desktop card minimum height, 144 px mobile minimum, 14 px launcher gaps, 12 px corner radii, four metrics (two columns on phones), and a 1.5:1 room/waiting split that stacks below 1180 px.
+- Colors/tokens: existing white/light-gray surfaces, restrained teal emphasis, subtle dividers and muted supporting text; native dark tokens remain supported.
+- Assets/icons: existing Lucide icons and patient-name component; no raster mockup is used as application UI and no new image assets are required.
+- Copy/content: selected title/subtitle and all three permission-dependent applications are implemented. Existing payment report naming, clinical navigation context and count semantics remain accurate.
+
+## Interactions and verification
+
+- Production TypeScript/Vite build passed, including the final dark-theme contrast adjustment. Final output: `.local/doctor-home-selected-20261021/dist/`.
+- Prettier and scoped `git diff --check` passed.
+- 48 doctor-workspace/room-exit cases passed across Chromium, Firefox and WebKit: Arabic/English, application permissions/navigation, draft preservation, room occupancy, populated layouts at 320/768/1487 px, selected layout at 1586 px, correct per-patient room actions and exit confirmation payloads.
+- Six additional direct doctor-home identity cases passed across the same browsers, verifying national IDs in both room and waiting lists. Together these provide 54 passing doctor-scope cases.
+- A broader attempt also selected six legacy combined reception/doctor badge cases. Those fail at the reception room expectation before reaching the doctor assertions: the unchanged reception `detailsOnly` strip omits the national-ID badge. The same failure was reproduced against the previous follow-up-eligibility build, before this doctor-home implementation (`baseline-reception-badge/`). It remains an existing reception test/product expectation mismatch; this report does not claim that the broader suite passed. Existing assertions were not weakened to hide it.
+- Independent review found no actionable regressions in navigation, permissions, visit/version targeting, timestamps or responsive RTL layout.
+- The fresh final in-app preview reported no browser console errors. Manual room-exit opening/cancellation showed the correct patient and made no write.
+- The existing development frontend, Vite client, DoctorHome module and StaffHome module all returned HTTP 200. No backend restart, account/data changes, installer build, version bump or publication was performed.
+
+## Implementation checklist
+
+- [x] Selected launcher, metric strip and side-by-side clinical lists.
+- [x] Permission-aware navigation and existing patient/visit context.
+- [x] Room confirmation and national-ID preservation.
+- [x] Desktop/mobile, RTL/LTR and dark-theme verification.
+- [x] Full/focused comparison and current design QA report.
+
+No remaining P0/P1/P2 visual findings in the approved scope.
+
+---
+
+# Reception application cards — approved uniform grid
+
+Date: 2026-10-21
+
+final result: passed
+
+## Visual truth and comparison
+
+- Approved source: `.local/reception-apps-design-20261021/desktop.png`, 1440 x 450 pixels; source HTML is retained alongside it. Approval identifies this exact uniform-card concept, including the highlighted registration desk.
+- Implementation: `.local/reception-apps-design-20261021/implementation-desktop.png`, 1440 x 900 pixels, CSS viewport 1440 x 900, DPR 1, Arabic, light theme, five available applications, synthetic data.
+- Full comparison: `.local/reception-apps-design-20261021/comparison-desktop.png`. Both views have equal width and density. The unchanged application header is excluded from the implementation crop, aligning the application cards at the same vertical position.
+- Focused comparison: `.local/reception-apps-design-20261021/comparison-cards.png`. Both card rows were opened together and compared for typography, icon positions, spacing, colors and copy.
+- Scope is the application launcher. The product header, statistics icons, queue, occupied rooms and footer retain their existing presentation and behavior.
+
+## Findings and comparison history
+
+- First comparison passed: no actionable P0/P1/P2 differences within the approved launcher scope. At 1440 px all five cards are 264.58 x 160 px, compared with approximately 263 x 160 px in the source; the small gutter difference follows the existing product container.
+- The grid wraps automatically. At 768 px it displays three columns, with consistent height within each row. At 390 px the five cards form a single column, each 358 px wide, with no page overflow.
+- Comparison uses the actual built React interface, with standard Lucide icons and the existing system fonts; the source image is not used as the application UI.
+
+## Required fidelity surfaces
+
+- Fonts/typography: existing Noto Sans Arabic/Inter stack, bold navy titles, muted descriptions. Labels and descriptions wrap without truncation.
+- Spacing/layout: 12 px grid gap, 18 px card padding, 42 px icon surfaces, 160 px desktop minimum height, 12 px card radius. Mobile minimum height is 144 px and grows for readable text.
+- Colors/tokens: existing surface, border, teal and muted tokens, with restrained teal emphasis on the registration desk. Native light/dark themes remain available.
+- Assets/icons: existing Lucide calendar-plus, clipboard, patients, patient-file, merge and directional arrow icons. No new raster assets are needed.
+- Copy/content: all five approved application names and descriptions are present in Arabic; English equivalents retain the existing localization. Only permitted applications are listed, using the shared navigation catalog.
+
+## Interactions and verification
+
+- Production TypeScript/Vite build passed.
+- All 87 existing reception-home checks passed across Chromium, Firefox and WebKit: navigation, permission boundaries, summaries, responsive widths 320/390/768/1920, Arabic/English and light/dark themes.
+- Read-only preview checks at 1440/768/390 found no horizontal overflow or runtime errors. The desk card opens the desk and the workspace-home control returns to the home screen. Evidence: `.local/reception-apps-design-20261021/visual-verification.json` and `implementation-mobile.png`.
+- In-app browser verified the real build's accessible application names and descriptions. Its screenshot bridge timed out; visual comparison uses the successful local browser captures above, not an asserted in-app screenshot.
+- Both changed Vite modules return HTTP 200 on localhost:5173 with the new launcher and primary-card marker.
+- Formatting and scoped diff checks passed. No clinic records, accounts, settings, backend behavior or installer packages were changed by this design update.
+
+## Implementation checklist
+
+- [x] Resolve the annotated approved concept.
+- [x] Replace the oversized featured panel and stacked list with one uniform grid.
+- [x] Highlight the registration desk and retain accessible card navigation.
+- [x] Derive cards from the existing permission-aware navigation catalog.
+- [x] Verify responsive wrapping, themes, localization and existing home behavior.
+- [x] Compare source and implementation together at the source viewport.
+
+## Follow-up polish
+
+The purely decorative primary icon could use darker ink in dark mode for additional contrast; its visible text label and directional arrow remain clear. This is P3 and does not block the approved light-theme design.
+
+---
+
+# Previous QA retained below
+
 # Vitals settings — selected visual option 2
 
 Date: 2026-10-18

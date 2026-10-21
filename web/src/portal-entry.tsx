@@ -68,8 +68,8 @@ export function PortalEntry({
           icon: Stethoscope,
           title: arabic ? "رعاية وسجلات موثقة" : "Documented clinical care",
           body: arabic
-            ? "السجل الطبي والمهام ونتائج الفحوصات."
-            : "Medical records, tasks and test results.",
+            ? "السجل الطبي ونتائج الفحوصات."
+            : "Medical records and test results.",
         },
         {
           icon: Users,

@@ -142,7 +142,6 @@ async function fixture(
       data = {
         counts: { appointmentsToday: 0, waiting: 0 },
         queue: [],
-        tasks: [],
         room: null,
       };
     else if (path === "/staff/reception/day")
@@ -275,6 +274,59 @@ async function expectHeaderFits(page: Page, width: number, lang: Lang) {
     }
   }
 }
+
+for (const lang of ["ar", "en"] as const)
+  for (const role of ["doctor", "assistant", "admin"] as const)
+    test(`${lang} ${role} footer limits policy removal to team workspaces`, async ({
+      page,
+    }) => {
+      const { show } = await fixture(page, {
+        lang,
+        staffRole: role === "assistant" ? "assistant" : "doctor",
+      });
+      await show(role === "admin" ? "admin" : "staff");
+      const footer = page.locator("footer.attribution");
+      await expect(footer.locator(".footer-policy-links")).toHaveCount(0);
+      const copyright = footer.locator(".footer-copyright");
+      await expect(copyright.getByRole("link")).toHaveAttribute(
+        "href",
+        "https://misktech.vercel.app/",
+      );
+      if (lang === "ar")
+        await expect(copyright).toHaveText(
+          "تم تطوير نظام PraxisRX بواسطة مسك التقنية، وهي المالكة لحقوقه. جميع حقوق النظام محفوظة.",
+        );
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await footer.scrollIntoViewIfNeeded();
+        if (width === 1440) {
+          const brand = (await footer.locator(".footer-system").boundingBox())!;
+          const rights = (await copyright.boundingBox())!;
+          expect(
+            lang === "ar"
+              ? rights.x + rights.width <= brand.x
+              : brand.x + brand.width <= rights.x,
+          ).toBe(true);
+          expect(
+            Math.min(brand.y + brand.height, rights.y + rights.height) -
+              Math.max(brand.y, rights.y),
+          ).toBeGreaterThan(0);
+        }
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(width);
+        if (role === "doctor")
+          await footer.screenshot({
+            path: test.info().outputPath(`team-footer-${lang}-${width}.png`),
+          });
+      }
+      for (const surface of ["staff-login", "guardian", "public"] as const) {
+        await show(surface);
+        await expect(footer.locator(".footer-policy-links button")).toHaveCount(
+          3,
+        );
+      }
+    });
 
 for (const lang of ["ar", "en"] as const) {
   for (const width of [390, 768, 1440]) {

@@ -60,6 +60,24 @@ async function section(dialog: Locator, selector: string) {
   return details;
 }
 
+test("doctor note Clear resets a selected patient's visit without writing", async ({
+  page,
+}) => {
+  const f = await fixture(page);
+  const dialog = await f.open("bound");
+  await dialog
+    .getByLabel("Note to doctor", { exact: true })
+    .fill("A visit draft to clear");
+  await dialog.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(
+    dialog.getByLabel("Note to doctor", { exact: true }),
+  ).toHaveValue("");
+  await expect(
+    dialog.locator(".reception-registration-identity"),
+  ).toContainText(f.patient.name);
+  expect(f.mutations).toEqual([]);
+});
+
 async function identity(dialog: Locator, name = "Synthetic clear patient") {
   await dialog.locator('[name="name"]').fill(name);
   await dialog.locator('[name="phone"]').fill("01044444444");
@@ -93,6 +111,9 @@ async function booking(dialog: Locator) {
   await dialog
     .getByLabel("Organizational notes", { exact: true })
     .fill("Synthetic booking notes to clear");
+  await dialog
+    .getByLabel("Note to doctor", { exact: true })
+    .fill("Synthetic doctor note to clear");
 }
 
 async function emptyClinical(dialog: Locator) {
@@ -212,6 +233,9 @@ test("combined Clear returns to blank creation and removes both arrival and book
     "",
   );
   await expect(dialog.getByLabel("Gender", { exact: true })).toHaveValue("");
+  await expect(
+    dialog.getByLabel("Note to doctor", { exact: true }),
+  ).toHaveValue("");
   await expect(
     dialog.getByRole("combobox", { name: "Search patient", exact: true }),
   ).toHaveCount(0);

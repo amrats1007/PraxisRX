@@ -2,7 +2,6 @@ package operations
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 )
 
@@ -72,33 +71,6 @@ func TestRestoreCancelledBookingRejectsStaleAttendedAndReadOnlyCommands(t *testi
 	v := arrival(t, h, "q", b, "arrive")["id"].(string)
 	h.post("visits/"+v+"/cancel", `{"version":1,"reason":"Already attended"}`, "cancel-visit", 200)
 	h.post("appointments/"+b+"/restore", `{"version":3}`, "attended-restore", 409)
-}
-
-func TestRestoreCancelledBookingReconcilesFollowupAndRejectsRebookedTask(t *testing.T) {
-	for _, rebook := range []bool{false, true} {
-		t.Run(fmt.Sprint(rebook), func(t *testing.T) {
-			h, task := taskBookingFixture(t)
-			a := taskBookingAppointment(t, h.post("tasks/"+task+"/book", taskBookingBody, "book", 200))
-			h.post("appointments/"+a+"/cancel", `{"version":1,"reason":"Temporary absence"}`, "cancel", 200)
-			wantCode := 200
-			if rebook {
-				h.post("tasks/"+task+"/book", strings.Replace(taskBookingBody, `"version":1`, `"version":3`, 1), "rebook", 200)
-				wantCode = 409
-			}
-			h.post("appointments/"+a+"/restore", `{"version":2}`, "restore", wantCode)
-			var status, result string
-			var active int
-			if err := h.db.QueryRow("SELECT status,result FROM tasks WHERE id=?", task).Scan(&status, &result); err != nil {
-				t.Fatal(err)
-			}
-			if err := h.db.QueryRow("SELECT active FROM task_appointments WHERE appointment_id=?", a).Scan(&active); err != nil {
-				t.Fatal(err)
-			}
-			if status != "completed" || (!rebook && (active != 1 || !strings.Contains(result, `"appointmentId":"`+a+`"`))) || (rebook && active != 0) {
-				t.Fatal(status, result, active)
-			}
-		})
-	}
 }
 
 func TestRestoreCancelledBookingAppendsAfterLegacyTimedBookings(t *testing.T) {

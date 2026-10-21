@@ -1,4 +1,3 @@
-import { resourceAccess } from "./permissions";
 import { PatientRecordBody } from "./patient-record-card";
 import { ApplicationScope, useApplicationGate } from "./application-access";
 import { PatientName } from "./patient-name";
@@ -22,7 +21,9 @@ import {
 } from "lucide-react";
 import { ClinicalPatientSummary } from "./clinical-patient-summary";
 import { ClinicalRoomList } from "./clinical-room-list";
+import { ClinicalTabHistory } from "./clinical-tab-history";
 import { VisitIntake } from "./visit-intake";
+import { GrowthPanel } from "./growth";
 import "./clinical-intake.css";
 import { ClinicalNoteField } from "./clinical-note-field";
 import { EncounterDocumentation } from "./encounter-documentation";
@@ -162,8 +163,9 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
       ]
     : [];
   const followupTabs = [
+    ...(mayWriteClinical ? ["vaccine"] : []),
     ...(mayReadTests ? ["test"] : []),
-    ...(mayWriteClinical ? ["vaccine", "followup"] : []),
+    ...(mayWriteClinical ? ["followup"] : []),
   ];
   const availableTabs = [...readTabs, ...documentationTabs, ...followupTabs];
   const [tab, setTab] = useState(availableTabs[0] || "records");
@@ -319,8 +321,7 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
         ([key, draft]) =>
           (key.startsWith(patient + "|" + visit + "|") ||
             key === patient + "|profile") &&
-          (draft.task ||
-            Object.values(draft.fields).some((value) => value.trim() !== "") ||
+          (Object.values(draft.fields).some((value) => value.trim() !== "") ||
             draft.medicines.some((medicine) =>
               Object.values(medicine).some(
                 (value) => String(value || "").trim() !== "",
@@ -374,8 +375,8 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
         <span>
           {key === "visitIntake"
             ? lang === "ar"
-              ? "الشكوى والقياسات"
-              : "Complaint and measurements"
+              ? "القياسات والعلامات الحيوية"
+              : "Measurements and vital signs"
             : key === "clinicalProfile"
               ? lang === "ar"
                 ? "التاريخ المرضى"
@@ -432,6 +433,7 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
                 key={patientId + "|" + visitId}
                 patientId={patientId}
                 visit={activeVisit}
+                visitHistory={visitHistory}
                 tests={tests}
                 onOpenTests={() => selectTab("test")}
               />
@@ -624,15 +626,24 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
                         visitId={visitId}
                         draftKey={intakeDraftKey}
                         clinical
+                        clinicalSection="measurements"
                       />
                     ) : (
                       <p className="muted">
                         {lang === "ar"
-                          ? "اختر زيارة لعرض الشكوى والقياسات والعلامات الحيوية المسجلة بها."
-                          : "Select a visit to view its complaint, measurements and vital signs."}
+                          ? "اختر زيارة لعرض القياسات والعلامات الحيوية المسجلة بها."
+                          : "Select a visit to view its measurements and vital signs."}
                       </p>
                     )}
                   </Card>
+                )}
+                {doctor && mayReadClinical && tab === "growth" && (
+                  <GrowthPanel
+                    key={patientId}
+                    patientId={patientId}
+                    patient={patientOptions.find((p) => p.id === patientId)}
+                    visit={activeVisit}
+                  />
                 )}
                 {mayReadClinical && tab === "records" && (
                   <State
@@ -723,6 +734,20 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
                   />
                 )}
                 {doctor &&
+                  mayReadClinical &&
+                  tab === "diagnosis" &&
+                  visitId && (
+                    <Card className="clinical-intake-card clinical-complaint-card">
+                      <VisitIntake
+                        key={patientId + "|" + visitId + "|complaint"}
+                        visitId={visitId}
+                        draftKey={intakeDraftKey}
+                        clinical
+                        clinicalSection="complaint"
+                      />
+                    </Card>
+                  )}
+                {doctor &&
                   (mayReadClinical || mayWriteClinical) &&
                   ["medicalExamination", "diagnosis"].includes(tab) &&
                   (visitId ? (
@@ -771,9 +796,8 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
                 )}
                 {mayWriteClinical && tab === "followup" && (
                   <Card>
-                    <RecordComposer
+                    <FollowupDocumentation
                       key={patientId + "|" + visitId + "|" + tab}
-                      kind="followup"
                       patientId={patientId}
                       visitId={visitId}
                     />
@@ -786,20 +810,23 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
                       key={"documentation|" + patientId + "|" + visitId}
                       patientId={patientId}
                       visitId={visitId}
+                      birthDate={
+                        selectedPatient.data?.dob || activeVisit?.patientDob
+                      }
                     />
-                    {(can("clinical.create") ||
-                      (can("clinical.write") &&
-                        can("vaccinations.administer"))) &&
-                      (can("vaccinations.administer") ||
-                        can("stock.manage")) && (
-                        <Vaccination
-                          key={"administration|" + patientId + "|" + visitId}
-                          patientId={patientId}
-                          visitId={visitId}
-                        />
-                      )}
                   </>
                 )}{" "}
+                {doctor && mayReadClinical && visitId && (
+                  <ClinicalTabHistory
+                    key={"history|" + patientId + "|" + visitId + "|" + tab}
+                    patientId={patientId}
+                    currentVisit={activeVisit || { id: visitId }}
+                    tab={tab}
+                    visits={visits}
+                    visitResource={visitHistory}
+                    ordersResource={tests}
+                  />
+                )}
               </div>
             </ResourceLoadingBoundary>
           </div>
@@ -808,19 +835,96 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
     </ApplicationScope>
   );
 }
+function FollowupDocumentation({
+  patientId,
+  visitId,
+}: {
+  patientId: string;
+  visitId?: string;
+}) {
+  const { actor } = useApp();
+  const records = useResource<Row[]>(
+    hasPermission(actor, "clinical.read")
+      ? `/staff/records?patientId=${encodeURIComponent(patientId)}&visitId=${encodeURIComponent(visitId || "")}&kind=followup&limit=25`
+      : null,
+  );
+  const [saved, setSaved] = useState<Row | null>(null);
+  const listed = records.data?.find(
+    (record) =>
+      record.status !== "superseded" &&
+      (record.visitId || "") === (visitId || ""),
+  );
+  const current = !saved
+    ? listed
+    : !listed
+      ? saved
+      : listed.id === saved.id
+        ? Number(listed.version) > Number(saved.version)
+          ? listed
+          : saved
+        : listed.sourceId === saved.id
+          ? listed
+          : saved.sourceId === listed.id
+            ? saved
+            : String(listed.createdAt || "") > String(saved.createdAt || "")
+              ? listed
+              : saved;
+  return (
+    <State resource={records}>
+      <RecordComposer
+        key={`${current?.id || "new"}:${current?.version || 0}`}
+        kind="followup"
+        patientId={patientId}
+        visitId={visitId}
+        source={current}
+        onSaved={setSaved}
+      />
+    </State>
+  );
+}
 function RecordComposer({
   kind,
   patientId,
   visitId,
   source,
+  onSaved,
 }: {
   kind: string;
   patientId: string;
   visitId?: string;
   source?: Row;
+  onSaved?: (record: Row) => void;
 }) {
   const { t, lang, drafts, actor } = useApp();
   const doctorNote = kind === "note" && staffWorkspaceRole(actor) === "doctor";
+  const clinic = useResource<Row>(
+    kind === "followup" ? "/public/clinic" : null,
+  );
+  const visitTypes = list(clinic.data?.visitTypes).filter(
+    (type) => type.enabled !== false && type.doctorFollowup === true,
+  );
+  const original = parse(source?.body) || {};
+  const unavailableOriginalType =
+    kind === "followup" &&
+    !!original.type &&
+    !visitTypes.some((type) => type.id === original.type);
+  const visitTypeOptions = visitTypes.map((type) => ({
+    value: type.id,
+    label:
+      (lang === "ar"
+        ? type.nameAr || type.nameEn
+        : type.nameEn || type.nameAr) || type.id,
+    disabled: false,
+  }));
+  if (unavailableOriginalType)
+    visitTypeOptions.unshift({
+      value: original.type,
+      label:
+        (lang === "ar"
+          ? original.typeNameAr || original.typeNameEn
+          : original.typeNameEn || original.typeNameAr) || original.type,
+      disabled: true,
+    });
   const draftKey =
     patientId +
     "|" +
@@ -830,8 +934,6 @@ function RecordComposer({
     "|" +
     (source?.id || "new");
   const saved = drafts.current[draftKey];
-  const original = parse(source?.body) || {};
-  const postTask = original.postTask || {};
   const originalFields = Object.fromEntries(
     Object.entries({
       history: original.history,
@@ -841,13 +943,6 @@ function RecordComposer({
       followupDate: original.targetDate || original.date,
       timeframe: original.timeframe,
       followupType: original.type,
-      taskKind: postTask.kind,
-      taskTitle: postTask.title,
-      taskProductId: postTask.productId,
-      taskQuantity: postTask.quantity,
-      taskDoseAmount: postTask.doseAmount,
-      taskDoseUnit: postTask.doseUnit,
-      taskInstructions: postTask.instructions,
     })
       .filter(([, value]) => value !== undefined)
       .map(([key, value]) => [key, String(value)]),
@@ -858,36 +953,19 @@ function RecordComposer({
         { name: "", amount: "", unit: "", schedule: "", duration: "" },
       ],
   );
-  const [task, setTask] = useState(saved?.task ?? !!original.postTask);
-  const assistantTaskChoice = (
-    <label
-      className={doctorNote ? "check clinical-assistant-task" : "check wide"}
-    >
-      <input
-        type="checkbox"
-        checked={task}
-        onChange={(event) => setTask(event.target.checked)}
-      />
-      {lang === "ar" ? "طلب مهمة من المساعد" : "Request assistant task"}
-    </label>
-  );
   useEffect(() => {
     drafts.current[draftKey] = {
-      fields: drafts.current[draftKey]?.fields || {},
+      fields:
+        drafts.current[draftKey]?.fields ||
+        (kind === "followup" ? originalFields : {}),
       medicines,
-      task,
     };
-  }, [draftKey, medicines, task]);
-  const stock = useResource<Row>(
-    task &&
-      ["clinical.write", "vaccinations.administer", "stock.manage"].some(
-        (permission) => hasPermission(actor, permission),
-      )
-      ? "/staff/vaccine-options"
-      : null,
-  );
+  }, [draftKey, medicines]);
+  if (kind === "followup" && (clinic.loading || clinic.error))
+    return <State resource={clinic}>{null}</State>;
   return (
     <CommandForm
+      disabled={kind === "followup" && !visitTypes.length}
       editFirst={!!source}
       editKey={draftKey + ":" + source?.version}
       reset={false}
@@ -909,13 +987,16 @@ function RecordComposer({
                 ? "تُحفظ كمسودة قبل إنهاء الزيارة"
                 : "Saved as a draft before completing the visit"}
             </span>
-            {assistantTaskChoice}
           </>
         ) : undefined
       }
-      draft={saved?.fields || originalFields}
+      draft={
+        kind === "followup"
+          ? { ...originalFields, ...saved?.fields }
+          : saved?.fields || originalFields
+      }
       onDraft={(fields) => {
-        drafts.current[draftKey] = { fields, medicines, task };
+        drafts.current[draftKey] = { fields, medicines };
       }}
       onSubmit={async (v, form) => {
         let body: Row = {
@@ -945,29 +1026,24 @@ function RecordComposer({
             instructions: v.instructions,
           };
         }
-        if (kind === "followup")
+        if (kind === "followup") {
+          const visitType = visitTypes.find(
+            (type) => type.id === v.followupType,
+          );
+          if (!visitType)
+            throw new Error(
+              lang === "ar"
+                ? "اختر نوع زيارة متاحًا لمتابعة الطبيب"
+                : "Choose a visit type available for doctor follow-up",
+            );
           body = {
-            targetDate: v.followupDate || undefined,
-            timeframe: v.timeframe || undefined,
-            type: v.followupType,
-            instructions: v.instructions,
+            ...original,
+            targetDate: v.followupDate,
+            type: visitType.id,
+            typeNameAr: visitType.nameAr || visitType.nameEn || visitType.id,
+            typeNameEn: visitType.nameEn || visitType.nameAr || visitType.id,
           };
-        if (task)
-          body.postTask = {
-            kind: v.taskKind,
-            title: v.taskTitle,
-            instructions: v.taskInstructions,
-            ...(["vaccination", "vaccine", "administer_vaccine"].includes(
-              v.taskKind,
-            )
-              ? {
-                  productId: v.taskProductId,
-                  quantity: Number(v.taskQuantity),
-                  doseAmount: Number(v.taskDoseAmount),
-                  doseUnit: v.taskDoseUnit,
-                }
-              : {}),
-          };
+        }
         const result = await (source
           ? api(
               "/staff/records/" +
@@ -977,7 +1053,13 @@ function RecordComposer({
               {
                 version: source.version,
                 body,
-                reason: v.reason,
+                reason:
+                  v.reason ||
+                  (kind === "followup" && onSaved
+                    ? lang === "ar"
+                      ? "تحديث المتابعة"
+                      : "Update follow-up"
+                    : undefined),
               },
             )
           : api("/staff/records", "POST", {
@@ -987,12 +1069,12 @@ function RecordComposer({
               body,
             }));
         delete drafts.current[draftKey];
-        if (!source) {
+        onSaved?.(result);
+        if (!source && kind !== "followup") {
           form.reset();
           setMedicines([
             { name: "", amount: "", unit: "", schedule: "", duration: "" },
           ]);
-          setTask(false);
         }
         return result;
       }}
@@ -1047,14 +1129,14 @@ function RecordComposer({
           list="praxisrx-diagnoses"
           required
         />
-      ) : (
+      ) : kind !== "followup" ? (
         <Field
           name="diagnosis"
           label={t("diagnosis")}
           list="praxisrx-diagnoses"
-          required={kind !== "followup"}
+          required
         />
-      )}
+      ) : null}
       {kind === "prescription" && (
         <div className="wide medicine-editor">
           {medicines.map((m, i) => (
@@ -1122,21 +1204,25 @@ function RecordComposer({
         <>
           <Field
             name="followupType"
-            label={lang === "ar" ? "نوع المتابعة" : "Follow-up type"}
+            label={t("visitType")}
+            options={visitTypeOptions}
+            help={
+              unavailableOriginalType
+                ? lang === "ar"
+                  ? "النوع المحفوظ غير متاح لمتابعة الطبيب. اختر نوعًا آخر عند التعديل."
+                  : "The saved type is no longer available for doctor follow-up. Choose another type when editing."
+                : undefined
+            }
             required
           />
-          <Field name="followupDate" label={t("date")} type="date" />
-          <Field
-            name="timeframe"
-            label={
-              lang === "ar" ? "الفترة المحددة للمتابعة" : "Follow-up timeframe"
-            }
-            help={
-              lang === "ar"
-                ? "حدد تاريخاً أو فترة صريحة."
-                : "Specify a date or an explicit timeframe."
-            }
-          />
+          <Field name="followupDate" label={t("date")} type="date" required />
+          {!visitTypes.length && (
+            <p className="wide muted" role="status">
+              {lang === "ar"
+                ? "لا توجد أنواع زيارات متاحة لمتابعة الطبيب. اربط نوعًا مفعّلًا من «أنواع الزيارات والأسعار»."
+                : "No visit types are available for doctor follow-up. Link an enabled type in Visit types & prices."}
+            </p>
+          )}
         </>
       )}
       {doctorNote ? (
@@ -1151,70 +1237,12 @@ function RecordComposer({
           initialValue={(saved?.fields || originalFields).instructions}
           Icon={FileText}
         />
-      ) : (
+      ) : kind !== "followup" ? (
         <Field name="instructions" label={t("treatment")} type="textarea" />
-      )}
-      {!doctorNote && assistantTaskChoice}
-      {task && (
-        <>
-          <Field
-            name="taskKind"
-            label={lang === "ar" ? "نوع المهمة" : "Task kind"}
-            required
-            options={["followup", "check", "procedure", "vaccination"].map(
-              (x) => ({
-                value: x,
-                label: t(x),
-              }),
-            )}
-          />
-          <Field name="taskTitle" label={t("title")} required />
-          <div className="wide callout">
-            {lang === "ar"
-              ? "عند اختيار التطعيم، سجّل المنتج والوحدات والجرعة المقصودة يدوياً"
-              : "For vaccination tasks, manually specify product, stock units and intended dose"}
-          </div>
-          <Field
-            name="taskProductId"
-            label={t("productId")}
-            options={list(stock.data?.products).map((p) => ({
-              value: p.id,
-              label: p.name,
-            }))}
-          />
-          <Field
-            name="taskQuantity"
-            label={t("quantity")}
-            type="number"
-            min={1}
-          />
-          <Field
-            name="taskDoseAmount"
-            label={
-              lang === "ar" ? "كمية الجرعة المقصودة" : "Intended dose amount"
-            }
-            type="number"
-            min={0}
-            step="any"
-          />
-          <Field
-            name="taskDoseUnit"
-            label={
-              lang === "ar" ? "وحدة الجرعة المقصودة" : "Intended dose unit"
-            }
-          />
-          <Field
-            name="taskInstructions"
-            label={t("notes")}
-            type="textarea"
-            required
-          />
-        </>
-      )}
-      {source && (
+      ) : null}
+      {source && (kind !== "followup" || !onSaved) && (
         <Field name="reason" label={t("reason")} type="textarea" required />
       )}
-      {stock.error && <p>{stock.error}</p>}
     </CommandForm>
   );
 }
@@ -1680,259 +1708,5 @@ export function Vaccination({
         </CommandForm>
       </State>
     </Card>
-  );
-}
-function TaskPatient({ task }: { task: Row }) {
-  const { actor, lang, workflowContext } = useApp();
-  const knownName =
-    task.patientName ||
-    (workflowContext?.patientId === task.patientId
-      ? workflowContext?.patientName
-      : "");
-  const patient = useResource<Row>(
-    !knownName && task.patientId && hasPermission(actor, "patients.read")
-      ? "/staff/patients/" + task.patientId
-      : null,
-  );
-  return (
-    <p>
-      <PatientName>
-        {knownName ||
-          patient.data?.name ||
-          (lang === "ar"
-            ? "ملف الطفل المرتبط بالمهمة"
-            : "Patient file linked to this task")}
-      </PatientName>
-    </p>
-  );
-}
-export function Tasks() {
-  const { t, lang, actor, workflowContext } = useApp();
-  const can = (permission: string) => hasPermission(actor, permission);
-  const [history, setHistory] = useState(false);
-  const [allPatients, setAllPatients] = useState(false);
-  const query = new URLSearchParams({ limit: "25" });
-  if (!history) query.set("status", "pending");
-  if (!allPatients && workflowContext?.patientId)
-    query.set("patientId", workflowContext.patientId);
-  if (!allPatients && workflowContext?.visitId)
-    query.set("visitId", workflowContext.visitId);
-  const r = useResource<Row[]>(
-    resourceAccess(actor, "tasks.manage")
-      ? "/staff/tasks?" + query.toString()
-      : null,
-  );
-  const stock = useResource<Row>(
-    ["clinical.write", "vaccinations.administer", "stock.manage"].some(can)
-      ? "/staff/vaccine-options"
-      : null,
-  );
-  return (
-    <>
-      <div className="toolbar">
-        <button
-          className={!history ? "selected" : ""}
-          onClick={() => setHistory(false)}
-        >
-          {lang === "ar" ? "تحتاج التنفيذ" : "Pending work"}
-        </button>
-        <button
-          className={history ? "selected" : ""}
-          onClick={() => setHistory(true)}
-        >
-          {lang === "ar" ? "سجل جميع المهام" : "All task history"}
-        </button>
-        {workflowContext?.patientId && (
-          <button onClick={() => setAllPatients(!allPatients)}>
-            {allPatients
-              ? lang === "ar"
-                ? "مهام الطفل المحدد"
-                : "Selected child's tasks"
-              : lang === "ar"
-                ? "مهام جميع الأطفال"
-                : "All children's tasks"}
-          </button>
-        )}
-      </div>
-      {!allPatients && workflowContext?.patientId && (
-        <p className="callout">
-          <PatientName>
-            {workflowContext?.patientName || t("patient")}
-          </PatientName>
-          {workflowContext.visitId
-            ? lang === "ar"
-              ? " · أوامر هذه الزيارة"
-              : " · Orders for this visit"
-            : ""}
-        </p>
-      )}
-      <State resource={r}>
-        {(r.data || []).map((task) => (
-          <Card
-            title={task.title}
-            key={task.id}
-            aside={<Badge>{task.status}</Badge>}
-          >
-            <p>{parse(task.body)?.instructions}</p>
-            <TaskPatient task={task} />
-            {task.status === "pending" && (
-              <TaskCompletion task={task} stock={stock.data || {}} />
-            )}
-          </Card>
-        ))}
-        {!(r.data || []).length && (
-          <p className="callout">
-            {history
-              ? lang === "ar"
-                ? "لا توجد مهام في هذا السجل."
-                : "No tasks in this history."
-              : lang === "ar"
-                ? "لا توجد أوامر معلقة. تظهر المهمة هنا بعد اعتماد الطبيب لها."
-                : "No pending orders. Tasks appear here once released by the doctor."}
-          </p>
-        )}
-      </State>
-    </>
-  );
-}
-
-export function TaskCompletion({
-  task,
-  stock,
-  allowComplete = true,
-  requireReason = false,
-  statusLabel,
-  draft,
-  onDraft,
-}: {
-  task: Row;
-  stock: Row;
-  allowComplete?: boolean;
-  requireReason?: boolean;
-  statusLabel?: (value: string) => string;
-  draft?: Record<string, string>;
-  onDraft?: (fields: Record<string, string>) => void;
-}) {
-  const { t, lang, actor } = useApp();
-  const permittedStatuses = (
-    allowComplete
-      ? ["completed", "declined", "cancelled"]
-      : ["declined", "cancelled"]
-  ).filter((value) =>
-    hasPermission(
-      actor,
-      value === "cancelled" ? "tasks.delete" : "tasks.manage",
-    ),
-  );
-  const initialStatus = permittedStatuses.includes(draft?.status || "")
-    ? draft!.status
-    : permittedStatuses[0];
-  const [status, setStatus] = useState(initialStatus);
-  return (
-    <CommandForm
-      draft={draft && { ...draft, status: initialStatus }}
-      onDraft={onDraft}
-      onSubmit={(v) =>
-        api("/staff/tasks/" + task.id + "/complete", "POST", {
-          version: task.version,
-          status: v.status,
-          result: {
-            text: v.text,
-            site: v.site,
-            route: v.route,
-            dose: v.dose,
-            ...(v.doseAmount
-              ? {
-                  doseAmount: Number(v.doseAmount),
-                  doseUnit: v.doseUnit,
-                }
-              : {}),
-          },
-          reason: v.reason,
-          containerId: v.containerId,
-        })
-      }
-    >
-      <Field
-        name="status"
-        label={t("status")}
-        defaultValue={initialStatus}
-        onValue={(value) => setStatus(value)}
-        required
-        options={permittedStatuses.map((x) => ({
-          value: x,
-          label: statusLabel ? statusLabel(x) : t(x),
-        }))}
-      />
-      <Field
-        name="text"
-        label={lang === "ar" ? "توثيق التنفيذ" : "Completion record"}
-        type="textarea"
-        required
-      />
-      {["vaccine", "vaccination", "administer_vaccine"].includes(task.kind) &&
-        status === "completed" && (
-          <>
-            <Field
-              name="containerId"
-              label={lang === "ar" ? "العبوة" : "Container"}
-              help={
-                lang === "ar"
-                  ? "اختر العبوة الفعلية، أو سجّل سبب فرق المخزون"
-                  : "Select actual container, or record a stock discrepancy reason"
-              }
-              options={list(stock.containers)
-                .filter(
-                  (x) =>
-                    !x.expired &&
-                    !x.quarantined &&
-                    x.balance > 0 &&
-                    x.productId === parse(task.body)?.productId,
-                )
-                .map((x) => ({ value: x.id, label: x.id }))}
-            />
-            <Field
-              name="site"
-              label={lang === "ar" ? "موضع الإعطاء" : "Site"}
-              required
-            />
-            <Field
-              name="route"
-              label={lang === "ar" ? "طريقة الإعطاء" : "Route"}
-              required
-            />
-            <Field
-              name="doseAmount"
-              label={
-                lang === "ar"
-                  ? "كمية الجرعة المعطاة"
-                  : "Administered dose amount"
-              }
-              type="number"
-              step="any"
-              min={0}
-              required
-            />
-            <Field
-              name="doseUnit"
-              label={
-                lang === "ar" ? "وحدة الجرعة المعطاة" : "Administered dose unit"
-              }
-              required
-            />
-            <p className="wide callout">
-              {lang === "ar" ? "أمر الطبيب" : "Doctor order"}:{" "}
-              {parse(task.body)?.doseAmount} {parse(task.body)?.doseUnit} ·{" "}
-              {t("quantity")}: {parse(task.body)?.quantity}
-            </p>
-          </>
-        )}
-      <Field
-        name="reason"
-        label={t("reason")}
-        type="textarea"
-        required={requireReason || status !== "completed"}
-      />
-    </CommandForm>
   );
 }

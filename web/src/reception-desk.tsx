@@ -17,8 +17,10 @@ import {
   X,
 } from "lucide-react";
 import { PatientSearch } from "./patient-search";
+import { useRegistrationSources } from "./registration-sources";
 import { useApplicationMutation } from "./application-access";
 import { VisitPreparation } from "./visit-preparation";
+import { ReceptionRefundDialog } from "./reception-refund-dialog";
 import { RegistrationDialog } from "./registration-dialog";
 import { api, list, type Row } from "./api";
 import "./reception-list-design.css";
@@ -48,9 +50,36 @@ import {
   type ReceptionRow,
   type ReceptionVisitAction,
 } from "./reception-model";
-const queueMinimumWidth = 560;
-const bookingMinimumWidth = 560;
 const separatorWidth = 16;
+
+function headerMinimumWidths(panel: HTMLElement | null) {
+  const header = panel?.querySelector("header");
+  if (!panel || panel.hidden || !header) return { singleRow: 0, twoRows: 0 };
+  const probe = header.cloneNode(true) as HTMLElement;
+  probe.dataset.headerProbe = "true";
+  probe.setAttribute("aria-hidden", "true");
+  probe.inert = true;
+  panel.append(probe);
+  const style = getComputedStyle(panel);
+  const borders =
+    parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+  const headerStyle = getComputedStyle(probe);
+  const width = (selector: string) =>
+    probe.querySelector(selector)?.getBoundingClientRect().width || 0;
+  const twoRows =
+    Math.max(
+      width("h2") +
+        width(".reception-panel-header-actions") +
+        parseFloat(headerStyle.columnGap),
+      width(".reception-queue-counts, .reception-booking-header-controls"),
+    ) +
+    parseFloat(headerStyle.paddingLeft) +
+    parseFloat(headerStyle.paddingRight) +
+    borders;
+  const singleRow = probe.getBoundingClientRect().width + borders;
+  probe.remove();
+  return { singleRow: Math.ceil(singleRow), twoRows: Math.ceil(twoRows) };
+}
 
 export function ReceptionDesk({
   clinic,
@@ -69,6 +98,7 @@ export function ReceptionDesk({
   } = useApp();
   const c = receptionCapabilities(actor),
     ar = lang === "ar";
+  const sourceSettings = useRegistrationSources();
   const patientWritable = useApplicationMutation("patients");
   const canDay = c.queueRead || c.intakeRead;
   const canFilterPayment =
@@ -122,6 +152,7 @@ export function ReceptionDesk({
       visitType: "all",
       sort: "queue",
     });
+  const [selectedQueueDay, setSelectedQueueDay] = useState<string | null>(null);
   const preferences = useResource<ReceptionPreferences>(
     receptionPreferencesAccess(actor) && !receptionAccessPending
       ? "/staff/reception/preferences"
@@ -180,6 +211,7 @@ export function ReceptionDesk({
   const query = new URLSearchParams({
     ...authorizedFilters,
     attendedOnly: "true",
+    ...(selectedQueueDay ? { day: selectedQueueDay } : {}),
     ...(filters.source ? { source: filters.source.trim() } : {}),
   }); // Financial/preparation keys are never defaults or speculative reads.
   const day = useResource<ReceptionDay>(
@@ -191,11 +223,7 @@ export function ReceptionDesk({
   const registrationSources = Array.from(
     new Set(
       [
-        "walk-in",
-        "phone",
-        "guardian",
-        "staff",
-        "doctor-followup",
+        ...sourceSettings.value.sources.map((source) => source.id),
         ...(day.data?.rows || []).map((row) => row.source),
         filters.source?.trim(),
       ].filter(
@@ -204,6 +232,7 @@ export function ReceptionDesk({
     ),
   );
   const today = useReceptionToday(day.data);
+  const queueDay = selectedQueueDay || today;
   const [selectedBookingDay, setSelectedBookingDay] = useState<string | null>(
     null,
   );
@@ -231,38 +260,94 @@ export function ReceptionDesk({
     canDay ? "queue" : "appointments",
   );
   const split = useRef<HTMLDivElement>(null);
-  const [splitWidth, setSplitWidth] = useState(0);
+  const [panelWidths, setPanelWidths] = useState({
+    available: 0,
+    queue: 0,
+    booking: 0,
+    compactHeaders: false,
+  });
   useLayoutEffect(() => {
     const element = split.current;
     if (!element) return;
-    // Resolve the initial split before paint, rather than briefly stacking
-    // both lists until the first ResizeObserver notification arrives.
-    setSplitWidth(element.getBoundingClientRect().width);
-    const observer = new ResizeObserver(([entry]) =>
-      setSplitWidth(entry.contentRect.width),
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [preferencesLoading]);
-  const minimumShare = splitWidth
+    const queue = element.querySelector<HTMLElement>(".reception-queue-panel"),
+      booking = element.querySelector<HTMLElement>(".reception-booking-panel");
+    const measure = () => {
+      const available = element.getBoundingClientRect().width;
+      const queueWidths = headerMinimumWidths(queue);
+      const bookingWidths = headerMinimumWidths(booking);
+      // The divider uses whole percentages; leave enough room after rounding.
+      const compactHeaders =
+        available > 0 &&
+        Math.ceil(
+          ((queueWidths.singleRow + separatorWidth / 2) / available) * 100,
+        ) >
+          Math.floor(
+            ((available - bookingWidths.singleRow - separatorWidth / 2) /
+              available) *
+              100,
+          );
+      const next = {
+        available,
+        queue: compactHeaders ? queueWidths.twoRows : queueWidths.singleRow,
+        booking: compactHeaders
+          ? bookingWidths.twoRows
+          : bookingWidths.singleRow,
+        compactHeaders,
+      };
+      setPanelWidths((current) =>
+        Object.keys(next).every(
+          (key) =>
+            current[key as keyof typeof next] ===
+            next[key as keyof typeof next],
+        )
+          ? current
+          : next,
+      );
+    };
+    measure();
+    const resize = new ResizeObserver(measure);
+    resize.observe(element);
+    const content = new MutationObserver(measure);
+    for (const panel of [queue, booking]) {
+      const header = panel?.querySelector("header");
+      if (!header) continue;
+      content.observe(header, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+      for (const child of header.children) resize.observe(child);
+    }
+    document.fonts.addEventListener("loadingdone", measure);
+    return () => {
+      resize.disconnect();
+      content.disconnect();
+      document.fonts.removeEventListener("loadingdone", measure);
+    };
+  }, [preferencesLoading, lang, prefs.layout, canDay, c.booking]);
+  const minimumShare = panelWidths.available
     ? Math.max(
         1,
         Math.ceil(
-          ((queueMinimumWidth + separatorWidth / 2) / splitWidth) * 100,
+          ((panelWidths.queue + separatorWidth / 2) / panelWidths.available) *
+            100,
         ),
       )
     : 1;
-  const maximumShare = splitWidth
+  const maximumShare = panelWidths.available
     ? Math.min(
         99,
         Math.floor(
-          ((splitWidth - bookingMinimumWidth - separatorWidth / 2) /
-            splitWidth) *
+          ((panelWidths.available - panelWidths.booking - separatorWidth / 2) /
+            panelWidths.available) *
             100,
         ),
       )
     : 99;
-  const splitResizable = splitWidth > 0 && minimumShare <= maximumShare;
+  const splitResizable =
+    panelWidths.queue > 0 &&
+    panelWidths.booking > 0 &&
+    minimumShare <= maximumShare;
   const clampShare = (value: number) =>
     Math.max(minimumShare, Math.min(maximumShare, value));
   const displayedQueueShare = splitResizable
@@ -336,7 +421,8 @@ export function ReceptionDesk({
     if (
       row.visitId &&
       (["waiting", "in_room", "post_consultation"].includes(row.status) ||
-        (row.status === "cancelled" && action === "edit"))
+        (row.status === "cancelled" &&
+          (action === "edit" || action === "refund")))
     ) {
       setPreparation({ visit: row, action });
     }
@@ -378,8 +464,8 @@ export function ReceptionDesk({
       style={
         {
           "--queue-share": `${displayedQueueShare}%`,
-          "--queue-min-width": `${queueMinimumWidth}px`,
-          "--booking-min-width": `${bookingMinimumWidth}px`,
+          "--queue-min-width": `${panelWidths.queue}px`,
+          "--booking-min-width": `${panelWidths.booking}px`,
         } as CSSProperties
       }
     >
@@ -392,6 +478,7 @@ export function ReceptionDesk({
               label={ar ? "ابحث عن المريض أولًا" : "Find the patient first"}
               maxResults={10}
               resultPresentation="reception"
+              fieldPresentation="reception"
               placeholder={
                 ar
                   ? "اسم المريض، رقم المريض، الهاتف أو العنوان"
@@ -577,6 +664,7 @@ export function ReceptionDesk({
         className="reception-panels"
         ref={split}
         data-resizable={splitResizable}
+        data-compact-headers={panelWidths.compactHeaders}
       >
         {canDay && (
           <section
@@ -593,7 +681,22 @@ export function ReceptionDesk({
                 day={day.data}
                 selectedStatus={filters.status}
                 onStatusChange={(status) => setFilter("status", status)}
-              />
+              >
+                <input
+                  className="reception-queue-date reception-list-date"
+                  type="date"
+                  lang="en"
+                  aria-label={ar ? "تاريخ قائمة الانتظار" : "Queue date"}
+                  value={queueDay}
+                  onChange={(event) =>
+                    setSelectedQueueDay(
+                      event.target.value && event.target.value !== today
+                        ? event.target.value
+                        : null,
+                    )
+                  }
+                />
+              </QueueCounts>
               <div className="reception-panel-header-actions">
                 <button
                   className="reception-panel-filters-toggle"
@@ -707,7 +810,7 @@ export function ReceptionDesk({
                     <option value="">{t("all")}</option>
                     {registrationSources.map((source) => (
                       <option key={source} value={source}>
-                        {receptionLabel(source, lang)}
+                        {sourceSettings.label(source)}
                       </option>
                     ))}
                   </select>
@@ -733,7 +836,7 @@ export function ReceptionDesk({
                   reorderFetching={
                     day.fetching || day.loading || day.loadingMore
                   }
-                  onReordered={day.reload}
+                  onReordered={queueDay === today ? day.reload : undefined}
                   reorderError={day.error}
                   onAction={(row, action) => select(row, action)}
                 />
@@ -772,6 +875,8 @@ export function ReceptionDesk({
               });
             }}
             onPointerDown={(e) => {
+              e.preventDefault();
+              e.currentTarget.focus();
               e.currentTarget.setPointerCapture(e.pointerId);
             }}
             onPointerMove={(e) => {
@@ -806,7 +911,7 @@ export function ReceptionDesk({
               </h2>
               <div className="reception-booking-header-controls">
                 <input
-                  className="reception-booking-date"
+                  className="reception-booking-date reception-list-date"
                   type="date"
                   lang="en"
                   aria-label={ar ? "تاريخ الحجز" : "Booking date"}
@@ -844,7 +949,7 @@ export function ReceptionDesk({
                           ? "ملغى"
                           : "Cancelled"
                         : ar
-                          ? "محجوز"
+                          ? "حجز"
                           : "Booked"}
                     </button>
                   ))}
@@ -904,16 +1009,25 @@ export function ReceptionDesk({
         )}
       </div>
       {section === "results" && c.resultsRead && <Results />}
-      {preparation && (
-        <VisitPreparation
+      {preparation?.action === "refund" ? (
+        <ReceptionRefundDialog
+          row={preparation.visit}
           clinic={clinic}
-          visit={preparation.visit}
-          focus={preparation.action}
-          onClose={() => {
-            setPreparation(null);
-            day.reload();
-          }}
+          onClose={() => setPreparation(null)}
+          onSaved={() => day.reload()}
         />
+      ) : (
+        preparation && (
+          <VisitPreparation
+            clinic={clinic}
+            visit={preparation.visit}
+            focus={preparation.action}
+            onClose={() => {
+              setPreparation(null);
+              day.reload();
+            }}
+          />
+        )
       )}
       {registration && (
         <RegistrationDialog

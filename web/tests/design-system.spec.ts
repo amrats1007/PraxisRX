@@ -184,7 +184,6 @@ async function fixture(
     clinicalMasterData: masters,
     security: {},
     stock: { nearExpiryDays: 30 },
-    taskRules: [],
     paymentChannels: [],
     refundPolicy: {},
     "growth.optionalMetrics": [],
@@ -195,7 +194,6 @@ async function fixture(
       clinicalMasterData: 1,
       security: 1,
       stock: 1,
-      taskRules: 1,
       paymentChannels: 1,
       refundPolicy: 1,
       "growth.optionalMetrics": 1,
@@ -270,7 +268,6 @@ async function fixture(
         },
         room: visit,
         queue: [visit],
-        tasks: [],
       };
     else if (path.endsWith("/reception/day"))
       data = {

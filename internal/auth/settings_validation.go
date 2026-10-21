@@ -40,6 +40,12 @@ func validateSetting(key string, raw json.RawMessage) bool {
 	case "vitals":
 		_, err := measurements.Parse(raw, true)
 		return err == nil
+	case "growthStandards":
+		_, err := config.ParseGrowthStandards(raw)
+		return err == nil
+	case "registrationSources":
+		_, err := config.ParseRegistrationSources(raw)
+		return err == nil
 	case "paymentChannels":
 		var a []struct {
 			ID           string `json:"id"`
@@ -95,26 +101,6 @@ func validateSetting(key string, raw json.RawMessage) bool {
 			Instructions            string `json:"instructions"`
 		}
 		return strictSetting(raw, &v) && len(v.Instructions) <= 20000
-	case "taskRules":
-		var rules []struct {
-			RecordKind string `json:"recordKind"`
-			TaskKind   string `json:"taskKind"`
-			Title      string `json:"title"`
-			Enabled    bool   `json:"enabled"`
-		}
-		if !strictSetting(raw, &rules) || len(rules) > 100 {
-			return false
-		}
-		kinds := map[string]bool{"pharmacy": true, "followup": true, "vaccine": true, "vaccination": true, "administer_vaccine": true, "check": true, "procedure": true}
-		seen := map[string]bool{}
-		for _, rule := range rules {
-			k := rule.RecordKind + ":" + rule.TaskKind
-			if strings.TrimSpace(rule.RecordKind) == "" || len(rule.RecordKind) > 80 || !kinds[rule.TaskKind] || strings.TrimSpace(rule.Title) == "" || len(rule.Title) > 300 || seen[k] {
-				return false
-			}
-			seen[k] = true
-		}
-		return true
 	default:
 		return false
 	}

@@ -125,3 +125,23 @@ func TestNationalIDDecodesPreviousCenturyAndLeapDay(t *testing.T) {
 		})
 	}
 }
+
+func TestPatientUpdateWithoutReasonRetainsHistory(t *testing.T) {
+	h := setup(t)
+	body := `{"version":1,"name":"Child","dob":"2023-01-01","gender":"female","phone":"01022222222","address":"Updated address"}`
+	code, out := h.call("staff", "PUT", "patients/p", body, "patient-update-without-reason")
+	if code != 200 {
+		t.Fatal("patient update without a reason was rejected", code, out)
+	}
+	patient := out["data"].(map[string]any)
+	if patient["address"] != "Updated address" || patient["version"] != float64(2) {
+		t.Fatal("patient update was not persisted", patient)
+	}
+	var actor, before, after, reason string
+	if err := h.db.QueryRow(`SELECT actor_id,json_extract(body,'$.original.address'),json_extract(body,'$.snapshot.address'),json_extract(body,'$.reason') FROM registry_history WHERE patient_id='p' AND json_extract(body,'$.action')='amend'`).Scan(&actor, &before, &after, &reason); err != nil {
+		t.Fatal(err)
+	}
+	if actor != "s" || before != "" || after != "Updated address" || reason != "" {
+		t.Fatalf("patient amendment history was not retained: %q %q %q %q", actor, before, after, reason)
+	}
+}

@@ -45,7 +45,8 @@ type Definition struct {
 }
 
 type Settings struct {
-	Fields []Definition `json:"fields"`
+	Fields                            []Definition `json:"fields"`
+	AllowRoomEntryWithoutMeasurements bool         `json:"allowRoomEntryWithoutMeasurements"`
 }
 
 var keyPattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,63}$`)

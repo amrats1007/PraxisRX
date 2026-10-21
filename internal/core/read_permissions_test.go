@@ -9,7 +9,7 @@ import (
 func TestReadPermissionEntryNeverExpandsMutationEntry(t *testing.T) {
 	for _, read := range ReadPermissions {
 		a := Actor{Portal: "staff", Permissions: []string{read}}
-		if CanAny(a, PermissionEntry("settings.manage|users.manage|guardians.manage|appointments.manage|visits.manage|visits.intake|results.capture|tasks.manage|stock.manage|payments.record|refunds.request|printing.manage|growth.manage|backup.manage")) {
+		if CanAny(a, PermissionEntry("settings.manage|users.manage|guardians.manage|appointments.manage|visits.manage|visits.intake|results.capture|stock.manage|payments.record|refunds.request|printing.manage|growth.manage|backup.manage")) {
 			t.Fatalf("read grant admitted mutation: %s", read)
 		}
 	}

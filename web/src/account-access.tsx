@@ -34,7 +34,6 @@ const doctorPermissions = [
   "vaccinations.administer",
   "records.read",
   "records.print",
-  "tasks.manage",
   "chat.use",
   "attachments.upload",
 ];
@@ -46,7 +45,6 @@ const assistantPermissions = [
   "visits.manage",
   "visits.intake",
   "results.capture",
-  "tasks.manage",
   "payments.record",
   "payments.verify",
   "refunds.request",
@@ -82,7 +80,6 @@ const permissionLabels: Record<string, [string, string]> = {
     "View complaint and measurements only",
   ],
   "results.read": ["عرض نتائج الفحوص فقط", "View test results only"],
-  "tasks.read": ["عرض المهام فقط", "View tasks only"],
   "stock.read": [
     "عرض المخزون وحركاته فقط",
     "View inventory and movements only",
@@ -134,15 +131,11 @@ const permissionLabels: Record<string, [string, string]> = {
   ],
   "results.capture": ["تصحيح نتائج الفحوص", "Correct test results"],
   "vaccinations.administer": [
-    "تنفيذ مهام التطعيم",
-    "Complete vaccination tasks",
+    "تسجيل إعطاء التطعيم",
+    "Record vaccination administration",
   ],
   "records.read": ["عرض مستندات السجل", "View record documents"],
   "records.print": ["طباعة السجلات الطبية", "Print medical records"],
-  "tasks.manage": [
-    "تنفيذ وتحديث مهام المساعد",
-    "Complete and update assistant tasks",
-  ],
   "stock.manage": ["تعديل المخزون وحركاته", "Update inventory and movements"],
   "payments.record": [
     "تعديل الرسوم وتخصيصات المدفوعات وإغلاق الخزنة",
@@ -183,7 +176,6 @@ for (const [domain, arName, enName] of [
   ["visits.intake", "قيم القياسات", "intake values"],
   ["clinical", "السجلات السريرية", "clinical records"],
   ["results", "نتائج الفحوص", "test results"],
-  ["tasks", "المهام", "tasks"],
   ["settings", "بنود الإعدادات", "setting entries"],
   ["users", "الحسابات", "accounts"],
   ["stock", "أصناف واستلام المخزون", "inventory products and receipts"],
@@ -215,7 +207,6 @@ permissionLabels["guardians.delete"] = [
   "إلغاء روابط أولياء الأمر",
   "Revoke guardian links",
 ];
-permissionLabels["tasks.delete"] = ["إلغاء المهام", "Cancel tasks"];
 const operationalNames: Record<string, [string, string]> = {
   patients: ["المرضى", "Patients"],
   guardians: ["أولياء الأمر", "Guardians"],
@@ -224,7 +215,6 @@ const operationalNames: Record<string, [string, string]> = {
   intake: ["قياسات الاستقبال", "Intake measurements"],
   clinical: ["السجلات السريرية", "Clinical records"],
   results: ["نتائج الفحوص", "Test results"],
-  tasks: ["المهام", "Tasks"],
   chat: ["المحادثات", "Conversations"],
   attachments: ["المرفقات", "Attachments"],
   documents: ["مستندات السجل", "Record documents"],
@@ -267,14 +257,7 @@ const permissionGroups = [
   {
     ar: "الرعاية والسجل الطبي",
     en: "Care and medical records",
-    domains: [
-      "clinical",
-      "results",
-      "vaccinations",
-      "records",
-      "documents",
-      "tasks",
-    ],
+    domains: ["clinical", "results", "vaccinations", "records", "documents"],
   },
   {
     ar: "المدفوعات والاسترداد",

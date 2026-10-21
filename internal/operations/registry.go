@@ -282,9 +282,6 @@ func (s *Service) updatePatient(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	s.command(w, r, "patient.update", id, in, func(tx *sql.Tx) (any, error) {
-		if !req(in.Reason) {
-			return nil, core.E("reason_required", 400)
-		}
 		if err := s.validPatient(&in); err != nil {
 			return nil, err
 		}

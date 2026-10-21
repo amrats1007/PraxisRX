@@ -97,14 +97,6 @@ async function fixture(
           },
         ],
         openVisits: [],
-        pendingTaskCounts: [
-          {
-            patientId: "source",
-            kind: "followup",
-            status: "pending",
-            count: 1,
-          },
-        ],
         bindingDecisions: [
           {
             bindingId: "binding",
@@ -185,6 +177,89 @@ async function fixture(
   };
 }
 
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} merge searches use the desk patient results and all four search terms`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await page.setViewportSize({ width: ar ? 1440 : 390, height: 1000 });
+    const f = await fixture(page, undefined, false, { lang });
+    const searches: URLSearchParams[] = [];
+    await page.route("**/api/v1/staff/patients?**", async (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      searches.push(params);
+      const query = (params.get("search") || "").toLowerCase();
+      const matches = [f.source, f.target].filter((patient) =>
+        [
+          patient.name,
+          patient.patientNumber,
+          patient.phone,
+          patient.address,
+        ].some((value) => value.toLowerCase().includes(query)),
+      );
+      await route.fulfill({ json: { data: matches } });
+    });
+    for (const [which, title, patient] of [
+      ["source", ar ? "الملف المصدر" : "Source file", f.source],
+      ["target", ar ? "الملف المرجعي" : "Reference file", f.target],
+    ] as const) {
+      const group = page.getByRole("group", { name: title, exact: true });
+      const input = group.getByRole("combobox");
+      await expect(input).toHaveAttribute(
+        "placeholder",
+        ar
+          ? "اسم المريض، رقم المريض، الهاتف أو العنوان"
+          : "Patient name, patient number, phone or address",
+      );
+      for (const query of [
+        patient.name,
+        patient.patientNumber,
+        patient.phone,
+        patient.address,
+      ]) {
+        const before = searches.length;
+        await input.fill(query);
+        await expect
+          .poll(() =>
+            searches
+              .slice(before)
+              .some(
+                (params) =>
+                  params.get("search") === query &&
+                  params.get("limit") === "10",
+              ),
+          )
+          .toBe(true);
+        await expect(
+          group
+            .getByRole("option")
+            .filter({ hasText: patient.address })
+            .locator('.patient-search-result [data-field="address"]'),
+        ).toHaveText(patient.address);
+      }
+      await input.press("ArrowDown");
+      await expect(group.getByRole("option", { selected: true })).toContainText(
+        patient.address,
+      );
+      await page.screenshot({
+        path: test.info().outputPath(`merge-search-${lang}-${which}.png`),
+        fullPage: true,
+      });
+      await input.press("Enter");
+      await expect(input).toHaveValue(patient.name);
+      await expect(group.locator(".merge-selected-file bdi")).toHaveText(
+        patient.patientNumber,
+      );
+      await expect(group.getByRole("listbox")).toHaveCount(0);
+    }
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    expect(f.posts).toHaveLength(0);
+  });
+
 test("reviewed merge aligns matching patient fields and exposes both values", async ({
   page,
 }) => {
@@ -258,7 +333,10 @@ test("an explicitly cleared source stays empty after leaving a patient context a
   ]);
   await page.goto("/staff/patient-file");
   await page
-    .getByRole("combobox", { name: "Find a patient file", exact: true })
+    .getByRole("combobox", {
+      name: "Find the patient first",
+      exact: true,
+    })
     .fill("Maya");
   await page.getByRole("option").filter({ hasText: "Old Garden" }).click();
   await page.locator("header .clinic-header-brand").click();

@@ -62,7 +62,6 @@ async function initialSetupFixture(
       data = {
         counts: { appointmentsToday: 0, waiting: 0 },
         queue: [],
-        tasks: [],
         room: null,
       };
     await route.fulfill({ json: { data } });

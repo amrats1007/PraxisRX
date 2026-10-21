@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"net/http"
 
-	"github.com/misktech/praxisrx/internal/clinic"
 	"github.com/misktech/praxisrx/internal/core"
 )
 
@@ -58,7 +57,7 @@ func (s *Service) restoreVisit(w http.ResponseWriter, r *http.Request) {
 			if status != "cancelled" || bookedPatient != patient {
 				return nil, core.E("conflict", 409)
 			}
-			if err = clinic.New(s.e).RestoreBookingTaskTx(ctx, tx, appointment); err != nil {
+			if err = preventDuplicateFollowupRestore(ctx, tx, appointment); err != nil {
 				return nil, err
 			}
 			if _, err = tx.ExecContext(ctx, "UPDATE appointments SET status='confirmed',version=version+1 WHERE id=?", appointment); err != nil {

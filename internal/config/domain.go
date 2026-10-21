@@ -55,6 +55,7 @@ type VisitType struct {
 	UrgentPriceMinor      *int64   `json:"urgentPriceMinor,omitempty"`
 	RequiredFields        []string `json:"requiredFields,omitempty"`
 	Enabled               bool     `json:"enabled"`
+	DoctorFollowup        bool     `json:"doctorFollowup,omitempty"`
 }
 type Schedule struct {
 	Opens        string               `json:"opens"`

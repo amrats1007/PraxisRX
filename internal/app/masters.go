@@ -58,5 +58,26 @@ func (a *App) masters(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	m.MedicalHistoryFields = history
+	activeFields := func(definitions []config.ExaminationField) []config.ExaminationField {
+		out := []config.ExaminationField{}
+		for _, field := range definitions {
+			if field.Enabled {
+				out = append(out, field)
+			}
+		}
+		return out
+	}
+	m.VaccinationAdministrationFields = activeFields(config.VaccinationDefinitions("vaccination_administration", m.VaccinationFields("vaccination_administration")))
+	m.VaccinationHistoryFields = activeFields(config.VaccinationDefinitions("vaccination_history", m.VaccinationHistoryFields))
+	m.VaccinationRecommendationFields = activeFields(config.VaccinationDefinitions("vaccination_recommendation", m.VaccinationRecommendationFields))
+	if m.VaccinationSchedule != nil {
+		rows := []config.VaccinationScheduleDose{}
+		for _, row := range m.VaccinationSchedule.Rows {
+			if row.Enabled {
+				rows = append(rows, row)
+			}
+		}
+		m.VaccinationSchedule.Rows = rows
+	}
 	core.Reply(w, 200, map[string]any{"value": m, "version": version})
 }

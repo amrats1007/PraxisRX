@@ -34,6 +34,9 @@ func validEncounter(kind string, body map[string]any) bool {
 
 // Keep the labels selected for a saved diagnosis when its catalog entry changes.
 func normalizeEncounter(ctx context.Context, tx *sql.Tx, kind string, raw json.RawMessage, source string) (json.RawMessage, error) {
+	if kind == "vaccination_history" || kind == "vaccination_recommendation" || kind == "vaccination_administration" {
+		return normalizeVaccination(ctx, tx, kind, raw, source)
+	}
 	if kind == "longitudinal_history" {
 		return normalizeMedicalHistory(ctx, tx, raw, source)
 	}

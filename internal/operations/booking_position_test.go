@@ -9,9 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/misktech/praxisrx/internal/clinic"
 	"github.com/misktech/praxisrx/internal/core"
-	"net/http"
 )
 
 func dailyBookingBody(day string, order int) string {
@@ -468,51 +466,6 @@ func TestDailyBookingConvertedGuardianLinkProjectsCurrentDayAndOriginalReceipt(t
 	replay := h.post(path+"/approve", `{"version":1}`, "approve", 200)
 	if !reflect.DeepEqual(original, replay) {
 		t.Fatal("current reader rewrote immutable approval receipt", original, replay)
-	}
-}
-
-func TestDailyBookingConvertedFollowupLinkAndHistoryProjectCurrentDay(t *testing.T) {
-	h, task := taskBookingFixture(t)
-	id := taskBookingAppointment(t, h.post("tasks/"+task+"/book", taskBookingBody, "task-book", 200))
-	code, out := h.call("staff", "PUT", "appointments/"+id, dailyEditBody("2026-10-08", nil, 1), "to-day")
-	if code != 200 {
-		t.Fatal(code, out)
-	}
-	clinic.New(h.e).Register(h.mux, func(_ string, handler http.HandlerFunc) http.Handler { return handler })
-	code, out = h.call("staff", "GET", "tasks?status=completed", "", "")
-	if code != 200 {
-		t.Fatal(code, out)
-	}
-	found := false
-	for _, item := range out["data"].([]any) {
-		row := item.(map[string]any)
-		if row["id"] == task {
-			found = true
-			link := row["activeAppointment"].(map[string]any)
-			if link["bookingDay"] != "2026-10-08" || link["bookingOrder"] != float64(1) || link["startAt"] != "" {
-				t.Fatal(link)
-			}
-		}
-	}
-	if !found {
-		t.Fatal("linked task missing", out)
-	}
-	code, out = h.call("staff", "GET", "tasks/"+task+"/history", "", "")
-	if code != 200 {
-		t.Fatal(code, out)
-	}
-	found = false
-	for _, item := range out["data"].([]any) {
-		row := item.(map[string]any)
-		if row["appointmentId"] == id {
-			found = true
-			if row["appointmentBookingDay"] != "2026-10-08" || row["appointmentBookingOrder"] != float64(1) || row["appointmentStartAt"] != "" {
-				t.Fatal(row)
-			}
-		}
-	}
-	if !found {
-		t.Fatal("booking history missing", out)
 	}
 }
 

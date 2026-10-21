@@ -1,3 +1,33 @@
+.patient-search[data-field-presentation="reception"] {
+  position: relative;
+  min-width: 0;
+}
+
+.patient-search[data-field-presentation="reception"] > label {
+  display: block;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+.patient-search[data-field-presentation="reception"] input {
+  margin-top: 8px;
+  min-height: var(--control-height);
+  background: var(--bg);
+}
+
+.patient-search[data-field-presentation="reception"] > [role="listbox"] {
+  display: grid;
+  max-height: 320px;
+  overflow: auto;
+  position: absolute;
+  inset-inline: 0;
+  z-index: 4;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+
 .patient-search[data-result-presentation="reception"] > [role="listbox"] {
   gap: 3px;
   max-height: min(320px, 50vh);

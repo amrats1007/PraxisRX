@@ -46,6 +46,7 @@ async function fixture(
   protectedCatalog = false,
 ) {
   await serveRegistrationBuild(page);
+  await page.routeWebSocket("**/api/v1/staff/events", () => {});
   const writes: Record<string, any>[] = [];
   const settings: Record<string, any> = {
     clinic: {
@@ -130,6 +131,76 @@ async function fixture(
 }
 
 for (const lang of ["ar", "en"] as const) {
+  test(`${lang} room entry measurement policy saves, reloads, cancels, and retains measurement definitions`, async ({
+    page,
+  }, testInfo) => {
+    const ar = lang === "ar";
+    const { writes } = await fixture(
+      page,
+      ["settings.manage", "settings.create", "settings.delete"],
+      lang,
+    );
+    const editor = page.locator(".vitals-settings");
+    const policy = editor.getByRole("checkbox", {
+      name: ar
+        ? "السماح بدخول غرفة الكشف قبل استكمال القياسات المطلوبة"
+        : "Allow room entry before completing required measurements",
+      exact: true,
+    });
+    const edit = () =>
+      editor
+        .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+        .click();
+    const save = () =>
+      editor
+        .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+        .click();
+    await expect(policy).toBeDisabled();
+    await expect(policy).not.toBeChecked();
+    await edit();
+    await policy.check();
+    await editor
+      .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
+      .click();
+    await expect(policy).not.toBeChecked();
+    expect(writes).toEqual([]);
+    await edit();
+    await policy.check();
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      const section = editor.locator(".vitals-room-entry-policy");
+      await expect(section).toBeVisible();
+      expect(
+        await section.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      ).toBe(true);
+      await section.screenshot({
+        path: testInfo.outputPath(`room-entry-policy-${lang}-${width}.png`),
+      });
+    }
+    await save();
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0]).toMatchObject({
+      version: 7,
+      value: { allowRoomEntryWithoutMeasurements: true, fields: initialFields },
+    });
+    await page.reload();
+    await expect(policy).toBeChecked();
+    await expect(policy).toBeDisabled();
+    await edit();
+    await policy.uncheck();
+    await save();
+    await expect.poll(() => writes.length).toBe(2);
+    expect(writes[1]).toMatchObject({
+      version: 8,
+      value: {
+        allowRoomEntryWithoutMeasurements: false,
+        fields: initialFields,
+      },
+    });
+    await page.reload();
+    await expect(policy).not.toBeChecked();
+  });
+
   test(`${lang} measurements have immutable keys, typed linked fields, height posture, and separate complaint management`, async ({
     page,
   }) => {

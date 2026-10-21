@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/misktech/praxisrx/internal/clinic"
 	"github.com/misktech/praxisrx/internal/core"
 )
 
@@ -40,6 +39,9 @@ func (s *Service) restoreAppointment(w http.ResponseWriter, r *http.Request) {
 		if attended != 0 {
 			return nil, core.E("attendance_cancel_required", 409)
 		}
+		if err = preventDuplicateFollowupRestore(ctx, tx, id); err != nil {
+			return nil, err
+		}
 		day, _ := before["bookingDay"].(string)
 		if day == "" {
 			start, _ := before["startAt"].(string)
@@ -54,9 +56,6 @@ func (s *Service) restoreAppointment(w http.ResponseWriter, r *http.Request) {
 			day = at.In(loc).Format("2006-01-02")
 		}
 		if _, err = clinicDay(day); err != nil {
-			return nil, err
-		}
-		if err = clinic.New(s.e).RestoreBookingTaskTx(ctx, tx, id); err != nil {
 			return nil, err
 		}
 		if err = s.positionLegacyBookings(ctx, tx, day, id); err != nil {

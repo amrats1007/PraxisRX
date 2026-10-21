@@ -1,6 +1,7 @@
 import { ClipboardList, CreditCard } from "lucide-react";
 import type { Row } from "./api";
 import { receptionLabel } from "./reception-model";
+import { RegistrationSourceSelect } from "./registration-sources";
 import { useApp } from "./ui";
 import { VisitPaymentChoice } from "./visit-payment-choice";
 import "./visit-preparation.css";
@@ -16,20 +17,6 @@ export function ReceptionBookingEditFields({
 }) {
   const { lang, t } = useApp(),
     ar = lang === "ar";
-  const sources = Array.from(
-    new Set(
-      [
-        "walk-in",
-        "phone",
-        "guardian",
-        "staff",
-        "doctor-followup",
-        values.source,
-      ].filter(
-        (source): source is string => typeof source === "string" && !!source,
-      ),
-    ),
-  );
   return (
     <div className="form-grid">
       <section className="reception-visit-edit-section wide">
@@ -82,18 +69,12 @@ export function ReceptionBookingEditFields({
                 *
               </b>
             </span>
-            <select
-              aria-label={ar ? "المصدر" : "Source"}
-              required
+            <RegistrationSourceSelect
+              label={ar ? "المصدر" : "Source"}
               value={values.source}
-              onChange={(event) => onChange({ source: event.target.value })}
-            >
-              {sources.map((source) => (
-                <option key={source} value={source}>
-                  {receptionLabel(source, lang)}
-                </option>
-              ))}
-            </select>
+              current={values.source}
+              onChange={(source) => onChange({ source })}
+            />
           </label>
         </div>
         <div className="reception-booking-edit-schedule">
@@ -136,6 +117,15 @@ export function ReceptionBookingEditFields({
           rows={3}
           value={values.notes || ""}
           onChange={(event) => onChange({ notes: event.target.value })}
+        />
+      </label>
+      <label className="field wide">
+        <span>{ar ? "ملاحظة للطبيب" : "Note to doctor"}</span>
+        <textarea
+          aria-label={ar ? "ملاحظة للطبيب" : "Note to doctor"}
+          rows={2}
+          value={values.doctorNote || ""}
+          onChange={(event) => onChange({ doctorNote: event.target.value })}
         />
       </label>
     </div>

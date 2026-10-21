@@ -17,6 +17,61 @@
 .medical-history-form {
   margin: 0;
 }
+.medical-history-settings-notice {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin-block-end: 24px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--teal);
+  border-radius: 10px;
+  background: var(--bg);
+  text-align: start;
+}
+.medical-history-settings-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--teal);
+  background: var(--surface);
+}
+.medical-history-settings-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.medical-history-settings-copy > strong {
+  display: block;
+  color: var(--navy);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  line-height: var(--line-label);
+}
+.medical-history-settings-copy > p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
+}
+.medical-history-settings-notice > .medical-history-settings-review {
+  min-height: 44px;
+  padding: 10px 14px;
+  border-color: color-mix(in srgb, var(--teal) 40%, var(--border));
+  color: var(--teal);
+  background: var(--surface);
+  font-size: var(--font-size-action);
+  font-weight: 600;
+}
+.medical-history-settings-review > svg {
+  flex-shrink: 0;
+}
+.medical-history-settings-review:enabled:hover {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
 .medical-history-configured-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -252,7 +307,8 @@
 .medical-history-form .form-actions > button {
   min-width: 145px;
   min-height: 46px;
-  margin-inline-start: auto;
+  margin-inline-start: 0;
+  margin-inline-end: auto;
 }
 @media (max-width: 1199px) {
   .medical-history-entry-table[data-kind="condition"]
@@ -279,6 +335,17 @@
 @media (max-width: 699px) {
   .medical-history-card {
     padding: 16px;
+  }
+  .medical-history-settings-notice {
+    grid-template-columns: 36px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+    margin-block-end: 20px;
+    padding: 14px;
+  }
+  .medical-history-settings-notice > .medical-history-settings-review {
+    grid-column: 1 / -1;
+    width: 100%;
   }
   .app-shell .card.medical-history-card > .card-title h2 {
     font-size: var(--font-size-section);

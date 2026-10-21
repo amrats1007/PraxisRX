@@ -1,0 +1,582 @@
+.collections-report {
+  display: grid;
+  gap: 1.1rem;
+  min-width: 0;
+  color: var(--text);
+}
+.collections-heading,
+.collections-actions,
+.collections-period,
+.collections-presets,
+.collections-dates,
+.collections-basis,
+.collections-panel-heading,
+.collections-panel-bottom,
+.collections-pagination {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  justify-content: space-between;
+}
+.collections-heading {
+  margin-bottom: 0.3rem;
+}
+.collections-heading h1 {
+  font-size: 1.55rem;
+  margin: 0 0 0.3rem;
+}
+.collections-heading p {
+  color: var(--muted);
+  font-size: 0.86rem;
+  margin: 0;
+}
+.collections-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.collections-actions button {
+  white-space: nowrap;
+}
+.collections-period,
+.collections-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  min-width: 0;
+}
+.collections-period {
+  padding: 1rem 1.1rem;
+  flex-wrap: wrap;
+}
+.collections-presets {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.collections-presets button {
+  border: 0;
+  background: var(--bg);
+  padding: 0.5rem 0.85rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.collections-presets button[aria-pressed="true"] {
+  background: var(--teal);
+  color: #fff;
+}
+.collections-dates {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.collections-dates label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.collections-dates input {
+  width: 9rem;
+  padding: 0.5rem 0.6rem;
+  font-size: 0.8rem;
+}
+.collections-dates button {
+  font-size: 0.78rem;
+  padding: 0.55rem 0.7rem;
+}
+.collections-basis {
+  color: var(--muted);
+  font-size: 0.75rem;
+  flex-wrap: wrap;
+}
+.collections-basis > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.collections-basis strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.collections-metrics {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.collections-metric {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1rem;
+  text-align: start;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 11px;
+  min-width: 0;
+  align-content: start;
+  color: var(--text);
+}
+.collections-metric-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted);
+  font-size: 0.77rem;
+}
+.collections-metric > strong {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.collections-metric > small {
+  color: var(--muted);
+  font-size: 0.68rem;
+  line-height: 1.6;
+}
+.collections-metric-primary {
+  background: var(--teal);
+  color: white;
+  border-color: var(--teal);
+}
+.collections-metric-primary .collections-metric-label,
+.collections-metric-primary > small {
+  color: #dbefef;
+}
+.collections-notes {
+  display: flex;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 0.74rem;
+  line-height: 1.8;
+}
+.collections-data-note {
+  border-inline-start: 3px solid var(--teal);
+  padding-inline-start: 0.6rem;
+}
+.collections-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 1rem;
+}
+.collections-panel-heading {
+  padding: 1rem 1.1rem 0.75rem;
+  flex-wrap: wrap;
+}
+.collections-panel-heading h2 {
+  font-size: 1rem;
+  margin: 0;
+}
+.collections-panel-heading small {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+.collections-table-scroll {
+  overflow-x: auto;
+  min-width: 0;
+}
+.collections-report table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: start;
+}
+.collections-report th {
+  background: var(--bg);
+  font-size: 0.71rem;
+  font-weight: 400;
+  color: var(--muted);
+  padding: 0.75rem;
+  white-space: nowrap;
+}
+.collections-report td {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8rem;
+  vertical-align: middle;
+}
+.collections-report tbody tr:last-child td {
+  border-bottom: 0;
+}
+.collections-report td small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.66rem;
+  margin-top: 0.3rem;
+}
+.collections-types {
+  font-variant-numeric: tabular-nums;
+}
+.collections-types td:first-child,
+.collections-types th:first-child {
+  padding-inline-start: 1.1rem;
+}
+.collections-types td:not(:first-child) {
+  white-space: nowrap;
+}
+.collections-types .link {
+  font-size: 0.8rem;
+  padding: 0;
+}
+.collections-methods {
+  display: grid;
+  gap: 1rem;
+  padding: 0 1.1rem 1rem;
+}
+.collections-method {
+  display: grid;
+  gap: 0.5rem;
+}
+.collections-method > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  font-size: 0.82rem;
+}
+.collections-method strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.collections-bar {
+  height: 7px;
+  background: var(--bg);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.collections-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+  background: var(--teal);
+}
+.collections-panel-bottom {
+  padding: 0.8rem 1.1rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.7rem;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+.collections-panel-bottom button {
+  font-size: 0.75rem;
+}
+.collections-detail {
+  overflow: hidden;
+}
+.collections-detail-heading {
+  padding: 1rem 1.1rem 0;
+}
+.collections-tabs {
+  display: flex;
+  gap: 1.4rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.8rem;
+}
+.collections-tabs button {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  padding: 0 0 0.75rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+  gap: 0.4rem;
+}
+.collections-tabs button[aria-selected="true"] {
+  color: var(--teal);
+  border-bottom-color: var(--teal);
+  font-weight: 600;
+}
+.collections-tabs small {
+  font-size: 0.68rem;
+  color: var(--muted);
+  background: var(--bg);
+  padding: 0.1rem 0.35rem;
+  border-radius: 5px;
+}
+.collections-filters {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+.collections-search {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 9px;
+  padding-inline: 0.65rem;
+  flex: 1;
+  min-width: 12rem;
+  color: var(--muted);
+}
+.collections-search input {
+  border: 0;
+  background: transparent;
+  font-size: 0.8rem;
+  min-width: 0;
+  flex: 1;
+  width: 100%;
+  padding: 0.6rem 0.2rem;
+}
+.collections-filters select {
+  width: auto;
+  max-width: 100%;
+  font-size: 0.78rem;
+  padding: 0.65rem 0.6rem;
+}
+.collections-filters > button {
+  font-size: 0.75rem;
+}
+.collections-detail-table {
+  min-width: 980px;
+}
+.collections-detail-table td:first-child,
+.collections-detail-table th:first-child {
+  padding-inline-start: 1.1rem;
+}
+.collections-detail-table td {
+  font-variant-numeric: tabular-nums;
+}
+.collections-detail-table td:first-child {
+  min-width: 12rem;
+}
+.collections-detail-table td:not(:first-child) {
+  white-space: nowrap;
+}
+.collections-detail-table .collections-reason {
+  white-space: normal;
+  min-width: 12rem;
+  max-width: 22rem;
+  overflow-wrap: anywhere;
+}
+.collections-detail-table .link {
+  padding: 0.25rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.collections-status {
+  font-size: 0.7rem;
+  padding: 0.2rem 0.45rem;
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--muted);
+}
+.collections-status[data-status="post_consultation"] {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.collections-status[data-status="cancelled"] {
+  color: #a26268;
+  background: #faf0f1;
+}
+.collections-unpaid {
+  color: #987230;
+}
+.collections-refunded {
+  color: #a26874;
+}
+.collections-movement-summary {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  background: var(--bg);
+  padding: 1rem 1.1rem;
+  font-size: 0.82rem;
+}
+.collections-movement-summary small {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.collections-pagination {
+  padding: 0.7rem 1.1rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.74rem;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+.collections-pagination .reception-pagination {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.collections-empty {
+  padding: 1.5rem;
+  text-align: center;
+  color: var(--muted);
+  white-space: normal;
+}
+.collections-footnote {
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.9;
+  margin: 0;
+}
+.collections-modal {
+  width: min(680px, calc(100vw - 2rem));
+}
+.collections-identity {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin: 0 0 1.3rem;
+}
+.collections-identity dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.collections-identity dd {
+  margin: 0.3rem 0 0;
+}
+.collections-money-details > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.collections-money-details > div:last-child {
+  color: var(--teal);
+}
+.collections-refund-detail {
+  display: grid;
+  gap: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 1rem;
+  margin-bottom: 0.7rem;
+}
+.collections-refund-detail span {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.collections-refund-detail p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.collections-modal .collections-footnote {
+  margin-top: 1rem;
+}
+@media (max-width: 1200px) {
+  .collections-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .collections-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .collections-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 600px) {
+  .collections-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+  .collections-metric {
+    padding: 0.8rem;
+  }
+  .collections-metric > strong {
+    font-size: 1.3rem;
+  }
+  .collections-metric-label {
+    font-size: 0.72rem;
+  }
+  .collections-metric > small {
+    font-size: 0.65rem;
+  }
+  .collections-heading h1 {
+    font-size: 1.4rem;
+  }
+  .collections-heading p {
+    font-size: 0.78rem;
+  }
+  .collections-actions button {
+    font-size: 0.8rem;
+  }
+  .collections-period {
+    padding: 0.8rem;
+  }
+  .collections-presets {
+    gap: 0.2rem;
+  }
+  .collections-presets button {
+    font-size: 0.72rem;
+    padding: 0.5rem 0.6rem;
+  }
+  .collections-dates {
+    width: 100%;
+    align-items: end;
+  }
+  .collections-dates label {
+    display: grid;
+    gap: 0.3rem;
+    flex: 1;
+    min-width: 0;
+  }
+  .collections-dates input {
+    width: 100%;
+    font-size: 16px;
+  }
+  .collections-dates button {
+    flex-basis: 100%;
+    justify-content: center;
+  }
+  .collections-basis {
+    font-size: 0.7rem;
+  }
+  .collections-tabs {
+    gap: 0.8rem;
+  }
+  .collections-tabs button {
+    font-size: 0.75rem;
+  }
+  .collections-filters select {
+    flex: 1;
+    min-width: 8rem;
+  }
+  .collections-search {
+    flex-basis: 100%;
+  }
+  .collections-search input {
+    font-size: 16px;
+  }
+  .collections-types th,
+  .collections-types td {
+    font-size: 0.7rem;
+    padding: 0.7rem 0.5rem;
+  }
+  .collections-types {
+    min-width: 570px;
+  }
+  .collections-identity {
+    grid-template-columns: 1fr;
+  }
+  .collections-panel-heading,
+  .collections-detail-heading {
+    padding-inline: 0.8rem;
+  }
+}
+
+html[data-theme="dark"] .collections-metric-primary {
+  color: #14313a;
+}
+html[data-theme="dark"] .collections-metric-primary .collections-metric-label,
+html[data-theme="dark"] .collections-metric-primary > small {
+  color: #25454b;
+}
+html[data-theme="dark"] .collections-presets button[aria-pressed="true"] {
+  color: #14313a;
+}
+html[data-theme="dark"] .collections-status[data-status="cancelled"] {
+  color: var(--danger);
+  background: var(--bg);
+}

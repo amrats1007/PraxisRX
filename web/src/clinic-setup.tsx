@@ -247,10 +247,14 @@ export function Setup({
             }
             icon={<ShieldCheck size={22} />}
           >
-            <Field name="doctorName" label={t("physicianNameAr")} required />
+            <Field
+              name="doctorName"
+              label={ar ? "الاسم بالعربية" : "Name in Arabic"}
+              required
+            />
             <Field
               name="physicianNameEn"
-              label={t("physicianNameEn")}
+              label={ar ? "الاسم بالانجليزية" : "Name in English"}
               required
             />
             <Field name="username" label={t("username")} required />

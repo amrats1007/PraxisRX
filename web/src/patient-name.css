@@ -33,11 +33,14 @@
 }
 .reception-child .patient-name-label {
   display: flex;
+  width: max-content;
+  max-width: none;
 }
 .reception-child .patient-name-text {
-  overflow: hidden;
+  flex: 0 0 auto;
+  overflow: visible;
   white-space: nowrap;
-  text-overflow: ellipsis;
+  text-overflow: clip;
 }
 .patient-picker-selection {
   display: flex;

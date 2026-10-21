@@ -203,7 +203,6 @@ test("assistant has one header and app cards without sidebar", async ({
     permissions: [
       "queue.read",
       "appointments.manage",
-      "tasks.manage",
       "patients.read",
       "chat.use",
     ],
@@ -376,6 +375,95 @@ test("booking browser date and operating day survive live room refresh", async (
   ).toContainText("2 years 11 months");
   await expect(page.locator(".reception-operating-day")).toHaveCount(0);
 });
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} queue date browses days independently and survives live updates`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1920, height: 1050 });
+    const f = await receptionFixture(page, {
+      lang,
+      permissions: ["queue.read", "appointments.manage"],
+    });
+    const queueDate = page.getByLabel(
+      lang === "ar" ? "تاريخ قائمة الانتظار" : "Queue date",
+      { exact: true },
+    );
+    const bookingDate = page.getByLabel(
+      lang === "ar" ? "تاريخ الحجز" : "Booking date",
+      { exact: true },
+    );
+    const reads: URL[] = [];
+    let hasMore = true;
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.pathname.endsWith("/reception/day")) reads.push(url);
+    });
+    await page.route("**/api/v1/staff/reception/day?**", (route) => {
+      const selected =
+        new URL(route.request().url()).searchParams.get("day") || f.day().day;
+      return route.fulfill({
+        json: {
+          data: {
+            ...f.day(),
+            day: selected,
+            hasMore,
+            rows: f.day().rows.map((row: any) => ({
+              ...row,
+              operatingDay: selected,
+              patientName: `Queue child ${selected}`,
+            })),
+          },
+        },
+        headers: { "X-Has-More": String(hasMore) },
+      });
+    });
+    await expect(queueDate).toHaveValue(f.day().day);
+    await bookingDate.fill("2026-10-15");
+    f.pushEvent("reception.queue.changed");
+    const next = page.locator(".reception-queue-panel").getByRole("button", {
+      name: lang === "ar" ? "الصفحة التالية للدور" : "Next queue page",
+      exact: true,
+    });
+    await expect(next).toBeEnabled();
+    await next.click();
+    await expect
+      .poll(() => reads.at(-1)?.searchParams.get("offset"))
+      .toBe("200");
+    hasMore = false;
+    await queueDate.fill("2026-10-12");
+    await expect
+      .poll(() => reads.at(-1)?.searchParams.get("day"))
+      .toBe("2026-10-12");
+    expect(reads.at(-1)?.searchParams.get("offset")).toBeNull();
+    await expect(
+      page.locator(".reception-queue-panel .reception-child"),
+    ).toHaveText(["Queue child 2026-10-12"]);
+    await expect(bookingDate).toHaveValue("2026-10-15");
+    const before = reads.length;
+    f.pushEvent("reception.queue.changed");
+    await expect.poll(() => reads.length).toBeGreaterThan(before);
+    await expect(queueDate).toHaveValue("2026-10-12");
+    expect(reads.at(-1)?.searchParams.get("day")).toBe("2026-10-12");
+    await queueDate.fill("");
+    await expect(queueDate).toHaveValue(f.day().day);
+    await expect.poll(() => reads.at(-1)?.searchParams.get("day")).toBeNull();
+    await expect(bookingDate).toHaveValue("2026-10-15");
+    expect(f.mutations).toEqual([]);
+    for (const width of [1920, 390, 320]) {
+      await page.setViewportSize({ width, height: 1050 });
+      await expect(queueDate).toBeVisible();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await page.screenshot({
+        path: test.info().outputPath(`queue-date-${lang}-${width}.png`),
+        fullPage: true,
+      });
+    }
+  });
+
 test("filters reset page without reordering work", async ({ page }) => {
   const f = await receptionFixture(page, { permissions: ["queue.read"] });
   await expect(page.getByText("Little Nour", { exact: true })).toBeVisible();
@@ -513,11 +601,10 @@ test("wake refresh coalesces visibility and focus without changing appointment d
   );
 });
 
-test("task registry and messaging only accounts start at home without unauthorized reads", async ({
+test("registry and messaging only accounts start at home without unauthorized reads", async ({
   page,
 }) => {
   for (const profile of [
-    { permissions: ["tasks.manage"], path: "dashboard" },
     { permissions: ["patients.read"], path: "dashboard" },
     { permissions: ["chat.use"], path: "dashboard" },
   ]) {

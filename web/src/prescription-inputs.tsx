@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { type Row } from "./api";
 import { useApp } from "./ui";
+import { medicineName, medicineDoseText } from "./prescription-labels";
 
 export function MedicineDosePicker({
   all,
@@ -17,8 +18,7 @@ export function MedicineDosePicker({
   const [selected, setSelected] = useState("");
   const chosen = all.find((m) => m.id === selected),
     doses: Row[] = chosen?.doses || [];
-  const label = (m: Row) =>
-    m[ar ? "nameAr" : "nameEn"] || m[ar ? "nameEn" : "nameAr"] || m.name;
+  const label = (m: Row) => medicineName(m, lang);
   const selectDose = (d: Row) => {
     if (!chosen) return;
     if (medicines.some((m) => m.medicineId === chosen.id && m.doseId === d.id))
@@ -92,12 +92,7 @@ export function MedicineDosePicker({
                     (m) => m.medicineId === chosen.id && m.doseId === d.id,
                   )}
                 >
-                  <strong>{label(d)}</strong>
-                  <span dir="auto">
-                    {d.amount} {d.unit} · {d.schedule}
-                  </span>
-                  {d.duration && <small>{d.duration}</small>}
-                  {d.instructions && <small>{d.instructions}</small>}
+                  <strong>{label(d) || "—"}</strong>
                 </button>
               ))
             )}
@@ -113,14 +108,13 @@ export function MedicineDosePicker({
             className="prescription-selected-row"
             key={`${m.medicineId || i}:${m.doseId || i}`}
           >
-            <div>
+            <p tabIndex={0}>
               <strong>{label(m)}</strong>
-              <p dir="auto">
-                {[m.amount, m.unit, m.schedule, m.duration, m.instructions]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            </div>
+              <span className="prescription-dose-separator" aria-hidden="true">
+                |
+              </span>
+              <bdi>{medicineDoseText(m, lang)}</bdi>
+            </p>
             <button
               type="button"
               aria-label={(ar ? "حذف " : "Remove ") + label(m)}

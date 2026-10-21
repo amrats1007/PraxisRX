@@ -1,0 +1,116 @@
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { type Row } from "./api";
+import { fileDateTime } from "./patient-file-date";
+import { State, useApp, type useResource } from "./ui";
+import Modal from "./modal";
+
+export type SummaryHistoryResource = ReturnType<typeof useResource<Row[]>>;
+
+/** Look beyond sparse/replaced pages before deciding there is only one entry. */
+export function useSummaryHistoryScan(
+  resource: SummaryHistoryResource,
+  count: number,
+) {
+  useEffect(() => {
+    if (
+      count < 2 &&
+      !resource.loading &&
+      !resource.error &&
+      resource.hasMore &&
+      !resource.loadingMore
+    )
+      resource.loadMore();
+  }, [
+    count,
+    resource.data,
+    resource.loading,
+    resource.error,
+    resource.hasMore,
+    resource.loadingMore,
+  ]);
+}
+
+export function ClinicalSummaryHistory({
+  label,
+  entries,
+  resource,
+  dateOf,
+  renderEntry,
+}: {
+  label: string;
+  entries: Row[];
+  resource: SummaryHistoryResource;
+  dateOf: (entry: Row) => string;
+  renderEntry: (entry: Row) => ReactNode;
+}) {
+  const { lang, t } = useApp(),
+    ar = lang === "ar";
+  const [opened, setOpened] = useState(false);
+  const id = useId();
+  if (entries.length < 2 && !resource.error) return null;
+  return (
+    <>
+      {resource.error && !opened ? (
+        <button
+          type="button"
+          className="clinical-overview-link"
+          title={resource.error}
+          onClick={resource.reload}
+        >
+          {ar ? "إعادة تحميل السجل" : "Retry history"}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="clinical-overview-link clinical-summary-history-trigger"
+          title={label}
+          aria-haspopup="dialog"
+          aria-expanded={opened}
+          aria-controls={opened ? id : undefined}
+          onClick={(event) => {
+            event.currentTarget.focus({ preventScroll: true });
+            setOpened(true);
+          }}
+        >
+          {ar ? "الكل" : "All"}
+        </button>
+      )}
+      {opened && (
+        <Modal
+          id={id}
+          title={label}
+          subtitle={ar ? "للعرض فقط" : "Read only"}
+          closeLabel={ar ? "إغلاق" : "Close"}
+          className="clinical-summary-dialog clinical-summary-history-dialog"
+          onClose={() => setOpened(false)}
+        >
+          <State
+            resource={resource}
+            moreLabel={ar ? "تحميل سجلات أقدم" : "Load older records"}
+          >
+            <div className="clinical-summary-history-list">
+              {entries.map((entry) => (
+                <article
+                  className="clinical-summary-history-entry"
+                  key={entry.id}
+                >
+                  <header>
+                    <time dateTime={dateOf(entry) || undefined} dir="ltr">
+                      {fileDateTime(dateOf(entry), lang)}
+                    </time>
+                    {entry.kind && (
+                      <span className="clinical-history-source">
+                        {t(entry.status)}
+                      </span>
+                    )}
+                  </header>
+                  {renderEntry(entry)}
+                </article>
+              ))}
+            </div>
+          </State>
+        </Modal>
+      )}
+    </>
+  );
+}

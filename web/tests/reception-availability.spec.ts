@@ -29,6 +29,7 @@ test("reception navigation has home, the desk and patient applications", () => {
   expect(workspaceNavigation(assistant, "work").map(({ id }) => id)).toEqual([
     "dashboard",
     "reception",
+    "patients",
     "patient-file",
     "patient-merge",
   ]);
@@ -37,7 +38,7 @@ test("reception navigation has home, the desk and patient applications", () => {
       resolveWorkspaceLocation(assistant, { surface: "work", page }),
     ).toEqual({
       surface: "work",
-      page: ["tasks", "chat"].includes(page) ? "reception" : "dashboard",
+      page: page === "chat" ? "reception" : "dashboard",
     });
 });
 
@@ -72,7 +73,7 @@ for (const [lang, width] of [
     const nav = page.getByRole("navigation", {
       name: lang === "ar" ? "تطبيقات الاستقبال" : "Reception applications",
     });
-    await expect(nav.getByRole("button")).toHaveCount(4);
+    await expect(nav.getByRole("button")).toHaveCount(5);
     for (const name of lang === "ar"
       ? ["طلبات أولياء الأمور", "مهام المساعدة", "رسائل العائلات"]
       : ["Booking request review", "Assistant tasks", "Family messages"])
@@ -92,7 +93,7 @@ for (const [lang, width] of [
     });
     for (const pageName of removedPages) {
       await page.goto(`/staff/${pageName}`, { waitUntil: "domcontentloaded" });
-      const legacyDesk = ["tasks", "chat"].includes(pageName);
+      const legacyDesk = pageName === "chat";
       await expect(page).toHaveURL(
         legacyDesk ? /\/staff\/reception$/ : /\/staff\/dashboard$/,
       );

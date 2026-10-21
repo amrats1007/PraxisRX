@@ -20,10 +20,15 @@ func TestSettingsApplicationsSeparateSharedStorage(t *testing.T) {
 		{"mixed schedule", "schedule", `{"visitTypes":[{"id":"old"}],"dailyLimits":[{"visitTypes":[{"visitType":"old"}]}],"portalLimits":{"visitTypes":[{"visitType":"old"}]}}`, `{"visitTypes":[],"dailyLimits":[{"visitTypes":[]}],"portalLimits":{"visitTypes":[]}}`, []string{"daily-capacity", "portal-capacity", "visit-types"}},
 		{"medicine only", "clinicalMasterData", `{"medications":[],"diagnoses":[{"id":"x"}]}`, `{"medications":[{"id":"medicine","doses":[{}]}],"diagnoses":[{"id":"x"}]}`, []string{"medications"}},
 		{"history only", "clinicalMasterData", `{"examinationFields":[],"medicalHistoryFields":[]}`, `{"examinationFields":[],"medicalHistoryFields":[{"id":"birth"}]}`, []string{"medical-history"}},
+		{"vaccination fields only", "clinicalMasterData", `{"medications":[],"vaccinationHistoryFields":[]}`, `{"medications":[],"vaccinationHistoryFields":[{"id":"name"}]}`, []string{"vaccinations"}},
+		{"visit vaccination fields only", "clinicalMasterData", `{"medications":[],"vaccinationAdministrationFields":[]}`, `{"medications":[],"vaccinationAdministrationFields":[{"id":"name"}]}`, []string{"vaccinations"}},
+		{"vaccination schedule only", "clinicalMasterData", `{"vaccinationSchedule":{"rows":[]}}`, `{"vaccinationSchedule":{"rows":[{"id":"dose"}]}}`, []string{"vaccinations"}},
 		{"null deletes", "clinicalMasterData", `{"allergens":[{"id":"allergen"}],"investigations":[]}`, `{"allergens":null,"investigations":[]}`, []string{"allergens"}},
 		{"missing differs from null", "clinicalMasterData", `{}`, `{"medications":null}`, []string{"medications"}},
 		{"new shared field", "schedule", `{}`, `{"futureProperty":true}`, []string{"daily-capacity", "hours", "portal-capacity", "visit-types"}},
 		{"vitals", "vitals", `{"fields":[]}`, `{"fields":[{"key":"new"}]}`, []string{"vitals"}},
+		{"growth standards", "growthStandards", `{"defaultReference":"who","defaultMetric":"weight","references":[]}`, `{"defaultReference":"cdc","defaultMetric":"weight","references":[]}`, []string{"growth-standards"}},
+		{"growth standards unchanged", "growthStandards", `{"references":[]}`, `{"references":[]}`, nil},
 		{"security", "security", `{}`, `{"sessionMinutes":30}`, []string{"security"}},
 		{"retired metrics have no application", "growth.optionalMetrics", `[]`, `["bmi"]`, nil},
 	} {
@@ -48,7 +53,9 @@ func TestCommandApplicationsStaticOwnersAndCrossEffects(t *testing.T) {
 		{"guardian.register", nil, []string{"guardians"}},
 		{"profile.update", nil, []string{"guardians"}},
 		{"account.profile.update", nil, []string{"guardians"}},
-		{"record.revise_draft", nil, []string{"clinical", "tasks"}},
+		{"record.revise_draft", nil, []string{"clinical"}},
+		{"record.vaccination_encounter", nil, []string{"clinical"}},
+		{"record.vaccination_encounter.sign", nil, []string{"clinical"}},
 		{"user.create", map[string]any{"portal": "staff", "workspaceRole": "admin"}, []string{"administrators"}},
 		{"user.create", map[string]any{"portal": "guardian"}, []string{"guardians"}},
 		{"patient.merge", map[string]any{"bindingResolutions": []any{map[string]any{"action": "revoke"}}}, []string{"guardians", "patients"}},
@@ -59,7 +66,6 @@ func TestCommandApplicationsStaticOwnersAndCrossEffects(t *testing.T) {
 		{"appointment.book", map[string]any{"chiefComplaint": "Cough"}, []string{"appointments", "intake"}},
 		{"appointment.update", map[string]any{"chiefComplaint": ""}, []string{"appointments", "intake"}},
 		{"appointment.update", map[string]any{"chiefComplaint": nil}, []string{"appointments"}},
-		{"task.book", nil, []string{"appointments", "tasks"}},
 		{"visit.arrive", nil, []string{"appointments", "visits"}},
 		{"visit.arrive", map[string]any{"observations": map[string]any{"weight": map[string]any{"value": 12}}}, []string{"appointments", "intake", "visits"}},
 		{"visit.payment_choice", nil, []string{"visits"}},
@@ -107,7 +113,6 @@ func applicationScopeFixture(t *testing.T) *sql.DB {
 		`INSERT INTO appointments(id,patient_id,start_at,end_at,visit_type,priority,source,price_minor,actor_id,created_at) VALUES('appointment','patient','2030-01-01T09:00:00Z','2030-01-01T09:20:00Z','consult','normal','staff',1000,'staff','now')`,
 		`INSERT INTO visits(id,patient_id,appointment_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,created_at) VALUES('visit','patient','appointment','consult','normal','now','now',1,'[]','now')`,
 		`INSERT INTO records(id,patient_id,visit_id,kind,body,created_by,created_at) VALUES('record','patient','visit','note','{}','staff','now')`,
-		`INSERT INTO tasks(id,patient_id,visit_id,record_id,title,kind,created_at) VALUES('task','patient','visit','record','Task','check','now')`,
 	} {
 		if _, err := db.Exec(statement); err != nil {
 			t.Fatal(err)
@@ -154,25 +159,20 @@ func TestCommandApplicationsConditionalAppointmentAndVisitEffects(t *testing.T) 
 	db := applicationScopeFixture(t)
 	assertApplicationScopes(t, db, "appointment.cancel", "appointment", nil, []string{"appointments"})
 	assertApplicationScopes(t, db, "appointment.restore", "appointment", nil, []string{"appointments"})
-	assertApplicationScopes(t, db, "visit.cancel", "visit", nil, []string{"appointments", "tasks", "visits"})
+	assertApplicationScopes(t, db, "visit.cancel", "visit", nil, []string{"appointments", "visits"})
 	assertApplicationScopes(t, db, "visit.restore", "visit", nil, []string{"appointments", "visits"})
-	assertApplicationScopes(t, db, "task.complete", "task", map[string]any{"status": "completed"}, []string{"tasks"})
 	for _, statement := range []string{
 		`INSERT INTO payments(id,patient_id,method,amount_minor,actor_id,created_at) VALUES('payment','patient','cash',1000,'staff','now')`,
 		`INSERT INTO appointment_advances(id,appointment_id,payment_id,amount_minor,state,reason,actor_id,created_at,updated_at) VALUES('advance','appointment','payment',1000,'held','Hold','staff','now','now')`,
-		`INSERT INTO task_appointments(id,task_id,task_version,source_patient_id,source_visit_id,record_id,appointment_id,appointment_patient_id,booking_actor_id,active,created_at) VALUES('link','task',1,'patient','visit','record','appointment','patient','staff',1,'now')`,
-		`UPDATE tasks SET kind='vaccination' WHERE id='task'`,
 	} {
 		if _, err := db.Exec(statement); err != nil {
 			t.Fatal(err)
 		}
 	}
-	assertApplicationScopes(t, db, "appointment.cancel", "appointment", nil, []string{"appointments", "payments", "tasks"})
-	assertApplicationScopes(t, db, "appointment.restore", "appointment", nil, []string{"appointments", "tasks"})
-	assertApplicationScopes(t, db, "visit.cancel", "visit", nil, []string{"appointments", "payments", "tasks", "visits"})
-	assertApplicationScopes(t, db, "visit.restore", "visit", nil, []string{"appointments", "tasks", "visits"})
-	assertApplicationScopes(t, db, "task.complete", "task", map[string]any{"status": "completed", "containerId": "container"}, []string{"clinical", "containers", "stock-movements", "tasks"})
-	assertApplicationScopes(t, db, "task.complete", "task", map[string]any{"status": "cancelled"}, []string{"tasks"})
+	assertApplicationScopes(t, db, "appointment.cancel", "appointment", nil, []string{"appointments", "payments"})
+	assertApplicationScopes(t, db, "appointment.restore", "appointment", nil, []string{"appointments"})
+	assertApplicationScopes(t, db, "visit.cancel", "visit", nil, []string{"appointments", "payments", "visits"})
+	assertApplicationScopes(t, db, "visit.restore", "visit", nil, []string{"appointments", "visits"})
 }
 
 func TestCommandApplicationsSettingsFallbackReadsPreviousWithinTransaction(t *testing.T) {
@@ -184,7 +184,7 @@ func TestCommandApplicationsSettingsFallbackReadsPreviousWithinTransaction(t *te
 	assertApplicationScopes(t, db, "settings.update", "schedule", map[string]any{"value": map[string]any{"opens": "09:00", "visitTypes": []any{}}}, nil)
 }
 
-func TestCommandApplicationsIntakeAndTaskEffectsDoNotCoupleCatalogApps(t *testing.T) {
+func TestCommandApplicationsIntakeAndHistoricalClinicalBodiesDoNotCoupleCatalogApps(t *testing.T) {
 	db := applicationScopeFixture(t)
 	assertApplicationScopes(t, db, "visit.observations", "visit", nil, []string{"intake"})
 	assertApplicationScopes(t, db, "record.sign", "record", nil, []string{"clinical"})
@@ -198,8 +198,8 @@ func TestCommandApplicationsIntakeAndTaskEffectsDoNotCoupleCatalogApps(t *testin
 		}
 	}
 	assertApplicationScopes(t, db, "visit.observations", "visit", nil, []string{"clinical", "intake"})
-	assertApplicationScopes(t, db, "record.sign", "record", nil, []string{"clinical", "tasks"})
-	assertApplicationScopes(t, db, "visit.finalize", "visit", nil, []string{"clinical", "tasks", "visits"})
+	assertApplicationScopes(t, db, "record.sign", "record", nil, []string{"clinical"})
+	assertApplicationScopes(t, db, "visit.finalize", "visit", nil, []string{"clinical", "visits"})
 }
 
 func TestCommandApplicationsRegistrationOnlyAddsIntakeForChangedRequirements(t *testing.T) {
@@ -215,22 +215,11 @@ func TestCommandApplicationsRegistrationOnlyAddsIntakeForChangedRequirements(t *
 	assertApplicationScopes(t, db, "visit.registration", "visit", map[string]any{"visitType": "weight"}, []string{"intake", "visits"})
 }
 
-func TestCommandApplicationsDraftRevisionIncludesCancelableSourceTasks(t *testing.T) {
+func TestCommandApplicationsDraftRevisionUsesOnlyClinicalApplication(t *testing.T) {
 	db := applicationScopeFixture(t)
-	assertApplicationScopes(t, db, "record.revise_draft", "record", nil, []string{"clinical", "tasks"})
-	if _, err := db.Exec(`UPDATE tasks SET kind='followup' WHERE id='task'`); err != nil {
-		t.Fatal(err)
-	}
-	assertApplicationScopes(t, db, "record.revise_draft", "record", nil, []string{"clinical"})
-	if _, err := db.Exec(`UPDATE tasks SET kind='procedure',status='completed' WHERE id='task'`); err != nil {
-		t.Fatal(err)
-	}
 	assertApplicationScopes(t, db, "record.revise_draft", "record", nil, []string{"clinical"})
 	if _, err := db.Exec(`INSERT INTO records(id,patient_id,visit_id,kind,body,source_id,created_by,created_at) VALUES('child','patient','visit','note','{}','record','staff','now')`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`UPDATE tasks SET status='pending' WHERE id='task'`); err != nil {
-		t.Fatal(err)
-	}
-	assertApplicationScopes(t, db, "record.revise_draft", "child", nil, []string{"clinical", "tasks"})
+	assertApplicationScopes(t, db, "record.revise_draft", "child", nil, []string{"clinical"})
 }

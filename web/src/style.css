@@ -1769,6 +1769,16 @@ html[lang="ar"] .footer-brand {
   max-width: 1170px;
   font-size: var(--font-size-small);
 }
+.attribution[data-staff="true"] .footer-overview {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 24px;
+}
+.attribution[data-staff="true"] .footer-copyright {
+  grid-column: 2;
+  grid-row: 1;
+  margin-block-start: 0;
+  text-align: end;
+}
 .workspace > .attribution {
   padding-inline: max(
     var(--workspace-content-gutter),

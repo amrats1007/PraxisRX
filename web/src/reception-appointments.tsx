@@ -1,9 +1,15 @@
+import {
+  RegistrationSourceName,
+  useRegistrationSources,
+} from "./registration-sources";
 import { useEffect, useState, type ReactNode } from "react";
 import { ApiError, type Row } from "./api";
 import { useApp, useResource, State } from "./ui";
 import { PatientName } from "./patient-name";
 import { ReceptionAppointmentCancel } from "./reception-appointment-cancel";
 import { ReceptionBookingRestore } from "./reception-booking-restore";
+import { ReceptionRefundDialog } from "./reception-refund-dialog";
+import { ReceptionEventTimeBadge } from "./reception-event-time";
 import { ReceptionPagination } from "./reception-pagination";
 import { useReceptionListReorder } from "./reception-list-reorder";
 import { displayLocale, westernDigits } from "./i18n";
@@ -20,6 +26,7 @@ import {
   Building2,
   Phone,
   CreditCard,
+  Undo2,
 } from "lucide-react";
 import {
   ReceptionActionMenu,
@@ -36,6 +43,8 @@ import {
   receptionAge,
   receptionPatientReference,
   receptionAppointmentDay,
+  receptionVisitActionPermissions,
+  receptionRefundPaid,
   type ReceptionFilters,
 } from "./reception-model";
 
@@ -80,6 +89,7 @@ export function AppointmentsPanel({
   presentation?: ReceptionPresentation;
 }) {
   const { actor, lang, t, receptionAccessPending, notify } = useApp();
+  const sourceSettings = useRegistrationSources();
   const c = receptionCapabilities(actor);
   const canRestore =
     actor?.portal === "staff" &&
@@ -89,6 +99,8 @@ export function AppointmentsPanel({
     ? "تم تسجيل حضور المريض لهذا الحجز. راجع الزيارة المرتبطة من قائمة الانتظار."
     : "Attendance has already been recorded for this booking. Review the linked visit in the waiting list.";
   const [cancelling, setCancelling] = useState<Row | null>(null);
+  const [refunding, setRefunding] = useState<Row | null>(null);
+  const canRefund = receptionVisitActionPermissions(actor).refund;
   const select = (row: Row) => {
     if (r.fetching || r.error || receptionAccessPending) return;
     if (row.visitId || row.arrivedAt || row.receptionArrivedAt) {
@@ -236,6 +248,13 @@ export function AppointmentsPanel({
       (column !== "status" || (r.data || []).some(showBookingStatus)),
   );
   if (!visible.includes("name")) visible.unshift("name");
+  if (
+    !visible.includes("arrival") &&
+    (r.data || []).some(
+      (row) => (row.operatingStatus || row.status) === "cancelled",
+    )
+  )
+    visible.push("arrival");
   const ledgerColumns =
     presentation === "ledger"
       ? [
@@ -413,7 +432,12 @@ export function AppointmentsPanel({
         </ReceptionFact>
       )
     ) : column === "arrival" ? (
-      bookingTimeBadge(row)
+      <span className="reception-time-badges">
+        {bookingTimeBadge(row)}
+        {(row.operatingStatus || row.status) === "cancelled" && (
+          <ReceptionEventTimeBadge row={row} lang={lang} />
+        )}
+      </span>
     ) : column === "status" ? (
       showBookingStatus(row) && (
         <ReceptionPill
@@ -438,7 +462,7 @@ export function AppointmentsPanel({
       </ReceptionFact>
     ) : column === "source" ? (
       <ReceptionFact Icon={Building2}>
-        {receptionLabel(row.source, lang)}
+        {<RegistrationSourceName value={row.source} />}
       </ReceptionFact>
     ) : (
       row[column] || "—"
@@ -503,6 +527,23 @@ export function AppointmentsPanel({
           <Pencil size={18} aria-hidden="true" />
           <span>{ar ? "تعديل الزيارة" : "Edit visit"}</span>
         </button>
+        {canRefund &&
+          ["scheduled", "confirmed", "cancelled"].includes(row.status) && (
+            <button
+              type="button"
+              className="reception-menu-action"
+              disabled={
+                r.fetching ||
+                !!r.error ||
+                receptionAccessPending ||
+                !receptionRefundPaid(row)
+              }
+              onClick={() => setRefunding({ ...row, appointmentId: row.id })}
+            >
+              <Undo2 size={18} aria-hidden="true" />
+              <span>{ar ? "استرداد" : "Refund"}</span>
+            </button>
+          )}
         {c.bookingDelete && !row.visitId && row.status !== "no_show" && (
           <button
             type="button"
@@ -555,22 +596,22 @@ export function AppointmentsPanel({
               }
             >
               <option value="all">{ar ? "الكل" : "All sources"}</option>
-              <option value="phone">{ar ? "الهاتف" : "Phone"}</option>
-              <option value="guardian">
-                {ar ? "بوابة العائلة" : "Family portal"}
-              </option>
-              <option value="doctor-followup">
-                {ar ? "إعادة الطبيب" : "Doctor follow-up"}
-              </option>
-              <option value="staff">{ar ? "الاستقبال" : "Reception"}</option>
-              {filters.source &&
-                !["phone", "guardian", "doctor-followup", "staff"].includes(
-                  filters.source,
-                ) && (
-                  <option value={filters.source}>
-                    {receptionLabel(filters.source, lang)}
-                  </option>
-                )}
+              {Array.from(
+                new Set(
+                  [
+                    ...sourceSettings.value.sources.map((source) => source.id),
+                    ...(r.data || []).map((row) => row.source),
+                    filters.source,
+                  ].filter(
+                    (source): source is string =>
+                      typeof source === "string" && !!source,
+                  ),
+                ),
+              ).map((source) => (
+                <option key={source} value={source}>
+                  {sourceSettings.label(source)}
+                </option>
+              ))}
             </select>
           </label>
           <label>
@@ -760,6 +801,14 @@ export function AppointmentsPanel({
           loading={r.loading || r.loadingMore}
           onPrevious={r.previousPage}
           onNext={r.loadMore}
+        />
+      )}
+      {refunding && canRefund && (
+        <ReceptionRefundDialog
+          row={refunding}
+          clinic={clinic}
+          onClose={() => setRefunding(null)}
+          onSaved={() => r.reload()}
         />
       )}
       {cancelling && c.bookingDelete && !receptionAccessPending && (

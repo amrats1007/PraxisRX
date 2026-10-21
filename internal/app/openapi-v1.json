@@ -12223,6 +12223,178 @@
         }
       }
     },
+    "/api/v1/staff/reports/collections": {
+      "get": {
+        "operationId": "GET_api_v1_staff_reports_collections",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Collections and visits snapshot",
+        "description": "Read-only reports.read snapshot. Arrival-cohort visits use their CURRENT registration payment state, or consultation allocations and adjusted charges when registration state is absent. Registration payment metadata is not a receipt. Executed refunds are deduplicated by reception request group; returned money is not new debt. Period movements separately use receipt/executed-refund timestamps, including reception refunds and payments for older visits/advances. Cairo civil-day bounds; maximum 367 inclusive days and 10000 rows per section; oversized reports return 422 rather than truncation. Stored and claimed permissions are intersected. No clinical record bodies are included.",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "payment",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One coherent snapshot: from, to, asOf, sourceEventSequence, visitTypes, visits, refunds, movements, summary and movementSummary."
+          },
+          "400": {
+            "description": "Invalid dates or filters"
+          },
+          "403": {
+            "description": "Current report permission is absent or account inactive/restricted"
+          },
+          "422": {
+            "description": "Report too large; narrow the date range"
+          }
+        }
+      }
+    },
+    "/api/v1/staff/reports/collections/export": {
+      "get": {
+        "operationId": "GET_api_v1_staff_reports_collections_export",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Collections and visits XLSX workbook",
+        "description": "Read-only reports.read snapshot. Arrival-cohort visits use their CURRENT registration payment state, or consultation allocations and adjusted charges when registration state is absent. Registration payment metadata is not a receipt. Executed refunds are deduplicated by reception request group; returned money is not new debt. Period movements separately use receipt/executed-refund timestamps, including reception refunds and payments for older visits/advances. Cairo civil-day bounds; maximum 367 inclusive days and 10000 rows per section; oversized reports return 422 rather than truncation. Stored and claimed permissions are intersected. No clinical record bodies are included.",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "payment",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ],
+              "default": "ar"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Multi-sheet real XLSX; text-safe cells and Cairo timestamps."
+          },
+          "400": {
+            "description": "Invalid dates or filters"
+          },
+          "403": {
+            "description": "Current report permission is absent or account inactive/restricted"
+          },
+          "422": {
+            "description": "Report too large; narrow the date range"
+          }
+        }
+      }
+    },
     "/api/v1/staff/reports": {
       "get": {
         "operationId": "GET_api_v1_staff_reports",
@@ -12442,6 +12614,69 @@
         "x-permission": "reports.read"
       }
     },
+    "/api/v1/staff/growth-standards": {
+      "get": {
+        "operationId": "GET_api_v1_staff_growth_standards",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Read validated growth reference defaults and custom tables",
+        "description": "Returns only growthStandards configuration. A missing setting returns WHO/weight with an empty custom reference list and version 0 without writing the database. Invalid stored configuration returns 409 invalid_configuration. Reads remain available when the growth-standards application is closed. Official WHO/CDC tables are immutable application data.",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "x-permission": "clinical.read|clinical.write|clinical.create|settings.read|settings.create|settings.manage|settings.delete",
+        "responses": {
+          "200": {
+            "description": "Validated growth chart configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Success"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "required": [
+                            "value",
+                            "version"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "value": {
+                              "$ref": "#/components/schemas/GrowthStandards"
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Staff authentication required"
+          },
+          "403": {
+            "description": "A clinical or settings read grant is required"
+          },
+          "409": {
+            "description": "Stored growth configuration is invalid"
+          }
+        }
+      }
+    },
     "/api/v1/staff/settings": {
       "get": {
         "operationId": "GET_api_v1_staff_settings",
@@ -12449,6 +12684,7 @@
           "staff"
         ],
         "summary": "staff settings",
+        "description": "Growth standards values are validated and projected with canonical optional string fields without writing stored settings. Invalid stored growth configuration returns 409 invalid_configuration.",
         "security": [
           {
             "StaffSession": []
@@ -12530,6 +12766,7 @@
           "staff"
         ],
         "summary": "staff settings {key}",
+        "description": "For key growthStandards, value must conform to GrowthStandards. Optional strings are canonicalized before persistence and CRUD comparison. Invalid stored previous configuration returns 409 invalid_configuration. An unchanged canonical value is a no-op that preserves the stored version, including during application closure. Creation, editing and deletion of references, tables and rows independently require settings.create, settings.manage and settings.delete. Stable globally unique IDs preserve the CRUD distinction. The growth-standards application closure freezes configuration mutations and confirmed-command replay. Normal version, CSRF, idempotency and audit rules apply.",
         "security": [
           {
             "StaffSession": []
@@ -14089,272 +14326,6 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/clinic.receive"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/staff/tasks": {
-      "get": {
-        "operationId": "GET_api_v1_staff_tasks",
-        "tags": [
-          "staff"
-        ],
-        "summary": "staff tasks",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          },
-          {
-            "name": "patientId",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "visitId",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 500,
-              "default": 200
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 10000000,
-              "default": 0
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            },
-            "headers": {
-              "X-Has-More": {
-                "description": "Further authorized records exist",
-                "schema": {
-                  "type": "boolean"
-                }
-              },
-              "X-Page-Limit": {
-                "schema": {
-                  "type": "integer"
-                }
-              },
-              "X-Page-Offset": {
-                "schema": {
-                  "type": "integer"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "tasks.manage"
-      }
-    },
-    "/api/v1/staff/tasks/{id}/complete": {
-      "post": {
-        "operationId": "POST_api_v1_staff_tasks_id_complete",
-        "tags": [
-          "staff"
-        ],
-        "summary": "staff tasks {id} complete",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "tasks.manage",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/clinic.completeTask"
-                  },
-                  {
-                    "type": "object",
-                    "required": [
-                      "version"
-                    ]
-                  }
-                ]
               }
             }
           }
@@ -16023,7 +15994,7 @@
           "staff"
         ],
         "summary": "Products and usable containers for operational vaccine selection",
-        "description": "Read-only minimum projection for doctor vaccine orders and authorized administration tasks. Containers have a positive balance, are unquarantined, and remain inside lot expiry and any opened-container use window. No inventory ledger, lots, discrepancies, thresholds or administrative actions are exposed. Administration rechecks all stock and order conditions when saving.",
+        "description": "Read-only minimum projection for doctor vaccine orders and authorized vaccination administration. Containers have a positive balance, are unquarantined, and remain inside lot expiry and any opened-container use window. No inventory ledger, lots, discrepancies, thresholds or administrative actions are exposed. Administration rechecks all stock and order conditions when saving.",
         "security": [
           {
             "StaffSession": []
@@ -17128,7 +17099,7 @@
             }
           }
         },
-        "description": "Admit an eligible waiting or consulted visit. Multiple distinct active visits are supported. Returns entryWarnings=[out_of_turn] when a waiting visit is not next, without blocking admission. Existing current authority, intake readiness, day, version and same-visit uniqueness checks remain."
+        "description": "Admit an eligible waiting or consulted visit. Multiple distinct active visits are supported. Returns entryWarnings=[out_of_turn] when a waiting visit is not next, without blocking admission. The current vitals.allowRoomEntryWithoutMeasurements setting defaults to false; when true, missing measurements may be completed after entry. Required chief complaint, validation of recorded measurements, current authority, day, version and same-visit uniqueness checks remain. Visit requirement snapshots are unchanged."
       }
     },
     "/api/v1/staff/visits/{id}/room-exit": {
@@ -17248,6 +17219,87 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/staff/registration-sources": {
+      "get": {
+        "operationId": "GET_api_v1_staff_registration_sources",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Registration and booking source catalog",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "patients.read|appointments.manage|visits.manage|queue.read|queue.manage|visits.intake|clinical.read|reports.read|settings.manage"
       }
     },
     "/api/v1/staff/workflow-settings": {
@@ -17897,6 +17949,388 @@
         },
         "x-permission": "clinical.read",
         "description": "Latest visible signed longitudinal medical history. profile.historyFields snapshots original labels/types; historyAnswers contains typed values and historyArchive retains retired definitions/answers. Canonical allergy/chronic fields remain available for patient summaries. Guardian access retains signed, unrestricted, exact-binding rules."
+      }
+    },
+    "/api/v1/staff/vaccination-encounters": {
+      "post": {
+        "operationId": "POST__api_v1_staff_vaccination_encounters",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Save the given and optional next vaccination in one transaction",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "clinical.create|clinical.write; clearing an existing next record requires clinical.delete",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "patientId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "visitId": {
+                    "type": "string"
+                  },
+                  "history": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "body": {
+                        "type": "object",
+                        "properties": {
+                          "answers": {
+                            "type": "object",
+                            "additionalProperties": true
+                          },
+                          "vaccinationSettingsVersion": {
+                            "type": "integer"
+                          },
+                          "scheduleDoseId": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "answers"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "body"
+                    ]
+                  },
+                  "next": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "body": {
+                        "type": "object",
+                        "properties": {
+                          "answers": {
+                            "type": "object",
+                            "additionalProperties": true
+                          },
+                          "vaccinationSettingsVersion": {
+                            "type": "integer"
+                          },
+                          "scheduleDoseId": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "answers"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "body"
+                    ],
+                    "description": "Optional next vaccination. All answers are optional. An empty new next dose creates no record; empty answers for an existing next dose clear it with deletion permission and a reason."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "Required when revising or clearing an existing record."
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "history",
+                      "administration"
+                    ],
+                    "description": "Use administration for a vaccine given during the required current visit. An omitted mode retains compatibility with historical documentation. Administration dates and timestamps are server controlled and preserved on correction."
+                  }
+                },
+                "required": [
+                  "patientId",
+                  "history"
+                ]
+              }
+            }
+          }
+        },
+        "description": "Save or sign the given vaccination and optional next-dose recommendation together. mode=administration stores a distinct vaccination_administration record linked to a visit; historical records remain unchanged. Canonical field definitions, source versions, permissions, atomicity and optional next-dose behavior apply."
+      }
+    },
+    "/api/v1/staff/vaccination-encounters/sign": {
+      "post": {
+        "operationId": "POST__api_v1_staff_vaccination_encounters_sign",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Atomically sign the given and optional next vaccination",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "clinical.sign",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "patientId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "visitId": {
+                    "type": "string"
+                  },
+                  "history": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "version"
+                    ]
+                  },
+                  "next": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "version"
+                    ],
+                    "description": "The current linked next record, if any; both record versions must match."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "Required when revising or clearing an existing record."
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "history",
+                      "administration"
+                    ],
+                    "description": "Use administration for a vaccine given during the required current visit. An omitted mode retains compatibility with historical documentation. Administration dates and timestamps are server controlled and preserved on correction."
+                  }
+                },
+                "required": [
+                  "patientId",
+                  "history"
+                ]
+              }
+            }
+          }
+        },
+        "description": "Save or sign the given vaccination and optional next-dose recommendation together. mode=administration stores a distinct vaccination_administration record linked to a visit; historical records remain unchanged. Canonical field definitions, source versions, permissions, atomicity and optional next-dose behavior apply."
       }
     },
     "/api/v1/staff/vaccination-history": {
@@ -20256,7 +20690,8 @@
         "tags": [
           "staff"
         ],
-        "summary": "Current Cairo reception day with status-filtered rows and status-independent cohort counts",
+        "summary": "Selected Cairo reception day with status-filtered rows and status-independent cohort counts",
+        "description": "Omitting day selects the current Cairo day and retains pending visits from earlier days. A different day selects visits registered on that Cairo date, with their current statuses and counts. The occupied room remains independent of the selected date. Reads never create attendance or charges; nextDayAt remains the next server Cairo-day transition.",
         "security": [
           {
             "StaffSession": []
@@ -20487,6 +20922,178 @@
         },
         "x-permission": "queue.read|queue.manage|visits.manage|visits.intake",
         "description": "Current Cairo reception day with separate expected, waiting, in-room and previous cohorts. Financial and preparation filters require their own read rights. With attendedOnly=true, unattended bookings are excluded before counts and pagination; dates alone never register attendance."
+      }
+    },
+    "/api/v1/staff/reception/followups": {
+      "get": {
+        "operationId": "GET_staff_reception_followups",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Doctor follow-up booking requests for reception",
+        "description": "Latest valid saved doctor follow-ups are visible immediately, including draft records and overdue dates. Returns operational booking details only, not clinical bodies. The latest revision replaces ancestors. A live linked appointment marks the request booked; cancellation returns it to pending. Search, status and Cairo civil date filters precede pagination. Reading never creates a request or appointment. Guardian booking approval remains a separate workflow for future portal integration.",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "x-permission": "appointments.manage|appointments.review",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "booked",
+                "all"
+              ],
+              "default": "pending"
+            }
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paged booking projections",
+            "headers": {
+              "X-Has-More": {
+                "schema": {
+                  "type": "boolean"
+                }
+              },
+              "X-Page-Limit": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "rootRecordId": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "patientId": {
+                            "type": "string"
+                          },
+                          "sourcePatientId": {
+                            "type": "string"
+                          },
+                          "patientName": {
+                            "type": "string"
+                          },
+                          "patientNumber": {
+                            "type": "string"
+                          },
+                          "sourceVisitId": {
+                            "type": "string"
+                          },
+                          "savedAt": {
+                            "type": "string"
+                          },
+                          "doctorName": {
+                            "type": "string"
+                          },
+                          "requestedDate": {
+                            "type": "string"
+                          },
+                          "visitType": {
+                            "type": "string"
+                          },
+                          "visitTypeNameAr": {
+                            "type": "string"
+                          },
+                          "visitTypeNameEn": {
+                            "type": "string"
+                          },
+                          "bookingStatus": {
+                            "type": "string"
+                          },
+                          "appointmentId": {
+                            "type": "string"
+                          },
+                          "appointmentStatus": {
+                            "type": "string"
+                          },
+                          "bookingDay": {
+                            "type": "string"
+                          },
+                          "appointmentStartAt": {
+                            "type": "string"
+                          },
+                          "recordVersion": {
+                            "type": "integer"
+                          },
+                          "bookingOrder": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "followupChanged": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filters"
+          },
+          "403": {
+            "description": "Appointment read or review authority required"
+          }
+        }
       }
     },
     "/api/v1/staff/reception/preferences": {
@@ -22343,385 +22950,13 @@
         ]
       }
     },
-    "/api/v1/staff/tasks/{id}": {
-      "get": {
-        "operationId": "GET_staff_tasks_id",
-        "tags": [
-          "staff"
-        ],
-        "summary": "Read released assistant coordination and immutable original signed source/history; this does not grant general clinical reads",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            },
-            "headers": {
-              "X-Has-More": {
-                "description": "Further authorized records exist",
-                "schema": {
-                  "type": "boolean"
-                }
-              },
-              "X-Page-Limit": {
-                "schema": {
-                  "type": "integer"
-                }
-              },
-              "X-Page-Offset": {
-                "schema": {
-                  "type": "integer"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "tasks.manage",
-        "description": "Read released assistant coordination and immutable original signed source/history; this does not grant general clinical reads."
-      }
-    },
-    "/api/v1/staff/tasks/{id}/history": {
-      "get": {
-        "operationId": "GET_staff_tasks_id_history",
-        "tags": [
-          "staff"
-        ],
-        "summary": "Read released assistant coordination and immutable original signed source/history; this does not grant general clinical reads",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            },
-            "headers": {
-              "X-Has-More": {
-                "description": "Further authorized records exist",
-                "schema": {
-                  "type": "boolean"
-                }
-              },
-              "X-Page-Limit": {
-                "schema": {
-                  "type": "integer"
-                }
-              },
-              "X-Page-Offset": {
-                "schema": {
-                  "type": "integer"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "tasks.manage",
-        "description": "Read released assistant coordination and immutable original signed source/history; this does not grant general clinical reads."
-      }
-    },
-    "/api/v1/staff/tasks/{id}/book": {
-      "post": {
-        "operationId": "POST_staff_tasks_id_book",
-        "tags": [
-          "staff"
-        ],
-        "summary": "Atomically book a current signed follow-up and complete its released task",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "tasks.manage",
-        "description": "Atomically book a current signed follow-up and complete its released task. Clinical signature, actual room exit and original source history are required; authorized same-key receipt does not create a second appointment.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/operations.taskBooking"
-              }
-            }
-          }
-        },
-        "x-required-all-permissions": [
-          "tasks.manage",
-          "appointments.manage"
-        ]
-      }
-    },
     "/api/v1/staff/patients/{id}/merge-preview": {
       "get": {
         "operationId": "GET_staff_patients_id_merge-preview",
         "tags": [
           "staff"
         ],
-        "summary": "Coherent source/target identities, original appointments/open visits/tasks and every active source binding resolution; maximum1000 obligations",
+        "summary": "Coherent source/target identities, original appointments/open visits and every active source binding resolution; maximum1000 obligations",
         "security": [
           {
             "StaffSession": []
@@ -22840,7 +23075,7 @@
           }
         },
         "x-permission": "patients.merge",
-        "description": "Coherent source/target identities, original appointments/open visits/tasks and every active source binding resolution; maximum1000 obligations. Requires read AND merge, returns a review fingerprint for X-Merge-Review.",
+        "description": "Coherent source/target identities, original appointments/open visits and every active source binding resolution; maximum1000 obligations. Requires read AND merge, returns a review fingerprint for X-Merge-Review.",
         "x-required-all-permissions": [
           "patients.read",
           "patients.merge"
@@ -24562,6 +24797,365 @@
         "description": "Both appointments must be scheduled and unattended with current versions and authorized staff management. Calendar dates, clinic hours, time grids, overlaps and quotas do not gate staff swaps. Stored durations, prices, identity and financial anchors are preserved. Both patients receive transactional invalidations; exact replay never swaps twice. Daily bookings without times must use the dedicated reorder command."
       }
     },
+    "/api/v1/staff/reception/{kind}/{id}/refund-options": {
+      "get": {
+        "operationId": "GET_staff_reception_kind_id_refund_options",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Read registration details and remaining paid fee",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "visits",
+                "appointments"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "refundId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read-only fee, payment method, snapshot and refund history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "appointmentId": {
+                          "type": "string"
+                        },
+                        "visitId": {
+                          "type": "string"
+                        },
+                        "patientId": {
+                          "type": "string"
+                        },
+                        "patientName": {
+                          "type": "string"
+                        },
+                        "patientNumber": {
+                          "type": "integer"
+                        },
+                        "visitType": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "slotAt": {
+                          "type": "string"
+                        },
+                        "paymentMode": {
+                          "type": "string"
+                        },
+                        "transferType": {
+                          "type": "string"
+                        },
+                        "feeMinor": {
+                          "type": "integer"
+                        },
+                        "refundedMinor": {
+                          "type": "integer"
+                        },
+                        "refundableMinor": {
+                          "type": "integer"
+                        },
+                        "snapshot": {
+                          "type": "string"
+                        },
+                        "refunds": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "patientId",
+                        "feeMinor",
+                        "refundedMinor",
+                        "refundableMinor",
+                        "snapshot",
+                        "refunds"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid refund",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Registration unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed balance, insufficient paid fee or closed application/register",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "refunds.execute",
+        "description": "Bookings and their attended visits share one refund balance. Read access follows refunds.read."
+      }
+    },
+    "/api/v1/staff/reception/{kind}/{id}/refunds": {
+      "post": {
+        "operationId": "POST_staff_reception_kind_id_refunds",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Record a full or partial refund immediately",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "visits",
+                "appointments"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "amountMinor",
+                  "reason",
+                  "snapshot"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "full",
+                      "partial"
+                    ]
+                  },
+                  "amountMinor": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "snapshot": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Executed refund receipt; identical retries replay the original result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "appointmentId": {
+                          "type": "string"
+                        },
+                        "visitId": {
+                          "type": "string"
+                        },
+                        "patientId": {
+                          "type": "string"
+                        },
+                        "amountMinor": {
+                          "type": "integer"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "executed"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid refund",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Registration unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed balance, insufficient paid fee or closed application/register",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "refunds.execute",
+        "description": "Available for waiting, in_room, post_consultation, cancelled and booked registrations with paid refundable fees. Method-only registrations append an audited refund without fabricating receipts. Existing collected payments release only scoped allocations/advances and retain cash-register guards. Current stored authority is checked before fresh execution and replay."
+      }
+    },
     "/api/v1/staff/visits/{id}/refund-options": {
       "get": {
         "operationId": "GET_staff_visits_id_refund_options",
@@ -25839,6 +26433,177 @@
       }
     },
     "schemas": {
+      "GrowthStandards": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "defaultReference",
+          "defaultMetric",
+          "references"
+        ],
+        "description": "Default reference is who, cdc, or an enabled custom reference ID. Maximum 10000 rows across all references. All reference/table/row IDs are globally unique. Custom data never overrides official references.",
+        "properties": {
+          "defaultReference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "defaultMetric": {
+            "$ref": "#/components/schemas/GrowthMetric"
+          },
+          "references": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/GrowthReference"
+            }
+          }
+        }
+      },
+      "GrowthMetric": {
+        "type": "string",
+        "enum": [
+          "weight",
+          "height",
+          "headCircumference",
+          "bmi"
+        ],
+        "description": "Metric fixes the unit: kg, cm, cm and kg/m² respectively; units cannot be configured. Ages are months."
+      },
+      "GrowthReference": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "enabled",
+          "tables"
+        ],
+        "description": "At least one trimmed nameAr/nameEn is nonempty. IDs must have the custom- prefix and a nonempty suffix.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^custom-.+$",
+            "maxLength": 80
+          },
+          "nameAr": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "nameEn": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "edition": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "tables": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/components/schemas/GrowthTable"
+            }
+          }
+        }
+      },
+      "GrowthTable": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "metric",
+          "sex",
+          "rows"
+        ],
+        "description": "Height requires standing or recumbent posture; other metrics require an empty posture. Tables with matching metric, sex and posture cannot overlap within one reference; sharing only an endpoint is allowed.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "metric": {
+            "$ref": "#/components/schemas/GrowthMetric"
+          },
+          "sex": {
+            "type": "string",
+            "enum": [
+              "male",
+              "female"
+            ]
+          },
+          "posture": {
+            "type": "string",
+            "enum": [
+              "",
+              "standing",
+              "recumbent"
+            ]
+          },
+          "rows": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 1000,
+            "items": {
+              "$ref": "#/components/schemas/GrowthRow"
+            }
+          }
+        }
+      },
+      "GrowthRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "age",
+          "p3",
+          "p10",
+          "p50",
+          "p90",
+          "p97"
+        ],
+        "description": "Age is explicit, finite and strictly increasing within the table. Centiles are finite and positive, ordered p3 <= p10 <= p50 <= p90 <= p97; ties are allowed.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "age": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 240
+          },
+          "p3": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "p10": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "p50": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "p90": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "p97": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        }
+      },
       "app.configureCloud": {
         "additionalProperties": false,
         "properties": {
@@ -26433,6 +27198,11 @@
       "auth.validateSetting": {
         "additionalProperties": false,
         "properties": {
+          "allowRoomEntryWithoutMeasurements": {
+            "type": "boolean",
+            "default": false,
+            "description": "Vitals setting: allow room entry with missing required measurements while retaining the required chief complaint and validation of recorded values."
+          },
           "fields": {
             "items": {
               "additionalProperties": false,
@@ -26481,6 +27251,7 @@
             "type": "object"
           },
           "reason": {
+            "description": "Optional for prescriptions; required for other record kinds.",
             "type": "string"
           },
           "version": {
@@ -26551,29 +27322,6 @@
           },
           "reason": {
             "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "clinic.completeTask": {
-        "additionalProperties": false,
-        "properties": {
-          "containerId": {
-            "type": "string"
-          },
-          "reason": {
-            "type": "string"
-          },
-          "result": {
-            "additionalProperties": true,
-            "type": "object"
-          },
-          "status": {
-            "type": "string"
-          },
-          "version": {
-            "format": "int64",
-            "type": "integer"
           }
         },
         "type": "object"
@@ -27122,6 +27870,11 @@
         "properties": {
           "templateId": {
             "type": "string"
+          },
+          "version": {
+            "description": "Current saved record version. Required for draft prescriptions; a stale version returns 409.",
+            "format": "int64",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -27531,6 +28284,15 @@
               "wallet"
             ],
             "description": "Required only when paymentMode is transfer; omitted for later or cash. No payment-channel or transfer-reference entry is required."
+          },
+          "followupRecordId": {
+            "type": "string",
+            "description": "Optional current doctor follow-up record. With followupRecordVersion, atomically links this booking to its revision family and prevents duplicate active reservations."
+          },
+          "followupRecordVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Required together with followupRecordId. Stale, superseded, mismatched-patient and already-booked requests are rejected before reservation."
           }
         },
         "type": "object",
@@ -28151,6 +28913,10 @@
       "ReceptionReadiness": {
         "type": "object",
         "properties": {
+          "canEnterRoom": {
+            "type": "boolean",
+            "description": "Current intake eligibility for room entry, including the measurement deferral policy. Does not change preparationStatus; other command guards are rechecked on entry."
+          },
           "preparationStatus": {
             "type": "string",
             "enum": [
@@ -28764,63 +29530,6 @@
           "reason"
         ],
         "description": "Approval may explicitly choose a different available time. Current review AND booking authority is required for approval, including cached replay."
-      },
-      "operations.taskBooking": {
-        "type": "object",
-        "properties": {
-          "version": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "startAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "visitType": {
-            "type": "string"
-          },
-          "priority": {
-            "type": "string",
-            "enum": [
-              "normal",
-              "urgent"
-            ]
-          },
-          "source": {
-            "type": "string"
-          },
-          "notes": {
-            "type": "string"
-          },
-          "capacityOverride": {
-            "type": "boolean",
-            "description": "Legacy staff field retained for command/replay compatibility. Staff booking and registration do not require a capacity override or scheduling confirmation. Guardian self-service cannot request a true override."
-          },
-          "paymentMode": {
-            "type": "string",
-            "enum": [
-              "later",
-              "cash",
-              "transfer"
-            ],
-            "description": "Staff registration payment-method metadata only. Creates no receipt, transfer report, allocation or settlement. Omission preserves an existing choice."
-          },
-          "transferType": {
-            "type": "string",
-            "enum": [
-              "instapay",
-              "wallet"
-            ],
-            "description": "Required only when paymentMode is transfer; omitted for later or cash. No payment-channel or transfer-reference entry is required."
-          }
-        },
-        "required": [
-          "version",
-          "startAt",
-          "visitType",
-          "priority"
-        ],
-        "description": "Atomic reservation plus task completion; tasks.manage AND appointments.manage and a current released signed follow-up source are required before cached replay. Source/history patientId remains original; a new staff appointment uses canonical identity."
       },
       "clinic.externalResultInput": {
         "type": "object",

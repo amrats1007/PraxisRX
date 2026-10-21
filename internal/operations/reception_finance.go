@@ -9,6 +9,7 @@ import (
 
 type ReceptionReadiness struct {
 	PreparationStatus string `json:"preparationStatus"`
+	CanEnterRoom      bool   `json:"canEnterRoom"`
 	PaymentStatus     string `json:"paymentStatus"`
 	// Retained for historical clients; new operational projections omit these fields.
 	Settled            *bool                         `json:"settled,omitempty"`
@@ -21,7 +22,7 @@ func (s *Service) receptionFinanceTx(ctx context.Context, tx *sql.Tx, _ core.Act
 	if row.VisitID == "" {
 		return nil
 	}
-	preparation, err := s.preparationStatus(ctx, tx, row.VisitID)
+	preparation, canEnterRoom, err := s.preparationReadiness(ctx, tx, row.VisitID)
 	if err != nil {
 		return err
 	}
@@ -29,7 +30,7 @@ func (s *Service) receptionFinanceTx(ctx context.Context, tx *sql.Tx, _ core.Act
 	if row.PaymentMode == "cash" || row.PaymentMode == "transfer" {
 		status = "paid"
 	}
-	row.Readiness = &ReceptionReadiness{PreparationStatus: preparation, PaymentStatus: status}
+	row.Readiness = &ReceptionReadiness{PreparationStatus: preparation, CanEnterRoom: canEnterRoom, PaymentStatus: status}
 	return nil
 }
 

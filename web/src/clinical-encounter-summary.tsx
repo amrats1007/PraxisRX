@@ -2,14 +2,15 @@ import { ClipboardList, FilePenLine } from "lucide-react";
 import { parse, type Row } from "./api";
 import { State, useApp, useResource } from "./ui";
 import { hasPermission } from "./workspace-model";
+import { ClinicalSummaryValue } from "./clinical-summary-value";
+import {
+  ClinicalSummaryHistory,
+  useSummaryHistoryScan,
+} from "./clinical-summary-history";
+import { currentSummaryRecords } from "./clinical-summary-history-model";
+import { EncounterRecordBody } from "./encounter-record-body";
 
-export function ClinicalEncounterSummary({
-  patientId,
-  visitId,
-}: {
-  patientId: string;
-  visitId?: string;
-}) {
+export function ClinicalEncounterSummary({ patientId }: { patientId: string }) {
   const { lang } = useApp();
   return (
     <div
@@ -18,16 +19,8 @@ export function ClinicalEncounterSummary({
         lang === "ar" ? "التشخيص وخطة العلاج" : "Diagnosis and treatment plan"
       }
     >
-      <EncounterSummaryCard
-        kind="diagnosis"
-        patientId={patientId}
-        visitId={visitId}
-      />
-      <EncounterSummaryCard
-        kind="treatment_plan"
-        patientId={patientId}
-        visitId={visitId}
-      />
+      <EncounterSummaryCard kind="diagnosis" patientId={patientId} />
+      <EncounterSummaryCard kind="treatment_plan" patientId={patientId} />
     </div>
   );
 }
@@ -35,11 +28,9 @@ export function ClinicalEncounterSummary({
 function EncounterSummaryCard({
   kind,
   patientId,
-  visitId,
 }: {
   kind: "diagnosis" | "treatment_plan";
   patientId: string;
-  visitId?: string;
 }) {
   const { lang, actor } = useApp();
   const ar = lang === "ar";
@@ -53,23 +44,36 @@ function EncounterSummaryCard({
       ? "خطة العلاج"
       : "Treatment plan";
   const records = useResource<Row[]>(
-    read && visitId
-      ? `/staff/records?patientId=${encodeURIComponent(patientId)}&visitId=${encodeURIComponent(visitId)}&kind=${kind}&limit=25`
+    read
+      ? `/staff/records?patientId=${encodeURIComponent(patientId)}&kind=${kind}&limit=25`
       : null,
   );
-  const current = records.data?.find(
-    (record) =>
-      record.visitId === visitId &&
-      record.kind === kind &&
-      record.status !== "superseded",
-  );
+  const entries = currentSummaryRecords(records.data || [], kind);
+  const current = entries[0];
+  useSummaryHistoryScan(records, entries.length);
   const body = parse(current?.body) || {};
   const name =
     (ar ? body.diagnosisNameAr : body.diagnosisNameEn) ||
     body.diagnosisNameAr ||
     body.diagnosisNameEn;
   const text = diagnosis
-    ? [name, body.description].filter(Boolean).join(" · ")
+    ? current
+      ? [
+          body.diagnosisType === "final"
+            ? ar
+              ? "نهائى"
+              : "Final"
+            : body.diagnosisType === "provisional"
+              ? ar
+                ? "مبدئى"
+                : "Provisional"
+              : ar
+                ? "غير محدد"
+                : "Not specified",
+          name || "—",
+          body.description || "—",
+        ].join(" | ")
+      : ""
     : body.instructions;
   const Icon = diagnosis ? ClipboardList : FilePenLine;
   return (
@@ -88,22 +92,60 @@ function EncounterSummaryCard({
               ? "البيانات غير متاحة لهذا الحساب"
               : "Details are not available to this account"}
           </p>
-        ) : !visitId ? (
-          <p className="muted">
-            {ar ? "اختر زيارة لعرض البيانات" : "Select a visit to view details"}
-          </p>
         ) : (
-          <State resource={{ ...records, hasMore: false }}>
-            <p className={text ? undefined : "muted"}>
-              {text ||
+          <State
+            resource={{
+              ...records,
+              loading:
+                records.loading ||
+                (!current && records.hasMore && !records.error),
+              hasMore: false,
+            }}
+          >
+            <ClinicalSummaryValue
+              title={
+                diagnosis
+                  ? ar
+                    ? "آخر تشخيص مسجل للمريض"
+                    : "Latest recorded patient diagnosis"
+                  : title
+              }
+              text={
+                text ||
                 (diagnosis
                   ? ar
-                    ? "لا يوجد تشخيص مسجل لهذه الزيارة"
-                    : "No diagnosis recorded for this visit"
+                    ? "لا يوجد تشخيص مسجل لهذا المريض"
+                    : "No recorded diagnosis for this patient"
                   : ar
-                    ? "لا توجد خطة علاج مسجلة لهذه الزيارة"
-                    : "No treatment plan recorded for this visit")}
-            </p>
+                    ? "لا توجد خطة علاج مسجلة لهذا المريض"
+                    : "No treatment plan recorded for this patient")
+              }
+              actions={
+                <ClinicalSummaryHistory
+                  label={
+                    diagnosis
+                      ? ar
+                        ? "كل التشخيصات"
+                        : "All diagnoses"
+                      : ar
+                        ? "كل خطط العلاج"
+                        : "All treatment plans"
+                  }
+                  entries={entries}
+                  resource={records}
+                  dateOf={(record) => record.createdAt || ""}
+                  renderEntry={(record) =>
+                    diagnosis ? (
+                      <EncounterRecordBody record={record} />
+                    ) : (
+                      <p className="preserve-lines">
+                        {parse(record.body)?.instructions || "—"}
+                      </p>
+                    )
+                  }
+                />
+              }
+            />
           </State>
         )}
       </div>

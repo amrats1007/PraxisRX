@@ -182,7 +182,7 @@ func TestReceptionEventScopesFollowPanelPermissions(t *testing.T) {
 		{"patients.read", "appointment.update", "private-appointment", "appointment.update", "private-appointment", true},
 		{"queue.read|appointments.manage", "appointment.update", "private-appointment", "appointment.update", "private-appointment", true},
 		{"appointments.manage", "appointment.book", "private-appointment", "appointment.book", "private-appointment", true},
-		{"appointments.review", "appointment.book", "private-appointment", "", "", false},
+		{"appointments.review", "appointment.book", "private-appointment", "reception.followups.changed", "followups", true},
 		{"queue.read", "payment.record", "private-payment", "reception.queue.changed", "queue", true},
 		{"queue.read", "record.sign", "private-record", "reception.queue.changed", "queue", true},
 		{"queue.read", "test.result", "private-order", "reception.queue.changed", "queue", true},
@@ -319,7 +319,7 @@ func TestReceptionIdentityChangesRefreshColleaguePanels(t *testing.T) {
 		}{
 			{"queue.read", "target", true}, {"queue.manage", "absent", true}, {"visits.manage", "source", true},
 			{"visits.intake", "target", true}, {"visits.intake", "source", true}, {"visits.intake", "absent", false}, {"visits.intake", "not-present", false},
-			{"appointments.manage", "target", true}, {"queue.read|appointments.manage", "target", true}, {"appointments.review", "target", false}, {"results.capture", "target", false},
+			{"appointments.manage", "target", true}, {"queue.read|appointments.manage", "target", true}, {"appointments.review", "target", true}, {"results.capture", "target", false},
 		} {
 			user := core.Actor{ID: "colleague", Portal: "staff", Permissions: strings.Split(tc.permission, "|")}
 			got, visible, err := a.projectEvent(t.Context(), user, "another-actor", Event{ID: "identity-event", Action: action, Resource: tc.resource})

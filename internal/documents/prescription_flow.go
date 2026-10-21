@@ -278,8 +278,8 @@ func formattedMedicineText(style PrescriptionStyle, medicine PrescriptionMedicin
 	case "rx":
 		prefix = "Rx / "
 	}
-	text := prefix + medicine.name()
-	if details := medicine.details(); details != "" {
+	text := prefix + medicine.printName(style.MedicineLanguage)
+	if details := medicine.printDetails(style.DoseLanguage); details != "" {
 		if style.DetailsOnNewLine {
 			text += "\n" + details
 		} else {

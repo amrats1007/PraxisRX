@@ -1,12 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { preview, parse, type Row } from "./api";
 import { useApp } from "./ui";
+import {
+  medicineName,
+  medicineDoseText,
+  prescriptionDisplayLayout,
+} from "./prescription-labels";
 import "./prescription.css";
 
-export function prescriptionText(medicines: Row[]) {
+export function prescriptionText(
+  medicines: Row[],
+  language: string,
+  style: Row = {},
+) {
   return medicines
     .map((m) =>
-      [m.name, m.amount, m.unit, m.schedule, m.duration, m.instructions]
+      [
+        medicineName(m, style.medicineLanguage || language),
+        medicineDoseText(m, style.doseLanguage || language, " — "),
+      ]
         .filter((v) => v !== undefined && v !== null && String(v).trim() !== "")
         .join(" — "),
     )
@@ -138,7 +150,9 @@ export function PrescriptionPreview({
   callback.current = onReady;
   const serialized = JSON.stringify(values),
     serializedMedicines = JSON.stringify(medicines),
-    serializedLayout = JSON.stringify(parse(template?.body)),
+    serializedLayout = JSON.stringify(
+      prescriptionDisplayLayout(parse(template?.body) || {}, lang),
+    ),
     layout = parse(template?.body) || {},
     signature = JSON.stringify([
       template?.id,
@@ -243,17 +257,11 @@ export function PrescriptionPreview({
   if (result.signature !== signature || !result.images)
     return (
       <>
-        <p
-          role={
-            result.signature === signature && result.error ? "alert" : "status"
-          }
-          className={
-            result.signature === signature && result.error ? "callout" : "muted"
-          }
-        >
-          {(result.signature === signature && result.error) ||
-            (ar ? "جارٍ تجهيز المعاينة…" : "Preparing preview…")}
-        </p>
+        {result.signature === signature && result.error && (
+          <p role="alert" className="callout">
+            {result.error}
+          </p>
+        )}
         {result.signature === signature && result.error && (
           <button
             type="button"

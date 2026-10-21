@@ -15,12 +15,16 @@ export function ReceptionApplications({ exclude }: { exclude?: string } = {}) {
   const descriptions: Record<string, [string, string]> = {
     dashboard: ["ملخص اليوم والوصول السريع", "Your day at a glance"],
     reception: [
-      "حجز وتسجيل حضور الطفل",
-      "Book appointments and record arrivals",
+      "الحجز وتسجيل الحضور ومتابعة الزيارات",
+      "Bookings, arrivals and visit follow-up",
     ],
     patients: [
       "بحث وتسجيل وإدارة بيانات المرضى",
       "Find, register and manage patients",
+    ],
+    "booking-requests": [
+      "متابعات الطبيب واستكمال حجز الزيارات",
+      "Doctor follow-ups and visit booking",
     ],
     "patient-file": [
       "بيانات المريض وزياراته وسجلاته",
@@ -47,6 +51,7 @@ export function ReceptionApplications({ exclude }: { exclude?: string } = {}) {
               key={item.id}
               disabled={receptionAccessPending}
               className="reception-app-card"
+              data-primary={item.id === "reception" || undefined}
               aria-label={title}
               aria-current={location.page === item.id ? "page" : undefined}
               onClick={() => navigate?.(item.id)}
@@ -90,8 +95,15 @@ export function ReceptionShell({ children }: { children: ReactNode }) {
           children
         ) : (
           <section className="reception-app-page">
-            {location.page !== "patients" && (
+            {location.page !== "patient-file" && (
               <h1>{workspacePageTitle(location.page, lang, t)}</h1>
+            )}
+            {location.page === "patients" && (
+              <p className="reception-page-description">
+                {lang === "ar"
+                  ? "ابحث عن المرضى وأدر بياناتهم وتابع زياراتهم السابقة"
+                  : "Find patients, manage their details and review previous visits."}
+              </p>
             )}
             {children}
           </section>

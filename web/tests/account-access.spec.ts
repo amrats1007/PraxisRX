@@ -20,7 +20,6 @@ const catalog = [
   "vaccinations.administer",
   "records.read",
   "records.print",
-  "tasks.manage",
   "stock.manage",
   "payments.record",
   "payments.verify",
@@ -197,11 +196,7 @@ test("explicit doctor preset replaces wildcard with finite vaccination-capable g
   const permissions = writes[0].permissions as string[];
   expect(permissions).not.toContain("*");
   expect(permissions).toEqual(
-    expect.arrayContaining([
-      "clinical.write",
-      "tasks.manage",
-      "vaccinations.administer",
-    ]),
+    expect.arrayContaining(["clinical.write", "vaccinations.administer"]),
   );
   expect(permissions).not.toContain("users.manage");
   expect(permissions).not.toContain("settings.manage");
@@ -236,7 +231,7 @@ test("clinical assistant grants require explicit preset selection", async ({
   });
   await expect(
     create.getByRole("checkbox", {
-      name: "Complete vaccination tasks",
+      name: "Record vaccination administration",
       exact: true,
     }),
   ).not.toBeChecked();
@@ -249,7 +244,7 @@ test("clinical assistant grants require explicit preset selection", async ({
   ).toHaveValue("assistant");
   await expect(
     create.getByRole("checkbox", {
-      name: "Complete vaccination tasks",
+      name: "Record vaccination administration",
       exact: true,
     }),
   ).toBeChecked();

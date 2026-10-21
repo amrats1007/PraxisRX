@@ -152,6 +152,26 @@ export function PrintFormattingControls({
       <h3>{ar ? "تنسيق الأدوية" : "Medicine formatting"}</h3>
       <div className="print-format-grid">
         {select(
+          ar ? "لغة اسم الدواء" : "Medicine name language",
+          style.medicineLanguage || "",
+          [
+            ["", ar ? "لغة العرض" : "Display language"],
+            ["ar", ar ? "العربية" : "Arabic"],
+            ["en", ar ? "الإنجليزية" : "English"],
+          ],
+          (v) => updateStyle("medicineLanguage", v),
+        )}
+        {select(
+          ar ? "لغة الجرعة" : "Dose language",
+          style.doseLanguage || "",
+          [
+            ["", ar ? "لغة العرض" : "Display language"],
+            ["ar", ar ? "العربية" : "Arabic"],
+            ["en", ar ? "الإنجليزية" : "English"],
+          ],
+          (v) => updateStyle("doseLanguage", v),
+        )}
+        {select(
           ar ? "عدد الأدوية في الصف" : "Medicines per row",
           String(flow.medicinesPerRow),
           [
@@ -233,6 +253,11 @@ export function PrintFormattingControls({
           (v) => updateField("medicines", { alignment: v }),
         )}
       </div>
+      <p className="muted">
+        {ar
+          ? "تُستخدم الأسماء المسجلة للدواء والجرعة باللغة المختارة. تبقى المقادير والتعليمات كما تم تسجيلها."
+          : "Uses the saved medicine and dose names in the selected languages. Amounts and instructions remain as recorded."}
+      </p>
       <label className="check">
         <input
           type="checkbox"

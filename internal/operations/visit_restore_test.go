@@ -2,7 +2,6 @@ package operations
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 )
@@ -33,51 +32,6 @@ func TestCancelledReceptionVisitsIncludeReasonAndCounts(t *testing.T) {
 	h.e.Now = func() time.Time { return time.Date(2026, 10, 7, 9, 0, 0, 0, time.UTC) }
 	if rows := receptionData(t, h, "?status=cancelled", "queue.read")["rows"].([]any); len(rows) != 0 {
 		t.Fatal("Yesterday's cancellations leaked into today's facet", rows)
-	}
-}
-
-func TestRestoreCancelledFollowupVisitReconcilesOriginalTask(t *testing.T) {
-	for _, rebook := range []bool{false, true} {
-		t.Run(fmt.Sprint(rebook), func(t *testing.T) {
-			h, task := taskBookingFixture(t)
-			appointment := taskBookingAppointment(t, h.post("tasks/"+task+"/book", taskBookingBody, "book", 200))
-			h.e.Now = func() time.Time { return time.Date(2026, 10, 7, 9, 0, 0, 0, time.UTC) }
-			visit := arrival(t, h, "p", appointment, "arrive")["id"].(string)
-			h.post("visits/"+visit+"/cancel", `{"version":1,"reason":"Temporary absence"}`, "cancel", 200)
-			if rebook {
-				h.post("tasks/"+task+"/book", strings.Replace(taskBookingBody, `"version":1`, `"version":3`, 1), "rebook", 200)
-				h.post("visits/"+visit+"/restore", `{"version":2}`, "restore", 409)
-			} else {
-				h.post("visits/"+visit+"/restore", `{"version":2}`, "restore", 200)
-				h.post("visits/"+visit+"/restore", `{"version":2}`, "restore", 200)
-			}
-			var status, apStatus, visitStatus string
-			var version, active, audit int
-			if err := h.db.QueryRow("SELECT status,version FROM tasks WHERE id=?", task).Scan(&status, &version); err != nil {
-				t.Fatal(err)
-			}
-			if err := h.db.QueryRow("SELECT active FROM task_appointments WHERE appointment_id=?", appointment).Scan(&active); err != nil {
-				t.Fatal(err)
-			}
-			if err := h.db.QueryRow("SELECT status FROM appointments WHERE id=?", appointment).Scan(&apStatus); err != nil {
-				t.Fatal(err)
-			}
-			if err := h.db.QueryRow("SELECT status FROM visits WHERE id=?", visit).Scan(&visitStatus); err != nil {
-				t.Fatal(err)
-			}
-			if err := h.db.QueryRow("SELECT COUNT(*) FROM registry_history WHERE json_extract(body,'$.action')='task_booking_restore' AND json_extract(body,'$.taskId')=?", task).Scan(&audit); err != nil {
-				t.Fatal(err)
-			}
-			if status != "completed" || version != 4 {
-				t.Fatal(status, version)
-			}
-			if rebook && (active != 0 || apStatus != "cancelled" || visitStatus != "cancelled" || audit != 0) {
-				t.Fatal("Failed restore changed original records", active, apStatus, visitStatus, audit)
-			}
-			if !rebook && (active != 1 || apStatus != "confirmed" || visitStatus != "waiting" || audit != 1) {
-				t.Fatal(active, apStatus, visitStatus, audit)
-			}
-		})
 	}
 }
 

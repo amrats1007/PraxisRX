@@ -368,11 +368,6 @@ function Fixture(){const [patient,setPatient]=useState({id:'estimated-child',nam
   await expect(page.getByLabel("Date of birth", { exact: true })).toHaveValue(
     "2027-10-11",
   );
-  await expect(
-    page.getByText("Estimated birth date calculated from the recorded age.", {
-      exact: true,
-    }),
-  ).toBeVisible();
   await page.getByLabel("Phone", { exact: true }).fill("01000000002");
   await page
     .getByLabel("Reason", { exact: true })

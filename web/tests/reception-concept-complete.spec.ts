@@ -157,56 +157,6 @@ async function conceptFixture(
       version: 2,
     },
   ];
-  let tasks: any[] = [
-    {
-      id: "followup",
-      patientId: "p1",
-      patientName: "سليم أحمد",
-      visitId: "v1",
-      recordId: "record1",
-      title: "حجز إعادة",
-      kind: "followup",
-      status: "pending",
-      version: 2,
-      bookingEligible: true,
-      body: {
-        instructions: "مراجعة التنفس",
-        targetDate: "2026-10-14",
-        type: "review",
-      },
-      source: {
-        patientId: "p1",
-        visitId: "v1",
-        recordId: "record1",
-        type: "review",
-        instructions: "مراجعة التنفس",
-        targetDate: "2026-10-14",
-        signedBy: "doctor1",
-        signedAt: "2026-10-12T09:00:00Z",
-        doctorName: "الطبيب المصطنع",
-      },
-    },
-    {
-      id: "call",
-      patientId: "p1",
-      patientName: "سليم أحمد",
-      title: "التواصل مع ولي الأمر",
-      kind: "call",
-      status: "pending",
-      version: 1,
-      body: { instructions: "استكمال مستند طلب الحجز" },
-    },
-    {
-      id: "result",
-      patientId: "p1",
-      patientName: "سليم أحمد",
-      title: "استلام نتيجة الفحص",
-      kind: "test_result",
-      status: "pending",
-      version: 1,
-      body: { instructions: "النتيجة مرتبطة بطلب الطبيب" },
-    },
-  ];
   const readiness = {
     paymentStatus: "outstanding",
     settled: false,
@@ -409,38 +359,6 @@ async function conceptFixture(
           status: "scheduled",
         },
       };
-    } else if (path === "/staff/tasks")
-      data = tasks.filter(
-        (item) =>
-          !url.searchParams.get("status") ||
-          item.status === url.searchParams.get("status"),
-      );
-    else if (path === "/staff/tasks/followup")
-      data = tasks.find((item) => item.id === "followup");
-    else if (path === "/staff/tasks/followup/book") {
-      tasks = tasks.map((item) =>
-        item.id === "followup"
-          ? {
-              ...item,
-              status: "completed",
-              version: 3,
-              activeAppointment: {
-                id: "followup1",
-                startAt: body.startAt,
-                status: "scheduled",
-              },
-            }
-          : item,
-      );
-      data = {
-        task: tasks.find((item) => item.id === "followup"),
-        appointment: {
-          id: "followup1",
-          patientId: "p1",
-          startAt: body.startAt,
-          status: "scheduled",
-        },
-      };
     } else if (path === "/staff/visits/v1/observations") {
       visit = {
         ...visit,
@@ -507,7 +425,6 @@ async function conceptFixture(
     calls,
     appointments: () => appointments,
     pendingRequests: () => requests,
-    tasks: () => tasks,
   };
 }
 
@@ -735,29 +652,27 @@ test("new patient opens demographics without a visit or identity-status selector
   });
 });
 
-test("patient file overview contains all four approved information groups", async ({
+test("patient file exposes remaining sections without overview or family tabs", async ({
   page,
 }) => {
   await conceptFixture(page);
   await openApp(page, "ملفات المرضى");
   await page
     .locator(".patient-file")
-    .getByRole("combobox", { name: "ابحث عن ملف المريض", exact: true })
+    .getByRole("combobox", {
+      name: "ابحث عن المريض أولًا",
+      exact: true,
+    })
     .fill("سليم");
   await page.getByRole("option").filter({ hasText: "سليم أحمد" }).click();
-  for (const group of [
-    "البيانات الأساسية والأسرة",
-    "الزيارات والمواعيد",
-    "ملف سريري حسب صلاحية الحساب",
-    "الحساب المالي",
-  ])
-    await expect(
-      page
-        .locator(".reception-file-overview")
-        .getByText(group, { exact: true }),
-    ).toBeVisible();
+  await expect(page.locator(".patient-file-tabs")).toBeVisible();
+  await expect(
+    page.getByRole("tab", { name: "بيانات المريض", exact: true }),
+  ).toBeVisible();
+  for (const name of ["نظرة عامة", "روابط الأسرة", "مراسلات الأسرة"])
+    await expect(page.getByRole("tab", { name, exact: true })).toHaveCount(0);
   await page.screenshot({
-    path: test.info().outputPath("concept-patient-overview.png"),
+    path: test.info().outputPath("concept-patient-file.png"),
     fullPage: true,
   });
 });
@@ -1027,10 +942,13 @@ async function openCaptureState(
   if (state === "patients") {
     await page
       .locator(".patient-file")
-      .getByRole("combobox", { name: "ابحث عن ملف المريض", exact: true })
+      .getByRole("combobox", {
+        name: "ابحث عن المريض أولًا",
+        exact: true,
+      })
       .fill("سليم");
     await page.getByRole("option").filter({ hasText: "سليم أحمد" }).click();
-    await expect(page.locator(".reception-file-overview")).toBeVisible();
+    await expect(page.locator(".patient-file-tabs")).toBeVisible();
   }
   if (state === "merge") {
     const source = page.getByRole("group", {

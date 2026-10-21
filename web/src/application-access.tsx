@@ -193,11 +193,7 @@ export function ApplicationBoundary({
 
 export function commandApplication(stage: string): string | null {
   if (stage.startsWith("patient.")) return "patients";
-  if (
-    stage.startsWith("appointment.") ||
-    stage.startsWith("booking_request.") ||
-    stage === "task.book"
-  )
+  if (stage.startsWith("appointment.") || stage.startsWith("booking_request."))
     return "appointments";
   if (stage.startsWith("visit.intake")) return "intake";
   if (stage.startsWith("visit.")) return "visits";
@@ -217,12 +213,16 @@ export function commandApplication(stage: string): string | null {
 
 export function mutationApplication(path: string, body?: Row): string | null {
   if (/\/application-access\//.test(path)) return null;
+  if (/\/reception\/(?:visits|appointments)\/[^/]+\/refunds$/.test(path))
+    return "refunds";
   if (/\/records\/[^/]+\/print/.test(path)) return "documents";
   if (
     /\/patients(?:\/[^/]+)?\/(?:profile|clinical-profile|chronic|allerg)/.test(
       path,
     ) ||
-    /\/(records|test-orders|prescriptions)(\/|$)/.test(path)
+    /\/(records|test-orders|prescriptions|vaccination-encounters)(\/|$)/.test(
+      path,
+    )
   )
     return "clinical";
   if (/\/(?:patients)(\/|$)/.test(path)) return "patients";
@@ -238,7 +238,6 @@ export function mutationApplication(path: string, body?: Row): string | null {
   if (/\/visits(\/|$)/.test(path)) return "visits";
   if (/\/(?:results|external-results)(\/|$)/.test(path)) return "results";
   if (/\/(?:attachments|blobs)(\/|$)/.test(path)) return "attachments";
-  if (/\/tasks(\/|$)/.test(path)) return "tasks";
   if (/\/(?:chat|threads|messages)(\/|$)/.test(path)) return "chat";
   if (/\/refunds(\/|$)/.test(path)) return "refunds";
   if (/\/charges(\/|$)/.test(path)) return "charges";
@@ -255,6 +254,8 @@ export function mutationApplication(path: string, body?: Row): string | null {
   if (/\/backups\/r2/.test(path)) return "backups-cloud";
   if (/\/backups/.test(path)) return "backups-local";
   if (/\/settings\/vitals/.test(path)) return "vitals";
+  if (/\/settings\/growthStandards(?:[/?]|$)/.test(path))
+    return "growth-standards";
   // Shared settings payloads are scoped by their application boundary; the
   // server derives every affected application from its saved-data comparison.
   void body;

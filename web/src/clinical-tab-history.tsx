@@ -1,0 +1,483 @@
+import { useEffect, useState } from "react";
+import { CalendarDays, Eye, History, LockKeyhole } from "lucide-react";
+import { api, parse, type Row } from "./api";
+import Modal from "./modal";
+import {
+  PatientExternalResult,
+  PatientRecordBody,
+} from "./patient-record-card";
+import { Attachments } from "./communication";
+import { Badge, State, useApp, useResource } from "./ui";
+import { fileDate, fileDateTime } from "./patient-file-date";
+import {
+  formattedMeasurementValue,
+  hasMeasurementValue,
+  measurementLabel,
+  measurementLinkedDetails,
+} from "./intake-measurements";
+import {
+  clinicalHistoryEntries,
+  clinicalHistoryKinds,
+  clinicalHistorySummary,
+  historyMeasurements,
+  type ClinicalHistoryEntry,
+} from "./clinical-tab-history-model";
+import "./clinical-tab-history.css";
+import { resultStatusLabel } from "./result-history-card";
+
+type HistoryResource = ReturnType<typeof useResource<Row[]>>;
+
+export function ClinicalTabHistory({
+  patientId,
+  currentVisit,
+  tab,
+  visits,
+  visitResource,
+  ordersResource,
+}: {
+  patientId: string;
+  currentVisit: Row;
+  tab: string;
+  visits: Row[];
+  visitResource: HistoryResource;
+  ordersResource: HistoryResource;
+}) {
+  const { lang } = useApp();
+  const ar = lang === "ar";
+  const [selected, setSelected] = useState<ClinicalHistoryEntry | null>(null);
+  const kinds = clinicalHistoryKinds[tab];
+  const visitBased = tab === "visitIntake" || tab === "growth";
+  const intakeFields = useResource<Row>(
+    visitBased ? "/staff/reception/intake-settings" : null,
+  );
+  const records = useResource<Row[]>(
+    kinds?.length
+      ? `/staff/records?patientId=${encodeURIComponent(patientId)}&kind=${kinds.join(",")}&limit=25`
+      : null,
+  );
+  const missingVisits = useHistoryVisitMetadata(patientId, visits, [
+    ...(records.data || []),
+    ...(tab === "test" ? ordersResource.data || [] : []),
+  ]);
+  const entries = clinicalHistoryEntries({
+    tab,
+    currentVisit,
+    visits: [...visits, ...missingVisits.data],
+    records: records.data || [],
+    orders: ordersResource.data || [],
+  });
+  const title = ar ? "بيانات الزيارات السابقة" : "Previous visits data";
+  return (
+    <div className="clinical-history-section">
+      <section className="clinical-previous-visits" aria-label={title}>
+        <header className="clinical-history-heading">
+          <h3>
+            <History size={18} aria-hidden="true" />
+            {title}
+          </h3>
+          <span>
+            <LockKeyhole size={14} aria-hidden="true" />
+            {ar ? "للعرض فقط" : "Read only"}
+          </span>
+        </header>
+        <State
+          resource={visitBased ? visitResource : records}
+          moreLabel={ar ? "تحميل بيانات أقدم" : "Load older data"}
+        >
+          <State resource={intakeFields}>
+            <State resource={missingVisits}>
+              {tab === "test" && (
+                <State resource={{ ...ordersResource, hasMore: false }}>
+                  {null}
+                </State>
+              )}
+              {entries.length === 0 &&
+                !(
+                  tab === "test" &&
+                  (ordersResource.loading || ordersResource.error)
+                ) && (
+                  <p className="muted">
+                    {ar
+                      ? "لا توجد بيانات سابقة مسجلة في هذا القسم."
+                      : "No previous data recorded in this section."}
+                  </p>
+                )}
+              <div className="clinical-history-strips">
+                {entries.map((entry) => (
+                  <article key={entry.id} className="clinical-history-strip">
+                    <span className="clinical-history-date">
+                      <CalendarDays size={16} aria-hidden="true" />
+                      <span>
+                        {!entry.visitId && (
+                          <small>{ar ? "تاريخ التسجيل" : "Recorded on"}</small>
+                        )}
+                        <bdi dir="ltr">{fileDate(entry.date)}</bdi>
+                      </span>
+                    </span>
+                    <p>
+                      {clinicalHistorySummary(
+                        entry,
+                        tab,
+                        ar,
+                        intakeFields.data?.fields || [],
+                      )}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.currentTarget.focus({ preventScroll: true });
+                        setSelected(entry);
+                      }}
+                    >
+                      <Eye size={16} aria-hidden="true" />
+                      {ar ? "عرض التفاصيل" : "View details"}
+                    </button>
+                  </article>
+                ))}
+              </div>
+            </State>
+          </State>
+        </State>
+        {tab === "test" && ordersResource.hasMore && (
+          <button
+            type="button"
+            disabled={ordersResource.loadingMore}
+            onClick={ordersResource.loadMore}
+          >
+            {ar ? "تحميل فحوصات أقدم" : "Load older tests"}
+          </button>
+        )}
+        {selected && (
+          <HistoryDetails
+            key={selected.id}
+            entry={selected}
+            tab={tab}
+            patientId={patientId}
+            onClose={() => setSelected(null)}
+          />
+        )}
+      </section>
+    </div>
+  );
+}
+
+function useHistoryVisitMetadata(
+  patientId: string,
+  visits: Row[],
+  items: Row[],
+) {
+  const { refresh, epochs, accessRevision } = useApp();
+  const ids = [
+    ...new Set(
+      items
+        .map((item) => item.visitId)
+        .filter(
+          (id): id is string =>
+            !!id && !visits.some((visit) => visit.id === id),
+        ),
+    ),
+  ].sort();
+  const [retry, setRetry] = useState(0);
+  const key = JSON.stringify([
+    patientId,
+    ids,
+    refresh,
+    epochs.visits,
+    accessRevision,
+    retry,
+  ]);
+  const [result, setResult] = useState<{
+    key: string;
+    data: Row[];
+    error: string;
+  }>({ key: "", data: [], error: "" });
+  useEffect(() => {
+    if (!ids.length) return;
+    const controller = new AbortController();
+    void Promise.all(
+      ids.map((id) =>
+        api<Row[]>(
+          `/staff/visits?id=${encodeURIComponent(id)}`,
+          "GET",
+          undefined,
+          undefined,
+          undefined,
+          { signal: controller.signal },
+        ),
+      ),
+    )
+      .then((pages) => {
+        if (!controller.signal.aborted)
+          setResult({ key, data: pages.flat(), error: "" });
+      })
+      .catch((error: Error) => {
+        if (!controller.signal.aborted)
+          setResult({ key, data: [], error: error.message });
+      });
+    return () => controller.abort();
+  }, [key]);
+  const current = result.key === key;
+  return {
+    data: current ? result.data : [],
+    loading: !!ids.length && !current,
+    error: current ? result.error : "",
+    reload: () => setRetry((value) => value + 1),
+  };
+}
+
+function HistoryDetails({
+  entry,
+  tab,
+  patientId,
+  onClose,
+}: {
+  entry: ClinicalHistoryEntry;
+  tab: string;
+  patientId: string;
+  onClose: () => void;
+}) {
+  const { lang, t } = useApp();
+  const ar = lang === "ar";
+  const kinds = clinicalHistoryKinds[tab];
+  const query = `patientId=${encodeURIComponent(patientId)}&visitId=${encodeURIComponent(entry.visitId || "")}`;
+  // Fetch the selected visit independently: the list page may contain only a
+  // subset of its records. No editor or mutation control is mounted here.
+  const records = useResource<Row[]>(
+    entry.visitId && kinds?.length
+      ? `/staff/records?${query}&kind=${kinds.join(",")}&limit=25`
+      : null,
+  );
+  const orders = useResource<Row[]>(
+    entry.visitId && tab === "test"
+      ? `/staff/test-orders?${query}&limit=25`
+      : null,
+  );
+  const exactVisit = useResource<Row[]>(
+    entry.visitId && !entry.visit
+      ? `/staff/visits?id=${encodeURIComponent(entry.visitId)}`
+      : null,
+  );
+  const visit =
+    entry.visit || exactVisit.data?.find((row) => row.id === entry.visitId);
+  const intake = useResource<Row>(
+    entry.visitId && (tab === "visitIntake" || tab === "growth")
+      ? `/staff/reception/visits/${encodeURIComponent(entry.visitId)}/preparation`
+      : null,
+  );
+  const allRecords = entry.visitId ? records.data || [] : entry.records;
+  const allOrders = entry.visitId ? orders.data || [] : entry.orders;
+  return (
+    <Modal
+      title={ar ? "تفاصيل البيانات السابقة" : "Previous data details"}
+      subtitle={
+        <>
+          <bdi dir="ltr">{fileDate(entry.date)}</bdi> ·{" "}
+          {ar ? "للعرض فقط" : "Read only"}
+        </>
+      }
+      closeLabel={ar ? "إغلاق" : "Close"}
+      onClose={onClose}
+      className="clinical-history-dialog"
+    >
+      <State resource={exactVisit}>{null}</State>
+      {(tab === "visitIntake" || tab === "growth") && (
+        <State resource={intake}>
+          {visit && intake.data?.intake && (
+            <HistoricalMeasurements
+              visit={{ ...visit, ...intake.data.intake }}
+              fields={intake.data.intake.fields || []}
+              tab={tab}
+            />
+          )}
+        </State>
+      )}
+      <State
+        resource={records}
+        moreLabel={ar ? "تحميل بقية السجلات" : "Load remaining records"}
+      >
+        {allRecords
+          .filter(
+            (record) => !entry.visitId || record.visitId === entry.visitId,
+          )
+          .map((record) => (
+            <article key={record.id} className="clinical-history-detail-record">
+              <header>
+                <strong>
+                  {record.kind === "external_test_result"
+                    ? ar
+                      ? "نتيجة فحص خارجي"
+                      : "External test result"
+                    : t(record.kind)}
+                </strong>
+                <Badge>{t(record.status)}</Badge>
+              </header>
+              <p className="muted">
+                <bdi dir="ltr">{fileDateTime(record.createdAt, lang)}</bdi>
+              </p>
+              {record.kind === "external_test_result" &&
+              parse(record.body)?.externalResultId ? (
+                <>
+                  <PatientRecordBody
+                    record={{
+                      ...record,
+                      body: Object.fromEntries(
+                        Object.entries(parse(record.body) || {}).filter(
+                          ([key]) =>
+                            !["externalResultId", "attachmentIds"].includes(
+                              key,
+                            ),
+                        ),
+                      ),
+                    }}
+                  />
+                  <PatientExternalResult
+                    id={parse(record.body).externalResultId}
+                    attachmentsOnly
+                  />
+                </>
+              ) : (
+                <PatientRecordBody record={record} />
+              )}
+              {record.signedAt && (
+                <p className="muted">
+                  {ar ? "تاريخ الاعتماد: " : "Signed at: "}
+                  {fileDateTime(record.signedAt, lang)}
+                </p>
+              )}
+              <Attachments
+                patientId={record.patientId || patientId}
+                recordId={record.id}
+                readOnly
+              />
+            </article>
+          ))}
+      </State>
+      {tab === "test" && (
+        <State
+          resource={orders}
+          moreLabel={ar ? "تحميل بقية الفحوصات" : "Load remaining tests"}
+        >
+          {allOrders
+            .filter(
+              (order) => !entry.visitId || order.visitId === entry.visitId,
+            )
+            .map((order) => (
+              <article
+                key={order.id}
+                className="clinical-history-detail-record"
+              >
+                <header>
+                  <strong>{order.name}</strong>
+                  <Badge>{resultStatusLabel(order.status, ar)}</Badge>
+                </header>
+                <PatientRecordBody
+                  record={{
+                    kind: "test_order",
+                    body: {
+                      ...Object.fromEntries(
+                        Object.entries(order).filter(
+                          ([key, value]) =>
+                            ["category", "instructions"].includes(key) &&
+                            hasMeasurementValue(value),
+                        ),
+                      ),
+                      ...(order.result ? { result: parse(order.result) } : {}),
+                    },
+                  }}
+                />
+                <p className="muted">
+                  {ar ? "تاريخ الطلب: " : "Requested at: "}
+                  {fileDateTime(order.createdAt, lang)}
+                </p>
+                {order.reviewedAt && (
+                  <p className="muted">
+                    {ar ? "تاريخ المراجعة: " : "Reviewed at: "}
+                    {fileDateTime(order.reviewedAt, lang)}
+                  </p>
+                )}
+                <Attachments
+                  patientId={order.patientId || patientId}
+                  testOrderId={order.id}
+                  readOnly
+                />
+              </article>
+            ))}
+        </State>
+      )}
+    </Modal>
+  );
+}
+
+export function HistoricalMeasurements({
+  visit,
+  tab,
+  fields,
+}: {
+  visit: Row;
+  tab: string;
+  fields: Row[];
+}) {
+  const { lang, t } = useApp();
+  const ar = lang === "ar";
+  return (
+    <div className="clinical-history-measurements">
+      {tab === "visitIntake" && visit.chiefComplaint && (
+        <div>
+          <strong>{ar ? "الشكوى الرئيسية" : "Chief complaint"}</strong>
+          <p className="preserve-lines">{visit.chiefComplaint}</p>
+        </div>
+      )}
+      <dl>
+        {historyMeasurements(visit, tab).map(([key, observation]) => {
+          const field: Row = {
+            ...fields.find((item) => item.key === key),
+            ...observation,
+            key,
+          };
+          return (
+            <div key={key}>
+              <dt>
+                {field.nameAr || field.nameEn
+                  ? measurementLabel(field, lang)
+                  : t(key)}
+              </dt>
+              <dd>
+                <p>
+                  {formattedMeasurementValue(field, observation.value, lang)}{" "}
+                  {observation.unit || ""}
+                </p>
+                {observation.measuredAt && (
+                  <p className="muted">
+                    {ar ? "وقت القياس: " : "Measured at: "}
+                    <bdi dir="ltr">
+                      {fileDateTime(observation.measuredAt, lang)}
+                    </bdi>
+                  </p>
+                )}
+                {observation.posture && (
+                  <p>
+                    {ar ? "الوضعية: " : "Posture: "}
+                    {observation.posture === "standing"
+                      ? ar
+                        ? "واقف"
+                        : "Standing"
+                      : observation.posture === "recumbent"
+                        ? ar
+                          ? "مستلقي"
+                          : "Recumbent"
+                        : observation.posture}
+                  </p>
+                )}
+                {measurementLinkedDetails(field, observation, lang).map(
+                  (detail, index) => (
+                    <p key={index}>{detail}</p>
+                  ),
+                )}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </div>
+  );
+}

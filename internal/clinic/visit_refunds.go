@@ -73,6 +73,21 @@ func visitRefundOptions(ctx context.Context, q queryer, visit, excludeRefund str
 		out.PaidMinor += paid
 		out.RefundableMinor += available
 	}
+	// A fee already returned through the registration workflow cannot become
+	// refundable again when a historical receipt is subsequently allocated.
+	var registrationRefunded int64
+	if err = q.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount_minor-ledger_minor),0) FROM reception_refunds WHERE scope_id=(SELECT COALESCE(appointment_id,id) FROM visits WHERE id=?)`, visit).Scan(&registrationRefunded); err != nil {
+		return out, err
+	}
+	for i := range out.Payments {
+		reserved := min(registrationRefunded, out.Payments[i].RefundableMinor)
+		out.Payments[i].RefundableMinor -= reserved
+		out.RefundableMinor -= reserved
+		registrationRefunded -= reserved
+		if registrationRefunded == 0 {
+			break
+		}
+	}
 	return out, nil
 }
 

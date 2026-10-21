@@ -1,0 +1,279 @@
+import { useEffect, useState } from "react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { api, type Row } from "./api";
+import { hasOperation } from "./permissions";
+import { Card, CommandForm, useApp } from "./ui";
+import {
+  defaultRegistrationSources,
+  type RegistrationSources,
+  type RegistrationSource,
+} from "./registration-sources-model";
+import "./registration-sources.css";
+
+export function RegistrationSourcesSettings({
+  values,
+  refreshing,
+  readError,
+  reload,
+}: {
+  values: Row;
+  refreshing: boolean;
+  readError: string;
+  reload: () => void;
+}) {
+  const { actor, lang } = useApp(),
+    ar = lang === "ar";
+  const incoming = (values.registrationSources ||
+    defaultRegistrationSources()) as RegistrationSources;
+  const incomingVersion = values._versions?.registrationSources ?? 0;
+  const [snapshot, setSnapshot] = useState({
+    value: incoming,
+    version: incomingVersion,
+  });
+  const [draft, setDraft] = useState<RegistrationSources>(() =>
+    structuredClone(incoming),
+  );
+  const dirty = JSON.stringify(draft) !== JSON.stringify(snapshot.value);
+  const stale = incomingVersion > snapshot.version && dirty;
+  useEffect(() => {
+    if (incomingVersion > snapshot.version && !dirty) {
+      setSnapshot({ value: incoming, version: incomingVersion });
+      setDraft(structuredClone(incoming));
+    }
+  }, [incomingVersion, snapshot.version, dirty, incoming]);
+  const canAdd = hasOperation(actor, "settings.create"),
+    canEdit = hasOperation(actor, "settings.manage");
+  const canSave = snapshot.version === 0 ? canAdd : canEdit || canAdd;
+  const label = (source: RegistrationSource) =>
+    source[ar ? "nameAr" : "nameEn"] ||
+    source.nameAr ||
+    (ar ? "مصدر جديد" : "New source");
+  const update = (id: string, patch: Partial<RegistrationSource>) =>
+    setDraft({
+      ...draft,
+      sources: draft.sources.map((source) =>
+        source.id === id ? { ...source, ...patch } : source,
+      ),
+    });
+  const move = (index: number, offset: number) => {
+    const sources = [...draft.sources];
+    [sources[index], sources[index + offset]] = [
+      sources[index + offset],
+      sources[index],
+    ];
+    setDraft({ ...draft, sources });
+  };
+  return (
+    <Card
+      title={ar ? "مصادر التسجيل والحجز" : "Registration and booking sources"}
+    >
+      <p className="registration-sources-description">
+        {ar
+          ? "حدّد الخيارات المتاحة للاستقبال ومصدر التسجيل والحجز الافتراضي. تعطيل مصدر يُخفيه من الاختيارات الجديدة ويحتفظ به في الزيارات السابقة."
+          : "Manage reception choices and defaults. Disabled sources remain on existing visits and are hidden from new selections."}
+      </p>
+      {(stale || readError) && (
+        <p role="alert" className="callout">
+          {readError ||
+            (ar
+              ? "تغيرت الإعدادات من جهاز آخر. احتفظ بتعديلاتك أو أعد تحميل النسخة الأحدث قبل الحفظ."
+              : "Settings changed on another device. Reload the latest version before saving.")}{" "}
+          <button
+            type="button"
+            onClick={() => {
+              if (stale) {
+                setSnapshot({ value: incoming, version: incomingVersion });
+                setDraft(structuredClone(incoming));
+              } else reload();
+            }}
+          >
+            {ar ? "تحميل النسخة الأحدث" : "Load latest version"}
+          </button>
+        </p>
+      )}
+      <CommandForm
+        editFirst={canEdit || canAdd}
+        editKey={`registrationSources:${snapshot.version}`}
+        reset={false}
+        disabled={!canSave || refreshing || !!readError || stale}
+        onSubmit={async () => {
+          const value = {
+            ...draft,
+            sources: draft.sources.map((source) => ({
+              ...source,
+              nameAr: source.nameAr.trim(),
+              nameEn: source.nameEn.trim(),
+            })),
+          };
+          const result = await api<Row>(
+            "/staff/settings/registrationSources",
+            "PUT",
+            { version: snapshot.version, value },
+          );
+          setSnapshot({ value: result.value, version: result.version });
+          setDraft(structuredClone(result.value));
+        }}
+      >
+        <div className="registration-sources-defaults wide">
+          {(["defaultRegistration", "defaultBooking"] as const).map((key) => (
+            <label className="field" key={key}>
+              <span>
+                {key === "defaultRegistration"
+                  ? ar
+                    ? "مصدر التسجيل الافتراضي"
+                    : "Default registration source"
+                  : ar
+                    ? "مصدر الحجز الافتراضي"
+                    : "Default booking source"}
+              </span>
+              <select
+                aria-label={
+                  key === "defaultRegistration"
+                    ? ar
+                      ? "مصدر التسجيل الافتراضي"
+                      : "Default registration source"
+                    : ar
+                      ? "مصدر الحجز الافتراضي"
+                      : "Default booking source"
+                }
+                required
+                disabled={snapshot.version > 0 && !canEdit}
+                value={draft[key]}
+                onChange={(event) =>
+                  setDraft({ ...draft, [key]: event.target.value })
+                }
+              >
+                <option value="">—</option>
+                {draft.sources
+                  .filter((source) => source.enabled)
+                  .map((source) => (
+                    <option key={source.id} value={source.id}>
+                      {label(source)}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          ))}
+        </div>
+        <div className="registration-sources-list wide">
+          {draft.sources.map((source, index) => {
+            const existing = snapshot.value.sources.some(
+              (old) => old.id === source.id,
+            );
+            const editable =
+              canEdit ||
+              (!existing && canAdd) ||
+              (snapshot.version === 0 && canAdd);
+            return (
+              <section
+                className="registration-source-row"
+                key={source.id}
+                aria-label={`${ar ? "مصدر" : "Source"} ${index + 1}`}
+              >
+                <span
+                  className="registration-source-position"
+                  aria-hidden="true"
+                >
+                  {index + 1}
+                </span>
+                {(["nameAr", "nameEn"] as const).map((key) => (
+                  <label className="field" key={key}>
+                    <span>
+                      {key === "nameAr"
+                        ? ar
+                          ? "الاسم بالعربية"
+                          : "Arabic name"
+                        : ar
+                          ? "الاسم بالإنجليزية"
+                          : "English name"}
+                    </span>
+                    <input
+                      required
+                      maxLength={100}
+                      dir={key === "nameAr" ? "rtl" : "ltr"}
+                      value={source[key]}
+                      disabled={!editable}
+                      onChange={(event) =>
+                        update(source.id, { [key]: event.target.value })
+                      }
+                    />
+                  </label>
+                ))}
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={source.enabled}
+                    disabled={!editable}
+                    onChange={(event) =>
+                      update(source.id, { enabled: event.target.checked })
+                    }
+                  />
+                  {ar ? "مفعّل" : "Enabled"}
+                </label>
+                <div className="registration-source-actions">
+                  <button
+                    type="button"
+                    aria-label={ar ? "نقل لأعلى" : "Move up"}
+                    disabled={!canEdit || index === 0}
+                    onClick={() => move(index, -1)}
+                  >
+                    <ArrowUp size={17} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={ar ? "نقل لأسفل" : "Move down"}
+                    disabled={!canEdit || index === draft.sources.length - 1}
+                    onClick={() => move(index, 1)}
+                  >
+                    <ArrowDown size={17} />
+                  </button>
+                  {!existing && (
+                    <button
+                      type="button"
+                      aria-label={
+                        ar ? "حذف المصدر الجديد" : "Remove new source"
+                      }
+                      onClick={() =>
+                        setDraft({
+                          ...draft,
+                          sources: draft.sources.filter(
+                            (item) => item.id !== source.id,
+                          ),
+                        })
+                      }
+                    >
+                      <Trash2 size={17} />
+                    </button>
+                  )}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+        <div className="wide">
+          <button
+            type="button"
+            disabled={!canAdd || draft.sources.length >= 100}
+            onClick={() =>
+              setDraft({
+                ...draft,
+                sources: [
+                  ...draft.sources,
+                  {
+                    id: `source-${crypto.randomUUID()}`,
+                    nameAr: "",
+                    nameEn: "",
+                    enabled: true,
+                  },
+                ],
+              })
+            }
+          >
+            <Plus size={17} />
+            {ar ? "إضافة مصدر" : "Add source"}
+          </button>
+        </div>
+      </CommandForm>
+    </Card>
+  );
+}

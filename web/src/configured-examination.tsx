@@ -9,14 +9,12 @@ export function ConfiguredExamination({
   current,
   draftKey,
   onSaved,
-  onReload,
 }: {
   patientId: string;
   visitId?: string;
   current?: Row;
   draftKey: string;
   onSaved: (r: Row) => void;
-  onReload: () => void;
 }) {
   const { lang, drafts } = useApp(),
     ar = lang === "ar",
@@ -28,7 +26,6 @@ export function ConfiguredExamination({
       body.answers ||
       {},
   );
-  const [error, setError] = useState("");
   const fields: Row[] = Array.isArray(body.fields)
     ? body.fields
     : (catalog.data?.value?.examinationFields || []).filter(
@@ -40,7 +37,6 @@ export function ConfiguredExamination({
       drafts.current[draftKey] = {
         fields: { examinationAnswers: JSON.stringify(next) },
         medicines: [],
-        task: false,
       };
       return next;
     });
@@ -59,7 +55,6 @@ export function ConfiguredExamination({
           editKey={draftKey + ":" + current?.id + ":" + current?.version}
           reset={false}
           onSubmit={async () => {
-            setError("");
             const clean: Row = {};
             for (const field of fields) {
               let value = answers[field.id];
@@ -82,32 +77,27 @@ export function ConfiguredExamination({
                 clean[field.id] = value;
               }
             }
-            try {
-              const nextBody = { answers: clean };
-              const result = current
-                ? await api(
-                    `/staff/records/${current.id}${current.status === "draft" ? "" : "/amend"}`,
-                    current.status === "draft" ? "PUT" : "POST",
-                    {
-                      version: current.version,
-                      body: nextBody,
-                      reason: ar
-                        ? "تحديث الفحص الطبى"
-                        : "Update medical examination",
-                    },
-                  )
-                : await api("/staff/records", "POST", {
-                    patientId,
-                    visitId,
-                    kind: "medical_examination",
+            const nextBody = { answers: clean };
+            const result = current
+              ? await api(
+                  `/staff/records/${current.id}${current.status === "draft" ? "" : "/amend"}`,
+                  current.status === "draft" ? "PUT" : "POST",
+                  {
+                    version: current.version,
                     body: nextBody,
-                  });
-              delete drafts.current[draftKey];
-              onSaved(result);
-            } catch (e) {
-              setError((e as Error).message);
-              throw e;
-            }
+                    reason: ar
+                      ? "تحديث الفحص الطبى"
+                      : "Update medical examination",
+                  },
+                )
+              : await api("/staff/records", "POST", {
+                  patientId,
+                  visitId,
+                  kind: "medical_examination",
+                  body: nextBody,
+                });
+            delete drafts.current[draftKey];
+            onSaved(result);
           }}
         >
           <div className="wide examination-fields-grid">
@@ -124,27 +114,9 @@ export function ConfiguredExamination({
       )}
     </>
   );
-  return (
-    <>
-      {error && (
-        <div role="alert" className="callout">
-          {error}
-          <button
-            type="button"
-            onClick={() => {
-              catalog.reload();
-              onReload();
-            }}
-          >
-            {ar ? "تحديث البنود والسجل" : "Refresh fields and record"}
-          </button>
-        </div>
-      )}
-      {Array.isArray(body.fields) ? (
-        render
-      ) : (
-        <State resource={catalog}>{render}</State>
-      )}
-    </>
+  return Array.isArray(body.fields) ? (
+    render
+  ) : (
+    <State resource={catalog}>{render}</State>
   );
 }

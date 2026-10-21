@@ -108,6 +108,7 @@ async function fixture(
           "priority",
           "source",
           "notes",
+          "doctorNote",
           "chiefComplaint",
           "paymentMode",
           "transferType",

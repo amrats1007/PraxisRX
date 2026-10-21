@@ -2,7 +2,10 @@ import { hasOperation, resourceAccess } from "./permissions";
 import { useEffect, useState } from "react";
 import { AccountAccess } from "./account-access";
 import { VitalsSettings } from "./vitals-settings";
+import { GrowthStandardsSettings } from "./growth-standards-settings";
 import { ExaminationSettings } from "./examination-settings";
+import { VaccinationSettings } from "./vaccination-settings";
+import { RegistrationSourcesSettings } from "./registration-sources-settings";
 import { MedicationSettings } from "./medication-settings";
 import { PrintLayouts } from "./print-template-settings";
 import { administrationApplication } from "./administration-model";
@@ -48,19 +51,21 @@ const applicationSettings: Record<string, string> = {
   clinic: "clinic",
   hours: "schedule",
   "visit-types": "schedule",
+  "registration-sources": "registrationSources",
   "daily-capacity": "schedule",
   "portal-capacity": "schedule",
   team: "users",
   administrators: "users",
   security: "workflow",
   vitals: "vitals",
+  "growth-standards": "growthStandards",
   medications: "clinicalMasterData",
   diagnoses: "clinicalMasterData",
   examination: "clinicalMasterData",
   "medical-history": "clinicalMasterData",
+  vaccinations: "clinicalMasterData",
   allergens: "clinicalMasterData",
   investigations: "clinicalMasterData",
-  "task-rules": "workflow",
   policies: "policies",
   "payment-channels": "paymentChannels",
   "refund-policy": "workflow",
@@ -114,7 +119,9 @@ export function Settings({
   const choices = [
     "clinic",
     "schedule",
+    "registrationSources",
     "vitals",
+    "growthStandards",
     "clinicalMasterData",
     "stock",
     "paymentChannels",
@@ -139,8 +146,8 @@ export function Settings({
   const selectedTab = applicationId ? applicationSettings[applicationId] : tab;
   const applicationPermissions =
     applicationId === "system-health"
-        ? ["settings.manage"]
-        : [settingPermissions[selectedTab] || "settings.manage"];
+      ? ["settings.manage"]
+      : [settingPermissions[selectedTab] || "settings.manage"];
   const canUseApplication =
     !applicationId || (!!selectedTab && applicationPermissions.every(allowed));
   const needsSettingData =
@@ -148,7 +155,9 @@ export function Settings({
     [
       "clinic",
       "schedule",
+      "registrationSources",
       "vitals",
+      "growthStandards",
       "clinicalMasterData",
       "stock",
       "paymentChannels",
@@ -175,7 +184,15 @@ export function Settings({
                   {
                     clinic: t("clinic"),
                     schedule: t("appointments"),
+                    registrationSources:
+                      lang === "ar"
+                        ? "مصادر التسجيل والحجز"
+                        : "Registration & booking sources",
                     vitals: lang === "ar" ? "القياسات" : "Vitals",
+                    growthStandards:
+                      lang === "ar"
+                        ? "مراجع ومعايير النمو"
+                        : "Growth references & standards",
                     clinicalMasterData:
                       lang === "ar" ? "القوائم السريرية" : "Clinical catalogs",
                     stock:
@@ -238,6 +255,8 @@ export function Settings({
                 }
                 values={r.data}
               />
+            ) : applicationId === "vaccinations" ? (
+              <VaccinationSettings values={r.data} />
             ) : ["examination", "medical-history"].includes(
                 applicationId || "",
               ) ? (
@@ -262,6 +281,33 @@ export function Settings({
               />
             ))}
         </State>
+      ) : selectedTab === "registrationSources" ? (
+        r.data ? (
+          <RegistrationSourcesSettings
+            values={r.data}
+            refreshing={r.fetching}
+            readError={r.error}
+            reload={r.reload}
+          />
+        ) : (
+          <State resource={r}>
+            <Empty />
+          </State>
+        )
+      ) : selectedTab === "growthStandards" ? (
+        r.data ? (
+          <GrowthStandardsSettings
+            key={actor?.id}
+            values={r.data}
+            refreshing={r.fetching}
+            readError={r.error}
+            reload={r.reload}
+          />
+        ) : (
+          <State resource={r}>
+            <Empty />
+          </State>
+        )
       ) : selectedTab === "backup" ? (
         <Backups view={applicationId} />
       ) : (
@@ -320,7 +366,6 @@ function SettingEditor({
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [scheduleTypes, setTypes] = useState<Row[]>(list(current.visitTypes));
   const [channels, setChannels] = useState<Row[]>(list(values.paymentChannels));
-  const [taskRules, setTaskRules] = useState<Row[]>(list(values.taskRules));
   const [services, setServices] = useState<Row[]>(list(current.services));
   const [days, setDays] = useState(() => workingDays(current));
   const [capacities, setCapacities] = useState(() =>
@@ -406,55 +451,6 @@ function SettingEditor({
                 type="textarea"
                 defaultValue={values.refundPolicy?.instructions}
               />
-            </CommandForm>
-          </Card>
-        )}
-        {(!applicationId || applicationId === "task-rules") && (
-          <Card
-            title={
-              lang === "ar"
-                ? "مهام المساعد عند خروج الغرفة"
-                : "Assistant tasks on room exit"
-            }
-          >
-            <CommandForm
-              editFirst={canEdit}
-              editKey={"taskRules:" + (values._versions?.taskRules ?? 0)}
-              reset={false}
-              onSubmit={() => update("taskRules", taskRules)}
-            >
-              <div className="wide">
-                {taskRules.map((rule, i) => (
-                  <EditRow
-                    key={i}
-                    row={rule}
-                    existing={list(values.taskRules).includes(rule)}
-                    fields={["recordKind", "taskKind", "title"]}
-                    labels={{
-                      recordKind: lang === "ar" ? "نوع السجل" : "Record kind",
-                      taskKind: lang === "ar" ? "نوع المهمة" : "Task kind",
-                      title: t("title"),
-                    }}
-                    onChange={(value) =>
-                      setTaskRules(
-                        taskRules.map((r, index) => (index === i ? value : r)),
-                      )
-                    }
-                    onDelete={() =>
-                      setTaskRules(taskRules.filter((_, index) => index !== i))
-                    }
-                  />
-                ))}
-                <button
-                  type="button"
-                  disabled={!canAdd}
-                  onClick={() =>
-                    setTaskRules([...taskRules, { enabled: true }])
-                  }
-                >
-                  {t("new")}
-                </button>
-              </div>
             </CommandForm>
           </Card>
         )}
@@ -831,6 +827,7 @@ function SettingEditor({
                       "price",
                       "urgentPrice",
                     ]}
+                    doctorFollowupToggle
                     labels={{
                       nameAr:
                         lang === "ar"
@@ -929,6 +926,7 @@ function EditRow({
   onChange,
   onDelete,
   requiredToggle = false,
+  doctorFollowupToggle = false,
 }: {
   row: Row;
   existing?: boolean;
@@ -937,6 +935,7 @@ function EditRow({
   onChange: (r: Row) => void;
   onDelete: () => void;
   requiredToggle?: boolean;
+  doctorFollowupToggle?: boolean;
 }) {
   const { lang, actor } = useApp();
   const canEdit =
@@ -989,6 +988,21 @@ function EditRow({
             ? "مفعل"
             : "Enabled"}
       </label>
+      {doctorFollowupToggle && (
+        <label className="check">
+          <input
+            disabled={!canEdit}
+            type="checkbox"
+            checked={row.doctorFollowup === true}
+            onChange={(event) =>
+              onChange({ ...row, doctorFollowup: event.target.checked })
+            }
+          />
+          {lang === "ar"
+            ? "متاح لمتابعة الطبيب"
+            : "Available for doctor follow-up"}
+        </label>
+      )}
       <button type="button" disabled={!canDelete} onClick={onDelete}>
         ×
       </button>

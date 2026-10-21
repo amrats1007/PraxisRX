@@ -43,7 +43,7 @@
   color: var(--muted);
 }
 .app-modal[id^="reception-"]
-  :is(.booking-request-identity, .task-source, .reception-dialog-identity) {
+  :is(.booking-request-identity, .reception-dialog-identity) {
   display: flex;
   align-items: center;
   gap: 10px 22px;

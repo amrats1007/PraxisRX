@@ -1,0 +1,80 @@
+.vaccination-settings > .tabs {
+  margin-block: 1rem;
+  overflow-x: auto;
+}
+.vaccination-dose-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  text-align: start;
+  width: 100%;
+  padding: 0.8rem;
+}
+.vaccination-dose-choice span {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.vaccination-dose-choice.active {
+  background: var(--teal-soft, #e6f4f2);
+  border-color: var(--teal, #087e82);
+}
+.vaccination-schedule-settings .field {
+  margin-block-end: 0.8rem;
+}
+.vaccination-current-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 0.8rem;
+}
+.vaccination-current-list button {
+  text-align: start;
+}
+.vaccination-template-note {
+  color: var(--muted);
+  margin-block: 0.3rem 0.8rem;
+}
+.vaccination-documentation .examination-fields-grid {
+  margin-block-start: 0.5rem;
+}
+.vaccination-form-section {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px;
+}
+.vaccination-form-section > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.vaccination-form-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: var(--font-size-body);
+}
+.vaccination-form-section > header > span {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.vaccination-form-section > .field {
+  margin-block-end: 14px;
+}
+.vaccination-legacy-recommendations {
+  margin-block-start: 20px;
+}
+@media (max-width: 600px) {
+  .vaccination-settings > .tabs button {
+    flex: 0 0 auto;
+  }
+  .vaccination-current-list button {
+    width: 100%;
+  }
+}

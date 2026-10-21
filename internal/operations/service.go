@@ -167,7 +167,7 @@ func (s *Service) Register(m *http.ServeMux, mw core.Middleware) {
 	s.receptionRoutes(m, mw)
 	s.scheduling(m, mw)
 	s.bookingRequestRoutes(m, mw)
-	s.route(m, mw, "POST", "staff/tasks/{id}/book", "tasks.manage", s.bookTask)
+	s.route(m, mw, "GET", "staff/reception/followups", "appointments.manage|appointments.review", s.receptionFollowups)
 	s.visits(m, mw)
 }
 
@@ -177,7 +177,7 @@ type versionInput struct {
 
 func (s *Service) settings(ctx context.Context, q queryer) (map[string]any, error) {
 	out := map[string]any{}
-	items, err := rows(ctx, q, "SELECT key,value FROM settings WHERE key IN ('clinic','schedule','vitals','paymentChannels','refundPolicy','taskRules','stock')")
+	items, err := rows(ctx, q, "SELECT key,value FROM settings WHERE key IN ('clinic','schedule','vitals','paymentChannels','refundPolicy','stock')")
 	if err != nil {
 		return nil, err
 	}

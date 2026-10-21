@@ -23,7 +23,6 @@ export type ReceptionCommandStage =
   | "appointment.swap"
   | "appointment.reorder"
   | "appointment.restore"
-  | "task.book"
   | "booking_request.approve"
   | "booking_request.reject"
   | "booking_request.cancel"
@@ -51,6 +50,7 @@ export type ReceptionCommandStage =
   | "payment.record"
   | "payment.verify"
   | "refund.request"
+  | "refund.execute"
   | "result.capture"
   | "attachment.upload";
 export function receptionCommandPermissions(
@@ -72,7 +72,6 @@ export function receptionCommandPermissions(
     "appointment.swap": can("appointments.manage"),
     "appointment.reorder": can("appointments.manage"),
     "appointment.restore": can("appointments.manage"),
-    "task.book": can("tasks.manage") && c.bookingCreate,
     "booking_request.approve": c.review && c.bookingCreate,
     "booking_request.reject": c.review,
     "booking_request.cancel": c.bookingDelete,
@@ -118,6 +117,7 @@ export function receptionCommandPermissions(
     "payment.record": c.paymentCreate,
     "payment.verify": c.verifyPayment,
     "refund.request": can("refunds.request"),
+    "refund.execute": can("refunds.execute"),
     "result.capture": c.resultsCreate,
     "attachment.upload": c.uploadAttachments,
   };
@@ -169,9 +169,6 @@ export function sanitizeReceptionDrafts(
     appointmentReorder: commands["appointment.reorder"],
     appointmentRestore: commands["appointment.restore"],
     requestReview: c.review || c.bookingDelete,
-    taskReview: c.tasks,
-    taskFilters: c.tasks,
-    taskCompletion: c.tasks,
     fileContext: patientFileAccess(actor),
     mergeSelection: commands["patient.merge"],
     mergeFields: commands["patient.merge"],
@@ -180,7 +177,6 @@ export function sanitizeReceptionDrafts(
     familyThread: c.messaging,
     messageCreate: commands["chat.create"],
     messageDraft: c.messaging,
-    taskBooking: commands["task.book"],
     requestApproval: commands["booking_request.approve"],
     requestDisposition: c.review || c.bookingDelete,
     arrival: commands["visit.arrive"],
@@ -205,6 +201,7 @@ export function sanitizeReceptionDrafts(
     paymentRecord: commands["payment.record"],
     paymentVerify: commands["payment.verify"],
     refundRequest: commands["refund.request"],
+    refundExecution: commands["refund.execute"],
     results: commands["result.capture"],
     attachments: commands["attachment.upload"],
   };
@@ -216,11 +213,11 @@ export function sanitizeReceptionDrafts(
     c.intake ||
     c.booking ||
     c.review ||
-    c.tasks ||
     c.registryWrite ||
     c.recordPayment ||
     c.verifyPayment ||
     commands["refund.request"] ||
+    commands["refund.execute"] ||
     c.captureResults ||
     c.uploadAttachments;
   for (const [key, draft] of Object.entries(ref.current)) {
@@ -267,7 +264,6 @@ export function sanitizeReceptionDrafts(
           "visitId",
           "appointmentId",
           "requestId",
-          "taskId",
           "threadId",
           "guardianId",
         ].includes(name),

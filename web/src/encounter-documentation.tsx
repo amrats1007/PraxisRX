@@ -70,15 +70,6 @@ export function EncounterDocumentation({
         )
       }
     >
-      <p className="muted">
-        {kind === "diagnosis"
-          ? ar
-            ? "حدّد نوع التشخيص، ثم اختر التشخيص المسجل وأضف وصف الطبيب التفصيلي."
-            : "Choose the diagnosis type and configured diagnosis, then document the physician’s detailed description."
-          : ar
-            ? "سجّل نتائج الكشف في بنود الفحص المحددة من إعدادات النظام."
-            : "Document the findings in the examination fields configured in system settings."}
-      </p>
       <State resource={records}>
         {(current ? mayWrite : mayCreate) &&
         kind === "medical_examination" &&
@@ -90,7 +81,6 @@ export function EncounterDocumentation({
             current={current}
             draftKey={key}
             onSaved={setSaved}
-            onReload={records.reload}
           />
         ) : (current ? mayWrite : mayCreate) ? (
           <EncounterEditor
@@ -101,7 +91,6 @@ export function EncounterDocumentation({
             current={current}
             draftKey={key}
             onSaved={setSaved}
-            onReload={records.reload}
           />
         ) : current ? (
           <EncounterRecordBody record={current} />
@@ -123,7 +112,6 @@ function EncounterEditor({
   current,
   draftKey,
   onSaved,
-  onReload,
 }: {
   kind: EncounterKind;
   patientId: string;
@@ -131,7 +119,6 @@ function EncounterEditor({
   current?: Row;
   draftKey: string;
   onSaved: (r: Row) => void;
-  onReload: () => void;
 }) {
   const { lang, drafts } = useApp(),
     ar = lang === "ar",
@@ -144,7 +131,6 @@ function EncounterEditor({
       : [{ item: "", finding: "" }],
   );
   const findingsRef = useRef(findings);
-  const [saveError, setSaveError] = useState("");
   const catalog = useResource<Row>(
     kind === "diagnosis" ? "/staff/clinical-master-data" : null,
   );
@@ -162,7 +148,6 @@ function EncounterEditor({
           : {}),
       },
       medicines: [],
-      task: false,
     };
   };
   const updateFindings = (next: Row[]) => {
@@ -187,14 +172,6 @@ function EncounterEditor({
   }
   return (
     <>
-      {saveError && (
-        <div className="callout" role="alert">
-          {saveError}
-          <button type="button" onClick={onReload}>
-            {ar ? "تحديث السجل" : "Refresh record"}
-          </button>
-        </div>
-      )}
       {kind === "diagnosis" && <State resource={catalog}>{null}</State>}
       <CommandForm
         className="encounter-form"
@@ -208,7 +185,6 @@ function EncounterEditor({
         }
         onDraft={retain}
         onSubmit={async (v) => {
-          setSaveError("");
           const nextBody: Row =
             kind === "medical_examination"
               ? {
@@ -242,35 +218,30 @@ function EncounterEditor({
                 ? "أدخل عنوان كل بند ونتيجة الفحص"
                 : "Enter each examination item and finding",
             );
-          try {
-            const result = await (current
-              ? api(
-                  `/staff/records/${current.id}${current.status === "draft" ? "" : "/amend"}`,
-                  current.status === "draft" ? "PUT" : "POST",
-                  {
-                    version: current.version,
-                    body: nextBody,
-                    reason: ar
-                      ? "تحديث " +
-                        (kind === "diagnosis" ? "التشخيص" : "الفحص الطبى")
-                      : "Update " +
-                        (kind === "diagnosis"
-                          ? "diagnosis"
-                          : "medical examination"),
-                  },
-                )
-              : api("/staff/records", "POST", {
-                  patientId,
-                  visitId: visitId || undefined,
-                  kind,
+          const result = await (current
+            ? api(
+                `/staff/records/${current.id}${current.status === "draft" ? "" : "/amend"}`,
+                current.status === "draft" ? "PUT" : "POST",
+                {
+                  version: current.version,
                   body: nextBody,
-                }));
-            delete drafts.current[draftKey];
-            onSaved(result);
-          } catch (error) {
-            setSaveError((error as Error).message);
-            throw error;
-          }
+                  reason: ar
+                    ? "تحديث " +
+                      (kind === "diagnosis" ? "التشخيص" : "الفحص الطبى")
+                    : "Update " +
+                      (kind === "diagnosis"
+                        ? "diagnosis"
+                        : "medical examination"),
+                },
+              )
+            : api("/staff/records", "POST", {
+                patientId,
+                visitId: visitId || undefined,
+                kind,
+                body: nextBody,
+              }));
+          delete drafts.current[draftKey];
+          onSaved(result);
         }}
       >
         {kind === "medical_examination" ? (

@@ -159,7 +159,7 @@ func TestGuardianAcknowledgesCurrentPolicies(t *testing.T) {
 	wantStatus(t, f.request(authClient{}, "POST", "/api/v1/guardian/auth/register", "current", strings.Replace(body, "terms-old", "terms-current", 1)), 200)
 }
 func TestMalformedSettingsDoNotOverwrite(t *testing.T) {
-	for _, tc := range []struct{ key, good, bad string }{{"taskRules", "[]", "{}"}, {"refundPolicy", `{"requireSeparateApprover":true}`, `{"requireSeparateApprover":"no"}`}, {"vitals", `{"fields":[{"key":"chiefComplaint","required":true}]}`, `{"fields":[{"key":"weight","unit":"kg","required":false}]}`}} {
+	for _, tc := range []struct{ key, good, bad string }{{"refundPolicy", `{"requireSeparateApprover":true}`, `{"requireSeparateApprover":"no"}`}, {"vitals", `{"fields":[{"key":"chiefComplaint","required":true}]}`, `{"fields":[{"key":"weight","unit":"kg","required":false}]}`}} {
 		t.Run(tc.key, func(t *testing.T) {
 			f := fixture(t)
 			admin := f.actor("admin", "staff", []string{"*"})

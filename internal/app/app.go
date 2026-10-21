@@ -482,6 +482,9 @@ type Event struct {
 }
 
 func (a *App) visibleEvent(ctx context.Context, user core.Actor, actor, action, resource string) bool {
+	if strings.HasPrefix(action, "task.") {
+		return false
+	}
 	if action == "application.close" || action == "application.open" {
 		_, known := core.ApplicationByID(resource)
 		return known && (user.Portal == "staff" || user.Portal == "guardian")
@@ -514,9 +517,6 @@ func (a *App) visibleEvent(ctx context.Context, user core.Actor, actor, action, 
 		}
 		if strings.HasPrefix(action, "record.") || strings.HasPrefix(action, "clinical.") || strings.HasPrefix(action, "test.") {
 			return user.Can("clinical.read") || (strings.HasPrefix(action, "test.") && core.CanAny(user, core.ReadPermissionEntry("results.capture")))
-		}
-		if strings.HasPrefix(action, "task.") {
-			return core.CanAny(user, core.ReadPermissionEntry("tasks.manage"))
 		}
 		if strings.HasPrefix(action, "stock.") || strings.HasPrefix(action, "vaccination.") {
 			return core.CanAny(user, core.ReadPermissionEntry("stock.manage"))

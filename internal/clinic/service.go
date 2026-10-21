@@ -292,10 +292,6 @@ func (s *Service) registerClinical(mux *http.ServeMux, mw core.Middleware) {
 		}
 		s.route(mux, mw, "POST", "staff/test-orders/{id}/"+action, perm, false, func(w http.ResponseWriter, r *http.Request) { s.updateOrder(w, r, action) })
 	}
-	s.route(mux, mw, "GET", "staff/tasks", "tasks.manage", false, s.listAssistantTasks)
-	s.route(mux, mw, "GET", "staff/tasks/{id}", "tasks.manage", false, s.assistantTaskDetail)
-	s.route(mux, mw, "GET", "staff/tasks/{id}/history", "tasks.manage", false, s.assistantTaskHistory)
-	s.route(mux, mw, "POST", "staff/tasks/{id}/complete", "tasks.manage", false, s.completeTask)
 }
 
 type recordInput struct {
@@ -317,6 +313,17 @@ func (s *Service) insertRecord(ctx context.Context, tx *sql.Tx, a core.Actor, in
 	if normalizeErr != nil {
 		return nil, normalizeErr
 	}
+	if in.Kind == "vaccination_history" {
+		if err := configuredVaccinationDate(in.Body, s.E.Now()); err != nil {
+			return nil, err
+		}
+	}
+	if in.Kind == "vaccination_administration" {
+		in.Body, normalizeErr = s.visitVaccinationBody(ctx, tx, in, source)
+		if normalizeErr != nil {
+			return nil, normalizeErr
+		}
+	}
 	id := core.ID()
 	_, err := tx.ExecContext(ctx, "INSERT INTO records(id,patient_id,visit_id,kind,body,source_id,created_by,created_at) VALUES(?,?,?,?,?,?,?,?)", id, in.PatientID, nullable(in.VisitID), in.Kind, string(in.Body), nullable(source), a.ID, s.stamp())
 	if err != nil {
@@ -330,7 +337,7 @@ func (s *Service) createRecord(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	if in.Kind == "external_test_result" || in.Kind == "test_result" || in.Kind == "vaccination" {
+	if in.Kind == "external_test_result" || in.Kind == "test_result" || in.Kind == "vaccination" || in.Kind == "vaccination_administration" {
 		core.Fail(w, r, core.E("use_dedicated_workflow", 400))
 		return
 	}
@@ -379,16 +386,6 @@ func (s *Service) signRecord(w http.ResponseWriter, r *http.Request) {
 		if _, err := tx.ExecContext(r.Context(), "UPDATE records SET status='signed',signed_by=?,signed_at=?,version=version+1 WHERE id=?", core.ActorFrom(r.Context()).ID, s.stamp(), id); err != nil {
 			return nil, err
 		}
-		if err := cancelSourceTasks(r.Context(), tx, s.E, core.ActorFrom(r.Context()), id, "Superseded by signed clinical revision"); err != nil {
-			return nil, err
-		}
-		var visit string
-		if err := tx.QueryRowContext(r.Context(), "SELECT COALESCE(visit_id,'') FROM records WHERE id=?", id).Scan(&visit); err != nil {
-			return nil, err
-		}
-		if err := EmitPostTasks(r.Context(), tx, s.E, core.ActorFrom(r.Context()), visit, false); err != nil {
-			return nil, err
-		}
 		return one(r.Context(), tx, "SELECT "+recordCols+" FROM records WHERE id=?", id)
 	})
 }
@@ -431,7 +428,7 @@ func (s *Service) amendRecord(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	s.command(w, r, "record.amend", id, in, func(tx *sql.Tx) (any, error) {
-		if !required(in.Reason) || !validObject(in.Body) {
+		if !validObject(in.Body) {
 			return nil, core.E("invalid_input", 400)
 		}
 		if err := core.Version(tx, r.Context(), "records", id, in.Version); err != nil {
@@ -440,6 +437,9 @@ func (s *Service) amendRecord(w http.ResponseWriter, r *http.Request) {
 		var patient, visit, kind, status string
 		if err := tx.QueryRowContext(r.Context(), "SELECT patient_id,COALESCE(visit_id,''),kind,status FROM records WHERE id=?", id).Scan(&patient, &visit, &kind, &status); err != nil {
 			return nil, err
+		}
+		if kind != "prescription" && !required(in.Reason) {
+			return nil, core.E("invalid_input", 400)
 		}
 		if status != "signed" {
 			return nil, core.E("signed_source_required", 409)
@@ -452,7 +452,11 @@ func (s *Service) amendRecord(w http.ResponseWriter, r *http.Request) {
 		}
 		var b map[string]any
 		json.Unmarshal(in.Body, &b)
-		b["amendment"] = map[string]any{"sourceId": id, "reason": in.Reason}
+		amendment := map[string]any{"sourceId": id}
+		if required(in.Reason) {
+			amendment["reason"] = in.Reason
+		}
+		b["amendment"] = amendment
 		if kind == "vaccination" {
 			if err := preserveAdministration(r.Context(), tx, id, b); err != nil {
 				return nil, err
@@ -522,14 +526,6 @@ func (s *Service) finalize(w http.ResponseWriter, r *http.Request) {
 			if _, err := tx.ExecContext(r.Context(), "UPDATE visits SET status='post_consultation' WHERE id=?", id); err != nil {
 				return nil, err
 			}
-		}
-		for _, draft := range drafts {
-			if err := cancelSourceTasks(r.Context(), tx, s.E, core.ActorFrom(r.Context()), draft["id"].(string), "Superseded by finalized clinical revision"); err != nil {
-				return nil, err
-			}
-		}
-		if err := EmitPostTasks(r.Context(), tx, s.E, core.ActorFrom(r.Context()), id, false); err != nil {
-			return nil, err
 		}
 		if finalized.Valid {
 			stamp = finalized.String
@@ -667,79 +663,6 @@ func (s *Service) updateOrderMetadata(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		return one(r.Context(), tx, "SELECT * FROM test_orders WHERE id=?", id)
-	})
-}
-
-func (s *Service) completeTask(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Version     int64           `json:"version"`
-		Status      string          `json:"status"`
-		Result      json.RawMessage `json:"result"`
-		Reason      string          `json:"reason"`
-		ContainerID string          `json:"containerId"`
-	}
-	if err := core.Decode(r, &in); err != nil {
-		core.Fail(w, r, err)
-		return
-	}
-	id := r.PathValue("id")
-	s.command(w, r, "task.complete", id, in, func(tx *sql.Tx) (any, error) {
-		ctx := r.Context()
-		if err := core.Version(tx, ctx, "tasks", id, in.Version); err != nil {
-			return nil, err
-		}
-		var status, kind, body, patient, visit string
-		if err := tx.QueryRowContext(ctx, "SELECT status,kind,body,patient_id,COALESCE(visit_id,'') FROM tasks WHERE id=?", id).Scan(&status, &kind, &body, &patient, &visit); err != nil {
-			return nil, err
-		}
-		if status != "pending" || (in.Status != "completed" && in.Status != "declined" && in.Status != "cancelled") || !validObject(in.Result) {
-			return nil, core.E("invalid_input", 400)
-		}
-		if in.Status != "completed" && !required(in.Reason) {
-			return nil, core.E("reason_required", 400)
-		}
-		if kind == "followup" {
-			if in.Status == "completed" {
-				var linked int
-				if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM task_appointments l JOIN appointments a ON a.id=l.appointment_id WHERE l.task_id=? AND l.active=1 AND a.status<>'cancelled'", id).Scan(&linked); err != nil {
-					return nil, err
-				}
-				if linked != 1 {
-					return nil, core.E("task_booking_required", 409)
-				}
-			} else {
-				event := "declined"
-				if in.Status == "cancelled" {
-					event = "task_cancelled"
-				}
-				if err := s.followupDispositionHistoryTx(ctx, tx, id, "", event, in.Reason); err != nil {
-					return nil, err
-				}
-			}
-		}
-		if kind == "followup_review" && !required(in.Reason) {
-			return nil, core.E("reason_required", 400)
-		}
-		if (kind == "vaccine" || kind == "vaccination" || kind == "administer_vaccine") && in.Status == "completed" {
-			a := core.ActorFrom(ctx)
-			if (!a.Can("clinical.create") && !a.Can("vaccinations.administer")) || (!a.Can("stock.manage") && !a.Can("vaccinations.administer")) {
-				return nil, core.E("forbidden", 403)
-			}
-			details, result, err := s.taskVaccineOrder(ctx, tx, id, patient, visit, body, in.Result)
-			if err != nil {
-				return nil, err
-			}
-			if required(in.Reason) {
-				details.DiscrepancyReason = in.Reason
-			}
-			if _, err := s.administer(ctx, tx, a, administrationInput{patient, visit, details.ProductID, in.ContainerID, details.Quantity, result, details.DiscrepancyReason}); err != nil {
-				return nil, err
-			}
-		}
-		if _, err := tx.ExecContext(ctx, "UPDATE tasks SET status=?,result=?,reason=?,completed_by=?,completed_at=?,version=version+1 WHERE id=?", in.Status, string(in.Result), in.Reason, core.ActorFrom(ctx).ID, s.stamp(), id); err != nil {
-			return nil, err
-		}
-		return one(ctx, tx, "SELECT * FROM tasks WHERE id=?", id)
 	})
 }
 

@@ -4,6 +4,80 @@ import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 test.use({ serviceWorkers: "block", baseURL: "http://127.0.0.1:8080" });
 
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} horizontal lists remain beside each other with both date controls at laptop widths`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1846, height: 1000 });
+    await serveRegistrationBuild(page);
+    const f = await receptionFixture(page, { permissions: ["*"], lang });
+    await page.evaluate(() => document.fonts.ready);
+    const arrangement = page.getByRole("group", {
+      name: lang === "ar" ? "ترتيب القائمتين" : "List arrangement",
+      exact: true,
+    });
+    await arrangement
+      .getByRole("button", {
+        name: lang === "ar" ? "أفقي" : "Horizontal",
+        exact: true,
+      })
+      .click();
+    for (const width of [1846, 1640, 1630, 1500, 1490, 1480, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await expect
+        .poll(async () => {
+          const queue = await page
+            .locator(".reception-queue-panel")
+            .boundingBox();
+          const booking = await page
+            .locator(".reception-booking-panel")
+            .boundingBox();
+          return (
+            !!queue &&
+            !!booking &&
+            Math.abs(queue.y - booking.y) < 1 &&
+            (queue.x + queue.width <= booking.x + 1 ||
+              booking.x + booking.width <= queue.x + 1)
+          );
+        })
+        .toBe(true);
+      const g = await geometry(page);
+      expect(g.overflow).toBe(false);
+      for (const header of g.headers) {
+        for (const control of [
+          header.title,
+          header.actions,
+          ...header.controls,
+        ]) {
+          expect(control.x).toBeGreaterThanOrEqual(header.header.x - 1);
+          expect(control.right).toBeLessThanOrEqual(header.header.right + 1);
+          expect(control.y).toBeGreaterThanOrEqual(header.header.y - 1);
+          expect(control.bottom).toBeLessThanOrEqual(header.header.bottom + 1);
+        }
+      }
+      await expect(
+        page.getByLabel(lang === "ar" ? "تاريخ قائمة الانتظار" : "Queue date", {
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        page.getByLabel(lang === "ar" ? "تاريخ الحجز" : "Booking date", {
+          exact: true,
+        }),
+      ).toBeVisible();
+      if ([1846, 1440].includes(width))
+        await page.locator(".reception-panels").screenshot({
+          path: test.info().outputPath(`horizontal-${lang}-${width}.png`),
+        });
+    }
+    expect(
+      f.mutations.filter(
+        (mutation) => !mutation.path.endsWith("/reception/preferences"),
+      ),
+    ).toHaveLength(0);
+  });
+}
+
 async function geometry(page: Page) {
   return page.locator(".reception-panels").evaluate((el) => {
     const rect = (selector: string) =>
@@ -12,11 +86,28 @@ async function geometry(page: Page) {
       (panel) => ({
         panel: rect(panel),
         header: rect(`${panel} > header`),
+        padding:
+          parseFloat(
+            getComputedStyle(el.querySelector(`${panel} > header`)!)
+              .paddingInlineStart,
+          ) +
+          parseFloat(
+            getComputedStyle(el.querySelector(`${panel} > header`)!)
+              .paddingInlineEnd,
+          ),
+        gap: parseFloat(
+          getComputedStyle(el.querySelector(`${panel} > header`)!).columnGap,
+        ),
         title: rect(`${panel} > header > h2`),
         middle: rect(
           `${panel} ${panel.includes("queue") ? ".reception-queue-counts" : ".reception-booking-header-controls"}`,
         ),
         actions: rect(`${panel} .reception-panel-header-actions`),
+        controls: [
+          ...el.querySelectorAll(
+            `${panel} > header .reception-counts > button, ${panel} > header input`,
+          ),
+        ].map((control) => control.getBoundingClientRect().toJSON()),
       }),
     );
     return {
@@ -91,11 +182,9 @@ for (const lang of ["ar", "en"] as const) {
       for (let index = 0; index < 2; index++) {
         const values = samples.map((sample) => sample[index]);
         expect(
-          Math.min(...values.map((value) => value.panelWidth)),
-        ).toBeLessThan(740);
-        expect(
-          Math.max(...values.map((value) => value.panelWidth)),
-        ).toBeGreaterThan(740);
+          Math.max(...values.map((value) => value.panelWidth)) -
+            Math.min(...values.map((value) => value.panelWidth)),
+        ).toBeGreaterThan(100);
         for (const key of [
           "actionInset",
           "titleInset",
@@ -115,29 +204,55 @@ for (const lang of ["ar", "en"] as const) {
   }
 }
 
-function expectIntact(g: Awaited<ReturnType<typeof geometry>>, rtl: boolean) {
+function expectSingleHeaderRow(
+  g: Awaited<ReturnType<typeof geometry>>,
+  rtl: boolean,
+) {
   expect(g.overflow).toBe(false);
-  for (const h of g.headers) {
-    expect(h.title.height, JSON.stringify(h)).toBeLessThan(40);
-    const left = rtl ? h.actions : h.title,
-      right = rtl ? h.title : h.actions;
-    expect(h.middle.x + h.middle.width / 2).toBeCloseTo(
-      h.panel.width <= 740
-        ? (left.right + right.x) / 2
-        : h.header.x + h.header.width / 2,
-      0,
-    );
-    expect(h.middle.y + h.middle.height / 2).toBeCloseTo(
-      h.title.y + h.title.height / 2,
-      0,
-    );
-    expect(h.middle.x).toBeGreaterThanOrEqual(left.right);
-    expect(h.middle.right).toBeLessThanOrEqual(right.x);
+  expect(g.headers[0].panel.y).toBeCloseTo(g.headers[1].panel.y, 0);
+  for (const header of g.headers) {
+    const center = header.title.y + header.title.height / 2;
+    for (const control of [header.actions, ...header.controls])
+      expect(
+        Math.abs(control.y + control.height / 2 - center),
+      ).toBeLessThanOrEqual(1);
+    const left = rtl ? header.actions : header.title;
+    const right = rtl ? header.title : header.actions;
+    expect(header.middle.x).toBeGreaterThanOrEqual(left.right);
+    expect(header.middle.right).toBeLessThanOrEqual(right.x);
+  }
+}
+
+function expectTwoHeaderRows(g: Awaited<ReturnType<typeof geometry>>) {
+  expect(g.overflow).toBe(false);
+  expect(g.headers[0].panel.y).toBeCloseTo(g.headers[1].panel.y, 0);
+  for (const header of g.headers) {
+    expect(
+      Math.abs(
+        header.actions.y +
+          header.actions.height / 2 -
+          header.title.y -
+          header.title.height / 2,
+      ),
+    ).toBeLessThanOrEqual(1);
+    expect(header.middle.y).toBeGreaterThanOrEqual(header.title.bottom);
+    for (const control of header.controls) {
+      expect(control.x).toBeGreaterThanOrEqual(header.header.x);
+      expect(control.right).toBeLessThanOrEqual(header.header.right);
+      expect(
+        Math.abs(
+          control.y +
+            control.height / 2 -
+            header.middle.y -
+            header.middle.height / 2,
+        ),
+      ).toBeLessThanOrEqual(1);
+    }
   }
 }
 
 for (const lang of ["ar", "en"]) {
-  test(`${lang} dragging either extreme and keyboard resizing preserve both header minimums`, async ({
+  test(`${lang} dragging and keyboard resizing stop immediately before either header wraps`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1920, height: 1000 });
@@ -148,29 +263,49 @@ for (const lang of ["ar", "en"]) {
     });
     const separator = page.getByRole("separator");
     await expect(separator).toBeVisible();
-    const minimums = [Infinity, Infinity];
-    for (const side of [8, 1912]) {
+    await page.evaluate(() => document.fonts.ready);
+    const panels = (await page.locator(".reception-panels").boundingBox())!;
+    for (const share of [1, 99]) {
       const box = (await separator.boundingBox())!;
       await page.mouse.move(box.x + box.width / 2, box.y + 25);
       await page.mouse.down();
-      await page.mouse.move(side, box.y + 25, { steps: 8 });
+      await page.mouse.move(
+        panels.x +
+          panels.width * (lang === "ar" ? 1 - share / 100 : share / 100),
+        box.y + 25,
+        { steps: 8 },
+      );
       await page.mouse.up();
+      await expect(separator).toHaveAttribute(
+        "aria-valuenow",
+        (await separator.getAttribute(
+          share === 1 ? "aria-valuemin" : "aria-valuemax",
+        ))!,
+      );
       const g = await geometry(page);
-      expect(g.headers[0].panel.width).toBeGreaterThanOrEqual(560);
-      expect(g.headers[1].panel.width).toBeGreaterThanOrEqual(560);
-      g.headers.forEach((header, i) => {
-        minimums[i] = Math.min(minimums[i], header.panel.width);
-      });
-      expectIntact(g, lang === "ar");
+      expectSingleHeaderRow(g, lang === "ar");
+      const narrow = g.headers[share === 1 ? 0 : 1];
+      const spare =
+        narrow.header.width -
+        narrow.padding -
+        2 * narrow.gap -
+        narrow.title.width -
+        narrow.middle.width -
+        narrow.actions.width;
+      expect(spare).toBeGreaterThanOrEqual(-1);
+      expect(spare).toBeLessThanOrEqual(panels.width / 100 + 3);
       await page.locator(".reception-panels").screenshot({
-        path: test.info().outputPath(`minimums-${lang}-${side}.png`),
+        path: test.info().outputPath(`resizing-${lang}-${share}.png`),
       });
     }
-    expect(minimums[0]).toBeLessThanOrEqual(600);
-    expect(minimums[1]).toBeLessThanOrEqual(600);
-    for (let i = 0; i < 40; i++)
-      await separator.press(lang === "ar" ? "ArrowLeft" : "ArrowRight");
-    expectIntact(await geometry(page), lang === "ar");
+    const maximum = Number(await separator.getAttribute("aria-valuemax"));
+    await separator.press(lang === "ar" ? "ArrowLeft" : "ArrowRight");
+    await expect(separator).toHaveAttribute("aria-valuenow", String(maximum));
+    await separator.press(lang === "ar" ? "ArrowRight" : "ArrowLeft");
+    await expect(separator).toHaveAttribute(
+      "aria-valuenow",
+      String(maximum - 1),
+    );
     const booking = page.locator(".reception-booking-panel");
     const middle = booking.locator(".reception-booking-header-controls");
     await expect(
@@ -191,18 +326,19 @@ for (const lang of ["ar", "en"]) {
       }),
     ).toHaveAttribute("aria-pressed", "true");
     await booking
+      .locator(".reception-booking-statuses")
       .getByRole("button", {
-        name: lang === "ar" ? /محجوز$/ : /Booked$/,
+        name: lang === "ar" ? /حجز$/ : /Booked$/,
         exact: true,
       })
       .click();
     expect(f.mutations).toHaveLength(0);
     await page
       .locator(".reception-panels")
-      .screenshot({ path: test.info().outputPath(`minimums-${lang}.png`) });
+      .screenshot({ path: test.info().outputPath(`resizing-${lang}.png`) });
   });
 
-  test(`${lang} viewport resize clamps saved widths and stacks lists when both minimums cannot fit`, async ({
+  test(`${lang} viewport resize fits the measured headers and stacks only when both cannot fit`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1920, height: 1000 });
@@ -216,15 +352,12 @@ for (const lang of ["ar", "en"]) {
     await page.setViewportSize({ width: 1440, height: 1000 });
     const separator = page.getByRole("separator");
     await expect(separator).toBeVisible();
-    await expect
-      .poll(async () => (await geometry(page)).headers[1].panel.width)
-      .toBeGreaterThanOrEqual(560);
-    expectIntact(await geometry(page), lang === "ar");
-    await page.setViewportSize({ width: 1100, height: 1000 });
+    expectTwoHeaderRows(await geometry(page));
+    await page.setViewportSize({ width: 900, height: 1000 });
     await expect(separator).toBeHidden();
     let g = await geometry(page);
     expect(g.headers[1].panel.y).toBeGreaterThan(g.headers[0].panel.bottom);
-    expectIntact(g, lang === "ar");
+    expect(g.overflow).toBe(false);
     await page.setViewportSize({ width: 390, height: 1000 });
     await expect(page.locator(".reception-panel:visible")).toHaveCount(2);
     g = await geometry(page);
@@ -238,7 +371,7 @@ for (const lang of ["ar", "en"]) {
     ).toBeVisible();
     await page.setViewportSize({ width: 1920, height: 1000 });
     await expect(separator).toBeVisible();
-    expectIntact(await geometry(page), lang === "ar");
+    expectSingleHeaderRow(await geometry(page), lang === "ar");
     expect(f.mutations).toHaveLength(0);
   });
 }

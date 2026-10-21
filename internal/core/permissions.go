@@ -22,7 +22,6 @@ var LegacyPermissionAdditions = map[string][]string{
 	"visits.intake":       {"visits.intake.create", "visits.intake.delete"},
 	"clinical.write":      {"clinical.create", "clinical.delete"},
 	"results.capture":     {"results.create"},
-	"tasks.manage":        {"tasks.delete"},
 	"stock.manage":        {"stock.create"},
 	"settings.manage":     {"settings.create", "settings.delete"},
 	"users.manage":        {"users.create", "users.delete"},
@@ -111,13 +110,9 @@ func DecodeJSON(raw []byte) any { var value any; _ = json.Unmarshal(raw, &value)
 // List identities are stable catalog keys, never the array index or list length.
 func listIdentity(v any) string {
 	if m, ok := v.(map[string]any); ok {
-		for _, key := range []string{"id", "key", "value", "code", "day", "weekday", "visitType", "recordKind"} {
+		for _, key := range []string{"id", "key", "value", "code", "day", "weekday", "visitType"} {
 			if value, exists := m[key]; exists && value != "" {
-				id := key + ":" + JSON(value)
-				if key == "recordKind" {
-					id += ":" + JSON(m["taskKind"])
-				}
-				return id
+				return key + ":" + JSON(value)
 			}
 		}
 		return "anonymous:" + JSON(v)
@@ -337,8 +332,6 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 		return PermissionRequirements{"appointments.review", "appointments.create"}, nil
 	case "booking_request.reject":
 		return one("appointments.review")
-	case "task.book":
-		return PermissionRequirements{"tasks.manage", "appointments.create"}, nil
 	case "visit.arrive":
 		r := PermissionRequirements{"visits.create"}
 		if text("chiefComplaint") != "" || len(JSON(p["observations"])) > 2 && p["observations"] != nil {
@@ -380,9 +373,42 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 		return append(extra, changes.Requirements("visits.intake.create|clinical.create", "visits.intake|clinical.write", "visits.intake.delete|clinical.delete")...), nil
 	case "record.create", "test.create", "record.vaccination_history", "record.vaccination_recommendation", "chat.save_clinical":
 		return one("clinical.create")
+	case "record.vaccination_encounter":
+		required := PermissionRequirements{}
+		for _, key := range []string{"history", "next"} {
+			part, ok := p[key].(map[string]any)
+			if !ok {
+				continue
+			}
+			if id, _ := part["id"].(string); id == "" {
+				required = append(required, "clinical.create")
+			} else {
+				body, _ := part["body"].(map[string]any)
+				answers, _ := body["answers"].(map[string]any)
+				present := false
+				for _, value := range answers {
+					switch v := value.(type) {
+					case nil:
+					case string:
+						present = present || strings.TrimSpace(v) != ""
+					case []any:
+						present = present || len(v) > 0
+					default:
+						present = true
+					}
+				}
+				if key == "next" && !present {
+					required = append(required, "clinical.delete")
+				} else {
+					required = append(required, "clinical.write")
+				}
+			}
+		}
+		return required, nil
+	case "record.vaccination_encounter.sign":
+		return one("clinical.sign")
 	case "vaccine.administer":
-		// The specific administration grant retains the doctor's established
-		// workflow. An assistant must still use a signed vaccination task.
+		// Direct administration requires independent clinical authority.
 		return PermissionRequirements{"clinical.create|clinical.write", "clinical.create|vaccinations.administer"}, nil
 	case "record.amend", "record.revise_draft", "test.update":
 		return one("clinical.write")
@@ -419,20 +445,6 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 		return append(r, "results.capture|clinical.write"), nil
 	case "attachment.upload", "external.attachment":
 		return one("attachments.upload")
-	case "task.complete":
-		if text("status") == "cancelled" {
-			return one("tasks.delete")
-		}
-		if text("status") == "completed" {
-			var kind string
-			if err := tx.QueryRowContext(ctx, "SELECT kind FROM tasks WHERE id=?", resource).Scan(&kind); err != nil {
-				return nil, err
-			}
-			if kind == "vaccine" || kind == "vaccination" || kind == "administer_vaccine" {
-				return PermissionRequirements{"tasks.manage", "clinical.create|vaccinations.administer", "stock.manage|vaccinations.administer"}, nil
-			}
-		}
-		return one("tasks.manage")
 	case "stock.product.create", "stock.receive":
 		return one("stock.create")
 	case "payment.cash", "payment.advance", "transfer.report", "register.open":
@@ -445,7 +457,7 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 		return one("refunds.request")
 	case "refund.approve", "refund.reject":
 		return one("refunds.approve")
-	case "refund.execute":
+	case "refund.execute", "refund.reception.execute":
 		return one("refunds.execute")
 	case "chat.create", "chat.message":
 		return one("chat.create")

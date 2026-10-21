@@ -7,11 +7,36 @@ import (
 )
 
 type PrescriptionStyle struct {
+	MedicineLanguage string            `json:"medicineLanguage,omitempty"`
+	DoseLanguage     string            `json:"doseLanguage,omitempty"`
 	MedicineSpacing  float64           `json:"medicineSpacing"`
 	DetailsOnNewLine bool              `json:"detailsOnNewLine"`
 	Marker           string            `json:"marker"`
 	Separator        string            `json:"separator"`
 	Flow             *PrescriptionFlow `json:"flow,omitempty"`
+}
+
+// Resolve unspecified print languages for this request without changing the
+// published template. Explicit language choices continue to take precedence.
+func prescriptionDisplayLayout(layout Layout, acceptLanguage string) Layout {
+	language := strings.ToLower(strings.TrimSpace(strings.SplitN(acceptLanguage, ",", 2)[0]))
+	language = strings.TrimSpace(strings.SplitN(language, ";", 2)[0])
+	language = strings.SplitN(language, "-", 2)[0]
+	if language != "ar" && language != "en" {
+		return layout
+	}
+	var style PrescriptionStyle
+	if layout.PrescriptionStyle != nil {
+		style = *layout.PrescriptionStyle
+	}
+	if style.MedicineLanguage == "" {
+		style.MedicineLanguage = language
+	}
+	if style.DoseLanguage == "" {
+		style.DoseLanguage = language
+	}
+	layout.PrescriptionStyle = &style
+	return layout
 }
 
 type PrescriptionFlow struct {
@@ -50,6 +75,13 @@ func (m *PrescriptionMedicine) UnmarshalJSON(data []byte) error {
 }
 
 func (s PrescriptionStyle) validate() error {
+	for _, language := range []string{s.MedicineLanguage, s.DoseLanguage} {
+		switch language {
+		case "", "ar", "en":
+		default:
+			return fmt.Errorf("invalid prescription display language")
+		}
+	}
 	if s.Flow != nil {
 		if !finite(s.Flow.StartX) || !finite(s.Flow.StartY) || (s.Flow.MedicinesPerRow != 1 && s.Flow.MedicinesPerRow != 2) {
 			return fmt.Errorf("invalid prescription flow")
@@ -87,6 +119,43 @@ func (m PrescriptionMedicine) name() string {
 	}
 	return ""
 }
+
+// Select saved bilingual names without changing the clinical snapshot or
+// translating its amounts, units, schedules, or free-text instructions.
+func prescriptionLocalizedName(language, nameAr, nameEn string) string {
+	var names []string
+	switch language {
+	case "ar":
+		names = []string{nameAr, nameEn}
+	case "en":
+		names = []string{nameEn, nameAr}
+	}
+	for _, name := range names {
+		if strings.TrimSpace(name) != "" {
+			return name
+		}
+	}
+	return ""
+}
+
+func (m PrescriptionMedicine) printName(language string) string {
+	if name := prescriptionLocalizedName(language, m.NameAr, m.NameEn); name != "" {
+		return name
+	}
+	return m.name()
+}
+
+func (m PrescriptionMedicine) printDetails(language string) string {
+	name, details := prescriptionLocalizedName(language, m.DoseNameAr, m.DoseNameEn), m.details()
+	if name == "" {
+		return details
+	}
+	if details == "" {
+		return name
+	}
+	return name + " — " + details
+}
+
 func (m PrescriptionMedicine) details() string {
 	var parts []string
 	for _, v := range []any{m.Amount, m.Unit, m.Schedule, m.Duration, m.Instructions} {

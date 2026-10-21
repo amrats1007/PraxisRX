@@ -18,7 +18,6 @@ func TestOperationalListsAreBoundedAndDashboardRoomRemainsIndependent(t *testing
 			"INSERT INTO patients(id,name,dob,gender,created_at) VALUES(?,'Paged child','2023-01-01','unknown','2026-10-06T08:00:00Z')",
 			"INSERT INTO appointments(id,patient_id,start_at,end_at,visit_type,priority,source,price_minor,actor_id,created_at) VALUES(?,'p','2026-10-06T09:00:00Z','2026-10-06T09:20:00Z','consult','normal','staff',100,'s','2026-10-06T08:00:00Z')",
 			"INSERT INTO visits(id,patient_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,created_at) VALUES(?,'p','consult','normal','2026-10-06T09:00:00Z','2026-10-06T09:00:00Z',1,'[]','2026-10-06T08:00:00Z')",
-			"INSERT INTO tasks(id,patient_id,title,kind,body,created_at) VALUES(?,'p','Check','check','{}','2026-10-06T08:00:00Z')",
 		} {
 			if _, err = tx.Exec(query, id); err != nil {
 				t.Fatal(err)
@@ -64,7 +63,7 @@ func TestOperationalListsAreBoundedAndDashboardRoomRemainsIndependent(t *testing
 		t.Fatal(code)
 	}
 	data := out["data"].(map[string]any)
-	if len(data["queue"].([]any)) != 20 || len(data["tasks"].([]any)) != 20 || data["queueHasMore"] != true || data["tasksHasMore"] != true {
+	if len(data["queue"].([]any)) != 20 || data["queueHasMore"] != true {
 		t.Fatal("dashboard unbounded or lost continuation")
 	}
 	if data["room"].(map[string]any)["visitId"] != "page0534" {

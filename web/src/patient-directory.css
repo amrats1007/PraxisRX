@@ -47,15 +47,82 @@
   min-width: 140px;
 }
 
+.doctor-patients .patient-directory-visit-list {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.patient-directory-visit-separator {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-block-start: 1px solid var(--teal);
+  opacity: 0.35;
+}
+
 .doctor-patients .patient-directory-visits table {
-  min-width: 520px;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  white-space: normal;
 }
 
-.doctor-patients .patient-directory-visits td:first-child {
-  white-space: nowrap;
+.doctor-patients .patient-directory-visits :is(th, td) {
+  padding: 4px 6px;
+  font-size: var(--font-size-small);
+  line-height: var(--line-label);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  text-align: start;
 }
 
-.doctor-patients .patient-directory :is(td:nth-child(2), td:nth-child(3)) {
+.doctor-patients .patient-directory-visits .visit-detail-label {
+  width: 21%;
+}
+
+.doctor-patients .patient-directory-visits th {
+  color: var(--muted);
+  background: var(--bg);
+}
+
+.doctor-patients .patient-directory-visits :is(th, td) {
+  border-bottom: 1px solid var(--border);
+}
+
+.doctor-patients
+  .patient-directory-visits
+  tbody:last-child
+  tr:last-child
+  :is(th, td) {
+  border-bottom: 0;
+}
+
+.doctor-patients
+  .patient-directory-visits
+  .patient-directory-measurements-heading
+  th {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.patient-directory-measurement-detail {
+  display: inline;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+
+.doctor-patients .patient-directory-visits .patient-directory-visit-notes {
+  white-space: pre-wrap;
+}
+
+.doctor-patients
+  .patient-directory
+  :is(td:nth-child(2), td:nth-child(3), td:nth-child(4)) {
   white-space: nowrap;
 }
 
@@ -84,8 +151,16 @@
 }
 
 .doctor-patients .patient-contacts-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: var(--font-size-body);
   margin-block: 14px 8px;
+}
+
+.doctor-patients .patient-contacts-title > svg {
+  flex-shrink: 0;
+  color: var(--teal);
 }
 
 .doctor-patients .patient-contact {
@@ -112,13 +187,76 @@
 }
 
 /* Reception directory: selected side-by-side patient view. */
+.reception-patients {
+  --patient-directory-row-height: calc(
+    max(var(--action-height), var(--font-size-body) * var(--line-body)) + 33px
+  );
+  --patient-directory-heading-height: calc(
+    var(--font-size-label) * var(--line-body) + 24px
+  );
+}
+
 .reception-patients .master-detail {
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-auto-rows: 1fr;
+  align-items: stretch;
   gap: 22px;
 }
 
-.reception-patients :is(.patient-directory, .patient-profile) {
+.app-shell .reception-patients :is(.patient-directory, .patient-profile) {
+  align-self: stretch;
+  min-height: 0;
   margin-bottom: 0;
+}
+
+.app-shell .reception-patients .patient-profile {
+  display: flex;
+  flex-direction: column;
+  contain: size;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.reception-patients .patient-profile-tabs {
+  flex-shrink: 0;
+}
+
+.reception-patients .patient-directory-visits {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.reception-patients .patient-directory-visit-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  align-content: start;
+}
+
+.reception-patients .patient-directory-visits > .reception-pagination {
+  flex-shrink: 0;
+  margin-top: auto;
+}
+
+.reception-patients .patient-directory-rows {
+  height: calc(
+    10 * var(--patient-directory-row-height) +
+      var(--patient-directory-heading-height) + 20px
+  );
+  min-width: 0;
+}
+
+.reception-patients .patient-directory-rows .table-wrap {
+  height: 100%;
+}
+
+.reception-patients .patient-directory-pagination {
+  min-height: calc(
+    21px + max(28px, var(--font-size-body) * var(--line-control) + 10px)
+  );
+  display: flow-root;
 }
 
 .reception-patients .patient-directory .toolbar {
@@ -136,14 +274,22 @@
 }
 
 .reception-patients .patient-directory th {
+  height: var(--patient-directory-heading-height);
   padding-block: 12px;
   font-size: var(--font-size-label);
   font-weight: 500;
   color: var(--muted);
+  line-height: var(--line-body);
 }
 
 .reception-patients .patient-directory td {
+  height: var(--patient-directory-row-height);
+  max-width: none;
   padding-block: 16px;
+}
+
+.reception-patients .patient-directory :is(th, td, .patient-name-text) {
+  white-space: nowrap;
 }
 
 .reception-patients .patient-directory .row-select {
@@ -182,35 +328,13 @@
   font-size: var(--font-size-action);
 }
 
-.reception-patients .patient-directory-identity {
+.reception-patients .patient-directory-profile-header {
   display: flex;
-  flex-direction: row-reverse;
-  justify-content: center;
+  justify-content: flex-end;
   align-items: center;
-  gap: 14px;
-  padding: 8px 0 16px;
+  gap: 16px;
+  padding-block: 8px 16px;
   min-width: 0;
-}
-
-.reception-patients .patient-directory-identity > div {
-  min-width: 0;
-}
-
-.reception-patients .patient-directory-identity h2 {
-  font-size: var(--font-size-section);
-  margin: 0 0 4px;
-  overflow-wrap: anywhere;
-}
-
-.reception-patients .patient-directory-identity .patient-name-icon {
-  width: 36px;
-  height: 36px;
-}
-
-.reception-patients .patient-directory-identity p {
-  color: var(--muted);
-  font-size: var(--font-size-small);
-  margin: 0;
 }
 
 .reception-patients .patient-profile-summary {
@@ -255,15 +379,13 @@
   background: var(--bg);
 }
 
-.reception-patients .patient-contacts td small {
-  display: block;
-  margin-top: 4px;
-  color: var(--muted);
-}
-
 .reception-patients .patient-edit-button {
+  flex: 0 1 auto;
+  min-width: 0;
   min-height: 44px;
-  margin-top: 22px;
+  max-width: 50%;
+  margin: 0;
+  white-space: normal;
 }
 
 @media (max-width: 1050px) {

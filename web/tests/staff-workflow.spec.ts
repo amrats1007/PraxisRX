@@ -4,15 +4,19 @@ import { openApplicationStates } from "./helpers/application-access-fixture";
 
 test.use({ serviceWorkers: "block" });
 
-async function openWaitingMeasurements(page: Page) {
+async function openWaitingAction(page: Page, label: string) {
   const menu = page
     .locator(".reception-queue-panel .reception-action-menu > summary")
     .first();
   await menu.click();
   await page
     .locator(".reception-action-menu-items")
-    .getByRole("button", { name: "Complaint and measurements", exact: true })
+    .getByRole("button", { name: label, exact: true })
     .click();
+}
+
+async function openWaitingMeasurements(page: Page) {
+  await openWaitingAction(page, "Complaint and measurements");
 }
 
 async function workflow(
@@ -21,6 +25,7 @@ async function workflow(
   permissions: string[],
   path = role === "assistant" ? "/staff/reception" : "/staff",
 ) {
+  await serveRegistrationBuild(page);
   await page.addInitScript(() =>
     localStorage.setItem("praxisrx-language", "en"),
   );
@@ -36,7 +41,7 @@ async function workflow(
     patientId: patient.id,
     patientName: patient.name,
     version: 1,
-    status: "waiting",
+    status: role === "doctor" ? "in_room" : "waiting",
     chiefComplaint: "Initial complaint",
     requirements: ["weight"],
     observations: {},
@@ -77,6 +82,9 @@ async function workflow(
       data = {
         ...visit,
         id: url.pathname.endsWith("/records") ? "record-1" : visit.id,
+        ...(url.pathname.endsWith("/records")
+          ? { ...body, status: "draft", version: 1 }
+          : {}),
       };
     } else if (url.pathname.endsWith("/setup"))
       data = { required: false, development: true };
@@ -90,6 +98,23 @@ async function workflow(
       };
     else if (url.pathname.endsWith("/application-access"))
       data = openApplicationStates(permissions);
+    else if (url.pathname.endsWith("/clinical-master-data"))
+      data = {
+        version: 1,
+        value: {
+          examinationFields: [
+            {
+              id: "general",
+              nameAr: "الحالة العامة",
+              nameEn: "General condition",
+              type: "textarea",
+              enabled: true,
+              required: true,
+              options: [],
+            },
+          ],
+        },
+      };
     else if (url.pathname.endsWith("/auth/me"))
       data = {
         actor: {
@@ -176,8 +201,15 @@ async function workflow(
       data = {
         counts: { appointmentsToday: 1, waiting: 1, completedToday: 0 },
         queue: [visit],
-        room: null,
-        tasks: [],
+        room:
+          role === "doctor"
+            ? {
+                patientId: patient.id,
+                patientName: patient.name,
+                visitId: visit.id,
+                enteredAt: visit.arrivedAt,
+              }
+            : null,
       };
     else if (url.pathname.endsWith("/workflow-settings"))
       data = {
@@ -248,48 +280,37 @@ async function workflow(
   };
 }
 
-test("assistant carries the child and visit from waiting through intake to payment", async ({
+test("assistant retains the selected child and separate intake and payment-method drafts", async ({
   page,
 }) => {
   await serveRegistrationBuild(page);
-  await workflow(page, "assistant", [
+  const fixture = await workflow(page, "assistant", [
     "patients.read",
     "visits.manage",
     "visits.intake",
+    "visits.intake.create",
     "payments.record",
   ]);
   await openWaitingMeasurements(page);
   const intake = page.getByRole("dialog");
   await expect(intake).toHaveAccessibleName("Complaint and measurements");
+  await intake.getByRole("button", { name: "Edit", exact: true }).click();
   await intake
     .getByLabel("Chief complaint", { exact: true })
     .fill("Intake retained across sections");
   await intake.getByLabel("Weight · kg", { exact: true }).fill("19");
   await page.keyboard.press("Escape");
-  await page.evaluate(() => {
-    // A supported deep link keeps the selected child's in-memory history context.
-    const state = history.state;
-    history.pushState(state, "", "/staff/reception?section=payments");
-    dispatchEvent(new PopStateEvent("popstate", { state }));
-  });
-  await expect(page).toHaveURL(/\/staff\/reception\?section=payments$/);
-  await expect(page.getByLabel("Patient", { exact: true })).toHaveValue(
-    "child-1",
-  );
-  const receipt = page.locator(".card").filter({
-    has: page.getByRole("heading", { name: "Cash receipt", exact: true }),
-  });
-  await expect(receipt.getByLabel("Visit", { exact: true })).toHaveValue(
-    "visit-1",
-  );
+  await openWaitingAction(page, "Edit visit");
+  const edit = page.getByRole("dialog", { name: "Edit visit", exact: true });
+  await expect(edit.locator(".modal-subtitle")).toContainText("Workflow child");
+  await edit.getByRole("button", { name: "Edit", exact: true }).click();
+  await edit
+    .getByLabel("Payment treatment", { exact: true })
+    .selectOption("cash");
   await expect(
     page.getByRole("button", { name: "Approve", exact: true }),
   ).toHaveCount(0);
-  await page.evaluate(() => {
-    const state = history.state;
-    history.pushState(state, "", "/staff/reception");
-    dispatchEvent(new PopStateEvent("popstate", { state }));
-  });
+  await page.keyboard.press("Escape");
   await openWaitingMeasurements(page);
   await expect(
     intake.getByLabel("Chief complaint", { exact: true }),
@@ -297,6 +318,12 @@ test("assistant carries the child and visit from waiting through intake to payme
   await expect(intake.getByLabel("Weight · kg", { exact: true })).toHaveValue(
     "19",
   );
+  await page.keyboard.press("Escape");
+  await openWaitingAction(page, "Edit visit");
+  await expect(
+    edit.getByLabel("Payment treatment", { exact: true }),
+  ).toHaveValue("cash");
+  expect(fixture.mutations).toEqual([]);
 });
 
 test("live visit refresh retains intake edits and submits the version the staff edited", async ({
@@ -306,11 +333,12 @@ test("live visit refresh retains intake edits and submits the version the staff 
   const fixture = await workflow(
     page,
     "assistant",
-    ["patients.read", "visits.manage", "visits.intake"],
+    ["patients.read", "visits.manage", "visits.intake", "visits.intake.create"],
     "/staff/queue",
   );
   await openWaitingMeasurements(page);
   const intake = page.getByRole("dialog");
+  await intake.getByRole("button", { name: "Edit", exact: true }).click();
   await intake
     .getByLabel("Chief complaint", { exact: true })
     .fill("Unsaved staff complaint");
@@ -329,6 +357,7 @@ test("live visit refresh retains intake edits and submits the version the staff 
     "18.5",
   );
 
+  await intake.getByRole("button", { name: "Edit", exact: true }).click();
   await intake.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "Visit changed" }),
@@ -389,6 +418,7 @@ test("passive live intake refresh uses the latest fields before the first staff 
   await expect(intake.getByLabel("Weight · kg", { exact: true })).toHaveValue(
     "21",
   );
+  await intake.getByRole("button", { name: "Edit", exact: true }).click();
   await intake
     .getByLabel("Chief complaint", { exact: true })
     .fill("Staff edit after refresh");
@@ -417,29 +447,38 @@ test("doctor cannot finalize unsaved local work and drafts survive the administr
     "patients.read",
     "clinical.read",
     "clinical.write",
+    "clinical.create",
     "clinical.sign",
     "settings.manage",
   ]);
-  await page.getByRole("button", { name: "Open visit", exact: true }).click();
   await page
-    .locator(".tabs")
-    .getByRole("button", { name: "Clinical note", exact: true })
+    .getByRole("button", { name: "Continue visit", exact: true })
     .click();
   await page
-    .getByLabel("Examination", { exact: true })
+    .locator(".clinical-workflow-tabs")
+    .getByRole("button", { name: "Medical examination", exact: true })
+    .click();
+  await page
+    .getByRole("textbox", { name: "General condition", exact: true })
     .fill("Unsaved doctor examination");
   await page
-    .getByRole("button", { name: "Review & finalize visit", exact: true })
+    .getByRole("button", {
+      name: "Finish consultation: Workflow child",
+      exact: true,
+    })
     .click();
-  await page
-    .getByRole("button", { name: "Finalize clinically", exact: true })
-    .click();
+  await expect(
+    page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Finish consultation", exact: true }),
+  ).toBeDisabled();
   await expect(
     page.getByRole("alert").filter({ hasText: "unsaved work" }),
   ).toBeVisible();
   expect(
     fixture.mutations.some((command) => command.path.endsWith("/finalize")),
   ).toBe(false);
+  await page.keyboard.press("Escape");
   await page
     .getByRole("button", { name: "Open administration workspace", exact: true })
     .click();
@@ -447,18 +486,15 @@ test("doctor cannot finalize unsaved local work and drafts survive the administr
     .getByRole("button", { name: "Return to my workspace", exact: true })
     .click();
   await page
-    .locator(".tabs")
-    .getByRole("button", { name: "Clinical note", exact: true })
+    .locator(".clinical-workflow-tabs")
+    .getByRole("button", { name: "Medical examination", exact: true })
     .click();
-  await expect(page.getByLabel("Examination", { exact: true })).toHaveValue(
-    "Unsaved doctor examination",
-  );
+  await expect(
+    page.getByRole("textbox", { name: "General condition", exact: true }),
+  ).toHaveValue("Unsaved doctor examination");
   await page
-    .getByLabel("Diagnosis", { exact: true })
-    .fill("Reviewed diagnosis after workspace return");
-  await page
-    .locator(".clinical-note-form")
-    .getByRole("button", { name: "Save draft", exact: true })
+    .locator(".configured-examination-form")
+    .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect
     .poll(
@@ -469,7 +505,8 @@ test("doctor cannot finalize unsaved local work and drafts survive the administr
     .toMatchObject({
       patientId: "child-1",
       visitId: "visit-1",
-      body: { examination: "Unsaved doctor examination" },
+      kind: "medical_examination",
+      body: { answers: { general: "Unsaved doctor examination" } },
     });
 });
 
@@ -480,11 +517,17 @@ test("write-only doctor opens authorized documentation without clinical read req
   const fixture = await workflow(page, "doctor", [
     "patients.read",
     "clinical.write",
+    "clinical.create",
   ]);
-  await page.getByRole("button", { name: "Open visit", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Continue visit", exact: true })
+    .click();
   const tabs = page.locator(".clinical-workflow-tabs");
+  await tabs
+    .getByRole("button", { name: "Medical examination", exact: true })
+    .click();
   await expect(
-    tabs.getByRole("button", { name: "Clinical note", exact: true }),
+    tabs.getByRole("button", { name: "Medical examination", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(
     tabs.getByRole("button", { name: "Medical records", exact: true }),
@@ -498,14 +541,11 @@ test("write-only doctor opens authorized documentation without clinical read req
   await expect(page.locator(".clinical-patient-summary")).toContainText(
     "Clinical history is not available to this account",
   );
-  const note = page.locator(".clinical-note-form");
+  const note = page.locator(".configured-examination-form");
   await note
-    .getByLabel("Examination", { exact: true })
+    .getByRole("textbox", { name: "General condition", exact: true })
     .fill("Write-only authorized examination");
-  await note
-    .getByLabel("Diagnosis", { exact: true })
-    .fill("Write-only diagnosis");
-  await note.getByRole("button", { name: "Save draft", exact: true }).click();
+  await note.getByRole("button", { name: "Save", exact: true }).click();
   await expect
     .poll(
       () =>
@@ -515,13 +555,8 @@ test("write-only doctor opens authorized documentation without clinical read req
     .toEqual({
       patientId: "child-1",
       visitId: "visit-1",
-      kind: "note",
-      body: {
-        history: "",
-        examination: "Write-only authorized examination",
-        diagnosis: "Write-only diagnosis",
-        instructions: "",
-      },
+      kind: "medical_examination",
+      body: { answers: { general: "Write-only authorized examination" } },
     });
   expect(
     fixture.reads.filter((path) =>
@@ -542,10 +577,11 @@ test("patient reader sees a readable file without unauthorized account or editin
     "/staff/patients",
   );
   await page
-    .getByRole("combobox", { name: "Search child", exact: true })
+    .getByRole("textbox", { name: "Search", exact: true })
     .fill(fixture.patient.name);
   await page
-    .getByRole("option")
+    .locator(".patient-directory")
+    .getByRole("row")
     .filter({ hasText: fixture.patient.name })
     .first()
     .click();
@@ -556,7 +592,10 @@ test("patient reader sees a readable file without unauthorized account or editin
     page.getByRole("button", { name: "Save", exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "New Patient", exact: true }),
+    page.getByRole("button", { name: "Add patient", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Edit basic details", exact: true }),
   ).toHaveCount(0);
   expect(
     fixture.requests.some((path) =>
@@ -573,34 +612,39 @@ test("live visit updates retain the selected clinical context and draft", async 
     "patients.read",
     "clinical.read",
     "clinical.write",
+    "clinical.create",
   ]);
-  await page.getByRole("button", { name: "Open visit", exact: true }).click();
   await page
-    .locator(".tabs")
-    .getByRole("button", { name: "Clinical note", exact: true })
+    .getByRole("button", { name: "Continue visit", exact: true })
     .click();
   await page
-    .getByLabel("Examination", { exact: true })
+    .locator(".clinical-workflow-tabs")
+    .getByRole("button", { name: "Medical examination", exact: true })
+    .click();
+  await page
+    .getByRole("textbox", { name: "General condition", exact: true })
     .fill("Draft retained after a remote visit update");
   await fixture.updateVisit();
   await expect(page.locator(".clinical-patient-summary")).toContainText(
     "Remote complaint",
   );
-  await expect(page.getByLabel("Examination", { exact: true })).toHaveValue(
-    "Draft retained after a remote visit update",
-  );
+  await expect(
+    page.getByRole("textbox", { name: "General condition", exact: true }),
+  ).toHaveValue("Draft retained after a remote visit update");
   await page
     .locator("header.system-header")
     .getByRole("button", { name: "Doctor workspace", exact: true })
     .click();
-  await page.getByRole("button", { name: "Open visit", exact: true }).click();
   await page
-    .locator(".tabs")
-    .getByRole("button", { name: "Clinical note", exact: true })
+    .getByRole("button", { name: "Continue visit", exact: true })
     .click();
-  await expect(page.getByLabel("Examination", { exact: true })).toHaveValue(
-    "Draft retained after a remote visit update",
-  );
+  await page
+    .locator(".clinical-workflow-tabs")
+    .getByRole("button", { name: "Medical examination", exact: true })
+    .click();
+  await expect(
+    page.getByRole("textbox", { name: "General condition", exact: true }),
+  ).toHaveValue("Draft retained after a remote visit update");
 });
 
 test("reception intake survives collapse and admin switch then loses only revoked editing", async ({
@@ -678,44 +722,43 @@ test("registration draft survives Escape and a real administration workspace rou
       "patients.read",
       "patients.register",
       "visits.manage",
+      "visits.create",
       "appointments.manage",
       "settings.manage",
     ],
     "/staff/reception",
   );
-  await page
-    .getByRole("button", { name: "Register arrival", exact: true })
-    .click();
-  await page
-    .getByRole("combobox", { name: "Search child", exact: true })
-    .fill(f.patient.name);
-  await page
-    .getByRole("listbox")
-    .getByRole("option")
-    .filter({ hasText: f.patient.name })
-    .first()
-    .click();
+  const selectChild = async () => {
+    await page
+      .getByRole("combobox", { name: "Find the patient first", exact: true })
+      .fill(f.patient.name);
+    await page
+      .getByRole("listbox")
+      .getByRole("option")
+      .filter({ hasText: f.patient.name })
+      .first()
+      .click();
+  };
+  await selectChild();
   await page.getByLabel("Visit type", { exact: true }).selectOption("exam");
+  await page.locator(".registration-arrival-time > summary").click();
   await page.getByLabel("Time", { exact: true }).fill("2030-01-14T11:00");
   await page.keyboard.press("Escape");
-  await expect(
-    page.getByRole("button", { name: "Register arrival", exact: true }),
-  ).toBeFocused();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page
     .getByRole("button", { name: "Open administration workspace", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Return to my workspace", exact: true })
     .click();
-  await page
-    .getByRole("button", { name: "Register arrival", exact: true })
-    .click();
+  await selectChild();
   await expect(
-    page.getByText("Selected child: " + f.patient.name, { exact: true }),
-  ).toBeVisible();
+    page.getByLabel("Selected patient details", { exact: true }),
+  ).toContainText(f.patient.name);
   await expect(page.getByLabel("Visit type", { exact: true })).toHaveValue(
     "exam",
   );
+  await page.locator(".registration-arrival-time > summary").click();
   await expect(page.getByLabel("Time", { exact: true })).toHaveValue(
     "2030-01-14T11:00",
   );

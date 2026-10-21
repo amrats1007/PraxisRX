@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApplicationGate } from "./application-access";
 import { api, ApiError, type Row } from "./api";
 import { Card, State, useApp, useResource } from "./ui";
-import { Info, Search, UserRound, X } from "lucide-react";
+import { Info, UserRound, X } from "lucide-react";
 import { PatientSearch, PatientIdentity } from "./patient-search";
 import {
   receptionCapabilities,
@@ -276,6 +276,9 @@ export function PatientMerge() {
                     onSelect={(p) => pick(which, p)}
                     onNew={() => {}}
                     showNew={false}
+                    maxResults={10}
+                    resultPresentation="reception"
+                    fieldPresentation="reception"
                     label={
                       which === "source"
                         ? ar
@@ -287,14 +290,9 @@ export function PatientMerge() {
                     }
                     placeholder={
                       ar
-                        ? "اسم المريض، رقم الملف أو الهاتف"
-                        : "Patient name, file number or phone"
+                        ? "اسم المريض، رقم المريض، الهاتف أو العنوان"
+                        : "Patient name, patient number, phone or address"
                     }
-                  />
-                  <Search
-                    className="merge-search-icon"
-                    size={19}
-                    aria-hidden="true"
                   />
                   {patient && (
                     <button

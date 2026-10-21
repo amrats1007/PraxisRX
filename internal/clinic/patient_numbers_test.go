@@ -5,30 +5,6 @@ import (
 	"testing"
 )
 
-func TestPatientNumbersAssistantTaskUsesExactSourceForMinimalReader(t *testing.T) {
-	h := setup(t)
-	if _, err := h.db.Exec(`INSERT INTO patients(id,name,created_at) VALUES('numeric-root','Root','2026-01-01');
- UPDATE patients SET canonical_id='numeric-root' WHERE id='p';
- INSERT INTO tasks(id,patient_id,title,kind,body,created_at) VALUES('numeric-task','p','Call','call','{}','2026-10-06T10:00:00Z')`); err != nil {
-		t.Fatal(err)
-	}
-	var number, canonical string
-	if err := h.db.QueryRow(`SELECT CAST(number AS TEXT) FROM patient_numbers WHERE patient_id='p'`).Scan(&number); err != nil {
-		t.Fatal(err)
-	}
-	if err := h.db.QueryRow(`SELECT CAST(number AS TEXT) FROM patient_numbers WHERE patient_id='numeric-root'`).Scan(&canonical); err != nil {
-		t.Fatal(err)
-	}
-	code, out, _ := taskReader(h, "tasks/numeric-task")
-	if code != 200 {
-		t.Fatal(code, out)
-	}
-	task := out["data"].(map[string]any)
-	if task["patientId"] != "p" || task["patientNumber"] != number || task["canonicalPatientNumber"] != canonical {
-		t.Fatal("task source/canonical numbers missing or conflated", task)
-	}
-}
-
 func TestPatientNumbersExternalResultMetadataPreservesSignedSource(t *testing.T) {
 	h := setup(t)
 	id := h.create("external-results", `{"patientId":"p","visitId":"v","name":"CBC","category":"lab","result":{"value":4}}`, "numeric-external")

@@ -148,9 +148,56 @@ func TestReceptionDayKeepsRoomOutsidePaginationAndMidnight(t *testing.T) {
 			t.Fatal(id, order, version)
 		}
 	}
-	code, _ := receptionGET(t, h, "?day=2026-10-13", "queue.read")
-	if code != 400 {
-		t.Fatal("historical day", code)
+	data = receptionData(t, h, "?day=2026-10-13", "queue.read")
+	if data["day"] != "2026-10-13" || len(data["rows"].([]any)) != 1 || data["room"].(map[string]any)["visitId"] != "room" {
+		t.Fatal("selected day did not retain its visits and the current room", data)
+	}
+}
+
+func TestReceptionDaySelectedDateKeepsVisitsCountsAndPermissionsInScope(t *testing.T) {
+	h := setup(t)
+	for index, row := range []struct{ id, status, at string }{
+		{"older", "waiting", "2026-10-04T10:00:00Z"},
+		{"selected-waiting", "waiting", "2026-10-05T10:00:00Z"},
+		{"selected-completed", "post_consultation", "2026-10-05T11:00:00Z"},
+		{"selected-cancelled", "cancelled", "2026-10-05T12:00:00Z"},
+		{"current-room", "in_room", "2026-10-06T10:00:00Z"},
+	} {
+		seedReceptionVisit(t, h, row.id, "p", row.status, row.at, index+1)
+	}
+	if _, err := h.db.Exec(`INSERT INTO visit_registration(visit_id,operating_day,source,notes) VALUES('selected-completed','2026-10-05','staff',''),('selected-cancelled','2026-10-05','staff',''); UPDATE visits SET arrived_at='2026-10-06T08:00:00Z' WHERE id='selected-completed'; UPDATE visits SET cancelled_at='2026-10-06T10:00:00Z' WHERE id='selected-cancelled'; INSERT INTO room_sessions(id,visit_id,entered_at,entered_by) VALUES('current-session','current-room','2026-10-06T10:00:00Z','s')`); err != nil {
+		t.Fatal(err)
+	}
+	data := receptionData(t, h, "?day=2026-10-05&attendedOnly=true", "queue.read")
+	rows := data["rows"].([]any)
+	if len(rows) != 3 || data["day"] != "2026-10-05" || data["nextDayAt"] != "2026-10-06T21:00:00Z" {
+		t.Fatal(data)
+	}
+	for _, raw := range rows {
+		if row := raw.(map[string]any); row["operatingDay"] != "2026-10-05" {
+			t.Fatal("another day's visit leaked", row)
+		}
+	}
+	counts := data["counts"].(map[string]any)
+	if counts["waiting"] != float64(1) || counts["postConsultation"] != float64(1) || counts["cancelled"] != float64(1) || counts["inRoom"] != float64(0) || data["room"].(map[string]any)["visitId"] != "current-room" {
+		t.Fatal(data)
+	}
+	page := receptionData(t, h, "?day=2026-10-05&attendedOnly=true&limit=1&offset=1", "queue.read")
+	if len(page["rows"].([]any)) != 1 || page["counts"].(map[string]any)["waiting"] != float64(1) {
+		t.Fatal(page)
+	}
+	if future := receptionData(t, h, "?day=2026-10-07&attendedOnly=true", "queue.read"); len(future["rows"].([]any)) != 0 {
+		t.Fatal("current queue leaked into a future day", future)
+	}
+	if code, _ := receptionGET(t, h, "?day=2026-10-05"); code != 403 {
+		t.Fatal("selected date bypassed read permissions", code)
+	}
+	var version, charges int
+	if err := h.db.QueryRow("SELECT SUM(version) FROM visits").Scan(&version); err != nil || version != 5 {
+		t.Fatal("date browsing changed visits", version, err)
+	}
+	if err := h.db.QueryRow("SELECT COUNT(*) FROM charges").Scan(&charges); err != nil || charges != 0 {
+		t.Fatal("date browsing created charges", charges, err)
 	}
 }
 func TestReceptionDayHidesExpectedFromIntakeOnly(t *testing.T) {
@@ -391,7 +438,7 @@ func TestReceptionDayFiltersNormalizedSearchAndValidation(t *testing.T) {
 			t.Fatal(data)
 		}
 	}
-	for _, query := range []string{"?status=bad", "?sort=bad", "?priority=bad", "?visitType=bad", "?fromTime=25:00", "?toTime=2:00", "?limit=501", "?offset=-1", "?day=2026-10-07", "?source=" + strings.Repeat("x", 101)} {
+	for _, query := range []string{"?status=bad", "?sort=bad", "?priority=bad", "?visitType=bad", "?fromTime=25:00", "?toTime=2:00", "?limit=501", "?offset=-1", "?day=2026-02-30", "?day=2026-1-06", "?source=" + strings.Repeat("x", 101)} {
 		code, _ := receptionGET(t, h, query, "queue.read")
 		if code != 400 {
 			t.Fatal(query, code)

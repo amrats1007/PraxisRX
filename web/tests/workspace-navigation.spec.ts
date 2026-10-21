@@ -38,7 +38,6 @@ async function workspace(
       data = {
         counts: { appointmentsToday: 0, waiting: 0 },
         queue: [],
-        tasks: [],
         room: null,
       };
     if (url.pathname.endsWith("/settings")) data = {};

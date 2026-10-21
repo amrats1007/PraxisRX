@@ -24,7 +24,7 @@ import {
   receptionPatientReference,
 } from "./reception-model";
 export function usePatientMatches(query: string, maxResults?: number) {
-  const { actor, receptionAccessPending } = useApp();
+  const { actor, receptionAccessPending, epochs } = useApp();
   const c = receptionCapabilities(actor);
   const [rows, setRows] = useState<Row[]>([]),
     [error, setError] = useState("");
@@ -61,7 +61,13 @@ export function usePatientMatches(query: string, maxResults?: number) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, maxResults, c.registryRead, receptionAccessPending]);
+  }, [
+    query,
+    maxResults,
+    c.registryRead,
+    receptionAccessPending,
+    epochs.patients,
+  ]);
   return { rows, error };
 }
 export function PatientIdentity({ patient }: { patient: Row }) {
@@ -270,6 +276,7 @@ export function PatientSearch({
   placeholder,
   maxResults,
   resultPresentation,
+  fieldPresentation,
   showNew = true,
   newLabel,
   newAfterSearch = false,
@@ -281,6 +288,7 @@ export function PatientSearch({
   placeholder?: string;
   maxResults?: number;
   resultPresentation?: "reception";
+  fieldPresentation?: "reception";
   showNew?: boolean;
   newLabel?: string;
   newAfterSearch?: boolean;
@@ -294,12 +302,17 @@ export function PatientSearch({
   const id = useId(),
     matches = usePatientMatches(query, maxResults);
   const container = useRef<HTMLDivElement>(null);
+  const previousValue = useRef(value);
   const canCreate = c.registryWrite && showNew && !receptionAccessPending;
   const createInResults = canCreate && newAfterSearch && !!query.trim();
   const optionCount = matches.rows.length + Number(createInResults);
   const resultsOpen = open && optionCount > 0;
   useEffect(() => {
-    setQuery(value);
+    const previous = previousValue.current;
+    previousValue.current = value;
+    setQuery((current) =>
+      value && open && current !== previous ? current : value,
+    );
   }, [value]);
   useEffect(() => {
     setActive(-1);
@@ -340,6 +353,7 @@ export function PatientSearch({
     <div
       className="patient-search"
       data-result-presentation={resultPresentation}
+      data-field-presentation={fieldPresentation}
       ref={container}
     >
       <label>

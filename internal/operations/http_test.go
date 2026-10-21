@@ -126,7 +126,7 @@ func TestGuardianChildRequestDoesNotCreateRegistryAndBindingIsolation(t *testing
 		t.Fatal(out)
 	}
 }
-func TestAttendanceHasNoChargeAndExitGeneratesTaskWithoutSigning(t *testing.T) {
+func TestAttendanceHasNoChargeAndExitDoesNotSignClinicalRecords(t *testing.T) {
 	h := setup(t)
 	out := h.post("appointments", `{"patientId":"p","startAt":"2026-10-06T12:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "book", 200)
 	appointment := out["data"].(map[string]any)["id"].(string)
@@ -140,15 +140,14 @@ func TestAttendanceHasNoChargeAndExitGeneratesTaskWithoutSigning(t *testing.T) {
 	if charges != 0 {
 		t.Fatal(charges)
 	}
-	h.db.Exec(`INSERT INTO records(id,patient_id,visit_id,kind,body,created_by,created_at) VALUES('r','p',?,'vaccine_plan','{"postTask":{"kind":"vaccine","title":"Administer","productId":"product","quantity":1}}','s','2026-10-06T09:00:00Z')`, visit)
+	h.db.Exec(`INSERT INTO records(id,patient_id,visit_id,kind,body,created_by,created_at) VALUES('r','p',?,'note','{"text":"Unsigned clinical note"}','s','2026-10-06T09:00:00Z')`, visit)
 	settleConsultation(t, h, visit)
 	h.post("visits/"+visit+"/room-entry", `{"version":1}`, "enter", 200)
 	h.post("visits/"+visit+"/room-exit", `{"version":2}`, "exit", 200)
-	var tasks, signed int
-	h.db.QueryRow("SELECT COUNT(*) FROM tasks WHERE status='pending'").Scan(&tasks)
+	var signed int
 	h.db.QueryRow("SELECT COUNT(*) FROM records WHERE status='signed'").Scan(&signed)
-	if tasks != 1 || signed != 0 {
-		t.Fatalf("tasks %d signed %d", tasks, signed)
+	if signed != 0 {
+		t.Fatalf("room exit signed %d records", signed)
 	}
 }
 
@@ -278,10 +277,9 @@ func TestCanonicalOutstandingUsesConsolidatedActualAccountBalance(t *testing.T) 
 	}
 }
 
-func TestRegistryReaderDashboardDoesNotExposeTasksOrClinicalIntake(t *testing.T) {
+func TestRegistryReaderDashboardDoesNotExposeClinicalIntake(t *testing.T) {
 	h := setup(t)
 	h.db.Exec(`INSERT INTO visits(id,patient_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,observations,observation_history,chief_complaint,created_at) VALUES('visit','p','consult','normal','2026-10-06T09:00:00Z','2026-10-06T09:00:00Z',1,'["weight"]','{"weight":{"value":15,"unit":"kg","measuredAt":"2026-10-06T08:55:00Z"}}','[{"private":"old intake"}]','Private complaint','2026-10-06T09:00:00Z')`)
-	h.db.Exec(`INSERT INTO tasks(id,patient_id,visit_id,title,kind,body,created_at) VALUES('t','p','visit','Private task','check','{"private":"clinical instructions"}','2026-10-06T09:00:00Z')`)
 	for _, path := range []string{"dashboard", "visits?patientId=p"} {
 		r := httptest.NewRequest("GET", "/api/v1/staff/"+path, nil)
 		r = r.WithContext(core.WithActor(r.Context(), core.Actor{ID: "s", Portal: "staff", Permissions: []string{"patients.read"}}))
@@ -295,9 +293,6 @@ func TestRegistryReaderDashboardDoesNotExposeTasksOrClinicalIntake(t *testing.T)
 		var queue []any
 		if path == "dashboard" {
 			data := out["data"].(map[string]any)
-			if _, present := data["tasks"]; present {
-				t.Fatal("task data leaked", data)
-			}
 			queue = data["queue"].([]any)
 		} else {
 			queue = out["data"].([]any)
@@ -309,26 +304,6 @@ func TestRegistryReaderDashboardDoesNotExposeTasksOrClinicalIntake(t *testing.T)
 					t.Fatal("private intake leaked", path, private, entry)
 				}
 			}
-		}
-	}
-}
-func TestTaskRuleProjectionDoesNotCopyWholeClinicalRecord(t *testing.T) {
-	h := setup(t)
-	h.db.Exec(`INSERT INTO visits(id,patient_id,visit_type,priority,slot_at,arrived_at,queue_order,status,requirements,created_at) VALUES('visit','p','consult','normal','2026-10-06T09:00:00Z','2026-10-06T09:00:00Z',1,'in_room','[]','2026-10-06T09:00:00Z')`)
-	h.db.Exec(`INSERT INTO room_sessions(id,visit_id,entered_at,entered_by) VALUES('room','visit','2026-10-06T09:00:00Z','s')`)
-	h.db.Exec(`INSERT INTO records(id,patient_id,visit_id,kind,body,created_by,created_at) VALUES('record','p','visit','note','{"history":"Private medical history","assessment":"Private assessment","instructions":"Call to arrange followup","medicines":[{"name":"Medicine","amount":1,"unit":"ml","schedule":"daily"}]}','s','2026-10-06T09:00:00Z')`)
-	h.db.Exec(`INSERT INTO settings(key,value,updated_at) VALUES('taskRules','[{"recordKind":"note","taskKind":"check","title":"Call","enabled":true}]','2026-10-06T09:00:00Z')`)
-	h.post("visits/visit/room-exit", `{"version":1}`, "exit", 200)
-	var body string
-	h.db.QueryRow("SELECT body FROM tasks WHERE record_id='record'").Scan(&body)
-	var task map[string]any
-	json.Unmarshal([]byte(body), &task)
-	if task["instructions"] != "Call to arrange followup" {
-		t.Fatal(task)
-	}
-	for _, private := range []string{"history", "assessment", "medicines"} {
-		if _, present := task[private]; present {
-			t.Fatal("EMR copied into task without explicit projection", task)
 		}
 	}
 }

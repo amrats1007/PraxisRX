@@ -4,6 +4,7 @@ import {
   Banknote,
   Building2,
   CalendarDays,
+  ChartLine,
   ClipboardCheck,
   ClipboardList,
   Clock,
@@ -25,6 +26,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Stethoscope,
+  Syringe,
   Truck,
   UploadCloud,
   Users,
@@ -167,6 +169,16 @@ export const administrationApplications: AdministrationApplication[] = [
     Users,
   ),
   app(
+    "registration-sources",
+    "clinic",
+    ["مصادر التسجيل والحجز", "Registration & booking sources"],
+    [
+      "الخيارات والترتيب والمصادر الافتراضية",
+      "Choices, order and default sources",
+    ],
+    ClipboardList,
+  ),
+  app(
     "portal-capacity",
     "clinic",
     ["حجز بوابة العائلة", "Family portal booking"],
@@ -209,6 +221,16 @@ export const administrationApplications: AdministrationApplication[] = [
     HeartPulse,
   ),
   app(
+    "growth-standards",
+    "clinical",
+    ["مراجع ومعايير النمو", "Growth references & standards"],
+    [
+      "المراجع الرسمية والخاصة وجداول النمو",
+      "Official and custom references and growth tables",
+    ],
+    ChartLine,
+  ),
+  app(
     "medications",
     "clinical",
     ["دليل الأدوية", "Medication catalog"],
@@ -233,6 +255,16 @@ export const administrationApplications: AdministrationApplication[] = [
     FileText,
   ),
   app(
+    "vaccinations",
+    "clinical",
+    ["التطعيمات", "Vaccinations"],
+    [
+      "بنود التسجيل والتطعيم القادم وجدول الطبيب",
+      "Recording fields, next vaccination and doctor schedule",
+    ],
+    Syringe,
+  ),
+  app(
     "diagnoses",
     "clinical",
     ["دليل التشخيصات", "Diagnosis catalog"],
@@ -252,13 +284,6 @@ export const administrationApplications: AdministrationApplication[] = [
     ["الفحوص والتحاليل", "Investigation catalog"],
     ["دليل أسماء الفحوص", "Investigation names"],
     FlaskConical,
-  ),
-  app(
-    "task-rules",
-    "workflow",
-    ["قواعد مهام المساعد", "Assistant task rules"],
-    ["المهام بعد خروج الغرفة", "Tasks after room exit"],
-    ClipboardCheck,
   ),
   app(
     "policies",
@@ -498,7 +523,6 @@ export function legacyAdministrationApplication(
     paymentChannels: "payment-channels",
     users: "team",
     policies: "policies",
-    workflow: "task-rules",
     printing: "print-templates",
     growth: "vitals",
     backup: "backups-local",

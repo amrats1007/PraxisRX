@@ -15,8 +15,9 @@
   overflow: hidden;
 }
 .prescription-list h3 {
-  padding: 14px;
+  padding: 2px 10px;
   background: var(--bg);
+  line-height: var(--line-body);
 }
 .prescription-options {
   display: grid;
@@ -29,7 +30,10 @@
   text-align: start;
   white-space: normal;
   display: grid;
-  gap: 5px;
+  min-height: 0;
+  padding: 2px 10px;
+  gap: 0;
+  line-height: var(--line-body);
 }
 .prescription-options button[aria-pressed="true"] {
   border-color: var(--teal);
@@ -42,19 +46,42 @@
 }
 .prescription-selected {
   display: grid;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 6px;
 }
 .prescription-selected-row {
-  padding: 12px;
+  min-width: 0;
+  padding: 2px 8px;
   border: 1px solid var(--border);
   border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
 }
 .prescription-selected-row p {
-  margin: 5px 0 0;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  line-height: var(--line-body);
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.prescription-selected-row p::-webkit-scrollbar {
+  display: none;
+}
+.prescription-dose-separator {
+  margin-inline: 6px;
+  color: var(--muted);
+}
+.prescription-selected-row > button {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 4px;
 }
 .prescription-paper {
   position: relative;
@@ -97,8 +124,12 @@
 }
 .prescription-actions {
   display: flex;
+  align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+}
+.prescription-save-actions > .form-actions {
+  padding-top: 0;
 }
 .medication-dose-definition {
   border-block-start: 1px solid var(--border);
@@ -147,7 +178,7 @@
     padding: 8px;
   }
   .prescription-list h3 {
-    padding: 10px;
+    padding: 2px 8px;
     font-size: var(--font-size-section);
   }
   .prescription-selected-row {

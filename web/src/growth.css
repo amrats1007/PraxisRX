@@ -1,0 +1,138 @@
+.growth-panel {
+  color: var(--text, #24384b);
+  min-width: 0;
+}
+.growth-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.growth-toolbar .field {
+  flex: 1 1 180px;
+  max-width: 300px;
+}
+.growth-reference-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 0.85rem;
+  color: var(--muted, #657685);
+}
+.growth-reference-note strong {
+  color: var(--text, #24384b);
+}
+.growth-chart {
+  width: 100%;
+  min-width: 0;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border, #e1e6e9);
+  border-radius: 10px;
+  padding: 8px;
+}
+.growth-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.growth-chart svg text {
+  font-family: Inter, sans-serif;
+  fill: #657685;
+  font-size: 13px;
+}
+.growth-chart svg text:last-child {
+  font-family: inherit;
+}
+.growth-grid {
+  stroke: #e7ebee;
+  stroke-width: 1;
+}
+.growth-centile {
+  stroke: #a6b2ba;
+  stroke-width: 1.2;
+}
+.growth-median {
+  stroke: #6c8292;
+  stroke-width: 1.7;
+}
+.growth-age-line {
+  stroke: #78969b;
+  stroke-dasharray: 5 5;
+}
+.growth-trajectory {
+  stroke: #437f83;
+  stroke-width: 2;
+  fill: none;
+}
+.growth-point {
+  fill: #fff;
+  stroke: #437f83;
+  stroke-width: 2;
+  cursor: pointer;
+}
+.growth-current {
+  fill: #437f83;
+  stroke: #fff;
+  stroke-width: 2.5;
+  filter: drop-shadow(0 0 1px #437f83);
+}
+.growth-point:focus {
+  outline: 2px solid #437f83;
+  outline-offset: 4px;
+}
+.growth-chart-editable {
+  cursor: crosshair;
+}
+.growth-legend {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  color: #657685;
+  font-family: Inter, sans-serif;
+  font-size: 0.75rem;
+  padding-bottom: 4px;
+}
+.growth-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-top: 16px;
+}
+.growth-editor .field {
+  flex: 1 1 170px;
+  max-width: 260px;
+}
+.growth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.growth-measured-at {
+  color: var(--muted, #657685);
+  font-size: 0.8rem;
+  padding-block: 10px;
+}
+.growth-point-details {
+  margin-block: 10px;
+  font-size: 0.9rem;
+}
+@media (max-width: 600px) {
+  .growth-toolbar .field,
+  .growth-editor .field {
+    max-width: none;
+  }
+  .growth-chart {
+    padding: 2px;
+  }
+  .growth-actions {
+    width: 100%;
+  }
+  .growth-actions button {
+    flex: 1;
+  }
+}

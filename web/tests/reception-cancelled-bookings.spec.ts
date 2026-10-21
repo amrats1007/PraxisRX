@@ -181,8 +181,9 @@ for (const [lang, width, ledger] of [
     expect(f.restores[0].body).toEqual({ version: 2 });
     expect(f.restores[0].key).toBeTruthy();
     await f.panel
+      .locator(".reception-booking-statuses")
       .getByRole("button", {
-        name: lang === "ar" ? /محجوز$/ : /Booked$/,
+        name: lang === "ar" ? /حجز$/ : /Booked$/,
         exact: true,
       })
       .click();

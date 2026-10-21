@@ -1,9 +1,15 @@
 CREATE TABLE IF NOT EXISTS patient_search_terms(patient_id TEXT PRIMARY KEY REFERENCES patients(id) ON DELETE CASCADE,normalized_text TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS appointment_followup_requests(appointment_id TEXT PRIMARY KEY REFERENCES appointments(id),root_record_id TEXT NOT NULL REFERENCES records(id),record_id TEXT NOT NULL REFERENCES records(id),record_version INTEGER NOT NULL CHECK(record_version>0),requested_date TEXT NOT NULL,visit_type TEXT NOT NULL,actor_id TEXT NOT NULL REFERENCES users(id),created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS appointment_followup_requests_root ON appointment_followup_requests(root_record_id,created_at);
 CREATE TABLE IF NOT EXISTS reception_preferences(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,body TEXT NOT NULL,version INTEGER NOT NULL CHECK(version>0));
 CREATE TABLE IF NOT EXISTS visit_registration(visit_id TEXT PRIMARY KEY REFERENCES visits(id) ON DELETE CASCADE,operating_day TEXT NOT NULL,source TEXT NOT NULL,notes TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS visit_registration_origins(visit_id TEXT PRIMARY KEY REFERENCES visits(id) ON DELETE CASCADE,origin TEXT NOT NULL CHECK(origin IN ('direct','booking')));
 CREATE TABLE IF NOT EXISTS appointment_intake(appointment_id TEXT PRIMARY KEY REFERENCES appointments(id) ON DELETE CASCADE,chief_complaint TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS appointment_doctor_notes(appointment_id TEXT PRIMARY KEY REFERENCES appointments(id) ON DELETE CASCADE,note TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS visit_doctor_notes(visit_id TEXT PRIMARY KEY REFERENCES visits(id) ON DELETE CASCADE,note TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS appointment_payment_choices(appointment_id TEXT PRIMARY KEY REFERENCES appointments(id) ON DELETE CASCADE,payment_mode TEXT NOT NULL CHECK(payment_mode IN ('later','cash','transfer')),transfer_type TEXT NOT NULL DEFAULT '',CHECK((payment_mode='transfer' AND transfer_type IN ('instapay','wallet')) OR (payment_mode IN ('later','cash') AND transfer_type='')));
+CREATE TABLE IF NOT EXISTS reception_refunds(id TEXT PRIMARY KEY,scope_id TEXT NOT NULL,appointment_id TEXT REFERENCES appointments(id),visit_id TEXT REFERENCES visits(id),patient_id TEXT NOT NULL REFERENCES patients(id),fee_minor INTEGER NOT NULL CHECK(fee_minor>=0),payment_mode TEXT NOT NULL,transfer_type TEXT NOT NULL DEFAULT '',kind TEXT NOT NULL CHECK(kind IN ('full','partial')),amount_minor INTEGER NOT NULL CHECK(amount_minor>0),ledger_minor INTEGER NOT NULL DEFAULT 0 CHECK(ledger_minor>=0 AND ledger_minor<=amount_minor),reason TEXT NOT NULL,actor_id TEXT NOT NULL REFERENCES users(id),created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS reception_refunds_scope ON reception_refunds(scope_id,created_at,id);
 CREATE TABLE IF NOT EXISTS appointment_booking_positions(appointment_id TEXT PRIMARY KEY REFERENCES appointments(id) ON DELETE CASCADE,booking_day TEXT NOT NULL,booking_order INTEGER NOT NULL CHECK(booking_order>0 AND booking_order<=100000),active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)));
 CREATE UNIQUE INDEX IF NOT EXISTS appointment_booking_position_active ON appointment_booking_positions(booking_day,booking_order) WHERE active=1;
 CREATE TABLE IF NOT EXISTS appointment_advances(id TEXT PRIMARY KEY,appointment_id TEXT NOT NULL REFERENCES appointments(id),payment_id TEXT NOT NULL REFERENCES payments(id),amount_minor INTEGER NOT NULL CHECK(amount_minor>=0),state TEXT NOT NULL CHECK(state IN ('held','allocated','released')),version INTEGER NOT NULL DEFAULT 1 CHECK(version>0),actor_id TEXT NOT NULL REFERENCES users(id),created_at TEXT NOT NULL,updated_at TEXT NOT NULL,reason TEXT NOT NULL);
@@ -51,24 +57,3 @@ CREATE TABLE IF NOT EXISTS visit_intake_sources(
  visit_id TEXT PRIMARY KEY REFERENCES visits(id),request_id TEXT NOT NULL REFERENCES booking_requests(id),
  original_complaint TEXT NOT NULL,guardian_id TEXT NOT NULL REFERENCES users(id),submitted_at TEXT NOT NULL
 );
-
-
--- Doctor coordination retains the exact clinical source and actual staff
--- appointment anchors separately, including every cancelled historical link.
-CREATE TABLE IF NOT EXISTS task_appointments(
- id TEXT PRIMARY KEY,task_id TEXT NOT NULL REFERENCES tasks(id),task_version INTEGER NOT NULL,
- source_patient_id TEXT NOT NULL REFERENCES patients(id),source_visit_id TEXT NOT NULL REFERENCES visits(id),record_id TEXT NOT NULL REFERENCES records(id),
- appointment_id TEXT NOT NULL UNIQUE REFERENCES appointments(id),appointment_patient_id TEXT NOT NULL REFERENCES patients(id),booking_actor_id TEXT NOT NULL REFERENCES users(id),
- active INTEGER NOT NULL CHECK(active IN(0,1)),created_at TEXT NOT NULL,cancelled_at TEXT,cancelled_reason TEXT NOT NULL DEFAULT '',UNIQUE(task_id,task_version)
-);
-CREATE UNIQUE INDEX IF NOT EXISTS task_appointments_active ON task_appointments(task_id) WHERE active=1;
-CREATE TABLE IF NOT EXISTS task_booking_history(
- id TEXT PRIMARY KEY,task_id TEXT NOT NULL REFERENCES tasks(id),task_version INTEGER NOT NULL,
- event TEXT NOT NULL CHECK(event IN('created','booked','cancelled','reopened','source_review','declined','task_cancelled')),
- source_patient_id TEXT NOT NULL REFERENCES patients(id),source_visit_id TEXT NOT NULL REFERENCES visits(id),record_id TEXT NOT NULL REFERENCES records(id),source_snapshot TEXT NOT NULL,
- appointment_id TEXT REFERENCES appointments(id),appointment_patient_id TEXT NOT NULL DEFAULT '',review_record_id TEXT NOT NULL DEFAULT '',reason TEXT NOT NULL DEFAULT '',actor_id TEXT NOT NULL,created_at TEXT NOT NULL
-);
-CREATE UNIQUE INDEX IF NOT EXISTS task_booking_origin ON task_booking_history(task_id) WHERE event='created';
-CREATE INDEX IF NOT EXISTS task_booking_history_order ON task_booking_history(task_id,created_at,id);
-
-CREATE UNIQUE INDEX IF NOT EXISTS task_booking_receipt ON task_booking_history(task_id,task_version) WHERE event='booked';

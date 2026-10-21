@@ -17,6 +17,7 @@ type VisitRegistrationInput struct {
 	Priority             string  `json:"priority"`
 	Source               string  `json:"source"`
 	Notes                string  `json:"notes"`
+	DoctorNote           *string `json:"doctorNote,omitempty"`
 	Reason               string  `json:"reason"`
 	PriceAdjustmentMinor *int64  `json:"priceAdjustmentMinor,omitempty"`
 	PaymentMode          *string `json:"paymentMode,omitempty"`
@@ -57,6 +58,7 @@ func registeredVisitRow(ctx context.Context, q queryer, id string) (map[string]a
 		return nil, err
 	}
 	reg["operatingDay"] = day
+	reg["doctorNote"] = v["doctorNote"]
 	v["registration"] = reg
 	return v, nil
 }
@@ -84,6 +86,13 @@ func (s *Service) registration(w http.ResponseWriter, r *http.Request) {
 		}
 		old, err := registeredVisitRow(ctx, tx, id)
 		if err != nil {
+			return nil, err
+		}
+		note := old["doctorNote"].(string)
+		if in.DoctorNote != nil {
+			note = *in.DoctorNote
+		}
+		if err = saveDoctorNote(ctx, tx, "visit", id, in.DoctorNote); err != nil {
 			return nil, err
 		}
 		var entered int
@@ -117,7 +126,7 @@ func (s *Service) registration(w http.ResponseWriter, r *http.Request) {
 		if in.PaymentMode != nil {
 			paymentMode, transferType = *in.PaymentMode, in.TransferType
 		}
-		if err = s.history(ctx, tx, old["patientId"].(string), map[string]any{"action": "visit_registration", "visitId": id, "reason": in.Reason, "before": map[string]any{"visitType": old["visitType"], "priority": old["priority"], "requirements": old["requirements"], "registration": reg, "paymentMode": old["paymentMode"], "transferType": old["transferType"]}, "after": map[string]any{"visitType": in.VisitType, "priority": in.Priority, "requirements": required, "source": in.Source, "notes": in.Notes, "paymentMode": paymentMode, "transferType": transferType}}); err != nil {
+		if err = s.history(ctx, tx, old["patientId"].(string), map[string]any{"action": "visit_registration", "visitId": id, "reason": in.Reason, "before": map[string]any{"visitType": old["visitType"], "priority": old["priority"], "requirements": old["requirements"], "registration": reg, "paymentMode": old["paymentMode"], "transferType": old["transferType"]}, "after": map[string]any{"visitType": in.VisitType, "priority": in.Priority, "requirements": required, "source": in.Source, "notes": in.Notes, "doctorNote": note, "paymentMode": paymentMode, "transferType": transferType}}); err != nil {
 			return nil, err
 		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO visit_registration(visit_id,operating_day,source,notes) VALUES(?,?,?,?) ON CONFLICT(visit_id) DO UPDATE SET source=excluded.source,notes=excluded.notes`, id, reg["operatingDay"], in.Source, in.Notes); err != nil {
@@ -194,31 +203,37 @@ func (s *Service) carryForward(w http.ResponseWriter, r *http.Request) {
 
 // The status derives exclusively from the visit's saved requirements and actual intake.
 func (s *Service) preparationStatus(ctx context.Context, q queryer, id string) (string, error) {
+	status, _, err := s.preparationReadiness(ctx, q, id)
+	return status, err
+}
+
+func (s *Service) preparationReadiness(ctx context.Context, q queryer, id string) (string, bool, error) {
 	var required, body, complaint string
 	if err := q.QueryRowContext(ctx, `SELECT requirements,observations,chief_complaint FROM visits WHERE id=?`, id).Scan(&required, &body, &complaint); err != nil {
-		return "", err
+		return "", false, err
 	}
 	var keys []string
 	var values map[string]Measurement
 	if json.Unmarshal([]byte(required), &keys) != nil || json.Unmarshal([]byte(body), &values) != nil {
-		return "", core.E("invalid_intake", 409)
+		return "", false, core.E("invalid_intake", 409)
 	}
-	complete := s.validateMeasurements(values) == nil
-	for _, key := range keys {
-		if key == "chiefComplaint" {
-			complete = complete && req(complaint)
-		} else {
-			_, ok := values[key]
-			complete = complete && ok
-		}
-	}
+	valid := s.validateMeasurements(values) == nil
+	complete := valid && intakeRequirementsMet(keys, values, complaint, false)
 	if complete {
-		return "complete", nil
+		return "complete", true, nil
+	}
+	canEnterRoom := false
+	if valid {
+		optional, err := roomEntryMeasurementsOptional(ctx, q)
+		if err != nil {
+			return "", false, err
+		}
+		canEnterRoom = optional && intakeRequirementsMet(keys, values, complaint, true)
 	}
 	if !req(complaint) && len(values) == 0 {
-		return "not_started", nil
+		return "not_started", canEnterRoom, nil
 	}
-	return "incomplete", nil
+	return "incomplete", canEnterRoom, nil
 }
 
 const preparationPermission = "queue.read|queue.manage|visits.manage|visits.intake|results.capture|payments.record|payments.verify|refunds.request|refunds.approve|refunds.execute|reports.read|clinical.read|clinical.write"
@@ -268,7 +283,8 @@ func (s *Service) preparation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	loc := start.Location()
-	rs, err := tx.QueryContext(ctx, receptionCandidates+` WHERE c.visit_id=? AND c.status IN ('waiting','in_room','post_consultation','cancelled')`, day, day, core.Time(start), core.Time(next), day, core.Time(start), core.Time(next), core.Time(start), core.Time(next), core.Time(start), core.Time(next), r.PathValue("id"))
+	args := append(receptionCandidateArgs(day, start, next, false), r.PathValue("id"))
+	rs, err := tx.QueryContext(ctx, receptionCandidates+` WHERE c.visit_id=? AND c.status IN ('waiting','in_room','post_consultation','cancelled')`, args...)
 	if err != nil {
 		core.Fail(w, r, err)
 		return

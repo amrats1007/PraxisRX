@@ -189,6 +189,9 @@ export function BookingRequestDialog({
       ...(action === "approve"
         ? {
             paymentMode: fields.paymentMode || "later",
+            ...(fields.doctorNote !== undefined
+              ? { doctorNote: fields.doctorNote }
+              : {}),
             ...(fields.paymentMode === "transfer"
               ? {
                   transferType:
@@ -531,6 +534,19 @@ export function BookingRequestDialog({
               }
             />
           </label>
+          {c.review && c.bookingCreate && (
+            <label className="field wide">
+              <span>{ar ? "ملاحظة للطبيب" : "Note to doctor"}</span>
+              <textarea
+                aria-label={ar ? "ملاحظة للطبيب" : "Note to doctor"}
+                rows={2}
+                value={fields.doctorNote || ""}
+                onChange={(e) =>
+                  patch("requestApproval", { doctorNote: e.target.value })
+                }
+              />
+            </label>
+          )}
           {c.review && c.bookingCreate && (
             <div className="registration-price">
               <div>

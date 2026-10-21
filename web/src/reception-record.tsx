@@ -98,11 +98,47 @@ export function ReceptionVisitNotes({
 }) {
   const text = typeof notes === "string" ? notes.trim() : "";
   const reason = cancellationReason?.trim();
+  const noteRow = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const node = noteRow.current;
+    const row = node?.closest("tr");
+    const reference = row?.querySelector<HTMLElement>(
+      ".reception-patient-reference",
+    );
+    if (
+      !node ||
+      !row ||
+      !reference ||
+      row.closest("table")?.dataset.presentation !== "ledger"
+    )
+      return;
+    // Full names and optional columns can move the file badge within the table.
+    const measure = () => {
+      const bounds = row.getBoundingClientRect();
+      const badge = reference.getBoundingClientRect();
+      const start =
+        lang === "ar" ? bounds.right - badge.right : badge.left - bounds.left;
+      node.style.setProperty(
+        "--reception-notes-start",
+        `${Math.max(0, start)}px`,
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    observer.observe(reference);
+    for (const cell of row.cells) observer.observe(cell);
+    return () => {
+      observer.disconnect();
+      node.style.removeProperty("--reception-notes-start");
+    };
+  });
   if (!text && !reason && priority !== "urgent") return null;
   const label = lang === "ar" ? "ملاحظات" : "Notes";
   const reasonLabel = lang === "ar" ? "سبب الإلغاء" : "Cancellation reason";
   return (
     <div
+      ref={noteRow}
       className="reception-row-notes"
       role="note"
       aria-label={reason ? `${label} · ${reasonLabel}` : label}
@@ -148,6 +184,7 @@ export function ReceptionBadgeStrip({
   const [page, setPage] = useState({
     start: 0,
     end: badges.length,
+    nextStart: badges.length,
     overflow: false,
   });
   useLayoutEffect(() => {
@@ -157,7 +194,7 @@ export function ReceptionBadgeStrip({
     const measure = () => {
       if (!active || !root.clientWidth) return;
       const items = Array.from(row.children) as HTMLElement[];
-      // Measure intrinsic badge sizes before choosing whole badges for this page.
+      // Measure full badges before filling the page and previewing the next one.
       // Hidden badges stay measurable, but do not take space or enter the accessibility tree.
       for (const item of items) {
         item.style.width = "max-content";
@@ -195,12 +232,16 @@ export function ReceptionBadgeStrip({
         used += next;
         end++;
       }
+      // The next page starts with the clipped badge so its beginning is not skipped.
+      const nextStart = end;
+      if (end < sizes.length && used + gap < available) end++;
       setPage((current) =>
         current.start === start &&
         current.end === end &&
+        current.nextStart === nextStart &&
         current.overflow === overflow
           ? current
-          : { start, end, overflow },
+          : { start, end, nextStart, overflow },
       );
     };
     measure();
@@ -216,7 +257,7 @@ export function ReceptionBadgeStrip({
     };
   }, [children, lang, page.start]);
   const advance = () =>
-    setPage((current) => ({ ...current, start: current.end }));
+    setPage((current) => ({ ...current, start: current.nextStart }));
   const back = () => {
     const row = viewport.current!;
     const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
@@ -247,7 +288,7 @@ export function ReceptionBadgeStrip({
         aria-label={label}
         title={label}
         aria-controls={id}
-        disabled={next ? page.end >= badges.length : page.start === 0}
+        disabled={next ? page.nextStart >= badges.length : page.start === 0}
         onClick={next ? advance : back}
       >
         <Icon size={14} aria-hidden="true" />
@@ -272,6 +313,9 @@ export function ReceptionBadgeStrip({
             key={(badge as { key?: string }).key ?? index}
             className="reception-badge-item"
             data-visible={index >= page.start && index < page.end}
+            data-partial={
+              (index === page.nextStart && index < page.end) || undefined
+            }
             aria-hidden={index < page.start || index >= page.end || undefined}
             inert={index < page.start || index >= page.end}
           >
@@ -388,6 +432,14 @@ export function ReceptionActionMenu({
             aria-label={label}
             style={{ position: "fixed", ...position }}
             dir={document.documentElement.dir || "ltr"}
+            onClickCapture={(event) => {
+              if ((event.target as Element).closest("button:not(:disabled)"))
+                // Dialogs must remember the disclosure: this portal action
+                // disappears when its click closes the menu.
+                trigger.current
+                  ?.querySelector("summary")
+                  ?.focus({ preventScroll: true });
+            }}
             onKeyDown={(event) => {
               if (event.key === "Escape") {
                 event.preventDefault();

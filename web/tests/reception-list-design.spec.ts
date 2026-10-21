@@ -716,7 +716,10 @@ async function readablePatientRow(row: Locator) {
               paymentMethods: [
                 ...secondary.querySelectorAll(".reception-pill[aria-label]"),
               ]
-                .filter((el) => !el.closest('[aria-hidden="true"]'))
+                .filter(
+                  (el) =>
+                    !el.closest('[aria-hidden="true"], [data-partial="true"]'),
+                )
                 .map((el) => {
                   const box = el.getBoundingClientRect();
                   return {
@@ -752,7 +755,7 @@ async function readablePatientRow(row: Locator) {
     body: JSON.stringify(data, null, 2),
     contentType: "application/json",
   });
-  expect(data.name.lines).toBeGreaterThanOrEqual(1);
+  expect(data.name.lines, "The full patient name stays on one line").toBe(1);
   expect(
     data.name.overflowX,
     "The full patient name must fit without clipping",
@@ -821,7 +824,7 @@ async function readablePatientRow(row: Locator) {
 }
 
 for (const lang of ["ar", "en"] as const)
-  test(`${lang} overflowing badges use left and right paging controls without a scrollbar`, async ({
+  test(`${lang} overflowing badges preview the next badge and use left and right paging controls without a scrollbar`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 1080 });
@@ -851,6 +854,52 @@ for (const lang of ["ar", "en"] as const)
       await expect(next).toBeEnabled();
       await expect(previous).toBeDisabled();
       await expect(source).not.toBeVisible();
+      // Leave room for one full badge and half of the following badge.
+      await strip.evaluate((node) => {
+        const viewport = node.querySelector(".reception-row-secondary")!,
+          items = viewport.children,
+          first = items[0].getBoundingClientRect(),
+          second = items[1].getBoundingClientRect(),
+          arrow = node.querySelector("button")!.getBoundingClientRect(),
+          gap = parseFloat(getComputedStyle(viewport).columnGap) || 0,
+          controlGap = parseFloat(getComputedStyle(node).columnGap) || 0;
+        (node as HTMLElement).style.maxWidth =
+          `${2 * (arrow.width + controlGap) + first.width + gap + second.width / 2}px`;
+      });
+      const preview = strip.locator(".reception-badge-item").nth(1);
+      await expect(preview).toBeVisible();
+      const previewBounds = await preview.evaluate((node) => {
+        const badge = node.getBoundingClientRect(),
+          viewport = node.parentElement!.getBoundingClientRect();
+        return {
+          width: badge.width,
+          visible:
+            Math.min(badge.right, viewport.right) -
+            Math.max(badge.left, viewport.left),
+        };
+      });
+      expect(previewBounds.visible).toBeGreaterThan(5);
+      expect(previewBounds.visible).toBeLessThan(previewBounds.width - 5);
+      await row.screenshot({
+        path: test
+          .info()
+          .outputPath(`partial-badge-${panel.slice(1)}-${lang}.png`),
+      });
+      await next.click();
+      const revealedBounds = await preview.evaluate((node) => {
+        const badge = node.getBoundingClientRect(),
+          viewport = node.parentElement!.getBoundingClientRect();
+        return {
+          left: viewport.left - badge.left,
+          right: badge.right - viewport.right,
+        };
+      });
+      expect(revealedBounds.left).toBeLessThanOrEqual(1);
+      expect(revealedBounds.right).toBeLessThanOrEqual(1);
+      await previous.click();
+      await strip.evaluate((node) =>
+        (node as HTMLElement).style.removeProperty("max-width"),
+      );
       const before = await row.boundingBox();
       const seen = new Set<string>();
       const collectPatientBadges = async () => {
@@ -876,7 +925,6 @@ for (const lang of ["ar", "en"] as const)
       for (let step = 0; step < 12 && (await next.isEnabled()); step++) {
         await next.click();
         if (panel === ".reception-queue-panel") await collectPatientBadges();
-        if (await source.isVisible()) break;
       }
       if (panel === ".reception-queue-panel") {
         expect([...seen].sort()).toEqual(["gender", "payment", "phone"]);
@@ -1127,7 +1175,7 @@ for (const lang of ["ar", "en"] as const) {
                 ? await visit.locator(".reception-row-secondary").boundingBox()
                 : null,
             third = await notes.boundingBox();
-          if (layout === "split") {
+          {
             const reference = await visit
               .locator(".reception-patient-reference")
               .boundingBox();
@@ -1142,6 +1190,8 @@ for (const lang of ["ar", "en"] as const) {
                   : priorityBox.x - reference!.x,
               ),
             ).toBeLessThanOrEqual(1);
+          }
+          if (layout === "split") {
             expect(third!.y).toBeGreaterThanOrEqual(
               details!.y + details!.height + 3,
             );
@@ -1527,7 +1577,11 @@ for (const lang of ["ar", "en"] as const)
               });
               for (
                 let step = 0;
-                step < 12 && !(await source.isVisible());
+                step < 12 &&
+                (!(await source.isVisible()) ||
+                  (await source
+                    .locator('xpath=ancestor::*[@data-partial="true"]')
+                    .count()) > 0);
                 step++
               )
                 await next.click();

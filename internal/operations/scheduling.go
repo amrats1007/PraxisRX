@@ -106,18 +106,21 @@ func window(c config.Schedule, day time.Time) (time.Time, time.Time, bool) {
 }
 
 type appointmentInput struct {
-	PatientID        string  `json:"patientId"`
-	StartAt          string  `json:"startAt"`
-	Day              string  `json:"day,omitempty"`
-	BookingOrder     *int64  `json:"bookingOrder,omitempty"`
-	VisitType        string  `json:"visitType"`
-	Priority         string  `json:"priority"`
-	Source           string  `json:"source"`
-	Notes            string  `json:"notes"`
-	ChiefComplaint   *string `json:"chiefComplaint,omitempty"`
-	PaymentMode      *string `json:"paymentMode,omitempty"`
-	TransferType     string  `json:"transferType,omitempty"`
-	CapacityOverride bool    `json:"capacityOverride,omitempty"`
+	FollowupRecordID      string  `json:"followupRecordId,omitempty"`
+	FollowupRecordVersion int64   `json:"followupRecordVersion,omitempty"`
+	PatientID             string  `json:"patientId"`
+	StartAt               string  `json:"startAt"`
+	Day                   string  `json:"day,omitempty"`
+	BookingOrder          *int64  `json:"bookingOrder,omitempty"`
+	VisitType             string  `json:"visitType"`
+	Priority              string  `json:"priority"`
+	Source                string  `json:"source"`
+	Notes                 string  `json:"notes"`
+	DoctorNote            *string `json:"doctorNote,omitempty"`
+	ChiefComplaint        *string `json:"chiefComplaint,omitempty"`
+	PaymentMode           *string `json:"paymentMode,omitempty"`
+	TransferType          string  `json:"transferType,omitempty"`
+	CapacityOverride      bool    `json:"capacityOverride,omitempty"`
 }
 
 type reservationOptions struct {
@@ -282,6 +285,9 @@ func (s *Service) reserveTx(ctx context.Context, tx *sql.Tx, a core.Actor, in ap
 	if err = saveAppointmentComplaint(ctx, tx, id, in.ChiefComplaint); err != nil {
 		return nil, err
 	}
+	if err = saveDoctorNote(ctx, tx, "appointment", id, in.DoctorNote); err != nil {
+		return nil, err
+	}
 	if err = saveRegistrationPayment(ctx, tx, id, in.PaymentMode, in.TransferType); err != nil {
 		return nil, err
 	}
@@ -402,7 +408,18 @@ func (s *Service) book(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.command(w, r, "appointment.book", in.PatientID, in, func(tx *sql.Tx) (any, error) {
-		return s.reserveTx(r.Context(), tx, core.ActorFrom(r.Context()), in, reservationOptions{})
+		followup, err := followupBookingSource(r.Context(), tx, in)
+		if err != nil {
+			return nil, err
+		}
+		appointment, err := s.reserveTx(r.Context(), tx, core.ActorFrom(r.Context()), in, reservationOptions{})
+		if err != nil {
+			return nil, err
+		}
+		if followup != nil {
+			_, err = tx.ExecContext(r.Context(), `INSERT INTO appointment_followup_requests(appointment_id,root_record_id,record_id,record_version,requested_date,visit_type,actor_id,created_at) VALUES(?,?,?,?,?,?,?,?)`, appointment["id"], followup["rootRecordId"], in.FollowupRecordID, in.FollowupRecordVersion, followup["requestedDate"], followup["visitType"], core.ActorFrom(r.Context()).ID, s.now())
+		}
+		return appointment, err
 	})
 }
 func (s *Service) appointments(w http.ResponseWriter, r *http.Request) {
@@ -451,6 +468,9 @@ func (s *Service) appointments(w http.ResponseWriter, r *http.Request) {
 		args = append(args, day, core.Time(start), core.Time(next))
 	}
 	out, err := pageRows(w, r, s.e.DB, "SELECT a.*,"+bookingPositionFields+",p.name AS patient_name,"+patientNumberFields+" FROM appointments a JOIN patients p ON p.id=a.patient_id"+bookingPositionJoin+" WHERE "+where+" ORDER BY a.created_at DESC,a.id DESC", args...)
+	if err == nil {
+		err = addAppointmentDoctorNotes(r.Context(), s.e.DB, a, out)
+	}
 	if err == nil {
 		err = addAppointmentComplaints(r.Context(), s.e.DB, a, out)
 	}
@@ -594,9 +614,6 @@ func (s *Service) cancelAppointment(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		if err = clinic.New(s.e).ReleaseAppointmentAdvancesTx(ctx, tx, id, in.Reason); err != nil {
-			return nil, err
-		}
-		if err = clinic.New(s.e).ReopenBookingTaskTx(ctx, tx, id, in.Reason); err != nil {
 			return nil, err
 		}
 		return appointmentWithPosition(ctx, tx, id)

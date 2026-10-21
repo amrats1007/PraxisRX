@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const bundle = buildSync({
   stdin: {
     contents:
-      'export { AppContext, Field, money, date } from "./src/ui"; export { ReceptionPagination } from "./src/reception-pagination"; export { AdministrationHome } from "./src/administration-home"; export { GrowthPlot } from "./src/growth"; export { ClinicPhones } from "./src/clinic-presentation"; export { BookingRequestDialog } from "./src/booking-request-dialog"; export { FollowupBookingDialog } from "./src/followup-booking-dialog";',
+      'export { AppContext, Field, money, date } from "./src/ui"; export { ReceptionPagination } from "./src/reception-pagination"; export { AdministrationHome } from "./src/administration-home"; export { GrowthPlot } from "./src/growth"; export { ClinicPhones } from "./src/clinic-presentation"; export { BookingRequestDialog } from "./src/booking-request-dialog";',
     resolveDir: process.cwd(),
     loader: "tsx",
   },
@@ -37,7 +37,6 @@ const {
   GrowthPlot,
   ClinicPhones,
   BookingRequestDialog,
-  FollowupBookingDialog,
 } = compiled.exports;
 const easternDigits = /[\u0660-\u0669\u06f0-\u06f9]/;
 
@@ -102,32 +101,6 @@ test("booking reviewers without patient-read permission see the original numeric
   expect(html).not.toContain("67890");
 });
 
-test("follow-up tasks without a patient name use the original numeric reference", () => {
-  const id = "01a1411b-299e-75f7-8261-947760841052";
-  const html = markup(
-    createElement(FollowupBookingDialog, {
-      clinic: {},
-      task: {
-        id: "synthetic-followup",
-        patientId: id,
-        patientNumber: "12345",
-        canonicalPatientNumber: "67890",
-        patientName: "",
-        source: {},
-        status: "pending",
-        version: 1,
-      },
-      onClose: () => {},
-      onSaved: () => {},
-    }),
-    "ar",
-    ["tasks.manage", "appointments.manage"],
-  );
-  expect(html).toContain("12345");
-  expect(html).not.toContain(id);
-  expect(html).not.toContain("67890");
-});
-
 test("Arabic dates retain Cairo time and Arabic day periods with Western digits", () => {
   const rendered = date("2026-10-15T21:35:00Z", "ar");
   expect(rendered.replace(/[\u200e\u200f]/g, "")).toContain("16/10/2026");
@@ -184,43 +157,37 @@ test("legacy clinic phone numbers display Western digits without changing their 
 test("Arabic growth axes and percentile legend use Western decimals", () => {
   const html = markup(
     createElement(GrowthPlot, {
-      growth: {
-        sex: "male",
-        currentReference: "synthetic",
-        references: [
-          {
-            packId: "synthetic",
-            reference: "synthetic",
-            ageMinDays: 0,
-            tables: [
-              {
-                metric: "weight",
-                unit: "kg",
-                rows: [
-                  { age: 0, l: 1, m: 3.5, s: 0.1 },
-                  { age: 30, l: 1, m: 4.5, s: 0.1 },
-                ],
-              },
-            ],
-          },
-        ],
-        bands: [{ z: 0, percentile: 50 }],
-        points: [
-          {
-            metric: "weight",
-            packId: "synthetic",
-            ageDays: 14,
-            value: 4.2,
-            unit: "kg",
-            percentile: 50,
-            z: 0.1,
-          },
-        ],
-      },
+      lang: "ar",
+      metric: "weight",
+      age: 0.5,
+      tables: [
+        {
+          reference: "who",
+          edition: "Synthetic",
+          metric: "weight",
+          sex: "male",
+          min: 0,
+          max: 24,
+          posture: "",
+          data: [
+            [0, 1, 3.5, 0.1],
+            [1, 1, 4.5, 0.1],
+          ],
+        },
+      ],
+      points: [
+        {
+          visitId: "synthetic",
+          age: 0.5,
+          value: 4.2,
+          measuredAt: "2026-01-15T08:00:00Z",
+          posture: "",
+        },
+      ],
     }),
   );
-  expect(html).toContain('text-anchor="end">4.2</text>');
-  expect(html).toContain("50%");
+  expect(html).toContain('data-value="4.2"');
+  expect(html).toContain(">P50</span>");
   expect(html).not.toMatch(easternDigits);
 });
 

@@ -65,7 +65,6 @@ async function fixture(
       data = {
         counts: { appointmentsToday: 0, waiting: 0 },
         queue: [],
-        tasks: [],
         room: null,
       };
     else if (path === "/guardian/children")

@@ -24,26 +24,57 @@ import {
   medicalHistoryTypes,
   historySection,
 } from "./medical-history-fields";
+import {
+  configuredVaccinationFields,
+  vaccinationFieldKey,
+  type VaccinationMode,
+} from "./vaccination-model";
 
 export function ExaminationSettings({
   values,
   medicalHistory = false,
+  vaccinationMode,
 }: {
   values: Row;
   medicalHistory?: boolean;
+  vaccinationMode?: VaccinationMode;
 }) {
   const { lang, actor, accessRevision, online, notify, changed } = useApp(),
     ar = lang === "ar";
-  const catalogKey = medicalHistory
-    ? "medicalHistoryFields"
-    : "examinationFields";
+  const catalogKey = vaccinationMode
+    ? vaccinationFieldKey(vaccinationMode)
+    : medicalHistory
+      ? "medicalHistoryFields"
+      : "examinationFields";
   const applicationWritable = useApplicationMutation();
   const canAdd = applicationWritable && hasOperation(actor, "settings.create"),
     canEdit = applicationWritable && hasOperation(actor, "settings.manage"),
     canDelete = applicationWritable && hasOperation(actor, "settings.delete");
   const original: Row[] =
     values.clinicalMasterData?.[catalogKey] ??
-    (medicalHistory ? defaultMedicalHistoryFields : []);
+    (vaccinationMode
+      ? configuredVaccinationFields(
+          values.clinicalMasterData || {},
+          vaccinationMode,
+        )
+      : medicalHistory
+        ? defaultMedicalHistoryFields
+        : []);
+  const fieldListTitle = vaccinationMode
+    ? ar
+      ? vaccinationMode !== "recommendation"
+        ? "بنود تسجيل التطعيم"
+        : "بنود التطعيم القادم"
+      : vaccinationMode !== "recommendation"
+        ? "Vaccination recording fields"
+        : "Next vaccination fields"
+    : medicalHistory
+      ? ar
+        ? "بنود التاريخ المرضى"
+        : "Medical history fields"
+      : ar
+        ? "بنود الفحص"
+        : "Examination fields";
   const types = medicalHistory ? medicalHistoryTypes : examinationTypes;
   const [fields, setFields] = useState<Row[]>(original),
     [selected, setSelected] = useState(original[0]?.id),
@@ -120,13 +151,17 @@ export function ExaminationSettings({
       });
       edit.end();
       notify(
-        medicalHistory
+        vaccinationMode
           ? ar
-            ? "تم حفظ بنود التاريخ المرضى"
-            : "Medical history fields saved"
-          : ar
-            ? "تم حفظ بنود الفحص"
-            : "Examination fields saved",
+            ? "تم حفظ بنود التطعيم"
+            : "Vaccination fields saved"
+          : medicalHistory
+            ? ar
+              ? "تم حفظ بنود التاريخ المرضى"
+              : "Medical history fields saved"
+            : ar
+              ? "تم حفظ بنود الفحص"
+              : "Examination fields saved",
       );
       changed();
     } catch (e) {
@@ -139,7 +174,7 @@ export function ExaminationSettings({
   return (
     <Card
       title={
-        medicalHistory ? undefined : (
+        medicalHistory || vaccinationMode ? undefined : (
           <>
             <Stethoscope size={22} />
             {ar ? "الفحص الطبى" : "Medical examination"}
@@ -151,7 +186,7 @@ export function ExaminationSettings({
         (medicalHistory ? " medical-history-settings" : "")
       }
     >
-      {!medicalHistory && (
+      {!medicalHistory && !vaccinationMode && (
         <p className="muted">
           {ar
             ? "حدّد البنود التي يجيب عنها الطبيب أثناء الكشف. تظهر البنود المفعّلة بالترتيب التالي، وتحتفظ الزيارات المحفوظة ببنودها الأصلية."
@@ -165,18 +200,7 @@ export function ExaminationSettings({
       )}
       <form onSubmit={submit}>
         <div className="examination-builder">
-          <aside
-            className="examination-field-list"
-            aria-label={
-              medicalHistory
-                ? ar
-                  ? "بنود التاريخ المرضى"
-                  : "Medical history fields"
-                : ar
-                  ? "بنود الفحص"
-                  : "Examination fields"
-            }
-          >
+          <aside className="examination-field-list" aria-label={fieldListTitle}>
             {fields.map((f, index) => (
               <div
                 className={

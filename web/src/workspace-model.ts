@@ -2,6 +2,7 @@ import { resourceAccess } from "./permissions";
 import {
   CalendarPlus,
   CalendarDays,
+  ClipboardList,
   ContactRound,
   GitMerge,
   House,
@@ -11,6 +12,7 @@ import {
   Stethoscope,
   Users,
   Wallet,
+  ChartNoAxesCombined,
   type LucideIcon,
 } from "lucide-react";
 import type { Actor } from "./api";
@@ -99,6 +101,9 @@ function receptionNavigation(actor: Actor | null): WorkspaceItem[] {
     receptionFinanceAccess(actor);
   const items: WorkspaceItem[] = [
     ...(desk ? [{ id: "reception", icon: CalendarPlus }] : []),
+    ...(c.booking || c.review
+      ? [{ id: "booking-requests", icon: ClipboardList }]
+      : []),
     ...(c.registryRead ? [{ id: "patients", icon: Users }] : []),
     ...(patientFileAccess(actor)
       ? [{ id: "patient-file", icon: ContactRound }]
@@ -139,6 +144,9 @@ export function workspaceNavigation(
     ...granted(actor, clinical),
     ...(patientFileAccess(actor)
       ? [{ id: "patient-file", icon: ContactRound }]
+      : []),
+    ...(hasPermission(actor, "reports.read")
+      ? [{ id: "collections", icon: ChartNoAxesCombined }]
       : []),
   ];
 }
@@ -266,6 +274,7 @@ export function workspacePageTitle(
     home: ["الرئيسية", "Home"],
     administration: ["الإدارة", "Administration"],
     clinical: ["الكشف على المرضى", "Clinical workspace"],
+    collections: ["التحصيل والزيارات", "Collections and visits"],
   };
   return titles[page]?.[lang === "ar" ? 0 : 1] || translate(page);
 }

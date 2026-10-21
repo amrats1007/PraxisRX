@@ -6,10 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/misktech/praxisrx/internal/clinic"
+	"github.com/misktech/praxisrx/internal/config"
 	"github.com/misktech/praxisrx/internal/core"
 	"github.com/misktech/praxisrx/internal/measurements"
 	"net/http"
+	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 type Measurement struct {
@@ -27,6 +30,9 @@ type visitInput struct {
 	Priority           string                 `json:"priority"`
 	SlotAt             string                 `json:"slotAt"`
 	ChiefComplaint     string                 `json:"chiefComplaint"`
+	DoctorNote         *string                `json:"doctorNote,omitempty"`
+	Source             *string                `json:"source,omitempty"`
+	Notes              *string                `json:"notes,omitempty"`
 	Observations       map[string]Measurement `json:"observations"`
 	PaymentMode        *string                `json:"paymentMode,omitempty"`
 	TransferType       string                 `json:"transferType,omitempty"`
@@ -153,7 +159,7 @@ func (s *Service) validateMeasurements(values map[string]Measurement) error {
 	return nil
 }
 func visitRow(ctx context.Context, q queryer, id string) (map[string]any, error) {
-	return one(ctx, q, "SELECT v.*,COALESCE(origin.origin,'') AS registration_origin,bp.booking_day,bp.booking_order,p.name AS patient_name,"+patientNumberFields+visitPaymentFields+" FROM visits v JOIN patients p ON p.id=v.patient_id LEFT JOIN visit_registration_origins origin ON origin.visit_id=v.id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=v.appointment_id WHERE v.id=?", id)
+	return one(ctx, q, "SELECT v.*,COALESCE((SELECT note FROM visit_doctor_notes WHERE visit_id=v.id),'') AS doctor_note,COALESCE(origin.origin,'') AS registration_origin,bp.booking_day,bp.booking_order,p.name AS patient_name,"+patientNumberFields+visitPaymentFields+" FROM visits v JOIN patients p ON p.id=v.patient_id LEFT JOIN visit_registration_origins origin ON origin.visit_id=v.id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=v.appointment_id WHERE v.id=?", id)
 }
 func (s *Service) visitList(w http.ResponseWriter, r *http.Request) {
 	where, args := "1=1", []any{}
@@ -173,7 +179,10 @@ func (s *Service) visitList(w http.ResponseWriter, r *http.Request) {
 			args = append(args, v)
 		}
 	}
-	out, err := pageRows(w, r, s.e.DB, "SELECT v.*,p.name AS patient_name,p.dob AS patient_dob,"+patientNumberFields+visitPaymentFields+" FROM visits v JOIN patients p ON p.id=v.patient_id WHERE "+where+" ORDER BY v.created_at DESC,v.id DESC", args...)
+	out, err := pageRows(w, r, s.e.DB, "SELECT v.*,COALESCE((SELECT note FROM visit_doctor_notes WHERE visit_id=v.id),'') AS doctor_note,p.name AS patient_name,p.dob AS patient_dob,p.dob_estimated AS patient_dob_estimated,p.gender AS patient_gender,p.address AS patient_address,COALESCE(reg.source,a.source,'') AS source,COALESCE(reg.notes,a.notes,'') AS notes,COALESCE(origin.origin,'') AS registration_origin,"+patientNumberFields+visitPaymentFields+" FROM visits v JOIN patients p ON p.id=v.patient_id LEFT JOIN visit_registration reg ON reg.visit_id=v.id LEFT JOIN appointments a ON a.id=v.appointment_id LEFT JOIN visit_registration_origins origin ON origin.visit_id=v.id WHERE "+where+" ORDER BY v.created_at DESC,v.id DESC", args...)
+	if err == nil {
+		err = addVisitRoomSessions(r.Context(), s.e.DB, out)
+	}
 	if err == nil {
 		err = addPatientNationalIDs(r.Context(), s.e.DB, core.ActorFrom(r.Context()), out)
 	}
@@ -184,6 +193,10 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 	var in visitInput
 	if err := core.Decode(r, &in); err != nil {
 		core.Fail(w, r, err)
+		return
+	}
+	if in.Source != nil && (strings.TrimSpace(*in.Source) != *in.Source || !req(*in.Source) || utf8.RuneCountInString(*in.Source) > 100) || in.Notes != nil && len(*in.Notes) > 10000 {
+		core.Fail(w, r, core.E("invalid_input", 400))
 		return
 	}
 	s.command(w, r, "visit.arrive", in.PatientID, in, func(tx *sql.Tx) (any, error) {
@@ -236,7 +249,26 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 		}
 		var slot, kind, priority, end, status string
 		if appointment == "" {
-			ap, err := s.reserveTx(ctx, tx, a, appointmentInput{PatientID: in.PatientID, StartAt: in.SlotAt, VisitType: in.VisitType, Priority: in.Priority, Source: "walk-in", CapacityOverride: in.CapacityOverride}, reservationOptions{WalkIn: true})
+			source, notes := "walk-in", ""
+			if in.Source != nil {
+				source = *in.Source
+			} else {
+				var raw string
+				err := tx.QueryRowContext(ctx, `SELECT value FROM settings WHERE key='registrationSources'`).Scan(&raw)
+				if err == nil {
+					settings, parseErr := config.ParseRegistrationSources(json.RawMessage(raw))
+					if parseErr != nil {
+						return nil, core.E("invalid_configuration", 409)
+					}
+					source = settings.DefaultRegistration
+				} else if !errors.Is(err, sql.ErrNoRows) {
+					return nil, err
+				}
+			}
+			if in.Notes != nil {
+				notes = *in.Notes
+			}
+			ap, err := s.reserveTx(ctx, tx, a, appointmentInput{PatientID: in.PatientID, StartAt: in.SlotAt, VisitType: in.VisitType, Priority: in.Priority, Source: source, Notes: notes, CapacityOverride: in.CapacityOverride}, reservationOptions{WalkIn: true})
 			if err != nil {
 				return nil, err
 			}
@@ -350,6 +382,16 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 		if _, err = tx.ExecContext(ctx, `INSERT INTO visit_registration_origins(visit_id,origin) VALUES(?,?)`, id, registrationOrigin); err != nil {
 			return nil, err
 		}
+		doctorNote, err := appointmentDoctorNote(ctx, tx, appointment)
+		if err != nil {
+			return nil, err
+		}
+		if in.DoctorNote != nil {
+			doctorNote = *in.DoctorNote
+		}
+		if err = saveDoctorNote(ctx, tx, "visit", id, &doctorNote); err != nil {
+			return nil, err
+		}
 		if sourceRequest != "" {
 			if _, err = tx.ExecContext(ctx, "INSERT INTO visit_intake_sources(visit_id,request_id,original_complaint,guardian_id,submitted_at) VALUES(?,?,?,?,?)", id, sourceRequest, originalComplaint, sourceGuardian, submittedAt); err != nil {
 				return nil, err
@@ -357,6 +399,11 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO visit_registration(visit_id,operating_day,source,notes) SELECT ?,?,source,notes FROM appointments WHERE id=?`, id, s.e.Now().In(loc).Format("2006-01-02"), appointment); err != nil {
 			return nil, err
+		}
+		if in.Source != nil || in.Notes != nil {
+			if _, err = tx.ExecContext(ctx, `UPDATE visit_registration SET source=COALESCE(?,source),notes=COALESCE(?,notes) WHERE visit_id=?`, in.Source, in.Notes, id); err != nil {
+				return nil, err
+			}
 		}
 		if err = s.autoOrderWaiting(ctx, tx); err != nil {
 			return nil, err
@@ -378,7 +425,7 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 		if err = s.deactivateBookingPosition(ctx, tx, appointment); err != nil {
 			return nil, err
 		}
-		return visitRow(ctx, tx, id)
+		return registeredVisitRow(ctx, tx, id)
 	})
 }
 func (s *Service) observations(w http.ResponseWriter, r *http.Request) {
@@ -521,14 +568,12 @@ func (s *Service) RoomEntry(ctx context.Context, a core.Actor, key, id string, v
 		if err := s.validateMeasurements(values); err != nil {
 			return nil, err
 		}
-		for _, key := range keys {
-			if key == "chiefComplaint" {
-				if !req(complaint) {
-					return nil, core.E("intake_incomplete", 409)
-				}
-			} else if _, ok := values[key]; !ok {
-				return nil, core.E("intake_incomplete", 409)
-			}
+		measurementsOptional, err := roomEntryMeasurementsOptional(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		if !intakeRequirementsMet(keys, values, complaint, measurementsOptional) {
+			return nil, core.E("intake_incomplete", 409)
 		}
 		if err := s.removeWaitingQueuePosition(ctx, tx, id); err != nil {
 			return nil, err
@@ -606,11 +651,6 @@ func (s *Service) RoomExit(ctx context.Context, a core.Actor, key, id string, ve
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE room_sessions SET exited_at=?,exited_by=? WHERE id=?", s.now(), a.ID, session); err != nil {
 			return nil, err
-		}
-		if nextStatus == "post_consultation" {
-			if err := clinic.EmitPostTasks(ctx, tx, s.e, a, id, true); err != nil {
-				return nil, err
-			}
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE visits SET status=?,version=version+1 WHERE id=?", nextStatus, id); err != nil {
 			return nil, err
@@ -745,12 +785,6 @@ func (s *Service) cancelVisit(w http.ResponseWriter, r *http.Request) {
 			if err := s.deactivateBookingPosition(ctx, tx, appointment.String); err != nil {
 				return nil, err
 			}
-			if err := clinic.New(s.e).ReopenBookingTaskTx(ctx, tx, appointment.String, in.Reason); err != nil {
-				return nil, err
-			}
-		}
-		if _, err := tx.ExecContext(ctx, "UPDATE tasks SET status='cancelled',reason=?,completed_by=?,completed_at=?,version=version+1 WHERE visit_id=? AND status='pending'", in.Reason, core.ActorFrom(ctx).ID, s.now(), id); err != nil {
-			return nil, err
 		}
 		return visitRow(ctx, tx, id)
 	})
@@ -838,25 +872,7 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 	if len(room) > 0 {
 		out["room"] = room[0]
 	}
-	tasksMore := false
-	if core.ActorFrom(ctx).Can("tasks.manage") {
-		tasks, err := rows(ctx, s.e.DB, "SELECT t.*,p.name AS patient_name,"+patientNumberFields+" FROM tasks t JOIN patients p ON p.id=t.patient_id WHERE t.status='pending' ORDER BY t.created_at DESC,t.id DESC LIMIT ? OFFSET ?", limit+1, offset)
-		if err != nil {
-			core.Fail(w, r, err)
-			return
-		}
-		tasksMore = len(tasks) > limit
-		if tasksMore {
-			tasks = tasks[:limit]
-		}
-		out["tasksHasMore"] = tasksMore
-		if err = addPatientNationalIDs(ctx, s.e.DB, core.ActorFrom(ctx), tasks); err != nil {
-			core.Fail(w, r, err)
-			return
-		}
-		out["tasks"] = tasks
-	}
-	core.SetPageHeaders(w, limit, offset, queueMore || tasksMore)
+	core.SetPageHeaders(w, limit, offset, queueMore)
 	core.Reply(w, 200, out)
 }
 func projectVisits(visits []map[string]any, a core.Actor) {

@@ -83,10 +83,22 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	if err = applyApplicationAccessUpgrade(ctx, tx); err != nil {
 		return fail(err)
 	}
+	if err = applyGrowthStandardsAccessUpgrade(ctx, tx); err != nil {
+		return fail(err)
+	}
+	if err = applyRegistrationSourcesAccessUpgrade(ctx, tx); err != nil {
+		return fail(err)
+	}
+	if err = applyVaccinationSettingsAccessUpgrade(ctx, tx); err != nil {
+		return fail(err)
+	}
 	if err = applyClinicCollectionIDs(ctx, tx); err != nil {
 		return fail(err)
 	}
 	if err = applySystemMeasurementCatalog(ctx, tx); err != nil {
+		return fail(err)
+	}
+	if err = applyTaskRetirement(ctx, tx); err != nil {
 		return fail(err)
 	}
 	if _, err = tx.ExecContext(ctx, "INSERT OR IGNORE INTO schema_version(version,applied_at) VALUES(1,strftime('%Y-%m-%dT%H:%M:%fZ','now'))"); err != nil {

@@ -32,8 +32,6 @@ test("independent creation and deletion grants expose their workspace without gr
     expect(hasPermission(user, "results.capture")).toBe(false);
     expect(hasPermission(user, "visits.intake")).toBe(false);
   }
-  expect(resourceAccess(actor("tasks.delete"), "tasks.manage")).toBe(true);
-  expect(hasPermission(actor("tasks.delete"), "tasks.manage")).toBe(false);
 });
 
 test("result creators retain their reception result deep link", () => {

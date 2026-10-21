@@ -1,8 +1,12 @@
 import { hasOperation, resourceAccess } from "./permissions";
 import { useEffect, useState } from "react";
+import { ConfiguredVaccination } from "./vaccination-documentation";
+import { VaccinationEncounter } from "./vaccination-encounter";
 import {
   CirclePlus,
   HeartPulse,
+  Info,
+  ListChecks,
   Pencil,
   ShieldAlert,
   Trash2,
@@ -128,7 +132,7 @@ export function ProfileSummary({ profile: p }: { profile: Row }) {
       <Rows
         rows={p.allergies || []}
         columns={[
-          { key: "name", title: t("name") },
+          { key: "name", title: lang === "ar" ? "المسبب" : "Allergen" },
           { key: "reaction", title: lang === "ar" ? "التفاعل" : "Reaction" },
           { key: "severity", title: lang === "ar" ? "الشدة" : "Severity" },
         ]}
@@ -191,17 +195,13 @@ function ProfileForm({
   settingsVersion: number;
   onReloadSettings: () => void;
 }) {
-  const { lang, t, drafts, actor } = useApp();
+  const { lang, t, drafts } = useApp();
   const key = patientId + "|profile";
   const prior = drafts.current[key];
   const extra = (prior as any)?.extra;
-  const [hasEdits, setHasEdits] = useState(
-    () => !!Object.keys(prior?.fields || {}).length,
-  );
   const markDirty = () => {
-    setHasEdits(true);
     drafts.current[key] = {
-      ...(drafts.current[key] || { medicines: [], task: false }),
+      ...(drafts.current[key] || { medicines: [] }),
       fields: {
         ...(drafts.current[key]?.fields || {}),
         historyChanged: "true",
@@ -264,7 +264,7 @@ function ProfileForm({
     setAnswers((previous) => {
       const next = { ...previous, [id]: value };
       drafts.current[key] = {
-        ...(drafts.current[key] || { medicines: [], task: false }),
+        ...(drafts.current[key] || { medicines: [] }),
         fields: {
           ...(drafts.current[key]?.fields || {}),
           historyAnswers: JSON.stringify(next),
@@ -285,7 +285,6 @@ function ProfileForm({
     drafts.current[key] = {
       fields: drafts.current[key]?.fields || {},
       medicines: [],
-      task: false,
       extra: {
         allergy,
         condition,
@@ -314,9 +313,13 @@ function ProfileForm({
         String(value || "").trim() !== "",
     );
   const savedBody = parse(savedProfile?.body)?.profile || {};
-  const columnTitle = (k: string) =>
+  const columnTitle = (k: string, allergy = false) =>
     k === "name"
-      ? t("name")
+      ? allergy
+        ? lang === "ar"
+          ? "المسبب"
+          : "Allergen"
+        : t("name")
       : k === "reaction"
         ? lang === "ar"
           ? "التفاعل"
@@ -337,7 +340,7 @@ function ProfileForm({
     >
       <div className="medical-history-column-headings" aria-hidden="true">
         {keys.map((k) => (
-          <span key={k}>{columnTitle(k)}</span>
+          <span key={k}>{columnTitle(k, keys.includes("reaction"))}</span>
         ))}
         <span />
       </div>
@@ -351,14 +354,14 @@ function ProfileForm({
           {keys.map((k) => (
             <label className="field" key={k}>
               <span className="medical-history-column-label">
-                {columnTitle(k)}
+                {columnTitle(k, keys.includes("reaction"))}
               </span>
               <span className="medical-history-read-value">
                 {k === "status" ? t(row[k] || "unknown") : row[k] || "—"}
               </span>
               {k === "status" ? (
                 <select
-                  aria-label={columnTitle(k)}
+                  aria-label={columnTitle(k, keys.includes("reaction"))}
                   value={row[k] || "unknown"}
                   onChange={(e) =>
                     set(
@@ -376,7 +379,7 @@ function ProfileForm({
                 </select>
               ) : (
                 <input
-                  aria-label={columnTitle(k)}
+                  aria-label={columnTitle(k, keys.includes("reaction"))}
                   list={
                     k === "name"
                       ? "praxisrx-" +
@@ -400,37 +403,39 @@ function ProfileForm({
             </label>
           ))}
           <div className="medical-history-row-actions">
-            <button
-              type="button"
-              className="medical-history-add"
-              aria-label={
-                keys.includes("reaction")
-                  ? lang === "ar"
-                    ? "إضافة حساسية جديدة"
-                    : "Add new allergy"
-                  : lang === "ar"
-                    ? "إضافة مرض مزمن جديد"
-                    : "Add new chronic condition"
-              }
-              title={
-                keys.includes("reaction")
-                  ? lang === "ar"
-                    ? "إضافة حساسية جديدة"
-                    : "Add new allergy"
-                  : lang === "ar"
-                    ? "إضافة مرض مزمن جديد"
-                    : "Add new chronic condition"
-              }
-              onClick={() =>
-                set([
-                  ...rows.slice(0, i + 1),
-                  emptyHistoryRow(keys.includes("reaction")),
-                  ...rows.slice(i + 1),
-                ])
-              }
-            >
-              <CirclePlus size={16} aria-hidden="true" />
-            </button>
+            {i === rows.length - 1 && (
+              <button
+                type="button"
+                className="medical-history-add"
+                aria-label={
+                  keys.includes("reaction")
+                    ? lang === "ar"
+                      ? "إضافة حساسية جديدة"
+                      : "Add new allergy"
+                    : lang === "ar"
+                      ? "إضافة مرض مزمن جديد"
+                      : "Add new chronic condition"
+                }
+                title={
+                  keys.includes("reaction")
+                    ? lang === "ar"
+                      ? "إضافة حساسية جديدة"
+                      : "Add new allergy"
+                    : lang === "ar"
+                      ? "إضافة مرض مزمن جديد"
+                      : "Add new chronic condition"
+                }
+                onClick={() =>
+                  set([
+                    ...rows.slice(0, i + 1),
+                    emptyHistoryRow(keys.includes("reaction")),
+                    ...rows.slice(i + 1),
+                  ])
+                }
+              >
+                <CirclePlus size={16} aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               className="medical-history-remove"
@@ -555,16 +560,28 @@ function ProfileForm({
             throw error;
           }
           delete drafts.current[key];
-          setHasEdits(false);
         }}
       >
         {configurationVersion !== settingsVersion && (
-          <p className="callout" role="alert">
-            {lang === "ar"
-              ? "تغيرت إعدادات العيادة. احتفظنا بالبيانات المدخلة."
-              : "Clinic settings changed. Entered data has been retained."}
+          <div className="medical-history-settings-notice" role="alert">
+            <span className="medical-history-settings-icon" aria-hidden="true">
+              <Info size={20} />
+            </span>
+            <div className="medical-history-settings-copy">
+              <strong>
+                {lang === "ar"
+                  ? "تغيرت إعدادات العيادة"
+                  : "Clinic settings changed"}
+              </strong>
+              <p>
+                {lang === "ar"
+                  ? "احتفظنا بالبيانات المدخلة. راجع البنود الحالية قبل الحفظ."
+                  : "Your entered data has been retained. Review the current fields before saving."}
+              </p>
+            </div>
             <button
               type="button"
+              className="medical-history-settings-review"
               onClick={() => {
                 markDirty();
                 const nextFields = definitions.filter((f) => f.enabled);
@@ -613,11 +630,12 @@ function ProfileForm({
                 setConfigurationVersion(settingsVersion);
               }}
             >
+              <ListChecks size={18} aria-hidden="true" />
               {lang === "ar"
                 ? "مراجعة البنود الحالية"
                 : "Review current fields"}
             </button>
-          </p>
+          </div>
         )}
         <div className="medical-history-body">
           <div className="medical-history-configured-grid">
@@ -759,238 +777,33 @@ function ProfileForm({
             )}
         </div>
       </CommandForm>
-      {savedProfile?.status === "draft" && (
-        <div className="callout">
-          {lang === "ar"
-            ? "حُفظت مسودة، وتحتاج توقيع الطبيب لإتاحتها."
-            : "Draft saved. Physician signature is required for publication."}
-          {actor?.permissions.some((p) => p === "*" || p === "clinical.sign") &&
-            !hasEdits && (
-              <Action
-                path={"/staff/records/" + savedProfile.id + "/sign"}
-                body={{ version: savedProfile.version }}
-              >
-                {t("sign")}
-              </Action>
-            )}
-        </div>
-      )}
     </>
   );
 }
 export function VaccineDocumentation({
   patientId,
   visitId,
+  birthDate,
   showTitle = true,
 }: {
   patientId: string;
   visitId: string;
+  birthDate?: string;
   showTitle?: boolean;
 }) {
-  const { lang, t, drafts } = useApp();
-  const [mode, setMode] = useState("history");
-  const [doseStatus, setDoseStatus] = useState(
-    drafts.current[patientId + "|" + visitId + "|vaccine-history"]?.fields
-      ?.doseStatus || "unknown",
-  );
-  const [saved, setSaved] = useState<Row | null>(null);
-  const key = patientId + "|" + visitId + "|vaccine-" + mode;
+  const { lang } = useApp();
   return (
     <Card
       title={
-        showTitle
-          ? lang === "ar"
-            ? "توثيق تطعيم سابق أو توصية"
-            : "Historical vaccination or recommendation"
-          : undefined
+        showTitle ? (lang === "ar" ? "التطعيمات" : "Vaccinations") : undefined
       }
     >
-      <div className="tabs">
-        {["history", "recommendation"].map((m) => (
-          <button
-            key={m}
-            className={mode === m ? "active" : ""}
-            onClick={() => {
-              setMode(m);
-              setSaved(null);
-            }}
-          >
-            {m === "history"
-              ? lang === "ar"
-                ? "تطعيم سابق"
-                : "Historical dose"
-              : lang === "ar"
-                ? "توصية الطبيب"
-                : "Physician recommendation"}
-          </button>
-        ))}
-      </div>
-      <p className="callout">
-        {lang === "ar"
-          ? "التوثيق السابق والتوصية لا يخصمان من المخزون ولا يسجلان حقنة جديدة في العيادة."
-          : "Historical entries and recommendations do not debit stock or record a new clinic administration."}
-      </p>
-      <CommandForm
-        key={key}
-        draft={drafts.current[key]?.fields}
-        onDraft={(fields) => {
-          drafts.current[key] = { fields, medicines: [], task: false };
-        }}
-        onSubmit={async (v) => {
-          setSaved(
-            await api(
-              "/staff/vaccination-" +
-                (mode === "history" ? "history" : "recommendations"),
-              "POST",
-              mode === "history"
-                ? {
-                    patientId,
-                    vaccineName: v.vaccineName,
-                    administeredDate: v.administeredDate,
-                    doseStatus,
-                    ...(doseStatus === "known"
-                      ? {
-                          doseAmount: Number(v.doseAmount),
-                          doseUnit: v.doseUnit,
-                        }
-                      : {}),
-                    source: v.source,
-                    evidenceNote: v.evidenceNote,
-                    site: v.site || undefined,
-                    lotNumber: v.lotNumber || undefined,
-                  }
-                : {
-                    patientId,
-                    visitId: visitId || undefined,
-                    vaccineName: v.vaccineName,
-                    doseAmount: Number(v.doseAmount),
-                    doseUnit: v.doseUnit,
-                    targetDate: v.targetDate || undefined,
-                    timeframe: v.timeframe || undefined,
-                    instructions: v.instructions,
-                  },
-            ),
-          );
-          delete drafts.current[key];
-        }}
-      >
-        <Field
-          name="vaccineName"
-          label={lang === "ar" ? "اسم التطعيم" : "Vaccine name"}
-          required
-        />
-        {mode === "history" ? (
-          <>
-            <Field
-              name="administeredDate"
-              label={
-                lang === "ar"
-                  ? "تاريخ التطعيم السابق"
-                  : "Historical administration date"
-              }
-              type="date"
-              required
-            />
-            <Field
-              name="doseStatus"
-              label={lang === "ar" ? "معرفة الجرعة" : "Dose documentation"}
-              defaultValue="unknown"
-              options={[
-                {
-                  value: "unknown",
-                  label: lang === "ar" ? "غير معلومة" : "Unknown",
-                },
-                {
-                  value: "known",
-                  label:
-                    lang === "ar" ? "معلومة من المصدر" : "Known from source",
-                },
-              ]}
-              onValue={setDoseStatus}
-            />
-            <Field
-              name="source"
-              label={lang === "ar" ? "مصدر المعلومة" : "Source"}
-              required
-              options={[
-                {
-                  value: "guardian_report",
-                  label: lang === "ar" ? "إفادة ولي الأمر" : "Guardian report",
-                },
-                {
-                  value: "document",
-                  label: lang === "ar" ? "وثيقة" : "Document",
-                },
-                {
-                  value: "other_clinic",
-                  label: lang === "ar" ? "عيادة أخرى" : "Other clinic",
-                },
-              ]}
-            />
-            <Field
-              name="evidenceNote"
-              label={
-                lang === "ar"
-                  ? "تفاصيل المصدر والتحقق"
-                  : "Source and verification note"
-              }
-              type="textarea"
-              required
-            />
-            <Field
-              name="site"
-              label={lang === "ar" ? "موضع التطعيم إن عُرف" : "Site if known"}
-            />
-            <Field
-              name="lotNumber"
-              label={lang === "ar" ? "رقم التشغيلة إن عُرف" : "Lot if known"}
-            />
-          </>
-        ) : (
-          <>
-            <Field name="targetDate" label={t("date")} type="date" />
-            <Field
-              name="timeframe"
-              label={lang === "ar" ? "الفترة المطلوبة" : "Target timeframe"}
-            />
-            <Field
-              name="instructions"
-              label={t("treatment")}
-              type="textarea"
-              required
-            />
-          </>
-        )}
-        {(mode !== "history" || doseStatus === "known") && (
-          <>
-            <Field
-              name="doseAmount"
-              label={
-                lang === "ar"
-                  ? "مقدار الجرعة اليدوية"
-                  : "Manually entered dose amount"
-              }
-              type="number"
-              step="any"
-              min={0.0001}
-              required
-            />
-            <Field
-              name="doseUnit"
-              label={lang === "ar" ? "وحدة الجرعة" : "Dose unit"}
-              required
-            />
-          </>
-        )}
-      </CommandForm>
-      {saved && (
-        <Action
-          path={"/staff/records/" + saved.id + "/sign"}
-          body={{ version: saved.version }}
-        >
-          {t("sign")}
-        </Action>
-      )}
+      <VaccinationEncounter
+        key={patientId + "|" + visitId}
+        patientId={patientId}
+        visitId={visitId}
+        birthDate={birthDate}
+      />
     </Card>
   );
 }
@@ -999,7 +812,26 @@ export function VaccineRevision({ record }: { record: Row }) {
   const b = parse(record.body) || {};
   const [doseStatus, setDoseStatus] = useState(b.doseStatus || "known");
   const historical = record.kind === "vaccination_history";
+  const administration = record.kind === "vaccination_administration";
   const recommendation = record.kind === "vaccination_recommendation";
+  if (
+    (historical || administration || recommendation) &&
+    Array.isArray(b.fields)
+  )
+    return (
+      <ConfiguredVaccination
+        source={record}
+        patientId={record.patientId}
+        visitId={record.visitId}
+        mode={
+          administration
+            ? "administration"
+            : historical
+              ? "history"
+              : "recommendation"
+        }
+      />
+    );
   return (
     <CommandForm
       editFirst

@@ -29,14 +29,14 @@ func TestStaffAliasHistoryResolvesEntireCanonicalFamilyButGuardianStaysOriginal(
 	}
 }
 
-func TestStaffAliasTaskAndFinancialHistoryUsesGroupingRootOnlyForReads(t *testing.T) {
+func TestStaffAliasFinancialHistoryUsesGroupingRootOnlyForReads(t *testing.T) {
 	h := setup(t)
-	for _, q := range []string{`INSERT INTO patients(id,name,canonical_id,created_at) VALUES('alias','Duplicate','p','2026-10-06T08:00:00Z')`, `INSERT INTO tasks(id,patient_id,title,kind,body,created_at) VALUES('root-task','p','Root call','call','{}','2026-10-06T08:00:00Z'),('alias-task','alias','Alias call','call','{}','2026-10-06T08:00:00Z')`, `INSERT INTO payments(id,patient_id,method,amount_minor,actor_id,created_at) VALUES('root-payment','p','cash',1000,'s','2026-10-06T08:00:00Z'),('alias-payment','alias','cash',2000,'s','2026-10-06T08:00:00Z')`} {
+	for _, q := range []string{`INSERT INTO patients(id,name,canonical_id,created_at) VALUES('alias','Duplicate','p','2026-10-06T08:00:00Z')`, `INSERT INTO payments(id,patient_id,method,amount_minor,actor_id,created_at) VALUES('root-payment','p','cash',1000,'s','2026-10-06T08:00:00Z'),('alias-payment','alias','cash',2000,'s','2026-10-06T08:00:00Z')`} {
 		if _, err := h.db.Exec(q); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, resource := range []string{"tasks", "payments"} {
+	for _, resource := range []string{"payments"} {
 		code, out := h.call("staff", "GET", resource+"?patientId=alias&limit=25", "", "")
 		if code != 200 || len(out["data"].([]any)) != 2 {
 			t.Errorf("%s %d %v", resource, code, out)

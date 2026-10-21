@@ -80,14 +80,6 @@ func TestStaffReceptionApprovesExpiredRequestAtUnrestrictedTime(t *testing.T) {
 	}
 }
 
-func TestStaffReceptionFollowupBookingAcceptsPastOffGridTime(t *testing.T) {
-	h, task := taskBookingFixture(t)
-	code, out := h.call("staff", "POST", "tasks/"+task+"/book", `{"version":1,"startAt":"2020-01-01T02:03:17Z","visitType":"consult","priority":"normal"}`, "past-followup")
-	if code != 200 {
-		t.Fatalf("staff followup still uses calendar eligibility: %d %v", code, out)
-	}
-}
-
 func TestStaffReceptionNonTemporalValidationAndGuardianSchedulingRemain(t *testing.T) {
 	for _, tc := range []struct{ portal, body, want string }{
 		{"staff", `{"patientId":"p","startAt":"invalid","visitType":"consult","priority":"normal","source":"staff"}`, "invalid_time"},

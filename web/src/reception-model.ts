@@ -17,12 +17,10 @@ export type ReceptionCapabilities = {
   intake: boolean;
   intakeRead: boolean;
   resultsRead: boolean;
-  tasksRead: boolean;
   captureResults: boolean;
   uploadAttachments: boolean;
   recordPayment: boolean;
   verifyPayment: boolean;
-  tasks: boolean;
   merge: boolean;
   messaging: boolean;
   clinicalRead: boolean;
@@ -72,12 +70,10 @@ export function receptionCapabilities(
       can("results.create") ||
       can("clinical.read") ||
       can("clinical.sign"),
-    tasksRead: can("tasks.read") || can("tasks.manage") || can("tasks.delete"),
     captureResults: can("results.capture"),
     uploadAttachments: can("attachments.upload"),
     recordPayment: can("payments.record"),
     verifyPayment: can("payments.verify"),
-    tasks: can("tasks.manage") || can("tasks.delete"),
     merge: can("patients.merge"),
     messaging: can("chat.use") || can("chat.create"),
     clinicalRead: can("clinical.read"),
@@ -99,7 +95,14 @@ export function receptionFinanceAccess(actor: Actor | null) {
   );
 }
 export type ReceptionVisitAction =
-  "measurements" | "results" | "payment" | "cancel" | "edit" | "entry" | "exit";
+  | "measurements"
+  | "results"
+  | "payment"
+  | "refund"
+  | "cancel"
+  | "edit"
+  | "entry"
+  | "exit";
 
 export function receptionVisitActionPermissions(actor: Actor | null) {
   const c = receptionCapabilities(actor);
@@ -115,11 +118,24 @@ export function receptionVisitActionPermissions(actor: Actor | null) {
       c.clinicalRead ||
       can("clinical.sign"),
     payment: c.queueManage,
+    refund: can("refunds.execute"),
     cancel: c.visitDelete,
     edit: c.queueManage,
     entry: c.queueManage,
     exit: c.queueManage,
   };
+}
+export function receptionRefundPaid(row: {
+  paymentMode?: string;
+  readiness?: ReceptionReadiness;
+  appointmentFunding?: AppointmentFunding;
+}) {
+  return (
+    row.paymentMode === "cash" ||
+    row.paymentMode === "transfer" ||
+    (row.readiness?.payment?.allocatedMinor || 0) > 0 ||
+    (row.appointmentFunding?.heldMinor || 0) > 0
+  );
 }
 export function receptionPreferencesAccess(actor: Actor | null) {
   const c = receptionCapabilities(actor);
@@ -143,6 +159,7 @@ export type ReceptionReadiness =
   | {
       paymentStatus: "paid" | "unpaid" | "settled" | "outstanding";
       preparationStatus: "not_started" | "incomplete" | "complete";
+      canEnterRoom?: boolean;
       settled?: boolean;
       hasPendingTransfer?: boolean;
       payment?: VisitPaymentReadiness;
@@ -151,6 +168,7 @@ export type ReceptionReadiness =
   | {
       paymentStatus: "unavailable";
       preparationStatus: "not_started" | "incomplete" | "complete";
+      canEnterRoom?: boolean;
       hasPendingTransfer: boolean;
       reason: "consultation_charge_missing";
       settled?: never;
@@ -176,6 +194,7 @@ export type ReceptionRow = {
   dobEstimated?: boolean;
   gender?: string;
   phone?: string;
+  address?: string;
   appointmentId?: string;
   registrationOrigin?: "direct" | "booking";
   paymentMode?: "later" | "cash" | "transfer";
@@ -187,12 +206,16 @@ export type ReceptionRow = {
   bookingDay?: string;
   bookingOrder?: number;
   arrivedAt?: string;
+  roomEnteredAt?: string;
+  roomExitedAt?: string;
+  cancelledAt?: string;
   operatingDay: string;
   queueOrder?: number;
   visitType: string;
   priority: string;
   source: string;
   notes: string;
+  doctorNote?: string;
   cancellationReason?: string;
   readiness?: ReceptionReadiness;
   appointmentFunding?: AppointmentFunding;
@@ -215,6 +238,30 @@ export type ReceptionDay = {
   hasMore: boolean;
 };
 export type ReceptionFilters = Record<string, string>;
+export type FollowupBookingRequest = {
+  id: string;
+  rootRecordId: string;
+  recordVersion: number;
+  source: "doctor_followup";
+  patientId: string;
+  sourcePatientId: string;
+  patientName: string;
+  patientNumber: string;
+  sourceVisitId: string;
+  savedAt: string;
+  doctorName: string;
+  requestedDate: string;
+  visitType: string;
+  visitTypeNameAr: string;
+  visitTypeNameEn: string;
+  bookingStatus: "pending" | "booked";
+  appointmentId: string;
+  appointmentStatus: string;
+  bookingDay: string;
+  bookingOrder: number | null;
+  appointmentStartAt: string;
+  followupChanged: boolean;
+};
 export type SavedReceptionView = {
   id: string;
   name: string;
@@ -252,11 +299,11 @@ export const receptionAliases: Record<
   appointments: { page: "reception" },
   results: { page: "reception", section: "results" },
   finance: { page: "reception" },
-  tasks: { page: "reception" },
   chat: { page: "reception" },
 };
 export const receptionTitles: Record<string, [string, string]> = {
   reception: ["مكتب حجز وتسجيل", "Booking and registration desk"],
+  "booking-requests": ["طلبات الحجز", "Booking requests"],
   "patient-file": ["ملفات المرضى", "Patient files"],
   "patient-merge": ["دمج المرضى", "Merge patient files"],
 };
@@ -336,37 +383,6 @@ export function receptionAppointmentDay(appointment: {
   );
 }
 
-export type AssistantTask = Row & {
-  id: string;
-  patientId: string;
-  patientName: string;
-  kind: string;
-  status: "pending" | "completed" | "declined" | "cancelled";
-  version: number;
-  source?: {
-    patientId: string;
-    visitId: string;
-    recordId: string;
-    targetDate?: string;
-    timeframe?: string;
-    instructions?: string;
-    signedBy?: string;
-    signedAt?: string;
-    doctorName?: string;
-  };
-  bookingEligible?: boolean;
-  activeAppointment?: {
-    id: string;
-    patientId: string;
-    startAt: string;
-    bookingDay?: string;
-    bookingOrder?: number;
-    endAt?: string;
-    status: string;
-    version?: number;
-  };
-};
-
 export type PatientFileContext = {
   patientId: string;
   patientNumber?: string;
@@ -381,7 +397,6 @@ export function patientFileAccess(actor: Actor | null) {
     c.registryRead ||
     c.clinicalRead ||
     c.booking ||
-    c.tasksRead ||
     c.resultsRead ||
     c.uploadAttachments ||
     c.messaging ||

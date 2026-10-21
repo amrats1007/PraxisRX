@@ -40,7 +40,7 @@ func TestApplicationHTTPReadOnlyCloseOpenAndIndependentSettings(t *testing.T) {
 		}
 	}
 	// A different application remains independently writable.
-	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/taskRules", "unrelated", `{"version":0,"value":[]}`), 200)
+	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/paymentChannels", "unrelated", `{"version":0,"value":[]}`), 200)
 	wantStatus(t, f.request(admin, "POST", "/api/v1/staff/application-access/vitals/open", "admin-open", `{"version":1}`), 200)
 	wantStatus(t, f.request(editor, "PUT", "/api/v1/staff/settings/vitals", "new-save", `{"version":2,"value":`+old+`}`), 200)
 }

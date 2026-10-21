@@ -40,6 +40,7 @@ export async function preparationFixture(
   permissions = [
     "queue.read",
     "visits.intake",
+    "visits.intake.create",
     "visits.manage",
     "results.capture",
     "payments.record",
@@ -48,6 +49,8 @@ export async function preparationFixture(
 ) {
   const calls: { path: string; method: string; body: any; key: string }[] = [];
   let current: any = structuredClone(row);
+  let chiefComplaint = "";
+  let observations: Record<string, any> = {};
   await page.route("http://preparation.praxisrx.invalid/**", async (route) => {
     const req = route.request(),
       path = new URL(req.url()).pathname;
@@ -94,8 +97,8 @@ export async function preparationFixture(
         visit: current,
         intake: {
           version: current.version,
-          chiefComplaint: "",
-          observations: {},
+          chiefComplaint,
+          observations,
           requirements: ["chiefComplaint"],
           fields: [
             { key: "weight", nameEn: "Weight", nameAr: "الوزن", unit: "kg" },
@@ -105,10 +108,16 @@ export async function preparationFixture(
         payment: current.readiness.payment,
       };
     if (path.endsWith("/observations")) {
+      const body = req.postDataJSON();
+      chiefComplaint = body.chiefComplaint;
+      observations = body.observations;
       current = {
         ...current,
         version: current.version + 1,
-        readiness: { ...current.readiness, preparationStatus: "complete" },
+        readiness: {
+          ...current.readiness,
+          preparationStatus: chiefComplaint ? "complete" : "incomplete",
+        },
       };
       data = current;
     }

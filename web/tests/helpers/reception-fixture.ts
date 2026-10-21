@@ -1,5 +1,6 @@
 import { expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { openApplicationStates } from "./application-access-fixture";
+import { defaultRegistrationSources } from "../../src/registration-sources-model";
 export const defaultIntakeSettings = {
   fields: [
     {
@@ -159,6 +160,8 @@ export async function receptionFixture(
     let data: any = [];
     if (path.endsWith("/application-access"))
       data = openApplicationStates(permissions);
+    else if (path.endsWith("/registration-sources"))
+      data = { value: defaultRegistrationSources(), version: 0 };
     else if (path.endsWith("/setup"))
       data = { required: false, development: true };
     else if (path.endsWith("/public/clinic"))
@@ -187,6 +190,15 @@ export async function receptionFixture(
     else if (path.endsWith("/reception/day")) data = day;
     else if (path.endsWith("/reception/intake-settings"))
       data = defaultIntakeSettings;
+    else if (path.endsWith("/staff/growth-standards"))
+      data = {
+        value: {
+          defaultReference: "who",
+          defaultMetric: "weight",
+          references: [],
+        },
+        version: 0,
+      };
     else if (path.endsWith("/reception/booking-position"))
       data = {
         day: url.searchParams.get("day") || day.day,
@@ -234,7 +246,7 @@ export async function receptionFixture(
               },
             ];
     else if (path.endsWith("/dashboard"))
-      data = { queue: [], tasks: [], room: null, counts: {} };
+      data = { queue: [], room: null, counts: {} };
     else if (path.endsWith("/register")) data = null;
     else if (path.endsWith("/preparation")) data = { visit: day.rows[0] };
     else if (path.endsWith("/financial-summary")) data = {};

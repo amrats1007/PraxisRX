@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { buildSync } from "esbuild";
+import { openApplicationStates } from "./helpers/application-access-fixture";
 
 test.use({ serviceWorkers: "block" });
 const code = buildSync({
@@ -9,6 +10,7 @@ import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {RegistrationDialog} from './src/registration-dialog';
 import {AppContext} from './src/ui';
+import {ApplicationAccessProvider} from './src/application-access';
 import {dictionary} from './src/i18n';
 import {sanitizeReceptionDrafts} from './src/reception-state';
 const drafts={current:{}};
@@ -21,12 +23,12 @@ function Fixture(){
   window.changeActor=()=>{drafts.current={};setActor({...actor,id:'different-actor'})};
   window.seedTemporary=()=>{drafts.current['registration:patient-only:create']={key:'registration:patient-only:create',context:{},completedStages:[],versions:{},attempts:{},sections:{patient:{name:'Synthetic child',temporary:'true',identityReason:'stale emergency draft'}}}};
   const context={lang,t:k=>dictionary[lang][k]||k,actor,online:true,refresh:0,epochs:{},accessRevision:0,clinicalContext:null,drafts:{current:{}},receptionDrafts:drafts,receptionAccessPending:false,changed:()=>{},notify:()=>{}};
-  return <AppContext.Provider value={context}>
+  return <AppContext.Provider value={context}><ApplicationAccessProvider>
     <button onClick={()=>{setPatientOnly(true);setOpen(true)}}>Open patient registration</button>
     <button onClick={()=>{setPatientOnly(false);setOpen(true)}}>Open combined registration</button>
     <output aria-label="Saved context">{saved?JSON.stringify(saved):''}</output>
     {open&&<RegistrationDialog clinic={{visitTypes:[{id:'exam',nameEn:'Examination',nameAr:'كشف',enabled:true,priceMinor:2500}]}} newPatient patientOnly={patientOnly} initialMode="arrival" onClose={()=>setOpen(false)} onSaved={value=>{setSaved(value);setOpen(false)}}/>}
-  </AppContext.Provider>
+  </ApplicationAccessProvider></AppContext.Provider>
 }
 createRoot(document.getElementById('root')).render(<Fixture/>);`,
     resolveDir: process.cwd(),
@@ -62,7 +64,7 @@ async function fixture(
       if (!path.startsWith("/api/"))
         return route.fulfill({
           contentType: "text/html",
-          body: `<html lang="${options.lang || "en"}"><body data-lang="${options.lang || "en"}" data-permissions='${JSON.stringify(options.permissions || ["patients.register"])}'><div id="root"></div></body></html>`,
+          body: `<html lang="${options.lang || "en"}"><body data-lang="${options.lang || "en"}" data-permissions='${JSON.stringify(options.permissions || ["patients.create"])}'><div id="root"></div></body></html>`,
         });
       requests.push(req.method() + " " + path);
       if (req.method() === "POST") {
@@ -89,6 +91,10 @@ async function fixture(
         });
       }
       let data: any = [];
+      if (path.endsWith("/application-access"))
+        data = openApplicationStates(
+          options.permissions || ["patients.create"],
+        );
       if (path.endsWith("/reception/day"))
         data = { day: "2030-01-15", rows: [] };
       if (path.endsWith("/slots"))

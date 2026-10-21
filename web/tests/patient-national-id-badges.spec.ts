@@ -73,7 +73,6 @@ async function setup(
         data: {
           queue: [{ ...visit, status: "waiting" }],
           room: visit,
-          tasks: [],
         },
       },
     }),
@@ -147,18 +146,19 @@ async function checkBadge(
 }
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} national ID badges accompany search results, registration, queue and bookings`, async ({
+  test(`${lang} national ID stays off queue and booking rows and accompanies search and registration`, async ({
     page,
   }) => {
     await setup(page, lang);
-    await checkBadge(
-      page.locator(".reception-queue-panel tbody tr").first(),
-      lang,
-    );
-    await checkBadge(
+    const queue = page.locator(".reception-queue-panel");
+    await expect(queue.locator("tbody tr").first()).toContainText(patient.name);
+    await expect(queue.locator(".patient-national-id-badge")).toHaveCount(0);
+    await expect(
       page.locator(".reception-booking-panel tbody tr").first(),
-      lang,
-    );
+    ).toContainText(patient.name);
+    await expect(
+      page.locator(".reception-booking-panel .patient-national-id-badge"),
+    ).toHaveCount(0);
     await page.locator(".reception-queue-panel").screenshot({
       path: test.info().outputPath(`national-id-queue-${lang}-390.png`),
     });
@@ -200,14 +200,16 @@ for (const lang of ["ar", "en"] as const) {
     await expect(page.locator("body")).not.toContainText("undefined");
   });
 
-  test(`${lang} national ID badge appears in patient directory and profile`, async ({
+  test(`${lang} national ID badges stay off the patient directory and profile`, async ({
     page,
   }) => {
     await setup(page, lang, "assistant", "staff", "/staff/patients");
     const entry = page
       .locator(".patient-directory tbody tr")
       .filter({ hasText: patient.name });
-    await checkBadge(entry, lang);
+    await expect(
+      page.locator(".patient-directory .patient-national-id-badge"),
+    ).toHaveCount(0);
     await expect(
       page
         .locator(".patient-directory tbody tr")
@@ -215,14 +217,31 @@ for (const lang of ["ar", "en"] as const) {
         .locator(".patient-national-id-badge"),
     ).toHaveCount(0);
     await entry.click();
-    await checkBadge(page.locator(".patient-profile"), lang, false);
+    const profileBadge = page.locator(
+      ".patient-profile .patient-national-id-badge",
+    );
+    await expect(profileBadge).toHaveCount(0);
+    await expect(page.locator(".patient-profile-summary")).toContainText(
+      nationalId,
+    );
   });
 
-  test(`${lang} national ID badges appear on reception and doctor home patient cards`, async ({
+  test(`${lang} doctor home preserves national IDs in both visit lists`, async ({
+    page,
+  }) => {
+    await setup(page, lang, "doctor", "staff", "/staff/dashboard");
+    await checkBadge(page.locator(".doctor-home-room-row"), lang);
+    await checkBadge(page.locator(".doctor-home-waiting-row").first(), lang);
+  });
+
+  test(`${lang} national ID stays off the reception waiting table and appears on room and doctor home cards`, async ({
     page,
   }) => {
     const f = await setup(page, lang, "assistant", "staff", "/staff/dashboard");
-    await checkBadge(page.locator(".reception-home-waiting li").first(), lang);
+    const waiting = page.locator(".reception-home-waiting tbody tr").first();
+    await expect(waiting).toContainText(patient.name);
+    await expect(waiting.locator(".patient-name-icon")).toBeVisible();
+    await expect(waiting.locator(".patient-national-id-badge")).toHaveCount(0);
     f.setDay({ ...f.day(), room: { ...f.day().rows[0], status: "in_room" } });
     await page.reload();
     await checkBadge(page.locator(".reception-home-room"), lang);
@@ -243,8 +262,8 @@ for (const lang of ["ar", "en"] as const) {
       }),
     );
     await page.reload();
-    await checkBadge(page.locator(".staff-home-current"), lang);
-    await checkBadge(page.locator(".staff-home-person").first(), lang);
+    await checkBadge(page.locator(".doctor-home-room-row"), lang);
+    await checkBadge(page.locator(".doctor-home-waiting-row").first(), lang);
   });
 
   test(`${lang} room identity retains national ID while clinical summary omits its duplicate header`, async ({
@@ -268,14 +287,15 @@ for (const lang of ["ar", "en"] as const) {
       });
   });
 
-  test(`${lang} national ID badge appears in reception patient file`, async ({
+  test(`${lang} reception patient file omits the removed identity banner`, async ({
     page,
   }) => {
     await setup(page, lang, "assistant", "staff", "/staff/patient-file");
     const search = page.locator(".patient-file-search").getByRole("combobox");
     await search.fill("Nour");
     await page.getByRole("option").filter({ hasText: patient.name }).click();
-    await checkBadge(page.locator(".patient-file-header"), lang);
+    await expect(page.locator(".patient-file-header")).toHaveCount(0);
+    await expect(search).toHaveValue(patient.name);
   });
 
   test(`${lang} guardian sees registered national IDs on linked children only`, async ({

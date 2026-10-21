@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { buildSync } from "esbuild";
 import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 test.use({ serviceWorkers: "block" });
@@ -11,7 +11,7 @@ const code = buildSync({
     loader: "tsx",
     contents: `
 import React,{useState,useRef} from 'react';import {createRoot} from 'react-dom/client';import {PrescriptionComposer} from './src/prescription-composer';import {ClinicalProfile} from './src/clinical-history';import {MedicationSettings} from './src/medication-settings';import {Settings} from './src/settings';import {AppContext} from './src/ui';import {ApplicationAccessProvider} from './src/application-access';import {dictionary} from './src/i18n';import {setLanguage} from './src/api';
-const config=JSON.parse(document.body.dataset.config);setLanguage(config.lang);function Fixture(){const [refresh,setRefresh]=useState(0),[patient,setPatient]=useState('p1'),[notice,setNotice]=useState('');const [mode,setMode]=useState(config.mode);const drafts=useRef({});const app={lang:config.lang,t:k=>dictionary[config.lang][k]||k,actor:{id:'doctor',portal:'staff',permissions:config.permissions},online:true,refresh,epochs:{},accessRevision:0,drafts,receptionDrafts:{current:{}},receptionAccessPending:false,notify:setNotice,changed:()=>setRefresh(x=>x+1)};return <AppContext.Provider value={app}><ApplicationAccessProvider><p role="status">{notice}</p>{config.mode==='printing'&&<button onClick={()=>setMode(mode==='printing'?'doctor':'printing')}>{mode==='printing'?'Doctor view':'Print settings'}</button>}{mode==='printing'?<Settings applicationId="print-templates"/>:config.mode==='history'?<ClinicalProfile patientId="p1"/>:config.mode==='medications'?<MedicationSettings values={config.settings}/>:<><nav><button onClick={()=>setPatient('p1')}>Patient one</button><button onClick={()=>setPatient('p2')}>Patient two</button></nav><PrescriptionComposer key={patient} patientId={patient} visitId={patient==='p1'?'v1':'v2'}/></>}</ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
+const config=JSON.parse(document.body.dataset.config);setLanguage(config.lang);function Fixture(){const [refresh,setRefresh]=useState(0),[patient,setPatient]=useState('p1'),[notice,setNotice]=useState('');const [mode,setMode]=useState(config.mode);const [lang,setLang]=useState(config.lang);const drafts=useRef({});const app={lang,t:k=>dictionary[lang][k]||k,actor:{id:'doctor',portal:'staff',permissions:config.permissions},online:true,refresh,epochs:{},accessRevision:0,drafts,receptionDrafts:{current:{}},receptionAccessPending:false,notify:setNotice,changed:()=>setRefresh(x=>x+1)};return <AppContext.Provider value={app}><ApplicationAccessProvider><p role="status">{notice}</p>{config.languageToggle&&<button onClick={()=>{const next=lang==='ar'?'en':'ar';setLang(next);setLanguage(next);document.documentElement.lang=next;document.documentElement.dir=next==='ar'?'rtl':'ltr';}}>Switch language</button>}{config.mode==='printing'&&<button onClick={()=>setMode(mode==='printing'?'doctor':'printing')}>{mode==='printing'?'Doctor view':'Print settings'}</button>}{mode==='printing'?<Settings applicationId="print-templates"/>:config.mode==='history'?<ClinicalProfile patientId="p1"/>:config.mode==='medications'?<MedicationSettings values={config.settings}/>:<><nav><button onClick={()=>setPatient('p1')}>Patient one</button><button onClick={()=>setPatient('p2')}>Patient two</button></nav><PrescriptionComposer key={patient} patientId={patient} visitId={patient==='p1'?'v1':'v2'}/></>}</ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
   bundle: true,
   platform: "browser",
@@ -20,10 +20,12 @@ const config=JSON.parse(document.body.dataset.config);setLanguage(config.lang);f
   loader: { ".css": "empty" },
   write: false,
 }).outputFiles[0].text;
+const buildDir = process.env.PRAXISRX_E2E_BUILD_DIR || resolve("dist");
 const css = readFileSync(
   join(
-    "dist/assets",
-    readdirSync("dist/assets").find((f) => f.endsWith(".css"))!,
+    buildDir,
+    "assets",
+    readdirSync(join(buildDir, "assets")).find((f) => f.endsWith(".css"))!,
   ),
   "utf8",
 );
@@ -55,7 +57,7 @@ async function fixture(page: Page, config: any = {}) {
         ]);
   const writes: any[] = [],
     previews: any[] = [],
-    records: any[] = [];
+    records: any[] = structuredClone(config.records || []);
   let failPreview = false,
     emptyPreviewError = false,
     delayPreview = false,
@@ -271,7 +273,20 @@ async function fixture(page: Page, config: any = {}) {
             version: 1,
             body: { profile: body.profile },
           };
-        else {
+        else if (path.endsWith("/amend")) {
+          const source = records.find((r) => path.includes("/" + r.id + "/"));
+          const revision = {
+            ...source,
+            id: "rx" + (records.length + 1),
+            sourceId: source.id,
+            body: body.body,
+            status: "draft",
+            version: 1,
+            createdAt: "2026-10-18T11:00:00Z",
+          };
+          records.unshift(revision);
+          data = { ...revision };
+        } else {
           let record = records.find((r) => path.endsWith("/" + r.id));
           if (record) {
             record.body = body.body;
@@ -324,12 +339,151 @@ async function fixture(page: Page, config: any = {}) {
     },
   };
 }
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} selected prescription text follows display language without changing the saved snapshot`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const f = await fixture(page, { lang, languageToggle: true });
+    await page
+      .getByRole("button", {
+        name: ar ? "دواء اختبار أ" : "Test medicine A",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("button", { name: ar ? "جرعة أ" : "Dose A", exact: true })
+      .click();
+    const selected = page.locator(".prescription-selected-row");
+    await expect(selected.locator("strong")).toHaveText(
+      ar ? "دواء اختبار أ" : "Test medicine A",
+    );
+    await expect(selected.locator("bdi")).toContainText(
+      ar ? "جرعة أ" : "Dose A",
+    );
+    await expect(selected.locator("bdi")).toContainText(
+      "2 · ml · Entered frequency",
+    );
+    await expect
+      .poll(() => f.previews.at(-1)?.values.medicines)
+      .toContain(ar ? "دواء اختبار أ — جرعة أ" : "Test medicine A — Dose A");
+    await page
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true }),
+    ).toBeEnabled();
+    const saved = structuredClone(f.records[0].body);
+    expect(saved.medicines[0]).toMatchObject({
+      name: "Test medicine A",
+      nameAr: "دواء اختبار أ",
+      nameEn: "Test medicine A",
+      doseNameAr: "جرعة أ",
+      doseNameEn: "Dose A",
+      amount: 2,
+      unit: "ml",
+    });
+    const writes = f.writes.length;
+    await page
+      .getByRole("button", { name: "Switch language", exact: true })
+      .click();
+    await expect(selected.locator("strong")).toHaveText(
+      ar ? "Test medicine A" : "دواء اختبار أ",
+    );
+    await expect(selected.locator("bdi")).toContainText(
+      ar ? "Dose A" : "جرعة أ",
+    );
+    await expect
+      .poll(() => f.previews.at(-1)?.values.medicines)
+      .toContain(ar ? "Test medicine A — Dose A" : "دواء اختبار أ — جرعة أ");
+    if (process.env.PRAXISRX_PRINT_RENDERER) {
+      await expect(page.locator(".prescription-preview-panel")).toHaveAttribute(
+        "data-ready",
+        "true",
+      );
+      const svg = await page
+        .locator(".prescription-overlay")
+        .evaluate(async (image) =>
+          (await fetch((image as HTMLImageElement).src)).text(),
+        );
+      expect(svg).toContain(ar ? "Test medicine A" : "دواء اختبار أ");
+      expect(svg).toContain(ar ? "Dose A" : "جرعة أ");
+    }
+    expect(f.records[0].body).toEqual(saved);
+    expect(f.writes).toHaveLength(writes);
+  });
+
+  test(`${lang} prescription retains legacy details and falls back to the available saved translation`, async ({
+    page,
+  }) => {
+    const f = await fixture(page, {
+      lang,
+      records: [
+        {
+          id: "legacy-rx",
+          patientId: "p1",
+          visitId: "v1",
+          kind: "prescription",
+          status: "draft",
+          version: 1,
+          body: {
+            medicines: [
+              {
+                name: "Historical medicine",
+                amount: 0,
+                unit: "ml",
+                schedule: "As recorded",
+              },
+              {
+                name: "Legacy name",
+                nameAr: "   ",
+                nameEn: "Available medicine",
+                doseNameAr: " ",
+                doseNameEn: "Available dose",
+                amount: 1,
+                unit: "ml",
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const rows = page.locator(".prescription-selected-row");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0).locator("strong")).toHaveText(
+      "Historical medicine",
+    );
+    await expect(rows.nth(0).locator("bdi")).toHaveText("0 · ml · As recorded");
+    await expect(rows.nth(1).locator("strong")).toHaveText(
+      "Available medicine",
+    );
+    await expect(rows.nth(1).locator("bdi")).toHaveText(
+      "Available dose · 1 · ml",
+    );
+    await expect
+      .poll(() => f.previews.at(-1)?.values.medicines)
+      .toContain("Historical medicine — 0 — ml — As recorded");
+    await expect
+      .poll(() => f.previews.at(-1)?.values.medicines)
+      .toContain("Available medicine — Available dose — 1 — ml");
+    expect(f.writes).toEqual([]);
+  });
+}
+
 for (const lang of ["ar", "en"]) {
-  test(`${lang} prescription selects configured doses, preserves visit drafts and requires saved signed output without extra review controls`, async ({
+  test(`${lang} prescription selects configured doses, preserves visit drafts and prints saved output without signing`, async ({
     page,
   }) => {
     const ar = lang === "ar",
-      f = await fixture(page, { lang });
+      f = await fixture(page, {
+        lang,
+        permissions: [
+          "clinical.read",
+          "clinical.write",
+          "clinical.create",
+          "records.print",
+        ],
+      });
     await expect(
       page.getByRole("heading", {
         name: ar ? "الروشتة" : "Prescription",
@@ -420,16 +574,26 @@ for (const lang of ["ar", "en"]) {
       "data-ready",
       "true",
     );
-    await page
-      .getByRole("button", {
+    await expect(
+      page.getByRole("button", {
         name: ar ? "توقيع الروشتة" : "Sign prescription",
-      })
-      .click();
-    await expect(page.locator(".prescription-preview-panel")).toHaveAttribute(
-      "data-ready",
-      "true",
-    );
+      }),
+    ).toHaveCount(0);
     await expect(print).toBeEnabled();
+    await page
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await page
+      .getByLabel(
+        ar ? "تعليمات إضافية للروشتة" : "Additional prescription instructions",
+      )
+      .fill("Updated saved instructions");
+    await expect(print).toBeDisabled();
+    await page
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(print).toBeEnabled();
+    expect(f.writes.some((w) => w.path.endsWith("/sign"))).toBe(false);
     // Avoid a native print dialog in the isolated browser test.
     await page.evaluate(() => {
       Object.defineProperty(HTMLIFrameElement.prototype, "contentWindow", {
@@ -443,6 +607,7 @@ for (const lang of ["ar", "en"]) {
       .toBe(1);
     expect(f.writes.find((w) => w.path.endsWith("/print")).body).toEqual({
       templateId: "template",
+      version: 2,
     });
     expect(f.previews.at(-1).values.medicines).toContain(
       "Entered dose instruction",
@@ -461,6 +626,81 @@ for (const lang of ["ar", "en"]) {
       .selectOption("");
     await expect(output).toHaveCount(0);
     await expect(print).toBeDisabled();
+  });
+}
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} signed prescription saves its amendment without a reason`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const original = {
+      id: "signed-rx",
+      patientId: "p1",
+      visitId: "v1",
+      kind: "prescription",
+      status: "signed",
+      version: 2,
+      createdAt: "2026-10-18T10:00:00Z",
+      body: {
+        medicines: [
+          {
+            medicineId: "m1",
+            doseId: "d1",
+            name: "Test medicine A",
+            nameAr: "دواء اختبار أ",
+            nameEn: "Test medicine A",
+            amount: 2,
+            unit: "ml",
+            schedule: "Entered frequency",
+          },
+        ],
+        instructions: "Original instructions",
+        templateId: "template",
+      },
+    };
+    const f = await fixture(page, {
+      lang,
+      records: [original],
+      permissions: ["clinical.read", "clinical.write", "records.print"],
+    });
+    await page
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await expect(
+      page.getByLabel(
+        ar ? "سبب تعديل الروشتة" : "Prescription amendment reason",
+      ),
+    ).toHaveCount(0);
+    await page
+      .getByLabel(
+        ar ? "تعليمات إضافية للروشتة" : "Additional prescription instructions",
+      )
+      .fill("Updated signed prescription instructions");
+    const print = page.getByRole("button", {
+      name: ar ? "طباعة" : "Print",
+      exact: true,
+    });
+    await expect(print).toBeDisabled();
+    await page
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect
+      .poll(() => f.writes.filter((w) => w.path.endsWith("/amend")).length)
+      .toBe(1);
+    const amendment = f.writes.find((w) => w.path.endsWith("/amend"));
+    expect(amendment.method).toBe("POST");
+    expect(amendment.path).toContain("/records/signed-rx/amend");
+    expect(amendment.body.version).toBe(2);
+    expect(amendment.body.body.instructions).toBe(
+      "Updated signed prescription instructions",
+    );
+    expect(amendment.body).not.toHaveProperty("reason");
+    expect(f.records.find((r) => r.id === "signed-rx")).toEqual(original);
+    expect(f.records[0]).toMatchObject({
+      sourceId: "signed-rx",
+      status: "draft",
+    });
+    await expect(print).toBeEnabled();
   });
 }
 test("prescription failed or pending preview cannot print stale content", async ({
@@ -490,40 +730,97 @@ test("prescription failed or pending preview cannot print stale content", async 
 });
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} failed preview can retry after an empty server response without losing the unsaved layout or examples`, async ({ page }) => {
+  test(`${lang} failed preview can retry after an empty server response without losing the unsaved layout or examples`, async ({
+    page,
+  }) => {
     const ar = lang === "ar";
-    const f = await fixture(page, { mode: "printing", lang, permissions: ["printing.manage", "printing.create"] });
+    const f = await fixture(page, {
+      mode: "printing",
+      lang,
+      permissions: ["printing.manage", "printing.create"],
+    });
     f.failEmpty();
-    await page.getByRole("button", { name: ar ? "إضافة" : "Add", exact: true }).click();
-    await page.getByLabel(ar ? "الاسم" : "Name", { exact: true }).fill("Retained unsaved layout");
-    await page.getByLabel(ar ? "عدد الأدوية في الصف" : "Medicines per row").selectOption("2");
-    await page.getByRole("button", { name: ar ? "دواء اختبار أ" : "Test medicine A", exact: true }).click();
+    await page
+      .getByRole("button", { name: ar ? "إضافة" : "Add", exact: true })
+      .click();
+    await page
+      .getByLabel(ar ? "الاسم" : "Name", { exact: true })
+      .fill("Retained unsaved layout");
+    await page
+      .getByLabel(ar ? "عدد الأدوية في الصف" : "Medicines per row")
+      .selectOption("2");
+    await page
+      .getByRole("button", {
+        name: ar ? "دواء اختبار أ" : "Test medicine A",
+        exact: true,
+      })
+      .click();
     await page.getByRole("button", { name: ar ? "جرعة أ" : "Dose A" }).click();
-    await page.getByLabel(ar ? "تعليمات إضافية للروشتة" : "Additional prescription instructions").fill("Retained preview instructions");
-    await expect.poll(() => f.previews.at(-1)?.values.instructions).toBe("Retained preview instructions");
-    await expect(page.getByRole("alert")).toHaveText(ar ? "تعذر تجهيز معاينة الطباعة. تحقق من الاتصال ثم أعد المحاولة." : "Could not prepare the print preview. Check the connection and try again.");
-    const download = page.getByRole("button", { name: ar ? "تنزيل نسخة اختبار الطباعة" : "Download a print-test copy", exact: true });
+    await page
+      .getByLabel(
+        ar ? "تعليمات إضافية للروشتة" : "Additional prescription instructions",
+      )
+      .fill("Retained preview instructions");
+    await expect
+      .poll(() => f.previews.at(-1)?.values.instructions)
+      .toBe("Retained preview instructions");
+    await expect(page.getByRole("alert")).toHaveText(
+      ar
+        ? "تعذر تجهيز معاينة الطباعة. تحقق من الاتصال ثم أعد المحاولة."
+        : "Could not prepare the print preview. Check the connection and try again.",
+    );
+    const download = page.getByRole("button", {
+      name: ar ? "تنزيل نسخة اختبار الطباعة" : "Download a print-test copy",
+      exact: true,
+    });
     await expect(download).toBeDisabled();
     await expect(page.locator(".prescription-overlay")).toHaveCount(0);
     const failedBody = structuredClone(f.previews.at(-1));
-    await page.screenshot({path: test.info().outputPath(`preview-empty-error-${lang}.png`), fullPage: true});
+    await page.screenshot({
+      path: test.info().outputPath(`preview-empty-error-${lang}.png`),
+      fullPage: true,
+    });
     f.recover();
     f.delay();
     const beforeRetry = f.previews.length;
-    await page.getByRole("button", { name: ar ? "إعادة تجهيز المعاينة" : "Retry preview", exact: true }).click();
+    await page
+      .getByRole("button", {
+        name: ar ? "إعادة تجهيز المعاينة" : "Retry preview",
+        exact: true,
+      })
+      .click();
     await expect.poll(() => f.previews.length).toBeGreaterThan(beforeRetry);
-    await expect(page.getByRole("button", { name: ar ? "إعادة تجهيز المعاينة" : "Retry preview", exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole("button", {
+        name: ar ? "إعادة تجهيز المعاينة" : "Retry preview",
+        exact: true,
+      }),
+    ).toHaveCount(0);
     await expect(download).toBeDisabled();
     f.release();
-    await expect(page.locator(".prescription-preview-panel")).toHaveAttribute("data-ready", "true");
+    await expect(page.locator(".prescription-preview-panel")).toHaveAttribute(
+      "data-ready",
+      "true",
+    );
     expect(f.previews.at(-1)).toEqual(failedBody);
-    await expect(page.getByLabel(ar ? "الاسم" : "Name", { exact: true })).toHaveValue("Retained unsaved layout");
-    await expect(page.getByLabel(ar ? "عدد الأدوية في الصف" : "Medicines per row")).toHaveValue("2");
-    await expect(page.getByLabel(ar ? "تعليمات إضافية للروشتة" : "Additional prescription instructions")).toHaveValue("Retained preview instructions");
+    await expect(
+      page.getByLabel(ar ? "الاسم" : "Name", { exact: true }),
+    ).toHaveValue("Retained unsaved layout");
+    await expect(
+      page.getByLabel(ar ? "عدد الأدوية في الصف" : "Medicines per row"),
+    ).toHaveValue("2");
+    await expect(
+      page.getByLabel(
+        ar ? "تعليمات إضافية للروشتة" : "Additional prescription instructions",
+      ),
+    ).toHaveValue("Retained preview instructions");
     await expect(download).toBeEnabled();
     expect(f.writes).toHaveLength(0);
     expect(f.records).toHaveLength(0);
-    await page.screenshot({path: test.info().outputPath(`preview-recovered-${lang}.png`), fullPage: true});
+    await page.screenshot({
+      path: test.info().outputPath(`preview-recovered-${lang}.png`),
+      fullPage: true,
+    });
   });
 }
 
@@ -590,7 +887,10 @@ test("legacy administration preview uses flow without changing the published rev
   await page.getByRole("button", { name: "جرعة أ" }).click();
   await expect
     .poll(() => f.previews.at(-1)?.body?.prescriptionStyle)
-    .toBeUndefined();
+    .toMatchObject({ medicineLanguage: "ar", doseLanguage: "ar" });
+  expect(
+    f.templateRows.find((row) => row.id === "template").body.prescriptionStyle,
+  ).toBeUndefined();
 });
 
 test("every flow sheet repeats its reference and waits for the last image before readiness", async ({
@@ -835,8 +1135,9 @@ test("actual flow renderer shows continuation sheets and downloads their PDF", a
     { timeout: 30000 },
   );
   expect(
-    f.previews.at(-1).body.fields.find((field: any) => field.key === "instructions")
-      .rtl,
+    f.previews
+      .at(-1)
+      .body.fields.find((field: any) => field.key === "instructions").rtl,
   ).toBe(true);
   expect(f.previews.at(-1).values.instructions.split("\n")[0]).toBe(
     arabicInstruction,
@@ -855,7 +1156,7 @@ test("actual flow renderer shows continuation sheets and downloads their PDF", a
         ),
       ),
     );
-  expect(sheets.join("\n")).toContain("Extra medicine 7");
+  expect(sheets.join("\n")).toContain("دواء إضافي 7");
   expect(sheets.join("\n")).toContain("Final flow instruction");
   for (const sheet of sheets) expect(sheet).toContain('viewBox="0 0 148 210"');
   await page.screenshot({
@@ -877,7 +1178,7 @@ test("actual flow renderer shows continuation sheets and downloads their PDF", a
   expect(f.writes).toHaveLength(0);
   expect(f.records).toHaveLength(0);
 });
-test("first history fields appear with no selectors or Add buttons and blank rows stay unknown", async ({
+test("first history fields use inline actions and blank rows stay unknown", async ({
   page,
 }) => {
   const f = await fixture(page, { mode: "history" });
@@ -891,9 +1192,7 @@ test("first history fields appear with no selectors or Add buttons and blank row
     chronic = page.locator('[data-kind="condition"]');
   await expect(allergy.getByLabel("الاسم", { exact: true })).toBeEnabled();
   await expect(chronic.getByLabel("الاسم", { exact: true })).toBeEnabled();
-  await expect(
-    page.getByRole("button", { name: "إضافة", exact: true }),
-  ).toHaveCount(0);
+  await expect(page.locator(".medical-history-add")).toHaveCount(2);
   await page.locator('[name="birthHistory"]').fill("Narrative only");
   await page.getByRole("button", { name: "حفظ", exact: true }).click();
   await expect(
@@ -913,8 +1212,15 @@ test("first history fields appear with no selectors or Add buttons and blank row
   await chronic.getByLabel("الاسم", { exact: true }).fill("Entered condition");
   await page.getByRole("button", { name: "حفظ", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "إضافة", exact: true }),
-  ).toHaveCount(2);
+    page.getByRole("button", { name: "تعديل", exact: true }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "تعديل", exact: true }).click();
+  await expect(
+    allergy.getByRole("button", { name: "إضافة حساسية جديدة", exact: true }),
+  ).toBeEnabled();
+  await expect(
+    chronic.getByRole("button", { name: "إضافة مرض مزمن جديد", exact: true }),
+  ).toBeEnabled();
   expect(f.writes[1].body.body.profile).toMatchObject({
     allergyAssessment: "recorded",
     conditionAssessment: "recorded",
@@ -992,6 +1298,155 @@ test("paper settings upload the reference and save a preprinted medicine layout 
     fullPage: true,
   });
 });
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} independent medicine and dose print languages survive reload and reach the doctor`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await page.setViewportSize({ width: ar ? 390 : 1280, height: 900 });
+    const f = await fixture(page, {
+      mode: "printing",
+      lang,
+      permissions: [
+        "printing.manage",
+        "printing.create",
+        "clinical.read",
+        "clinical.write",
+        "clinical.create",
+        "records.print",
+      ],
+    });
+    await page
+      .getByRole("button", { name: ar ? "إضافة" : "Add", exact: true })
+      .click();
+    await page
+      .getByLabel(ar ? "الاسم" : "Name", { exact: true })
+      .fill("Language layout");
+    const medicineLabel = ar ? "لغة اسم الدواء" : "Medicine name language";
+    const doseLabel = ar ? "لغة الجرعة" : "Dose language";
+    const medicineLanguage = ar ? "en" : "ar",
+      doseLanguage = ar ? "ar" : "en";
+    await page
+      .getByRole("combobox", { name: medicineLabel, exact: true })
+      .selectOption(medicineLanguage);
+    await page
+      .getByRole("combobox", { name: doseLabel, exact: true })
+      .selectOption(doseLanguage);
+    await page.locator(".print-formatting").screenshot({
+      path: test.info().outputPath("prescription-language-settings.png"),
+    });
+    await page
+      .getByRole("button", {
+        name: ar ? "دواء اختبار أ" : "Test medicine A",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("button", { name: ar ? "جرعة أ" : "Dose A", exact: true })
+      .click();
+    await expect
+      .poll(() => f.previews.at(-1)?.medicines?.[0]?.medicineId)
+      .toBe("m1");
+    await expect
+      .poll(() => f.previews.at(-1)?.body.prescriptionStyle)
+      .toMatchObject({ medicineLanguage, doseLanguage });
+    expect(f.previews.at(-1).medicines[0]).toMatchObject({
+      nameAr: "دواء اختبار أ",
+      nameEn: "Test medicine A",
+      doseNameAr: "جرعة أ",
+      doseNameEn: "Dose A",
+      amount: 2,
+      unit: "ml",
+    });
+    await page
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    const saved = f.writes.find((write) =>
+      write.path.endsWith("/print-templates"),
+    );
+    expect(saved.body.body.prescriptionStyle).toMatchObject({
+      medicineLanguage,
+      doseLanguage,
+    });
+    await page.reload();
+    await page.addScriptTag({ content: code });
+    await page
+      .getByRole("cell", { name: "Language layout", exact: true })
+      .click();
+    await expect(
+      page.getByRole("combobox", { name: medicineLabel, exact: true }),
+    ).toHaveValue(medicineLanguage);
+    await expect(
+      page.getByRole("combobox", { name: doseLabel, exact: true }),
+    ).toHaveValue(doseLanguage);
+    await expect(
+      page.getByRole("combobox", { name: medicineLabel, exact: true }),
+    ).toBeDisabled();
+    await page
+      .getByLabel(
+        ar
+          ? "طبعت نسخة اختبار وراجعت مواضع الأدوية والتعليمات"
+          : "I printed a test and checked medicine and instruction positions",
+      )
+      .check();
+    await page
+      .getByLabel(ar ? "ملاحظات اختبار الطباعة" : "Print-test notes")
+      .fill("Synthetic print test");
+    await page
+      .getByRole("button", {
+        name: ar ? "اعتماد القالب للطبيب" : "Publish layout for the doctor",
+        exact: true,
+      })
+      .click();
+    await expect
+      .poll(
+        () =>
+          f.writes.filter((write) => write.path.endsWith("/publish")).length,
+      )
+      .toBe(1);
+    await page
+      .getByRole("button", { name: "Doctor view", exact: true })
+      .click();
+    await page
+      .getByRole("button", {
+        name: ar ? "دواء اختبار ب" : "Test medicine B",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("button", { name: ar ? "جرعة ج" : "Dose C", exact: true })
+      .click();
+    await expect
+      .poll(() => f.previews.at(-1)?.medicines?.[0]?.medicineId)
+      .toBe("m2");
+    expect(f.previews.at(-1).body.prescriptionStyle).toMatchObject({
+      medicineLanguage,
+      doseLanguage,
+    });
+    if (process.env.PRAXISRX_PRINT_RENDERER) {
+      await expect(page.locator(".prescription-overlay")).toBeVisible();
+      await expect
+        .poll(async () =>
+          page
+            .locator(".prescription-overlay")
+            .evaluate(async (image) =>
+              (await fetch((image as HTMLImageElement).src)).text(),
+            ),
+        )
+        .toContain(
+          medicineLanguage === "ar" ? "دواء اختبار ب" : "Test medicine B",
+        );
+      const svg = await page
+        .locator(".prescription-overlay")
+        .evaluate(async (image) =>
+          (await fetch((image as HTMLImageElement).src)).text(),
+        );
+      expect(svg).toContain(doseLanguage === "ar" ? "جرعة ج" : "Dose C");
+    }
+    expect(f.records).toHaveLength(0);
+  });
+}
+
 test("saved prescription formatting survives reload and drives the doctor's preview", async ({
   page,
 }) => {
@@ -1176,8 +1631,12 @@ for (const [lang, width] of [
         .evaluate(async (image: HTMLImageElement) =>
           (await fetch(image.src)).text(),
         );
-      expect(svg).toContain('aria-label="1. Test medicine A"');
-      expect(svg).toContain('aria-label="2. Test medicine B"');
+      expect(svg).toContain(
+        `aria-label="1. ${ar ? "دواء اختبار أ" : "Test medicine A"}"`,
+      );
+      expect(svg).toContain(
+        `aria-label="2. ${ar ? "دواء اختبار ب" : "Test medicine B"}"`,
+      );
       expect(svg).toContain('stroke-width="0.2"');
     }
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -1190,7 +1649,7 @@ for (const [lang, width] of [
   });
 }
 
-test("prescription signing remains available without print permission", async ({
+test("saved prescription has no signing control and respects missing print permission", async ({
   page,
 }) => {
   const f = await fixture(page, {
@@ -1208,10 +1667,10 @@ test("prescription signing remains available without print permission", async ({
     page.getByRole("button", { name: "تعديل", exact: true }),
   ).toBeEnabled();
   await expect(page.getByRole("checkbox")).toHaveCount(0);
-  await page.getByRole("button", { name: "توقيع الروشتة" }).click();
-  await expect
-    .poll(() => f.writes.filter((w) => w.path.endsWith("/sign")).length)
-    .toBe(1);
+  await expect(page.getByRole("button", { name: "توقيع الروشتة" })).toHaveCount(
+    0,
+  );
+  expect(f.writes.some((w) => w.path.endsWith("/sign"))).toBe(false);
   await expect(
     page.getByRole("button", { name: "طباعة", exact: true }),
   ).toHaveCount(0);

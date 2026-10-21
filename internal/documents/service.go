@@ -220,7 +220,7 @@ func (s *Service) preview(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	b, svg, err := Render(p.Body, p.Values, p.Medicines)
+	b, svg, err := Render(prescriptionDisplayLayout(p.Body, r.Header.Get("Accept-Language")), p.Values, p.Medicines)
 	if err != nil {
 		core.Fail(w, r, core.E("layout_overflow_or_invalid", 422))
 		return
@@ -305,6 +305,7 @@ type Artifact struct {
 func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 	var p struct {
 		TemplateID string `json:"templateId"`
+		Version    *int64 `json:"version,omitempty"`
 	}
 	if err := core.Decode(r, &p); err != nil {
 		core.Fail(w, r, err)
@@ -329,15 +330,22 @@ func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 		if actor.Portal != "staff" || !(actor.Can("records.read") || actor.Can("clinical.read")) {
 			return nil, core.E("forbidden", 403)
 		}
-		var patient, body, status, name, dob, signedAt, physician string
+		var patient, body, kind, status, name, dob, signedAt, createdAt, physician string
 		var dobEstimated bool
 		var version int64
-		err := tx.QueryRowContext(r.Context(), "SELECT r.patient_id,r.body,r.status,r.version,p.name,p.dob,p.dob_estimated,coalesce(r.signed_at,''),coalesce(u.name,'') FROM records r JOIN patients p ON p.id=r.patient_id LEFT JOIN users u ON u.id=r.signed_by WHERE r.id=? AND "+core.ExternalSignedRecord, r.PathValue("id")).Scan(&patient, &body, &status, &version, &name, &dob, &dobEstimated, &signedAt, &physician)
+		err := tx.QueryRowContext(r.Context(), "SELECT r.patient_id,r.body,r.kind,r.status,r.version,p.name,p.dob,p.dob_estimated,coalesce(r.signed_at,''),r.created_at,coalesce(CASE WHEN r.kind='prescription' AND r.status='draft' THEN creator.name ELSE u.name END,'') FROM records r JOIN patients p ON p.id=r.patient_id LEFT JOIN users u ON u.id=r.signed_by LEFT JOIN users creator ON creator.id=r.created_by WHERE r.id=? AND "+core.ExternalSignedRecord, r.PathValue("id")).Scan(&patient, &body, &kind, &status, &version, &name, &dob, &dobEstimated, &signedAt, &createdAt, &physician)
 		if err != nil {
 			return nil, err
 		}
-		if status != "signed" || signedAt == "" || name == "" || dob == "" {
+		savedPrescription := kind == "prescription" && status == "draft"
+		if (!savedPrescription && (status != "signed" || signedAt == "")) || name == "" || dob == "" {
 			return nil, core.E("signed_patient_context_required", 409)
+		}
+		if savedPrescription && p.Version == nil {
+			return nil, core.E("version_required", 400)
+		}
+		if p.Version != nil && *p.Version != version {
+			return nil, core.E("conflict", 409)
 		}
 		t, err := scanTemplate(tx.QueryRowContext(r.Context(), "SELECT "+templateCols+" FROM print_templates WHERE id=?", p.TemplateID))
 		if err != nil {
@@ -350,15 +358,22 @@ func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 		if err = json.Unmarshal([]byte(body), &clinical); err != nil {
 			return nil, err
 		}
-		signedTime, err := time.Parse(time.RFC3339Nano, signedAt)
+		recordAt := signedAt
+		if savedPrescription {
+			recordAt = createdAt
+		}
+		recordTime, err := time.Parse(time.RFC3339Nano, recordAt)
 		if err != nil {
+			if savedPrescription {
+				return nil, core.E("invalid_record_timestamp", 422)
+			}
 			return nil, core.E("invalid_signature_timestamp", 422)
 		}
 		zone, err := time.LoadLocation("Africa/Cairo")
 		if err != nil {
 			return nil, err
 		}
-		values := map[string]string{"patientName": name, "dob": patientDOBText(dob, dobEstimated), "recordDate": signedTime.In(zone).Format("2006-01-02 15:04"), "physician": physician}
+		values := map[string]string{"patientName": name, "dob": patientDOBText(dob, dobEstimated), "recordDate": recordTime.In(zone).Format("2006-01-02 15:04"), "physician": physician}
 		if t.Body.Preprinted {
 			values = map[string]string{}
 		}
@@ -381,7 +396,7 @@ func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 		if err = addClinicTemplateValues(r.Context(), tx, values); err != nil {
 			return nil, err
 		}
-		pdf, _, err := Render(t.Body, values, recordMedicines(clinical["medicines"]))
+		pdf, _, err := Render(prescriptionDisplayLayout(t.Body, r.Header.Get("Accept-Language")), values, recordMedicines(clinical["medicines"]))
 		if err != nil {
 			return nil, core.E("layout_overflow_or_invalid", 422)
 		}

@@ -12,12 +12,16 @@ type MasterItem struct {
 	Doses    []MedicationDose `json:"doses,omitempty"`
 }
 type ClinicalMasters struct {
-	Medications          []MasterItem       `json:"medications"`
-	Diagnoses            []MasterItem       `json:"diagnoses"`
-	Allergens            []MasterItem       `json:"allergens"`
-	Investigations       []MasterItem       `json:"investigations"`
-	ExaminationFields    []ExaminationField `json:"examinationFields,omitempty"`
-	MedicalHistoryFields []ExaminationField `json:"medicalHistoryFields"`
+	Medications                     []MasterItem         `json:"medications"`
+	Diagnoses                       []MasterItem         `json:"diagnoses"`
+	Allergens                       []MasterItem         `json:"allergens"`
+	Investigations                  []MasterItem         `json:"investigations"`
+	ExaminationFields               []ExaminationField   `json:"examinationFields,omitempty"`
+	MedicalHistoryFields            []ExaminationField   `json:"medicalHistoryFields"`
+	VaccinationHistoryFields        []ExaminationField   `json:"vaccinationHistoryFields"`
+	VaccinationAdministrationFields []ExaminationField   `json:"vaccinationAdministrationFields"`
+	VaccinationRecommendationFields []ExaminationField   `json:"vaccinationRecommendationFields"`
+	VaccinationSchedule             *VaccinationSchedule `json:"vaccinationSchedule,omitempty"`
 }
 
 func (m ClinicalMasters) Valid() bool {
@@ -36,5 +40,5 @@ func (m ClinicalMasters) Valid() bool {
 			}
 		}
 	}
-	return ValidExaminationFields(m.ExaminationFields) && ValidMedicalHistoryFields(m.MedicalHistoryFields)
+	return ValidExaminationFields(m.ExaminationFields) && ValidMedicalHistoryFields(m.MedicalHistoryFields) && ValidExaminationFields(m.VaccinationHistoryFields) && ValidExaminationFields(m.VaccinationAdministrationFields) && ValidExaminationFields(m.VaccinationRecommendationFields) && (m.VaccinationSchedule == nil || m.VaccinationSchedule.Valid())
 }

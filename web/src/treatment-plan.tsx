@@ -60,7 +60,7 @@ export function TreatmentPlan({
               }
             }
             onDraft={(fields) => {
-              drafts.current[key] = { fields, medicines: [], task: false };
+              drafts.current[key] = { fields, medicines: [] };
             }}
             onSubmit={async (v) => {
               if (!v.instructions?.trim())
@@ -77,13 +77,7 @@ export function TreatmentPlan({
                   ? {
                       version: current.version,
                       body: { ...body, instructions: v.instructions },
-                      ...(signed
-                        ? {
-                            reason: ar
-                              ? "تحديث خطة العلاج"
-                              : "Update treatment plan",
-                          }
-                        : {}),
+                      reason: ar ? "تحديث خطة العلاج" : "Update treatment plan",
                     }
                   : {
                       patientId,

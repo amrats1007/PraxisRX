@@ -39,7 +39,11 @@ func (s *Service) bookingPosition(w http.ResponseWriter, r *http.Request) {
 }
 
 func appointmentWithPosition(ctx context.Context, q queryer, id string) (map[string]any, error) {
-	return one(ctx, q, `SELECT a.*,`+bookingPositionFields+`,p.name AS patient_name,`+patientNumberFields+` FROM appointments a JOIN patients p ON p.id=a.patient_id`+bookingPositionJoin+` WHERE a.id=?`, id)
+	row, err := one(ctx, q, `SELECT a.*,`+bookingPositionFields+`,p.name AS patient_name,`+patientNumberFields+` FROM appointments a JOIN patients p ON p.id=a.patient_id`+bookingPositionJoin+` WHERE a.id=?`, id)
+	if err == nil {
+		err = addAppointmentDoctorNotes(ctx, q, core.ActorFrom(ctx), []map[string]any{row})
+	}
+	return row, err
 }
 
 // Each shifted reservation gets its own version, operational history and

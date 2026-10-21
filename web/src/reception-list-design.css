@@ -170,8 +170,8 @@
 
 .app-shell[data-reception="true"]
   .reception-desk
-  .reception-booking-header-controls
-  > input.reception-booking-date {
+  :is(.reception-booking-header-controls, .reception-queue-counts)
+  > input.reception-list-date {
   min-width: 0;
   width: 144px;
   max-width: 100%;
@@ -233,6 +233,7 @@
   grid-column: 2;
   grid-row: 1;
   justify-self: center;
+  align-items: center;
   flex-wrap: nowrap;
   gap: 5px;
   margin: 0;
@@ -341,6 +342,112 @@
   }
 }
 
+.reception-desk .reception-panel > header[data-header-probe="true"] {
+  position: fixed;
+  inset: 0 auto auto 0;
+  display: flex;
+  width: max-content;
+  max-width: none;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.reception-desk .reception-panel > header[data-header-probe="true"] > * {
+  flex: 0 0 auto;
+  width: max-content;
+  max-width: none;
+}
+
+.reception-desk
+  .reception-panel
+  > header[data-header-probe="true"]
+  :is(
+    .reception-queue-counts,
+    .reception-booking-header-controls,
+    .reception-booking-statuses
+  ) {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.reception-desk
+  .reception-panel
+  > header[data-header-probe="true"]
+  .reception-counts
+  > button {
+  padding-inline: 7px;
+}
+
+@media (min-width: 901px) {
+  .reception-desk[data-layout="split"]
+    .reception-panels[data-resizable="true"]
+    .reception-panel
+    > header {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .reception-desk[data-layout="split"]
+    .reception-panels[data-resizable="true"]
+    .reception-panel-header-actions {
+    grid-column: 3;
+  }
+
+  .reception-desk[data-layout="split"]
+    .reception-panels[data-resizable="true"]
+    .reception-panel
+    > header
+    :is(.reception-queue-counts, .reception-booking-header-controls) {
+    grid-column: 2;
+    grid-row: 1;
+    flex-wrap: nowrap;
+  }
+
+  .reception-desk[data-layout="split"]
+    .reception-panels[data-resizable="true"]
+    .reception-panel
+    > header
+    :is(
+      .reception-queue-counts,
+      .reception-booking-header-controls,
+      .reception-booking-statuses
+    ) {
+    gap: 6px;
+  }
+
+  .reception-desk[data-layout="split"]
+    .reception-panels[data-resizable="true"]
+    .reception-panel
+    > header
+    .reception-counts
+    > button {
+    padding-inline: 7px;
+  }
+
+  .reception-desk[data-layout="split"]
+    .reception-panels[data-resizable="true"][data-compact-headers="true"]
+    .reception-panel
+    > header:not([data-header-probe]) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .reception-desk[data-layout="split"]
+    .reception-panels[data-resizable="true"][data-compact-headers="true"]
+    .reception-panel
+    > header:not([data-header-probe])
+    > .reception-panel-header-actions {
+    grid-column: 2;
+  }
+
+  .reception-desk[data-layout="split"]
+    .reception-panels[data-resizable="true"][data-compact-headers="true"]
+    .reception-panel
+    > header:not([data-header-probe])
+    > :is(.reception-queue-counts, .reception-booking-header-controls) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
 @media (max-width: 900px) {
   .reception-desk .reception-panels > .reception-panel {
     width: 100%;
@@ -389,6 +496,14 @@
   height: 14px;
 }
 
+.reception-desk .reception-time-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.reception-desk .reception-list-table .reception-event-time-badge,
 .reception-desk
   .reception-queue-panel
   .reception-list-table
@@ -403,6 +518,7 @@
   white-space: nowrap;
 }
 
+.reception-desk .reception-list-table .reception-event-time-badge > span,
 .reception-desk
   .reception-queue-panel
   .reception-list-table
@@ -458,14 +574,16 @@
   font-weight: 700;
   line-height: var(--line-label);
   text-align: start;
-  white-space: normal;
-  overflow: visible;
+  white-space: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
   text-overflow: clip;
   overflow-wrap: anywhere;
 }
 
 .reception-desk .reception-list-table .reception-child .patient-name-text {
-  white-space: normal;
+  white-space: nowrap;
   overflow: visible;
   text-overflow: clip;
 }
@@ -885,7 +1003,7 @@
 
 .reception-desk
   .reception-list-table
-  .reception-badge-strip
+  .reception-badge-strip[data-overflow]
   .reception-row-secondary {
   position: relative;
   flex-wrap: nowrap;
@@ -1111,6 +1229,20 @@
 
 .reception-desk
   .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  .reception-child-heading {
+  min-width: max-content;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
+  .reception-child {
+  width: max-content;
+  max-width: none;
+  overflow: visible;
+}
+
+.reception-desk
+  .reception-list-table.reception-queue-table[data-presentation="ledger"]
   :is(th, td)[data-column="age"] {
   width: 180px;
 }
@@ -1162,9 +1294,9 @@
   .reception-list-table.reception-queue-table[data-presentation="ledger"]
   .reception-row-notes {
   position: absolute;
-  inset-inline: 48px 8px;
+  inset-inline: var(--reception-notes-start, 48px) 8px;
   bottom: 8px;
-  max-width: calc(100% - 56px);
+  max-width: calc(100% - var(--reception-notes-start, 48px) - 8px);
   margin: 0;
 }
 
@@ -1389,6 +1521,21 @@
 }
 
 @media (max-width: 720px) {
+  .reception-desk
+    .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    .reception-child-heading {
+    min-width: 0;
+  }
+
+  .reception-desk
+    .reception-list-table.reception-queue-table[data-presentation="ledger"]
+    .reception-child {
+    width: auto;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
   .reception-desk .reception-panel > header {
     min-height: 56px;
     padding: 10px 12px;
@@ -1529,8 +1676,8 @@
   .reception-desk
     .reception-list-table.reception-queue-table[data-presentation="ledger"]
     .reception-row-notes {
-    inset-inline: 52px 12px;
-    max-width: calc(100% - 64px);
+    inset-inline: var(--reception-notes-start, 52px) 12px;
+    max-width: calc(100% - var(--reception-notes-start, 52px) - 12px);
   }
 
   .reception-desk

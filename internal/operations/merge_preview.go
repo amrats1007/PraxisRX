@@ -48,10 +48,6 @@ func mergeReview(ctx context.Context, q queryer, source, target string) (map[str
 	if err != nil {
 		return nil, err
 	}
-	tasks, err := rows(ctx, q, "SELECT patient_id,kind,status,COUNT(*) AS count FROM tasks WHERE "+family+" AND status IN ('pending','review') GROUP BY patient_id,kind,status ORDER BY patient_id,kind,status", source, target)
-	if err != nil {
-		return nil, err
-	}
 	bindings, err := rows(ctx, q, "SELECT b.id AS binding_id,u.name AS contact_name,b.relationship FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.patient_id=? AND b.revoked_at IS NULL ORDER BY b.id LIMIT 1001", source)
 	if err != nil {
 		return nil, err
@@ -63,7 +59,7 @@ func mergeReview(ctx context.Context, q queryer, source, target string) (map[str
 	if len(appointments) > 1000 || len(bindings) > 1000 || len(visits) > 1000 {
 		conflicts = append(conflicts, "merge_preview_too_large")
 	}
-	out := map[string]any{"source": a, "target": b, "activeAppointments": appointments, "openVisits": visits, "pendingTaskCounts": tasks, "bindingDecisions": bindings, "conflicts": conflicts}
+	out := map[string]any{"source": a, "target": b, "activeAppointments": appointments, "openVisits": visits, "bindingDecisions": bindings, "conflicts": conflicts}
 	raw, err := json.Marshal(out)
 	if err != nil {
 		return nil, err

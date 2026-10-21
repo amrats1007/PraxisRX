@@ -24,8 +24,8 @@ import (
 	"unicode/utf8"
 )
 
-var Permissions = append(append(core.UpgradePermissions([]string{"patients.read", "patients.register", "patients.merge", "guardians.manage", "appointments.manage", "appointments.review", "queue.read", "queue.manage", "visits.manage", "visits.intake", "clinical.read", "clinical.write", "clinical.sign", "clinical.restrict", "results.capture", "vaccinations.administer", "records.read", "records.print", "tasks.manage", "stock.manage", "payments.record", "payments.verify", "refunds.request", "refunds.approve", "refunds.execute", "chat.use", "reports.read", "settings.manage", "users.manage", "attachments.upload", "printing.manage", "backup.manage"}), core.ReadPermissions...), core.ApplicationPermissions()...)
-var SecretaryPermissions = core.UpgradeReadPermissions(core.UpgradePermissions([]string{"patients.read", "patients.register", "guardians.manage", "appointments.manage", "visits.manage", "visits.intake", "results.capture", "tasks.manage", "payments.record", "payments.verify", "refunds.request", "chat.use", "attachments.upload"}))
+var Permissions = append(append(core.UpgradePermissions([]string{"patients.read", "patients.register", "patients.merge", "guardians.manage", "appointments.manage", "appointments.review", "queue.read", "queue.manage", "visits.manage", "visits.intake", "clinical.read", "clinical.write", "clinical.sign", "clinical.restrict", "results.capture", "vaccinations.administer", "records.read", "records.print", "stock.manage", "payments.record", "payments.verify", "refunds.request", "refunds.approve", "refunds.execute", "chat.use", "reports.read", "settings.manage", "users.manage", "attachments.upload", "printing.manage", "backup.manage"}), core.ReadPermissions...), core.ApplicationPermissions()...)
+var SecretaryPermissions = core.UpgradeReadPermissions(core.UpgradePermissions([]string{"patients.read", "patients.register", "guardians.manage", "appointments.manage", "visits.manage", "visits.intake", "results.capture", "payments.record", "payments.verify", "refunds.request", "chat.use", "attachments.upload"}))
 
 type Options struct {
 	Development       bool
@@ -288,6 +288,8 @@ func (s *Service) Register(m *http.ServeMux) {
 	m.Handle("POST /api/v1/staff/users/{id}/access", s.Middleware("users.manage", s.access))
 	m.Handle("GET /api/v1/staff/permissions", s.Middleware("users.manage", func(w http.ResponseWriter, r *http.Request) { core.Reply(w, 200, activePermissions()) }))
 	m.Handle("GET /api/v1/staff/settings", s.Middleware("settings.manage", s.settings))
+	m.Handle("GET /api/v1/staff/growth-standards", s.Middleware("clinical.read|clinical.write|clinical.create|settings.manage", s.growthStandards))
+	m.Handle("GET /api/v1/staff/registration-sources", s.Middleware("patients.read|appointments.manage|visits.manage|queue.read|queue.manage|visits.intake|clinical.read|reports.read|settings.manage", s.registrationSources))
 	m.Handle("PUT /api/v1/staff/settings/{key}", s.Middleware("settings.manage", s.saveSetting))
 	m.Handle("GET /api/v1/staff/policies", s.Middleware("settings.manage", s.policies))
 	m.Handle("POST /api/v1/staff/policies", s.Middleware("settings.manage", s.savePolicy))
@@ -353,7 +355,7 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 		if _, err := tx.Exec("INSERT INTO users(id,portal,username,name,password_hash,permissions,created_at) VALUES(?,?,?,?,?,?,?)", a.ID, a.Portal, strings.ToLower(b.Username), a.Name, hash, core.JSON(a.Permissions), core.Time(s.e.Now())); err != nil {
 			return nil, err
 		}
-		defaults := map[string]any{"clinic": b.Clinic, "schedule": b.Schedule, "vitals": map[string]any{"fields": []map[string]any{{"key": "chiefComplaint", "nameAr": "الشكوى الرئيسية", "nameEn": "Chief complaint", "required": true}, {"key": "weight", "nameAr": "الوزن", "nameEn": "Weight", "unit": "kg", "required": true}, {"key": "temperature", "nameAr": "درجة الحرارة", "nameEn": "Temperature", "unit": "°C", "required": true}, {"key": "height", "nameAr": "الطول", "nameEn": "Height", "unit": "cm", "required": false}}}, "paymentChannels": []any{}, "refundPolicy": map[string]any{"requiresApproval": true}, "taskRules": []any{}, "security": map[string]any{"remoteStaffEnabled": false, "remoteGuardianEnabled": false}, "backup": map[string]any{"intervalMinutes": 15, "cloudR2Enabled": false}}
+		defaults := map[string]any{"clinic": b.Clinic, "schedule": b.Schedule, "vitals": map[string]any{"fields": []map[string]any{{"key": "chiefComplaint", "nameAr": "الشكوى الرئيسية", "nameEn": "Chief complaint", "required": true}, {"key": "weight", "nameAr": "الوزن", "nameEn": "Weight", "unit": "kg", "required": true}, {"key": "temperature", "nameAr": "درجة الحرارة", "nameEn": "Temperature", "unit": "°C", "required": true}, {"key": "height", "nameAr": "الطول", "nameEn": "Height", "unit": "cm", "required": false}}}, "paymentChannels": []any{}, "refundPolicy": map[string]any{"requiresApproval": true}, "security": map[string]any{"remoteStaffEnabled": false, "remoteGuardianEnabled": false}, "backup": map[string]any{"intervalMinutes": 15, "cloudR2Enabled": false}}
 		clinicWithIDs, clinicErr := config.ClinicCollectionIDs(json.RawMessage(core.JSON(b.Clinic)))
 		if clinicErr != nil {
 			return nil, core.E("invalid_configuration", 400)
@@ -690,6 +692,14 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 			}
 			raw = string(normalized)
 		}
+		if key == "growthStandards" {
+			value, parseErr := config.ParseGrowthStandards(json.RawMessage(raw))
+			if parseErr != nil {
+				core.Fail(w, r, core.E("invalid_configuration", 409))
+				return
+			}
+			raw = core.JSON(value)
+		}
 		var v any
 		json.Unmarshal([]byte(raw), &v)
 		result[key] = v
@@ -748,6 +758,7 @@ func (s *Service) saveSetting(w http.ResponseWriter, r *http.Request) {
 		var previous string
 		var version int64
 		err := tx.QueryRowContext(r.Context(), "SELECT value,version FROM settings WHERE key=?", key).Scan(&previous, &version)
+		settingExists := err == nil
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return nil, err
 		}
@@ -781,6 +792,20 @@ func (s *Service) saveSetting(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return nil, core.E("invalid_configuration", 400)
 			}
+		}
+		if key == "growthStandards" {
+			if settingExists {
+				canonical, parseErr := config.ParseGrowthStandards(json.RawMessage(previous))
+				if parseErr != nil {
+					return nil, core.E("invalid_configuration", 409)
+				}
+				previous = core.JSON(canonical)
+			}
+			canonical, parseErr := config.ParseGrowthStandards(value)
+			if parseErr != nil {
+				return nil, core.E("invalid_configuration", 400)
+			}
+			value = json.RawMessage(core.JSON(canonical))
 		}
 		b.Value = value
 		patch = nil

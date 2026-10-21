@@ -230,7 +230,6 @@ test("reception journey covers request approval arrival preparation room and fol
         "queue.read",
         "queue.manage",
         "visits.intake",
-        "tasks.manage",
         "payments.record",
         "payments.verify",
         "refunds.request",
@@ -670,11 +669,6 @@ test("reception journey covers request approval arrival preparation room and fol
   expect((await get(request, "/staff/reception/day")).room.visitId).toBe(
     arrival.id,
   );
-  expect(
-    (await get(request, `/staff/tasks?patientId=${patient.id}`)).filter(
-      (t: any) => t.recordId === followup.id,
-    ),
-  ).toHaveLength(0);
   await expect(
     dialog.getByRole("button", { name: "Exit room", exact: true }),
   ).toBeVisible();
@@ -700,48 +694,20 @@ test("reception journey covers request approval arrival preparation room and fol
   await expect
     .poll(async () => (await get(request, "/staff/reception/day")).room)
     .toBeNull();
-  const task = (
-    await get(deskContext.request, `/staff/tasks?patientId=${patient.id}`)
-  ).find((t: any) => t.recordId === followup.id && t.kind === "followup");
-  expect(task.source.recordId).toBe(followup.id);
-  expect(task.source.patientId).toBe(patient.id);
-  expect(task.bookingEligible).toBe(true);
   const futureSlot = (await slots(request, tomorrow))[0];
-  const taskKey = crypto.randomUUID();
-  const taskBody = {
-    version: task.version,
-    startAt: futureSlot.startAt,
-    visitType: type,
-    priority: "normal",
-    source: "staff",
-    notes: "Doctor follow-up reviewed",
-  };
   const booked = await command(
     deskContext.request,
-    `/staff/tasks/${task.id}/book`,
-    taskBody,
+    "/staff/appointments",
+    {
+      patientId: patient.id,
+      startAt: futureSlot.startAt,
+      visitType: type,
+      priority: "normal",
+      source: "staff",
+      notes: "Doctor follow-up reviewed",
+    },
     secretary.csrf,
-    taskKey,
   );
-  expect(
-    (
-      await command(
-        deskContext.request,
-        `/staff/tasks/${task.id}/book`,
-        taskBody,
-        secretary.csrf,
-        taskKey,
-      )
-    ).appointment.id,
-  ).toBe(booked.appointment.id);
-  const actualTask = await get(deskContext.request, `/staff/tasks/${task.id}`);
-  expect(actualTask.status).toBe("completed");
-  expect(actualTask.activeAppointment.id).toBe(booked.appointment.id);
-  const history = await get(
-    deskContext.request,
-    `/staff/tasks/${task.id}/history`,
-  );
-  expect(history.filter((h: any) => h.event === "booked")).toHaveLength(1);
   const evidence = resolve(manifest.evidence);
   await mkdir(evidence, { recursive: true });
   await writeFile(
@@ -758,8 +724,7 @@ test("reception journey covers request approval arrival preparation room and fol
         paymentId: cash.id,
         noteId: note.id,
         followupRecordId: followup.id,
-        taskId: task.id,
-        futureAppointmentId: booked.appointment.id,
+        futureAppointmentId: booked.id,
         beforeArrivalAt,
         realtimeFrames: frames,
         observedAt: Date.now(),

@@ -22,7 +22,7 @@ test("revoked attempts lose all status payloads while authorized stages and comp
       const actor = {
         id: "same",
         portal: "staff",
-        permissions: ["appointments.manage"],
+        permissions: ["appointments.manage", "appointments.create"],
         mustChangePassword: false,
       };
       const attempt = (path: string) => ({
@@ -123,13 +123,18 @@ test("patient.update has explicit read and write authority and sanitizes its ded
         permissions: [
           "patients.read",
           "patients.register",
+          "patients.create",
           "appointments.manage",
         ],
       });
       const authorized = structuredClone(ref.current);
       (window as any).sanitizeReceptionDrafts(ref, {
         portal: "staff",
-        permissions: ["patients.register", "appointments.manage"],
+        permissions: [
+          "patients.register",
+          "patients.create",
+          "appointments.manage",
+        ],
       });
       const revoked = structuredClone(ref.current);
       (window as any).sanitizeReceptionDrafts(ref, {
@@ -202,6 +207,7 @@ test("fix1 every introduced money result and file stage sanitizes all attempt ou
     "transfer.report",
     "payment.verify",
     "refund.request",
+    "refund.execute",
     "result.capture",
     "result.correct",
     "result.review",
@@ -228,6 +234,7 @@ test("fix1 every introduced money result and file stage sanitizes all attempt ou
               results: { private: "secret-section" },
               externalUpload: { private: "secret-section" },
               allocation: { private: "secret-section" },
+              refundExecution: { private: "secret-section" },
             },
             attempts: {
               [stage]: {
@@ -259,65 +266,43 @@ test("fix1 every introduced money result and file stage sanitizes all attempt ou
   }
 });
 
-test("task booking AND grants sanitize every outcome while task-only source and filters remain", async ({
+test("retired task draft content and commands are discarded", async ({
   page,
 }) => {
   await page.goto("about:blank");
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
-  const results = await page.evaluate(() =>
-    ["pending", "uncertain", "confirmed"].flatMap((status) =>
-      [
-        ["tasks.manage"],
-        ["appointments.manage"],
-        ["tasks.manage", "appointments.manage"],
-      ].map((permissions) => {
-        const ref = {
-          current: {
-            task: {
-              key: "task",
-              context: { taskId: "t", patientId: "p", private: "secret" },
-              completedStages: ["task.book"],
-              versions: { task: 2 },
-              sections: {
-                taskReview: {
-                  task: {
-                    id: "t",
-                    source: { instructions: "Released recommendation" },
-                  },
-                },
-                taskBooking: { notes: "private booking" },
-                taskFilters: { kind: "followup" },
-              },
-              attempts: {
-                "task.book": {
-                  idempotencyKey: "k",
-                  path: "/staff/tasks/t/book",
-                  method: "POST",
-                  body: { notes: "private booking" },
-                  result: { appointment: { id: "a" } },
-                  status,
-                },
-              },
+  const draft = await page.evaluate(() => {
+    const ref = {
+      current: {
+        legacy: {
+          key: "legacy",
+          context: { taskId: "retired", patientId: "p" },
+          completedStages: [],
+          versions: {},
+          sections: {
+            taskReview: { instructions: "retired source" },
+            taskBooking: { notes: "retired notes" },
+          },
+          attempts: {
+            "task.book": {
+              idempotencyKey: "retired-key",
+              path: "/staff/tasks/t/book",
+              method: "POST",
+              body: {},
+              status: "pending",
             },
           },
-        };
-        (window as any).sanitizeReceptionDrafts(ref, {
-          id: "s",
-          portal: "staff",
-          permissions,
-        });
-        return { status, permissions, draft: ref.current.task };
-      }),
-    ),
-  );
-  for (const { permissions, draft } of results) {
-    const tasks = permissions.includes("tasks.manage"),
-      both = tasks && permissions.includes("appointments.manage");
-    expect(!!draft.attempts["task.book"]).toBe(both);
-    expect(!!draft.sections.taskBooking).toBe(both);
-    expect(!!draft.sections.taskReview).toBe(tasks);
-    expect(!!draft.sections.taskFilters).toBe(tasks);
-    expect(draft.context.private).toBeUndefined();
-    if (!both) expect(draft.versions["reviewRequired:task.book"]).toBe(1);
-  }
+        },
+      },
+    };
+    (window as any).sanitizeReceptionDrafts(ref, {
+      id: "staff",
+      portal: "staff",
+      permissions: ["*"],
+    });
+    return ref.current.legacy;
+  });
+  expect(draft.context).toEqual({ patientId: "p" });
+  expect(draft.sections).toEqual({});
+  expect(draft.attempts).toEqual({});
 });

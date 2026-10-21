@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { extname } from "node:path";
+import { extname, resolve } from "node:path";
 import { receptionFixture } from "./reception-fixture.ts";
 
 export async function serveRegistrationBuild(page: Page) {
@@ -26,7 +26,11 @@ export async function serveRegistrationBuild(page: Page) {
       ".webmanifest": "application/manifest+json",
     };
     await route.fulfill({
-      body: await readFile(new URL(`../../dist/${asset}`, import.meta.url)),
+      body: await readFile(
+        process.env.PRAXISRX_E2E_BUILD_DIR
+          ? resolve(process.env.PRAXISRX_E2E_BUILD_DIR, asset)
+          : new URL(`../../dist/${asset}`, import.meta.url),
+      ),
       contentType: mime[extname(asset)] || "application/octet-stream",
     });
   });
@@ -38,27 +42,31 @@ export async function registrationDesignFixture(
     lang = "ar",
     patientOnly = false,
     extraPermissions = [],
+    permissions,
   }: {
     lang?: "ar" | "en";
     patientOnly?: boolean;
     extraPermissions?: string[];
+    permissions?: string[];
   } = {},
 ) {
   await serveRegistrationBuild(page);
   const fixture = await receptionFixture(page, {
-    permissions: patientOnly
-      ? ["patients.register", "patients.create", ...extraPermissions]
-      : [
-          "queue.read",
-          "queue.manage",
-          "visits.create",
-          "appointments.manage",
-          "appointments.create",
-          "patients.read",
-          "patients.register",
-          "patients.create",
-          ...extraPermissions,
-        ],
+    permissions:
+      permissions ||
+      (patientOnly
+        ? ["patients.register", "patients.create", ...extraPermissions]
+        : [
+            "queue.read",
+            "queue.manage",
+            "visits.create",
+            "appointments.manage",
+            "appointments.create",
+            "patients.read",
+            "patients.register",
+            "patients.create",
+            ...extraPermissions,
+          ]),
     lang,
   });
   const patient = {
@@ -83,6 +91,10 @@ export async function registrationDesignFixture(
   await page.route("**/api/v1/staff/patients/design-patient", (route) =>
     route.fulfill({ json: { data: patient } }),
   );
-  await expect(page.locator(".reception-heading-actions")).toBeVisible();
+  await expect(
+    page.locator(
+      permissions ? ".reception-patient-search" : ".reception-heading-actions",
+    ),
+  ).toBeVisible();
   return { ...fixture, patient, ar: lang === "ar" };
 }

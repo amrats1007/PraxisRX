@@ -140,25 +140,6 @@
   color: var(--muted);
   white-space: nowrap;
 }
-.app-shell[data-doctor="true"] .staff-home-task > div {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 24px;
-}
-.app-shell[data-doctor="true"] .staff-home-task > div > strong {
-  order: 2;
-  flex: 1;
-  font-size: var(--font-size-body);
-  font-weight: 400;
-}
-.app-shell[data-doctor="true"] .staff-home-task > div > p {
-  flex: 1;
-  color: var(--navy);
-  font-size: var(--font-size-body);
-  font-weight: 700;
-  margin: 0;
-}
 .app-shell[data-doctor="true"] .doctor-patients .master-detail {
   align-items: stretch;
 }
@@ -516,11 +497,6 @@ html[data-theme="dark"]
   .app-shell[data-doctor="true"] .staff-home-person > button {
     min-width: 0;
     font-size: var(--font-size-action);
-  }
-  .app-shell[data-doctor="true"] .staff-home-task > div {
-    flex-direction: column;
-    align-items: start;
-    gap: 4px;
   }
   .app-shell[data-doctor="true"] .patient-profile {
     padding: 18px;

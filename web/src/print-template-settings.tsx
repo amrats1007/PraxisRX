@@ -14,6 +14,7 @@ import {
   useResource,
 } from "./ui";
 import { MedicineDosePicker } from "./prescription-inputs";
+import { prescriptionDisplayLayout } from "./prescription-labels";
 import { PrescriptionPreview, prescriptionText } from "./prescription-paper";
 import {
   newPrescriptionLayout,
@@ -38,10 +39,10 @@ export function PrintLayouts() {
     layout ? "/staff/clinical-master-data" : null,
   );
   const values = {
-    medicines: prescriptionText(medicines),
+    medicines: prescriptionText(medicines, lang, layout?.prescriptionStyle),
     ...(instructions.trim() ? { instructions } : {}),
   };
-  const previewKey = JSON.stringify([layout, medicines, instructions]);
+  const previewKey = JSON.stringify([layout, medicines, instructions, lang]);
   const dirty =
     !!selected &&
     (JSON.stringify(layout) !== JSON.stringify(parse(selected.body)) ||
@@ -242,7 +243,12 @@ export function PrintLayouts() {
                       selected
                         ? `/staff/print-templates/${selected.id}/preview`
                         : "/staff/print-templates/preview",
-                      { body: layout, values, medicines, format: "pdf" },
+                      {
+                        body: prescriptionDisplayLayout(layout, lang),
+                        values,
+                        medicines,
+                        format: "pdf",
+                      },
                       "PraxisRX-prescription-test.pdf",
                     ).catch((e) => notify(e.message, true))
                   }

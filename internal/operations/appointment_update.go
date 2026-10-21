@@ -16,6 +16,7 @@ type appointmentUpdateInput struct {
 	Priority         string  `json:"priority"`
 	Source           string  `json:"source"`
 	Notes            string  `json:"notes"`
+	DoctorNote       *string `json:"doctorNote,omitempty"`
 	ChiefComplaint   *string `json:"chiefComplaint,omitempty"`
 	PaymentMode      *string `json:"paymentMode,omitempty"`
 	TransferType     string  `json:"transferType,omitempty"`
@@ -66,7 +67,7 @@ func (s *Service) updateAppointment(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		result, err := s.reserveTx(ctx, tx, core.Actor{ID: actor, Portal: portal}, appointmentInput{PatientID: patient, StartAt: in.StartAt, Day: in.Day, BookingOrder: in.BookingOrder, VisitType: in.VisitType, Priority: in.Priority, Source: in.Source, Notes: in.Notes, ChiefComplaint: in.ChiefComplaint, PaymentMode: in.PaymentMode, TransferType: in.TransferType, CapacityOverride: in.CapacityOverride}, reservationOptions{ExcludeAppointmentID: id, CancelledEdit: status == "cancelled"})
+		result, err := s.reserveTx(ctx, tx, core.Actor{ID: actor, Portal: portal}, appointmentInput{PatientID: patient, StartAt: in.StartAt, Day: in.Day, BookingOrder: in.BookingOrder, VisitType: in.VisitType, Priority: in.Priority, Source: in.Source, Notes: in.Notes, DoctorNote: in.DoctorNote, ChiefComplaint: in.ChiefComplaint, PaymentMode: in.PaymentMode, TransferType: in.TransferType, CapacityOverride: in.CapacityOverride}, reservationOptions{ExcludeAppointmentID: id, CancelledEdit: status == "cancelled"})
 		if err != nil {
 			return nil, err
 		}

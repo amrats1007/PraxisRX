@@ -102,39 +102,147 @@ func TestConsultedVisitCanReenterWithoutNewVisitOrCharge(t *testing.T) {
 	seedReceptionVisit(t, h, "duplicate", "p", "waiting", "2026-10-06T09:00:00Z", 3)
 	h.post("visits/v/room-entry", `{"version":7}`, "duplicate-active-visit", 409)
 }
-func TestRoomEntryConcurrentDistinctAdmissionsBothSucceed(t *testing.T) {
+func TestRoomEntryDistinctAdmissionsRecheckCompactedPeerVersion(t *testing.T) {
+	for _, first := range []string{"p", "q"} {
+		t.Run("first="+first, func(t *testing.T) {
+			h := setup(t)
+			for i, id := range []string{"p", "q"} {
+				seedReceptionVisit(t, h, id, id, "waiting", "2026-10-06T08:00:00Z", i+1)
+				seedConsultation(t, h, id, 10000, true)
+			}
+			second := "p"
+			if first == "p" {
+				second = "q"
+			}
+			h.post("visits/"+first+"/room-entry", `{"version":1}`, "enter"+first, 200)
+			code, body := h.call("staff", "POST", "visits/"+second+"/room-entry", `{"version":1}`, "enter"+second)
+			wantVersion := float64(2)
+			if first == "p" {
+				if code != 409 || body["error"].(map[string]any)["code"] != "conflict" {
+					t.Fatal("compacted peer accepted stale version", code, body)
+				}
+				var sessions, commands int
+				if err := h.db.QueryRow(`SELECT COUNT(*) FROM room_sessions WHERE visit_id='q'`).Scan(&sessions); err != nil {
+					t.Fatal(err)
+				}
+				if err := h.db.QueryRow(`SELECT COUNT(*) FROM commands WHERE command_key='enterq'`).Scan(&commands); err != nil {
+					t.Fatal(err)
+				}
+				if sessions != 0 || commands != 0 {
+					t.Fatal("stale admission wrote a session or command", sessions, commands)
+				}
+				code, preparation := h.call("staff", "GET", "reception/visits/q/preparation", "", "")
+				if code != 200 {
+					t.Fatal(code, preparation)
+				}
+				visit := preparation["data"].(map[string]any)["visit"].(map[string]any)
+				if visit["version"] != float64(2) || visit["queueOrder"] != float64(1) || visit["status"] != "waiting" {
+					t.Fatal("peer shift did not publish a fresh waiting version", visit)
+				}
+				body = h.post("visits/q/room-entry", fmt.Sprintf(`{"version":%.0f}`, visit["version"]), "enterq-refreshed", 200)
+				wantVersion = 3
+			} else if code != 200 {
+				t.Fatal("unchanged peer could not enter", code, body)
+			}
+			visit := body["data"].(map[string]any)
+			if visit["id"] != second || visit["status"] != "in_room" || visit["version"] != wantVersion || visit["chiefComplaint"] != "private complaint" {
+				t.Fatal("admission changed patient context or version", visit)
+			}
+			for _, id := range []string{"p", "q"} {
+				var sessions, active int
+				if err := h.db.QueryRow(`SELECT COUNT(*),COUNT(CASE WHEN exited_at IS NULL THEN 1 END) FROM room_sessions WHERE visit_id=?`, id).Scan(&sessions, &active); err != nil {
+					t.Fatal(err)
+				}
+				if sessions != 1 || active != 1 {
+					t.Fatal("distinct admission lost or duplicated a session", id, sessions, active)
+				}
+			}
+		})
+	}
+}
+
+func TestRoomEntryConcurrentDistinctAdmissionsSucceedAfterVersionRefresh(t *testing.T) {
 	h := setup(t)
 	for i, id := range []string{"p", "q"} {
 		seedReceptionVisit(t, h, id, id, "waiting", "2026-10-06T08:00:00Z", i+1)
 		seedConsultation(t, h, id, 10000, true)
 	}
 	var wg sync.WaitGroup
-	codes := make(chan int, 2)
+	type admissionResult struct {
+		id   string
+		code int
+		body map[string]any
+	}
+	results := make(chan admissionResult, 2)
 	for _, id := range []string{"p", "q"} {
 		wg.Add(1)
 		go func(id string) {
 			defer wg.Done()
-			code, _ := h.call("staff", "POST", "visits/"+id+"/room-entry", `{"version":1}`, "enter"+id)
-			codes <- code
+			code, body := h.call("staff", "POST", "visits/"+id+"/room-entry", `{"version":1}`, "enter"+id)
+			results <- admissionResult{id, code, body}
 		}(id)
 	}
 	wg.Wait()
-	close(codes)
-	wins := 0
-	for code := range codes {
-		if code == 200 {
-			wins++
-		} else if code != 409 {
-			t.Fatal(code)
+	close(results)
+	outcomes := map[string]admissionResult{}
+	for result := range results {
+		outcomes[result.id] = result
+	}
+	if result := outcomes["p"]; result.code != 200 {
+		t.Fatal("head admission failed", result.code, result.body)
+	}
+	q := outcomes["q"]
+	wantQVersion := int64(2)
+	if q.code == 409 {
+		// A head-first admission compacts q from rank 2 to 1 and increments
+		// its version. Refresh that visit before issuing a new command.
+		if q.body["error"].(map[string]any)["code"] != "conflict" {
+			t.Fatal("unexpected admission conflict", q.body)
+		}
+		code, preparation := h.call("staff", "GET", "reception/visits/q/preparation", "", "")
+		if code != 200 {
+			t.Fatal(code, preparation)
+		}
+		visit := preparation["data"].(map[string]any)["visit"].(map[string]any)
+		if visit["version"] != float64(2) || visit["queueOrder"] != float64(1) || visit["status"] != "waiting" {
+			t.Fatal("conflict was not caused by peer compaction", visit)
+		}
+		q.body = h.post("visits/q/room-entry", fmt.Sprintf(`{"version":%.0f}`, visit["version"]), "enterq-refreshed", 200)
+		wantQVersion = 3
+	} else if q.code != 200 {
+		t.Fatal("distinct admission failed", q.code, q.body)
+	}
+	for _, id := range []string{"p", "q"} {
+		result := outcomes[id].body
+		wantVersion := int64(2)
+		if id == "q" {
+			result = q.body
+			wantVersion = wantQVersion
+		}
+		visit := result["data"].(map[string]any)
+		if visit["id"] != id || visit["status"] != "in_room" || visit["version"] != float64(wantVersion) || visit["chiefComplaint"] != "private complaint" {
+			t.Fatal("admission lost patient context or version", id, visit)
+		}
+		var status string
+		var version, sessions, active int64
+		if err := h.db.QueryRow(`SELECT status,version FROM visits WHERE id=?`, id).Scan(&status, &version); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.db.QueryRow(`SELECT COUNT(*),COUNT(CASE WHEN exited_at IS NULL THEN 1 END) FROM room_sessions WHERE visit_id=?`, id).Scan(&sessions, &active); err != nil {
+			t.Fatal(err)
+		}
+		if status != "in_room" || version != wantVersion || sessions != 1 || active != 1 {
+			t.Fatal("distinct admission lost or duplicated state", id, status, version, sessions, active)
+		}
+		code, body := h.call("staff", "POST", "visits/"+id+"/room-entry", fmt.Sprintf(`{"version":%d}`, version), "duplicate"+id)
+		if code != 409 || body["error"].(map[string]any)["code"] != "visit_not_waiting" {
+			t.Fatal("duplicate admission accepted", id, code, body)
 		}
 	}
-	if wins != 2 {
-		t.Fatal(wins)
-	}
-	var n int
-	h.db.QueryRow(`SELECT COUNT(*) FROM room_sessions WHERE exited_at IS NULL`).Scan(&n)
-	if n != 2 {
-		t.Fatal(n)
+	for _, table := range []string{"commands", "outbox", "room_sessions"} {
+		if n := queueReorderCount(t, h, table); n != 2 {
+			t.Fatal("failed or duplicate admission left extra state", table, n)
+		}
 	}
 }
 func TestPreparationFiltersBeforePageAndScopedProjection(t *testing.T) {

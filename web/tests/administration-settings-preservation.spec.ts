@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+import { openApplicationStates } from "./helpers/application-access-fixture";
 
 test.use({ serviceWorkers: "block" });
 test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
@@ -61,6 +62,7 @@ const schedule = {
       nameEn: "Consultation",
       enabled: true,
       durationMinutes: 20,
+      doctorFollowup: true,
       urgentDurationMinutes: 20,
       priceMinor: 25000,
       urgentPriceMinor: 30000,
@@ -123,6 +125,7 @@ async function isolatedSettings(
   openEditor = true,
 ) {
   const writes: Write[] = [];
+  const permissions = ["settings.create", "settings.manage", "settings.delete"];
   const settings = structuredClone({
     clinic: initialClinic,
     schedule: initialSchedule,
@@ -137,6 +140,7 @@ async function isolatedSettings(
     (value) => localStorage.setItem("praxisrx-language", value),
     lang,
   );
+  await page.routeWebSocket("**/api/v1/staff/events", () => {});
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -155,15 +159,13 @@ async function isolatedSettings(
           name: "Synthetic configuration administrator",
           portal: "staff",
           workspaceRole: "admin",
-          permissions: [
-            "settings.create",
-            "settings.manage",
-            "settings.delete",
-          ],
+          permissions,
           mustChangePassword: false,
         },
         csrf: "synthetic-csrf",
       };
+    else if (path.endsWith("/application-access"))
+      data = openApplicationStates(permissions);
     else if (path.endsWith("/staff/settings")) data = settings;
     else if (request.method() === "PUT" && path.includes("/staff/settings/")) {
       const body = request.postDataJSON();
@@ -575,6 +577,73 @@ test("visit-price edits retain typed legacy fields, hours, limits and visit meta
     visitTypes: [{ ...schedule.visitTypes[0], priceMinor: 27555 }],
   });
 });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} visit types save doctor follow-up links independently of activation and prices`, async ({
+    page,
+  }) => {
+    const initial = {
+      ...schedule,
+      visitTypes: [
+        { ...schedule.visitTypes[0], doctorFollowup: false },
+        { ...schedule.visitTypes[0], id: "review", nameEn: "Review" },
+        {
+          ...schedule.visitTypes[0],
+          id: "retired",
+          nameEn: "Retired",
+          enabled: false,
+        },
+      ],
+    };
+    const writes = await isolatedSettings(
+      page,
+      "/staff/admin/visit-types",
+      lang,
+      initial,
+      clinic,
+      false,
+    );
+    const links = page.getByRole("checkbox", {
+      name:
+        lang === "ar"
+          ? "متاح لمتابعة الطبيب"
+          : "Available for doctor follow-up",
+      exact: true,
+    });
+    await expect(links).toHaveCount(3);
+    await expect(links.nth(0)).toBeDisabled();
+    await expect(links.nth(0)).not.toBeChecked();
+    await expect(links.nth(1)).toBeChecked();
+    await unlock(page, lang);
+    await links.nth(0).check();
+    await links.nth(1).uncheck();
+    const saved = await save(page, writes, lang);
+    expect(saved.body.value).toEqual({
+      ...initial,
+      visitTypes: initial.visitTypes.map((type, i) => ({
+        ...type,
+        doctorFollowup: i !== 1,
+      })),
+    });
+    await page.reload();
+    await expect(links.nth(0)).toBeChecked();
+    await expect(links.nth(1)).not.toBeChecked();
+    await expect(links.nth(2)).toBeChecked();
+    await expect(
+      page
+        .getByRole("checkbox", {
+          name: lang === "ar" ? "مفعل" : "Enabled",
+          exact: true,
+        })
+        .nth(2),
+    ).not.toBeChecked();
+    await page
+      .locator(".edit-row")
+      .first()
+      .screenshot({
+        path: test.info().outputPath(`followup-visit-type-${lang}.png`),
+      });
+  });
 
 test("required measurements remain editable in Settings after clinic creation", async ({
   page,

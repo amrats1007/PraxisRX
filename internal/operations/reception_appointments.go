@@ -140,7 +140,8 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
  CAST((SELECT number FROM patient_numbers WHERE patient_id=p.id) AS TEXT) AS patient_number,
  CAST((SELECT number FROM patient_numbers WHERE patient_id=f.root_id) AS TEXT) AS canonical_patient_number,
  v.id AS visit_id,v.queue_order,COALESCE(v.arrived_at,a.arrived_at) AS reception_arrived_at,
- CASE WHEN v.id IS NOT NULL THEN v.status WHEN a.status<>'cancelled' THEN 'expected' ELSE a.status END AS operating_status`
+ CASE WHEN v.id IS NOT NULL THEN v.status WHEN a.status<>'cancelled' THEN 'expected' ELSE a.status END AS operating_status,
+ CASE WHEN v.status='cancelled' THEN v.cancelled_at WHEN a.status='cancelled' THEN (SELECT created_at FROM audit WHERE action='appointment.cancel' AND resource=a.id ORDER BY julianday(created_at) DESC,id DESC LIMIT 1) END AS cancelled_at`
 	const joinProjection = ` FROM appointments a JOIN patients p ON p.id=a.patient_id LEFT JOIN family f ON f.id=p.id
  LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id
  LEFT JOIN visits v ON v.id=(SELECT linked.id FROM visits linked WHERE linked.appointment_id=a.id ORDER BY linked.created_at DESC,linked.id DESC LIMIT 1)
@@ -213,6 +214,10 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 		}
 
 		matched++
+	}
+	if err = addAppointmentDoctorNotes(r.Context(), tx, a, out); err != nil {
+		core.Fail(w, r, err)
+		return
 	}
 	if err = addAppointmentComplaints(r.Context(), tx, a, out); err != nil {
 		core.Fail(w, r, err)

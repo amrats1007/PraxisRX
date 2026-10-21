@@ -96,7 +96,7 @@ async function bookingFixture(
           capacityReached: true,
         },
       ];
-    else if (path.endsWith("/dashboard")) data = { queue: [], tasks: [] };
+    else if (path.endsWith("/dashboard")) data = { queue: [] };
     await route.fulfill({ json: { data } });
   });
   await page.goto("http://booking.praxisrx.invalid/");

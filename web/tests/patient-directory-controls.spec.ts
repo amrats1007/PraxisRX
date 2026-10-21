@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { receptionFixture } from "./helpers/reception-fixture";
+import {
+  defaultIntakeSettings,
+  receptionFixture,
+} from "./helpers/reception-fixture";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 test.use({ serviceWorkers: "block" });
@@ -10,6 +13,8 @@ async function directory(
   lang: "ar" | "en",
   width = 1440,
   permissions = ["*"],
+  visitOrigin: "direct" | "booking" = "direct",
+  options: { patientCount?: number; doctorNote?: string } = {},
 ) {
   await page.setViewportSize({ width, height: 1000 });
   await receptionFixture(page, {
@@ -21,7 +26,7 @@ async function directory(
     id: "directory-patient",
     patientNumber: "2046",
     name: "Directory patient",
-    nationalId: "",
+    nationalId: "32305010112347",
     dob: "2023-05-01",
     gender: "female",
     phone: "01000000001",
@@ -40,7 +45,12 @@ async function directory(
     ],
   };
   const reads: URL[] = [],
-    writes: any[] = [];
+    writes: any[] = [],
+    apiReads: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "GET")
+      apiReads.push(new URL(request.url()).pathname);
+  });
   await page.route("**/api/v1/staff/patients?**", (route) => {
     const url = new URL(route.request().url());
     reads.push(url);
@@ -57,7 +67,16 @@ async function directory(
         data: offset
           ? [{ ...patient, id: "second", name: "Second page patient" }]
           : matches
-            ? [patient]
+            ? Array.from({ length: options.patientCount || 1 }, (_, index) =>
+                index === 0
+                  ? patient
+                  : {
+                      ...patient,
+                      id: `directory-patient-${index}`,
+                      name: `Directory patient ${index + 1}`,
+                      patientNumber: String(2046 + index),
+                    },
+              )
             : [],
       },
       headers: {
@@ -74,25 +93,83 @@ async function directory(
     }
     return route.fulfill({ json: { data: patient } });
   });
+  await page.route("**/api/v1/staff/reception/intake-settings", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          ...defaultIntakeSettings,
+          fields: [
+            ...defaultIntakeSettings.fields,
+            {
+              key: "pain",
+              nameAr: "درجة الألم",
+              nameEn: "Pain score",
+              type: "number",
+              unit: "",
+            },
+            {
+              key: "fasting",
+              nameAr: "صائم",
+              nameEn: "Fasting",
+              type: "boolean",
+              unit: "",
+            },
+          ],
+        },
+      },
+    }),
+  );
   await page.route("**/api/v1/staff/visits?**", (route) =>
     route.fulfill({
       json: {
         data: [
           {
             id: "previous-visit",
+            createdAt: "2026-10-01T08:55:00Z",
             arrivedAt: "2026-10-01T09:00:00Z",
+            slotAt: "2026-10-01T08:45:00Z",
+            registrationOrigin: visitOrigin,
+            visitType: "exam",
+            priority: "urgent",
+            source: "phone",
+            paymentMode: "transfer",
+            transferType: "wallet",
             status: "completed",
             chiefComplaint: "Previous complaint",
+            notes: "Recorded visit notes",
+            doctorNote:
+              options.doctorNote || "Recorded physician note\nSecond line",
+            roomSessions: [
+              {
+                enteredAt: "2026-10-01T09:10:00Z",
+                exitedAt: "2026-10-01T09:25:00Z",
+              },
+              { enteredAt: "2026-10-01T09:30:00Z", exitedAt: null },
+            ],
+            observations: {
+              weight: { value: 12.5, unit: "kg" },
+              temperature: { value: 37.2, unit: "°C" },
+              height: { value: 95, unit: "cm", posture: "standing" },
+              pain: { value: 0, unit: "" },
+              fasting: { value: false, unit: "" },
+            },
           },
         ],
       },
     }),
   );
-  await page.reload();
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/v1/staff/patients" &&
+        response.request().method() === "GET",
+    ),
+    page.reload(),
+  ]);
   await expect(
     page.getByRole("button", { name: patient.name, exact: true }),
   ).toBeVisible();
-  return { reads, writes };
+  return { reads, writes, apiReads, visitOrigin };
 }
 
 for (const lang of ["ar", "en"] as const)
@@ -102,6 +179,9 @@ for (const lang of ["ar", "en"] as const)
     }) => {
       const f = await directory(page, lang, width);
       const root = page.locator(".patient-directory");
+      const initialHeight = await root.evaluate(
+        (panel) => panel.getBoundingClientRect().height,
+      );
       const search = root.getByPlaceholder(
         lang === "ar"
           ? "اسم المريض، رقم المريض، الهاتف أو العنوان"
@@ -109,8 +189,8 @@ for (const lang of ["ar", "en"] as const)
       );
       await expect(root.locator("th")).toHaveText(
         lang === "ar"
-          ? ["الاسم", "رقم الملف", "الهاتف", "العنوان"]
-          : ["Name", "Record ID", "Phone", "Address"],
+          ? ["الاسم", "رقم الملف", "النوع", "السن", "العنوان"]
+          : ["Name", "Record ID", "Gender", "Age", "Address"],
       );
       await root
         .getByRole("button", {
@@ -141,9 +221,12 @@ for (const lang of ["ar", "en"] as const)
         };
       });
       if (width > 600) expect(bounds.center).toBeLessThanOrEqual(1);
-      expect(bounds.height).toBeLessThan(400);
+      expect(bounds.height).toBe(initialHeight);
       await search.fill("no matching patient");
       await expect(root.locator("tbody tr")).toHaveCount(0);
+      expect(
+        await root.evaluate((panel) => panel.getBoundingClientRect().height),
+      ).toBe(initialHeight);
       await search.fill("");
       await expect(
         root.getByRole("button", { name: "Directory patient", exact: true }),
@@ -162,11 +245,25 @@ for (const lang of ["ar", "en"] as const)
     test(`${lang} patient profile combines identity, contacts, edits and previous visits at ${width}px`, async ({
       page,
     }) => {
-      const f = await directory(page, lang, width);
+      const f = await directory(
+        page,
+        lang,
+        width,
+        ["*"],
+        width === 390 ? "direct" : "booking",
+      );
+      const panelHeights = () =>
+        page
+          .locator(".patient-directory, .patient-profile")
+          .evaluateAll((panels) =>
+            panels.map((panel) => panel.getBoundingClientRect().height),
+          );
+      const [initialHeight] = await panelHeights();
       await page
         .getByRole("button", { name: "Directory patient", exact: true })
         .click();
       const profile = page.locator(".patient-profile");
+      expect(await panelHeights()).toEqual([initialHeight, initialHeight]);
       await expect(profile).toContainText(
         lang === "ar" ? "الرقم القومى" : "National ID",
       );
@@ -176,10 +273,51 @@ for (const lang of ["ar", "en"] as const)
       );
       await expect(profile).toContainText("Patient mother");
       await expect(profile).toContainText("Patient father");
+      const header = profile.locator(".patient-directory-profile-header");
+      await expect(header.locator("h2, .patient-name-icon")).toHaveCount(0);
+      await expect(header).not.toContainText("Directory patient");
+      await expect(
+        profile
+          .locator(".patient-profile-summary")
+          .getByText("Directory patient", {
+            exact: true,
+          }),
+      ).toBeVisible();
+      const headerBox = (await header.boundingBox())!;
+      const editBox = (await header.getByRole("button").boundingBox())!;
+      if (lang === "ar") {
+        expect(editBox.x - headerBox.x).toBeLessThanOrEqual(1);
+      } else {
+        expect(
+          headerBox.x + headerBox.width - editBox.x - editBox.width,
+        ).toBeLessThanOrEqual(1);
+      }
+      await expect(
+        profile.locator(".patient-contacts-title .lucide-users"),
+      ).toHaveCount(1);
+      const contacts = profile.locator(".patient-contacts");
+      await expect(contacts.locator("th")).toHaveText(
+        lang === "ar"
+          ? ["الاسم", "صلة القرابة", "الهاتف", "العنوان"]
+          : ["Name", "Relationship", "Phone", "Address"],
+      );
+      await expect(
+        contacts
+          .locator("tbody tr")
+          .filter({ hasText: "Patient mother" })
+          .locator("td")
+          .last(),
+      ).toHaveText("Family address");
+      await expect(
+        contacts
+          .locator("tbody tr")
+          .filter({ hasText: "Patient father" })
+          .locator("td")
+          .last(),
+      ).toHaveText("—");
       await profile
         .getByRole("button", {
-          name:
-            lang === "ar" ? "تعديل البيانات الأساسية" : "Edit basic details",
+          name: lang === "ar" ? "تعديل" : "Edit",
           exact: true,
         })
         .click();
@@ -187,8 +325,62 @@ for (const lang of ["ar", "en"] as const)
         name: lang === "ar" ? "تعديل البيانات الأساسية" : "Edit basic details",
         exact: true,
       });
+      await expect(edit).toHaveClass(/registration-design--patient-only/);
+      await expect(edit.locator('[name="name"]')).toHaveValue(
+        "Directory patient",
+      );
+      await expect(edit.locator('[name="nationalId"]')).toHaveValue(
+        "32305010112347",
+      );
+      await expect(edit.locator('[name="dob"]')).toHaveValue("2023-05-01");
+      await expect(edit.locator('[name="phone"]')).toHaveValue("01000000001");
+      await expect(edit.locator('[name="address"]')).toHaveValue("Alexandria");
+      await expect(
+        edit.locator('input[name="gender"][value="female"]'),
+      ).toBeChecked();
+      await expect(edit.locator(".registration-contact-card")).toHaveCount(1);
+      await expect(
+        edit.getByRole("textbox", {
+          name: lang === "ar" ? "العنوان 1" : "Address 1",
+          exact: true,
+        }),
+      ).toHaveValue("Family address");
+      const footer = edit.locator(".reception-dialog-footer");
+      await expect(footer.getByRole("button")).toHaveCount(2);
+      await edit.screenshot({
+        path: test
+          .info()
+          .outputPath(`patient-edit-initial-${lang}-${width}.png`),
+      });
+      await edit.locator('[name="name"]').fill("Unsaved patient name");
+      await footer
+        .getByRole("button", {
+          name: lang === "ar" ? "إلغاء" : "Cancel",
+          exact: true,
+        })
+        .click();
+      await expect(edit).toHaveCount(0);
+      expect(f.writes).toHaveLength(0);
+      await profile
+        .getByRole("button", {
+          name: lang === "ar" ? "تعديل" : "Edit",
+          exact: true,
+        })
+        .click();
+      await expect(edit.locator('[name="name"]')).toHaveValue(
+        "Directory patient",
+      );
       await edit.locator('[name="address"]').fill("Updated patient address");
-      await edit.locator('[name="reason"]').fill("Verified with family");
+      await expect(edit.locator('[name="reason"]')).toHaveCount(0);
+      await expect(
+        footer.getByRole("button", {
+          name: lang === "ar" ? "حفظ" : "Save",
+          exact: true,
+        }),
+      ).toBeInViewport();
+      await edit.screenshot({
+        path: test.info().outputPath(`patient-edit-${lang}-${width}.png`),
+      });
       await edit
         .getByRole("button", {
           name: lang === "ar" ? "حفظ" : "Save",
@@ -198,12 +390,14 @@ for (const lang of ["ar", "en"] as const)
       await expect(edit).toHaveCount(0);
       await expect(profile).toContainText("Updated patient address");
       expect(f.writes).toHaveLength(1);
+      expect(f.writes[0]).not.toHaveProperty("reason");
       await page.screenshot({
         path: test.info().outputPath(`profile-basic-${lang}-${width}.png`),
         fullPage: true,
       });
       expect(f.writes[0]).toMatchObject({
         version: 3,
+        nationalId: "32305010112347",
         guardians: [
           {
             name: "Patient father",
@@ -226,10 +420,270 @@ for (const lang of ["ar", "en"] as const)
           exact: true,
         })
         .click();
+      await expect(
+        profile.locator(".patient-directory-profile-header"),
+      ).toHaveCount(0);
       await expect(profile).toContainText("Previous complaint");
+      await expect(profile).toContainText("Recorded visit notes");
+      await expect(
+        profile.getByRole("rowheader", {
+          name: lang === "ar" ? "ملاحظات الزيارة" : "Visit notes",
+          exact: true,
+        }),
+      ).toBeVisible();
+      const visit = profile.locator(".patient-directory-visit-list table");
+      await expect(
+        visit
+          .getByRole("row")
+          .filter({
+            has: page.getByRole("rowheader", {
+              name: lang === "ar" ? "ملاحظات للطبيب" : "Notes for the doctor",
+              exact: true,
+            }),
+          })
+          .getByRole("cell"),
+      ).toHaveText("Recorded physician note\nSecond line");
+      await expect(visit.locator("tr").first().locator("th,td")).toHaveCount(4);
+      await expect(
+        visit.getByRole("rowheader", {
+          name: lang === "ar" ? "التاريخ" : "Date",
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      await expect(
+        visit
+          .getByRole("row")
+          .filter({
+            has: page.getByRole("rowheader", {
+              name: lang === "ar" ? "أولوية الزيارة" : "Visit priority",
+              exact: true,
+            }),
+          })
+          .getByRole("cell", {
+            name: lang === "ar" ? "عاجلة" : "Urgent",
+            exact: true,
+          }),
+      ).toBeVisible();
+      await expect(visit).toContainText(
+        lang === "ar"
+          ? "القياسات والعلامات الحيوية"
+          : "Measurements and vital signs",
+      );
+      await expect(visit).toContainText("12.5 kg");
+      await expect(visit).toContainText("37.2 °C");
+      await expect(visit).toContainText(
+        lang === "ar" ? " . واقف" : " . Standing",
+      );
+      if (width === 1440)
+        expect(
+          await visit
+            .locator(".patient-directory-measurement-detail")
+            .first()
+            .evaluate((method) => {
+              const value = method.closest("td")!.querySelector("bdi")!;
+              return Math.abs(
+                method.getBoundingClientRect().top -
+                  value.getBoundingClientRect().top,
+              );
+            }),
+        ).toBeLessThanOrEqual(1);
+      await expect(
+        visit
+          .getByRole("row")
+          .filter({
+            has: page.getByRole("rowheader", {
+              name: lang === "ar" ? "درجة الألم" : "Pain score",
+              exact: true,
+            }),
+          })
+          .getByRole("cell", { name: "0", exact: true }),
+      ).toBeVisible();
+      await expect(
+        visit
+          .getByRole("row")
+          .filter({
+            has: page.getByRole("rowheader", {
+              name: lang === "ar" ? "صائم" : "Fasting",
+              exact: true,
+            }),
+          })
+          .getByRole("cell", {
+            name: lang === "ar" ? "لا" : "No",
+            exact: true,
+          }),
+      ).toBeVisible();
+      const entryLabel = lang === "ar" ? "دخول الغرفة" : "Room entry";
+      const exitLabel = lang === "ar" ? "الخروج من الغرفة" : "Room exit";
+      await expect(
+        visit.getByRole("rowheader", { name: entryLabel, exact: true }),
+      ).toHaveCount(2);
+      await expect(
+        visit.getByRole("rowheader", { name: exitLabel, exact: true }),
+      ).toHaveCount(2);
+      await expect(
+        visit.getByRole("rowheader", {
+          name:
+            f.visitOrigin === "direct"
+              ? lang === "ar"
+                ? "وقت التسجيل"
+                : "Registration time"
+              : lang === "ar"
+                ? "وقت الحضور"
+                : "Arrival time",
+          exact: true,
+        }),
+      ).toBeVisible();
+      const otherTimeLabel =
+        f.visitOrigin === "direct"
+          ? lang === "ar"
+            ? "وقت الحضور"
+            : "Arrival time"
+          : lang === "ar"
+            ? "وقت التسجيل"
+            : "Registration time";
+      await expect(
+        visit.getByRole("rowheader", { name: otherTimeLabel, exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        visit
+          .getByRole("row")
+          .filter({
+            has: page.getByRole("rowheader", {
+              name: lang === "ar" ? "المصدر" : "Source",
+              exact: true,
+            }),
+          })
+          .getByRole("cell", {
+            name: lang === "ar" ? "الهاتف" : "Phone",
+            exact: true,
+          }),
+      ).toBeVisible();
+      await expect(
+        visit
+          .getByRole("row")
+          .filter({
+            has: page.getByRole("rowheader", {
+              name: lang === "ar" ? "طريقة الدفع" : "Payment method",
+              exact: true,
+            }),
+          })
+          .getByRole("cell", {
+            name: lang === "ar" ? "محفظة الكترونية" : "Electronic wallet",
+            exact: true,
+          }),
+      ).toBeVisible();
+      await expect(visit.locator("time")).toHaveCount(4);
+      await expect(visit.locator("time").first()).toHaveAttribute(
+        "datetime",
+        f.visitOrigin === "direct"
+          ? "2026-10-01T08:45:00Z"
+          : "2026-10-01T09:00:00Z",
+      );
+      const tableGeometry = await visit.evaluate((table) => ({
+        width: table.getBoundingClientRect().width,
+        parentWidth: table.parentElement!.getBoundingClientRect().width,
+        columns: [...table.querySelector("tr")!.children].map(
+          (cell) => cell.getBoundingClientRect().width,
+        ),
+      }));
+      expect(tableGeometry.width).toBeLessThanOrEqual(
+        tableGeometry.parentWidth + 1,
+      );
+      expect(
+        Math.abs(tableGeometry.columns[0] - tableGeometry.columns[2]),
+      ).toBeLessThanOrEqual(1);
+      expect(await panelHeights()).toEqual([initialHeight, initialHeight]);
+      await page.setViewportSize({ width, height: 550 });
+      const shortHeights = await panelHeights();
+      expect(shortHeights[0]).toBe(shortHeights[1]);
+      expect(shortHeights[0]).toBe(initialHeight);
+      await page.setViewportSize({ width, height: 1000 });
+      await profile.evaluate((panel) => (panel.scrollTop = 0));
+      expect(await panelHeights()).toEqual([initialHeight, initialHeight]);
       await page.screenshot({
         path: test.info().outputPath(`profile-${lang}-${width}.png`),
         fullPage: true,
+      });
+    });
+
+    test(`${lang} patient panels reserve ten rows through filtering and long visit details at ${width}px`, async ({
+      page,
+    }) => {
+      const f = await directory(page, lang, width, ["*"], "direct", {
+        patientCount: 10,
+        doctorNote: Array.from(
+          { length: 50 },
+          (_, i) => `Physician note line ${i + 1}`,
+        ).join("\n"),
+      });
+      const root = page.locator(".patient-directory");
+      const rows = root.locator("tbody tr");
+      await expect(rows).toHaveCount(10);
+      const geometry = await root.evaluate((panel) => {
+        const region = panel.querySelector(".table-wrap")!;
+        const rowBoxes = [...panel.querySelectorAll("tbody tr")].map((row) =>
+          row.getBoundingClientRect(),
+        );
+        return {
+          height: panel.getBoundingClientRect().height,
+          visibleBottom:
+            region.getBoundingClientRect().top + region.clientHeight,
+          lastBottom: rowBoxes.at(-1)!.bottom,
+          rowHeights: rowBoxes.map((row) => row.height),
+        };
+      });
+      expect(geometry.lastBottom).toBeLessThanOrEqual(
+        geometry.visibleBottom + 1,
+      );
+      expect(
+        Math.max(...geometry.rowHeights) - Math.min(...geometry.rowHeights),
+      ).toBeLessThanOrEqual(1);
+      expect(f.reads.at(-1)?.searchParams.get("limit")).toBe("10");
+      await root
+        .getByRole("button", { name: "Directory patient", exact: true })
+        .click();
+      const profile = page.locator(".patient-profile");
+      await profile
+        .getByRole("button", {
+          name: lang === "ar" ? "الزيارات السابقة" : "Previous visits",
+          exact: true,
+        })
+        .click();
+      await expect(profile).toContainText("Physician note line 50");
+      expect(
+        await profile.evaluate((panel) => panel.getBoundingClientRect().height),
+      ).toBe(geometry.height);
+      const pagination = profile.locator(".reception-pagination");
+      const footerBefore = (await pagination.boundingBox())!;
+      const profileBounds = (await profile.boundingBox())!;
+      expect(footerBefore.y + footerBefore.height).toBeGreaterThanOrEqual(
+        profileBounds.y + profileBounds.height - 32,
+      );
+      expect(
+        await profile
+          .locator(".patient-directory-visit-list")
+          .evaluate((list) => {
+            list.scrollTop = list.scrollHeight;
+            return list.scrollTop;
+          }),
+      ).toBeGreaterThan(0);
+      expect((await pagination.boundingBox())!.y).toBe(footerBefore.y);
+      const search = root.getByRole("textbox");
+      await search.fill("no matching patient");
+      await expect(rows).toHaveCount(0);
+      expect(
+        await root.evaluate((panel) => panel.getBoundingClientRect().height),
+      ).toBe(geometry.height);
+      expect(
+        await profile.evaluate((panel) => panel.getBoundingClientRect().height),
+      ).toBe(geometry.height);
+      await search.fill("");
+      await expect(rows).toHaveCount(10);
+      expect(
+        await root.evaluate((panel) => panel.getBoundingClientRect().height),
+      ).toBe(geometry.height);
+      await page.locator(".master-detail").screenshot({
+        path: test.info().outputPath(`ten-patient-panels-${lang}-${width}.png`),
       });
     });
   }
@@ -270,6 +724,21 @@ test("directory add patient uses the desk patient-only registration dialog", asy
   await expect(
     dialog.locator(".registration-visit-fields, .registration-price"),
   ).toHaveCount(0);
+  const fieldGeometry = (grid: Element) => {
+    const bounds = grid.getBoundingClientRect();
+    return [...grid.children].map((field) => {
+      const box = field.getBoundingClientRect();
+      return {
+        x: box.x - bounds.x,
+        y: box.y - bounds.y,
+        width: box.width,
+        height: box.height,
+      };
+    });
+  };
+  const creationGeometry = await dialog
+    .locator(".registration-new-grid")
+    .evaluate(fieldGeometry);
   const fields = dialog.locator("#registration-new-patient-fields");
   await fields.locator('[name="name"]').fill("New directory patient");
   await fields.locator('[name="dob"]').fill("2023-02-15");
@@ -285,6 +754,27 @@ test("directory add patient uses the desk patient-only registration dialog", asy
     name: "New directory patient",
     address: "New patient address",
   });
+  await page
+    .locator(".patient-profile")
+    .getByRole("button", { name: "تعديل", exact: true })
+    .click();
+  const edit = page.getByRole("dialog", {
+    name: "تعديل البيانات الأساسية",
+    exact: true,
+  });
+  const editGeometry = await edit
+    .locator(".registration-new-grid")
+    .evaluate(fieldGeometry);
+  expect(editGeometry).toHaveLength(creationGeometry.length);
+  for (let i = 0; i < editGeometry.length; i++) {
+    for (const key of ["x", "y", "width", "height"] as const)
+      expect(
+        Math.abs(editGeometry[i][key] - creationGeometry[i][key]),
+        `Field ${i} ${key} matches patient creation`,
+      ).toBeLessThanOrEqual(1);
+  }
+  await edit.getByRole("button", { name: "إلغاء", exact: true }).click();
+  expect(writes).toHaveLength(1);
 });
 
 test("header chat sits between install and language controls", async ({
@@ -319,18 +809,22 @@ test("header chat sits between install and language controls", async ({
 test("registry readers can review previous visits without an edit action", async ({
   page,
 }) => {
-  await directory(page, "en", 1440, ["patients.read"]);
+  const fixture = await directory(page, "en", 1440, ["patients.read"]);
   await page
     .getByRole("button", { name: "Directory patient", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "Edit basic details", exact: true }),
+    page.getByRole("button", { name: "Edit", exact: true }),
   ).toHaveCount(0);
   await page
     .getByRole("button", { name: "Previous visits", exact: true })
     .click();
   await expect(page.locator(".patient-profile")).toContainText(
     "Previous complaint",
+  );
+  await expect(page.locator(".patient-profile")).not.toContainText("12.5 kg");
+  expect(fixture.apiReads).not.toContain(
+    "/api/v1/staff/reception/intake-settings",
   );
 });
 

@@ -6,7 +6,7 @@ import "strings"
 // nonmutating resource entry, never by PermissionEntry or command authorization.
 var ReadPermissions = []string{
 	"settings.read", "users.read", "guardians.read", "appointments.read",
-	"visits.read", "visits.intake.read", "results.read", "tasks.read", "stock.read",
+	"visits.read", "visits.intake.read", "results.read", "stock.read",
 	"payments.read", "refunds.read", "printing.read", "backup.read",
 }
 
@@ -18,7 +18,6 @@ var resourceReadPermission = map[string]string{
 	"queue.read": "visits.read", "queue.manage": "visits.read", "visits.manage": "visits.read", "visits.create": "visits.read", "visits.delete": "visits.read",
 	"visits.intake": "visits.intake.read", "visits.intake.create": "visits.intake.read", "visits.intake.delete": "visits.intake.read",
 	"results.capture": "results.read", "results.create": "results.read",
-	"tasks.manage": "tasks.read", "tasks.delete": "tasks.read",
 	"stock.manage": "stock.read", "stock.create": "stock.read",
 	"payments.record": "payments.read", "payments.create": "payments.read", "payments.verify": "payments.read",
 	"refunds.request": "refunds.read", "refunds.approve": "refunds.read", "refunds.execute": "refunds.read",

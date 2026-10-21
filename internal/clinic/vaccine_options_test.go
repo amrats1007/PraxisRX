@@ -60,7 +60,7 @@ func TestVaccineOptionsGiveOperationalCapabilitiesNoInventoryAuthority(t *testin
 			}
 		})
 	}
-	for _, actor := range []core.Actor{{ID: "s", Portal: "staff", Permissions: []string{"clinical.read"}}, {ID: "s", Portal: "staff", Permissions: []string{"tasks.manage"}}, {ID: "s", Portal: "staff", Permissions: []string{"patients.read"}}, {ID: "g", Portal: "guardian", Permissions: []string{"*"}}, {}} {
+	for _, actor := range []core.Actor{{ID: "s", Portal: "staff", Permissions: []string{"clinical.read"}}, {ID: "s", Portal: "staff", Permissions: []string{"patients.read"}}, {ID: "g", Portal: "guardian", Permissions: []string{"*"}}, {}} {
 		code, out := h.vaccineRequest(actor, "GET", "vaccine-options", "", "")
 		want := 403
 		if actor.ID == "" {
@@ -105,64 +105,31 @@ func TestVaccineOptionsExcludeUnusableContainers(t *testing.T) {
 	}
 }
 
-func TestVaccinationCapabilityConsumesOnlySignedTaskWithoutInventoryGrant(t *testing.T) {
+func TestDoctorWithVaccinationCapabilityCanDebitWithoutInventoryAdministration(t *testing.T) {
 	h := setup(t)
 	product, containerID := seedVaccineOptions(t, h)
-	sourceBody := `{"postTask":{"kind":"vaccine","title":"Give vaccine","productId":"` + product + `","quantity":1,"doseAmount":0.5,"doseUnit":"ml"}}`
-	if _, err := h.db.Exec(`INSERT INTO records(id,patient_id,visit_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('order','p','v','vaccine_plan',?,'signed','s','2026-10-06T09:00:00Z','s','2026-10-06T09:00:00Z')`, sourceBody); err != nil {
-		t.Fatal(err)
+	body := `{"patientId":"p","productId":"` + product + `","containerId":"` + containerID + `","quantity":1,"body":{"site":"arm","doseAmount":0.5,"doseUnit":"ml"}}`
+	code, out := h.actorCall([]string{"vaccinations.administer"}, "vaccinations", body, "no-clinical-authority")
+	if code != 403 {
+		t.Fatal("administration capability granted clinical write", code, out)
 	}
-	if _, err := h.db.Exec(`INSERT INTO room_sessions(id,visit_id,entered_at,entered_by,exited_at,exited_by) VALUES('room','v','2026-10-06T08:55:00Z','s','2026-10-06T09:00:00Z','s')`); err != nil {
-		t.Fatal(err)
+	permissions := []string{"clinical.write", "vaccinations.administer"}
+	code, out = h.actorCall(permissions, "vaccinations", body, "doctor-narrow-dose")
+	if code != 200 || out["data"].(map[string]any)["stockDebited"] != true {
+		t.Fatal("doctor operational dose could not debit", code, out)
 	}
-	if _, err := h.db.Exec(`INSERT INTO tasks(id,patient_id,visit_id,record_id,title,kind,body,created_at) VALUES('task','p','v','order','Give vaccine','vaccine',?,'2026-10-06T09:00:00Z')`, `{"productId":"`+product+`","quantity":1,"doseAmount":0.5,"doseUnit":"ml"}`); err != nil {
-		t.Fatal(err)
-	}
-	body := `{"version":1,"status":"completed","containerId":"` + containerID + `","result":{"doseAmount":0.5,"doseUnit":"ml","site":"arm"}}`
-	for _, permissions := range [][]string{{"tasks.manage"}, {"vaccinations.administer"}, {"tasks.manage", "clinical.write"}} {
-		code, out := h.actorCall(permissions, "tasks/task/complete", body, "denied-task-"+core.ID())
-		if code != 403 {
-			t.Fatal("vaccination task missing authority accepted", permissions, code, out)
-		}
-	}
-	permissions := []string{"tasks.manage", "vaccinations.administer"}
-	code, out := h.actorCall(permissions, "tasks/task/complete", strings.Replace(body, `"version":1`, `"version":2`, 1), "wrong-version")
-	if code != 409 {
-		t.Fatal("version protection weakened", code, out)
-	}
-	code, out = h.actorCall(permissions, "tasks/task/complete", strings.Replace(body, `"doseAmount":0.5`, `"doseAmount":0.6`, 1), "wrong-dose")
-	if code != 409 {
-		t.Fatal("doctor dose protection weakened", code, out)
-	}
-	code, out = h.actorCall(permissions, "tasks/task/complete", body, "complete-narrow-task")
+	code, out = h.actorCall(permissions, "vaccinations", body, "doctor-narrow-dose")
 	if code != 200 {
-		t.Fatal(code, out)
-	}
-	code, out = h.actorCall(permissions, "tasks/task/complete", body, "complete-narrow-task")
-	if code != 200 {
-		t.Fatal("idempotent retry failed", code, out)
+		t.Fatal("direct administration retry failed", code, out)
 	}
 	var balance, administrations int
 	if err := h.db.QueryRow("SELECT SUM(quantity) FROM stock_movements WHERE container_id=?", containerID).Scan(&balance); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.db.QueryRow("SELECT COUNT(*) FROM records WHERE kind='vaccination' AND json_extract(body,'$.doctorOrderId')='order'").Scan(&administrations); err != nil {
+	if err := h.db.QueryRow("SELECT COUNT(*) FROM records WHERE kind='vaccination'").Scan(&administrations); err != nil {
 		t.Fatal(err)
 	}
 	if balance != 4 || administrations != 1 {
-		t.Fatal("task did not consume exactly once", balance, administrations)
-	}
-	code, out = h.actorCall(permissions, "vaccinations", `{"patientId":"p","productId":"`+product+`","containerId":"`+containerID+`","quantity":1,"body":{"site":"arm","doseAmount":0.5,"doseUnit":"ml"}}`, "direct-denied")
-	if code != 403 {
-		t.Fatal("assistant bypassed signed doctor order", code, out)
-	}
-}
-
-func TestDoctorWithVaccinationCapabilityCanDebitWithoutInventoryAdministration(t *testing.T) {
-	h := setup(t)
-	product, containerID := seedVaccineOptions(t, h)
-	code, out := h.actorCall([]string{"clinical.write", "vaccinations.administer"}, "vaccinations", `{"patientId":"p","productId":"`+product+`","containerId":"`+containerID+`","quantity":1,"body":{"site":"arm","doseAmount":0.5,"doseUnit":"ml"}}`, "doctor-narrow-dose")
-	if code != 200 || out["data"].(map[string]any)["stockDebited"] != true {
-		t.Fatal("doctor operational dose could not debit", code, out)
+		t.Fatal("direct administration was not debited exactly once", balance, administrations)
 	}
 }

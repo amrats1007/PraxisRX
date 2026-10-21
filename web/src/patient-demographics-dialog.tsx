@@ -1,0 +1,52 @@
+import { useId, useState } from "react";
+import type { Row } from "./api";
+import Modal from "./modal";
+import { PatientDemographics } from "./patient-demographics";
+import { PatientName } from "./patient-name";
+import { useApp } from "./ui";
+import "./reception-dialogs.css";
+import "./registration-design.css";
+
+export function PatientDemographicsDialog({
+  patient,
+  onClose,
+  onSubmit,
+}: {
+  patient: Row;
+  onClose: () => void;
+  onSubmit: (values: Row) => Promise<any>;
+}) {
+  const { lang, t } = useApp();
+  const formId = useId();
+  const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
+    null,
+  );
+  return (
+    <Modal
+      id="reception-registration-dialog"
+      className="registration-design registration-design--patient-only patient-demographics-dialog"
+      title={lang === "ar" ? "تعديل البيانات الأساسية" : "Edit basic details"}
+      subtitle={<PatientName>{patient.name}</PatientName>}
+      closeLabel={t("close")}
+      onClose={onClose}
+      footer={
+        <div className="reception-dialog-footer">
+          <div className="registration-footer-actions" ref={setActionsTarget} />
+        </div>
+      }
+    >
+      <PatientDemographics
+        key={patient.id + "|" + patient.version}
+        patient={patient}
+        editFirst={false}
+        hideIdentityStatus
+        registrationLayout
+        formId={formId}
+        actionsTarget={actionsTarget}
+        onCancel={onClose}
+        submitLabel={lang === "ar" ? "حفظ" : "Save"}
+        onSubmit={onSubmit}
+      />
+    </Modal>
+  );
+}

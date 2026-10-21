@@ -1,7 +1,7 @@
 import {
   ArrowLeft,
   CalendarDays,
-  ClipboardCheck,
+  Stethoscope,
   Clock3,
   DoorOpen,
   Users,
@@ -11,7 +11,7 @@ import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { PatientName } from "./patient-name";
 import { RoomExitAction } from "./room-exit";
 import { DoctorApplications } from "./doctor-shell";
-import { resourceAccess } from "./permissions";
+import { DoctorHome } from "./doctor-home";
 import { Badge, Card, date, More, State, useApp, useResource } from "./ui";
 import {
   hasPermission,
@@ -19,11 +19,20 @@ import {
   workspaceNavigation,
 } from "./workspace-model";
 import "./staff-home.css";
+import "./doctor-home.css";
 
-export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
+export function StaffHome(props: { clinic: Row }) {
+  const { actor } = useApp();
+  return staffWorkspaceRole(actor) === "doctor" ? (
+    <DoctorHome {...props} />
+  ) : (
+    <StaffWorkday {...props} />
+  );
+}
+
+function StaffWorkday({ clinic: _clinic }: { clinic: Row }) {
   const { actor, lang, t, navigate } = useApp();
   const can = (permission: string) => hasPermission(actor, permission);
-  const canReadTasks = resourceAccess(actor, "tasks.manage");
   const doctor = staffWorkspaceRole(actor) === "doctor";
   const IntroHeading = doctor ? "h1" : "h2";
   const availablePages = new Set(
@@ -31,11 +40,6 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
   );
   const dashboard = useResource<Row>(
     can("patients.read") ? "/staff/dashboard" : null,
-  );
-  const ownTasks = useResource<Row[]>(
-    !doctor && canReadTasks && !can("patients.read")
-      ? "/staff/tasks?status=pending"
-      : null,
   );
   const data = dashboard.data || {};
   const counts = data.counts || data;
@@ -45,7 +49,6 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
     (visit) => visit.status === "post_consultation",
   );
   const rooms: Row[] = data.rooms || (data.room ? [data.room] : []);
-  const tasks = can("patients.read") ? list(data.tasks) : ownTasks.data || [];
   const open = (page: string, row?: Row) => {
     navigate?.(
       page,
@@ -72,7 +75,11 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
               <PatientNationalIdBadge patient={visit} />
               <Badge>{visit.status}</Badge>
               {visit.priority === "urgent" && <Badge>urgent</Badge>}
-              {visit.chiefComplaint && <span>{visit.chiefComplaint}</span>}
+              {visit.chiefComplaint && (
+                <span className="staff-home-complaint">
+                  {visit.chiefComplaint}
+                </span>
+              )}
               {visit.clinicalFinalizedAt && (
                 <span>
                   {lang === "ar" ? "تم التوقيع السريري" : "Clinically signed"}
@@ -106,12 +113,14 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
     </div>
   );
   return (
-    <div className="staff-home">
+    <div className={`staff-home${doctor ? " doctor-home" : ""}`}>
       <div className="staff-home-intro">
         <div>
-          <p className="staff-home-eyebrow">
-            {lang === "ar" ? "يوم العمل في العيادة" : "Your clinic workday"}
-          </p>
+          {!doctor && (
+            <p className="staff-home-eyebrow">
+              {lang === "ar" ? "يوم العمل في العيادة" : "Your clinic workday"}
+            </p>
+          )}
           <IntroHeading>
             {doctor
               ? lang === "ar"
@@ -124,16 +133,24 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
           <p>
             {doctor
               ? lang === "ar"
-                ? "تابع حالة المريض داخل الغرفة، وراجع قائمة الانتظار والنتائج وخطط المتابعة."
-                : "Follow the patient in the room, and review the waiting list, results and follow-up plans."
+                ? "ابدأ بالمرضى داخل الغرفة، وتابع الأطفال في قائمة الانتظار."
+                : "Continue care for patients in the room and follow the children waiting."
               : lang === "ar"
-                ? "الحجز والحضور والقياسات ومهام الطبيب، مع انتقال مباشر بملف الطفل."
-                : "Bookings, arrivals, measurements and doctor tasks with the child's context carried forward."}
+                ? "الحجز والحضور والقياسات، مع انتقال مباشر بملف الطفل."
+                : "Bookings, arrivals and measurements with the child's context carried forward."}
           </p>
         </div>
         <span className="staff-home-date">
-          <CalendarDays size={18} />
-          {date(new Date().toISOString(), lang)}
+          <CalendarDays size={doctor ? 17 : 18} aria-hidden="true" />
+          {doctor
+            ? new Intl.DateTimeFormat(
+                lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB",
+                {
+                  dateStyle: "full",
+                  timeZone: "Africa/Cairo",
+                },
+              ).format(new Date())
+            : date(new Date().toISOString(), lang)}
         </span>
       </div>
       {doctor && <DoctorApplications />}
@@ -167,29 +184,35 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
                 <span>{label}</span>
               </div>
             ))}
-            {canReadTasks && (
-              <div>
-                <ClipboardCheck size={27} aria-hidden="true" />
-                <strong>
-                  {tasks.length}
-                  {data.tasksHasMore ? "+" : ""}
-                </strong>
-                <span>
-                  {lang === "ar" ? "مهام تحتاج التنفيذ" : "Tasks to complete"}
-                </span>
-              </div>
-            )}
+            <div>
+              <Stethoscope size={27} aria-hidden="true" />
+              <strong>{field(counts, "inRoom", "—")}</strong>
+              <span>
+                {lang === "ar" ? "مرضى في غرفة الكشف" : "Patients in the room"}
+              </span>
+            </div>
           </div>
           <div className="staff-home-primary-grid">
             <Card
+              className={doctor ? "doctor-home-room" : undefined}
               title={
-                doctor
-                  ? lang === "ar"
-                    ? "المرضى بالغرفة"
-                    : "Patients in the room"
-                  : lang === "ar"
-                    ? "الغرفة وتسليم الطفل"
-                    : "Room and patient handoff"
+                doctor ? (
+                  <>
+                    <DoorOpen size={20} aria-hidden="true" />
+                    {lang === "ar" ? "المرضى بالغرفة" : "Patients in the room"}
+                  </>
+                ) : lang === "ar" ? (
+                  "الغرفة وتسليم الطفل"
+                ) : (
+                  "Room and patient handoff"
+                )
+              }
+              aside={
+                doctor ? (
+                  <span className="doctor-home-section-count">
+                    {rooms.length}
+                  </span>
+                ) : undefined
               }
             >
               {rooms.length ? (
@@ -206,6 +229,11 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
                       <PatientNationalIdBadge patient={room} />
                       {doctor && roomVisit?.chiefComplaint && (
                         <p className="staff-home-current-detail">
+                          <span className="doctor-home-detail-label">
+                            {lang === "ar"
+                              ? "الشكوى الرئيسية"
+                              : "Chief complaint"}
+                          </span>
                           {roomVisit.chiefComplaint}
                         </p>
                       )}
@@ -271,7 +299,13 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
               )}
             </Card>
             <Card
-              title={lang === "ar" ? "الأطفال في الانتظار" : "Children waiting"}
+              className={doctor ? "doctor-home-waiting" : undefined}
+              title={
+                <>
+                  {doctor && <Users size={20} aria-hidden="true" />}
+                  {lang === "ar" ? "الأطفال في الانتظار" : "Children waiting"}
+                </>
+              }
               aside={
                 <span className="badge">
                   {waiting.length}
@@ -307,8 +341,8 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
                 resource={dashboard}
                 label={
                   lang === "ar"
-                    ? "تحميل بقية الانتظار والمهام"
-                    : "Load more waiting children and tasks"
+                    ? "تحميل بقية الأطفال في الانتظار"
+                    : "Load more waiting children"
                 }
               />
             </Card>
@@ -323,82 +357,12 @@ export function StaffHome({ clinic: _clinic }: { clinic: Row }) {
             >
               {visitList(
                 handoffs,
-                canReadTasks ? "tasks" : "queue",
+                "queue",
                 lang === "ar" ? "متابعة الإجراءات" : "Continue follow-up",
               )}
             </Card>
           )}
         </State>
-      )}
-      {!doctor && canReadTasks && (
-        <Card
-          title={
-            lang === "ar"
-              ? "أوامر الطبيب التي تحتاج التنفيذ"
-              : "Doctor orders ready for completion"
-          }
-        >
-          <State resource={can("patients.read") ? dashboard : ownTasks}>
-            {tasks.length ? (
-              <div className="staff-home-list">
-                {tasks.map((task) => (
-                  <div
-                    className={`staff-home-person${doctor ? " staff-home-task" : ""}`}
-                    key={task.id}
-                  >
-                    <div>
-                      <strong>{task.title}</strong>
-                      <p>
-                        <PatientName>
-                          {task.patientName ||
-                            (lang === "ar"
-                              ? "مهمة مرتبطة بملف طفل"
-                              : "Task linked to a child's file")}
-                        </PatientName>
-                      </p>
-                      <PatientNationalIdBadge patient={task} />
-                    </div>
-                    {availablePages.has(doctor ? "clinical" : "tasks") && (
-                      <button
-                        onClick={() =>
-                          open(doctor ? "clinical" : "tasks", {
-                            ...task,
-                            visitId: task.visitId || "",
-                          })
-                        }
-                      >
-                        {doctor
-                          ? lang === "ar"
-                            ? "مراجعة الأمر في الزيارة"
-                            : "Review order in visit"
-                          : lang === "ar"
-                            ? "تنفيذ وتوثيق"
-                            : "Complete and document"}
-                        <ArrowLeft size={16} />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="staff-home-empty">
-                <ClipboardCheck size={28} />
-                <p>
-                  {lang === "ar"
-                    ? "لا توجد أوامر معلقة. تظهر هنا مهام الطبيب بعد اعتمادها."
-                    : "No pending orders. Doctor tasks appear here once released."}
-                </p>
-                {!doctor && (
-                  <button onClick={() => open("tasks")}>
-                    {lang === "ar"
-                      ? "مراجعة سجل المهام"
-                      : "Review task history"}
-                  </button>
-                )}
-              </div>
-            )}
-          </State>
-        </Card>
       )}
     </div>
   );

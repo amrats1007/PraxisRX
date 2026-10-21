@@ -242,12 +242,6 @@
   color: var(--muted);
   font-size: var(--font-size-small);
 }
-.clinical-note-form .clinical-assistant-task {
-  margin-inline-start: 16px;
-  padding-inline-start: 18px;
-  border-inline-start: 1px solid var(--border);
-  font-size: var(--font-size-small);
-}
 .app-shell[data-doctor="true"] .clinical-note-form .form-actions > .primary {
   min-height: 44px;
   width: clamp(210px, 21vw, 300px);

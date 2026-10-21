@@ -1,29 +1,30 @@
+import { RegistrationSourceName } from "./registration-sources";
 import {
   receptionLabel,
   receptionAge,
   receptionCapabilities,
   receptionPatientReference,
   receptionVisitActionPermissions,
+  receptionRefundPaid,
   type ReceptionVisitAction,
   type ReceptionDay,
   type ReceptionRow,
 } from "./reception-model";
 import { visitPaymentLabel } from "./visit-payment-choice";
 import { PatientName } from "./patient-name";
-import {
-  PatientNationalIdBadge,
-  patientNationalId,
-} from "./patient-national-id-badge";
 import type { Row } from "./api";
+import type { ReactNode } from "react";
 import { useApp } from "./ui";
 import { useReceptionListReorder } from "./reception-list-reorder";
 import { ReceptionVisitRestore } from "./reception-visit-restore";
+import { ReceptionEventTimeBadge } from "./reception-event-time";
 import { displayLocale, westernDigits } from "./i18n";
 import {
   Ruler,
   FlaskConical,
   CalendarX2,
   Pencil,
+  Undo2,
   Clock3,
   CalendarClock,
   UserCheck,
@@ -58,6 +59,7 @@ const visitActions = [
     Icon: FlaskConical,
   },
   { action: "edit", ar: "تعديل الزيارة", en: "Edit visit", Icon: Pencil },
+  { action: "refund", ar: "استرداد", en: "Refund", Icon: Undo2 },
   {
     action: "cancel",
     ar: "إلغاء الزيارة",
@@ -263,13 +265,6 @@ export function QueuePanel({
       )}
     </ReceptionFact>
   );
-  const nationalIdBadge = (row: ReceptionRow) =>
-    row.status !== "in_room" &&
-    row.status !== "post_consultation" &&
-    capabilities.registryRead &&
-    patientNationalId(row) ? (
-      <PatientNationalIdBadge patient={row} />
-    ) : null;
   const value = (row: ReceptionRow, column: string) =>
     column === "name" ? (
       <div className="reception-row-primary">{heading(row)}</div>
@@ -280,7 +275,10 @@ export function QueuePanel({
     ) : column === "payment" ? (
       paymentBadge(row) || "—"
     ) : column === "slot" ? (
-      visitTimeBadge(row) || "—"
+      <span className="reception-time-badges">
+        {visitTimeBadge(row) || "—"}
+        <ReceptionEventTimeBadge row={row} lang={lang} />
+      </span>
     ) : column === "status" ? (
       ["waiting", "in_room", "post_consultation", "cancelled"].includes(
         row.status,
@@ -309,7 +307,7 @@ export function QueuePanel({
       identity(row)
     ) : column === "source" ? (
       <ReceptionFact Icon={Building2}>
-        {receptionLabel(row.source, lang)}
+        {<RegistrationSourceName value={row.source} />}
       </ReceptionFact>
     ) : column === "visitType" ? (
       <ReceptionFact Icon={Stethoscope}>
@@ -390,14 +388,14 @@ export function QueuePanel({
           title={label}
           disabled={
             receptionAccessPending ||
-            (row.status === "cancelled" && action !== "edit") ||
+            (row.status === "cancelled" &&
+              action !== "edit" &&
+              action !== "refund") ||
+            (action === "refund" && !receptionRefundPaid(row)) ||
             (row.status === "post_consultation" && action === "measurements") ||
             (action === "cancel" && row.status !== "waiting")
           }
-          onClick={(event) => {
-            event.currentTarget.focus();
-            onAction?.(row, action);
-          }}
+          onClick={() => onAction?.(row, action)}
         >
           <Icon size={18} aria-hidden="true" />
           <span>{label}</span>
@@ -428,8 +426,11 @@ export function QueuePanel({
               disabled={
                 receptionAccessPending ||
                 (!inRoom &&
-                  row.readiness?.preparationStatus != null &&
-                  row.readiness.preparationStatus !== "complete")
+                  !(
+                    row.readiness?.canEnterRoom ??
+                    (row.readiness?.preparationStatus == null ||
+                      row.readiness.preparationStatus === "complete")
+                  ))
               }
               title={roomLabel}
               onClick={(event) => {
@@ -502,6 +503,9 @@ export function QueuePanel({
                         {phoneBadge(row)}
                         {paymentBadge(row)}
                         {visitTimeBadge(row)}
+                        {["in_room", "post_consultation", "cancelled"].includes(
+                          row.status,
+                        ) && <ReceptionEventTimeBadge row={row} lang={lang} />}
                         {secondaryColumns.map((column) => (
                           <span
                             className={`reception-record-${column}`}
@@ -510,7 +514,6 @@ export function QueuePanel({
                             {value(row, column)}
                           </span>
                         ))}
-                        {nationalIdBadge(row)}
                       </ReceptionBadgeStrip>
                       <ReceptionVisitNotes
                         priority={row.priority}
@@ -597,10 +600,12 @@ export function QueueCounts({
   day,
   selectedStatus,
   onStatusChange,
+  children,
 }: {
   day: ReceptionDay | null;
   selectedStatus: string;
   onStatusChange: (status: string) => void;
+  children?: ReactNode;
 }) {
   const { lang } = useApp();
   return (
@@ -610,6 +615,7 @@ export function QueueCounts({
       aria-label={lang === "ar" ? "حالة الانتظار" : "Queue counts"}
       aria-busy={!day}
     >
+      {children}
       {[
         {
           status: "waiting",

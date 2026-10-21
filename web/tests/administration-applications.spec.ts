@@ -9,19 +9,21 @@ const applicationIds = [
   "clinic",
   "hours",
   "visit-types",
+  "registration-sources",
   "daily-capacity",
   "portal-capacity",
   "team",
   "administrators",
   "security",
   "vitals",
+  "growth-standards",
   "medications",
   "examination",
   "medical-history",
+  "vaccinations",
   "diagnoses",
   "allergens",
   "investigations",
-  "task-rules",
   "policies",
   "payment-channels",
   "payments",
@@ -143,7 +145,6 @@ async function administration(
     },
     vitals: { fields: [] },
     paymentChannels: [],
-    taskRules: [],
     stock: { nearExpiryDays: 30 },
     refundPolicy: { requireSeparateApprover: true, instructions: "Fixture" },
     clinicalMasterData: {},
@@ -191,7 +192,6 @@ async function administration(
       data = {
         counts: { appointmentsToday: 0, waiting: 0 },
         queue: [],
-        tasks: [],
         room: null,
       };
     else if (path.endsWith("/staff/permissions"))
@@ -258,17 +258,17 @@ function protectedRequests(requests: Request[]) {
   );
 }
 
-test("the authorized administration directory contains exactly 39 applications in eight groups", async ({
+test("the authorized administration directory contains exactly 41 applications in eight groups", async ({
   page,
 }) => {
   const { requests } = await administration(page);
-  await expect(cards(page)).toHaveCount(39);
+  await expect(cards(page)).toHaveCount(41);
   await expect(page.locator(".administration-group")).toHaveCount(8);
   const ids = await cards(page).evaluateAll((elements) =>
     elements.map((element) => element.getAttribute("data-application-id")),
   );
   expect(ids.slice().sort()).toEqual(applicationIds.slice().sort());
-  expect(new Set(ids).size).toBe(39);
+  expect(new Set(ids).size).toBe(41);
   await expect(
     page
       .getByRole("banner")
@@ -294,12 +294,12 @@ test("directory search filters applications and clearing it restores the full di
   });
   await search.fill("portal");
   await expect(application(page, "portal-capacity")).toBeVisible();
-  expect(await cards(page).count()).toBeLessThan(39);
+  expect(await cards(page).count()).toBeLessThan(41);
   await expect(application(page, "products")).toHaveCount(0);
   await search.fill("synthetic-no-matching-application");
   await expect(cards(page)).toHaveCount(0);
   await search.fill("");
-  await expect(cards(page)).toHaveCount(39);
+  await expect(cards(page)).toHaveCount(41);
 });
 
 test("every directory card opens its own canonical application", async ({
@@ -330,7 +330,7 @@ test("every directory card opens its own canonical application", async ({
     } else await expect(navigation).toHaveCount(0);
     await page.goBack();
     await expect(page).toHaveURL(/\/staff\/admin$/);
-    await expect(cards(page)).toHaveCount(39);
+    await expect(cards(page)).toHaveCount(41);
   }
 });
 
@@ -369,7 +369,7 @@ test("clinic navigation exposes only its own children and browser back restores 
   await expect(page).toHaveURL(/\/staff\/admin\/clinic$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/staff\/admin$/);
-  await expect(cards(page)).toHaveCount(39);
+  await expect(cards(page)).toHaveCount(41);
 });
 
 test("opening an application from the bottom of the directory starts at its header", async ({
@@ -629,7 +629,7 @@ for (const lang of ["ar", "en"] as const) {
         "dir",
         lang === "ar" ? "rtl" : "ltr",
       );
-      await expect(cards(page)).toHaveCount(39);
+      await expect(cards(page)).toHaveCount(41);
       const capture =
         test.info().project.name === "chromium" &&
         [390, 1440].includes(width) &&

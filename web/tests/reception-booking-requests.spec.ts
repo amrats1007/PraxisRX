@@ -1,0 +1,445 @@
+import { test, expect, type Page, type WebSocketRoute } from "@playwright/test";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+import { openApplicationStates } from "./helpers/application-access-fixture";
+import { defaultRegistrationSources } from "../src/registration-sources-model";
+
+test.use({ serviceWorkers: "block" });
+
+async function requestsFixture(page: Page, lang = "ar", writable = true) {
+  await serveRegistrationBuild(page);
+  let socket: WebSocketRoute | undefined;
+  await page.routeWebSocket("**/api/v1/staff/events", (route) => {
+    socket = route;
+  });
+  await page.clock.setFixedTime(new Date("2026-10-21T09:00:00Z"));
+  await page.addInitScript(
+    (value) => localStorage.setItem("praxisrx-language", value),
+    lang,
+  );
+  const requests: string[] = [],
+    writes: any[] = [];
+  const permissions = [
+    "appointments.read",
+    "patients.read",
+    ...(writable
+      ? ["appointments.create", "appointments.manage", "patients.create"]
+      : []),
+  ];
+  let booked = false,
+    fail = false;
+  const patient = {
+    id: "p1",
+    name: "نور أحمد",
+    patientNumber: "17",
+    dob: "2023-05-01",
+    gender: "female",
+    phone: "01011111111",
+    address: "القاهرة",
+    nationalId: "32305010112347",
+    contacts: [
+      {
+        name: "أحمد ولي الأمر",
+        relationship: "الأب",
+        phone: "01022222222",
+        address: "الجيزة",
+      },
+    ],
+    version: 1,
+  };
+  const followup = {
+    id: "f1",
+    rootRecordId: "f1",
+    recordVersion: 2,
+    source: "doctor_followup",
+    patientId: "p1",
+    sourcePatientId: "p1",
+    patientName: patient.name,
+    patientNumber: "17",
+    sourceVisitId: "v1",
+    savedAt: "2026-10-21T08:00:00Z",
+    doctorName: "الطبيب",
+    requestedDate: "2026-10-25",
+    visitType: "exam",
+    visitTypeNameAr: "متابعة",
+    visitTypeNameEn: "Review",
+    bookingStatus: "pending",
+    appointmentId: "",
+    followupChanged: false,
+  };
+  let followups: any[] = [followup];
+  const types = [
+    {
+      id: "exam",
+      nameAr: "متابعة",
+      nameEn: "Review",
+      priceMinor: 10000,
+      enabled: true,
+    },
+  ];
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request(),
+      url = new URL(req.url()),
+      path = url.pathname.replace("/api/v1", "");
+    requests.push(path + url.search);
+    let data: any = [],
+      hasMore = false;
+    if (req.method() !== "GET") {
+      writes.push({ path, body: req.postDataJSON() });
+      if (path === "/staff/appointments") {
+        if (fail)
+          return route.fulfill({
+            status: 409,
+            json: {
+              error: {
+                code: "conflict",
+                message: "تغيرت المتابعة، راجع أحدث بياناتها",
+              },
+            },
+          });
+        booked = true;
+        data = {
+          id: "a1",
+          patientId: "p1",
+          patientName: patient.name,
+          visitType: "exam",
+          priority: "normal",
+          source: "doctor-followup",
+          status: "scheduled",
+          version: 1,
+          bookingDay: req.postDataJSON().day,
+          bookingOrder: 1,
+        };
+      }
+    } else if (path === "/setup") data = { required: false, development: true };
+    else if (path.endsWith("/auth/me"))
+      data = {
+        actor: {
+          id: "s",
+          name: "الاستقبال",
+          portal: "staff",
+          workspaceRole: "assistant",
+          permissions,
+          mustChangePassword: false,
+        },
+        csrf: "fixture",
+      };
+    else if (path === "/public/clinic")
+      data = {
+        clinic: { nameAr: "العيادة", nameEn: "Clinic" },
+        visitTypes: types,
+        policies: [],
+      };
+    else if (path === "/staff/registration-sources")
+      data = { value: defaultRegistrationSources(), version: 0 };
+    else if (path === "/staff/application-access")
+      data = openApplicationStates(permissions);
+    else if (path === "/staff/reception/followups") {
+      const status = url.searchParams.get("status") || "pending";
+      const filtered = followups
+        .map((row) => ({
+          ...row,
+          bookingStatus: booked ? "booked" : "pending",
+          appointmentId: booked ? "a1" : "",
+          bookingDay: booked ? "2026-10-25" : "",
+          bookingOrder: booked ? 1 : null,
+        }))
+        .filter(
+          (row) =>
+            (status === "all" || status === row.bookingStatus) &&
+            (!url.searchParams.get("day") ||
+              url.searchParams.get("day") === row.requestedDate) &&
+            (!url.searchParams.get("search") ||
+              (row.patientName + row.patientNumber).includes(
+                url.searchParams.get("search")!,
+              )),
+        );
+      const offset = Number(url.searchParams.get("offset") || 0);
+      data = filtered.slice(offset, offset + 25);
+      hasMore = filtered.length > offset + 25;
+    } else if (path === "/staff/patients/p1") data = patient;
+    else if (path === "/staff/workflow-settings")
+      data = { schedule: { visitTypes: types } };
+    else if (path === "/staff/reception/booking-position")
+      data = {
+        day: url.searchParams.get("day") || "2026-10-21",
+        nextBookingOrder: 1,
+        bookings: [],
+      };
+    else if (path === "/staff/reception/preferences")
+      data = {
+        version: 0,
+        layout: "split",
+        queueShare: 55,
+        density: "comfortable",
+        columns: [],
+        views: [],
+      };
+    else if (path === "/staff/reception/day")
+      data = {
+        day: "2026-10-21",
+        serverNow: "2026-10-21T09:00:00Z",
+        counts: {},
+        rows: [],
+        room: null,
+      };
+    await route.fulfill({
+      json: { data },
+      headers: { "X-Has-More": String(hasMore), "X-Page-Limit": "25" },
+    });
+  });
+  await page.goto("/staff/dashboard");
+  return {
+    requests,
+    writes,
+    connected: () => !!socket,
+    pushEvent: (action: string) =>
+      socket?.send(JSON.stringify({ action, resource: "followups" })),
+    setRows: (rows: any[]) => {
+      followups = rows;
+    },
+    followup,
+    patient,
+    fail: (value: boolean) => {
+      fail = value;
+    },
+  };
+}
+
+for (const lang of ["ar", "en"])
+  test(`${lang} reception app completes a saved doctor follow-up through the ordinary booking form`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar",
+      f = await requestsFixture(page, lang);
+    await page
+      .getByRole("button", {
+        name: ar ? "طلبات الحجز" : "Booking requests",
+        exact: true,
+      })
+      .click();
+    await expect(page).toHaveURL(/\/staff\/booking-requests$/);
+    await expect(
+      page.getByRole("heading", {
+        name: ar ? "طلبات الحجز" : "Booking requests",
+        exact: true,
+      }),
+    ).toBeVisible();
+    const row = page.locator(".reception-followup-request");
+    await expect(row).toContainText("نور أحمد");
+    await expect(row).toContainText(ar ? "متابعة الطبيب" : "Doctor follow-up");
+    await row
+      .getByRole("button", {
+        name: ar ? "استكمال الحجز" : "Complete booking",
+        exact: true,
+      })
+      .click();
+    const dialog = page.getByRole("dialog");
+    await expect(
+      dialog.getByLabel(ar ? "التاريخ" : "Date", { exact: true }),
+    ).toHaveValue("2026-10-25");
+    await expect(
+      dialog.getByLabel(ar ? "نوع الزيارة" : "Visit type", { exact: true }),
+    ).toHaveValue("exam");
+    await expect(dialog.getByRole("searchbox")).toHaveCount(0);
+    const identity = dialog.getByRole("region", {
+      name: ar ? "بيانات المريض المختار" : "Selected patient details",
+      exact: true,
+    });
+    await expect(identity).toContainText(f.patient.phone);
+    await expect(identity).toContainText(f.patient.address);
+    await expect(identity).toContainText(f.patient.nationalId);
+    await expect(identity.locator('[data-field="dob"]')).toContainText(
+      "01/05/2023",
+    );
+    await expect(identity.locator('[data-field="gender"]')).toContainText(
+      ar ? "أنثى" : "Female",
+    );
+    await expect(identity).toContainText(f.patient.contacts[0].name);
+    await expect(identity).toContainText(f.patient.contacts[0].phone);
+    await expect(
+      dialog.getByRole("button", {
+        name: ar ? "تعديل بيانات المريض" : "Edit patient details",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    expect(f.requests).toContain("/staff/patients/p1");
+    expect(f.writes).toHaveLength(0);
+    await dialog
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(dialog).toHaveCount(0);
+    expect(
+      f.writes.find((w) => w.path === "/staff/appointments")?.body,
+    ).toMatchObject({
+      patientId: "p1",
+      day: "2026-10-25",
+      visitType: "exam",
+      source: "doctor-followup",
+      followupRecordId: "f1",
+      followupRecordVersion: 2,
+    });
+    await page
+      .getByLabel(ar ? "حالة الحجز" : "Booking status", { exact: true })
+      .selectOption("booked");
+    await expect(row).toContainText(ar ? "تم الحجز" : "Booked");
+    expect(f.requests.some((p) => p.includes("/staff/records"))).toBe(false);
+  });
+
+test("a failed follow-up booking keeps the patient and chosen booking fields", async ({
+  page,
+}) => {
+  const f = await requestsFixture(page);
+  f.fail(true);
+  await page.getByRole("button", { name: "طلبات الحجز", exact: true }).click();
+  await page
+    .getByRole("button", { name: "استكمال الحجز", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "حفظ", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText("تغيرت المتابعة");
+  await expect(dialog.getByLabel("التاريخ", { exact: true })).toHaveValue(
+    "2026-10-25",
+  );
+  await expect(dialog).toContainText("نور أحمد");
+  expect(f.writes.filter((w) => w.path === "/staff/appointments")).toHaveLength(
+    1,
+  );
+});
+
+test("read-only reception can inspect requests without booking or clinical access", async ({
+  page,
+}) => {
+  const f = await requestsFixture(page, "ar", false);
+  await page.getByRole("button", { name: "طلبات الحجز", exact: true }).click();
+  await expect(page.locator(".reception-followup-request")).toContainText(
+    "نور أحمد",
+  );
+  await expect(
+    page.getByRole("button", { name: "استكمال الحجز", exact: true }),
+  ).toHaveCount(0);
+  expect(f.requests.some((p) => p.includes("/staff/records"))).toBe(false);
+  expect(f.writes).toHaveLength(0);
+});
+
+test("saved follow-up changes refresh reception immediately without clinical record reads", async ({
+  page,
+}) => {
+  const f = await requestsFixture(page);
+  await page.getByRole("button", { name: "طلبات الحجز", exact: true }).click();
+  await expect(page.locator(".reception-followup-request")).toContainText(
+    "نور أحمد",
+  );
+  await expect.poll(f.connected).toBe(true);
+  f.setRows([
+    {
+      ...f.followup,
+      id: "new-followup",
+      patientName: "آدم الجديد",
+      recordVersion: 3,
+    },
+  ]);
+  f.pushEvent("reception.followups.changed");
+  await expect(page.locator(".reception-followup-request")).toContainText(
+    "آدم الجديد",
+  );
+  expect(f.requests.some((path) => path.includes("/staff/records"))).toBe(
+    false,
+  );
+});
+
+test("request filtering and pagination preserve the full list across pages", async ({
+  page,
+}) => {
+  const f = await requestsFixture(page);
+  f.setRows(
+    Array.from({ length: 26 }, (_, i) => ({
+      ...f.followup,
+      id: "f" + i,
+      patientName: "مريض " + i,
+      patientNumber: String(i + 1),
+    })),
+  );
+  await page.getByRole("button", { name: "طلبات الحجز", exact: true }).click();
+  await expect(page.locator(".reception-followup-request")).toHaveCount(25);
+  await expect(
+    page.getByRole("button", { name: "الصفحة التالية", exact: true }),
+  ).toHaveCount(1);
+  await expect(
+    page.getByRole("button", { name: "الصفحة السابقة", exact: true }),
+  ).toHaveCount(1);
+  const pagination = page.getByRole("navigation", {
+    name: "ترقيم الصفحات",
+    exact: true,
+  });
+  await pagination
+    .getByRole("button", { name: "الصفحة التالية", exact: true })
+    .click();
+  await expect(page.locator(".reception-followup-request")).toHaveCount(1);
+  await expect(page.locator(".reception-followup-request")).toContainText(
+    "مريض 25",
+  );
+  await page
+    .getByRole("searchbox", {
+      name: "اسم المريض، رقم المريض، الهاتف أو العنوان",
+      exact: true,
+    })
+    .fill("مريض 5");
+  await expect(page.locator(".reception-followup-request")).toHaveCount(1);
+  await expect(page.locator(".reception-followup-request")).toContainText(
+    "مريض 5",
+  );
+  await expect(pagination).toBeVisible();
+  await expect(pagination.locator(".reception-page-number")).toHaveText("1");
+  await expect(
+    pagination.getByRole("button", { name: "الصفحة التالية", exact: true }),
+  ).toBeDisabled();
+  await page.getByLabel("تاريخ المتابعة", { exact: true }).fill("2026-10-24");
+  await expect(page.locator(".reception-followup-request")).toHaveCount(0);
+  expect(
+    f.requests.some(
+      (path) => path.includes("search=") && path.includes("day=2026-10-24"),
+    ),
+  ).toBe(true);
+});
+
+for (const width of [390, 1440])
+  test(`booking requests remain compact at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    const fixture = await requestsFixture(page);
+    await page
+      .getByRole("button", { name: "طلبات الحجز", exact: true })
+      .click();
+    await expect(page.locator(".reception-followup-request")).toBeVisible();
+    const followupDate = page.locator(
+      '.reception-followup-request time[datetime="2026-10-25"]',
+    );
+    await expect(followupDate).toBeVisible();
+    await expect(followupDate).not.toContainText(/\d:\d/);
+    expect((await followupDate.boundingBox())!.height).toBeLessThan(30);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: test.info().outputPath(`booking-requests-${width}.png`),
+      fullPage: true,
+    });
+    await page
+      .getByRole("button", { name: "استكمال الحجز", exact: true })
+      .click();
+    const identity = page
+      .getByRole("dialog")
+      .getByRole("region", { name: "بيانات المريض المختار", exact: true });
+    await expect(identity).toContainText(fixture.patient.phone);
+    await expect(identity).toContainText(fixture.patient.contacts[0].phone);
+    expect(
+      await identity.evaluate(
+        (element) => element.scrollWidth <= element.clientWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: test.info().outputPath(`complete-booking-${width}.png`),
+      fullPage: true,
+    });
+  });

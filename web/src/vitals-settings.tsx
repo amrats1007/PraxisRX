@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
+import { DoorOpen, LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
 import { list, type Row } from "./api";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
 import { useApp } from "./ui";
@@ -46,6 +46,13 @@ export function VitalsSettings({
   const ar = lang === "ar";
   const [original, setOriginal] = useState(() => entries(value));
   const [rows, setRows] = useState(original);
+  const [originalRoomEntryPolicy, setOriginalRoomEntryPolicy] = useState(
+    value.allowRoomEntryWithoutMeasurements === true,
+  );
+  const [
+    allowRoomEntryWithoutMeasurements,
+    setAllowRoomEntryWithoutMeasurements,
+  ] = useState(originalRoomEntryPolicy);
   const [section, setSection] = useState<"measurements" | "complaint">(
     "measurements",
   );
@@ -77,8 +84,9 @@ export function VitalsSettings({
   const isNew = !!selected && !originalEntry;
   const editable = !unavailable && (isNew ? canAdd : canEdit && !edit.locked);
   const dirty =
+    allowRoomEntryWithoutMeasurements !== originalRoomEntryPolicy ||
     JSON.stringify(rows.map((entry) => entry.field)) !==
-    JSON.stringify(original.map((entry) => entry.field));
+      JSON.stringify(original.map((entry) => entry.field));
   const name = (field: Row) =>
     field[ar ? "nameAr" : "nameEn"] ||
     field[ar ? "nameEn" : "nameAr"] ||
@@ -126,6 +134,7 @@ export function VitalsSettings({
   };
   const cancel = () => {
     setRows(original);
+    setAllowRoomEntryWithoutMeasurements(originalRoomEntryPolicy);
     setSelected(
       original.find(
         (entry) =>
@@ -176,6 +185,11 @@ export function VitalsSettings({
     try {
       const result = await onSave({
         ...value,
+        ...(allowRoomEntryWithoutMeasurements ||
+        originalRoomEntryPolicy ||
+        value.allowRoomEntryWithoutMeasurements !== undefined
+          ? { allowRoomEntryWithoutMeasurements }
+          : {}),
         fields: rows.map((entry) => entry.field),
       });
       const savedValue =
@@ -196,6 +210,11 @@ export function VitalsSettings({
       }));
       setRows(saved);
       setOriginal(saved);
+      const savedPolicy = savedValue
+        ? savedValue.allowRoomEntryWithoutMeasurements === true
+        : allowRoomEntryWithoutMeasurements;
+      setOriginalRoomEntryPolicy(savedPolicy);
+      setAllowRoomEntryWithoutMeasurements(savedPolicy);
       edit.end();
       notify(ar ? "تم حفظ القياسات" : "Measurements saved");
       changed();
@@ -422,6 +441,34 @@ export function VitalsSettings({
         </button>
       </div>
       <form className="vitals-settings-form" onSubmit={submit}>
+        <section className="vitals-room-entry-policy">
+          <h2>
+            <DoorOpen size={20} aria-hidden="true" />
+            {ar ? "دخول غرفة الكشف" : "Consultation room entry"}
+          </h2>
+          <label className="check">
+            <input
+              type="checkbox"
+              name="allowRoomEntryWithoutMeasurements"
+              checked={allowRoomEntryWithoutMeasurements}
+              disabled={unavailable || !canEdit || edit.locked}
+              aria-describedby="room-entry-measurements-description"
+              onChange={(event) =>
+                setAllowRoomEntryWithoutMeasurements(event.target.checked)
+              }
+            />
+            <span>
+              {ar
+                ? "السماح بدخول غرفة الكشف قبل استكمال القياسات المطلوبة"
+                : "Allow room entry before completing required measurements"}
+            </span>
+          </label>
+          <p id="room-entry-measurements-description">
+            {ar
+              ? "عند تفعيل الخيار يمكن إدخال المريض مع بقاء القياسات الناقصة لاستكمالها لاحقًا. تظل الشكوى الرئيسية مطلوبة."
+              : "When enabled, the patient can enter while missing measurements remain available to complete later. The chief complaint is still required."}
+          </p>
+        </section>
         <div
           className="vitals-settings-layout"
           data-section={section}

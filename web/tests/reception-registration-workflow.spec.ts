@@ -35,6 +35,150 @@ async function openSection(section: Locator) {
 }
 
 for (const lang of ["ar", "en"] as const) {
+  for (const mode of ["arrival", "booking"] as const) {
+    test(`${lang} ${mode} doctor note stays separate through drafts and request retry`, async ({
+      page,
+    }) => {
+      const f = await registrationDesignFixture(page, { lang });
+      const open = async () => {
+        const search = page
+          .locator(".reception-patient-search")
+          .getByRole("combobox");
+        await search.fill("");
+        await search.fill("Nour");
+        await page
+          .getByRole("option")
+          .filter({ hasText: f.patient.name })
+          .click();
+        return page.getByRole("dialog");
+      };
+      const dialog = await open();
+      const label = f.ar ? "ملاحظة للطبيب" : "Note to doctor";
+      const note = "ملاحظة مستقلة للطبيب\nSecond line for this visit";
+      if (mode === "booking") {
+        await dialog
+          .getByRole("button", {
+            name: f.ar ? "حجز زيارة" : "Book visit",
+            exact: true,
+          })
+          .click();
+        await dialog
+          .getByLabel(f.ar ? "التاريخ" : "Date", { exact: true })
+          .fill("2026-10-20");
+      }
+      await dialog.getByLabel(label, { exact: true }).fill(note);
+      await dialog
+        .getByLabel(f.ar ? "ملاحظات" : "Organizational notes", { exact: true })
+        .fill("Organizational only");
+      await dialog.press("Escape");
+      await open();
+      if (mode === "booking")
+        await dialog
+          .getByRole("button", {
+            name: f.ar ? "حجز زيارة" : "Book visit",
+            exact: true,
+          })
+          .click();
+      await expect(dialog.getByLabel(label, { exact: true })).toHaveValue(note);
+      await dialog.screenshot({
+        path: test
+          .info()
+          .outputPath(`doctor-note-registration-${lang}-${mode}.png`),
+      });
+      const writes: { path: string; body: any; key?: string }[] = [];
+      const path = mode === "booking" ? "appointments" : "visits";
+      await page.route(`**/api/v1/staff/${path}`, (route) => {
+        if (route.request().method() !== "POST") return route.fallback();
+        writes.push({
+          path,
+          body: route.request().postDataJSON(),
+          key: route.request().headers()["idempotency-key"],
+        });
+        if (writes.length === 1)
+          return route.fulfill({
+            status: 503,
+            json: {
+              error: {
+                code: "unavailable",
+                message: "Synthetic uncertain note save",
+              },
+            },
+          });
+        return route.fulfill({
+          json: {
+            data: {
+              ...writes[0].body,
+              id: "note-visit",
+              version: 1,
+              status: mode === "booking" ? "scheduled" : "waiting",
+            },
+          },
+        });
+      });
+      await page.route(
+        "**/api/v1/staff/visits/note-visit/registration",
+        (route) => {
+          writes.push({
+            path: "registration",
+            body: route.request().postDataJSON(),
+            key: route.request().headers()["idempotency-key"],
+          });
+          return route.fulfill({
+            json: {
+              data: {
+                ...writes[0].body,
+                ...writes.at(-1)!.body,
+                id: "note-visit",
+                version: 2,
+              },
+            },
+          });
+        },
+      );
+      await dialog
+        .getByRole("button", { name: f.ar ? "حفظ" : "Save", exact: true })
+        .click();
+      await dialog
+        .getByRole("button", {
+          name: f.ar ? "إعادة نفس الطلب" : "Retry same request",
+          exact: true,
+        })
+        .click();
+      if (mode === "arrival")
+        await dialog
+          .getByRole("button", {
+            name: f.ar ? "استكمال التسجيل" : "Continue registration",
+            exact: true,
+          })
+          .click();
+      await expect(dialog).toHaveCount(0);
+      expect(writes[0].body.doctorNote).toBe(note);
+      expect(writes[1]).toEqual(writes[0]);
+      if (mode === "booking")
+        expect(writes[0].body.notes).toBe("Organizational only");
+      else
+        expect(writes[2].body).toMatchObject({
+          doctorNote: note,
+          notes: "Organizational only",
+        });
+    });
+  }
+}
+
+test("patient-only registration does not expose a visit doctor note", async ({
+  page,
+}) => {
+  await registrationDesignFixture(page, { lang: "en", patientOnly: true });
+  await page
+    .locator(".reception-heading-actions")
+    .getByRole("button", { name: "New patient", exact: true })
+    .click();
+  await expect(
+    page.getByRole("dialog").getByLabel("Note to doctor", { exact: true }),
+  ).toHaveCount(0);
+});
+
+for (const lang of ["ar", "en"] as const) {
   test(`${lang} search copy and removed registration controls stay consistent in both modes`, async ({
     page,
   }) => {
@@ -454,6 +598,7 @@ test("editing a booking preserves its saved complaint while retaining the notes 
       priority: "normal",
       source: "staff",
       notes: "",
+      doctorNote: "ملاحظة أصلية للطبيب",
       version: 3,
       chiefComplaint: "شكوى محفوظة مع الحجز",
     };
@@ -484,11 +629,21 @@ test("editing a booking preserves its saved complaint while retaining the notes 
   await expect(input).toBeDisabled();
   await dialog.getByRole("button", { name: "تعديل", exact: true }).click();
   await input.fill("تحديث ملاحظات الحجز");
+  await expect(dialog.getByLabel("ملاحظة للطبيب", { exact: true })).toHaveValue(
+    "ملاحظة أصلية للطبيب",
+  );
+  await dialog
+    .getByLabel("ملاحظة للطبيب", { exact: true })
+    .fill("مسودة ملاحظة للطبيب");
   await dialog.press("Escape");
   await openEdit();
   await expect(input).toHaveValue("تحديث ملاحظات الحجز");
+  await expect(dialog.getByLabel("ملاحظة للطبيب", { exact: true })).toHaveValue(
+    "مسودة ملاحظة للطبيب",
+  );
   await expect(input).toBeDisabled();
   await dialog.getByRole("button", { name: "تعديل", exact: true }).click();
+  await dialog.getByLabel("ملاحظة للطبيب", { exact: true }).fill("");
   const writes: { method: string; body: any; key?: string }[] = [];
   await page.route(
     "**/api/v1/staff/appointments/prefill-appointment",
@@ -512,6 +667,7 @@ test("editing a booking preserves its saved complaint while retaining the notes 
   expect(writes[0].key).toBeTruthy();
   expect(writes[0].body).toMatchObject({
     notes: "تحديث ملاحظات الحجز",
+    doctorNote: "",
     version: 3,
   });
   expect(writes[0].body).not.toHaveProperty("observations");
