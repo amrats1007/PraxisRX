@@ -645,27 +645,12 @@ test("reception journey covers request approval arrival preparation room and fol
     },
     owner.csrf,
   );
-  await command(
-    request,
-    `/staff/records/${note.id}/sign`,
-    { version: note.version },
-    owner.csrf,
-  );
-  await command(
-    request,
-    `/staff/records/${followup.id}/sign`,
-    { version: followup.version },
-    owner.csrf,
-  );
+
   let current = (await get(request, `/staff/visits?id=${arrival.id}`)).find(
     (v: any) => v.id === arrival.id,
   );
-  await command(
-    request,
-    `/staff/visits/${arrival.id}/finalize`,
-    { version: current.version },
-    owner.csrf,
-  );
+  expect(note.status).toBe("saved");
+  expect(followup.status).toBe("saved");
   expect((await get(request, "/staff/reception/day")).room.visitId).toBe(
     arrival.id,
   );
@@ -773,9 +758,9 @@ test("real original bindings govern uploaded results merge messages and cached a
   for (const role of [
     {
       label: "capture",
-      permissions: ["results.capture", "attachments.upload"],
+      permissions: ["results.create", "results.capture", "attachments.upload"],
     },
-    { label: "sign", permissions: ["clinical.sign"] },
+    { label: "read", permissions: ["results.read"] },
     { label: "message", permissions: ["chat.use", "patients.read"] },
   ]) {
     const login = "e2e.authority." + role.label + "." + nonce;
@@ -840,7 +825,7 @@ test("real original bindings govern uploaded results merge messages and cached a
     owner.csrf,
   );
   const capture = sessions.capture,
-    signer = sessions.sign,
+    reader = sessions.read,
     sender = sessions.message;
   expect(
     (
@@ -863,13 +848,7 @@ test("real original bindings govern uploaded results merge messages and cached a
     resultBody,
     capture.auth.csrf,
   );
-  await denied(
-    capture.context.request,
-    `/staff/external-results/${captured.id}/review`,
-    { version: captured.version, restricted: false },
-    capture.auth.csrf,
-    403,
-  );
+
   await denied(
     capture.context.request,
     "/staff/records",
@@ -887,7 +866,7 @@ test("real original bindings govern uploaded results merge messages and cached a
         `/api/v1/guardian/external-results/${captured.id}`,
       )
     ).status(),
-  ).toBe(404);
+  ).toBe(200);
   const file = await readFile(
     resolve("public/brand/praxisrx-app-icon-192.png"),
   );
@@ -933,12 +912,12 @@ test("real original bindings govern uploaded results merge messages and cached a
   expect(uploadResult.status, JSON.stringify(uploadResult.body)).toBe(200);
   const uploaded = uploadResult.body.data;
   await uploadPage.close();
-  const signedFile = await signer.context.request.get(
+  const readFileResponse = await reader.context.request.get(
     `/api/v1/staff/attachments/${uploaded.id}`,
   );
-  expect(signedFile.ok()).toBeTruthy();
-  const normalizedFile = await signedFile.body();
-  expect(signedFile.headers()["content-type"]).toBe("image/png");
+  expect(readFileResponse.ok()).toBeTruthy();
+  const normalizedFile = await readFileResponse.body();
+  expect(readFileResponse.headers()["content-type"]).toBe("image/png");
   expect(normalizedFile.subarray(0, 8).toString("hex")).toBe(
     "89504e470d0a1a0a",
   );
@@ -956,26 +935,17 @@ test("real original bindings govern uploaded results merge messages and cached a
   );
   expect(
     (
-      await signer.context.request.get(
+      await reader.context.request.get(
         `/api/v1/staff/attachments?patientId=${source.id}`,
       )
     ).status(),
-  ).toBe(403);
+  ).toBe(200);
   const currentCapture = await get(
-    signer.context.request,
+    reader.context.request,
     `/staff/external-results/${captured.id}`,
   );
-  const reviewed = await command(
-    signer.context.request,
-    `/staff/external-results/${captured.id}/review`,
-    {
-      version: currentCapture.version,
-      restricted: false,
-      reason: "Actual uploaded evidence reviewed",
-    },
-    signer.auth.csrf,
-  );
-  expect(reviewed.status).toBe("reviewed_signed");
+  const reviewed = currentCapture;
+  expect(reviewed.status).toBe("captured");
   expect(
     (
       await guardianContext.request.get(
@@ -1002,7 +972,7 @@ test("real original bindings govern uploaded results merge messages and cached a
         `/api/v1/guardian/external-results/${corrected.id}`,
       )
     ).status(),
-  ).toBe(404);
+  ).toBe(200);
   expect(
     (
       await guardianContext.request.get(
@@ -1010,16 +980,7 @@ test("real original bindings govern uploaded results merge messages and cached a
       )
     ).status(),
   ).toBe(404);
-  const reviewedCorrection = await command(
-    signer.context.request,
-    `/staff/external-results/${corrected.id}/review`,
-    {
-      version: corrected.version,
-      restricted: false,
-      reason: "Corrected evidence clinically reviewed",
-    },
-    signer.auth.csrf,
-  );
+  const reviewedCorrection = corrected;
   expect(
     (
       await guardianContext.request.get(
@@ -1056,12 +1017,7 @@ test("real original bindings govern uploaded results merge messages and cached a
     },
     owner.csrf,
   );
-  await command(
-    request,
-    `/staff/records/${targetNote.id}/sign`,
-    { version: targetNote.version },
-    owner.csrf,
-  );
+
   const preview = await get(
     request,
     `/staff/patients/${source.id}/merge-preview?targetId=${target.id}`,

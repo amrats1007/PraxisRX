@@ -68,8 +68,7 @@ export function receptionCapabilities(
       can("results.read") ||
       can("results.capture") ||
       can("results.create") ||
-      can("clinical.read") ||
-      can("clinical.sign"),
+      can("clinical.read"),
     captureResults: can("results.capture"),
     uploadAttachments: can("attachments.upload"),
     recordPayment: can("payments.record"),
@@ -112,11 +111,7 @@ export function receptionVisitActionPermissions(actor: Actor | null) {
   return {
     measurements: c.intakeRead || c.clinicalRead,
     results:
-      c.resultsCreate ||
-      c.resultsRead ||
-      c.captureResults ||
-      c.clinicalRead ||
-      can("clinical.sign"),
+      c.resultsCreate || c.resultsRead || c.captureResults || c.clinicalRead,
     payment: c.queueManage,
     refund: can("refunds.execute"),
     cancel: c.visitDelete,
@@ -410,7 +405,6 @@ export function patientFileAccess(actor: Actor | null) {
           "guardians.create",
           "guardians.delete",
           "guardians.read",
-          "clinical.sign",
         ].includes(p),
       )
     )

@@ -8,11 +8,11 @@ export const vaccinationKinds = [
   "vaccine_plan",
 ];
 export function vaccinationEntries(records: Row[], today: string) {
-  const signed = records.filter((record) => record.status === "signed");
+  const saved = records.filter((record) => record.status === "saved");
   const replaced = new Set(
-    signed.map((record) => record.sourceId).filter(Boolean),
+    saved.map((record) => record.sourceId).filter(Boolean),
   );
-  const current = signed.filter((record) => !replaced.has(record.id));
+  const current = saved.filter((record) => !replaced.has(record.id));
   const administeredOrders = new Set(
     current
       .filter((record) => record.kind === "vaccination")
@@ -58,23 +58,33 @@ export function vaccinationEntries(records: Row[], today: string) {
 }
 export function vaccinationPreview(records: Row[], today: string) {
   const entries = vaccinationEntries(records, today);
-  const doses = entries
-    .filter((item) => !item.recommendation)
-    .sort((a, b) => b.date.localeCompare(a.date));
   const upcoming = entries
     .filter(
       (item) => item.recommendation && item.days !== null && item.days >= 0,
     )
     .sort((a, b) => a.date.localeCompare(b.date));
-  const previous = entries
-    .filter(
-      (item) => item.recommendation && item.days !== null && item.days < 0,
-    )
-    .sort((a, b) => b.date.localeCompare(a.date));
   const undated = entries.filter(
     (item) => item.recommendation && item.days === null,
   );
-  return [doses[0], upcoming[0] || undated[0], previous[0]].filter(
+  return [upcoming[0] || undated[0]].filter(
     (item): item is (typeof entries)[number] => !!item,
   );
+}
+
+/** Dates identify the preceding visit, never the most recently entered order. */
+export function previousClinicalVisit(visits: Row[], current?: Row) {
+  const time = (visit: Row) =>
+    Date.parse(visit.arrivedAt || visit.slotAt || visit.createdAt || "");
+  if (!current || !Number.isFinite(time(current))) return undefined;
+  return visits
+    .filter(
+      (visit) =>
+        visit.id !== current.id &&
+        !["cancelled", "no_show"].includes(visit.status) &&
+        Number.isFinite(time(visit)) &&
+        time(visit) < time(current),
+    )
+    .sort(
+      (a, b) => time(b) - time(a) || String(b.id).localeCompare(String(a.id)),
+    )[0];
 }

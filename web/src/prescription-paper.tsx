@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { preview, parse, type Row } from "./api";
+import { withDataLoading } from "./data-loading";
 import { useApp } from "./ui";
 import {
   medicineName,
@@ -199,10 +200,12 @@ export function PrescriptionPreview({
             request.revoke();
             return;
           }
-          const response = await fetch(image);
-          if (!response.ok)
-            throw new Error("Could not load prescription preview");
-          const source = await response.text();
+          const source = await withDataLoading(async () => {
+            const response = await fetch(image);
+            if (!response.ok)
+              throw new Error("Could not load prescription preview");
+            return response.text();
+          });
           if (!request.active) {
             request.revoke();
             return;

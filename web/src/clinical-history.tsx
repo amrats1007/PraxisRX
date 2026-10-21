@@ -26,7 +26,6 @@ import {
 } from "./medical-history-fields";
 import { api, parse, type Row } from "./api";
 import {
-  Action,
   Card,
   CommandForm,
   Field,
@@ -42,14 +41,17 @@ const emptyHistoryRow = (allergy: boolean): Row =>
 
 export function ClinicalProfile({
   patientId,
+  visitId: selectedVisitId,
   guardian = false,
   revision,
 }: {
   patientId: string;
+  visitId?: string;
   guardian?: boolean;
   revision?: Row;
 }) {
-  const { actor } = useApp();
+  const visitId = selectedVisitId || revision?.visitId;
+  const { actor, lang } = useApp();
   const allowed = resourceAccess(actor, "clinical.write");
   const r = useResource<Row>(
     (guardian ? "/guardian" : "/staff") +
@@ -59,35 +61,47 @@ export function ClinicalProfile({
   const catalog = useResource<Row>(
     !guardian && allowed ? "/staff/clinical-master-data" : null,
   );
-  const savedDrafts = useResource<Row[]>(
-    !guardian && hasOperation(actor, "clinical.read") && !revision
-      ? "/staff/records?patientId=" +
-          encodeURIComponent(patientId) +
-          "&kind=longitudinal_history&status=draft&limit=25"
+  const visitProfiles = useResource<Row[]>(
+    !guardian && hasOperation(actor, "clinical.read") && !revision && visitId
+      ? `/staff/records?patientId=${encodeURIComponent(patientId)}&visitId=${encodeURIComponent(visitId)}&kind=longitudinal_history&status=saved&limit=25`
       : null,
   );
-  const candidate = savedDrafts.data?.find((row) => row.status === "draft");
   const current =
     revision ||
-    (candidate &&
-    (!r.data ||
-      candidate.sourceId === r.data.id ||
-      String(candidate.createdAt || "") >= String(r.data.createdAt || ""))
-      ? candidate
-      : r.data);
+    visitProfiles.data?.find(
+      (row) => row.status === "saved" && row.visitId === visitId,
+    ) ||
+    r.data;
   const p = parse(current?.body)?.profile || parse(current?.body) || {};
+  const belongsToAnotherPatient =
+    !!current?.patientId && current.patientId !== patientId;
+  const needsCreation =
+    !current ||
+    (!!current.patientId && current.patientId !== patientId) ||
+    (!revision && !!visitId && current.visitId !== visitId);
   return (
     <Card className="medical-history-card">
       <State resource={r}>
         {!guardian &&
-        hasOperation(actor, current ? "clinical.write" : "clinical.create") ? (
+        hasOperation(
+          actor,
+          needsCreation ? "clinical.create" : "clinical.write",
+        ) ? (
           <State resource={catalog}>
-            <State resource={savedDrafts}>
+            <State resource={visitProfiles}>
+              {belongsToAnotherPatient && (
+                <p className="muted">
+                  {lang === "ar"
+                    ? "التاريخ المرضي السابق يخص ملفًا آخر مرتبطًا بالمريض. سجّل تاريخًا مرضيًا مستقلًا للملف الحالي."
+                    : "The earlier history belongs to a linked patient file. Enter an independent history for the current patient file."}
+                </p>
+              )}
               <ProfileForm
                 key={patientId + "|" + (current?.id || "new")}
                 patientId={patientId}
-                current={current}
-                profile={p}
+                visitId={visitId}
+                current={belongsToAnotherPatient ? null : current}
+                profile={belongsToAnotherPatient ? {} : p}
                 definitions={
                   catalog.data?.value?.medicalHistoryFields ??
                   defaultMedicalHistoryFields
@@ -98,7 +112,19 @@ export function ClinicalProfile({
             </State>
           </State>
         ) : (
-          <ProfileSummary profile={p} />
+          <>
+            {!guardian &&
+              current &&
+              needsCreation &&
+              hasOperation(actor, "clinical.write") && (
+                <p className="muted">
+                  {lang === "ar"
+                    ? "حفظ نسخة من هذا السجل للزيارة الحالية يتطلب صلاحية إنشاء سجل طبي."
+                    : "Saving a copy of this history for the current visit requires permission to create a clinical record."}
+                </p>
+              )}
+            <ProfileSummary profile={p} />
+          </>
         )}
       </State>
     </Card>
@@ -149,7 +175,7 @@ export function ProfileSummary({ profile: p }: { profile: Row }) {
       <Rows
         rows={p.chronicConditions || []}
         columns={[
-          { key: "name", title: t("name") },
+          { key: "name", title: lang === "ar" ? "المرض" : "Condition" },
           { key: "status", title: t("status") },
           { key: "sinceDate", title: t("date") },
           { key: "notes", title: t("notes") },
@@ -182,6 +208,7 @@ export function ProfileSummary({ profile: p }: { profile: Row }) {
 }
 function ProfileForm({
   patientId,
+  visitId,
   current,
   profile: p,
   definitions,
@@ -189,6 +216,7 @@ function ProfileForm({
   onReloadSettings,
 }: {
   patientId: string;
+  visitId?: string;
   current: Row | null;
   profile: Row;
   definitions: Row[];
@@ -196,7 +224,7 @@ function ProfileForm({
   onReloadSettings: () => void;
 }) {
   const { lang, t, drafts } = useApp();
-  const key = patientId + "|profile";
+  const key = patientId + "|" + (visitId ? visitId + "|" : "") + "profile";
   const prior = drafts.current[key];
   const extra = (prior as any)?.extra;
   const markDirty = () => {
@@ -313,13 +341,17 @@ function ProfileForm({
         String(value || "").trim() !== "",
     );
   const savedBody = parse(savedProfile?.body)?.profile || {};
+  const samePatient =
+    !savedProfile?.patientId || savedProfile.patientId === patientId;
   const columnTitle = (k: string, allergy = false) =>
     k === "name"
       ? allergy
         ? lang === "ar"
           ? "المسبب"
           : "Allergen"
-        : t("name")
+        : lang === "ar"
+          ? "المرض"
+          : "Condition"
       : k === "reaction"
         ? lang === "ar"
           ? "التفاعل"
@@ -436,22 +468,24 @@ function ProfileForm({
                 <CirclePlus size={16} aria-hidden="true" />
               </button>
             )}
-            <button
-              type="button"
-              className="medical-history-remove"
-              aria-label={`${lang === "ar" ? "حذف" : "Remove"}: ${row.name || i + 1}`}
-              title={lang === "ar" ? "حذف" : "Remove"}
-              onClick={() => {
-                const remaining = rows.filter((_, j) => j !== i);
-                set(
-                  remaining.length
-                    ? remaining
-                    : [emptyHistoryRow(keys.includes("reaction"))],
-                );
-              }}
-            >
-              <Trash2 size={16} aria-hidden="true" />
-            </button>
+            {i > 0 && (
+              <button
+                type="button"
+                className="medical-history-remove"
+                aria-label={`${lang === "ar" ? "حذف" : "Remove"}: ${row.name || i + 1}`}
+                title={lang === "ar" ? "حذف" : "Remove"}
+                onClick={() => {
+                  const remaining = rows.filter((_, j) => j !== i);
+                  set(
+                    remaining.length
+                      ? remaining
+                      : [emptyHistoryRow(keys.includes("reaction"))],
+                  );
+                }}
+              >
+                <Trash2 size={16} aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
       ))}
@@ -534,24 +568,22 @@ function ProfileForm({
           }
           try {
             setDraft(
-              savedProfile?.status === "draft"
+              savedProfile &&
+                samePatient &&
+                (!visitId || savedProfile.visitId === visitId)
                 ? await api("/staff/records/" + savedProfile.id, "PUT", {
                     version: savedProfile.version,
                     body: { profile },
-                    reason:
-                      lang === "ar"
-                        ? "تحديث التاريخ المرضى"
-                        : "Update medical history",
                   })
                 : await api("/staff/clinical-profiles", "POST", {
-                    patientId: savedProfile?.patientId || patientId,
-                    sourceId: savedProfile?.id,
-                    version: savedProfile?.version,
-                    reason: savedProfile
-                      ? lang === "ar"
-                        ? "تحديث التاريخ المرضى"
-                        : "Update medical history"
-                      : undefined,
+                    patientId,
+                    visitId: visitId || undefined,
+                    ...(savedProfile && samePatient
+                      ? {
+                          sourceId: savedProfile.id,
+                          version: savedProfile.version,
+                        }
+                      : {}),
                     profile,
                   }),
             );
@@ -868,19 +900,17 @@ export function VaccineRevision({ record }: { record: Row }) {
           delete body.doseAmount;
           delete body.doseUnit;
         }
-        return api(
-          "/staff/records/" +
-            record.id +
-            (record.status === "draft" ? "" : "/amend"),
-          record.status === "draft" ? "PUT" : "POST",
-          { version: record.version, body, reason: v.reason },
-        );
+        return api("/staff/records/" + record.id, "PUT", {
+          version: record.version,
+          body,
+          reason: v.reason,
+        });
       }}
     >
       <p className="wide callout">
         {lang === "ar"
-          ? "هذا تعديل موثق للبيانات السريرية. تبقى حركة المخزون الأصلية محفوظة؛ لا يتم تسجيل حقنة جديدة."
-          : "This revises clinical documentation. The original stock movement is preserved; no new administration is recorded."}
+          ? "تعديل بيانات التطعيم يحفظ حركة المخزون الأصلية؛ لا يتم تسجيل حقنة جديدة."
+          : "Editing vaccination details preserves the original stock movement; no new administration is recorded."}
       </p>
       {(historical || recommendation) && (
         <Field
@@ -988,7 +1018,6 @@ export function VaccineRevision({ record }: { record: Row }) {
         type="textarea"
         defaultValue={b.notes}
       />
-      <Field name="reason" label={t("reason")} type="textarea" required />
     </CommandForm>
   );
 }

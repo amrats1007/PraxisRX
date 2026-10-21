@@ -20,8 +20,8 @@ func TestPatientFileExternalHistoryPagesAndKeepsExactGuardianVisibility(t *testi
 		t.Fatal(code, out, more)
 	}
 	code, out, more = pageCall(h, "guardian", "external-results?patientId=p&limit=1")
-	if code != 200 || len(out["data"].([]any)) != 0 || more != "false" {
-		t.Fatal("unreviewed guardian history", code, out, more)
+	if code != 200 || len(out["data"].([]any)) != 1 || more != "true" {
+		t.Fatal("saved guardian history", code, out, more)
 	}
 }
 func TestPatientFileChatFilterRetainsMembershipAndOriginalGuardianAnchor(t *testing.T) {

@@ -49,7 +49,7 @@ func TestSavedPrescriptionPrintsWithoutSigningAndRetainsEachSnapshot(t *testing.
 		t.Fatal(err)
 	}
 	body := `{"medicines":[{"name":"Initial medicine","amount":5,"unit":"ml","schedule":"Every 8 hours"}]}`
-	if _, err := h.s.e.DB.Exec(`INSERT INTO records(id,patient_id,kind,body,status,created_by,created_at) VALUES('saved-rx','patient','prescription',?,'draft','staff','2026-10-20T08:00:00Z')`, body); err != nil {
+	if _, err := h.s.e.DB.Exec(`INSERT INTO records(id,patient_id,kind,body,status,created_by,created_at) VALUES('saved-rx','patient','prescription',?,'saved','staff','2026-10-20T08:00:00Z')`, body); err != nil {
 		t.Fatal(err)
 	}
 	var recordVersion int64 = 1
@@ -89,7 +89,7 @@ func TestSavedPrescriptionPrintsWithoutSigningAndRetainsEachSnapshot(t *testing.
 	if err := h.s.e.DB.QueryRow(`SELECT record_version FROM print_artifacts WHERE id=?`, second).Scan(&secondVersion); err != nil {
 		t.Fatal(err)
 	}
-	if status != "draft" || signatures != 0 || firstVersion != 1 || secondVersion != 2 {
+	if status != "saved" || signatures != 0 || firstVersion != 1 || secondVersion != 2 {
 		t.Fatalf("unexpected signature/version changes: %s %d %d %d", status, signatures, firstVersion, secondVersion)
 	}
 	for _, denied := range [][]string{{"clinical.read"}, {"records.print"}} {
@@ -100,8 +100,8 @@ func TestSavedPrescriptionPrintsWithoutSigningAndRetainsEachSnapshot(t *testing.
 	if _, err := h.s.e.DB.Exec(`INSERT INTO bindings(id,guardian_id,patient_id,relationship,verified_by,verified_at,evidence_note) VALUES('saved-binding','guardian','patient','parent','staff','2026-10-20T08:00:00Z','Synthetic binding')`); err != nil {
 		t.Fatal(err)
 	}
-	if w := h.call("guardian", "GET", "print-artifacts/"+first, nil); w.Code != 404 {
-		t.Fatalf("printing released an unsigned record to a guardian: %d", w.Code)
+	if w := h.call("guardian", "GET", "print-artifacts/"+first, nil); w.Code != 200 {
+		t.Fatalf("saved record artifact unavailable to bound guardian: %d", w.Code)
 	}
 	for _, record := range []struct{ id, kind, status string }{{"unsigned-note", "note", "draft"}, {"retired-rx", "prescription", "superseded"}, {"missing-signature", "prescription", "signed"}} {
 		if _, err := h.s.e.DB.Exec(`INSERT INTO records(id,patient_id,kind,body,status,created_by,created_at) VALUES(?,'patient',?,'{}',?,'staff','2026-10-20T08:00:00Z')`, record.id, record.kind, record.status); err != nil {
@@ -116,5 +116,54 @@ func TestSavedPrescriptionPrintsWithoutSigningAndRetainsEachSnapshot(t *testing.
 	}
 	if w := print(); w.Code != 409 || !bytes.Contains(w.Body.Bytes(), []byte("published_template_required")) {
 		t.Fatalf("unpublished template accepted: %d %s", w.Code, w.Body.String())
+	}
+}
+
+func TestIssuedSavedArtifactSurvivesSupersessionAndRechecksGuardianRestrictions(t *testing.T) {
+	h := fixture(t)
+	h.s.v = savedPrescriptionVault{}
+	for _, statement := range []struct {
+		query string
+		args  []any
+	}{
+		{`INSERT INTO print_templates(id,name,body,status,created_at) VALUES('saved-template','Saved',?,'published','2026-10-20T08:00:00Z')`, []any{core.JSON(DefaultLayout())}},
+		{`INSERT INTO records(id,patient_id,kind,body,status,created_by,created_at) VALUES('original-saved','patient','prescription','{}','saved','staff','2026-10-20T08:00:00Z')`, nil},
+		{`INSERT INTO bindings(id,guardian_id,patient_id,relationship,verified_by,verified_at,evidence_note) VALUES('history-binding','guardian','patient','parent','staff','2026-10-20T08:00:00Z','Synthetic binding')`, nil},
+	} {
+		if _, err := h.s.e.DB.Exec(statement.query, statement.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	artifact := dataID(t, h.call("staff", "POST", "records/original-saved/print", map[string]any{"templateId": "saved-template", "version": 1}))
+	path := "print-artifacts/" + artifact
+	original := h.call("guardian", "GET", path, nil)
+	if original.Code != 200 {
+		t.Fatalf("saved artifact missing: %d", original.Code)
+	}
+	if _, err := h.s.e.DB.Exec(`UPDATE records SET status='superseded' WHERE id='original-saved'; INSERT INTO records(id,patient_id,kind,body,status,source_id,created_by,created_at) VALUES('replacement-saved','patient','prescription','{}','saved','original-saved','staff','2026-10-21T08:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	retained := h.call("guardian", "GET", path, nil)
+	if retained.Code != 200 || !bytes.Equal(original.Body.Bytes(), retained.Body.Bytes()) {
+		t.Fatal("issued snapshot lost after supersession")
+	}
+	listed := h.call("guardian", "GET", "print-artifacts?patientId=patient", nil)
+	if listed.Code != 200 || !bytes.Contains(listed.Body.Bytes(), []byte(artifact)) {
+		t.Fatal("issued snapshot no longer listed")
+	}
+	if _, err := h.s.e.DB.Exec(`UPDATE records SET restricted=1 WHERE id='original-saved'`); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.call("guardian", "GET", path, nil); got.Code != 404 {
+		t.Fatalf("restriction bypass: %d", got.Code)
+	}
+	if got := h.call("staff", "GET", path, nil); got.Code != 200 {
+		t.Fatalf("staff snapshot lost: %d", got.Code)
+	}
+	if _, err := h.s.e.DB.Exec(`UPDATE records SET restricted=0 WHERE id='original-saved'; UPDATE bindings SET revoked_at='now' WHERE id='history-binding'`); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.call("guardian", "GET", path, nil); got.Code != 404 {
+		t.Fatalf("revoked binding bypass: %d", got.Code)
 	}
 }

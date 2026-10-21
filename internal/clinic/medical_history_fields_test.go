@@ -25,11 +25,11 @@ func TestConfiguredMedicalHistoryCanonicalTypedAnswersAndRetirement(t *testing.T
 	if answers["score"] != float64(0) || answers["flag"] != false {
 		t.Fatal(answers)
 	}
-	h.expect("staff", "records/"+id+"/sign", `{"version":1}`, "sign-history", 200)
+	h.savedRecord(id)
 	h.db.Exec(`UPDATE settings SET value='{"medicalHistoryFields":[]}',version=4 WHERE key='clinicalMasterData'`)
-	h.expect("staff", "clinical-profiles", `{"patientId":"p","sourceId":"`+id+`","version":2,"reason":"Update","profile":{`+base+`"historyAnswers":{"score":1}}}`, "stale-history-settings", 409)
-	revision := h.create("clinical-profiles", `{"patientId":"p","sourceId":"`+id+`","version":2,"reason":"Update","profile":{"allergyAssessment":"unknown","allergies":[],"conditionAssessment":"unknown","chronicConditions":[],"historySettingsVersion":4,"historyAnswers":{}}}`, "retired-history")
-	h.expect("staff", "records/"+revision+"/sign", `{"version":1}`, "sign-retired-history", 200)
+	h.expect("staff", "clinical-profiles", `{"patientId":"p","sourceId":"`+id+`","version":1,"reason":"Update","profile":{`+base+`"historyAnswers":{"score":1}}}`, "stale-history-settings", 409)
+	revision := h.create("clinical-profiles", `{"patientId":"p","sourceId":"`+id+`","version":1,"reason":"Update","profile":{"allergyAssessment":"unknown","allergies":[],"conditionAssessment":"unknown","chronicConditions":[],"historySettingsVersion":4,"historyAnswers":{}}}`, "retired-history")
+	h.savedRecord(revision)
 	var updated, original string
 	h.db.QueryRow(`SELECT body FROM records WHERE id=?`, revision).Scan(&updated)
 	h.db.QueryRow(`SELECT body FROM records WHERE id=?`, id).Scan(&original)
@@ -46,7 +46,7 @@ func TestConfiguredMedicalHistoryCanonicalTypedAnswersAndRetirement(t *testing.T
 func TestConfiguredMedicalHistoryRequiresExplicitAssessmentAndPreservesLegacy(t *testing.T) {
 	h := setup(t)
 	legacy := h.create("clinical-profiles", `{"patientId":"p","profile":{"allergyAssessment":"unknown","allergies":[],"conditionAssessment":"unknown","chronicConditions":[],"birthHistory":"Original birth history"}}`, "legacy-history")
-	h.expect("staff", "records/"+legacy+"/sign", `{"version":1}`, "sign-legacy", 200)
+	h.savedRecord(legacy)
 	h.db.Exec(`INSERT INTO settings(key,value,updated_at) VALUES('clinicalMasterData','{"medicalHistoryFields":[{"id":"allergy","nameAr":"الحساسية","nameEn":"Allergies","type":"allergies","required":true,"enabled":true}]}','2026-10-18')`)
 	h.expect("staff", "clinical-profiles", `{"patientId":"p","profile":{"allergyAssessment":"unknown","allergies":[],"conditionAssessment":"unknown","chronicConditions":[]}}`, "required-assessment", 400)
 	h.expect("staff", "clinical-profiles", `{"patientId":"p","profile":{"allergyAssessment":"none","allergies":[],"conditionAssessment":"unknown","chronicConditions":[]}}`, "explicit-negative", 200)
@@ -55,8 +55,8 @@ func TestConfiguredMedicalHistoryRequiresExplicitAssessmentAndPreservesLegacy(t 
 func TestConfiguredMedicalHistoryExplicitAnswersCanClearLegacyText(t *testing.T) {
 	h := setup(t)
 	id := h.create("clinical-profiles", `{"patientId":"p","profile":{"allergyAssessment":"unknown","allergies":[],"conditionAssessment":"unknown","chronicConditions":[],"birthHistory":"Previous details"}}`, "old-history-text")
-	h.expect("staff", "records/"+id+"/sign", `{"version":1}`, "sign-old-history-text", 200)
-	revision := h.create("clinical-profiles", `{"patientId":"p","sourceId":"`+id+`","version":2,"reason":"Clear text","profile":{"allergyAssessment":"unknown","allergies":[],"conditionAssessment":"unknown","chronicConditions":[],"birthHistory":"Previous details","historyAnswers":{}}}`, "clear-history-text")
+	h.savedRecord(id)
+	revision := h.create("clinical-profiles", `{"patientId":"p","sourceId":"`+id+`","version":1,"reason":"Clear text","profile":{"allergyAssessment":"unknown","allergies":[],"conditionAssessment":"unknown","chronicConditions":[],"birthHistory":"Previous details","historyAnswers":{}}}`, "clear-history-text")
 	var raw string
 	h.db.QueryRow(`SELECT body FROM records WHERE id=?`, revision).Scan(&raw)
 	var body map[string]any
@@ -73,8 +73,8 @@ func TestConfiguredMedicalHistoryRetainsReviewedEntriesAcrossRevisions(t *testin
 	base := `"allergyAssessment":"unknown","allergies":[],"conditionAssessment":"unknown","chronicConditions":[],"historyAnswers":{},`
 	h.expect("staff", "clinical-profiles", `{"patientId":"p","profile":{`+base+`"retainedHistoryEntries":[{"field":{"id":"old","nameAr":"سابق","nameEn":"Previous","type":"number","enabled":true},"value":false}]}}`, "invalid-retained-history", 400)
 	id := h.create("clinical-profiles", `{"patientId":"p","profile":{`+base+`"retainedHistoryEntries":[{"field":{"id":"old","nameAr":"سابق","nameEn":"Previous","type":"textarea","enabled":true},"value":"Entered before settings changed"},{"field":{"id":"count","nameAr":"عدد","nameEn":"Count","type":"number","enabled":true},"value":0},{"field":{"id":"flag","nameAr":"تأكيد","nameEn":"Flag","type":"checkbox","required":true,"enabled":true},"value":false},{"field":{"id":"email","nameAr":"بريد","nameEn":"Email","type":"email","enabled":true},"value":"Unfinished input"}]}}`, "reviewed-history-entry")
-	h.expect("staff", "records/"+id+"/sign", `{"version":1}`, "sign-reviewed-history", 200)
-	revision := h.create("clinical-profiles", `{"patientId":"p","sourceId":"`+id+`","version":2,"reason":"Update","profile":{`+base+`"retainedHistoryEntries":[]}}`, "retain-reviewed-history")
+	h.savedRecord(id)
+	revision := h.create("clinical-profiles", `{"patientId":"p","sourceId":"`+id+`","version":1,"reason":"Update","profile":{`+base+`"retainedHistoryEntries":[]}}`, "retain-reviewed-history")
 	var raw string
 	h.db.QueryRow(`SELECT body FROM records WHERE id=?`, revision).Scan(&raw)
 	var body map[string]any

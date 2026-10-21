@@ -107,12 +107,12 @@ func filePNG(t *testing.T, a *App, c fileClient, key string, fields map[string]s
 	return w
 }
 
-func TestOrderAttachmentCanProgressThroughCaptureReviewAndVisibility(t *testing.T) {
+func TestOrderAttachmentCaptureSavesAndReleasesAllowedResultImmediately(t *testing.T) {
 	a, doctor, guardian := fileFixture(t)
 	out := filePNG(t, a, guardian, "upload", map[string]string{"testOrderId": "order"})
 	fileStatus(t, out, 200)
 	attachment := fileData(t, out)["id"].(string)
-	fileStatus(t, fileJSON(t, a, guardian, "GET", "/api/v1/guardian/attachments/"+attachment, "", ""), 404)
+	fileStatus(t, fileJSON(t, a, guardian, "GET", "/api/v1/guardian/attachments/"+attachment, "", ""), 200)
 	var status string
 	var version int
 	a.Engine.DB.QueryRow("SELECT status,version FROM test_orders WHERE id='order'").Scan(&status, &version)
@@ -122,7 +122,7 @@ func TestOrderAttachmentCanProgressThroughCaptureReviewAndVisibility(t *testing.
 	capture := fileJSON(t, a, doctor, "POST", "/api/v1/staff/test-orders/order/result", "capture", core.JSON(map[string]any{"version": version, "result": map[string]any{"hemoglobin": 12.5}, "reason": "Transcribed the uploaded laboratory report"}))
 	fileStatus(t, capture, 200)
 	version = int(fileData(t, capture)["version"].(float64))
-	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/test-orders/order/review", "review", core.JSON(map[string]any{"version": version, "restricted": false})), 200)
+	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/test-orders/order/review", "review", core.JSON(map[string]any{"version": version, "restricted": false})), 404)
 	downloaded := fileJSON(t, a, guardian, "GET", "/api/v1/guardian/attachments/"+attachment, "", "")
 	fileStatus(t, downloaded, 200)
 	if downloaded.Header().Get("Content-Type") != "image/png" {
@@ -135,25 +135,25 @@ func TestOrderAttachmentCanProgressThroughCaptureReviewAndVisibility(t *testing.
 	}
 }
 
-func TestDocumentOnlyOrderReviewAndReasonedAdditionalUpload(t *testing.T) {
+func TestDocumentOnlyOrderSaveAndReasonedAdditionalUpload(t *testing.T) {
 	a, doctor, guardian := fileFixture(t)
 	out := filePNG(t, a, guardian, "document", map[string]string{"testOrderId": "order"})
 	fileStatus(t, out, 200)
 	id := fileData(t, out)["id"].(string)
 	var version int
 	a.Engine.DB.QueryRow("SELECT version FROM test_orders WHERE id='order'").Scan(&version)
-	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/test-orders/order/review", "review-document", core.JSON(map[string]any{"version": version, "restricted": false})), 200)
+	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/test-orders/order/review", "review-document", core.JSON(map[string]any{"version": version, "restricted": false})), 404)
 	var signed int
-	a.Engine.DB.QueryRow("SELECT COUNT(*) FROM records WHERE kind='test_result' AND status='signed' AND json_extract(body,'$.testOrderId')='order'").Scan(&signed)
+	a.Engine.DB.QueryRow("SELECT COUNT(*) FROM records WHERE kind='test_result' AND status='saved' AND json_extract(body,'$.testOrderId')='order'").Scan(&signed)
 	if signed != 1 {
 		t.Fatal("document review has no signed metadata record")
 	}
 	fileStatus(t, fileJSON(t, a, guardian, "GET", "/api/v1/guardian/attachments/"+id, "", ""), 200)
-	fileStatus(t, filePNG(t, a, guardian, "no-reason", map[string]string{"testOrderId": "order"}), 400)
+	fileStatus(t, filePNG(t, a, guardian, "no-reason", map[string]string{"testOrderId": "order"}), 200)
 	fileStatus(t, filePNG(t, a, guardian, "revision", map[string]string{"testOrderId": "order", "reason": "Laboratory issued an additional page"}), 200)
-	fileStatus(t, fileJSON(t, a, guardian, "GET", "/api/v1/guardian/attachments/"+id, "", ""), 404)
+	fileStatus(t, fileJSON(t, a, guardian, "GET", "/api/v1/guardian/attachments/"+id, "", ""), 200)
 	a.Engine.DB.QueryRow("SELECT version FROM test_orders WHERE id='order'").Scan(&version)
-	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/test-orders/order/review", "review-revision", core.JSON(map[string]any{"version": version, "restricted": false})), 200)
+	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/test-orders/order/review", "review-revision", core.JSON(map[string]any{"version": version, "restricted": false})), 404)
 	var drafts int
 	a.Engine.DB.QueryRow("SELECT COUNT(*) FROM records WHERE kind='test_result' AND status='draft'").Scan(&drafts)
 	if drafts != 0 {
@@ -226,13 +226,13 @@ func TestLabRevisionRetainsRestrictedAncestryAcrossDownloadAndAPI(t *testing.T) 
 	id := fileData(t, uploaded)["id"].(string)
 	var version int
 	a.Engine.DB.QueryRow("SELECT version FROM test_orders WHERE id='order'").Scan(&version)
-	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/test-orders/order/review", "first-review", core.JSON(map[string]any{"version": version})), 200)
+	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/test-orders/order/review", "first-review", core.JSON(map[string]any{"version": version})), 404)
 	var record string
-	a.Engine.DB.QueryRow("SELECT id,version FROM records WHERE kind='test_result' AND status='signed'").Scan(&record, &version)
+	a.Engine.DB.QueryRow("SELECT id,version FROM records WHERE kind='test_result' AND status='saved'").Scan(&record, &version)
 	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/records/"+record+"/restrict", "restrict", core.JSON(map[string]any{"version": version, "restricted": true, "reason": "Doctor confidentiality decision"})), 200)
 	fileStatus(t, filePNG(t, a, guardian, "second", map[string]string{"testOrderId": "order", "reason": "Corrected laboratory page"}), 200)
 	a.Engine.DB.QueryRow("SELECT version FROM test_orders WHERE id='order'").Scan(&version)
-	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/test-orders/order/review", "second-review", core.JSON(map[string]any{"version": version, "restricted": false})), 200)
+	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/test-orders/order/review", "second-review", core.JSON(map[string]any{"version": version, "restricted": false})), 404)
 	fileStatus(t, fileJSON(t, a, guardian, "GET", "/api/v1/guardian/attachments/"+id, "", ""), 404)
 	visible := fileJSON(t, a, guardian, "GET", "/api/v1/guardian/records?patientId=child", "", "")
 	fileStatus(t, visible, 200)
@@ -241,7 +241,7 @@ func TestLabRevisionRetainsRestrictedAncestryAcrossDownloadAndAPI(t *testing.T) 
 	}
 }
 
-func TestLabAttachmentNotifiesResultCaptureStaffButNotUnreviewedGuardian(t *testing.T) {
+func TestLabAttachmentNotifiesResultCaptureStaffAndBoundGuardian(t *testing.T) {
 	a, _, guardian := fileFixture(t)
 	capture := fileActor(t, a, "capture", "staff", []string{"results.capture"})
 	fileStatus(t, filePNG(t, a, guardian, "notify-lab", map[string]string{"testOrderId": "order"}), 200)
@@ -252,7 +252,7 @@ func TestLabAttachmentNotifiesResultCaptureStaffButNotUnreviewedGuardian(t *test
 	}
 	hidden := fileJSON(t, a, guardian, "GET", "/api/v1/guardian/notifications", "", "")
 	fileStatus(t, hidden, 200)
-	if strings.Contains(hidden.Body.String(), "test.attachment") {
-		t.Fatal("unreviewed clinical attachment appeared in guardian notifications")
+	if !strings.Contains(hidden.Body.String(), "test.visibility.changed") {
+		t.Fatal("saved result attachment did not refresh bound guardian")
 	}
 }

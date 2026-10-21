@@ -14,7 +14,8 @@ const catalog = [
   "visits.intake",
   "clinical.read",
   "clinical.write",
-  "clinical.sign",
+  "visits.finish",
+  "clinical.sign", // Legacy server catalogs must not expose this retired grant.
   "clinical.restrict",
   "results.capture",
   "vaccinations.administer",
@@ -172,6 +173,21 @@ test("role-only and status edits preserve existing wildcard authority", async ({
   });
 });
 
+test("stale signing grants never appear in the catalog or return in an account edit payload", async ({
+  page,
+}) => {
+  const { edit, writes } = await accounts(
+    page,
+    "en",
+    ["users.read", "users.manage", "patients.read"],
+    ["patients.read", "clinical.sign"],
+  );
+  await expect(page.locator('input[value="clinical.sign"]')).toHaveCount(0);
+  await edit.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0].permissions).toEqual(["patients.read"]);
+});
+
 test("explicit doctor preset replaces wildcard with finite vaccination-capable grants", async ({
   page,
 }) => {
@@ -196,8 +212,13 @@ test("explicit doctor preset replaces wildcard with finite vaccination-capable g
   const permissions = writes[0].permissions as string[];
   expect(permissions).not.toContain("*");
   expect(permissions).toEqual(
-    expect.arrayContaining(["clinical.write", "vaccinations.administer"]),
+    expect.arrayContaining([
+      "clinical.write",
+      "vaccinations.administer",
+      "visits.finish",
+    ]),
   );
+  expect(permissions).not.toContain("clinical.sign");
   expect(permissions).not.toContain("users.manage");
   expect(permissions).not.toContain("settings.manage");
   expect(permissions).not.toContain("stock.manage");

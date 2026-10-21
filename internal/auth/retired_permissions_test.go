@@ -35,7 +35,7 @@ func TestRetiredGrantsCannotBeAddedToExistingOrNewAccounts(t *testing.T) {
 	f := fixture(t)
 	manager := f.actor("manager", "staff", []string{"*"})
 	f.actor("worker", "staff", []string{"patients.read", "growth.read"})
-	for _, retired := range []string{"growth.manage", "growth.create", "growth.delete"} {
+	for _, retired := range []string{"growth.manage", "growth.create", "growth.delete", "clinical.sign"} {
 		wantStatus(t, f.request(manager, "POST", "/api/v1/staff/users/worker/access", core.ID(), core.JSON(map[string]any{"permissions": []string{"patients.read", retired}, "active": true})), 403)
 		wantStatus(t, f.request(manager, "POST", "/api/v1/staff/users", core.ID(), core.JSON(map[string]any{"portal": "staff", "username": "newworker", "name": "New Worker", "password": "OriginalPassword123!", "permissions": []string{retired}})), 400)
 	}

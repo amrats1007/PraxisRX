@@ -4,13 +4,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/misktech/praxisrx/internal/core"
+	"strings"
 	"testing"
 )
 
-func TestPatientFileSignOnlyReviewerReadsExactExternalFileWithoutOwnGeneralFileGrant(t *testing.T) {
+func TestPatientFileResultReaderReadsExactExternalFileWithoutOwnGeneralFileGrant(t *testing.T) {
 	a, _, _ := fileFixture(t)
 	capture := fileActor(t, a, "scope-capture", "staff", []string{"results.create", "attachments.upload"})
-	reviewer := fileActor(t, a, "scope-reviewer", "staff", []string{"clinical.sign", "attachments.upload"})
+	reviewer := fileActor(t, a, "scope-reviewer", "staff", []string{"results.read", "attachments.upload"})
 	out := fileJSON(t, a, capture, "POST", "/api/v1/staff/external-results", "scope-source", `{"patientId":"child","name":"Outside report","category":"lab","result":{"text":"Synthetic result"}}`)
 	fileStatus(t, out, 200)
 	ext := fileData(t, out)["id"].(string)
@@ -20,10 +21,14 @@ func TestPatientFileSignOnlyReviewerReadsExactExternalFileWithoutOwnGeneralFileG
 	out = filePNG(t, a, reviewer, "scope-general", map[string]string{"patientId": "child"})
 	fileStatus(t, out, 200)
 	ownGeneral := fileData(t, out)["id"].(string)
-	execFixture(t, a, "UPDATE users SET permissions=? WHERE id='scope-reviewer'", core.JSON([]string{"clinical.sign"}))
+	execFixture(t, a, "UPDATE users SET permissions=? WHERE id='scope-reviewer'", core.JSON([]string{"results.read"}))
 	fileStatus(t, fileJSON(t, a, reviewer, "GET", "/api/v1/staff/attachments/"+externalFile, "", ""), 200)
 	fileStatus(t, fileJSON(t, a, reviewer, "GET", "/api/v1/staff/attachments/"+ownGeneral, "", ""), 403)
-	fileStatus(t, fileJSON(t, a, reviewer, "GET", "/api/v1/staff/attachments?patientId=child&limit=25", "", ""), 403)
+	listed := fileJSON(t, a, reviewer, "GET", "/api/v1/staff/attachments?patientId=child&limit=25", "", "")
+	fileStatus(t, listed, 200)
+	if strings.Contains(listed.Body.String(), ownGeneral) || !strings.Contains(listed.Body.String(), externalFile) {
+		t.Fatal("result listing leaked generic own file or lost eligible external file")
+	}
 	execFixture(t, a, "UPDATE records SET kind='note' WHERE id=(SELECT record_id FROM external_results WHERE id=?)", ext)
 	fileStatus(t, fileJSON(t, a, reviewer, "GET", "/api/v1/staff/attachments/"+externalFile, "", ""), 404)
 }

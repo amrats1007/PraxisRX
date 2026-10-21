@@ -1,0 +1,35 @@
+.clinical-investigations,
+.clinical-investigations > section {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.clinical-investigations-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.clinical-investigations-heading h3 {
+  margin: 0;
+  font-size: var(--font-size-section);
+}
+.clinical-investigations-heading button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.clinical-investigation-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0 0 6px;
+  font-size: var(--font-size-small);
+}
+.clinical-investigation-order {
+  min-width: 0;
+}
+.clinical-investigations .card {
+  margin-block: 0;
+}

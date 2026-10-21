@@ -20,10 +20,10 @@ func TestPrintedRecordRetainsDateOfBirthEstimate(t *testing.T) {
 			h.call("staff", "POST", "print-templates/"+template+"/test", map[string]any{"version": 1, "printed": true, "reason": "Synthetic physical test affirmation"})
 			h.call("staff", "POST", "print-templates/"+template+"/publish", map[string]any{"version": 2})
 			stamp := "2026-10-06T09:00:00Z"
-			if _, err := h.s.e.DB.Exec("INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('dob-print','patient','prescription','{}','signed','staff',?,'staff',?)", stamp, stamp); err != nil {
+			if _, err := h.s.e.DB.Exec("INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('dob-print','patient','prescription','{}','saved','staff',?,'staff',?)", stamp, stamp); err != nil {
 				t.Fatal(err)
 			}
-			artifact := dataID(t, h.call("staff", "POST", "records/dob-print/print", map[string]any{"templateId": template}))
+			artifact := dataID(t, h.call("staff", "POST", "records/dob-print/print", map[string]any{"templateId": template, "version": 1}))
 			pdf := h.call("staff", "GET", "print-artifacts/"+artifact, nil)
 			expected := "2024-01-01"
 			if estimated {
@@ -44,7 +44,7 @@ func TestTimelineExportRetainsDateOfBirthEstimate(t *testing.T) {
 	for _, query := range []string{
 		"UPDATE patients SET dob_estimated=1 WHERE id='patient'",
 		"INSERT INTO bindings(id,guardian_id,patient_id,relationship,verified_by,verified_at,evidence_note) VALUES('dob-binding','guardian','patient','parent','staff','2026-10-06T09:00:00Z','checked')",
-		"INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('dob-export','patient','prescription','{}','signed','staff','" + stamp + "','staff','" + stamp + "')",
+		"INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('dob-export','patient','prescription','{}','saved','staff','" + stamp + "','staff','" + stamp + "')",
 	} {
 		if _, err := h.s.e.DB.Exec(query); err != nil {
 			t.Fatal(err)

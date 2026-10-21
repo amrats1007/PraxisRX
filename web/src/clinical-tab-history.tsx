@@ -8,7 +8,7 @@ import {
 } from "./patient-record-card";
 import { Attachments } from "./communication";
 import { Badge, State, useApp, useResource } from "./ui";
-import { fileDate, fileDateTime } from "./patient-file-date";
+import { fileDateTime } from "./patient-file-date";
 import {
   formattedMeasurementValue,
   hasMeasurementValue,
@@ -67,6 +67,40 @@ export function ClinicalTabHistory({
     orders: ordersResource.data || [],
   });
   const title = ar ? "بيانات الزيارات السابقة" : "Previous visits data";
+  const visitEntries =
+    tab === "clinicalProfile"
+      ? entries.filter((entry) => entry.visitId)
+      : entries;
+  const strip = (entry: ClinicalHistoryEntry) => (
+    <article
+      key={entry.id}
+      className="clinical-history-strip"
+      data-visit-id={entry.visitId}
+    >
+      <span className="clinical-history-date">
+        <CalendarDays size={16} aria-hidden="true" />
+        <bdi dir="ltr">{fileDateTime(entry.date, lang)}</bdi>
+      </span>
+      <p>
+        {clinicalHistorySummary(
+          entry,
+          tab,
+          ar,
+          intakeFields.data?.fields || [],
+        )}
+      </p>
+      <button
+        type="button"
+        onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
+          setSelected(entry);
+        }}
+      >
+        <Eye size={16} aria-hidden="true" />
+        {ar ? "عرض التفاصيل" : "View details"}
+      </button>
+    </article>
+  );
   return (
     <div className="clinical-history-section">
       <section className="clinical-previous-visits" aria-label={title}>
@@ -91,7 +125,7 @@ export function ClinicalTabHistory({
                   {null}
                 </State>
               )}
-              {entries.length === 0 &&
+              {visitEntries.length === 0 &&
                 !(
                   tab === "test" &&
                   (ordersResource.loading || ordersResource.error)
@@ -103,37 +137,7 @@ export function ClinicalTabHistory({
                   </p>
                 )}
               <div className="clinical-history-strips">
-                {entries.map((entry) => (
-                  <article key={entry.id} className="clinical-history-strip">
-                    <span className="clinical-history-date">
-                      <CalendarDays size={16} aria-hidden="true" />
-                      <span>
-                        {!entry.visitId && (
-                          <small>{ar ? "تاريخ التسجيل" : "Recorded on"}</small>
-                        )}
-                        <bdi dir="ltr">{fileDate(entry.date)}</bdi>
-                      </span>
-                    </span>
-                    <p>
-                      {clinicalHistorySummary(
-                        entry,
-                        tab,
-                        ar,
-                        intakeFields.data?.fields || [],
-                      )}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.currentTarget.focus({ preventScroll: true });
-                        setSelected(entry);
-                      }}
-                    >
-                      <Eye size={16} aria-hidden="true" />
-                      {ar ? "عرض التفاصيل" : "View details"}
-                    </button>
-                  </article>
-                ))}
+                {visitEntries.map((entry) => strip(entry))}
               </div>
             </State>
           </State>
@@ -147,16 +151,16 @@ export function ClinicalTabHistory({
             {ar ? "تحميل فحوصات أقدم" : "Load older tests"}
           </button>
         )}
-        {selected && (
-          <HistoryDetails
-            key={selected.id}
-            entry={selected}
-            tab={tab}
-            patientId={patientId}
-            onClose={() => setSelected(null)}
-          />
-        )}
       </section>
+      {selected && (
+        <HistoryDetails
+          key={selected.id}
+          entry={selected}
+          tab={tab}
+          patientId={patientId}
+          onClose={() => setSelected(null)}
+        />
+      )}
     </div>
   );
 }
@@ -266,18 +270,58 @@ function HistoryDetails({
   );
   const allRecords = entry.visitId ? records.data || [] : entry.records;
   const allOrders = entry.visitId ? orders.data || [] : entry.orders;
+  const sectionTitle =
+    tab === "visitIntake"
+      ? ar
+        ? "القياسات والعلامات الحيوية"
+        : "Measurements and vital signs"
+      : tab === "clinicalProfile"
+        ? ar
+          ? "التاريخ المرضى"
+          : "Medical history"
+        : tab === "medicalExamination"
+          ? ar
+            ? "الفحص الطبى"
+            : "Medical examination"
+          : tab === "growth"
+            ? ar
+              ? "النمو"
+              : "Growth"
+            : t(tab);
   return (
     <Modal
-      title={ar ? "تفاصيل البيانات السابقة" : "Previous data details"}
+      title={sectionTitle}
       subtitle={
         <>
-          <bdi dir="ltr">{fileDate(entry.date)}</bdi> ·{" "}
-          {ar ? "للعرض فقط" : "Read only"}
+          <span className="clinical-history-dialog-date">
+            <CalendarDays size={15} aria-hidden="true" />
+            <bdi dir="ltr">{fileDateTime(entry.date, lang)}</bdi>
+          </span>
+          <span className="clinical-history-readonly">
+            <LockKeyhole size={13} aria-hidden="true" />
+            {ar ? "للعرض فقط" : "Read only"}
+          </span>
         </>
       }
       closeLabel={ar ? "إغلاق" : "Close"}
       onClose={onClose}
       className="clinical-history-dialog"
+      footer={
+        <footer className="clinical-history-dialog-footer">
+          <span>
+            {entry.visitId
+              ? ar
+                ? "بيانات الزيارة السابقة"
+                : "Previous visit data"
+              : ar
+                ? "سجل سابق غير مرتبط بزيارة"
+                : "Previous record without a linked visit"}
+          </span>
+          <button type="button" onClick={onClose}>
+            {ar ? "تم" : "Done"}
+          </button>
+        </footer>
+      }
     >
       <State resource={exactVisit}>{null}</State>
       {(tab === "visitIntake" || tab === "growth") && (
@@ -309,11 +353,7 @@ function HistoryDetails({
                       : "External test result"
                     : t(record.kind)}
                 </strong>
-                <Badge>{t(record.status)}</Badge>
               </header>
-              <p className="muted">
-                <bdi dir="ltr">{fileDateTime(record.createdAt, lang)}</bdi>
-              </p>
               {record.kind === "external_test_result" &&
               parse(record.body)?.externalResultId ? (
                 <>
@@ -337,12 +377,6 @@ function HistoryDetails({
                 </>
               ) : (
                 <PatientRecordBody record={record} />
-              )}
-              {record.signedAt && (
-                <p className="muted">
-                  {ar ? "تاريخ الاعتماد: " : "Signed at: "}
-                  {fileDateTime(record.signedAt, lang)}
-                </p>
               )}
               <Attachments
                 patientId={record.patientId || patientId}
@@ -389,12 +423,6 @@ function HistoryDetails({
                   {ar ? "تاريخ الطلب: " : "Requested at: "}
                   {fileDateTime(order.createdAt, lang)}
                 </p>
-                {order.reviewedAt && (
-                  <p className="muted">
-                    {ar ? "تاريخ المراجعة: " : "Reviewed at: "}
-                    {fileDateTime(order.reviewedAt, lang)}
-                  </p>
-                )}
                 <Attachments
                   patientId={order.patientId || patientId}
                   testOrderId={order.id}

@@ -80,12 +80,9 @@ func TestVisitVaccinationAdministrationConfigurationAndCorrectionKeepOriginalTim
 	}
 	original := out["data"].(map[string]any)["history"].(map[string]any)
 	id := original["id"]
-	code, out = h.call("staff", "POST", "vaccination-encounters/sign", payload(part(id, 1, nil), nil), "sign-given")
-	if code != 200 {
-		t.Fatal(code, out)
-	}
+	h.savedRecord(id.(string))
 	h.e.Now = func() time.Time { return time.Date(2026, 10, 7, 9, 0, 0, 0, time.UTC) }
-	code, out = h.call("staff", "POST", "vaccination-encounters", payload(part(id, 2, map[string]any{"vaccineName": "Corrected", "route": "oral"}), nil), "correct-given")
+	code, out = h.call("staff", "POST", "vaccination-encounters", payload(part(id, 1, map[string]any{"vaccineName": "Corrected", "route": "oral"}), nil), "correct-given")
 	if code != 200 {
 		t.Fatal(code, out)
 	}
@@ -96,7 +93,7 @@ func TestVisitVaccinationAdministrationConfigurationAndCorrectionKeepOriginalTim
 	}
 	var originalName, originalStatus string
 	h.db.QueryRow(`SELECT json_extract(body,'$.vaccineName'),status FROM records WHERE id=?`, id).Scan(&originalName, &originalStatus)
-	if originalName != "Given" || originalStatus != "signed" {
+	if originalName != "Given" || originalStatus != "superseded" {
 		t.Fatal("original administration changed", originalName, originalStatus)
 	}
 	var before, after int
@@ -170,7 +167,7 @@ func TestCombinedVaccinationOptionalNextAndAtomicRevisions(t *testing.T) {
 	}
 }
 
-func TestCombinedVaccinationSigningLinkageAndStoredPermissions(t *testing.T) {
+func TestCombinedVaccinationAtomicSaveLinkageAndStoredPermissions(t *testing.T) {
 	h := setup(t)
 	create := func(key string) map[string]any {
 		t.Helper()
@@ -191,39 +188,33 @@ func TestCombinedVaccinationSigningLinkageAndStoredPermissions(t *testing.T) {
 	if code != 409 {
 		t.Fatal("mixed independent vaccinations", code, out)
 	}
-	code, out = h.call("staff", "POST", "vaccination-encounters/sign", payload(part(first["history"], 1, `{}`), part(first["next"], 99, `{}`)), "stale-sign")
+	code, out = h.call("staff", "POST", "vaccination-encounters", payload(part(first["history"], 1, `{"vaccineName":"Corrected","administeredDate":"2026-10-05"}`), part(first["next"], 99, `{"vaccineName":"Next"}`)), "stale-save")
 	if code != 409 {
-		t.Fatal("stale next version was signed", code, out)
+		t.Fatal("stale next version was saved", code, out)
 	}
 	var status string
 	h.db.QueryRow(`SELECT status FROM records WHERE id=?`, first["history"].(map[string]any)["id"]).Scan(&status)
-	if status != "draft" {
-		t.Fatal("history signed before next vaccination failed")
+	if status != "saved" {
+		t.Fatal("history changed before next vaccination failed")
 	}
-	code, out = h.call("staff", "POST", "vaccination-encounters/sign", payload(part(first["history"], 1, `{}`), part(first["next"], 1, `{}`)), "sign-pair")
-	if code != 200 {
-		t.Fatal(code, out)
-	}
-	signed := out["data"].(map[string]any)
-	if signed["history"].(map[string]any)["status"] != "signed" || signed["next"].(map[string]any)["status"] != "signed" {
-		t.Fatal("only one record signed", signed)
-	}
+	h.savedRecord(first["history"].(map[string]any)["id"].(string))
+	h.savedRecord(first["next"].(map[string]any)["id"].(string))
 	var original string
 	h.db.QueryRow(`SELECT body FROM records WHERE id=?`, first["history"].(map[string]any)["id"]).Scan(&original)
 	h.db.Exec(`UPDATE users SET permissions='["clinical.write"]' WHERE id='s'`)
-	code, out = h.call("staff", "POST", "vaccination-encounters", payload(part(first["history"], 2, `{"vaccineName":"Changed","administeredDate":"2026-10-05"}`), part(first["next"], 2, `{"vaccineName":"  "}`)), "forbidden-remove")
+	code, out = h.call("staff", "POST", "vaccination-encounters", payload(part(first["history"], 1, `{"vaccineName":"Changed","administeredDate":"2026-10-05"}`), part(first["next"], 1, `{"vaccineName":"  "}`)), "forbidden-remove")
 	if code != 403 {
 		t.Fatal("removing an upcoming vaccination bypassed delete permission", code, out)
 	}
 	h.db.Exec(`UPDATE users SET permissions='["*"]' WHERE id='s'`)
-	code, out = h.call("staff", "POST", "vaccination-encounters", payload(part(first["history"], 2, `{"vaccineName":"Changed","administeredDate":"2026-10-05"}`), part(first["next"], 2, `{}`)), "remove-next")
+	code, out = h.call("staff", "POST", "vaccination-encounters", payload(part(first["history"], 1, `{"vaccineName":"Changed","administeredDate":"2026-10-05"}`), part(first["next"], 1, `{}`)), "remove-next")
 	if code != 200 || out["data"].(map[string]any)["next"] != nil {
 		t.Fatal("could not clear optional upcoming data", code, out)
 	}
 	var unchanged string
 	h.db.QueryRow(`SELECT body FROM records WHERE id=?`, first["history"].(map[string]any)["id"]).Scan(&unchanged)
 	if original != unchanged {
-		t.Fatal("signed history body was changed")
+		t.Fatal("saved history body was changed")
 	}
 	h.db.QueryRow(`SELECT status FROM records WHERE id=?`, first["next"].(map[string]any)["id"]).Scan(&status)
 	if status != "superseded" {

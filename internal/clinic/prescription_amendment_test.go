@@ -5,17 +5,17 @@ import (
 	"testing"
 )
 
-func TestPrescriptionAmendmentDoesNotRequireReason(t *testing.T) {
+func TestPrescriptionEditDoesNotRequireReason(t *testing.T) {
 	for _, reason := range []string{"omitted", "", "  ", "Optional legacy reason"} {
 		t.Run(reason, func(t *testing.T) {
 			h := setup(t)
 			original := h.create("records", `{"patientId":"p","visitId":"v","kind":"prescription","body":{"medicines":[{"name":"Medicine","amount":2,"unit":"ml","schedule":"Entered schedule"}],"instructions":"Original instructions"}}`, "original-rx")
-			h.expect("staff", "records/"+original+"/sign", `{"version":1}`, "sign-rx", 200)
+			h.savedRecord(original)
 			var before string
 			if err := h.db.QueryRow("SELECT body FROM records WHERE id=?", original).Scan(&before); err != nil {
 				t.Fatal(err)
 			}
-			input := map[string]any{"version": 2, "body": map[string]any{"medicines": []any{map[string]any{"name": "Medicine", "amount": 2, "unit": "ml", "schedule": "Entered schedule"}}, "instructions": "Updated instructions"}}
+			input := map[string]any{"version": 1, "body": map[string]any{"medicines": []any{map[string]any{"name": "Medicine", "amount": 2, "unit": "ml", "schedule": "Entered schedule"}}, "instructions": "Updated instructions"}}
 			if reason != "omitted" {
 				input["reason"] = reason
 			}
@@ -23,8 +23,8 @@ func TestPrescriptionAmendmentDoesNotRequireReason(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			child := h.create("records/"+original+"/amend", string(raw), "amend-rx")
-			if replay := h.create("records/"+original+"/amend", string(raw), "amend-rx"); replay != child {
+			child := h.update("records/"+original, string(raw), "amend-rx")
+			if replay := h.update("records/"+original, string(raw), "amend-rx"); replay != child {
 				t.Fatal("amendment retry created another revision", replay, child)
 			}
 			var source, status, childBody, after, originalStatus string
@@ -34,8 +34,8 @@ func TestPrescriptionAmendmentDoesNotRequireReason(t *testing.T) {
 			if err := h.db.QueryRow("SELECT body,status FROM records WHERE id=?", original).Scan(&after, &originalStatus); err != nil {
 				t.Fatal(err)
 			}
-			if source != original || status != "draft" || before != after || originalStatus != "signed" {
-				t.Fatal("prescription amendment changed its signed source", source, status, originalStatus)
+			if source != original || status != "saved" || before != after || originalStatus != "superseded" {
+				t.Fatal("prescription amendment changed its saved source", source, status, originalStatus)
 			}
 			var body map[string]any
 			if err := json.Unmarshal([]byte(childBody), &body); err != nil {
@@ -56,19 +56,17 @@ func TestPrescriptionAmendmentDoesNotRequireReason(t *testing.T) {
 	}
 }
 
-func TestPrescriptionAmendmentStillChecksVersionAndSourceStatus(t *testing.T) {
+func TestPrescriptionEditChecksVersionAndSourceStatus(t *testing.T) {
 	h := setup(t)
-	id := h.create("records", `{"patientId":"p","kind":"prescription","body":{"medicines":[{"name":"Medicine","amount":2,"unit":"ml","schedule":"Entered schedule"}]}}`, "draft-rx")
-	h.expect("staff", "records/"+id+"/amend", `{"version":1,"body":{}}`, "unsigned-source", 409)
-	h.expect("staff", "records/"+id+"/sign", `{"version":1}`, "sign-rx", 200)
-	h.expect("staff", "records/"+id+"/amend", `{"version":1,"body":{}}`, "stale-source", 409)
-	h.expect("staff", "records/"+id+"/amend", `{"version":2,"body":[]}`, "invalid-body", 400)
+	id := h.create("records", `{"patientId":"p","kind":"prescription","body":{"medicines":[{"name":"Medicine","amount":2,"unit":"ml","schedule":"Entered schedule"}]}}`, "rx")
+	h.expectUpdate("records/"+id, `{"version":99,"body":{}}`, "stale-source", 409)
+	h.expectUpdate("records/"+id, `{"version":1,"body":[]}`, "invalid-body", 400)
 }
 
-func TestOtherRecordAmendmentsStillRequireReason(t *testing.T) {
+func TestOtherRecordEditsNeedNoCorrectionReason(t *testing.T) {
 	h := setup(t)
 	id := h.create("records", `{"patientId":"p","kind":"note","body":{"text":"Original note"}}`, "note")
-	h.expect("staff", "records/"+id+"/sign", `{"version":1}`, "sign-note", 200)
-	h.expect("staff", "records/"+id+"/amend", `{"version":2,"body":{"text":"Updated note"}}`, "missing-note-reason", 400)
-	h.expect("staff", "records/"+id+"/amend", `{"version":2,"reason":"  ","body":{"text":"Updated note"}}`, "blank-note-reason", 400)
+	child := h.update("records/"+id, `{"version":1,"body":{"text":"Updated note"}}`, "missing-note-reason")
+	child = h.update("records/"+child, `{"version":1,"reason":"  ","body":{"text":"Updated again"}}`, "blank-note-reason")
+	h.savedRecord(child)
 }

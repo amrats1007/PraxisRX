@@ -78,12 +78,11 @@ func externalGet(ctx context.Context, q queryer, id string) (ExternalResult, err
 func (s *Service) registerExternalResults(mux *http.ServeMux, mw core.Middleware) {
 	for _, portal := range []string{"staff", "guardian"} {
 		guardian := portal == "guardian"
-		s.route(mux, mw, "GET", portal+"/external-results", "clinical.read|clinical.sign|results.capture", guardian, s.externalRead)
-		s.route(mux, mw, "GET", portal+"/external-results/{id}", "clinical.read|clinical.sign|results.capture", guardian, s.externalRead)
+		s.route(mux, mw, "GET", portal+"/external-results", "clinical.read|results.capture", guardian, s.externalRead)
+		s.route(mux, mw, "GET", portal+"/external-results/{id}", "clinical.read|results.capture", guardian, s.externalRead)
 	}
 	s.route(mux, mw, "POST", "staff/external-results", "results.capture", false, func(w http.ResponseWriter, r *http.Request) { s.externalWrite(w, r, "capture") })
 	s.route(mux, mw, "POST", "staff/external-results/{id}/correct", "results.capture", false, func(w http.ResponseWriter, r *http.Request) { s.externalWrite(w, r, "correct") })
-	s.route(mux, mw, "POST", "staff/external-results/{id}/review", "clinical.sign", false, func(w http.ResponseWriter, r *http.Request) { s.externalWrite(w, r, "review") })
 }
 func (s *Service) externalRead(w http.ResponseWriter, r *http.Request) {
 	a := core.ActorFrom(r.Context())
@@ -194,38 +193,20 @@ func (s *Service) externalWrite(w http.ResponseWriter, r *http.Request, action s
 				return nil, core.E("conflict", 409)
 			}
 		}
-		if action == "review" {
-			if old.Status != "captured" {
-				return nil, core.E("conflict", 409)
-			}
-			var restricted bool
-			var version int64
-			err = tx.QueryRowContext(ctx, `SELECT restricted,version FROM records WHERE id=? AND kind='external_test_result' AND patient_id=? AND COALESCE(visit_id,'')=? AND status='draft'`, old.RecordID, old.PatientID, old.VisitID).Scan(&restricted, &version)
-			if err != nil {
-				return nil, core.E("conflict", 409)
-			}
-			if restricted != in.Restricted && !a.Can("clinical.restrict") {
-				return nil, core.E("forbidden", 403)
-			}
-			if _, err = tx.ExecContext(ctx, `UPDATE records SET status='signed',restricted=?,signed_by=?,signed_at=?,version=version+1 WHERE id=? AND version=? AND status='draft'`, in.Restricted, a.ID, s.stamp(), old.RecordID, version); err != nil {
-				return nil, err
-			}
-			if _, err = tx.ExecContext(ctx, `UPDATE external_results SET status='reviewed_signed',version=version+1 WHERE id=? AND version=?`, id, in.Version); err != nil {
-				return nil, err
-			}
-			return externalGet(ctx, tx, id)
-		}
 		sourceRecord := ""
 		sourceID := ""
 		restricted := false
 		if action == "correct" {
-			if old.Status == "superseded" || strings.TrimSpace(in.Reason) == "" || len(in.Reason) > 2000 {
+			if old.Status != "captured" || len(in.Reason) > 2000 {
 				return nil, core.E("conflict", 409)
 			}
 			if in.PatientID != "" && in.PatientID != old.PatientID || in.VisitID != "" && in.VisitID != old.VisitID {
 				return nil, core.E("invalid_input", 400)
 			}
 			in.PatientID, in.VisitID = old.PatientID, old.VisitID
+			if strings.TrimSpace(in.Reason) == "" {
+				in.Reason = "Result updated"
+			}
 			if in.Name == "" {
 				in.Name = old.Name
 			}
@@ -267,9 +248,6 @@ func (s *Service) externalWrite(w http.ResponseWriter, r *http.Request, action s
 		}
 		if action == "correct" {
 			if _, err = tx.ExecContext(ctx, `UPDATE external_results SET status='superseded',version=version+1 WHERE id=? AND version=?`, id, in.Version); err != nil {
-				return nil, err
-			}
-			if _, err = tx.ExecContext(ctx, `UPDATE records SET status='superseded',version=version+1 WHERE id=? AND status='draft'`, old.RecordID); err != nil {
 				return nil, err
 			}
 		}

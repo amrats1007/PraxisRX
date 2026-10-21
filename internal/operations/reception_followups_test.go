@@ -31,17 +31,17 @@ func followupActorCall(h *harness, actor core.Actor, method, path, body, key str
 
 func TestReceptionFollowupsAppearImmediatelyAndExposeOnlyBookingDetails(t *testing.T) {
 	h := setup(t)
-	seedReceptionFollowup(t, h, "old", "p", "", "signed", "2026-10-07")
-	seedReceptionFollowup(t, h, "latest", "p", "old", "draft", "2026-10-08")
-	seedReceptionFollowup(t, h, "overdue", "q", "", "draft", "2026-10-01")
-	seedReceptionFollowup(t, h, "invalid", "p", "", "draft", "2026-02-30")
+	seedReceptionFollowup(t, h, "old", "p", "", "saved", "2026-10-07")
+	seedReceptionFollowup(t, h, "latest", "p", "old", "saved", "2026-10-08")
+	seedReceptionFollowup(t, h, "overdue", "q", "", "saved", "2026-10-01")
+	seedReceptionFollowup(t, h, "invalid", "p", "", "saved", "2026-02-30")
 	code, out := h.call("staff", "GET", "reception/followups?status=pending&limit=1", "", "")
 	if code != 200 {
 		t.Fatal(code, out)
 	}
 	entries := out["data"].([]any)
 	if len(entries) != 1 || entries[0].(map[string]any)["id"] != "overdue" {
-		t.Fatal("overdue follow-up was omitted or invalid draft leaked", out)
+		t.Fatal("overdue follow-up was omitted or invalid saved record leaked", out)
 	}
 	code, out = h.call("staff", "GET", "reception/followups?status=pending&offset=1&limit=1", "", "")
 	if code != 200 {
@@ -69,7 +69,7 @@ func TestReceptionFollowupsAppearImmediatelyAndExposeOnlyBookingDetails(t *testi
 
 func TestReceptionFollowupReadDoesNotRequireClinicalReadAndChecksStoredAuthority(t *testing.T) {
 	h := setup(t)
-	seedReceptionFollowup(t, h, "f", "p", "", "draft", "2026-10-07")
+	seedReceptionFollowup(t, h, "f", "p", "", "saved", "2026-10-07")
 	h.db.Exec(`UPDATE users SET permissions='["appointments.read"]' WHERE id='s'`)
 	actor := core.Actor{ID: "s", Portal: "staff", Permissions: []string{"appointments.read"}}
 	code, out := followupActorCall(h, actor, "GET", "reception/followups", "", "")
@@ -95,7 +95,7 @@ func TestReceptionFollowupReadDoesNotRequireClinicalReadAndChecksStoredAuthority
 
 func TestReceptionFollowupBookingIsAtomicVersionedAndCannotBeDuplicated(t *testing.T) {
 	h := setup(t)
-	seedReceptionFollowup(t, h, "f", "p", "", "draft", "2026-10-07")
+	seedReceptionFollowup(t, h, "f", "p", "", "saved", "2026-10-07")
 	input := func(patient, id string, version int) string {
 		return core.JSON(map[string]any{"patientId": patient, "day": "2026-10-07", "visitType": "consult", "priority": "normal", "source": "doctor-followup", "followupRecordId": id, "followupRecordVersion": version})
 	}
@@ -126,13 +126,13 @@ func TestReceptionFollowupBookingIsAtomicVersionedAndCannotBeDuplicated(t *testi
 	if !strings.Contains(original, "private clinical text") {
 		t.Fatal("booking modified clinical follow-up")
 	}
-	h.db.Exec(`UPDATE records SET status='signed',version=version+1 WHERE id='f'`)
+	h.db.Exec(`UPDATE records SET status='saved',version=version+1 WHERE id='f'`)
 	_, out = h.call("staff", "GET", "reception/followups?status=booked", "", "")
 	if out["data"].([]any)[0].(map[string]any)["followupChanged"] != false {
-		t.Fatal("signing alone was reported as a changed booking request", out)
+		t.Fatal("a version change alone was reported as a changed booking request", out)
 	}
 	// A later doctor correction is shown, but still points to the existing booking.
-	seedReceptionFollowup(t, h, "revision", "p", "f", "draft", "2026-10-09")
+	seedReceptionFollowup(t, h, "revision", "p", "f", "saved", "2026-10-09")
 	_, out = h.call("staff", "GET", "reception/followups?status=booked", "", "")
 	row = out["data"].([]any)[0].(map[string]any)
 	if row["id"] != "revision" || row["followupChanged"] != true {
@@ -154,7 +154,7 @@ func TestReceptionFollowupBookingIsAtomicVersionedAndCannotBeDuplicated(t *testi
 
 func TestReceptionFollowupConcurrentBookingKeepsOneReservation(t *testing.T) {
 	h := setup(t)
-	seedReceptionFollowup(t, h, "f", "p", "", "draft", "2026-10-07")
+	seedReceptionFollowup(t, h, "f", "p", "", "saved", "2026-10-07")
 	input := `{"patientId":"p","day":"2026-10-07","visitType":"consult","priority":"normal","source":"doctor-followup","followupRecordId":"f","followupRecordVersion":1}`
 	var group sync.WaitGroup
 	results := make(chan int, 2)
@@ -190,9 +190,9 @@ func TestReceptionFollowupConcurrentBookingKeepsOneReservation(t *testing.T) {
 
 func TestReceptionFollowupUsesLatestBranchAndCanonicalPatientWithoutRewritingSource(t *testing.T) {
 	h := setup(t)
-	seedReceptionFollowup(t, h, "root", "p", "", "signed", "2026-10-07")
-	seedReceptionFollowup(t, h, "left", "p", "root", "draft", "2026-10-08")
-	seedReceptionFollowup(t, h, "right", "p", "root", "draft", "2026-10-09")
+	seedReceptionFollowup(t, h, "root", "p", "", "saved", "2026-10-07")
+	seedReceptionFollowup(t, h, "left", "p", "root", "saved", "2026-10-08")
+	seedReceptionFollowup(t, h, "right", "p", "root", "saved", "2026-10-09")
 	h.db.Exec(`UPDATE patients SET canonical_id='q' WHERE id='p'`)
 	code, out := h.call("staff", "GET", "reception/followups?status=pending", "", "")
 	if code != 200 {
@@ -216,7 +216,7 @@ func TestReceptionFollowupUsesLatestBranchAndCanonicalPatientWithoutRewritingSou
 
 func TestReceptionFollowupVisitRestoreCannotDuplicateRebookedRequest(t *testing.T) {
 	h := setup(t)
-	seedReceptionFollowup(t, h, "f", "p", "", "draft", "2026-10-06")
+	seedReceptionFollowup(t, h, "f", "p", "", "saved", "2026-10-06")
 	input := `{"patientId":"p","startAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal","source":"doctor-followup","followupRecordId":"f","followupRecordVersion":1}`
 	first := h.post("appointments", input, "first-followup", 200)["data"].(map[string]any)["id"].(string)
 	visit := arrival(t, h, "p", first, "attend-followup")

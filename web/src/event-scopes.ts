@@ -59,17 +59,8 @@ export function eventScopes(action: string): string[] {
   if (action === "refund.reception.execute")
     return ["reception", "appointments", "finance", "dashboard", "reports"];
   if (action.startsWith("application.")) return ["application-access"];
-  if (action === "visit.finalize")
-    return [
-      "reports",
-      "followups",
-      "reception",
-      "dashboard",
-      "visits",
-      "records",
-      "printing",
-      "patients",
-    ];
+  if (action === "visit.finish")
+    return ["reports", "followups", "reception", "dashboard", "visits"];
   if (action === "patient.merge" || action === "patient.family.changed")
     return [
       "reports",
@@ -171,12 +162,14 @@ export function eventScopes(action: string): string[] {
       "external-results",
       "records",
       "tests",
+      "attachments",
       "printing",
       "dashboard",
       "followups",
     ];
   if (/^(charge|payment|refund|register|transfer)\./.test(action))
     return ["reception", "finance", "dashboard", "reports"];
+  if (action === "chat.save_clinical") return ["chat", "records"];
   if (/^(chat|message)\./.test(action)) return ["chat"];
   if (/^attachment\./.test(action)) return ["attachments", "chat", "tests"];
   if (/^(stock|vaccination)\./.test(action))

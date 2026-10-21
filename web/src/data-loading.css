@@ -1,0 +1,41 @@
+.global-data-loading,
+.dialog-data-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 6px 24px #17334e24;
+  pointer-events: none;
+  font-size: 0.875rem;
+}
+.global-data-loading {
+  position: fixed;
+  left: 50%;
+  inset-block-end: max(20px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 10000;
+}
+.dialog-data-loading {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 auto 12px;
+}
+.global-data-loading svg,
+.dialog-data-loading svg {
+  color: var(--primary, #087778);
+  flex-shrink: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .global-data-loading .spin,
+  .dialog-data-loading .spin {
+    animation: none;
+  }
+}

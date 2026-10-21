@@ -279,22 +279,9 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		}
 	case "visit.room_exit":
 		add("visits")
-	case "visit.finalize":
-		add("clinical", "visits")
-	case "record.sign":
-		add("clinical")
-		if tx != nil {
-			var kind string
-			if err := tx.QueryRowContext(ctx, "SELECT kind FROM records WHERE id=?", resource).Scan(&kind); err != nil {
-				return nil, applicationScopeError(err)
-			}
-			if kind == "test_result" || kind == "external_test_result" {
-				add("results")
-			}
-		}
-	case "record.revise_draft":
-		add("clinical")
-	case "record.create", "record.amend", "record.vaccination_history", "record.vaccination_recommendation", "record.vaccination_encounter", "record.vaccination_encounter.sign", "profile.create", "test.create", "test.update", "test.cancel", "chat.save_clinical":
+	case "visit.finish":
+		add("visits")
+	case "record.create", "record.update", "record.vaccination_history", "record.vaccination_recommendation", "record.vaccination_encounter", "profile.create", "test.create", "test.update", "test.cancel", "chat.save_clinical":
 		add("clinical")
 	case "record.restrict":
 		add("clinical")
@@ -305,7 +292,7 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		if result {
 			add("results")
 		}
-	case "external.capture", "external.correct", "external.review", "test.result", "test.review":
+	case "external.capture", "external.correct", "test.result", "test.restrict":
 		add("results", "clinical")
 	case "test.attachment", "external.attachment":
 		add("attachments", "results", "clinical")

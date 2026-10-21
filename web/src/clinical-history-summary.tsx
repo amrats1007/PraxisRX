@@ -7,12 +7,10 @@ import { ClinicalSummaryValue } from "./clinical-summary-value";
 export function ClinicalHistorySummary({
   kind,
   profile,
-  draftProfiles,
   canRead,
 }: {
   kind: "allergy" | "condition";
   profile: ReturnType<typeof useResource<Row>>;
-  draftProfiles: ReturnType<typeof useResource<Row[]>>;
   canRead: boolean;
 }) {
   const { lang, t } = useApp(),
@@ -35,28 +33,17 @@ export function ClinicalHistorySummary({
       ? "الأمراض المزمنة المسجلة"
       : "Recorded chronic conditions";
   const Icon = allergy ? ShieldAlert : HeartPulse;
-  const draft = draftProfiles.data?.find(
-    (record) =>
-      record.kind === "longitudinal_history" && record.status === "draft",
-  );
-  const assessment = (record?: Row | null): Row => {
-    const body = parse(record?.body);
-    return body?.profile || body || {};
-  };
-  const sources = [
-    ...(!profile.loading && !profile.error && (profile.data || !draft)
+  const body = parse(profile.data?.body);
+  const sources =
+    !profile.loading && !profile.error
       ? [
           {
-            key: "signed",
-            assessment: assessment(profile.data),
+            key: "saved",
+            assessment: body?.profile || body || {},
             recorded: !!profile.data,
           },
         ]
-      : []),
-    ...(!draftProfiles.loading && !draftProfiles.error && draft
-      ? [{ key: "draft", assessment: assessment(draft), recorded: true }]
-      : []),
-  ];
+      : [];
   const entries = (current: Row): Row[] =>
     current[assessmentKey] === "recorded" && Array.isArray(current[entriesKey])
       ? current[entriesKey]
@@ -88,10 +75,7 @@ export function ClinicalHistorySummary({
           : "Chronic-condition status unknown; no assessment recorded.";
   const text = names.length
     ? names.join(" | ")
-    : profile.error ||
-        draftProfiles.error ||
-        profile.loading ||
-        draftProfiles.loading
+    : profile.error || profile.loading
       ? ""
       : empty(sources.at(-1)?.assessment || {});
   const date = (value?: string) => {
@@ -155,19 +139,6 @@ export function ClinicalHistorySummary({
                             : `${entries(source.assessment).length} recorded entries`}
                         </p>
                       </div>
-                      <span className="clinical-history-source">
-                        {source.key === "draft"
-                          ? ar
-                            ? "مسودة غير موقعة"
-                            : "Unsigned draft"
-                          : source.recorded
-                            ? ar
-                              ? "تقييم موقع"
-                              : "Signed assessment"
-                            : ar
-                              ? "لا يوجد تقييم موقع"
-                              : "No signed assessment"}
-                      </span>
                     </header>
                     <div className="clinical-history-detail-list">
                       {entries(source.assessment).map((entry, index) => (
@@ -237,7 +208,6 @@ export function ClinicalHistorySummary({
             }
           />
           <State resource={profile}>{null}</State>
-          <State resource={draftProfiles}>{null}</State>
         </div>
       )}
     </section>

@@ -606,6 +606,10 @@
   flex: 0 0 auto;
 }
 .clinical-overview-history-grid > section {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
   min-width: 0;
   padding: 4px 8px;
   border: 1px solid var(--border);
@@ -615,7 +619,11 @@
   padding-inline-start: 8px;
 }
 .clinical-overview-history-grid section > header {
-  margin-bottom: 2px;
+  margin: 0;
+}
+.clinical-overview-history-grid > section > header h3 {
+  font-size: var(--font-size-small);
+  white-space: nowrap;
 }
 .clinical-overview-test,
 .clinical-overview-vaccine {
@@ -652,18 +660,8 @@
   padding-block: 0;
   line-height: var(--line-body);
 }
-.app-shell[data-doctor="true"] .clinical-overview-placeholder {
-  justify-content: center;
-  align-items: center;
-  text-align: center;
-  color: var(--muted);
-  min-height: 0;
-}
-.clinical-overview-placeholder h2 {
-  font-size: var(--font-size-section);
-}
-.clinical-overview-placeholder p {
-  font-size: var(--font-size-small);
+.clinical-empty-tab-panel {
+  min-height: 220px;
 }
 .clinical-result-dialog {
   max-width: 850px;

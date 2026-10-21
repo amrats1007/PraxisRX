@@ -54,6 +54,7 @@ import {
   takePWAInstallPrompt,
 } from "./pwa-install";
 import Modal from "./modal";
+import { DataLoadingIndicator } from "./data-loading-indicator";
 import { version as systemVersion } from "../package.json";
 import { Landing } from "./landing";
 import { AdministrationHome } from "./administration-home";
@@ -730,6 +731,7 @@ function App() {
   );
   return (
     <AppContext.Provider value={context}>
+      <DataLoadingIndicator />
       <RegistrationSourcesProvider>
         <ApplicationAccessProvider>
           {!actor ? (

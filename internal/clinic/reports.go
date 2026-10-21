@@ -83,7 +83,7 @@ func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Ti
 		{"unallocatedMinor", "SELECT COALESCE(SUM(p.amount_minor-COALESCE((SELECT SUM(r.amount_minor) FROM refunds r WHERE r.payment_id=p.id AND r.status='executed'),0)-COALESCE((SELECT SUM(a.amount_minor) FROM payment_allocations a WHERE a.payment_id=p.id),0)),0) FROM payments p", nil},
 		{"clinicAdministrations", "SELECT COUNT(*) FROM records WHERE kind IN ('vaccination','vaccination_administration') AND source_id IS NULL AND " + periodCreated, []any{a, b}},
 		{"historyEntries", "SELECT COUNT(*) FROM records WHERE kind='vaccination_history' AND source_id IS NULL AND " + periodCreated, []any{a, b}},
-		{"recommendations", "SELECT COUNT(*) FROM records r WHERE kind='vaccination_recommendation' AND status='signed' AND NOT EXISTS(SELECT 1 FROM records child WHERE child.source_id=r.id AND child.status='signed') AND " + periodCreated, []any{a, b}},
+		{"recommendations", "SELECT COUNT(*) FROM records r WHERE kind='vaccination_recommendation' AND status='saved' AND NOT EXISTS(SELECT 1 FROM records child WHERE child.source_id=r.id AND child.status='saved' AND child.patient_id=r.patient_id AND child.kind=r.kind AND COALESCE(child.visit_id,'')=COALESCE(r.visit_id,'')) AND " + periodCreated, []any{a, b}},
 		{"waitingCount", "SELECT COUNT(*) FROM visits WHERE status='waiting' AND substr(arrived_at,1,19)>=substr(?,1,19) AND substr(arrived_at,1,19)<substr(?,1,19)", []any{a, b}},
 		{"cancelledVisits", "SELECT COUNT(*) FROM visits WHERE status='cancelled' AND substr(arrived_at,1,19)>=substr(?,1,19) AND substr(arrived_at,1,19)<substr(?,1,19)", []any{a, b}},
 	}
@@ -170,7 +170,7 @@ func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Ti
 		return nil, err
 	}
 	out["financial"] = map[string]any{"chargesMinor": counts["chargesMinor"], "receiptsMinor": counts["receiptsMinor"], "refundsMinor": counts["refundsMinor"], "netMinor": counts["receiptsMinor"] - counts["refundsMinor"], "allocationsMinor": counts["allocationsMinor"], "netAllocatedMinor": counts["netAllocatedMinor"], "unallocatedMinor": counts["unallocatedMinor"], "outstandingMinor": counts["outstandingMinor"], "accountBalanceMinor": counts["accountBalanceMinor"], "receiptsByMethod": byMethod, "allocations": allocations}
-	clinical, err := rows(ctx, tx, "SELECT r.id,r.visit_id,r.body FROM records r LEFT JOIN visits v ON v.id=r.visit_id WHERE r.status='signed' AND NOT EXISTS(SELECT 1 FROM records child WHERE child.source_id=r.id AND child.status='signed') AND ((v.id IS NOT NULL AND substr(v.arrived_at,1,19)>=substr(?,1,19) AND substr(v.arrived_at,1,19)<substr(?,1,19)) OR (v.id IS NULL AND substr(r.signed_at,1,19)>=substr(?,1,19) AND substr(r.signed_at,1,19)<substr(?,1,19)))", a, b, a, b)
+	clinical, err := rows(ctx, tx, "SELECT r.id,r.visit_id,r.body FROM records r LEFT JOIN visits v ON v.id=r.visit_id WHERE r.status='saved' AND NOT EXISTS(SELECT 1 FROM records child WHERE child.source_id=r.id AND child.status='saved' AND child.patient_id=r.patient_id AND child.kind=r.kind AND COALESCE(child.visit_id,'')=COALESCE(r.visit_id,'')) AND ((v.id IS NOT NULL AND substr(v.arrived_at,1,19)>=substr(?,1,19) AND substr(v.arrived_at,1,19)<substr(?,1,19)) OR (v.id IS NULL AND substr(r.created_at,1,19)>=substr(?,1,19) AND substr(r.created_at,1,19)<substr(?,1,19)))", a, b, a, b)
 	if err != nil {
 		return nil, err
 	}
@@ -209,13 +209,13 @@ func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Ti
 		}
 	}
 	out["diagnoses"] = diagnoses
-	workload, err := rows(ctx, tx, "SELECT u.id AS actor_id,u.name AS actor_name,(SELECT COUNT(DISTINCT a.resource) FROM audit a WHERE a.actor_id=u.id AND a.action='visit.finalize' AND substr(a.created_at,1,19)>=substr(?,1,19) AND substr(a.created_at,1,19)<substr(?,1,19)) AS finalized_visits,(SELECT COUNT(*) FROM records r WHERE r.signed_by=u.id AND substr(r.signed_at,1,19)>=substr(?,1,19) AND substr(r.signed_at,1,19)<substr(?,1,19)) AS signed_records FROM users u WHERE u.portal='staff' ORDER BY u.name,u.id", a, b, a, b)
+	workload, err := rows(ctx, tx, "SELECT u.id AS actor_id,u.name AS actor_name,(SELECT COUNT(DISTINCT a.resource) FROM audit a WHERE a.actor_id=u.id AND a.action='visit.finish' AND substr(a.created_at,1,19)>=substr(?,1,19) AND substr(a.created_at,1,19)<substr(?,1,19)) AS finished_visits,(SELECT COUNT(*) FROM records r WHERE r.created_by=u.id AND substr(r.created_at,1,19)>=substr(?,1,19) AND substr(r.created_at,1,19)<substr(?,1,19)) AS saved_records FROM users u WHERE u.portal='staff' ORDER BY u.name,u.id", a, b, a, b)
 	if err != nil {
 		return nil, err
 	}
 	activeWorkload := []map[string]any{}
 	for _, item := range workload {
-		if item["finalizedVisits"].(int64) > 0 || item["signedRecords"].(int64) > 0 {
+		if item["finishedVisits"].(int64) > 0 || item["savedRecords"].(int64) > 0 {
 			activeWorkload = append(activeWorkload, item)
 		}
 	}

@@ -101,8 +101,8 @@ func (s *Service) exportReport(ctx context.Context, kind string, start, end time
 		table(report["diagnoses"], "label", "stage", "count")
 	case "workload", "doctorWorkload":
 		title = "عمل الأطباء / Doctor workload"
-		heads = []string{"الطبيب / Doctor", "زيارات منتهية / Finalized visits", "سجلات موقعة / Signed records"}
-		table(report["doctorWorkload"], "actorName", "finalizedVisits", "signedRecords")
+		heads = []string{"الطبيب / Doctor", "زيارات منتهية / Finished visits", "سجلات محفوظة / Saved records"}
+		table(report["doctorWorkload"], "actorName", "finishedVisits", "savedRecords")
 	case "inventory":
 		title = "المخزون الحالي / Current inventory"
 		heads = []string{"المنتج / Product", "الوحدة / Unit", "الرصيد الفعلي / Physical balance", "الصالح / Usable", "حد منخفض / Low threshold"}

@@ -20,7 +20,7 @@ async function fixture(page: Page, lang = "ar") {
     "clinical.read",
     "clinical.write",
     "clinical.create",
-    "clinical.sign",
+    "visits.finish",
     "clinical.delete",
   ];
   let role = "admin",
@@ -128,7 +128,7 @@ async function fixture(page: Page, lang = "ar") {
         const save = (part: any, kind: string) => {
           if (!part) return null;
           const old = records.find((r) => r.id === part.id);
-          if (old?.status === "draft") old.status = "superseded";
+          if (old?.status === "saved") old.status = "superseded";
           if (
             kind === "vaccination_recommendation" &&
             !Object.keys(part.body.answers).length
@@ -152,7 +152,7 @@ async function fixture(page: Page, lang = "ar") {
             patientId: body.patientId,
             visitId: body.visitId,
             kind,
-            status: "draft",
+            status: "saved",
             version: 1,
             sourceId: old?.id,
             createdAt: "2026-10-17T07:31:00Z",
@@ -180,15 +180,6 @@ async function fixture(page: Page, lang = "ar") {
           ),
           next: save(body.next, "vaccination_recommendation"),
         };
-      } else if (path === "/staff/vaccination-encounters/sign") {
-        const sign = (part: any) => {
-          if (!part) return null;
-          const row = records.find((r) => r.id === part.id);
-          row.status = "signed";
-          row.version++;
-          return row;
-        };
-        data = { history: sign(body.history), next: sign(body.next) };
       } else if (
         [
           "/staff/vaccination-history",
@@ -208,7 +199,7 @@ async function fixture(page: Page, lang = "ar") {
           patientId: body.patientId,
           visitId: body.visitId,
           kind,
-          status: "draft",
+          status: "saved",
           version: 1,
           createdAt: "2026-10-17T07:31:00Z",
           body: JSON.stringify({
@@ -657,7 +648,7 @@ test("schedule selection maps vaccine names into configurable multiple choices",
   ).toEqual(["selected"]);
 });
 
-test("combined vaccination edits and signs both records together, and clears an optional next dose", async ({
+test("combined vaccination saves and edits both records immediately, and clears an optional next dose", async ({
   page,
 }) => {
   const f = await fixture(page);
@@ -685,21 +676,19 @@ test("combined vaccination edits and signs both records together, and clears an 
   expect(revision.next.id).toBeTruthy();
   expect(revision.history.body.answers.vaccineName).toBe("Revised given");
   expect(revision.next.body.answers.vaccineName).toBe("Revised next");
-  await panel.getByRole("button", { name: "توقيع السجل", exact: true }).click();
   await expect(
     panel.getByRole("button", { name: "توقيع السجل", exact: true }),
   ).toHaveCount(0);
+  expect(f.records.filter((record) => record.status === "saved")).toHaveLength(
+    2,
+  );
   expect(
-    f.writes.filter((w) => w.path === "/staff/vaccination-encounters/sign"),
-  ).toHaveLength(1);
-  expect(f.records.filter((r) => r.status === "signed")).toHaveLength(2);
+    f.writes.some((write) => /\/(sign|review|amend)$/.test(write.path)),
+  ).toBe(false);
   await panel.getByRole("button", { name: "تعديل", exact: true }).click();
   await next
     .getByLabel("اسم التطعيم", { exact: true })
-    .fill("Revised after signing");
-  await panel
-    .getByLabel("سبب التعديل", { exact: true })
-    .fill("Next dose changed");
+    .fill("Revised saved next");
   await panel.getByRole("button", { name: "حفظ", exact: true }).click();
   await panel.getByRole("button", { name: "تعديل", exact: true }).click();
   await next.getByLabel("اسم التطعيم", { exact: true }).fill("");
@@ -710,18 +699,19 @@ test("combined vaccination edits and signs both records together, and clears an 
   await expect(next.getByLabel("اسم التطعيم", { exact: true })).toHaveValue("");
   expect(
     f.records.filter(
-      (r) => r.kind === "vaccination_recommendation" && r.status === "draft",
+      (r) => r.kind === "vaccination_recommendation" && r.status === "saved",
     ),
   ).toHaveLength(0);
-  await panel.getByRole("button", { name: "توقيع السجل", exact: true }).click();
-  await expect(
-    panel.getByRole("button", { name: "توقيع السجل", exact: true }),
-  ).toHaveCount(0);
   expect(
-    f.writes
-      .filter((w) => w.path === "/staff/vaccination-encounters/sign")
-      .at(-1).body.next,
-  ).toBeUndefined();
+    f.records.filter(
+      (record) =>
+        record.kind === "vaccination_administration" &&
+        record.status === "saved",
+    ),
+  ).toHaveLength(1);
+  expect(
+    f.writes.some((write) => /\/(sign|review|amend)$/.test(write.path)),
+  ).toBe(false);
 });
 
 test("combined vaccination drafts cannot overwrite a concurrent next-dose revision", async ({
@@ -748,7 +738,7 @@ test("combined vaccination drafts cannot overwrite a concurrent next-dose revisi
     ...old,
     id: "remote-next",
     sourceId: old.id,
-    status: "draft",
+    status: "saved",
     body: JSON.stringify({
       ...JSON.parse(old.body),
       vaccineName: "Corrected remotely",
@@ -769,7 +759,7 @@ test("combined vaccination drafts cannot overwrite a concurrent next-dose revisi
   ).toBeDisabled();
   await expect(
     panel.getByRole("button", { name: "توقيع السجل", exact: true }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
   expect(
     f.writes.filter((w) => w.path === "/staff/vaccination-encounters"),
   ).toHaveLength(1);
@@ -781,7 +771,7 @@ test("combined vaccination drafts cannot overwrite a concurrent next-dose revisi
   );
   await expect(
     panel.getByRole("button", { name: "توقيع السجل", exact: true }),
-  ).toBeEnabled();
+  ).toHaveCount(0);
   await panel.getByRole("button", { name: "تعديل", exact: true }).click();
   await given.getByLabel("اسم التطعيم", { exact: true }).fill("Reviewed given");
   await panel.getByRole("button", { name: "حفظ", exact: true }).click();
@@ -808,7 +798,7 @@ test("legacy paired vaccinations retain read-only history and their upcoming dos
       kind,
       patientId: "p1",
       visitId: "v1",
-      status: "draft",
+      status: "saved",
       version: 1,
       body: JSON.stringify({
         vaccinationEncounterId: "legacy-pair",
@@ -873,7 +863,7 @@ test("legacy next-dose schedule selection still uses the patient's birth date", 
     kind: "vaccination_recommendation",
     patientId: "p1",
     visitId: "v1",
-    status: "draft",
+    status: "saved",
     version: 1,
     body: JSON.stringify({
       fields: f.settings.clinicalMasterData.vaccinationRecommendationFields,

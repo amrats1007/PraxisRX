@@ -233,8 +233,6 @@ export function mutationApplication(path: string, body?: Row): string | null {
   if (/\/(?:appointments|booking-requests)(\/|$)/.test(path))
     return "appointments";
   if (/\/visits\/[^/]+\/observations/.test(path)) return "intake";
-  if (/\/visits(?:\/[^/]+)?\/(?:records|sign|finish)/.test(path))
-    return "clinical";
   if (/\/visits(\/|$)/.test(path)) return "visits";
   if (/\/(?:results|external-results)(\/|$)/.test(path)) return "results";
   if (/\/(?:attachments|blobs)(\/|$)/.test(path)) return "attachments";

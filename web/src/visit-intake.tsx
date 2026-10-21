@@ -412,7 +412,7 @@ export function VisitIntake({
           onSaved={() => {
             notify(
               ar
-                ? "تم حفظ الشكوى والقياسات."
+                ? "تم حفظ القياسات والعلامات الحيوية."
                 : "Complaint and measurements saved.",
             );
             setValidationError("");

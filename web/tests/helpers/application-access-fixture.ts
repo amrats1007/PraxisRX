@@ -40,7 +40,7 @@ Object.assign(edit, {
   patients: ["patients.register"],
   guardians: ["guardians.manage"],
   appointments: ["appointments.manage"],
-  visits: ["visits.manage", "queue.manage"],
+  visits: ["visits.manage", "queue.manage", "visits.finish"],
   intake: ["visits.intake", "clinical.write"],
   clinical: ["clinical.write"],
   results: ["results.capture", "clinical.write"],

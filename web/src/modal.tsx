@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import "./modal.css";
+import { DataLoadingIndicator } from "./data-loading-indicator";
 
 export interface ModalProps {
   title: string;
@@ -101,6 +102,7 @@ export default function Modal({
         </button>
       </div>
       <div className="modal-content" tabIndex={0}>
+        <DataLoadingIndicator embedded />
         {children}
       </div>
       {footer}

@@ -173,3 +173,62 @@ func TestDirectVaccinationRequiresClinicalCreationOrDoctorAdministrationGrant(t 
 		})
 	}
 }
+
+func TestFinishRequiresIndependentOperationalGrantAndChecksReplay(t *testing.T) {
+	for _, permissions := range [][]string{{"clinical.read"}, {"clinical.write"}, {"visits.read"}, {"visits.manage"}, {"clinical.sign"}, {"visits.finish"}} {
+		t.Run(core.JSON(permissions), func(t *testing.T) {
+			e, db := engine(t)
+			if _, err := db.Exec(`INSERT INTO users(id,portal,username,name,password_hash,permissions,created_at) VALUES('staff','staff','staff','Staff','hash',?,'now')`, core.JSON(permissions)); err != nil {
+				t.Fatal(err)
+			}
+			a := core.Actor{ID: "staff", Portal: "staff", Permissions: permissions}
+			called := false
+			_, err := e.Command(context.Background(), a, "finish", "visit.finish", "v", nil, func(*sql.Tx) (any, error) { called = true; return true, nil })
+			allowed := len(permissions) == 1 && permissions[0] == "visits.finish"
+			if (err == nil) != allowed || called != allowed {
+				t.Fatalf("called=%v err=%v", called, err)
+			}
+			if allowed {
+				if _, err := db.Exec(`UPDATE users SET permissions='["visits.read"]' WHERE id='staff'`); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := e.Command(context.Background(), a, "finish", "visit.finish", "v", nil, func(*sql.Tx) (any, error) { t.Fatal("replayed callback"); return nil, nil }); err == nil {
+					t.Fatal("revoked finish grant replayed")
+				}
+			}
+		})
+	}
+}
+
+func TestProfileSourceUsesCreateForAnotherVisitAndEditForSameVisit(t *testing.T) {
+	for _, test := range []struct {
+		permission, visit string
+		allowed           bool
+	}{
+		{"clinical.create", "next", true}, {"clinical.write", "next", false}, {"clinical.read", "next", false},
+		{"clinical.write", "original", true}, {"clinical.create", "original", false},
+	} {
+		t.Run(test.permission+":"+test.visit, func(t *testing.T) {
+			e, db := engine(t)
+			for _, statement := range []struct {
+				query string
+				args  []any
+			}{
+				{`INSERT INTO users(id,portal,username,name,password_hash,permissions,created_at) VALUES('staff','staff','staff','Staff','hash',?,'now')`, []any{core.JSON([]string{test.permission})}},
+				{`INSERT INTO patients(id,name,created_at) VALUES('p','Patient','now')`, nil},
+				{`INSERT INTO visits(id,patient_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,created_at) VALUES('original','p','consult','normal','now','now',1,'[]','now'),('next','p','consult','normal','now','now',2,'[]','now')`, nil},
+				{`INSERT INTO records(id,patient_id,visit_id,kind,body,status,created_by,created_at) VALUES('source','p','original','longitudinal_history','{}','saved','staff','now')`, nil},
+			} {
+				if _, err := db.Exec(statement.query, statement.args...); err != nil {
+					t.Fatal(err)
+				}
+			}
+			a := core.Actor{ID: "staff", Portal: "staff", Permissions: []string{test.permission}}
+			called := false
+			_, err := e.Command(context.Background(), a, "profile", "profile.create", "p", map[string]any{"sourceId": "source", "patientId": "p", "visitId": test.visit}, func(*sql.Tx) (any, error) { called = true; return true, nil })
+			if (err == nil) != test.allowed || called != test.allowed {
+				t.Fatalf("called=%v err=%v", called, err)
+			}
+		})
+	}
+}

@@ -112,7 +112,7 @@ async function resultsFixture(
       ...orders[1],
       id: "reviewed-order",
       name: "فيتامين د",
-      status: "reviewed",
+      status: "resulted",
       createdAt: "2026-10-12T08:00:00Z",
     });
     Object.assign(external[0], {
@@ -408,7 +408,7 @@ test("upload recovery keeps an unlinked order unlinked and rejects another order
   ).toBeVisible();
   await expect(
     card.getByRole("button", {
-      name: "Adopt checked existing record",
+      name: "Use checked existing record",
       exact: true,
     }),
   ).toHaveCount(0);
@@ -417,7 +417,7 @@ test("upload recovery keeps an unlinked order unlinked and rejects another order
     .getByRole("button", { name: "Check existing record", exact: true })
     .click();
   await card
-    .getByRole("button", { name: "Adopt checked existing record", exact: true })
+    .getByRole("button", { name: "Use checked existing record", exact: true })
     .click();
   await expect(
     card.getByLabel("Result document", { exact: true }),

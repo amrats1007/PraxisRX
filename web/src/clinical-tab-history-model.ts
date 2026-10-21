@@ -96,7 +96,8 @@ export function clinicalHistoryEntries({
     visitId !== currentVisit.id &&
     (!Number.isFinite(currentTime) ||
       !Number.isFinite(Date.parse(time)) ||
-      Date.parse(time) < currentTime);
+      Date.parse(time) < currentTime ||
+      (!!visitId && Date.parse(time) === currentTime));
   const add = (item: Row, type: "records" | "orders") => {
     const visit = byVisit.get(item.visitId);
     const time = clinicalVisitTime(visit) || item.createdAt || "";

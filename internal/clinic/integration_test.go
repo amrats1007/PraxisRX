@@ -47,48 +47,34 @@ func TestChargeAdjustmentsAppendAndCannotOverReverse(t *testing.T) {
 		t.Fatal(original, total, rows)
 	}
 }
-func TestSecretaryResultRevisionsRemainImmutableAndRequireFreshReview(t *testing.T) {
+func TestSecretaryResultRevisionsRemainImmutableAndImmediatelyAvailable(t *testing.T) {
 	h := setup(t)
 	order := h.create("test-orders", `{"patientId":"p","visitId":"v","name":"CBC","category":"lab"}`, "order")
 	code, out := h.actorCall([]string{"results.create"}, "test-orders/"+order+"/result", `{"version":1,"result":{"value":4}}`, "capture")
 	if code != 200 {
 		t.Fatal(code, out)
 	}
-	h.expect("staff", "test-orders/"+order+"/review", `{"version":2,"restricted":false}`, "review", 200)
 	_, out = h.call("guardian", "GET", "test-orders?patientId=p", "", "")
 	if len(out["data"].([]any)) != 1 {
 		t.Fatal(out)
 	}
-	code, out = h.actorCall([]string{"results.capture"}, "test-orders/"+order+"/result", `{"version":3,"result":{"value":5},"reason":"Lab issued corrected result"}`, "corrected")
+	code, out = h.actorCall([]string{"results.capture"}, "test-orders/"+order+"/result", `{"version":2,"result":{"value":5}}`, "corrected")
 	if code != 200 {
 		t.Fatal(code, out)
 	}
 	_, out = h.call("guardian", "GET", "test-orders?patientId=p", "", "")
-	if len(out["data"].([]any)) != 0 {
-		t.Fatal("unreviewed corrected result leaked", out)
-	}
-	_, out = h.call("guardian", "GET", "records?patientId=p", "", "")
-	if len(out["data"].([]any)) != 0 {
-		t.Fatal("unreviewed revision records leaked", out)
-	}
-	var count int
-	h.db.QueryRow("SELECT COUNT(*) FROM records WHERE kind='test_result'").Scan(&count)
-	if count != 2 {
-		t.Fatal(count)
-	}
-	var originalValue int
-	h.db.QueryRow("SELECT json_extract(body,'$.result.value') FROM records WHERE source_id IS NULL AND kind='test_result'").Scan(&originalValue)
-	if originalValue != 4 {
-		t.Fatal("original result overwritten", originalValue)
-	}
-	h.expect("staff", "test-orders/"+order+"/review", `{"version":4,"restricted":false}`, "review2", 200)
-	_, out = h.call("guardian", "GET", "test-orders?patientId=p", "", "")
-	if out["data"].([]any)[0].(map[string]any)["result"].(map[string]any)["value"] != float64(5) {
+	if len(out["data"].([]any)) != 1 || out["data"].([]any)[0].(map[string]any)["result"].(map[string]any)["value"] != float64(5) {
 		t.Fatal(out)
 	}
-	code, _ = h.actorCall([]string{"results.capture"}, "test-orders/"+order+"/review", `{"version":5,"restricted":false}`, "secretary-review")
+	var count, original int
+	h.db.QueryRow(`SELECT COUNT(*) FROM records WHERE kind='test_result'`).Scan(&count)
+	h.db.QueryRow(`SELECT json_extract(body,'$.result.value') FROM records WHERE source_id IS NULL AND kind='test_result'`).Scan(&original)
+	if count != 2 || original != 4 {
+		t.Fatal("result history lost", count, original)
+	}
+	code, out = h.actorCall([]string{"results.capture"}, "test-orders/"+order+"/restrict", `{"version":3,"restricted":true}`, "secretary-restrict")
 	if code != 403 {
-		t.Fatal(code)
+		t.Fatal("capture-only user changed guardian restriction", code, out)
 	}
 }
 

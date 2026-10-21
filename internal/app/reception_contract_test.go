@@ -39,7 +39,9 @@ func TestPublishedReceptionContractCoversCurrentWorkflow(t *testing.T) {
 		{"get", "staff/chat/recipients", "chat.use"},
 		{"get", "staff/chat/{id}", "chat.use"},
 		{"post", "staff/external-results", "results.capture"},
-		{"post", "staff/external-results/{id}/review", "clinical.sign"},
+		{"post", "staff/visits/{id}/finish", "visits.finish"},
+		{"put", "staff/records/{id}", "clinical.write"},
+		{"post", "staff/test-orders/{id}/restrict", "clinical.restrict"},
 	}
 	for _, c := range cases {
 		t.Run(c.method+" "+c.path, func(t *testing.T) {

@@ -135,7 +135,7 @@ func TestRecoveryBookingReportLinkFiltersBeforePageAndPreservesGuardianDTO(t *te
 func TestRecoveryExternalProjectsLinkedRecordVersionWithoutGenericRead(t *testing.T) {
 	h := setup(t)
 	id := h.create("external-results", `{"patientId":"p","visitId":"v","name":"CBC","category":"lab","result":{}}`, "capture")
-	code, out := recoveryRead(h, []string{"clinical.sign"}, "external-results/"+id)
+	code, out := recoveryRead(h, []string{"results.read"}, "external-results/"+id)
 	if code != 200 {
 		t.Fatal(code, out)
 	}

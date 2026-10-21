@@ -638,7 +638,7 @@ export function Reports({
           )}
           {show("clinical") && (
             <Card
-              title={lang === "ar" ? "التشخيصات الموقعة" : "Signed diagnoses"}
+              title={lang === "ar" ? "التشخيصات المسجلة" : "Saved diagnoses"}
             >
               <Rows
                 rows={list(r.data?.diagnoses)}
@@ -660,15 +660,13 @@ export function Reports({
                 columns={[
                   { key: "actorName", title: t("name") },
                   {
-                    key: "finalizedVisits",
+                    key: "finishedVisits",
                     title:
-                      lang === "ar"
-                        ? "زيارات منتهية سريرياً"
-                        : "Clinically finalized visits",
+                      lang === "ar" ? "كشوف منتهية" : "Finished consultations",
                   },
                   {
-                    key: "signedRecords",
-                    title: lang === "ar" ? "سجلات موقعة" : "Signed records",
+                    key: "savedRecords",
+                    title: lang === "ar" ? "سجلات محفوظة" : "Saved records",
                   },
                 ]}
               />
@@ -694,7 +692,7 @@ export function Reports({
                 ]}
               />
               <p className="muted">
-                {lang === "ar" ? "توثيقات تاريخية" : "Historical entries"}:{" "}
+                {lang === "ar" ? "سجلات تاريخية" : "Historical entries"}:{" "}
                 {r.data?.vaccinations?.historyEntries ?? "—"}
               </p>
             </Card>

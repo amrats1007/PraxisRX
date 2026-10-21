@@ -1836,13 +1836,6 @@ export function Queue({ clinic }: { clinic: Row }) {
               </button>
             )}
           </div>
-          {visit.clinicalFinalizedAt && (
-            <p className="callout">
-              {lang === "ar"
-                ? "تم التوقيع السريري. راجع خروج الغرفة."
-                : "Clinical work is signed. Review room exit."}
-            </p>
-          )}
           {intakeChangedRemotely && (
             <div className="callout" role="status">
               <p>

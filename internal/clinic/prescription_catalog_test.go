@@ -20,9 +20,9 @@ func TestPrescriptionSelectedDoseUsesCanonicalSnapshot(t *testing.T) {
 	if medicine["name"] != "Test medicine" || medicine["amount"] != float64(2) || medicine["instructions"] != "Configured instruction" {
 		t.Fatal(medicine)
 	}
-	h.expect("staff", "records/"+id+"/sign", `{"version":1}`, "sign-catalog-rx", 200)
+	h.savedRecord(id)
 	h.db.Exec(`UPDATE settings SET value='{"medications":[]}' WHERE key='clinicalMasterData'`)
-	revised := h.create("records/"+id+"/amend", `{"version":2,"reason":"Review prescription","body":{"medicines":[{"medicineId":"m1","doseId":"d1","name":"forged again"}]}}`, "amend-catalog-rx")
+	revised := h.update("records/"+id, `{"version":1,"reason":"Review prescription","body":{"medicines":[{"medicineId":"m1","doseId":"d1","name":"forged again"}]}}`, "amend-catalog-rx")
 	h.db.QueryRow("SELECT body FROM records WHERE id=?", revised).Scan(&raw)
 	json.Unmarshal([]byte(raw), &body)
 	if body["medicines"].([]any)[0].(map[string]any)["amount"] != float64(2) {

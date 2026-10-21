@@ -159,10 +159,10 @@ func TestSavedClinicMultilineFieldsAndAllPhonesReachPreviewAndIssuedPDF(t *testi
 	}
 	h.call("staff", "POST", "print-templates/"+id+"/test", map[string]any{"version": 1, "printed": true, "reason": "Synthetic test affirmation"})
 	h.call("staff", "POST", "print-templates/"+id+"/publish", map[string]any{"version": 2})
-	if _, err := h.s.e.DB.Exec("INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('clinic-print','patient','prescription','{}','signed','staff',?,'staff',?)", core.Now(), core.Now()); err != nil {
+	if _, err := h.s.e.DB.Exec("INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('clinic-print','patient','prescription','{}','saved','staff',?,'staff',?)", core.Now(), core.Now()); err != nil {
 		t.Fatal(err)
 	}
-	artifact := dataID(t, h.call("staff", "POST", "records/clinic-print/print", map[string]any{"templateId": id}))
+	artifact := dataID(t, h.call("staff", "POST", "records/clinic-print/print", map[string]any{"templateId": id, "version": 1}))
 	pdf := h.call("staff", "GET", "print-artifacts/"+artifact, nil)
 	for _, line := range []string{"طب الأطفال", "صحة الطفل", "First street", "Second floor", "Clinic Street", "English address", "Reception: +201000000001", "Office: 0220000002", "Messages: +201000000003"} {
 		if pdf.Code != 200 || !bytes.Contains(pdf.Body.Bytes(), []byte("/ActualText <FEFF"+utf16hex(line)+">")) {
@@ -176,11 +176,11 @@ func TestGuardianArtifactAccessRechecksRestrictionAndRevokedBinding(t *testing.T
 	id := dataID(t, h.call("staff", "POST", "print-templates", map[string]any{"name": "Rx", "body": l}))
 	h.call("staff", "POST", "print-templates/"+id+"/test", map[string]any{"version": 1, "printed": true, "reason": "A5 paper checked"})
 	h.call("staff", "POST", "print-templates/"+id+"/publish", map[string]any{"version": 2})
-	_, err := h.s.e.DB.Exec("INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('record','patient','prescription','{}','signed','staff',?,'staff',?)", core.Now(), core.Now())
+	_, err := h.s.e.DB.Exec("INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('record','patient','prescription','{}','saved','staff',?,'staff',?)", core.Now(), core.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
-	artifact := dataID(t, h.call("staff", "POST", "records/record/print", map[string]any{"templateId": id}))
+	artifact := dataID(t, h.call("staff", "POST", "records/record/print", map[string]any{"templateId": id, "version": 1}))
 	if w := h.call("guardian", "GET", "print-artifacts/"+artifact, nil); w.Code != 404 {
 		t.Fatalf("unbound %d", w.Code)
 	}
@@ -250,11 +250,11 @@ func TestPrescriptionCannotSilentlyOmitEnteredMedicine(t *testing.T) {
 	id := dataID(t, h.call("staff", "POST", "print-templates", map[string]any{"name": "Header only", "body": l}))
 	h.call("staff", "POST", "print-templates/"+id+"/test", map[string]any{"version": 1, "printed": true, "reason": "physical header printed"})
 	h.call("staff", "POST", "print-templates/"+id+"/publish", map[string]any{"version": 2})
-	_, err := h.s.e.DB.Exec(`INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('rx','patient','prescription','{"medicines":[{"name":"Amoxicillin","amount":5,"unit":"ml","schedule":"twice daily"}]}','signed','staff',?,'staff',?)`, core.Now(), core.Now())
+	_, err := h.s.e.DB.Exec(`INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('rx','patient','prescription','{"medicines":[{"name":"Amoxicillin","amount":5,"unit":"ml","schedule":"twice daily"}]}','saved','staff',?,'staff',?)`, core.Now(), core.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w := h.call("staff", "POST", "records/rx/print", map[string]any{"templateId": id}); w.Code != 422 {
+	if w := h.call("staff", "POST", "records/rx/print", map[string]any{"templateId": id, "version": 1}); w.Code != 422 {
 		t.Fatalf("medicine omitted: %d %s", w.Code, w.Body.String())
 	}
 }
@@ -277,11 +277,11 @@ func TestGuardianArtifactCannotBypassRestrictedSourceRecord(t *testing.T) {
 	template := dataID(t, h.call("staff", "POST", "print-templates", map[string]any{"name": "Rx", "body": DefaultLayout()}))
 	h.call("staff", "POST", "print-templates/"+template+"/test", map[string]any{"version": 1, "printed": true, "reason": "physical test"})
 	h.call("staff", "POST", "print-templates/"+template+"/publish", map[string]any{"version": 2})
-	_, err := h.s.e.DB.Exec(`INSERT INTO records(id,patient_id,kind,body,status,restricted,signed_by,signed_at,created_by,created_at) VALUES('restricted-source','patient','prescription','{}','signed',1,'staff',?,'staff',?)`, core.Now(), core.Now())
+	_, err := h.s.e.DB.Exec(`INSERT INTO records(id,patient_id,kind,body,status,restricted,signed_by,signed_at,created_by,created_at) VALUES('restricted-source','patient','prescription','{}','saved',1,'staff',?,'staff',?)`, core.Now(), core.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = h.s.e.DB.Exec(`INSERT INTO records(id,patient_id,kind,body,status,source_id,signed_by,signed_at,created_by,created_at) VALUES('amendment','patient','prescription','{}','signed','restricted-source','staff',?,'staff',?)`, core.Now(), core.Now())
+	_, err = h.s.e.DB.Exec(`INSERT INTO records(id,patient_id,kind,body,status,source_id,signed_by,signed_at,created_by,created_at) VALUES('amendment','patient','prescription','{}','saved','restricted-source','staff',?,'staff',?)`, core.Now(), core.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +289,7 @@ func TestGuardianArtifactCannotBypassRestrictedSourceRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	artifact := dataID(t, h.call("staff", "POST", "records/amendment/print", map[string]any{"templateId": template}))
+	artifact := dataID(t, h.call("staff", "POST", "records/amendment/print", map[string]any{"templateId": template, "version": 1}))
 	if w := h.call("guardian", "GET", "print-artifacts/"+artifact, nil); w.Code != 404 {
 		t.Fatal("restricted source bypassed")
 	}
@@ -300,10 +300,10 @@ func TestPrescriptionPaperUsesCairoDateWithoutRewritingSignature(t *testing.T) {
 	h.call("staff", "POST", "print-templates/"+template+"/test", map[string]any{"version": 1, "printed": true, "reason": "physical test"})
 	h.call("staff", "POST", "print-templates/"+template+"/publish", map[string]any{"version": 2})
 	stamp := "2026-10-06T21:31:00Z"
-	if _, err := h.s.e.DB.Exec(`INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('cairo-rx','patient','prescription','{}','signed','staff',?,'staff',?)`, stamp, stamp); err != nil {
+	if _, err := h.s.e.DB.Exec(`INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('cairo-rx','patient','prescription','{}','saved','staff',?,'staff',?)`, stamp, stamp); err != nil {
 		t.Fatal(err)
 	}
-	id := dataID(t, h.call("staff", "POST", "records/cairo-rx/print", map[string]any{"templateId": template}))
+	id := dataID(t, h.call("staff", "POST", "records/cairo-rx/print", map[string]any{"templateId": template, "version": 1}))
 	pdf := h.call("staff", "GET", "print-artifacts/"+id, nil)
 	if pdf.Code != 200 || !bytes.Contains(pdf.Body.Bytes(), []byte(utf16hex("2026-10-07 00:31"))) {
 		t.Fatal("paper date is not Cairo civil time")
@@ -326,7 +326,7 @@ func TestExpandedReportExportsUseRealSourcesAndGenuineFormats(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = h.s.e.DB.Exec("INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('diagnosis','patient','clinical','{\"diagnosis\":\"التهاب الحلق\"}','signed','staff',?,'staff',?)", stamp, stamp)
+	_, err = h.s.e.DB.Exec("INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('diagnosis','patient','clinical','{\"diagnosis\":\"التهاب الحلق\"}','saved','staff',?,'staff',?)", stamp, stamp)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -371,7 +371,7 @@ func TestGuardianTimelineExportRechecksVisibilityAndPreservesLongContent(t *test
 	h.s.e.DB.Exec("INSERT INTO bindings(id,guardian_id,patient_id,relationship,verified_by,verified_at,evidence_note) VALUES('binding','guardian','patient','father','staff',?,'checked')", stamp)
 	tail := "FINAL CLINICIAN INSTRUCTION"
 	body := map[string]any{"instructions": strings.Repeat("Complete entered clinical note. ", 35) + tail, "medicines": []any{map[string]any{"name": "Medicine", "amount": 5, "unit": "ml", "schedule": "twice daily", "specialInstruction": "EXTRA ENTERED MEDICINE FIELD"}}}
-	_, err := h.s.e.DB.Exec("INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('visible','patient','prescription',?,'signed','staff',?,'staff',?),('hidden','patient','clinical','{\"diagnosis\":\"RESTRICTED CLINICAL VALUE\"}','signed','staff',?,'staff',?),('draft','patient','clinical','{\"diagnosis\":\"DRAFT CLINICAL VALUE\"}','draft',NULL,NULL,'staff',?)", core.JSON(body), stamp, stamp, stamp, stamp, stamp)
+	_, err := h.s.e.DB.Exec("INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('visible','patient','prescription',?,'saved','staff',?,'staff',?),('hidden','patient','clinical','{\"diagnosis\":\"RESTRICTED CLINICAL VALUE\"}','saved','staff',?,'staff',?),('draft','patient','clinical','{\"diagnosis\":\"DRAFT CLINICAL VALUE\"}','draft',NULL,NULL,'staff',?)", core.JSON(body), stamp, stamp, stamp, stamp, stamp)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -300,10 +300,10 @@ export function Landing({ clinic }: { clinic: Row }) {
             },
             {
               icon: Stethoscope,
-              title: arabic ? "سجل طبي موثق" : "Documented care",
+              title: arabic ? "سجل طبي منظم" : "Organized medical records",
               body: arabic
-                ? "اطّلع على السجلات الموقعة والنتائج المراجعة في مكان واحد."
-                : "View signed records and reviewed results in one place.",
+                ? "اطّلع على السجلات المحفوظة ونتائج الفحوص في مكان واحد."
+                : "View saved records and test results in one place.",
             },
             {
               icon: MessageCircle,

@@ -79,17 +79,13 @@ export function ConfiguredExamination({
             }
             const nextBody = { answers: clean };
             const result = current
-              ? await api(
-                  `/staff/records/${current.id}${current.status === "draft" ? "" : "/amend"}`,
-                  current.status === "draft" ? "PUT" : "POST",
-                  {
-                    version: current.version,
-                    body: nextBody,
-                    reason: ar
-                      ? "تحديث الفحص الطبى"
-                      : "Update medical examination",
-                  },
-                )
+              ? await api(`/staff/records/${current.id}`, "PUT", {
+                  version: current.version,
+                  body: nextBody,
+                  reason: ar
+                    ? "تحديث الفحص الطبى"
+                    : "Update medical examination",
+                })
               : await api("/staff/records", "POST", {
                   patientId,
                   visitId,

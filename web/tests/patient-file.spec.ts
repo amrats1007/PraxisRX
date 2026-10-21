@@ -95,7 +95,7 @@ async function fixture(
     patientId: visit.patientId,
     visitId: "visit",
     kind: "note",
-    status: "signed",
+    status: "saved",
     body: {
       text: options.realistic
         ? "تمت مراجعة الأعراض وخطة المتابعة."
@@ -278,7 +278,7 @@ async function fixture(
           id: "test",
           patientId: patient.id,
           name: "Complete blood count",
-          status: "reviewed",
+          status: "resulted",
           instructions: "Morning sample",
           result: { text: "Recorded laboratory result" },
         },
@@ -289,7 +289,7 @@ async function fixture(
       data = {
         id: "external",
         name: "External laboratory report",
-        status: "reviewed_signed",
+        status: "captured",
         testDate: "2026-10-18",
         provider: "Laboratory",
         result: { text: "External result detail" },
@@ -939,7 +939,7 @@ test("opened patient file sections receive live appointment result attachment an
   f.resources["/staff/external-results/external"] = {
     id: "external",
     name: "Corrected laboratory report",
-    status: "reviewed_signed",
+    status: "captured",
     result: { text: "Corrected external result" },
     attachmentIds: [],
   };
@@ -999,7 +999,7 @@ test("reconnecting an open patient file catches up external results and preserve
   f.resources["/staff/external-results/external"] = {
     id: "external",
     name: "Laboratory report",
-    status: "reviewed_signed",
+    status: "captured",
     result: { text: "Result saved while disconnected" },
     attachmentIds: [],
   };

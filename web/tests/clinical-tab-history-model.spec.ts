@@ -9,7 +9,7 @@ const record = (id: string, visitId: string, extra = {}) => ({
   id,
   visitId,
   kind: "diagnosis",
-  status: "signed",
+  status: "saved",
   createdAt: "2026-10-10T09:00:00Z",
   body: { description: id },
   ...extra,
@@ -89,6 +89,73 @@ test("unlinked medical history uses its recorded date without inventing a visit"
   expect(entries[0].records[0].id).toBe("past");
 });
 
+test("medical history keeps two visits with identical timestamps and their revisions independent", () => {
+  const at = "2026-10-10T09:00:00Z";
+  const history = (id: string, visitId: string, extra = {}) =>
+    record(id, visitId, {
+      kind: "longitudinal_history",
+      body: { profile: { familyHistory: id } },
+      ...extra,
+    });
+  const entries = clinicalHistoryEntries({
+    tab: "clinicalProfile",
+    currentVisit,
+    visits: [
+      { id: "first", arrivedAt: at },
+      { id: "second", arrivedAt: at },
+    ],
+    records: [
+      history("first-original", "first", { status: "superseded" }),
+      history("first-correction", "first", { sourceId: "first-original" }),
+      history("second-original", "second", { status: "superseded" }),
+      history("second-correction", "second", { sourceId: "second-original" }),
+      history("current-history", currentVisit.id),
+    ],
+  });
+  expect(entries).toHaveLength(2);
+  expect(entries.map((entry) => entry.visitId)).toEqual(["first", "second"]);
+  expect(entries[0].date).toBe(entries[1].date);
+  for (const entry of entries) {
+    expect(entry.records).toHaveLength(2);
+    expect(entry.records.every((row) => row.visitId === entry.visitId)).toBe(
+      true,
+    );
+    expect(clinicalHistorySummary(entry, "clinicalProfile", false)).toBe(
+      `${entry.visitId}-correction`,
+    );
+  }
+});
+
+test("separate visits at the current visit's exact timestamp retain separate history strips", () => {
+  const at = "2026-10-17T09:00:00Z";
+  const visits = ["current", "first", "second"].map((id) => ({
+    id,
+    arrivedAt: at,
+  }));
+  const entries = clinicalHistoryEntries({
+    tab: "clinicalProfile",
+    currentVisit: visits[0],
+    visits,
+    records: visits.map((visit) =>
+      record(visit.id + "-history", visit.id, {
+        kind: "longitudinal_history",
+        body: { profile: { familyHistory: visit.id } },
+      }),
+    ),
+  });
+  expect(entries.map((entry) => entry.visitId).sort()).toEqual([
+    "first",
+    "second",
+  ]);
+  expect(
+    entries.every(
+      (entry) =>
+        entry.records.length === 1 &&
+        entry.records[0].visitId === entry.visitId,
+    ),
+  ).toBe(true);
+});
+
 test("medical history revisions share one strip while independent recordings stay separate", () => {
   const history = (id: string, extra = {}) =>
     record(id, "", {
@@ -102,7 +169,7 @@ test("medical history revisions share one strip while independent recordings sta
     records: [
       history("latest", {
         sourceId: "middle",
-        status: "draft",
+        status: "saved",
         createdAt: "2026-10-10T11:00:00Z",
       }),
       history("middle", {
@@ -129,7 +196,7 @@ test("medical history revisions share one strip while independent recordings sta
   );
 });
 
-test("signed history corrections replace their source in the strip summary but retain full details", () => {
+test("saved history corrections replace their source in the strip summary but retain full details", () => {
   const entries = clinicalHistoryEntries({
     tab: "clinicalProfile",
     currentVisit,

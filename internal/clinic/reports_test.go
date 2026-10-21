@@ -6,7 +6,7 @@ import (
 
 func TestReportMetricsUseActualPeriodDataAndAllocationBalances(t *testing.T) {
 	h := setup(t)
-	for _, q := range []string{`INSERT INTO appointments(id,patient_id,start_at,end_at,visit_type,priority,source,price_minor,status,actor_id,created_at) VALUES('a','p','2026-10-06T08:00:00Z','2026-10-06T08:20:00Z','consult','normal','staff',1000,'arrived','s','2026-10-06T08:00:00Z'),('no','p','2026-10-06T10:00:00Z','2026-10-06T10:20:00Z','consult','normal','staff',1000,'no_show','s','2026-10-06T08:00:00Z')`, `INSERT INTO room_sessions(id,visit_id,entered_at,entered_by,exited_at,exited_by) VALUES('room','v','2026-10-06T08:10:00Z','s','2026-10-06T08:30:00Z','s')`, `UPDATE visits SET status='post_consultation',clinical_finalized_at='2026-10-06T08:30:00Z' WHERE id='v'`, `INSERT INTO audit(id,actor_id,action,resource,created_at,request_id) VALUES('finalaudit','s','visit.finalize','v','2026-10-06T08:30:00Z','')`, `INSERT INTO records(id,patient_id,visit_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('note','p','v','note','{"diagnosis":"Bronchitis"}','signed','s','2026-10-06T08:30:00Z','s','2026-10-06T08:15:00Z')`, `INSERT INTO charges(id,patient_id,visit_id,description,amount_minor,actor_id,created_at) VALUES('c','p','v','consultation',1000,'s','2026-10-06T08:00:00Z')`} {
+	for _, q := range []string{`INSERT INTO appointments(id,patient_id,start_at,end_at,visit_type,priority,source,price_minor,status,actor_id,created_at) VALUES('a','p','2026-10-06T08:00:00Z','2026-10-06T08:20:00Z','consult','normal','staff',1000,'arrived','s','2026-10-06T08:00:00Z'),('no','p','2026-10-06T10:00:00Z','2026-10-06T10:20:00Z','consult','normal','staff',1000,'no_show','s','2026-10-06T08:00:00Z')`, `INSERT INTO room_sessions(id,visit_id,entered_at,entered_by,exited_at,exited_by) VALUES('room','v','2026-10-06T08:10:00Z','s','2026-10-06T08:30:00Z','s')`, `UPDATE visits SET status='post_consultation',clinical_finalized_at='2026-10-06T08:30:00Z' WHERE id='v'`, `INSERT INTO audit(id,actor_id,action,resource,created_at,request_id) VALUES('finalaudit','s','visit.finish','v','2026-10-06T08:30:00Z','')`, `INSERT INTO records(id,patient_id,visit_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('note','p','v','note','{"diagnosis":"Bronchitis"}','saved','s','2026-10-06T08:30:00Z','s','2026-10-06T08:15:00Z')`, `INSERT INTO charges(id,patient_id,visit_id,description,amount_minor,actor_id,created_at) VALUES('c','p','v','consultation',1000,'s','2026-10-06T08:00:00Z')`} {
 		if _, err := h.db.Exec(q); err != nil {
 			t.Fatal(err)
 		}
@@ -32,7 +32,7 @@ func TestReportMetricsUseActualPeriodDataAndAllocationBalances(t *testing.T) {
 		t.Fatal(data)
 	}
 	workload, ok := data["doctorWorkload"].([]any)
-	if !ok || len(workload) != 1 || workload[0].(map[string]any)["finalizedVisits"] != float64(1) {
+	if !ok || len(workload) != 1 || workload[0].(map[string]any)["finishedVisits"] != float64(1) {
 		t.Fatal(data)
 	}
 	financial, ok := data["financial"].(map[string]any)

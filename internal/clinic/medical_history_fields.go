@@ -66,7 +66,7 @@ func validateHistoryProfile(profile map[string]any) error {
 			if !valid || fields[0].Type == "allergies" || fields[0].Type == "chronic_conditions" || !historyValuePresent(entry["value"]) {
 				return core.E("invalid_profile", 400)
 			}
-			// Retain unfinished entries as reviewed notes; requirements and format
+			// Retain unfinished entries as saved notes; requirements and format
 			// rules apply to current answers, not a retired input's old constraints.
 			field := fields[0]
 			field.Required = false
@@ -117,7 +117,7 @@ func validateHistoryProfile(profile map[string]any) error {
 }
 
 // The current clinic definition controls new revisions. Retired answers retain
-// their saved labels/types, while the original signed record stays immutable.
+// their saved labels/types, while the original saved record stays immutable.
 func normalizeMedicalHistory(ctx context.Context, tx *sql.Tx, raw json.RawMessage, source string) (json.RawMessage, error) {
 	var body map[string]any
 	if json.Unmarshal(raw, &body) != nil {

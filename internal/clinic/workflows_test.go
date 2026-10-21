@@ -115,7 +115,7 @@ func (h *harness) expect(portal, path, body, key string, status int) map[string]
 func TestMergeTargetBindingDoesNotExposeOriginalPatient(t *testing.T) {
 	h := setup(t)
 	id := h.create("records", `{"patientId":"p","kind":"note","body":{"text":"original"}}`, "r")
-	h.expect("staff", "records/"+id+"/sign", `{"version":1}`, "sign", 200)
+	h.savedRecord(id)
 	h.db.Exec("INSERT INTO patients(id,name,created_at) VALUES('target','Canonical','2026-10-06T08:00:00Z')")
 	h.db.Exec("UPDATE patients SET canonical_id='target' WHERE id='p'")
 	h.db.Exec("UPDATE bindings SET patient_id='target' WHERE id='b'")
@@ -128,11 +128,10 @@ func TestMergeTargetBindingDoesNotExposeOriginalPatient(t *testing.T) {
 		t.Fatal("staff canonical timeline lost", out)
 	}
 }
-func TestReviewedResultAndRecordRestrictionStayAligned(t *testing.T) {
+func TestSavedResultAndRecordRestrictionStayAligned(t *testing.T) {
 	h := setup(t)
 	id := h.create("test-orders", `{"patientId":"p","name":"CBC","category":"lab"}`, "o")
 	h.expect("staff", "test-orders/"+id+"/result", `{"version":1,"result":{"value":3}}`, "result", 200)
-	h.expect("staff", "test-orders/"+id+"/review", `{"version":2,"restricted":false}`, "review", 200)
 	code, out := h.call("guardian", "GET", "test-orders?patientId=p", "", "")
 	if code != 200 || len(out["data"].([]any)) != 1 {
 		t.Fatal(out)
@@ -141,7 +140,7 @@ func TestReviewedResultAndRecordRestrictionStayAligned(t *testing.T) {
 	if err := h.db.QueryRow("SELECT id FROM records WHERE kind='test_result'").Scan(&record); err != nil {
 		t.Fatal(err)
 	}
-	h.expect("staff", "records/"+record+"/restrict", `{"version":2,"restricted":true,"reason":"confidential"}`, "restrict", 200)
+	h.expect("staff", "records/"+record+"/restrict", `{"version":1,"restricted":true,"reason":"confidential"}`, "restrict", 200)
 	_, out = h.call("guardian", "GET", "test-orders?patientId=p", "", "")
 	if len(out["data"].([]any)) != 0 {
 		t.Fatal("order leaked restricted clinical result", out)
@@ -217,7 +216,7 @@ func TestChatMembershipRevocationAndExplicitClinicalSave(t *testing.T) {
 	record := h.create("chat/"+thread+"/save-clinical", `{"messageId":"`+message+`","kind":"parent_report","visitId":"v"}`, "save")
 	var status, body string
 	h.db.QueryRow("SELECT status,body FROM records WHERE id=?", record).Scan(&status, &body)
-	if status != "draft" {
+	if status != "saved" {
 		t.Fatal(status)
 	}
 	h.db.Exec("UPDATE bindings SET revoked_at='2026-10-06T09:00:00Z' WHERE id='b'")

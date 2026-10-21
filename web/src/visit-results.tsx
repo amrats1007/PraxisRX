@@ -39,8 +39,7 @@ export function VisitResults({
       can("results.read") ||
       can("results.create") ||
       can("results.capture") ||
-      can("clinical.read") ||
-      can("clinical.sign");
+      can("clinical.read");
   // The visit is the context for new external results, not a history filter.
   // Existing orders and files must keep their original patient/visit anchors.
   const query = "?patientId=" + encodeURIComponent(patientId);
@@ -161,7 +160,6 @@ export function VisitResults({
               status={
                 compact || ar ? resultStatusLabel(test.status, ar) : test.status
               }
-              reviewed={test.status === "reviewed"}
               defaultOpen={index === 0}
               meta={
                 <>
@@ -283,7 +281,6 @@ export function VisitResults({
                                 ? "سبب تصحيح النتيجة"
                                 : "Result correction reason"
                             }
-                            required
                           />
                         )}
                       </PreparationForm>
@@ -408,8 +405,8 @@ export function VisitResults({
         <p className="visit-results-footer">
           <ShieldCheck size={17} aria-hidden="true" />
           {ar
-            ? "تظل النتائج بانتظار مراجعة الطبيب واعتماده بعد التسجيل."
-            : "Recorded results await the doctor's review and approval."}
+            ? "تُحفظ النتائج مباشرة بعد التسجيل."
+            : "Results are saved immediately after entry."}
         </p>
       )}
     </section>

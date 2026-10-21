@@ -65,55 +65,67 @@ func (h *harness) create(path, body, key string) string {
 	}
 	return out["data"].(map[string]any)["id"].(string)
 }
-func TestSignedVisibilityAndRestrictedAncestry(t *testing.T) {
+func (h *harness) update(path, body, key string) string {
+	h.t.Helper()
+	code, out := h.call("staff", "PUT", path, body, key)
+	if code != 200 {
+		h.t.Fatalf("%s: %d %v", path, code, out)
+	}
+	return out["data"].(map[string]any)["id"].(string)
+}
+func (h *harness) expectUpdate(path, body, key string, expected int) {
+	h.t.Helper()
+	code, out := h.call("staff", "PUT", path, body, key)
+	if code != expected {
+		h.t.Fatalf("%s: %d %v", path, code, out)
+	}
+}
+func (h *harness) savedRecord(id string) {
+	h.t.Helper()
+	code, out := h.call("staff", "GET", "records/"+id, "", "")
+	if code != 200 || out["data"].(map[string]any)["status"] != "saved" {
+		h.t.Fatal("record is not saved", code, out)
+	}
+}
+func TestSavedVisibilityAndRestrictedAncestry(t *testing.T) {
 	h := setup(t)
-	id := h.create("records", `{"patientId":"p","visitId":"v","kind":"note","body":{"text":"draft"}}`, "r")
+	id := h.create("records", `{"patientId":"p","visitId":"v","kind":"note","body":{"text":"saved"}}`, "r")
 	code, out := h.call("guardian", "GET", "records?patientId=p", "", "")
-	if code != 200 || len(out["data"].([]any)) != 0 {
+	if code != 200 || len(out["data"].([]any)) != 1 {
 		t.Fatal(out)
 	}
-	h.call("staff", "POST", "records/"+id+"/sign", `{"version":1}`, "sign")
-	_, out = h.call("guardian", "GET", "records?patientId=p", "", "")
-	if len(out["data"].([]any)) != 1 {
-		t.Fatal(out)
-	}
-	h.call("staff", "POST", "records/"+id+"/restrict", `{"version":2,"restricted":true,"reason":"doctor restriction"}`, "restrict")
-	child := h.create("records/"+id+"/amend", `{"version":3,"body":{"text":"new"},"reason":"correction"}`, "amend")
-	h.call("staff", "POST", "records/"+child+"/sign", `{"version":1}`, "sign2")
+	h.expect("staff", "records/"+id+"/restrict", `{"version":1,"restricted":true,"reason":"doctor restriction"}`, "restrict", 200)
+	child := h.update("records/"+id, `{"version":2,"body":{"text":"new"}}`, "edit")
+	h.savedRecord(child)
 	_, out = h.call("guardian", "GET", "records?patientId=p", "", "")
 	if len(out["data"].([]any)) != 0 {
 		t.Fatal("restricted source leaked", out)
 	}
 }
-func TestFinalizationSignsRecordsWithoutExitingRoom(t *testing.T) {
+
+func TestFinishRequiresActiveRoomAndLeavesSavedRecordsUntouched(t *testing.T) {
 	h := setup(t)
-	h.db.Exec("INSERT INTO room_sessions(id,visit_id,entered_at,entered_by) VALUES('room','v','2026-10-06T08:00:00Z','s')")
-	h.create("records", `{"patientId":"p","visitId":"v","kind":"note","body":{}}`, "r")
-	code, out := h.call("staff", "POST", "visits/v/finalize", `{"version":1}`, "f")
-	if code != 200 {
-		t.Fatal(out)
-	}
-	var signed, active int
-	h.db.QueryRow("SELECT COUNT(*) FROM records WHERE status='signed'").Scan(&signed)
-	h.db.QueryRow("SELECT COUNT(*) FROM room_sessions WHERE exited_at IS NULL").Scan(&active)
-	if signed != 1 || active != 1 {
-		t.Fatalf("signed %d room %d", signed, active)
+	id := h.create("records", `{"patientId":"p","visitId":"v","kind":"note","body":{}}`, "r")
+	h.expect("staff", "visits/v/finish", `{"version":1}`, "not-in-room", 409)
+	h.savedRecord(id)
+	var version int
+	h.db.QueryRow("SELECT version FROM records WHERE id=?", id).Scan(&version)
+	if version != 1 {
+		t.Fatal(version)
 	}
 }
+
 func TestRestrictedResultInvisible(t *testing.T) {
 	h := setup(t)
 	id := h.create("test-orders", `{"patientId":"p","name":"CBC","category":"lab"}`, "o")
-	h.call("staff", "POST", "test-orders/"+id+"/result", `{"version":1,"result":{"value":"normal"}}`, "result")
+	h.expect("staff", "test-orders/"+id+"/result", `{"version":1,"result":{"value":"normal"}}`, "result", 200)
+	h.expect("staff", "test-orders/"+id+"/restrict", `{"version":2,"restricted":true}`, "restrict", 200)
 	_, out := h.call("guardian", "GET", "test-orders?patientId=p", "", "")
 	if len(out["data"].([]any)) != 0 {
 		t.Fatal(out)
 	}
-	h.call("staff", "POST", "test-orders/"+id+"/review", `{"version":2,"restricted":true}`, "review")
-	_, out = h.call("guardian", "GET", "test-orders?patientId=p", "", "")
-	if len(out["data"].([]any)) != 0 {
-		t.Fatal(out)
-	}
 }
+
 func TestTransferSettledOnceAndRefundBound(t *testing.T) {
 	h := setup(t)
 	h.db.Exec(`INSERT INTO settings(key,value,updated_at) VALUES('paymentChannels','[{"id":"bank","enabled":true,"name":"Bank"}]','2026-10-06T08:00:00Z')`)

@@ -7,6 +7,7 @@ import { useApplicationGate } from "./application-access";
 import { PrescriptionPreview, prescriptionText } from "./prescription-paper";
 import { MedicineDosePicker } from "./prescription-inputs";
 import "./prescription.css";
+import { withDataLoading } from "./data-loading";
 
 export function PrescriptionComposer({
   patientId,
@@ -150,7 +151,7 @@ function PrescriptionEditor({
   };
   const canIssue =
     !!current &&
-    ["draft", "signed"].includes(current.status) &&
+    current.status === "saved" &&
     !editing &&
     !!medicines.length &&
     !!template &&
@@ -172,15 +173,21 @@ function PrescriptionEditor({
         version: current!.version,
       });
       setArtifact(item);
-      const response = await fetch(`/api/v1/staff/print-artifacts/${item.id}`, {
-        credentials: "include",
-        cache: "no-store",
-      });
-      if (!response.ok)
-        throw new Error(
-          ar ? "تعذر تحميل ملف الطباعة" : "Could not load print output",
+      const printURL = await withDataLoading(async () => {
+        const response = await fetch(
+          `/api/v1/staff/print-artifacts/${item.id}`,
+          {
+            credentials: "include",
+            cache: "no-store",
+          },
         );
-      setPrintURL(URL.createObjectURL(await response.blob()));
+        if (!response.ok)
+          throw new Error(
+            ar ? "تعذر تحميل ملف الطباعة" : "Could not load print output",
+          );
+        return URL.createObjectURL(await response.blob());
+      });
+      setPrintURL(printURL);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -231,12 +238,9 @@ function PrescriptionEditor({
               instructions: v.instructions,
               templateId,
             };
-            const signed = current?.status === "signed";
             const result = await api(
-              current
-                ? `/staff/records/${current.id}${signed ? "/amend" : ""}`
-                : "/staff/records",
-              current && !signed ? "PUT" : "POST",
+              current ? `/staff/records/${current.id}` : "/staff/records",
+              current ? "PUT" : "POST",
               current
                 ? {
                     version: current.version,

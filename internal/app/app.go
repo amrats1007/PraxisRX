@@ -494,10 +494,7 @@ func (a *App) visibleEvent(ctx context.Context, user core.Actor, actor, action, 
 	}
 	if strings.HasPrefix(action, "external.") {
 		if user.Portal == "staff" {
-			return core.CanAny(user, core.ReadPermissionEntry("results.capture")) || user.Can("clinical.read") || user.Can("clinical.sign")
-		}
-		if action != "external.review" {
-			return false
+			return core.CanAny(user, core.ReadPermissionEntry("results.capture")) || user.Can("clinical.read")
 		}
 		var patient string
 		if a.Engine.DB.QueryRowContext(ctx, "SELECT patient_id FROM external_results WHERE id=?", resource).Scan(&patient) != nil {

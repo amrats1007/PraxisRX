@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestConfiguredVaccinationsCanonicalFieldsSigningAndRevisions(t *testing.T) {
+func TestConfiguredVaccinationsCanonicalFieldsSavingAndRevisions(t *testing.T) {
 	h := setup(t)
 	catalog := `{"vaccinationHistoryFields":[{"id":"vaccineName","nameAr":"اسم التطعيم","nameEn":"Vaccine name","type":"text","required":true,"enabled":true},{"id":"route","nameAr":"الطريقة","nameEn":"Route","type":"select","required":true,"enabled":true,"options":[{"id":"oral","nameAr":"بالفم","nameEn":"Oral"}]}],"vaccinationRecommendationFields":[{"id":"vaccineName","nameAr":"اسم التطعيم","nameEn":"Vaccine name","type":"text","required":true,"enabled":true},{"id":"targetDate","nameAr":"الموعد","nameEn":"Due date","type":"date","required":true,"enabled":true}]} `
 	var catalogValue map[string]any
@@ -27,16 +27,16 @@ func TestConfiguredVaccinationsCanonicalFieldsSigningAndRevisions(t *testing.T) 
 	if body["vaccineName"] != "Synthetic" || len(body["fields"].([]any)) != 2 || body["fields"].([]any)[1].(map[string]any)["nameEn"] != "Route" {
 		t.Fatal(body)
 	}
-	h.expect("staff", "records/"+id+"/sign", `{"version":1}`, "configured-history-sign", 200)
+	h.savedRecord(id)
 	next := h.create("vaccination-recommendations", `{"patientId":"p","visitId":"v","answers":{"vaccineName":"Synthetic next","targetDate":"2026-11-01"},"vaccinationSettingsVersion":3}`, "configured-next")
-	h.expect("staff", "records/"+next+"/sign", `{"version":1}`, "configured-next-sign", 200)
+	h.savedRecord(next)
 	h.db.Exec(`UPDATE settings SET value='{"vaccinationHistoryFields":[],"vaccinationRecommendationFields":[]}',version=4 WHERE key='clinicalMasterData'`)
-	revision := h.create("records/"+id+"/amend", `{"version":2,"reason":"Correct recorded name","body":{"scheduleDoseId":"schedule-a","answers":{"vaccineName":"Corrected synthetic","route":"oral"}}}`, "configured-history-revision")
-	h.expect("staff", "records/"+revision+"/sign", `{"version":1}`, "configured-revision-sign", 200)
+	revision := h.update("records/"+id, `{"version":1,"reason":"Correct recorded name","body":{"scheduleDoseId":"schedule-a","answers":{"vaccineName":"Corrected synthetic","route":"oral"}}}`, "configured-history-revision")
+	h.savedRecord(revision)
 	var preserved string
 	h.db.QueryRow(`SELECT body FROM records WHERE id=?`, id).Scan(&preserved)
 	if preserved != raw {
-		t.Fatal("signed vaccination changed")
+		t.Fatal("saved vaccination changed")
 	}
 	var savedName string
 	if err := h.db.QueryRow(`SELECT json_extract(body,'$.scheduleDose.nameEn') FROM records WHERE id=?`, revision).Scan(&savedName); err != nil || savedName != "Synthetic vaccine" {

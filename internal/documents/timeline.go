@@ -13,7 +13,9 @@ import (
 	"unicode"
 )
 
-const guardianRecordVisibility = `r.status='signed' AND r.signed_at IS NOT NULL AND r.restricted=0 AND NOT EXISTS(WITH RECURSIVE ancestors(id,source_id,restricted) AS (SELECT p.id,p.source_id,p.restricted FROM records p WHERE p.id=r.source_id UNION SELECT p.id,p.source_id,p.restricted FROM records p JOIN ancestors x ON p.id=x.source_id) SELECT 1 FROM ancestors WHERE restricted=1) AND (r.kind<>'test_result' OR EXISTS(SELECT 1 FROM test_orders t WHERE t.id=json_extract(r.body,'$.testOrderId') AND t.patient_id=r.patient_id AND t.status='reviewed' AND t.restricted=0))` + " AND " + core.ExternalGuardianRecord
+const guardianClinicalVisibility = `r.restricted=0 AND NOT EXISTS(WITH RECURSIVE ancestors(id,source_id,restricted) AS (SELECT p.id,p.source_id,p.restricted FROM records p WHERE p.id=r.source_id UNION SELECT p.id,p.source_id,p.restricted FROM records p JOIN ancestors x ON p.id=x.source_id) SELECT 1 FROM ancestors WHERE restricted=1) AND (r.kind<>'test_result' OR EXISTS(SELECT 1 FROM test_orders t WHERE t.id=json_extract(r.body,'$.testOrderId') AND t.patient_id=r.patient_id AND t.status='resulted' AND t.restricted=0))` + " AND " + core.ExternalGuardianRecord
+const guardianRecordVisibility = `r.status='saved' AND ` + guardianClinicalVisibility
+const guardianArtifactVisibility = `r.status IN ('saved','superseded') AND ` + guardianClinicalVisibility
 
 func (s *Service) artifacts(w http.ResponseWriter, r *http.Request) {
 	actor := core.ActorFrom(r.Context())
@@ -27,7 +29,7 @@ func (s *Service) artifacts(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("record_or_patient_required", 400))
 		return
 	}
-	query := "SELECT a.id,a.patient_id,a.record_id,a.template_id,a.template_version,a.record_version,a.hash,a.created_at FROM print_artifacts a JOIN records r ON r.id=a.record_id WHERE a.patient_id=r.patient_id AND " + core.ExternalSignedRecord
+	query := "SELECT a.id,a.patient_id,a.record_id,a.template_id,a.template_version,a.record_version,a.hash,a.created_at FROM print_artifacts a JOIN records r ON r.id=a.record_id WHERE a.patient_id=r.patient_id AND " + core.ExternalSavedRecord
 	args := []any{}
 	if record != "" {
 		query += " AND a.record_id=?"
@@ -53,7 +55,7 @@ func (s *Service) artifacts(w http.ResponseWriter, r *http.Request) {
 		args = append(args, patient)
 	}
 	if guardian {
-		query += " AND " + guardianRecordVisibility + " AND EXISTS(SELECT 1 FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.guardian_id=? AND b.patient_id=r.patient_id AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1)"
+		query += " AND " + guardianArtifactVisibility + " AND EXISTS(SELECT 1 FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.guardian_id=? AND b.patient_id=r.patient_id AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1)"
 		args = append(args, actor.ID)
 	}
 	limit, offset, err := core.ParsePage(r)

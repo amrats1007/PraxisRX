@@ -80,11 +80,6 @@ function StaffWorkday({ clinic: _clinic }: { clinic: Row }) {
                   {visit.chiefComplaint}
                 </span>
               )}
-              {visit.clinicalFinalizedAt && (
-                <span>
-                  {lang === "ar" ? "تم التوقيع السريري" : "Clinically signed"}
-                </span>
-              )}
             </div>
           </div>
           {doctor && visit.arrivedAt && (

@@ -45,8 +45,8 @@ export function PortalEntry({
           icon: FileHeart,
           title: arabic ? "السجل الطبي" : "Medical records",
           body: arabic
-            ? "السجلات الموقعة والنتائج التي راجعها الطبيب."
-            : "Signed records and results reviewed by the doctor.",
+            ? "السجلات المحفوظة ونتائج الفحوصات."
+            : "Saved records and test results.",
         },
         {
           icon: MessageCircle,
@@ -66,7 +66,7 @@ export function PortalEntry({
         },
         {
           icon: Stethoscope,
-          title: arabic ? "رعاية وسجلات موثقة" : "Documented clinical care",
+          title: arabic ? "رعاية وسجلات طبية" : "Care and medical records",
           body: arabic
             ? "السجل الطبي ونتائج الفحوصات."
             : "Medical records and test results.",

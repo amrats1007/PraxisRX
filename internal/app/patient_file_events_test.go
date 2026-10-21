@@ -52,7 +52,7 @@ func TestPatientFileActualMergeEventRefreshesAuthorizedNonRegistryHistoryReaders
 	if err := a.Engine.DB.QueryRow(`SELECT id,actor_id,action,resource,created_at FROM outbox WHERE action='patient.merge' AND resource='child' ORDER BY created_at DESC LIMIT 1`).Scan(&event.ID, &sender, &event.Action, &event.Resource, &event.CreatedAt); err != nil {
 		t.Fatal(err)
 	}
-	for _, permission := range []string{"clinical.read", "clinical.sign", "results.capture", "attachments.upload", "payments.record", "payments.verify", "chat.use", "guardians.manage"} {
+	for _, permission := range []string{"clinical.read", "results.read", "results.capture", "attachments.upload", "payments.record", "payments.verify", "chat.use", "guardians.manage"} {
 		user := core.Actor{ID: "history-reader", Portal: "staff", Permissions: []string{permission}}
 		got, visible, err := a.projectEvent(t.Context(), user, sender, event)
 		if err != nil || !visible || got.Action != "patient.family.changed" || got.Resource != "patients" {

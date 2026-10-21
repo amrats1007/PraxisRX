@@ -16,6 +16,12 @@ func (a *App) projectEvent(ctx context.Context, user core.Actor, actor string, e
 	if strings.HasPrefix(event.Action, "booking_request.") {
 		return a.bookingRequestEvent(ctx, user, actor, event)
 	}
+	if user.Portal == "guardian" {
+		switch event.Action {
+		case "record.create", "profile.create", "record.vaccination_history", "record.vaccination_recommendation", "record.vaccination_encounter", "vaccine.administer", "external.capture":
+			return a.initialGuardianClinicalEvent(ctx, user, actor, event)
+		}
+	}
 	if projected, visible, handled, err := a.receptionEvent(ctx, user, actor, event); handled || err != nil {
 		return projected, visible, err
 	}
@@ -44,7 +50,7 @@ func (a *App) projectEvent(ctx context.Context, user core.Actor, actor string, e
  SELECT id,source_id,patient_id,record_id FROM external_results WHERE id=?
  UNION SELECT x.id,x.source_id,x.patient_id,x.record_id FROM external_results x JOIN chain c ON x.id=c.source_id OR x.source_id=c.id
  ) SELECT c.patient_id FROM chain c JOIN records r ON r.id=c.record_id AND r.patient_id=c.patient_id JOIN bindings b ON b.patient_id=c.patient_id JOIN users u ON u.id=b.guardian_id
- WHERE r.status='signed' AND b.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1 LIMIT 1`, event.Resource, user.ID).Scan(&patient)
+ WHERE r.status IN ('saved','superseded') AND b.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1 LIMIT 1`, event.Resource, user.ID).Scan(&patient)
 		if errors.Is(err, sql.ErrNoRows) {
 			return Event{}, false, nil
 		}
@@ -55,7 +61,7 @@ func (a *App) projectEvent(ctx context.Context, user core.Actor, actor string, e
 		event.Resource = patient
 		return event, true, nil
 	}
-	if user.Portal != "guardian" || (event.Action != "record.restrict" && event.Action != "test.result" && event.Action != "test.attachment") {
+	if user.Portal != "guardian" || (event.Action != "record.restrict" && event.Action != "test.result" && event.Action != "test.attachment" && event.Action != "test.restrict") {
 		return event, a.visibleEvent(ctx, user, actor, event.Action, event.Resource), nil
 	}
 	var patient string
@@ -69,7 +75,7 @@ func (a *App) projectEvent(ctx context.Context, user core.Actor, actor string, e
 			err := a.Engine.DB.QueryRowContext(ctx, `WITH RECURSIVE chain(id,source_id,patient_id,record_id) AS (
    SELECT id,source_id,patient_id,record_id FROM external_results WHERE record_id=?
    UNION SELECT x.id,x.source_id,x.patient_id,x.record_id FROM external_results x JOIN chain c ON x.source_id=c.id OR c.source_id=x.id
-   ) SELECT c.patient_id FROM chain c JOIN records r ON r.id=c.record_id AND r.patient_id=c.patient_id JOIN bindings b ON b.patient_id=c.patient_id JOIN users u ON u.id=b.guardian_id WHERE r.status='signed' AND b.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1 LIMIT 1`, event.Resource, user.ID).Scan(&patient)
+   ) SELECT c.patient_id FROM chain c JOIN records r ON r.id=c.record_id AND r.patient_id=c.patient_id JOIN bindings b ON b.patient_id=c.patient_id JOIN users u ON u.id=b.guardian_id WHERE r.status IN ('saved','superseded') AND b.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1 LIMIT 1`, event.Resource, user.ID).Scan(&patient)
 			if errors.Is(err, sql.ErrNoRows) {
 				return Event{}, false, nil
 			}
@@ -80,20 +86,19 @@ func (a *App) projectEvent(ctx context.Context, user core.Actor, actor string, e
 			event.Resource = patient
 			return event, true, nil
 		}
-		// Restricting an ancestor also hides any signed descendant, even if that
+		// Restricting an ancestor also hides any saved descendant, even if that
 		// ancestor is now superseded and no longer directly visible.
 		err = a.Engine.DB.QueryRowContext(ctx, `WITH RECURSIVE affected(id,patient_id,status) AS (
    SELECT id,patient_id,status FROM records WHERE id=?
    UNION SELECT r.id,r.patient_id,r.status FROM records r JOIN affected parent ON r.source_id=parent.id
   ) SELECT r.patient_id FROM affected r JOIN bindings b ON b.patient_id=r.patient_id JOIN users u ON u.id=b.guardian_id
-  WHERE r.status='signed' AND b.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1 AND u.portal='guardian' LIMIT 1`, event.Resource, user.ID).Scan(&patient)
+  WHERE r.status IN ('saved','superseded') AND b.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1 AND u.portal='guardian' LIMIT 1`, event.Resource, user.ID).Scan(&patient)
 		event.Action = "record.visibility.changed"
 	} else {
-		// A new result/delivery invalidates previously signed results while the new
-		// revision awaits review. Initial unreviewed deliveries produce no signal.
+		// Saved result changes refresh the bound patient without disclosing result IDs.
 		err = a.Engine.DB.QueryRowContext(ctx, `SELECT t.patient_id FROM test_orders t JOIN bindings b ON b.patient_id=t.patient_id JOIN users u ON u.id=b.guardian_id
    WHERE t.id=? AND b.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1 AND u.portal='guardian'
-   AND EXISTS(SELECT 1 FROM records r WHERE r.patient_id=t.patient_id AND r.kind='test_result' AND r.status='signed' AND json_extract(r.body,'$.testOrderId')=t.id) LIMIT 1`, event.Resource, user.ID).Scan(&patient)
+   AND EXISTS(SELECT 1 FROM records r WHERE r.patient_id=t.patient_id AND r.kind='test_result' AND r.status IN ('saved','superseded') AND json_extract(r.body,'$.testOrderId')=t.id) LIMIT 1`, event.Resource, user.ID).Scan(&patient)
 		event.Action = "test.visibility.changed"
 	}
 	if errors.Is(err, sql.ErrNoRows) {
@@ -104,6 +109,73 @@ func (a *App) projectEvent(ctx context.Context, user core.Actor, actor string, e
 	}
 	event.Resource = patient
 	return event, true, nil
+}
+
+// Initial save commands use the original patient as their event resource. Their
+// immutable receipt identifies the newly saved row; an unrelated older public
+// row must never qualify a private save for a guardian notification.
+func (a *App) initialGuardianClinicalEvent(ctx context.Context, user core.Actor, actor string, event Event) (Event, bool, error) {
+	rows, err := a.Engine.DB.QueryContext(ctx, `SELECT response FROM commands WHERE actor_id=? AND action=? AND resource=? AND created_at=? LIMIT 2`, actor, event.Action, event.Resource, event.CreatedAt)
+	if err != nil {
+		return Event{}, false, err
+	}
+	responses := []string{}
+	for rows.Next() {
+		var response string
+		if err = rows.Scan(&response); err != nil {
+			rows.Close()
+			return Event{}, false, err
+		}
+		responses = append(responses, response)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil || len(responses) != 1 {
+		return Event{}, false, err
+	}
+	response, _ := core.DecodeJSON([]byte(responses[0])).(map[string]any)
+	ids := []string{}
+	external := event.Action == "external.capture"
+	if external || event.Action == "vaccine.administer" {
+		id, _ := response["recordId"].(string)
+		ids = append(ids, id)
+	} else if event.Action == "record.vaccination_encounter" {
+		for _, key := range []string{"history", "next"} {
+			part, _ := response[key].(map[string]any)
+			id, _ := part["id"].(string)
+			ids = append(ids, id)
+		}
+	} else {
+		id, _ := response["id"].(string)
+		ids = append(ids, id)
+	}
+	for _, id := range ids {
+		var patient string
+		err := a.Engine.DB.QueryRowContext(ctx, `SELECT patient_id FROM records WHERE id=? AND status='saved' AND created_by=?`, id, actor).Scan(&patient)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return Event{}, false, err
+		}
+		if patient != event.Resource {
+			continue
+		}
+		if err := a.fileScope(ctx, a.Engine.DB, user, patient, id, "", "", actor, false); err != nil {
+			var denied *core.Error
+			if errors.As(err, &denied) && (denied.Status == 403 || denied.Status == 404) {
+				continue
+			}
+			return Event{}, false, err
+		}
+		event.Action = "record.visibility.changed"
+		if external {
+			event.Action = "external.visibility.changed"
+		}
+		event.Resource = patient
+		return event, true, nil
+	}
+	return Event{}, false, nil
 }
 
 // receptionEvent gives panel subscribers refresh signals without granting
@@ -216,7 +288,7 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 	}
 	if event.Action == "patient.update" || event.Action == "patient.merge" || event.Action == "patient.guardian_demographics" {
 		if event.Action == "patient.merge" && !queue && !intake && !user.Can("patients.read") && actor != user.ID && !core.CanAny(user, core.ReadPermissionEntry("settings.manage")) {
-			for _, permission := range []string{"clinical.read", "clinical.sign", "results.capture", "attachments.upload", "payments.record", "payments.verify", "refunds.request", "refunds.approve", "refunds.execute", "chat.use", "guardians.manage"} {
+			for _, permission := range []string{"clinical.read", "results.capture", "attachments.upload", "payments.record", "payments.verify", "refunds.request", "refunds.approve", "refunds.execute", "chat.use", "guardians.manage"} {
 				if core.CanAny(user, core.ReadPermissionEntry(permission)) {
 					event.Action = "patient.family.changed"
 					event.Resource = "patients"
@@ -249,7 +321,7 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 	financial := prefix("payment.", "transfer.", "refund.", "charge.", "register.")
 	clinical := prefix("record.", "clinical.", "test.", "external.")
 	financialAllowed := core.CanAny(user, core.ReadPermissionEntry("payments.record|payments.verify|refunds.approve|refunds.execute"))
-	clinicalAllowed := user.Can("clinical.read") || ((prefix("test.", "external.")) && core.CanAny(user, core.ReadPermissionEntry("results.capture"))) || (prefix("external.") && user.Can("clinical.sign"))
+	clinicalAllowed := user.Can("clinical.read") || ((prefix("test.", "external.")) && core.CanAny(user, core.ReadPermissionEntry("results.capture")))
 	limitedRefresh := (financial && !financialAllowed) || (clinical && !clinicalAllowed)
 	if limitedRefresh && clinical && booking && !queue {
 		return followupsChanged()

@@ -83,7 +83,7 @@ async function workflow(
         ...visit,
         id: url.pathname.endsWith("/records") ? "record-1" : visit.id,
         ...(url.pathname.endsWith("/records")
-          ? { ...body, status: "draft", version: 1 }
+          ? { ...body, status: "saved", version: 1 }
           : {}),
       };
     } else if (url.pathname.endsWith("/setup"))
@@ -448,7 +448,7 @@ test("doctor cannot finalize unsaved local work and drafts survive the administr
     "clinical.read",
     "clinical.write",
     "clinical.create",
-    "clinical.sign",
+    "visits.finish",
     "settings.manage",
   ]);
   await page
@@ -476,7 +476,7 @@ test("doctor cannot finalize unsaved local work and drafts survive the administr
     page.getByRole("alert").filter({ hasText: "unsaved work" }),
   ).toBeVisible();
   expect(
-    fixture.mutations.some((command) => command.path.endsWith("/finalize")),
+    fixture.mutations.some((command) => command.path.endsWith("/finish")),
   ).toBe(false);
   await page.keyboard.press("Escape");
   await page

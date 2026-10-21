@@ -23,7 +23,7 @@ func pageRows(w http.ResponseWriter, r *http.Request, q queryer, statement strin
 	return out, nil
 }
 func projectGuardianRecord(record map[string]any) {
-	for _, key := range []string{"restricted", "restrictionReason", "createdBy", "signedBy"} {
+	for _, key := range []string{"restricted", "restrictionReason", "createdBy"} {
 		delete(record, key)
 	}
 }
@@ -42,7 +42,7 @@ func (s *Service) recordDetail(w http.ResponseWriter, r *http.Request) {
 	core.Handle(w, r, out, err)
 }
 
-const visibleOrder = "status='reviewed' AND restricted=0 AND EXISTS(SELECT 1 FROM records WHERE kind='test_result' AND records.patient_id=test_orders.patient_id AND json_extract(body,'$.testOrderId')=test_orders.id AND status='signed') AND NOT EXISTS(SELECT 1 FROM records WHERE json_extract(body,'$.testOrderId')=test_orders.id AND status<>'superseded' AND (restricted=1 OR NOT (" + visibleRecord + ")))"
+const visibleOrder = "status='resulted' AND restricted=0 AND EXISTS(SELECT 1 FROM records WHERE kind='test_result' AND records.patient_id=test_orders.patient_id AND json_extract(body,'$.testOrderId')=test_orders.id AND status='saved') AND NOT EXISTS(SELECT 1 FROM records WHERE json_extract(body,'$.testOrderId')=test_orders.id AND status<>'superseded' AND (restricted=1 OR NOT (" + visibleRecord + ")))"
 
 func (s *Service) orderDetail(w http.ResponseWriter, r *http.Request) {
 	a := core.ActorFrom(r.Context())
@@ -52,9 +52,8 @@ func (s *Service) orderDetail(w http.ResponseWriter, r *http.Request) {
 		where += " AND " + visibleOrder + " AND patient_id IN(SELECT b.patient_id FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1)"
 		args = append(args, a.ID)
 	}
-	out, err := one(r.Context(), s.E.DB, "SELECT * FROM test_orders WHERE "+where, args...)
+	out, err := one(r.Context(), s.E.DB, "SELECT "+orderCols+" FROM test_orders WHERE "+where, args...)
 	if err == nil && a.Portal == "guardian" {
-		delete(out, "reviewedBy")
 		delete(out, "restricted")
 	}
 	core.Handle(w, r, out, err)

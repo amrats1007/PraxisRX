@@ -283,9 +283,7 @@ function eventTitle(action: string, lang: string) {
       "Child left the consultation room",
     ],
     "visit.arrive": ["تسجيل حضور طفل", "Child attendance registered"],
-    "visit.finalize": ["انتهت الزيارة سريرياً", "Visit clinically finalized"],
-    "record.sign": ["توقيع سجل طبي", "Medical record signed"],
-    "test.review": ["مراجعة نتيجة فحص", "Test result reviewed"],
+    "visit.finish": ["انتهى الكشف", "Consultation finished"],
     "payment.cash": ["تسجيل إيصال نقدي", "Cash receipt recorded"],
     "refund.execute": ["تنفيذ استرداد", "Refund executed"],
   };

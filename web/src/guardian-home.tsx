@@ -350,8 +350,8 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
             icon: FileHeart,
             title: arabic ? "السجلات الطبية" : "Medical records",
             body: arabic
-              ? "السجلات الموقعة ونتائج الفحوصات المراجعة."
-              : "Signed records and reviewed test results.",
+              ? "السجلات المحفوظة ونتائج الفحوصات."
+              : "Saved records and test results.",
           },
           {
             page: "finance",

@@ -4,11 +4,8 @@ import { ChevronDown, FileText, FlaskConical } from "lucide-react";
 export function resultStatusLabel(status: string, ar: boolean) {
   const labels: Record<string, [string, string]> = {
     ordered: ["بانتظار النتيجة", "Awaiting result"],
-    resulted: ["بانتظار مراجعة الطبيب", "Awaiting doctor review"],
-    result_received: ["بانتظار مراجعة الطبيب", "Awaiting doctor review"],
-    captured: ["بانتظار مراجعة الطبيب", "Awaiting doctor review"],
-    reviewed: ["معتمدة من الطبيب", "Reviewed by doctor"],
-    reviewed_signed: ["معتمدة من الطبيب", "Reviewed by doctor"],
+    resulted: ["نتيجة محفوظة", "Saved result"],
+    captured: ["نتيجة محفوظة", "Saved result"],
     cancelled: ["ملغى", "Cancelled"],
     superseded: ["نتيجة سابقة لها تصحيح", "Previous result with a correction"],
   };
@@ -20,7 +17,6 @@ export function ResultHistoryCard({
   status,
   meta,
   children,
-  reviewed = false,
   external = false,
   defaultOpen = false,
   compact = true,
@@ -29,7 +25,6 @@ export function ResultHistoryCard({
   status: string;
   meta: ReactNode;
   children: ReactNode;
-  reviewed?: boolean;
   external?: boolean;
   defaultOpen?: boolean;
   compact?: boolean;
@@ -56,11 +51,7 @@ export function ResultHistoryCard({
             <h4>{title}</h4>
             <span className="visit-results-meta">{meta}</span>
           </span>
-          <span
-            className={"visit-result-status" + (reviewed ? " reviewed" : "")}
-          >
-            {status}
-          </span>
+          <span className="visit-result-status">{status}</span>
           <ChevronDown
             className="visit-result-chevron"
             size={18}

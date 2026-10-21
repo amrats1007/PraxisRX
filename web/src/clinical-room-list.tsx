@@ -48,25 +48,27 @@ export function ClinicalRoomList({
           <Users size={18} />
           {ar ? "المرضى بالغرفة" : "Patients in the room"}
         </h2>
-        <span
-          className="clinical-room-duration"
-          title={
-            selectedVisit
-              ? `${field(selectedVisit, "patientName")} · ${ar ? "الوقت بالغرفة" : "Time in room"}`
-              : ar
-                ? "اختر مريضًا لعرض وقته بالغرفة"
-                : "Select a patient to view their time in the room"
-          }
-        >
-          <Timer size={15} aria-hidden="true" />
+        {selectedVisit && (
           <span
-            role="timer"
-            aria-label={ar ? "الوقت بالغرفة" : "Time in room"}
-            dir="ltr"
+            className="clinical-room-duration"
+            title={
+              selectedVisit
+                ? `${field(selectedVisit, "patientName")} · ${ar ? "الوقت بالغرفة" : "Time in room"}`
+                : ar
+                  ? "اختر مريضًا لعرض وقته بالغرفة"
+                  : "Select a patient to view their time in the room"
+            }
           >
-            {selectedVisit ? roomDuration(selectedVisit, now) : "—"}
+            <Timer size={15} aria-hidden="true" />
+            <span
+              role="timer"
+              aria-label={ar ? "الوقت بالغرفة" : "Time in room"}
+              dir="ltr"
+            >
+              {selectedVisit ? roomDuration(selectedVisit, now) : "—"}
+            </span>
           </span>
-        </span>
+        )}
         <span className="clinical-room-count">
           {visits.length}
           {resource.hasMore ? "+" : ""}

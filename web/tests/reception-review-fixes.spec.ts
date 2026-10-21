@@ -11,7 +11,7 @@ test.use({ serviceWorkers: "block" });
 test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 const code = buildSync({
   stdin: {
-    contents: `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{RegistrationDialog}from'./src/registration-dialog';import{ExternalResultCard}from'./src/external-result-form';import{QueuePanel}from'./src/reception-queue';import{AppContext}from'./src/ui';import{ApplicationAccessProvider}from'./src/application-access';import{dictionary}from'./src/i18n';const which=document.body.dataset.case;const actor={id:'synthetic',portal:'staff',permissions:which==='external'?['clinical.sign']:['*']};function Fixture(){const[ready,setReady]=useState(false);window.reviewReady=()=>setReady(true);const context={lang:'en',t:k=>dictionary.en[k]||k,actor,online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:{current:{}},receptionDrafts:{current:{}},changed:()=>{},notify:()=>{}};const patient={id:'original-child',name:'Synthetic Child',dob:'2022-01-01',phone:'01000000000'};const appointment={id:'original-appointment',patientId:patient.id,patientName:patient.name,version:3,visitType:'exam',priority:'normal',status:'no_show',startAt:'2020-01-14T09:00:00Z',endAt:'2020-01-14T09:05:00Z',priceMinor:2500};const row={id:'visit:visit-a',kind:'visit',patientId:patient.id,canonicalPatientId:patient.id,patientName:patient.name,dob:patient.dob,visitId:'visit-a',version:1,status:'waiting',operatingDay:'2026-10-14',visitType:'exam',priority:'normal',source:'staff',readiness:{paymentStatus:ready?'settled':'outstanding',preparationStatus:ready?'complete':'incomplete',settled:ready,hasPendingTransfer:false}};return <AppContext.Provider value={context}><ApplicationAccessProvider>{which==='external'?<ExternalResultCard id='external-a'/>:which==='queue'?<QueuePanel day={{day:'2026-10-14',rows:[row],counts:{expected:0,waiting:1,inRoom:0, postConsultation: 0,previous:0},room:null}} columns={['name'] } onSelect={()=>{}}/>:<RegistrationDialog clinic={{visitTypes:[{id:'exam',nameEn:'Examination',enabled:true,priceMinor:2500}]}} patient={patient} appointment={appointment} initialMode='arrival' onClose={()=>{}} onSaved={c=>{window.reviewSaved=c;}}/>}</ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
+    contents: `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{RegistrationDialog}from'./src/registration-dialog';import{ExternalResultCard}from'./src/external-result-form';import{QueuePanel}from'./src/reception-queue';import{AppContext}from'./src/ui';import{ApplicationAccessProvider}from'./src/application-access';import{dictionary}from'./src/i18n';const which=document.body.dataset.case;const actor={id:'synthetic',portal:'staff',permissions:which==='external'?['results.read']:['*']};function Fixture(){const[ready,setReady]=useState(false);window.reviewReady=()=>setReady(true);const context={lang:'en',t:k=>dictionary.en[k]||k,actor,online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:{current:{}},receptionDrafts:{current:{}},changed:()=>{},notify:()=>{}};const patient={id:'original-child',name:'Synthetic Child',dob:'2022-01-01',phone:'01000000000'};const appointment={id:'original-appointment',patientId:patient.id,patientName:patient.name,version:3,visitType:'exam',priority:'normal',status:'no_show',startAt:'2020-01-14T09:00:00Z',endAt:'2020-01-14T09:05:00Z',priceMinor:2500};const row={id:'visit:visit-a',kind:'visit',patientId:patient.id,canonicalPatientId:patient.id,patientName:patient.name,dob:patient.dob,visitId:'visit-a',version:1,status:'waiting',operatingDay:'2026-10-14',visitType:'exam',priority:'normal',source:'staff',readiness:{paymentStatus:ready?'settled':'outstanding',preparationStatus:ready?'complete':'incomplete',settled:ready,hasPendingTransfer:false}};return <AppContext.Provider value={context}><ApplicationAccessProvider>{which==='external'?<ExternalResultCard id='external-a'/>:which==='queue'?<QueuePanel day={{day:'2026-10-14',rows:[row],counts:{expected:0,waiting:1,inRoom:0, postConsultation: 0,previous:0},room:null}} columns={['name'] } onSelect={()=>{}}/>:<RegistrationDialog clinic={{visitTypes:[{id:'exam',nameEn:'Examination',enabled:true,priceMinor:2500}]}} patient={patient} appointment={appointment} initialMode='arrival' onClose={()=>{}} onSaved={c=>{window.reviewSaved=c;}}/>}</ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
     resolveDir: process.cwd(),
     loader: "tsx",
   },
@@ -50,7 +50,7 @@ async function fixture(page: any, kind: string) {
     let data: any = [];
     if (path.endsWith("/application-access"))
       data = openApplicationStates(
-        kind === "external" ? ["clinical.sign"] : ["*"],
+        kind === "external" ? ["results.read"] : ["*"],
       );
     if (path.includes("/external-results/"))
       data = {
@@ -122,7 +122,7 @@ test("late arrival keeps the original appointment and version without requesting
       visitId: "arrived-visit",
     });
 });
-test("review fix signing-only staff can inspect the exact uploaded report", async ({
+test("review fix result-only staff can inspect the exact uploaded report", async ({
   page,
 }) => {
   const calls = await fixture(page, "external");
@@ -145,7 +145,7 @@ test("review fix signing-only staff can inspect the exact uploaded report", asyn
       name: "Review and approve result",
       exact: true,
     }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   expect(
     calls.some(
       (x) =>

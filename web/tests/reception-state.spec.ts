@@ -3,7 +3,7 @@ import { buildSync } from "esbuild";
 const bundle = buildSync({
   stdin: {
     contents:
-      'import {sanitizeReceptionDrafts} from "./src/reception-state"; window.sanitizeReceptionDrafts=sanitizeReceptionDrafts;',
+      'import {sanitizeReceptionDrafts,receptionCommandPermissions} from "./src/reception-state"; import {applicationMutationPermissions} from "./src/permissions"; window.sanitizeReceptionDrafts=sanitizeReceptionDrafts; window.receptionCommandPermissions=receptionCommandPermissions; window.applicationMutationPermissions=applicationMutationPermissions;',
     resolveDir: process.cwd(),
     loader: "ts",
   },
@@ -11,6 +11,44 @@ const bundle = buildSync({
   platform: "browser",
   format: "iife",
   write: false,
+});
+
+test("result visibility needs independent restriction authority and result access without editing grants", async ({
+  page,
+}) => {
+  await page.goto("about:blank");
+  await page.addScriptTag({ content: bundle.outputFiles[0].text });
+  const cases = await page.evaluate(() =>
+    [
+      ["results.read", "clinical.restrict"],
+      ["results.read"],
+      ["clinical.restrict"],
+      ["results.capture"],
+      ["clinical.read", "clinical.restrict"],
+      ["results.capture", "clinical.restrict"],
+    ].map((permissions) =>
+      (window as any).receptionCommandPermissions({
+        id: "staff",
+        portal: "staff",
+        permissions,
+      }),
+    ),
+  );
+  expect(cases.map((value) => value["result.restrict"])).toEqual([
+    true,
+    false,
+    false,
+    false,
+    true,
+    true,
+  ]);
+  expect(cases[0]["result.correct"]).toBe(false);
+  expect(cases[0]["result.capture"]).toBe(false);
+  const mutationGrants = await page.evaluate(
+    () => (window as any).applicationMutationPermissions.results,
+  );
+  expect(mutationGrants).toContain("clinical.restrict");
+  expect(mutationGrants).not.toContain("results.read");
 });
 test("revoked attempts lose all status payloads while authorized stages and completion metadata survive", async ({
   page,
@@ -195,7 +233,7 @@ test("fetched intake drops on clinical read loss despite retained clinical write
   }
 });
 
-test("fix1 every introduced money result and file stage sanitizes all attempt outcomes", async ({
+test("money, result and file stages sanitize outcomes and discard retired approval attempts", async ({
   page,
 }) => {
   await page.goto("about:blank");
@@ -260,7 +298,11 @@ test("fix1 every introduced money result and file stage sanitizes all attempt ou
   );
   for (const { stage, draft } of output) {
     expect(JSON.stringify(draft)).not.toMatch(/secret-|\/private/);
-    expect(draft.versions["reviewRequired:" + stage]).toBe(1);
+    expect(draft.versions["reviewRequired:" + stage]).toBe(
+      ["result.review", "result.review.visibility"].includes(stage)
+        ? undefined
+        : 1,
+    );
     expect(draft.attempts).toEqual({});
     expect(draft.context.patientId).toBe("original");
   }

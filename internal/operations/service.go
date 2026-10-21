@@ -65,6 +65,9 @@ func rows(ctx context.Context, q queryer, statement string, args ...any) ([]map[
 		}
 		row := map[string]any{}
 		for i, col := range columns {
+			if col == "clinical_finalized_at" {
+				continue // Inert legacy storage metadata is not part of visit responses.
+			}
 			value := v[i]
 			if b, ok := value.([]byte); ok {
 				value = string(b)

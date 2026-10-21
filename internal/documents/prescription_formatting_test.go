@@ -69,10 +69,10 @@ func TestSavedPrescriptionStyleReachesCanonicalPreviewAndIssuedPDF(t *testing.T)
 		t.Fatalf("canonical preview: %d %s", w.Code, w.Body.String())
 	}
 	clinical := core.JSON(map[string]any{"medicines": medicines, "instructions": "Entered general instruction"})
-	if _, err := h.s.e.DB.Exec(`INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('formatted-rx','patient','prescription',?,'signed','staff',?,'staff',?)`, clinical, core.Now(), core.Now()); err != nil {
+	if _, err := h.s.e.DB.Exec(`INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('formatted-rx','patient','prescription',?,'saved','staff',?,'staff',?)`, clinical, core.Now(), core.Now()); err != nil {
 		t.Fatal(err)
 	}
-	artifact := dataID(t, h.call("staff", "POST", "records/formatted-rx/print", map[string]any{"templateId": id}))
+	artifact := dataID(t, h.call("staff", "POST", "records/formatted-rx/print", map[string]any{"templateId": id, "version": 1}))
 	pdf := h.call("staff", "GET", "print-artifacts/"+artifact, nil)
 	if pdf.Code != 200 {
 		t.Fatalf("issued PDF: %d", pdf.Code)

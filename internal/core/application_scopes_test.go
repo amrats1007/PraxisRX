@@ -53,9 +53,9 @@ func TestCommandApplicationsStaticOwnersAndCrossEffects(t *testing.T) {
 		{"guardian.register", nil, []string{"guardians"}},
 		{"profile.update", nil, []string{"guardians"}},
 		{"account.profile.update", nil, []string{"guardians"}},
-		{"record.revise_draft", nil, []string{"clinical"}},
+		{"record.update", nil, []string{"clinical"}},
 		{"record.vaccination_encounter", nil, []string{"clinical"}},
-		{"record.vaccination_encounter.sign", nil, []string{"clinical"}},
+		{"visit.finish", nil, []string{"visits"}},
 		{"user.create", map[string]any{"portal": "staff", "workspaceRole": "admin"}, []string{"administrators"}},
 		{"user.create", map[string]any{"portal": "guardian"}, []string{"guardians"}},
 		{"patient.merge", map[string]any{"bindingResolutions": []any{map[string]any{"action": "revoke"}}}, []string{"guardians", "patients"}},
@@ -71,7 +71,7 @@ func TestCommandApplicationsStaticOwnersAndCrossEffects(t *testing.T) {
 		{"visit.payment_choice", nil, []string{"visits"}},
 		{"visit.registration", nil, []string{"visits"}},
 		{"visit.room_exit", map[string]any{"status": "waiting"}, []string{"visits"}},
-		{"external.review", nil, []string{"clinical", "results"}},
+		{"test.restrict", nil, []string{"clinical", "results"}},
 		{"test.attachment", nil, []string{"attachments", "clinical", "results"}},
 		{"attachment.upload", map[string]any{"threadId": "thread"}, []string{"attachments", "chat"}},
 		{"attachment.upload", map[string]any{"recordId": "record"}, []string{"attachments"}},
@@ -187,7 +187,7 @@ func TestCommandApplicationsSettingsFallbackReadsPreviousWithinTransaction(t *te
 func TestCommandApplicationsIntakeAndHistoricalClinicalBodiesDoNotCoupleCatalogApps(t *testing.T) {
 	db := applicationScopeFixture(t)
 	assertApplicationScopes(t, db, "visit.observations", "visit", nil, []string{"intake"})
-	assertApplicationScopes(t, db, "record.sign", "record", nil, []string{"clinical"})
+	assertApplicationScopes(t, db, "record.update", "record", nil, []string{"clinical"})
 	assertApplicationScopes(t, db, "visit.room_exit", "visit", map[string]any{"status": "post_consultation"}, []string{"visits"})
 	for _, statement := range []string{
 		`INSERT INTO room_sessions(id,visit_id,entered_at,entered_by,exited_at,exited_by) VALUES('room','visit','now','staff','later','staff')`,
@@ -198,8 +198,8 @@ func TestCommandApplicationsIntakeAndHistoricalClinicalBodiesDoNotCoupleCatalogA
 		}
 	}
 	assertApplicationScopes(t, db, "visit.observations", "visit", nil, []string{"clinical", "intake"})
-	assertApplicationScopes(t, db, "record.sign", "record", nil, []string{"clinical"})
-	assertApplicationScopes(t, db, "visit.finalize", "visit", nil, []string{"clinical", "visits"})
+	assertApplicationScopes(t, db, "record.update", "record", nil, []string{"clinical"})
+	assertApplicationScopes(t, db, "visit.finish", "visit", nil, []string{"visits"})
 }
 
 func TestCommandApplicationsRegistrationOnlyAddsIntakeForChangedRequirements(t *testing.T) {
@@ -215,9 +215,9 @@ func TestCommandApplicationsRegistrationOnlyAddsIntakeForChangedRequirements(t *
 	assertApplicationScopes(t, db, "visit.registration", "visit", map[string]any{"visitType": "weight"}, []string{"intake", "visits"})
 }
 
-func TestCommandApplicationsDraftRevisionUsesOnlyClinicalApplication(t *testing.T) {
+func TestCommandApplicationsSavedRevisionUsesOnlyClinicalApplication(t *testing.T) {
 	db := applicationScopeFixture(t)
-	assertApplicationScopes(t, db, "record.revise_draft", "record", nil, []string{"clinical"})
+	assertApplicationScopes(t, db, "record.update", "record", nil, []string{"clinical"})
 	if _, err := db.Exec(`INSERT INTO records(id,patient_id,visit_id,kind,body,source_id,created_by,created_at) VALUES('child','patient','visit','note','{}','record','staff','now')`); err != nil {
 		t.Fatal(err)
 	}

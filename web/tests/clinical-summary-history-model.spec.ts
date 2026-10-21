@@ -9,7 +9,7 @@ test("patient summaries use current record revisions and sort by recording time 
   const record = (id: string, date: string, extra = {}) => ({
     id,
     kind: "diagnosis",
-    status: "signed",
+    status: "saved",
     createdAt: date,
     ...extra,
   });
@@ -17,7 +17,7 @@ test("patient summaries use current record revisions and sort by recording time 
     record("original", "2026-10-10", { visitId: "current" }),
     record("revised", "2026-10-20", {
       sourceId: "original",
-      status: "draft",
+      status: "saved",
       visitId: "older",
     }),
     record("separate", "2026-10-15"),
@@ -31,11 +31,11 @@ test("patient summaries use current record revisions and sort by recording time 
   expect(rows[0].id).toBe("original");
 });
 
-test("a superseded child prevents its signed ancestor from reappearing in a summary", () => {
+test("a superseded child prevents its saved ancestor from reappearing in a summary", () => {
   expect(
     currentSummaryRecords(
       [
-        { id: "signed", kind: "treatment_plan", status: "signed" },
+        { id: "signed", kind: "treatment_plan", status: "saved" },
         {
           id: "removed-child",
           kind: "treatment_plan",

@@ -98,7 +98,7 @@ export function EncounterDocumentation({
           <p className="empty">
             {ar
               ? "لا توجد بيانات مسجلة لهذه الزيارة"
-              : "No documentation recorded for this visit"}
+              : "No clinical data recorded for this visit"}
           </p>
         )}
       </State>
@@ -219,21 +219,17 @@ function EncounterEditor({
                 : "Enter each examination item and finding",
             );
           const result = await (current
-            ? api(
-                `/staff/records/${current.id}${current.status === "draft" ? "" : "/amend"}`,
-                current.status === "draft" ? "PUT" : "POST",
-                {
-                  version: current.version,
-                  body: nextBody,
-                  reason: ar
-                    ? "تحديث " +
-                      (kind === "diagnosis" ? "التشخيص" : "الفحص الطبى")
-                    : "Update " +
-                      (kind === "diagnosis"
-                        ? "diagnosis"
-                        : "medical examination"),
-                },
-              )
+            ? api(`/staff/records/${current.id}`, "PUT", {
+                version: current.version,
+                body: nextBody,
+                reason: ar
+                  ? "تحديث " +
+                    (kind === "diagnosis" ? "التشخيص" : "الفحص الطبى")
+                  : "Update " +
+                    (kind === "diagnosis"
+                      ? "diagnosis"
+                      : "medical examination"),
+              })
             : api("/staff/records", "POST", {
                 patientId,
                 visitId: visitId || undefined,

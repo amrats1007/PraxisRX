@@ -56,5 +56,8 @@ func (s *Service) command(w http.ResponseWriter, r *http.Request, action, resour
 		ctx = core.WithCommandAuthorization(ctx, func(tx *sql.Tx) error { return authorizeGuardianCommand(r.Context(), tx, a, action, resource) })
 	}
 	result, err := s.E.Command(ctx, a, core.Key(r), action, resource, payload, fn)
+	if err == nil && a.Portal == "staff" {
+		result, err = s.projectLegacyClinicalReceipt(ctx, action, resource, result)
+	}
 	core.Handle(w, r, result, err)
 }

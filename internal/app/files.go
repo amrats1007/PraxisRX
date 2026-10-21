@@ -40,9 +40,6 @@ func (a *App) registerFiles() {
 		a.mux.Handle("GET /api/v1/"+p+"/attachments", a.Auth.Middleware("attachments.upload|clinical.read|results.capture|chat.use|payments.verify", a.attachments))
 		a.mux.Handle("POST /api/v1/"+p+"/attachments", a.Auth.Middleware("attachments.upload", a.upload))
 		downloadPermission := "attachments.upload|clinical.read|results.capture|chat.use|payments.verify"
-		if p == "staff" {
-			downloadPermission += "|clinical.sign"
-		}
 		a.mux.Handle("GET /api/v1/"+p+"/attachments/{id}", a.Auth.Middleware(downloadPermission, a.download))
 	}
 }
@@ -52,6 +49,9 @@ type sqlQuery interface {
 }
 
 func (a *App) fileScope(ctx context.Context, q sqlQuery, user core.Actor, patient, record, order, thread, owner string, write bool, attachmentIDs ...string) error {
+	if write && user.Portal == "guardian" && record != "" {
+		return core.E("forbidden", 403)
+	}
 	if len(attachmentIDs) == 1 {
 		var external string
 		err := q.QueryRowContext(ctx, "SELECT external_result_id FROM external_result_files WHERE attachment_id=?", attachmentIDs[0]).Scan(&external)
@@ -97,7 +97,7 @@ func (a *App) fileScope(ctx context.Context, q sqlQuery, user core.Actor, patien
 		if n != 1 {
 			return core.E("not_found", 404)
 		}
-	} else if !write && owner != user.ID && !user.Can("clinical.read") && !(order != "" && core.CanAny(user, "results.read|results.capture|results.create")) && !(thread != "" && core.CanAny(user, "chat.use|chat.create")) {
+	} else if !write && (owner != user.ID || !user.Can("attachments.upload")) && !user.Can("clinical.read") && !(order != "" && core.CanAny(user, "results.read|results.capture|results.create")) && !(thread != "" && core.CanAny(user, "chat.use|chat.create")) {
 		if len(attachmentIDs) != 1 || !core.CanAny(user, "payments.read|payments.verify") || record != "" || order != "" || thread != "" {
 			return core.E("forbidden", 403)
 		}
@@ -114,20 +114,36 @@ func (a *App) fileScope(ctx context.Context, q sqlQuery, user core.Actor, patien
 		if err := q.QueryRowContext(ctx, "SELECT patient_id,status,restricted FROM records WHERE id=?", record).Scan(&actual, &status, &restricted); err != nil || actual != patient {
 			return core.E("not_found", 404)
 		}
-		if write && status == "signed" {
-			return core.E("amendment_required", 409)
+		if write && status != "saved" {
+			return core.E("record_not_current", 409)
 		}
-		if user.Portal == "guardian" && (status != "signed" || restricted) {
+		if user.Portal == "guardian" && ((status != "saved" && status != "superseded") || restricted) {
 			return core.E("not_found", 404)
 		}
 		if user.Portal == "guardian" {
+			if status == "superseded" {
+				if err := q.QueryRowContext(ctx, `WITH RECURSIVE descendants(id,status,blocked) AS (
+					SELECT id,status,restricted FROM records WHERE id=?
+					UNION
+					SELECT child.id,child.status,CASE WHEN parent.blocked<>0 OR child.restricted<>0 THEN 1 ELSE 0 END
+					FROM records child JOIN descendants parent ON child.source_id=parent.id
+					JOIN records root ON root.id=?
+					WHERE child.patient_id=root.patient_id AND child.kind=root.kind
+						AND COALESCE(child.visit_id,'')=COALESCE(root.visit_id,'')
+				) SELECT COUNT(*) FROM descendants WHERE status='saved' AND blocked=0`, record, record).Scan(&n); err != nil {
+					return err
+				}
+				if n == 0 {
+					return core.E("not_found", 404)
+				}
+			}
 			if err := q.QueryRowContext(ctx, "WITH RECURSIVE ancestry(id,source_id,restricted) AS (SELECT id,source_id,restricted FROM records WHERE id=? UNION SELECT r.id,r.source_id,r.restricted FROM records r JOIN ancestry s ON s.source_id=r.id) SELECT COUNT(*) FROM ancestry WHERE restricted=1", record).Scan(&n); err != nil {
 				return err
 			}
 			if n > 0 {
 				return core.E("not_found", 404)
 			}
-			if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM records r WHERE r.id=? AND (r.kind<>'test_result' OR EXISTS(SELECT 1 FROM test_orders t WHERE t.id=json_extract(r.body,'$.testOrderId') AND t.patient_id=r.patient_id AND t.status='reviewed' AND t.restricted=0))", record).Scan(&n); err != nil {
+			if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM records r WHERE r.id=? AND (r.kind<>'test_result' OR EXISTS(SELECT 1 FROM test_orders t WHERE t.id=json_extract(r.body,'$.testOrderId') AND t.patient_id=r.patient_id AND t.status='resulted' AND t.restricted=0))", record).Scan(&n); err != nil {
 				return err
 			}
 			if n != 1 {
@@ -138,15 +154,14 @@ func (a *App) fileScope(ctx context.Context, q sqlQuery, user core.Actor, patien
 	if order != "" {
 		var actual string
 		var status string
-		var reviewed sql.NullString
 		var restricted bool
-		if err := q.QueryRowContext(ctx, "SELECT patient_id,reviewed_at,restricted,status FROM test_orders WHERE id=?", order).Scan(&actual, &reviewed, &restricted, &status); err != nil || actual != patient {
+		if err := q.QueryRowContext(ctx, "SELECT patient_id,restricted,status FROM test_orders WHERE id=?", order).Scan(&actual, &restricted, &status); err != nil || actual != patient {
 			return core.E("not_found", 404)
 		}
-		if write && status != "ordered" && status != "resulted" && status != "reviewed" && status != "result_received" {
+		if write && status != "ordered" && status != "resulted" {
 			return core.E("conflict", 409)
 		}
-		if user.Portal == "guardian" && !write && (!reviewed.Valid || restricted || status != "reviewed") {
+		if user.Portal == "guardian" && !write && (restricted || status != "resulted") {
 			return core.E("not_found", 404)
 		}
 		if user.Portal == "guardian" && !write {
@@ -196,7 +211,15 @@ func (a *App) attachments(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback()
 	// Validate the requested original identity first. Staff grouping changes only
 	// the query seed, never a returned file's immutable patient/source identity.
-	if err = a.fileScope(r.Context(), tx, user, patient, "", "", thread, user.ID, false); err != nil {
+	if user.Portal == "staff" && thread == "" {
+		var exists int
+		if err = tx.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM patients WHERE id=?`, patient).Scan(&exists); err == nil && exists == 0 {
+			err = core.E("not_found", 404)
+		}
+	} else {
+		err = a.fileScope(r.Context(), tx, user, patient, "", "", thread, user.ID, false)
+	}
+	if err != nil {
 		core.Fail(w, r, err)
 		return
 	}
@@ -411,15 +434,6 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 		if err := a.fileScope(r.Context(), tx, user, patient, record, order, thread, user.ID, true); err != nil {
 			return nil, err
 		}
-		if order != "" {
-			var status string
-			if err := tx.QueryRowContext(r.Context(), "SELECT status FROM test_orders WHERE id=?", order).Scan(&status); err != nil {
-				return nil, err
-			}
-			if status != "ordered" && reason == "" {
-				return nil, core.E("result_revision_reason_required", 400)
-			}
-		}
 		key, err := a.Vault.Put(content)
 		if err != nil {
 			return nil, err
@@ -451,19 +465,6 @@ func (a *App) download(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := core.ActorFrom(r.Context())
-	// The extra sign-only route grant is ONLY for the external review workflow.
-	// In particular, it cannot reactivate a prior uploader's general-file rights.
-	if user.Portal == "staff" && user.Can("clinical.sign") && !user.Can("attachments.upload") && !user.Can("clinical.read") && !core.CanAny(user, "results.read|results.capture|results.create") && !core.CanAny(user, "chat.use|chat.create") && !core.CanAny(user, "payments.read|payments.verify") {
-		var linked int
-		if err = a.Engine.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM external_result_files WHERE attachment_id=?", v.ID).Scan(&linked); err != nil {
-			core.Fail(w, r, err)
-			return
-		}
-		if linked != 1 {
-			core.Fail(w, r, core.E("forbidden", 403))
-			return
-		}
-	}
 	if err = a.fileScope(r.Context(), a.Engine.DB, user, v.PatientID, str(v.RecordID), str(v.TestOrderID), str(v.ThreadID), v.UploadedBy, false, v.ID); err != nil {
 		core.Fail(w, r, err)
 		return
@@ -480,8 +481,8 @@ func (a *App) download(w http.ResponseWriter, r *http.Request) {
 	w.Write(content)
 }
 
-// Every document submission is a new result revision. It remains a draft until
-// clinical review signs it, and ancestry retains earlier visibility restrictions.
+// Every document submission is a saved result revision. Ancestry retains
+// earlier visibility restrictions without a separate approval transition.
 func (a *App) attachOrderResult(ctx context.Context, tx *sql.Tx, user core.Actor, patient, order, reason string) error {
 	var visit, raw, status string
 	var version int64
@@ -489,11 +490,8 @@ func (a *App) attachOrderResult(ctx context.Context, tx *sql.Tx, user core.Actor
 	if err := tx.QueryRowContext(ctx, "SELECT COALESCE(visit_id,''),result,status,version,restricted FROM test_orders WHERE id=? AND patient_id=?", order, patient).Scan(&visit, &raw, &status, &version, &restricted); err != nil {
 		return err
 	}
-	if status != "ordered" && status != "resulted" && status != "reviewed" && status != "result_received" {
+	if status != "ordered" && status != "resulted" {
 		return core.E("conflict", 409)
-	}
-	if status != "ordered" && reason == "" {
-		return core.E("result_revision_reason_required", 400)
 	}
 	source := ""
 	err := tx.QueryRowContext(ctx, "SELECT id FROM records WHERE kind='test_result' AND json_extract(body,'$.testOrderId')=? ORDER BY COALESCE(json_extract(body,'$.orderVersion'),0) DESC,created_at DESC,id DESC LIMIT 1", order).Scan(&source)
@@ -529,10 +527,10 @@ func (a *App) attachOrderResult(ctx context.Context, tx *sql.Tx, user core.Actor
 		}
 		body["result"] = result
 	}
-	if _, err = tx.ExecContext(ctx, "UPDATE records SET status='superseded',version=version+1 WHERE kind='test_result' AND json_extract(body,'$.testOrderId')=? AND status='draft'", order); err != nil {
+	if _, err = tx.ExecContext(ctx, "UPDATE records SET status='superseded' WHERE kind='test_result' AND json_extract(body,'$.testOrderId')=? AND status='saved'", order); err != nil {
 		return err
 	}
-	res, err := tx.ExecContext(ctx, "UPDATE test_orders SET reviewed_at=NULL,reviewed_by=NULL,status='resulted',version=version+1 WHERE id=? AND version=? AND status IN ('ordered','resulted','reviewed','result_received')", order, version)
+	res, err := tx.ExecContext(ctx, "UPDATE test_orders SET status='resulted',version=version+1 WHERE id=? AND version=? AND status IN ('ordered','resulted')", order, version)
 	if err != nil {
 		return err
 	}
@@ -543,6 +541,6 @@ func (a *App) attachOrderResult(ctx context.Context, tx *sql.Tx, user core.Actor
 	if n != 1 {
 		return core.E("conflict", 409)
 	}
-	_, err = tx.ExecContext(ctx, "INSERT INTO records(id,patient_id,visit_id,kind,body,status,restricted,source_id,created_by,created_at) VALUES(?,?,?,'test_result',?,'draft',?,?,?,?)", core.ID(), patient, nullable(visit), core.JSON(body), restricted, nullable(source), user.ID, core.Time(a.Engine.Now()))
+	_, err = tx.ExecContext(ctx, "INSERT INTO records(id,patient_id,visit_id,kind,body,status,restricted,source_id,created_by,created_at) VALUES(?,?,?,'test_result',?,'saved',?,?,?,?)", core.ID(), patient, nullable(visit), core.JSON(body), restricted, nullable(source), user.ID, core.Time(a.Engine.Now()))
 	return err
 }

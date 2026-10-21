@@ -28,7 +28,7 @@ const doctorPermissions = [
   "visits.intake",
   "clinical.read",
   "clinical.write",
-  "clinical.sign",
+  "visits.finish",
   "clinical.restrict",
   "results.capture",
   "vaccinations.administer",
@@ -118,13 +118,10 @@ const permissionLabels: Record<string, [string, string]> = {
   ],
   "clinical.read": ["عرض السجل السريري", "View clinical records"],
   "clinical.write": [
-    "تعديل التوثيق والوصفات وطلبات الفحوص",
+    "تعديل السجل الطبي والوصفات وطلبات الفحوص",
     "Edit notes, prescriptions and test orders",
   ],
-  "clinical.sign": [
-    "توقيع السجلات وإنهاء الزيارة سريرياً",
-    "Sign records and finalize visits",
-  ],
+  "visits.finish": ["إنهاء الكشف", "Finish consultation"],
   "clinical.restrict": [
     "تقييد ظهور السجلات لولي الأمر",
     "Restrict guardian record visibility",
@@ -299,7 +296,8 @@ function accountPermissions(account: Row): string[] {
   const raw = parse(account.permissions);
   return Array.isArray(raw)
     ? raw.filter(
-        (permission): permission is string => typeof permission === "string",
+        (permission): permission is string =>
+          typeof permission === "string" && permission !== "clinical.sign",
       )
     : [];
 }
@@ -418,7 +416,9 @@ export function AccountAccess({
   const ar = lang === "ar";
   const resource = useResource<Row[]>(view === "new" ? null : "/staff/users");
   const catalogResource = useResource<string[]>("/staff/permissions");
-  const catalog = catalogResource.data || [];
+  const catalog = (catalogResource.data || []).filter(
+    (permission) => permission !== "clinical.sign",
+  );
   const [selected, setSelected] = useState<Row | null>(null);
   const [editRole, setEditRole] = useState<WorkspaceRole>("");
   const [editPermissions, setEditPermissions] = useState<string[]>([]);
@@ -554,7 +554,9 @@ export function AccountAccess({
               reset={false}
               onSubmit={async (values) => {
                 const access = {
-                  permissions: editPermissions,
+                  permissions: editPermissions.filter(
+                    (permission) => permission !== "clinical.sign",
+                  ),
                   active: values.active === "true",
                   workspaceRole: editRole,
                 };

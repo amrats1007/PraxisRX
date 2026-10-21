@@ -24,7 +24,7 @@ import (
 	"unicode/utf8"
 )
 
-var Permissions = append(append(core.UpgradePermissions([]string{"patients.read", "patients.register", "patients.merge", "guardians.manage", "appointments.manage", "appointments.review", "queue.read", "queue.manage", "visits.manage", "visits.intake", "clinical.read", "clinical.write", "clinical.sign", "clinical.restrict", "results.capture", "vaccinations.administer", "records.read", "records.print", "stock.manage", "payments.record", "payments.verify", "refunds.request", "refunds.approve", "refunds.execute", "chat.use", "reports.read", "settings.manage", "users.manage", "attachments.upload", "printing.manage", "backup.manage"}), core.ReadPermissions...), core.ApplicationPermissions()...)
+var Permissions = append(append(core.UpgradePermissions([]string{"patients.read", "patients.register", "patients.merge", "guardians.manage", "appointments.manage", "appointments.review", "queue.read", "queue.manage", "visits.manage", "visits.intake", "clinical.read", "clinical.write", "visits.finish", "clinical.restrict", "results.capture", "vaccinations.administer", "records.read", "records.print", "stock.manage", "payments.record", "payments.verify", "refunds.request", "refunds.approve", "refunds.execute", "chat.use", "reports.read", "settings.manage", "users.manage", "attachments.upload", "printing.manage", "backup.manage"}), core.ReadPermissions...), core.ApplicationPermissions()...)
 var SecretaryPermissions = core.UpgradeReadPermissions(core.UpgradePermissions([]string{"patients.read", "patients.register", "guardians.manage", "appointments.manage", "visits.manage", "visits.intake", "results.capture", "payments.record", "payments.verify", "refunds.request", "chat.use", "attachments.upload"}))
 
 type Options struct {

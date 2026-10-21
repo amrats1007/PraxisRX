@@ -6,7 +6,7 @@ import (
 
 func TestStaffAliasHistoryResolvesEntireCanonicalFamilyButGuardianStaysOriginal(t *testing.T) {
 	h := setup(t)
-	for _, q := range []string{`INSERT INTO patients(id,name,canonical_id,created_at) VALUES('alias','Old duplicate','p','2026-10-06T08:00:00Z')`, `INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('root-record','p','note','{"text":"Root record"}','signed','s','2026-10-06T09:00:00Z','s','2026-10-06T09:00:00Z'),('alias-record','alias','note','{"text":"Original alias record"}','signed','s','2026-10-06T09:00:00Z','s','2026-10-06T09:00:00Z')`} {
+	for _, q := range []string{`INSERT INTO patients(id,name,canonical_id,created_at) VALUES('alias','Old duplicate','p','2026-10-06T08:00:00Z')`, `INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('root-record','p','note','{"text":"Root record"}','saved','s','2026-10-06T09:00:00Z','s','2026-10-06T09:00:00Z'),('alias-record','alias','note','{"text":"Original alias record"}','saved','s','2026-10-06T09:00:00Z','s','2026-10-06T09:00:00Z')`} {
 		if _, err := h.db.Exec(q); err != nil {
 			t.Fatal(err)
 		}

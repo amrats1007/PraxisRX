@@ -1,31 +1,23 @@
 import { useState } from "react";
 import {
-  CalendarDays,
-  Check,
-  Clock3,
-  Eye,
+  ClipboardList,
+  FilePenLine,
   FileText,
   FlaskConical,
-  Pencil,
+  HeartPulse,
   Ruler,
   Scale,
+  ShieldAlert,
   Stethoscope,
   Syringe,
   Thermometer,
 } from "lucide-react";
 import { list, parse, type Row } from "./api";
-import { displayLocale } from "./i18n";
 import { ReceptionPill } from "./reception-record";
 import { hasPermission } from "./workspace-model";
-import { More, State, useApp, useResource } from "./ui";
-import { useReceptionToday } from "./reception-day-clock";
-import {
-  vaccinationKinds,
-  vaccinationEntries,
-  vaccinationPreview,
-} from "./clinical-overview-model";
-import { PatientRecordBody } from "./patient-record-card";
+import { useApp, useResource } from "./ui";
 import { ClinicalTestOrder } from "./clinical-test-order";
+import { ClinicalFollowupSummary } from "./clinical-followup-summary";
 import { ClinicalSummaryValue } from "./clinical-summary-value";
 import { ClinicalHistorySummary } from "./clinical-history-summary";
 import { ClinicalChronicConditions } from "./clinical-chronic-conditions";
@@ -48,18 +40,103 @@ import {
   measurementLinkedDetails,
 } from "./intake-measurements";
 
+export function EmptyClinicalPatientSummary() {
+  const { lang } = useApp();
+  const ar = lang === "ar";
+  const card = (
+    className: string,
+    title: string,
+    Icon: typeof FileText,
+    history = false,
+  ) => (
+    <section className={className} aria-label={title}>
+      {history ? (
+        <header>
+          <h3>
+            <Icon size={17} aria-hidden="true" />
+            {title}
+          </h3>
+        </header>
+      ) : (
+        <strong>
+          <Icon size={18} aria-hidden="true" />
+          {title}
+        </strong>
+      )}
+      <ClinicalSummaryValue title={title} text="" />
+    </section>
+  );
+  return (
+    <section
+      className="clinical-patient-summary"
+      data-empty="true"
+      aria-label={ar ? "ملخص المريض والزيارة" : "Patient and visit summary"}
+    >
+      {card(
+        "clinical-doctor-note",
+        ar ? "ملاحظة للطبيب" : "Note to doctor",
+        FileText,
+      )}
+      <div className="clinical-history-summary-row">
+        {card("clinical-allergies", ar ? "الحساسية" : "Allergies", ShieldAlert)}
+        {card(
+          "clinical-chronic-conditions",
+          ar ? "الأمراض المزمنة" : "Chronic conditions",
+          HeartPulse,
+        )}
+      </div>
+      <div className="clinical-history-summary-row clinical-encounter-summary-row">
+        {card(
+          "clinical-intake-summary-card clinical-encounter-summary-card clinical-diagnosis-summary",
+          ar ? "التشخيص" : "Diagnosis",
+          ClipboardList,
+        )}
+        {card(
+          "clinical-intake-summary-card clinical-encounter-summary-card clinical-plan-summary",
+          ar ? "خطة العلاج" : "Treatment plan",
+          FilePenLine,
+        )}
+      </div>
+      <div className="clinical-history-summary-row clinical-intake-summary-row">
+        {card(
+          "clinical-complaint clinical-intake-summary-card",
+          ar ? "الشكوى الرئيسية:" : "Chief complaint:",
+          FileText,
+        )}
+        {card(
+          "clinical-measurements clinical-intake-summary-card",
+          ar ? "القياسات:" : "Measurements:",
+          Ruler,
+        )}
+      </div>
+      <div className="clinical-overview-history-grid">
+        {card(
+          "clinical-overview-tests",
+          ar ? "الفحوصات" : "Tests",
+          FlaskConical,
+          true,
+        )}
+        {card(
+          "clinical-overview-vaccines",
+          ar ? "التطعيمات" : "Vaccinations",
+          Syringe,
+          true,
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function ClinicalPatientSummary({
   patientId,
   visit,
   visitHistory,
   tests,
-  onOpenTests,
 }: {
   patientId: string;
   visit?: Row;
   visitHistory: SummaryHistoryResource;
   tests: ReturnType<typeof useResource<Row[]>>;
-  onOpenTests: () => void;
 }) {
   const { lang, t, actor } = useApp(),
     ar = lang === "ar";
@@ -72,33 +149,12 @@ export function ClinicalPatientSummary({
   const intakeDefinitions = useResource<Row>(
     intakeRead && visit?.id ? "/staff/reception/intake-settings" : null,
   );
-  const capture =
-    hasPermission(actor, "clinical.write") ||
-    hasPermission(actor, "results.capture");
   const profile = useResource<Row>(
     clinicalRead
       ? "/staff/clinical-profiles?patientId=" + encodeURIComponent(patientId)
       : null,
   );
-  const draftProfiles = useResource<Row[]>(
-    clinicalRead
-      ? "/staff/records?patientId=" +
-          encodeURIComponent(patientId) +
-          "&kind=longitudinal_history&status=draft&limit=1"
-      : null,
-  );
-  const vaccines = useResource<Row[]>(
-    clinicalRead
-      ? "/staff/records?patientId=" +
-          encodeURIComponent(patientId) +
-          "&kind=" +
-          vaccinationKinds.join(",") +
-          "&status=signed&limit=200"
-      : null,
-  );
-  const today = useReceptionToday();
-  const [order, setOrder] = useState<Row | null>(null),
-    [history, setHistory] = useState(false);
+  const [order, setOrder] = useState<Row | null>(null);
   const latestOrder = useResource<Row>(
     order ? "/staff/test-orders/" + encodeURIComponent(order.id) : null,
   );
@@ -129,20 +185,6 @@ export function ClinicalPatientSummary({
     visitHistory,
     intakeRead ? Math.min(complaints.length, measuredVisits.length) : 2,
   );
-  const allVaccines = vaccinationEntries(vaccines.data || [], today);
-  const preview = vaccinationPreview(vaccines.data || [], today);
-  const visibleTests = (tests.data || []).filter(
-    (test) => test.status !== "cancelled",
-  );
-  const date = (value: string) => {
-    const parsed = new Date(value.length === 10 ? value + "T12:00:00Z" : value);
-    return Number.isFinite(parsed.getTime())
-      ? new Intl.DateTimeFormat(displayLocale(lang), {
-          dateStyle: "short",
-          timeZone: "Africa/Cairo",
-        }).format(parsed)
-      : "—";
-  };
   const measurement = (key: string, value: any) => {
     const labels: Record<string, [string, string]> = {
       weight: ["الوزن", "Weight"],
@@ -198,25 +240,6 @@ export function ClinicalPatientSummary({
       })}
     </dl>
   );
-  const vaccineStatus = (entry: (typeof preview)[number]) =>
-    entry.recommendation
-      ? entry.days === null
-        ? entry.body.timeframe ||
-          (ar ? "توصية مسجلة" : "Recorded recommendation")
-        : entry.days < 0
-          ? ar
-            ? `موعد سابق منذ ${-entry.days} أيام`
-            : `Recommended ${-entry.days} days ago`
-          : entry.days === 0
-            ? ar
-              ? "موعد اليوم"
-              : "Due today"
-            : ar
-              ? `خلال ${entry.days} أيام`
-              : `In ${entry.days} days`
-      : ar
-        ? "موثقة"
-        : "Documented";
   const doctorNote =
     typeof currentVisit?.doctorNote === "string" ? currentVisit.doctorNote : "";
   return (
@@ -247,14 +270,9 @@ export function ClinicalPatientSummary({
         <ClinicalHistorySummary
           kind="allergy"
           profile={profile}
-          draftProfiles={draftProfiles}
           canRead={clinicalRead}
         />
-        <ClinicalChronicConditions
-          profile={profile}
-          draftProfiles={draftProfiles}
-          canRead={clinicalRead}
-        />
+        <ClinicalChronicConditions profile={profile} canRead={clinicalRead} />
       </div>
       <ClinicalEncounterSummary patientId={patientId} />
       <div
@@ -356,122 +374,13 @@ export function ClinicalPatientSummary({
           </ClinicalSummaryValue>
         </section>
       </div>
-      <div className="clinical-overview-history-grid">
-        <section className="clinical-overview-tests">
-          <header>
-            <h3>
-              <FlaskConical size={18} />
-              {ar ? "الفحوصات السابقة" : "Previous tests"}
-            </h3>
-            <button
-              type="button"
-              className="clinical-overview-link"
-              onClick={onOpenTests}
-            >
-              {ar ? "كل الفحوصات" : "All tests"}
-            </button>
-          </header>
-          <State resource={{ ...tests, hasMore: false }}>
-            {visibleTests.slice(0, 2).map((test) => (
-              <div className="clinical-overview-test" key={test.id}>
-                <strong title={test.name}>{test.name}</strong>
-                <ReceptionPill
-                  Icon={
-                    test.result ||
-                    ["resulted", "reviewed"].includes(test.status)
-                      ? FileText
-                      : Clock3
-                  }
-                >
-                  {test.status === "reviewed"
-                    ? ar
-                      ? "راجَعها الطبيب"
-                      : "Reviewed"
-                    : test.result || test.status === "resulted"
-                      ? ar
-                        ? "نتيجة مسجلة؛ لم تُراجع"
-                        : "Captured; not reviewed"
-                      : ar
-                        ? "بانتظار النتيجة"
-                        : "Awaiting result"}
-                </ReceptionPill>
-                {(test.result ||
-                  ["resulted", "reviewed"].includes(test.status) ||
-                  capture) && (
-                  <button
-                    type="button"
-                    aria-label={`${test.result || ["resulted", "reviewed"].includes(test.status) ? (ar ? "عرض النتيجة" : "View result") : ar ? "إدخال النتيجة" : "Enter result"} ${test.name}`}
-                    onClick={() => setOrder({ ...test })}
-                  >
-                    {test.result ||
-                    ["resulted", "reviewed"].includes(test.status) ? (
-                      <Eye size={15} />
-                    ) : (
-                      <Pencil size={15} />
-                    )}
-                    {test.result ||
-                    ["resulted", "reviewed"].includes(test.status)
-                      ? ar
-                        ? "عرض النتيجة"
-                        : "View result"
-                      : ar
-                        ? "إدخال النتيجة"
-                        : "Enter result"}
-                  </button>
-                )}
-              </div>
-            ))}
-          </State>
-        </section>
-        <section className="clinical-overview-vaccines">
-          <header>
-            <h3>
-              <Syringe size={18} />
-              {ar ? "التطعيمات" : "Vaccinations"}
-            </h3>
-            {clinicalRead && (
-              <button
-                type="button"
-                className="clinical-overview-link"
-                onClick={() => setHistory(true)}
-              >
-                {ar ? "السجل الكامل" : "Full history"}
-              </button>
-            )}
-          </header>
-          {!clinicalRead ? (
-            <p className="clinical-overview-empty">
-              {ar
-                ? "عرض السجل غير متاح لهذا الحساب"
-                : "Clinical history is not available to this account"}
-            </p>
-          ) : (
-            <State resource={{ ...vaccines, hasMore: false }}>
-              {preview.map((entry) => (
-                <div
-                  className="clinical-overview-vaccine"
-                  key={entry.record.id}
-                >
-                  <strong title={entry.name}>
-                    {entry.name || (ar ? "تطعيم مسجل" : "Recorded vaccine")}
-                  </strong>
-                  <ReceptionPill Icon={CalendarDays}>
-                    {entry.date
-                      ? date(entry.date)
-                      : entry.body.timeframe || "—"}
-                  </ReceptionPill>
-                  <ReceptionPill
-                    Icon={entry.recommendation ? Clock3 : Check}
-                    tone="neutral"
-                  >
-                    {vaccineStatus(entry)}
-                  </ReceptionPill>
-                </div>
-              ))}
-            </State>
-          )}
-        </section>
-      </div>
+      <ClinicalFollowupSummary
+        patientId={patientId}
+        visit={currentVisit}
+        visitHistory={visitHistory}
+        tests={tests}
+        onOpenOrder={setOrder}
+      />
       {order && (
         <Modal
           title={order.name}
@@ -508,32 +417,6 @@ export function ClinicalPatientSummary({
             onSaved={() => setOrder(null)}
             stale={orderStale}
           />
-        </Modal>
-      )}
-      {history && (
-        <Modal
-          title={
-            ar
-              ? "سجل التطعيمات وتوصيات الطبيب"
-              : "Vaccination history and physician recommendations"
-          }
-          closeLabel={ar ? "إغلاق" : "Close"}
-          onClose={() => setHistory(false)}
-        >
-          <State resource={{ ...vaccines, hasMore: false }}>
-            {allVaccines.map((entry) => (
-              <article className="clinical-history-entry" key={entry.record.id}>
-                <h3>
-                  {entry.name || (ar ? "تطعيم مسجل" : "Recorded vaccine")}
-                </h3>
-                <p>
-                  {entry.date && date(entry.date)} · {vaccineStatus(entry)}
-                </p>
-                <PatientRecordBody record={entry.record} />
-              </article>
-            ))}
-            <More resource={vaccines} />
-          </State>
         </Modal>
       )}
     </section>

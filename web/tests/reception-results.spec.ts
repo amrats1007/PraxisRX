@@ -14,7 +14,7 @@ const external = {
   restricted: false,
   attachmentIds: ["file-a"],
 };
-test("pending result can be captured but cannot be signed by receptionist", async ({
+test("external result is saved directly without approval controls for reception", async ({
   page,
 }) => {
   const calls = await preparationFixture(
@@ -78,57 +78,54 @@ test("result edit permission allows correction but does not grant new result cre
     }),
   ).toHaveCount(0);
 });
-test("authorized external review and correction use dedicated current versions", async ({
+test("external correction saves immediately using its current version and preserves restriction without visibility authority", async ({
   page,
 }) => {
   const calls = await preparationFixture(
     page,
-    ["results.capture", "clinical.sign", "clinical.read"],
+    ["results.capture", "results.read"],
     true,
   );
-  let current = { ...external };
+  let current = { ...external, restricted: true };
   await page.route("**/api/v1/staff/external-results**", async (route) => {
-    const req = route.request(),
-      path = new URL(req.url()).pathname;
-    if (req.method() === "POST") {
+    const request = route.request(),
+      path = new URL(request.url()).pathname;
+    if (request.method() === "POST") {
+      expect(path).toBe("/api/v1/staff/external-results/external-a/correct");
+      const body = request.postDataJSON();
       calls.push({
         path,
         method: "POST",
-        body: req.postDataJSON(),
-        key: req.headers()["idempotency-key"],
+        body,
+        key: request.headers()["idempotency-key"],
       });
-      if (path.endsWith("/review"))
-        current = { ...current, status: "reviewed_signed", version: 5 };
-      if (path.endsWith("/correct"))
-        current = {
-          ...current,
-          id: "external-b",
-          sourceId: "external-a",
-          status: "captured",
-          version: 1,
-          result: req.postDataJSON().result,
-        };
+      expect(body.restricted).toBeUndefined();
+      current = {
+        ...current,
+        id: "external-b",
+        sourceId: "external-a",
+        status: "captured",
+        version: 1,
+        result: body.result,
+      };
     }
     return route.fulfill({
-      json: {
-        data: path === "/api/v1/staff/external-results" ? [current] : current,
-      },
+      json: { data: path.endsWith("/external-results") ? [current] : current },
     });
   });
   await page.evaluate(() => (window as any).preparationRefresh());
   await expect(
     page.getByText("Original result", { exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Review and approve result", exact: true })
-    .click();
   await expect(
-    page.getByText("reviewed_signed", { exact: false }),
-  ).toBeVisible();
-  expect(calls.find((x) => x.path.endsWith("/review"))?.body).toEqual({
-    version: 4,
-    restricted: false,
-  });
+    page.getByRole("button", {
+      name: "Review and approve result",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText("Guardian visibility", { exact: true }),
+  ).toHaveCount(0);
   await page
     .getByRole("button", { name: "Correct external result", exact: true })
     .click();
@@ -136,20 +133,22 @@ test("authorized external review and correction use dedicated current versions",
   await page
     .getByLabel("Result text (optional for document)")
     .fill("Corrected result");
+  // Ordinary corrections do not need a formal amendment reason.
   await page
-    .getByLabel("Correction reason", { exact: true })
-    .fill("Correct laboratory transcription");
-  await page
-    .getByRole("button", { name: "Save correction for review" })
+    .getByRole("button", { name: "Save correction", exact: true })
     .click();
   await expect(
     page.getByText("Corrected result", { exact: true }),
   ).toBeVisible();
-  expect(calls.find((x) => x.path.endsWith("/correct"))?.body.version).toBe(5);
   expect(
-    calls.some((x) => /records.*(sign|amend|print)/.test(x.path)),
-  ).toBeFalsy();
+    calls.find((call) => call.path.endsWith("/correct"))?.body.version,
+  ).toBe(4);
+  expect(current.restricted).toBe(true);
+  expect(
+    calls.some((call) => /\/(sign|review|amend|finalize)$/.test(call.path)),
+  ).toBe(false);
 });
+
 test("external upload lost response reuses file and key and reloads version", async ({
   page,
 }) => {
@@ -227,87 +226,77 @@ test("external upload lost response reuses file and key and reloads version", as
   });
   expect(observed[1].key).toBe(uploads[1].key);
 });
-test("doctor result workspace reviews an existing external result through its dedicated command", async ({
+test("external guardian visibility saves independently without a review transition", async ({
   page,
 }) => {
   const calls = await preparationFixture(
     page,
-    [
-      "clinical.read",
-      "clinical.sign",
-      "clinical.write",
-      "results.capture",
-      "records.print",
-    ],
+    ["results.read", "clinical.restrict"],
     true,
   );
-  await page.route("**/api/v1/staff/external-results**", (route) => {
-    const request = route.request();
-    const path = new URL(request.url()).pathname;
-    if (request.method() === "POST") {
-      calls.push({
-        path,
-        method: "POST",
-        body: request.postDataJSON(),
-        key: request.headers()["idempotency-key"],
-      });
-      return route.fulfill({
-        json: { data: { ...external, status: "reviewed_signed", version: 5 } },
-      });
-    }
+  let current = { ...external, recordVersion: 2 };
+  await page.route("**/api/v1/staff/external-results**", (route) =>
+    route.fulfill({
+      json: {
+        data: new URL(route.request().url()).pathname.endsWith(
+          "/external-results",
+        )
+          ? [current]
+          : current,
+      },
+    }),
+  );
+  await page.route("**/api/v1/staff/records/record-a/restrict", (route) => {
+    const body = route.request().postDataJSON();
+    calls.push({
+      path: new URL(route.request().url()).pathname,
+      method: "POST",
+      body,
+    });
+    current = { ...current, restricted: body.restricted, recordVersion: 3 };
     return route.fulfill({
       json: {
-        data: path.endsWith("/external-results") ? [external] : external,
+        data: {
+          id: "record-a",
+          version: 3,
+          status: "saved",
+          restricted: body.restricted,
+        },
       },
     });
   });
   await page.evaluate(() => (window as any).preparationRefresh());
+  await page
+    .locator("summary")
+    .filter({ hasText: "Guardian visibility" })
+    .click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Visibility", { exact: true }).selectOption("true");
+  await page
+    .getByRole("button", { name: "Save visibility", exact: true })
+    .click();
+  await expect.poll(() => current.restricted).toBe(true);
+  expect(calls.filter((call) => call.method !== "GET")).toEqual([
+    {
+      path: "/api/v1/staff/records/record-a/restrict",
+      method: "POST",
+      body: { version: 2, restricted: true, reason: "" },
+    },
+  ]);
   await expect(
     page.getByRole("button", {
       name: "Review and approve result",
       exact: true,
     }),
-  ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Review and approve result", exact: true })
-    .click();
-  await expect
-    .poll(() => calls.filter((call) => call.method === "POST").length)
-    .toBe(1);
-  expect(calls.find((call) => call.method === "POST")).toMatchObject({
-    path: "/api/v1/staff/external-results/external-a/review",
-    body: { version: 4 },
-  });
-  await expect(
-    page.getByRole("button", { name: "Sign record", exact: true }),
   ).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "Revise draft", exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "Print", exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("button", {
-      name: "View / download original document · file-a",
-    }),
-  ).toBeVisible();
 });
-test("sign-only reviewer retains server restriction and avoids generic clinical reads", async ({
+
+test("result reader retains restricted server data and original document access without mutation controls", async ({
   page,
 }) => {
-  const calls = await preparationFixture(page, ["clinical.sign"], true);
-  const review: any[] = [];
-  await page.route("**/api/v1/staff/external-results**", (route) => {
-    if (route.request().method() === "POST") {
-      review.push(route.request().postDataJSON());
-      return route.fulfill({
-        json: {
-          data: { ...external, restricted: true, status: "reviewed_signed" },
-        },
-      });
-    }
-    return route.fulfill({
+  const calls = await preparationFixture(page, ["results.read"], true);
+  await page.route("**/api/v1/staff/external-results**", (route) =>
+    route.fulfill({
       json: {
         data: new URL(route.request().url()).pathname.endsWith(
           "/external-results",
@@ -315,26 +304,30 @@ test("sign-only reviewer retains server restriction and avoids generic clinical 
           ? [{ ...external, restricted: true }]
           : { ...external, restricted: true },
       },
-    });
-  });
+    }),
+  );
   await page.evaluate(() => (window as any).preparationRefresh());
   await expect(
-    page.getByText("Result remains restricted", { exact: true }),
+    page.getByText("Original result", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("combobox", { name: "Guardian visibility" }),
+    page.getByRole("button", {
+      name: "View / download original document · file-a",
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: /Review and approve|Correct external|Save visibility/,
+    }),
   ).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Review and approve result", exact: true })
-    .click();
-  await expect.poll(() => review.length).toBe(1);
-  expect(review[0]).toEqual({ version: 4, restricted: true });
+  expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
   expect(
-    calls.some((c) =>
-      /\/(records|test-orders|patients|clinical-master-data)/.test(c.path),
+    calls.some((call) =>
+      /\/(records|patients|clinical-master-data)(?:\/|$)/.test(call.path),
     ),
-  ).toBeFalsy();
+  ).toBe(false);
 });
+
 test("ordered result upload uses its exact order and shared retry attempt", async ({
   page,
 }) => {
@@ -390,7 +383,7 @@ for (const category of ["laboratory", "lab"]) {
   test(`fix1 correction clears text and preserves valid category ${category}`, async ({
     page,
   }) => {
-    await preparationFixture(page, ["results.capture", "clinical.sign"], true);
+    await preparationFixture(page, ["results.capture", "results.read"], true);
     const ancestor = {
       ...external,
       category,
@@ -412,8 +405,6 @@ for (const category of ["laboratory", "lab"]) {
             version: 1,
             result: body.result,
           };
-        if (path.endsWith("/review"))
-          current = { ...current, status: "reviewed_signed", version: 2 };
       }
       return route.fulfill({
         json: {
@@ -436,18 +427,14 @@ for (const category of ["laboratory", "lab"]) {
     await page
       .getByLabel("Correction reason", { exact: true })
       .fill("Remove incorrect transcription");
-    await page
-      .getByRole("button", { name: "Save correction for review" })
-      .click();
+    await page.getByRole("button", { name: "Save correction" }).click();
     await expect
       .poll(() => posts.filter((p) => p.path.endsWith("/correct")).length)
       .toBe(1);
     expect(posts[0].body.result).toEqual({ extra: "preserve", text: "" });
     expect(posts[0].body.category).toBe(category);
-    await page
-      .getByRole("button", { name: "Review and approve result", exact: true })
-      .click();
-    await expect.poll(() => current.status).toBe("reviewed_signed");
+    expect(current.status).toBe("captured");
+    expect(posts.some((post) => post.path.endsWith("/review"))).toBe(false);
     expect(current.result).toEqual({ extra: "preserve", text: "" });
     expect(ancestor.result).toEqual({ text: "Wrong text", extra: "preserve" });
     await expect(page.getByText("Wrong text", { exact: true })).toHaveCount(0);
@@ -457,8 +444,6 @@ for (const category of ["laboratory", "lab"]) {
 const recoveryCases = [
   ["result.capture", "external:source-child:visit-a", "external-a"],
   ["result.correct", "external:external-a", "child"],
-  ["result.review", "external-review:external-a", "external-a"],
-  ["result.review.visibility", "external-review:external-a", "external-a"],
   ["result.restrict", "external-restrict:external-a", "external-a"],
   ["external.upload", "external-upload:external-a", "file-a"],
   ["result.upload", "test-upload:order-a", "ordered-file"],
@@ -471,12 +456,10 @@ for (const [stage, key, id] of recoveryCases) {
     const perms = [
       "results.capture",
       "attachments.upload",
-      "clinical.sign",
+      "results.read",
       "clinical.restrict",
     ];
     if (stage === "result.capture") perms.push("results.create");
-    if (stage === "result.review")
-      perms.splice(perms.indexOf("clinical.restrict"), 1);
     await preparationFixture(page, perms, true);
     let current: any = { ...external, recordVersion: 2 };
     let fileOwner = "other-operator";
@@ -485,7 +468,7 @@ for (const [stage, key, id] of recoveryCases) {
       patientId: "source-child",
       visitId: "visit-a",
       name: "Ordered CBC",
-      status: "result_received",
+      status: "resulted",
       version: 3,
       result: { text: "existing" },
     };
@@ -592,7 +575,7 @@ for (const [stage, key, id] of recoveryCases) {
       ).toBeVisible();
       await expect(
         page.getByRole("button", {
-          name: "Adopt checked existing record",
+          name: "Use checked existing record",
           exact: true,
         }),
       ).toHaveCount(0);
@@ -601,33 +584,9 @@ for (const [stage, key, id] of recoveryCases) {
         .getByRole("button", { name: "Check existing record", exact: true })
         .click();
     }
-    if (stage === "result.review") {
-      current = { ...current, version: 5, status: "reviewed_signed" };
-      await page
-        .getByRole("button", {
-          name: "Adopt checked existing record",
-          exact: true,
-        })
-        .click();
-      await expect(
-        page.getByText(
-          "Record changed; review its current audited outcome before adopting.",
-          { exact: true },
-        ),
-      ).toBeVisible();
-      expect(
-        await page.evaluate(
-          ({ key, stage }) =>
-            (window as any).preparationDrafts.current[key].versions[
-              "reviewRequired:" + stage
-            ],
-          { key, stage },
-        ),
-      ).toBe(1);
-    }
     await page
       .getByRole("button", {
-        name: "Adopt checked existing record",
+        name: "Use checked existing record",
         exact: true,
       })
       .click();

@@ -83,8 +83,8 @@ export function ExternalResultForm({
       label={
         result
           ? ar
-            ? "حفظ التصحيح للمراجعة"
-            : "Save correction for review"
+            ? "حفظ التصحيح"
+            : "Save correction"
           : ar
             ? "حفظ نتيجة خارجية"
             : "Save external result"
@@ -142,11 +142,7 @@ export function ExternalResultForm({
         type="textarea"
       />
       {result && (
-        <Field
-          name="reason"
-          label={ar ? "سبب التصحيح" : "Correction reason"}
-          required
-        />
+        <Field name="reason" label={ar ? "سبب التصحيح" : "Correction reason"} />
       )}
     </PreparationForm>
   );
@@ -156,11 +152,13 @@ export function ExternalResultCard({
   guardian = false,
   record,
   compact = false,
+  clinical = false,
 }: {
   id: string;
   guardian?: boolean;
   record?: Row;
   compact?: boolean;
+  clinical?: boolean;
 }) {
   const { actor, lang, receptionAccessPending, notify, receptionDrafts } =
       useApp(),
@@ -172,7 +170,6 @@ export function ExternalResultCard({
     guardian ||
     can("results.read") ||
     can("clinical.read") ||
-    can("clinical.sign") ||
     can("results.capture") ||
     can("results.create");
   const r = useResource<ExternalResult>(
@@ -185,14 +182,6 @@ export function ExternalResultCard({
     [correct, setCorrect] = useState(false);
   if (!allowed) return null;
   const x = r.data;
-  const reviewDraft = receptionDrafts.current["external-review:" + id];
-  const reviewStage = reviewDraft?.versions["reviewRequired:result.review"]
-    ? "result.review"
-    : reviewDraft?.versions["reviewRequired:result.review.visibility"]
-      ? "result.review.visibility"
-      : can("clinical.restrict")
-        ? "result.review.visibility"
-        : "result.review";
   const correctionRecovery =
     !!receptionDrafts.current["external:" + id]?.versions[
       "reviewRequired:result.correct"
@@ -205,8 +194,6 @@ export function ExternalResultCard({
     !!receptionDrafts.current["external-restrict:" + id]?.versions[
       "reviewRequired:result.restrict"
     ];
-  const reviewRecovery =
-    !!reviewDraft?.versions["reviewRequired:" + reviewStage];
   return (
     <State resource={r}>
       {x && (
@@ -214,15 +201,13 @@ export function ExternalResultCard({
           title={x.name}
           compact={compact}
           external
-          reviewed={x.status === "reviewed_signed"}
           status={
             compact
               ? resultStatusLabel(x.status, ar)
               : ar
                 ? (
                     {
-                      captured: "بانتظار مراجعة الطبيب",
-                      reviewed_signed: "معتمدة من الطبيب",
+                      captured: "نتيجة محفوظة",
                       superseded: "نتيجة سابقة لها تصحيح",
                     } as Record<string, string>
                   )[x.status] || x.status
@@ -248,7 +233,6 @@ export function ExternalResultCard({
             can("results.read") ||
             can("results.create") ||
             can("clinical.read") ||
-            can("clinical.sign") ||
             can("results.capture")) &&
             x.attachmentIds.map((file) => (
               <button
@@ -270,7 +254,15 @@ export function ExternalResultCard({
             ))}
           {!guardian && can("results.capture") && x.status !== "superseded" && (
             <button onClick={() => setCorrect((v) => !v)}>
-              {ar ? "تصحيح النتيجة" : "Correct external result"}
+              {clinical &&
+              !String(x.result?.text || "").trim() &&
+              !Object.keys(x.result || {}).some((key) => key !== "text")
+                ? ar
+                  ? "إدخال النتيجة"
+                  : "Enter result"
+                : ar
+                  ? "تصحيح النتيجة"
+                  : "Correct external result"}
             </button>
           )}
           {(correct || correctionRecovery) &&
@@ -287,75 +279,7 @@ export function ExternalResultCard({
               />
             )}
           {!guardian &&
-            can("clinical.sign") &&
-            (x.status === "captured" || reviewRecovery) && (
-              <PreparationForm
-                editFirst={can("clinical.restrict")}
-                draftKey={"external-review:" + x.id}
-                stage={reviewStage}
-                section={
-                  reviewStage === "result.review.visibility"
-                    ? "resultReviewVisibility"
-                    : "resultReview"
-                }
-                recoveryReview={{
-                  scope: [x.patientId, x.visitId, x.id, x.recordId].join("|"),
-                  read: async (checkedId) => {
-                    if (checkedId !== x.id)
-                      throw new Error(
-                        "Review must retain the exact original result",
-                      );
-                    return checkedExternalResult(
-                      checkedId,
-                      x.patientId,
-                      x.visitId,
-                    );
-                  },
-                  onAdopt: () => r.reload(),
-                }}
-                version={x.version}
-                initial={{ restricted: String(x.restricted) }}
-                path={"/staff/external-results/" + x.id + "/review"}
-                label={
-                  ar ? "مراجعة واعتماد النتيجة" : "Review and approve result"
-                }
-                body={(v) => ({
-                  version: v.__version,
-                  restricted: can("clinical.restrict")
-                    ? v.restricted === "true"
-                    : x.restricted,
-                })}
-                onSaved={() => r.reload()}
-              >
-                {can("clinical.restrict") ? (
-                  <Field
-                    name="restricted"
-                    label={ar ? "رؤية ولي الأمر" : "Guardian visibility"}
-                    options={[
-                      {
-                        value: "false",
-                        label: ar
-                          ? "متاحة بعد الاعتماد"
-                          : "Visible after review",
-                      },
-                      { value: "true", label: ar ? "مقيدة" : "Restricted" },
-                    ]}
-                  />
-                ) : (
-                  <p>
-                    {x.restricted
-                      ? ar
-                        ? "تظل النتيجة مقيدة"
-                        : "Result remains restricted"
-                      : ar
-                        ? "الرؤية الحالية محفوظة"
-                        : "Current visibility retained"}
-                  </p>
-                )}
-              </PreparationForm>
-            )}
-          {!guardian &&
-            (record || restrictionRecovery) &&
+            (x.recordId || restrictionRecovery) &&
             can("clinical.restrict") && (
               <details>
                 <summary>
@@ -404,11 +328,7 @@ export function ExternalResultCard({
                     ]}
                     required
                   />
-                  <Field
-                    name="reason"
-                    label={ar ? "السبب" : "Reason"}
-                    required
-                  />
+                  <Field name="reason" label={ar ? "السبب" : "Reason"} />
                 </PreparationForm>
               </details>
             )}

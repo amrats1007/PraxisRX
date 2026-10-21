@@ -285,7 +285,7 @@ export function PreparationForm({
                   render((x) => x + 1);
                 }}
               >
-                {ar ? "اعتماد السجل الحالي" : "Adopt current record"} ·{" "}
+                {ar ? "استخدام السجل الحالي" : "Use current record"} ·{" "}
                 {adopt.id}
               </button>
             )}
@@ -535,8 +535,8 @@ export function ExistingRecordRecovery({
     <div>
       <p>
         {ar
-          ? "اختر السجل الموجود الذي يخص العملية السابقة. راجع هويته وحالته الحالية؛ الاعتماد لا يعيد إرسال الطلب السابق."
-          : "Identify the existing record for the previous operation. Review its exact identity and current audited outcome before adopting."}
+          ? "اختر السجل الموجود الذي يخص العملية السابقة. راجع هويته وحالته الحالية؛ اختياره لا يعيد إرسال الطلب السابق."
+          : "Identify the existing record for the previous operation. Check its exact identity and current outcome before using it; this does not resend the previous request."}
       </p>
       <label>
         {ar ? "معرف السجل الموجود" : "Existing record ID"}
@@ -564,8 +564,8 @@ export function ExistingRecordRecovery({
             onClick={() => void check(true)}
           >
             {ar
-              ? "اعتماد السجل الموجود بعد الفحص"
-              : "Adopt checked existing record"}
+              ? "استخدام السجل الموجود بعد الفحص"
+              : "Use checked existing record"}
           </button>
         </>
       )}

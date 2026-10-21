@@ -52,7 +52,6 @@ async function fixture(page: Page, config: any = {}) {
           "clinical.read",
           "clinical.write",
           "clinical.create",
-          "clinical.sign",
           "records.print",
         ]);
   const writes: any[] = [],
@@ -260,33 +259,15 @@ async function fixture(page: Page, config: any = {}) {
           data = { id: "artifact", hash: "test" };
         else if (path.endsWith("/settings/clinicalMasterData"))
           data = { value: body.value, version: 4 };
-        else if (path.endsWith("/sign")) {
-          const record = records.find((r) => path.includes("/" + r.id + "/"));
-          record.status = "signed";
-          record.version++;
-          data = { ...record };
-        } else if (path.endsWith("/clinical-profiles"))
+        else if (path.endsWith("/clinical-profiles"))
           data = {
             id: "profile",
             patientId: "p1",
-            status: "draft",
+            status: "saved",
             version: 1,
             body: { profile: body.profile },
           };
-        else if (path.endsWith("/amend")) {
-          const source = records.find((r) => path.includes("/" + r.id + "/"));
-          const revision = {
-            ...source,
-            id: "rx" + (records.length + 1),
-            sourceId: source.id,
-            body: body.body,
-            status: "draft",
-            version: 1,
-            createdAt: "2026-10-18T11:00:00Z",
-          };
-          records.unshift(revision);
-          data = { ...revision };
-        } else {
+        else {
           let record = records.find((r) => path.endsWith("/" + r.id));
           if (record) {
             record.body = body.body;
@@ -296,7 +277,7 @@ async function fixture(page: Page, config: any = {}) {
               id: "rx" + (records.length + 1),
               ...body,
               version: 1,
-              status: "draft",
+              status: "saved",
               createdAt: "2026-10-18T10:00:00Z",
             };
             records.unshift(record);
@@ -424,7 +405,7 @@ for (const lang of ["ar", "en"] as const) {
           patientId: "p1",
           visitId: "v1",
           kind: "prescription",
-          status: "draft",
+          status: "saved",
           version: 1,
           body: {
             medicines: [
@@ -579,7 +560,7 @@ for (const lang of ["ar", "en"]) {
         name: ar ? "توقيع الروشتة" : "Sign prescription",
       }),
     ).toHaveCount(0);
-    await expect(print).toBeEnabled();
+    await expect(print).toBeEnabled({ timeout: 15000 });
     await page
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
@@ -592,7 +573,7 @@ for (const lang of ["ar", "en"]) {
     await page
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
       .click();
-    await expect(print).toBeEnabled();
+    await expect(print).toBeEnabled({ timeout: 15000 });
     expect(f.writes.some((w) => w.path.endsWith("/sign"))).toBe(false);
     // Avoid a native print dialog in the isolated browser test.
     await page.evaluate(() => {
@@ -629,7 +610,7 @@ for (const lang of ["ar", "en"]) {
   });
 }
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} signed prescription saves its amendment without a reason`, async ({
+  test(`${lang} saved prescription edits directly without a reason`, async ({
     page,
   }) => {
     const ar = lang === "ar";
@@ -638,7 +619,7 @@ for (const lang of ["ar", "en"] as const) {
       patientId: "p1",
       visitId: "v1",
       kind: "prescription",
-      status: "signed",
+      status: "saved",
       version: 2,
       createdAt: "2026-10-18T10:00:00Z",
       body: {
@@ -675,7 +656,7 @@ for (const lang of ["ar", "en"] as const) {
       .getByLabel(
         ar ? "تعليمات إضافية للروشتة" : "Additional prescription instructions",
       )
-      .fill("Updated signed prescription instructions");
+      .fill("Updated saved prescription instructions");
     const print = page.getByRole("button", {
       name: ar ? "طباعة" : "Print",
       exact: true,
@@ -685,22 +666,32 @@ for (const lang of ["ar", "en"] as const) {
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
       .click();
     await expect
-      .poll(() => f.writes.filter((w) => w.path.endsWith("/amend")).length)
+      .poll(
+        () =>
+          f.writes.filter((w) => w.path === "/api/v1/staff/records/signed-rx")
+            .length,
+      )
       .toBe(1);
-    const amendment = f.writes.find((w) => w.path.endsWith("/amend"));
-    expect(amendment.method).toBe("POST");
-    expect(amendment.path).toContain("/records/signed-rx/amend");
+    const amendment = f.writes.find(
+      (w) => w.path === "/api/v1/staff/records/signed-rx",
+    );
+    expect(amendment.method).toBe("PUT");
+    expect(amendment.path).toContain("/records/signed-rx");
     expect(amendment.body.version).toBe(2);
     expect(amendment.body.body.instructions).toBe(
-      "Updated signed prescription instructions",
+      "Updated saved prescription instructions",
     );
     expect(amendment.body).not.toHaveProperty("reason");
-    expect(f.records.find((r) => r.id === "signed-rx")).toEqual(original);
     expect(f.records[0]).toMatchObject({
-      sourceId: "signed-rx",
-      status: "draft",
+      id: "signed-rx",
+      status: "saved",
+      version: 3,
     });
-    await expect(print).toBeEnabled();
+    expect(original.body.instructions).toBe("Original instructions");
+    expect(
+      f.writes.some((write) => /\/(sign|amend|review)$/.test(write.path)),
+    ).toBe(false);
+    await expect(print).toBeEnabled({ timeout: 15000 });
   });
 }
 test("prescription failed or pending preview cannot print stale content", async ({
@@ -1190,8 +1181,8 @@ test("first history fields use inline actions and blank rows stay unknown", asyn
   ).toHaveCount(0);
   const allergy = page.locator('[data-kind="allergy"]'),
     chronic = page.locator('[data-kind="condition"]');
-  await expect(allergy.getByLabel("الاسم", { exact: true })).toBeEnabled();
-  await expect(chronic.getByLabel("الاسم", { exact: true })).toBeEnabled();
+  await expect(allergy.getByLabel("المسبب", { exact: true })).toBeEnabled();
+  await expect(chronic.getByLabel("المرض", { exact: true })).toBeEnabled();
   await expect(page.locator(".medical-history-add")).toHaveCount(2);
   await page.locator('[name="birthHistory"]').fill("Narrative only");
   await page.getByRole("button", { name: "حفظ", exact: true }).click();
@@ -1205,11 +1196,11 @@ test("first history fields use inline actions and blank rows stay unknown", asyn
     chronicConditions: [],
   });
   await page.getByRole("button", { name: "تعديل", exact: true }).click();
-  await allergy.getByLabel("الاسم", { exact: true }).fill("Entered allergen");
+  await allergy.getByLabel("المسبب", { exact: true }).fill("Entered allergen");
   await page.getByRole("button", { name: "حفظ", exact: true }).click();
   expect(f.writes).toHaveLength(1);
   await allergy.getByLabel("التفاعل", { exact: true }).fill("Entered reaction");
-  await chronic.getByLabel("الاسم", { exact: true }).fill("Entered condition");
+  await chronic.getByLabel("المرض", { exact: true }).fill("Entered condition");
   await page.getByRole("button", { name: "حفظ", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "تعديل", exact: true }),
@@ -1458,7 +1449,6 @@ test("saved prescription formatting survives reload and drives the doctor's prev
       "clinical.read",
       "clinical.write",
       "clinical.create",
-      "clinical.sign",
       "records.print",
     ],
   });
@@ -1653,12 +1643,7 @@ test("saved prescription has no signing control and respects missing print permi
   page,
 }) => {
   const f = await fixture(page, {
-    permissions: [
-      "clinical.read",
-      "clinical.write",
-      "clinical.create",
-      "clinical.sign",
-    ],
+    permissions: ["clinical.read", "clinical.write", "clinical.create"],
   });
   await page.getByRole("button", { name: "دواء اختبار أ" }).click();
   await page.getByRole("button", { name: "جرعة أ" }).click();

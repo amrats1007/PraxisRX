@@ -20,7 +20,7 @@ const followupChains = `WITH RECURSIVE followup_chain(root_id,id) AS (
 )`
 
 // Reception receives the booking projection, never the clinical body or other
-// sections of a patient's record. Draft follow-ups become actionable on save.
+// sections of a patient's record. Saved follow-ups become actionable on save.
 const followupRequestsSQL = followupChains + `, requests AS (
  SELECT r.id,c.root_id AS root_record_id,r.version AS record_version,
  'doctor_followup' AS source,f.root_id AS patient_id,r.patient_id AS source_patient_id,
@@ -44,7 +44,7 @@ const followupRequestsSQL = followupChains + `, requests AS (
  LEFT JOIN appointments a ON a.id=(SELECT l.appointment_id FROM appointment_followup_requests l JOIN appointments reserved ON reserved.id=l.appointment_id WHERE l.root_record_id=c.root_id AND reserved.status<>'cancelled' ORDER BY l.created_at DESC,l.appointment_id DESC LIMIT 1)
  LEFT JOIN appointment_followup_requests link ON link.appointment_id=a.id
  LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id
- WHERE r.status IN ('draft','signed') AND (r.visit_id IS NULL OR v.status<>'cancelled')
+ WHERE r.status='saved' AND (r.visit_id IS NULL OR v.status<>'cancelled')
  AND NOT EXISTS(SELECT 1 FROM records child WHERE child.source_id=r.id AND child.kind='followup')
 ), ranked_requests AS (
  SELECT requests.*,ROW_NUMBER() OVER (PARTITION BY root_record_id ORDER BY saved_at DESC,id DESC) AS root_rank FROM requests

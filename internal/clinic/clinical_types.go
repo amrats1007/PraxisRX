@@ -148,7 +148,7 @@ func (s *Service) registerTypedClinical(mux *http.ServeMux, mw core.Middleware) 
 				}
 				patient = root
 			}
-			out, err := rows(r.Context(), s.E.DB, "SELECT "+recordCols+" FROM records WHERE "+where+" AND kind='longitudinal_history' AND status='signed' ORDER BY rowid DESC LIMIT 1", patient)
+			out, err := rows(r.Context(), s.E.DB, "SELECT "+recordCols+" FROM records WHERE "+where+" AND kind='longitudinal_history' AND status='saved' AND NOT EXISTS(SELECT 1 FROM records child WHERE child.source_id=records.id AND child.patient_id=records.patient_id AND child.kind=records.kind AND COALESCE(child.visit_id,'')=COALESCE(records.visit_id,'')) ORDER BY rowid DESC LIMIT 1", patient)
 			if err != nil {
 				core.Fail(w, r, err)
 				return
@@ -158,7 +158,7 @@ func (s *Service) registerTypedClinical(mux *http.ServeMux, mw core.Middleware) 
 				return
 			}
 			if guardian {
-				for _, key := range []string{"createdBy", "signedBy", "restricted", "restrictionReason"} {
+				for _, key := range []string{"createdBy", "restricted", "restrictionReason"} {
 					delete(out[0], key)
 				}
 			}
@@ -168,6 +168,7 @@ func (s *Service) registerTypedClinical(mux *http.ServeMux, mw core.Middleware) 
 	s.route(mux, mw, "POST", "staff/clinical-profiles", "clinical.write", false, func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			PatientID string         `json:"patientId"`
+			VisitID   string         `json:"visitId"`
 			Profile   map[string]any `json:"profile"`
 			SourceID  string         `json:"sourceId"`
 			Version   int64          `json:"version"`
@@ -179,25 +180,29 @@ func (s *Service) registerTypedClinical(mux *http.ServeMux, mw core.Middleware) 
 		}
 		s.command(w, r, "profile.create", in.PatientID, in, func(tx *sql.Tx) (any, error) {
 			if in.SourceID != "" {
-				if !required(in.Reason) {
-					return nil, core.E("reason_required", 400)
-				}
 				if e := core.Version(tx, r.Context(), "records", in.SourceID, in.Version); e != nil {
 					return nil, e
 				}
 				var n int
-				if e := tx.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM records WHERE id=? AND patient_id=? AND kind='longitudinal_history' AND status='signed'", in.SourceID, in.PatientID).Scan(&n); e != nil {
+				if e := tx.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM records WHERE id=? AND patient_id=? AND kind='longitudinal_history' AND status='saved' AND NOT EXISTS(SELECT 1 FROM records child WHERE child.source_id=records.id AND child.patient_id=records.patient_id AND child.kind=records.kind AND COALESCE(child.visit_id,'')=COALESCE(records.visit_id,''))", in.SourceID, in.PatientID).Scan(&n); e != nil {
 					return nil, e
 				}
 				if n != 1 {
 					return nil, core.E("invalid_profile_source", 409)
+				}
+				var successor bool
+				if e := tx.QueryRowContext(r.Context(), "SELECT EXISTS(SELECT 1 FROM records WHERE source_id=? AND patient_id=? AND kind='longitudinal_history' AND COALESCE(visit_id,'')=?)", in.SourceID, in.PatientID, in.VisitID).Scan(&successor); e != nil {
+					return nil, e
+				}
+				if successor {
+					return nil, core.E("conflict", 409)
 				}
 			}
 			b := map[string]any{"profile": in.Profile}
 			if in.SourceID != "" {
 				b["amendment"] = map[string]any{"sourceId": in.SourceID, "reason": in.Reason}
 			}
-			return s.insertRecord(r.Context(), tx, core.ActorFrom(r.Context()), recordInput{PatientID: in.PatientID, Kind: "longitudinal_history", Body: json.RawMessage(core.JSON(b))}, in.SourceID)
+			return s.insertRecord(r.Context(), tx, core.ActorFrom(r.Context()), recordInput{PatientID: in.PatientID, VisitID: in.VisitID, Kind: "longitudinal_history", Body: json.RawMessage(core.JSON(b))}, in.SourceID)
 		})
 	})
 	for _, item := range []struct{ path, kind string }{{"vaccination-history", "vaccination_history"}, {"vaccination-recommendations", "vaccination_recommendation"}} {
@@ -241,8 +246,7 @@ func (s *Service) registerTypedClinical(mux *http.ServeMux, mw core.Middleware) 
 			})
 		})
 	}
-	s.route(mux, mw, "POST", "staff/records/{id}/revise-draft", "clinical.write", false, s.reviseDraft)
-	s.route(mux, mw, "PUT", "staff/records/{id}", "clinical.write", false, s.reviseDraft)
+	s.route(mux, mw, "PUT", "staff/records/{id}", "clinical.write", false, s.updateRecord)
 }
 func preserveAdministration(ctx context.Context, tx *sql.Tx, id string, b map[string]any) error {
 	var raw string
@@ -262,7 +266,7 @@ func preserveAdministration(ctx context.Context, tx *sql.Tx, id string, b map[st
 	}
 	return nil
 }
-func (s *Service) reviseDraft(w http.ResponseWriter, r *http.Request) {
+func (s *Service) updateRecord(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Version int64           `json:"version"`
 		Body    json.RawMessage `json:"body"`
@@ -273,8 +277,8 @@ func (s *Service) reviseDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	s.command(w, r, "record.revise_draft", id, in, func(tx *sql.Tx) (any, error) {
-		if !required(in.Reason) || !validObject(in.Body) {
+	s.command(w, r, "record.update", id, in, func(tx *sql.Tx) (any, error) {
+		if !validObject(in.Body) {
 			return nil, core.E("invalid_input", 400)
 		}
 		if e := core.Version(tx, r.Context(), "records", id, in.Version); e != nil {
@@ -284,8 +288,15 @@ func (s *Service) reviseDraft(w http.ResponseWriter, r *http.Request) {
 		if e := tx.QueryRowContext(r.Context(), "SELECT patient_id,COALESCE(visit_id,''),kind,status FROM records WHERE id=?", id).Scan(&patient, &visit, &kind, &status); e != nil {
 			return nil, e
 		}
-		if status != "draft" || kind == "external_test_result" || kind == "test_result" {
-			return nil, core.E("draft_revision_not_allowed", 409)
+		if status != "saved" || kind == "external_test_result" || kind == "test_result" {
+			return nil, core.E("record_revision_not_allowed", 409)
+		}
+		var childExists bool
+		if e := tx.QueryRowContext(r.Context(), "SELECT EXISTS(SELECT 1 FROM records WHERE source_id=? AND patient_id=? AND kind=? AND COALESCE(visit_id,'')=?)", id, patient, kind, visit).Scan(&childExists); e != nil {
+			return nil, e
+		}
+		if childExists {
+			return nil, core.E("conflict", 409)
 		}
 		var b map[string]any
 		json.Unmarshal(in.Body, &b)
@@ -294,12 +305,13 @@ func (s *Service) reviseDraft(w http.ResponseWriter, r *http.Request) {
 				return nil, e
 			}
 		}
-		b["amendment"] = map[string]any{"sourceId": id, "reason": in.Reason}
+		revision := map[string]any{"sourceId": id}
+		if required(in.Reason) {
+			revision["reason"] = in.Reason
+		}
+		b["amendment"] = revision
 		child, e := s.insertRecord(r.Context(), tx, core.ActorFrom(r.Context()), recordInput{patient, visit, kind, json.RawMessage(core.JSON(b))}, id)
 		if e != nil {
-			return nil, e
-		}
-		if _, e = tx.ExecContext(r.Context(), "UPDATE records SET status='superseded',version=version+1 WHERE id=?", id); e != nil {
 			return nil, e
 		}
 		return child, nil

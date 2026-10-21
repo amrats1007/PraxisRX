@@ -2,6 +2,7 @@ import type { Actor } from "./api";
 
 export const isRetiredPermission = (permission: string) =>
   [
+    "clinical.sign",
     "growth.read",
     "growth.manage",
     "growth.create",
@@ -125,7 +126,6 @@ applicationMutationPermissions.refunds = mutations(
 );
 applicationMutationPermissions.clinical = mutations(
   "clinical.write",
-  "clinical.sign",
   "clinical.restrict",
   "results.capture",
   "vaccinations.administer",
@@ -164,6 +164,7 @@ applicationMutationPermissions.appointments = mutations(
   "appointments.review",
 );
 applicationMutationPermissions.visits = mutations(
+  "visits.finish",
   "visits.manage",
   "queue.manage",
 );
@@ -174,7 +175,7 @@ applicationMutationPermissions.intake = mutations(
 applicationMutationPermissions.results = mutations(
   "results.capture",
   "clinical.write",
-  "clinical.sign",
+  "clinical.restrict",
 );
 applicationMutationPermissions.attachments = ["attachments.upload"];
 applicationMutationPermissions.documents = ["records.print"];
@@ -202,5 +203,5 @@ export function expandedPreset(permissions: string[]) {
         ...(permissionReads[p] ? [permissionReads[p]] : []),
       ]),
     ),
-  ];
+  ].filter((permission) => permission !== "clinical.sign");
 }

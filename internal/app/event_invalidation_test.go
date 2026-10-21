@@ -18,10 +18,11 @@ func TestGuardianReceivesSanitizedClinicalVisibilityInvalidations(t *testing.T) 
 		signedChild                        bool
 		want                               string
 	}{
-		{"record restriction", "record.restrict", "private-record", "signed", false, "record.visibility.changed"},
+		{"record restriction", "record.restrict", "private-record", "saved", false, "record.visibility.changed"},
 		{"restricted ancestor", "record.restrict", "private-record", "superseded", true, "record.visibility.changed"},
-		{"typed result revision", "test.result", "order", "signed", false, "test.visibility.changed"},
-		{"document result revision", "test.attachment", "order", "signed", false, "test.visibility.changed"},
+		{"typed result revision", "test.result", "order", "saved", false, "test.visibility.changed"},
+		{"document result revision", "test.attachment", "order", "saved", false, "test.visibility.changed"},
+		{"result restriction", "test.restrict", "order", "saved", false, "test.visibility.changed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a, _, guardian := fileFixture(t)
@@ -31,7 +32,7 @@ func TestGuardianReceivesSanitizedClinicalVisibilityInvalidations(t *testing.T) 
 			}
 			execFixture(t, a, "INSERT INTO records(id,patient_id,kind,body,status,restricted,signed_at,created_by,created_at) VALUES('private-record','child',?,?,?,1,?,'doctor',?)", kind, body, tc.rootStatus, core.Now(), core.Now())
 			if tc.signedChild {
-				execFixture(t, a, "INSERT INTO records(id,patient_id,kind,body,status,source_id,signed_at,created_by,created_at) VALUES('private-descendant','child','note','{}','signed','private-record',?,'doctor',?)", core.Now(), core.Now())
+				execFixture(t, a, "INSERT INTO records(id,patient_id,kind,body,status,source_id,signed_at,created_by,created_at) VALUES('private-descendant','child','note','{}','saved','private-record',?,'doctor',?)", core.Now(), core.Now())
 			}
 			execFixture(t, a, "UPDATE test_orders SET status='resulted',reviewed_at=NULL WHERE id='order'")
 			execFixture(t, a, "INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES('visibility-event','doctor',?,?,?)", tc.action, tc.resource, core.Now())
@@ -71,7 +72,7 @@ func TestGuardianReceivesSanitizedClinicalVisibilityInvalidations(t *testing.T) 
 
 func TestGuardianRestorationInvalidationHidesItemIDAndUnreviewedResultsStayHidden(t *testing.T) {
 	a, _, _ := fileFixture(t)
-	execFixture(t, a, "INSERT INTO records(id,patient_id,kind,body,status,signed_at,created_by,created_at) VALUES('private-record','child','note','{}','signed',?,'doctor',?)", core.Now(), core.Now())
+	execFixture(t, a, "INSERT INTO records(id,patient_id,kind,body,status,signed_at,created_by,created_at) VALUES('private-record','child','note','{}','saved',?,'doctor',?)", core.Now(), core.Now())
 	execFixture(t, a, "INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES('restore','doctor','record.restrict','private-record',?),('unreviewed','doctor','test.attachment','order',?)", core.Now(), core.Now())
 	events, _, err := a.eventList(t.Context(), core.Actor{ID: "guardian", Portal: "guardian"}, 0)
 	if err != nil || len(events) != 1 || events[0].Action != "record.visibility.changed" || events[0].Resource != "child" {
@@ -184,13 +185,13 @@ func TestReceptionEventScopesFollowPanelPermissions(t *testing.T) {
 		{"appointments.manage", "appointment.book", "private-appointment", "appointment.book", "private-appointment", true},
 		{"appointments.review", "appointment.book", "private-appointment", "reception.followups.changed", "followups", true},
 		{"queue.read", "payment.record", "private-payment", "reception.queue.changed", "queue", true},
-		{"queue.read", "record.sign", "private-record", "reception.queue.changed", "queue", true},
+		{"queue.read", "record.update", "private-record", "reception.queue.changed", "queue", true},
 		{"queue.read", "test.result", "private-order", "reception.queue.changed", "queue", true},
 		{"patients.read", "visit.arrive", "event-child", "visit.arrive", "event-child", true},
 		{"payments.record", "payment.record", "private-payment", "payment.record", "private-payment", true},
-		{"clinical.read", "record.sign", "private-record", "record.sign", "private-record", true},
+		{"clinical.read", "record.update", "private-record", "record.update", "private-record", true},
 		{"visits.intake|payments.record", "payment.cash", "event-child", "payment.cash", "event-child", true},
-		{"visits.intake|clinical.read", "record.sign", "private-record", "record.sign", "private-record", true},
+		{"visits.intake|clinical.read", "record.update", "private-record", "record.update", "private-record", true},
 	} {
 		user := core.Actor{ID: "worker", Portal: "staff", Permissions: strings.Split(tc.permission, "|")}
 		got, visible, err := a.projectEvent(t.Context(), user, "another", Event{ID: "event", Action: tc.action, Resource: tc.resource})

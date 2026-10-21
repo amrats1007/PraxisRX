@@ -341,8 +341,7 @@ export function VisitPreparation({
           (c.resultsRead ||
             c.resultsCreate ||
             c.captureResults ||
-            c.clinicalRead ||
-            can("clinical.sign")) &&
+            c.clinicalRead) &&
           resultsSection}
         {entryOnly &&
           c.queueManage &&

@@ -94,11 +94,7 @@ export function PatientFile({ clinic }: { clinic: Row }) {
       {
         id: "results",
         label: ar ? "النتائج والمرفقات" : "Results and attachments",
-        allowed:
-          c.clinicalRead ||
-          c.resultsRead ||
-          c.uploadAttachments ||
-          can("clinical.sign"),
+        allowed: c.clinicalRead || c.resultsRead || c.uploadAttachments,
       },
       {
         id: "account",
@@ -365,8 +361,8 @@ function PatientClinicalHistory({
         <Card
           title={
             ar
-              ? "ملخص التاريخ المرضي المعتمد"
-              : "Signed longitudinal history summary"
+              ? "ملخص التاريخ المرضي المحفوظ"
+              : "Saved longitudinal history summary"
           }
         >
           <ProfileSummary profile={parse(profile.data.body)?.profile || {}} />

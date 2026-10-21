@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, parse, type Row } from "./api";
-import { Action, CommandForm, Field, State, useApp, useResource } from "./ui";
+import { CommandForm, State, useApp, useResource } from "./ui";
 import { hasPermission } from "./workspace-model";
 import { ExaminationInput, examinationLabel } from "./examination-fields";
 import {
@@ -113,20 +113,7 @@ export function ConfiguredVaccination({
             current={current}
             catalog={catalog.data || {}}
             onSaved={next}
-            manualRevision={!!source}
           />
-          {current?.status === "draft" &&
-            hasPermission(actor, "clinical.sign") && (
-              <Action
-                path={`/staff/records/${current.id}/sign`}
-                body={{ version: current.version }}
-                onDone={(record) => {
-                  if (record?.id) next(record);
-                }}
-              >
-                {t("sign")}
-              </Action>
-            )}
         </State>
       </State>
     </div>
@@ -141,7 +128,6 @@ function VaccinationEditor({
   current,
   catalog,
   onSaved,
-  manualRevision,
 }: {
   patientId: string;
   visitId?: string;
@@ -150,7 +136,6 @@ function VaccinationEditor({
   current?: Row;
   catalog: Row;
   onSaved: (record: Row) => void;
-  manualRevision: boolean;
 }) {
   const { lang, drafts } = useApp(),
     ar = lang === "ar",
@@ -232,17 +217,13 @@ function VaccinationEditor({
           ...(scheduleDoseId ? { scheduleDoseId } : {}),
         };
         const result = current
-          ? await api(
-              `/staff/records/${current.id}${current.status === "draft" ? "" : "/amend"}`,
-              current.status === "draft" ? "PUT" : "POST",
-              {
-                version: current.version,
-                body: nextBody,
-                reason:
-                  v.reason ||
-                  (ar ? "تحديث بيانات التطعيم" : "Update vaccination details"),
-              },
-            )
+          ? await api(`/staff/records/${current.id}`, "PUT", {
+              version: current.version,
+              body: nextBody,
+              reason:
+                v.reason ||
+                (ar ? "تحديث بيانات التطعيم" : "Update vaccination details"),
+            })
           : await api(
               mode === "history"
                 ? "/staff/vaccination-history"
@@ -267,14 +248,6 @@ function VaccinationEditor({
           retain(next, id);
         }}
       />
-      {manualRevision && (
-        <Field
-          name="reason"
-          label={ar ? "سبب التعديل" : "Reason"}
-          type="textarea"
-          required
-        />
-      )}
     </CommandForm>
   );
 }

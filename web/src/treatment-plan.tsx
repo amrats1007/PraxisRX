@@ -67,12 +67,9 @@ export function TreatmentPlan({
                 throw new Error(
                   ar ? "أدخل خطة العلاج" : "Enter the treatment plan",
                 );
-              const signed = current?.status === "signed";
               const record = await api(
-                current
-                  ? `/staff/records/${current.id}${signed ? "/amend" : ""}`
-                  : "/staff/records",
-                current && !signed ? "PUT" : "POST",
+                current ? `/staff/records/${current.id}` : "/staff/records",
+                current ? "PUT" : "POST",
                 current
                   ? {
                       version: current.version,

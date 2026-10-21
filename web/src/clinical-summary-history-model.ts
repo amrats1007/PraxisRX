@@ -6,10 +6,7 @@ export function currentSummaryRecords(rows: Row[], kind: string) {
   const matching = rows.filter((row) => row.kind === kind);
   const replaced = new Set(matching.map((row) => row.sourceId).filter(Boolean));
   return matching
-    .filter(
-      (row) =>
-        ["draft", "signed"].includes(row.status) && !replaced.has(row.id),
-    )
+    .filter((row) => row.status === "saved" && !replaced.has(row.id))
     .sort(
       (a, b) =>
         String(b.createdAt || "").localeCompare(String(a.createdAt || "")) ||

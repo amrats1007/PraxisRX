@@ -285,13 +285,8 @@ for (const lang of ["ar", "en"] as const)
       ).toBeVisible();
       const headerBox = (await header.boundingBox())!;
       const editBox = (await header.getByRole("button").boundingBox())!;
-      if (lang === "ar") {
-        expect(editBox.x - headerBox.x).toBeLessThanOrEqual(1);
-      } else {
-        expect(
-          headerBox.x + headerBox.width - editBox.x - editBox.width,
-        ).toBeLessThanOrEqual(1);
-      }
+      expect(Math.abs(editBox.x - headerBox.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(editBox.width - headerBox.width)).toBeLessThanOrEqual(1);
       await expect(
         profile.locator(".patient-contacts-title .lucide-users"),
       ).toHaveCount(1);

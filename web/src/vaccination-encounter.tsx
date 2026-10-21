@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Syringe, CalendarDays } from "lucide-react";
 import { api, parse, type Row } from "./api";
-import { Action, CommandForm, Field, State, useApp, useResource } from "./ui";
+import { CommandForm, Field, State, useApp, useResource } from "./ui";
 import { hasPermission } from "./workspace-model";
 import {
   ConfiguredVaccination,
@@ -501,28 +501,7 @@ function VaccinationEncounterEditor({
             </section>
           );
         })}
-        {history?.status === "signed" && (
-          <Field name="reason" label={ar ? "سبب التعديل" : "Reason"} required />
-        )}
       </CommandForm>
-      {history &&
-        [history, next].some((r) => r?.status === "draft") &&
-        hasPermission(actor, "clinical.sign") && (
-          <Action
-            path="/staff/vaccination-encounters/sign"
-            disabled={conflict || dirty}
-            body={{
-              patientId,
-              visitId: visitId || "",
-              mode: "administration",
-              history: { id: history.id, version: history.version },
-              ...(next ? { next: { id: next.id, version: next.version } } : {}),
-            }}
-            onDone={onSaved}
-          >
-            {t("sign")}
-          </Action>
-        )}
     </>
   );
 }

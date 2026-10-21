@@ -38,30 +38,30 @@ func TestGuardianNotificationsRespectRestrictionAncestryAndResultReview(t *testi
 		id, kind, body, source string
 		restricted             int
 	}{{"source", "note", "{}", "", 1}, {"amendment", "note", "{}", "source", 0}, {"result", "test_result", `{"testOrderId":"order"}`, "", 0}, {"visible", "note", "{}", "", 0}} {
-		execFixture(t, a, "INSERT INTO records(id,patient_id,kind,body,status,restricted,source_id,created_by,created_at) VALUES(?,'child',?,?,'signed',?,?, 'doctor',?)", r.id, r.kind, r.body, r.restricted, nullable(r.source), core.Now())
+		execFixture(t, a, "INSERT INTO records(id,patient_id,kind,body,status,restricted,source_id,created_by,created_at) VALUES(?,'child',?,?,'saved',?,?, 'doctor',?)", r.id, r.kind, r.body, r.restricted, nullable(r.source), core.Now())
 	}
 	execFixture(t, a, "INSERT INTO test_orders(id,patient_id,name,category,created_at) VALUES('order','child','CBC','lab',?)", core.Now())
-	if a.visibleEvent(ctx, g, "doctor", "record.sign", "amendment") {
+	if a.visibleEvent(ctx, g, "doctor", "record.update", "amendment") {
 		t.Fatal("restricted source exposed through notification")
 	}
-	if a.visibleEvent(ctx, g, "doctor", "record.sign", "result") {
+	if a.visibleEvent(ctx, g, "doctor", "record.update", "result") {
 		t.Fatal("unreviewed result exposed through notification")
 	}
 	if err := a.fileScope(ctx, a.Engine.DB, g, "child", "result", "", "", "doctor", false); err == nil {
 		t.Fatal("unreviewed result attachment authorized")
 	}
-	execFixture(t, a, "UPDATE test_orders SET status='reviewed',reviewed_at=? WHERE id='order'", core.Now())
-	if !a.visibleEvent(ctx, g, "doctor", "record.sign", "result") {
+	execFixture(t, a, "UPDATE test_orders SET status='resulted',created_at=? WHERE id='order'", core.Now())
+	if !a.visibleEvent(ctx, g, "doctor", "record.update", "result") {
 		t.Fatal("reviewed result missing")
 	}
-	if !a.visibleEvent(ctx, g, "doctor", "record.sign", "visible") {
+	if !a.visibleEvent(ctx, g, "doctor", "record.update", "visible") {
 		t.Fatal("signed record missing")
 	}
 	execFixture(t, a, "UPDATE bindings SET revoked_at=? WHERE id='binding'", core.Now())
 	if !a.visibleEvent(ctx, g, "doctor", "binding.revoke", "binding") {
 		t.Fatal("guardian did not receive access revocation metadata")
 	}
-	if a.visibleEvent(ctx, g, "doctor", "record.sign", "visible") {
+	if a.visibleEvent(ctx, g, "doctor", "record.update", "visible") {
 		t.Fatal("revocation failed")
 	}
 }

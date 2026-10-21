@@ -4,6 +4,8 @@ import {
   applicationMutationPermissions,
   hasOperation,
   resourceAccess,
+  expandedPreset,
+  isRetiredPermission,
 } from "../src/permissions";
 import { receptionCapabilities } from "../src/reception-model";
 import { receptionCommandPermissions } from "../src/reception-state";
@@ -61,6 +63,26 @@ test("retired growth grants cannot restore removed administration applications",
     expect(apps).not.toContain(id);
     expect(applicationMutationPermissions).not.toHaveProperty(id);
   }
+});
+
+test("retired clinical signing cannot grant mutation and consultation finish belongs only to visits", () => {
+  const legacy = actor(["clinical.sign", "results.read"]);
+  expect(isRetiredPermission("clinical.sign")).toBe(true);
+  expect(expandedPreset(["clinical.sign", "clinical.read"])).toEqual([
+    "clinical.read",
+  ]);
+  for (const rights of Object.values(applicationMutationPermissions)) {
+    expect(rights).not.toContain("clinical.sign");
+    expect(rights.some((right) => hasOperation(legacy, right))).toBe(false);
+  }
+  expect(applicationMutationPermissions.visits).toContain("visits.finish");
+  expect(applicationMutationPermissions.clinical).not.toContain(
+    "visits.finish",
+  );
+  expect(applicationMutationPermissions.results).not.toContain("visits.finish");
+  expect(receptionCapabilities(actor(["clinical.sign"])).resultsRead).toBe(
+    false,
+  );
 });
 test("reception read capabilities never enable a business command", () => {
   const reader = actor([

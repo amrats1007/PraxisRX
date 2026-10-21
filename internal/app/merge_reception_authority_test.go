@@ -28,7 +28,7 @@ func TestMergeReceptionActualHTTPRequiresReadAndMergeBeforeReplay(t *testing.T) 
 func TestMergeRetainedSourceBindingNeverGrantsTargetRecord(t *testing.T) {
 	a, doctor, parent := fileFixture(t)
 	execFixture(t, a, `INSERT INTO patients(id,name,created_at) VALUES('target','Same synthetic child',?)`, core.Now())
-	execFixture(t, a, `INSERT INTO records(id,patient_id,kind,body,status,created_by,created_at) VALUES('target-record','target','note','{"text":"Target original source"}','signed','doctor',?)`, core.Now())
+	execFixture(t, a, `INSERT INTO records(id,patient_id,kind,body,status,created_by,created_at) VALUES('target-record','target','note','{"text":"Target original source"}','saved','doctor',?)`, core.Now())
 	body := `{"version":1,"targetId":"target","reason":"Synthetic duplicate","bindingResolutions":[{"bindingId":"binding","action":"retain-source","reason":"Original proof"}]}`
 	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/patients/child/merge", "guardian-scope-merge", body), 200)
 	fileStatus(t, fileJSON(t, a, parent, "GET", "/api/v1/guardian/records?patientId=target", "", ""), 404)

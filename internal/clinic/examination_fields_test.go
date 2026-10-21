@@ -29,10 +29,10 @@ func TestExaminationConfiguredFieldsAndImmutableDefinitions(t *testing.T) {
 	if len(body["fields"].([]any)) != 5 || body["fields"].([]any)[0].(map[string]any)["nameEn"] != "General condition" {
 		t.Fatal(body)
 	}
-	h.expect("staff", "records/"+id+"/sign", `{"version":1}`, "sign-configured", 200)
+	h.savedRecord(id)
 	h.db.Exec(`UPDATE settings SET value='{"examinationFields":[]}' WHERE key='clinicalMasterData'`)
-	revision := h.create("records/"+id+"/amend", `{"version":2,"reason":"Correct examination","body":{"answers":{"general":"Updated finding","chest":"a","score":1,"checked":true,"multiple":[]}}}`, "amend-configured")
-	h.expect("staff", "records/"+revision+"/sign", `{"version":1}`, "sign-retired-exam", 200)
+	revision := h.update("records/"+id, `{"version":1,"reason":"Correct examination","body":{"answers":{"general":"Updated finding","chest":"a","score":1,"checked":true,"multiple":[]}}}`, "amend-configured")
+	h.savedRecord(revision)
 	var original string
 	h.db.QueryRow("SELECT body FROM records WHERE id=?", id).Scan(&original)
 	if original != raw {

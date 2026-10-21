@@ -317,7 +317,7 @@ func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 			return core.E("forbidden", 403)
 		}
 		var n int
-		if err := tx.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM records r WHERE r.id=? AND "+core.ExternalSignedRecord, r.PathValue("id")).Scan(&n); err != nil {
+		if err := tx.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM records r WHERE r.id=? AND "+core.ExternalSavedRecord, r.PathValue("id")).Scan(&n); err != nil {
 			return err
 		}
 		if n != 1 {
@@ -330,18 +330,17 @@ func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 		if actor.Portal != "staff" || !(actor.Can("records.read") || actor.Can("clinical.read")) {
 			return nil, core.E("forbidden", 403)
 		}
-		var patient, body, kind, status, name, dob, signedAt, createdAt, physician string
+		var patient, body, status, name, dob, createdAt, physician string
 		var dobEstimated bool
 		var version int64
-		err := tx.QueryRowContext(r.Context(), "SELECT r.patient_id,r.body,r.kind,r.status,r.version,p.name,p.dob,p.dob_estimated,coalesce(r.signed_at,''),r.created_at,coalesce(CASE WHEN r.kind='prescription' AND r.status='draft' THEN creator.name ELSE u.name END,'') FROM records r JOIN patients p ON p.id=r.patient_id LEFT JOIN users u ON u.id=r.signed_by LEFT JOIN users creator ON creator.id=r.created_by WHERE r.id=? AND "+core.ExternalSignedRecord, r.PathValue("id")).Scan(&patient, &body, &kind, &status, &version, &name, &dob, &dobEstimated, &signedAt, &createdAt, &physician)
+		err := tx.QueryRowContext(r.Context(), "SELECT r.patient_id,r.body,r.status,r.version,p.name,p.dob,p.dob_estimated,r.created_at,coalesce(creator.name,'') FROM records r JOIN patients p ON p.id=r.patient_id LEFT JOIN users creator ON creator.id=r.created_by WHERE r.id=? AND "+core.ExternalSavedRecord, r.PathValue("id")).Scan(&patient, &body, &status, &version, &name, &dob, &dobEstimated, &createdAt, &physician)
 		if err != nil {
 			return nil, err
 		}
-		savedPrescription := kind == "prescription" && status == "draft"
-		if (!savedPrescription && (status != "signed" || signedAt == "")) || name == "" || dob == "" {
-			return nil, core.E("signed_patient_context_required", 409)
+		if status != "saved" || name == "" || dob == "" {
+			return nil, core.E("saved_patient_context_required", 409)
 		}
-		if savedPrescription && p.Version == nil {
+		if p.Version == nil {
 			return nil, core.E("version_required", 400)
 		}
 		if p.Version != nil && *p.Version != version {
@@ -358,16 +357,9 @@ func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 		if err = json.Unmarshal([]byte(body), &clinical); err != nil {
 			return nil, err
 		}
-		recordAt := signedAt
-		if savedPrescription {
-			recordAt = createdAt
-		}
-		recordTime, err := time.Parse(time.RFC3339Nano, recordAt)
+		recordTime, err := time.Parse(time.RFC3339Nano, createdAt)
 		if err != nil {
-			if savedPrescription {
-				return nil, core.E("invalid_record_timestamp", 422)
-			}
-			return nil, core.E("invalid_signature_timestamp", 422)
+			return nil, core.E("invalid_record_timestamp", 422)
 		}
 		zone, err := time.LoadLocation("Africa/Cairo")
 		if err != nil {
@@ -528,7 +520,7 @@ func (s *Service) artifact(w http.ResponseWriter, r *http.Request) {
 	a := core.ActorFrom(r.Context())
 	var blob, hash, patient, status string
 	var restricted int
-	err := s.e.DB.QueryRowContext(r.Context(), "SELECT a.blob_key,a.hash,a.patient_id,r.status,r.restricted FROM print_artifacts a JOIN records r ON r.id=a.record_id WHERE a.id=? AND a.patient_id=r.patient_id AND "+core.ExternalSignedRecord, r.PathValue("id")).Scan(&blob, &hash, &patient, &status, &restricted)
+	err := s.e.DB.QueryRowContext(r.Context(), "SELECT a.blob_key,a.hash,a.patient_id,r.status,r.restricted FROM print_artifacts a JOIN records r ON r.id=a.record_id WHERE a.id=? AND a.patient_id=r.patient_id AND "+core.ExternalSavedRecord, r.PathValue("id")).Scan(&blob, &hash, &patient, &status, &restricted)
 	if err != nil {
 		core.Fail(w, r, docError(err))
 		return
@@ -540,7 +532,7 @@ func (s *Service) artifact(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var visible int
-		err = s.e.DB.QueryRowContext(r.Context(), "SELECT count(*) FROM print_artifacts a JOIN records r ON r.id=a.record_id WHERE a.id=? AND a.patient_id=r.patient_id AND "+guardianRecordVisibility+" AND EXISTS(SELECT 1 FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.guardian_id=? AND b.patient_id=r.patient_id AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1)", r.PathValue("id"), a.ID).Scan(&visible)
+		err = s.e.DB.QueryRowContext(r.Context(), "SELECT count(*) FROM print_artifacts a JOIN records r ON r.id=a.record_id WHERE a.id=? AND a.patient_id=r.patient_id AND "+guardianArtifactVisibility+" AND EXISTS(SELECT 1 FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.guardian_id=? AND b.patient_id=r.patient_id AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1)", r.PathValue("id"), a.ID).Scan(&visible)
 		if err != nil {
 			core.Fail(w, r, err)
 			return

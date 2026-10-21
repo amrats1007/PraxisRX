@@ -31,7 +31,7 @@ func TestBoundedHistoryPaginationAndOlderRecordDetailRetainAllAuthorizedRows(t *
 	}
 	for i := 0; i < 535; i++ {
 		id := fmt.Sprintf("history%04d", i)
-		if _, err = tx.Exec("INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES(?,'p','note','{}','signed','s','2026-10-06T09:00:00Z','s','2026-10-06T09:00:00Z')", id); err != nil {
+		if _, err = tx.Exec("INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES(?,'p','note','{}','saved','s','2026-10-06T09:00:00Z','s','2026-10-06T09:00:00Z')", id); err != nil {
 			t.Fatal(err)
 		}
 		if _, err = tx.Exec("INSERT INTO test_orders(id,patient_id,name,category,created_at) VALUES(?,'p','Test','lab','2026-10-06T09:00:00Z')", id); err != nil {
@@ -96,15 +96,15 @@ func TestGuardianRecordDetailEnforcesOriginalBindingAndRestrictionAncestry(t *te
 	h.db.Exec("INSERT INTO patients(id,name,created_at) VALUES('q','Other','2026-10-06T09:00:00Z')")
 	h.db.Exec("UPDATE patients SET canonical_id='q' WHERE id='p'")
 	for _, q := range []string{
-		`INSERT INTO records(id,patient_id,kind,body,status,restricted,created_by,created_at) VALUES('unrelated','q','note','{}','signed',0,'s','2026-10-06T09:00:00Z'),('source','p','note','{}','signed',1,'s','2026-10-06T09:00:00Z'),('draft','p','note','{}','draft',0,'s','2026-10-06T09:00:00Z')`,
-		`INSERT INTO records(id,patient_id,kind,body,status,source_id,created_by,created_at) VALUES('child','p','note','{}','signed','source','s','2026-10-06T09:00:00Z')`,
+		`INSERT INTO records(id,patient_id,kind,body,status,restricted,created_by,created_at) VALUES('unrelated','q','note','{}','saved',0,'s','2026-10-06T09:00:00Z'),('source','p','note','{}','saved',1,'s','2026-10-06T09:00:00Z'),('draft','p','note','{}','draft',0,'s','2026-10-06T09:00:00Z')`,
+		`INSERT INTO records(id,patient_id,kind,body,status,source_id,created_by,created_at) VALUES('child','p','note','{}','saved','source','s','2026-10-06T09:00:00Z')`,
 		`INSERT INTO test_orders(id,patient_id,name,category,status,created_at) VALUES('order','p','Test','lab','resulted','2026-10-06T09:00:00Z')`,
-		`INSERT INTO records(id,patient_id,kind,body,status,created_by,created_at) VALUES('result','p','test_result','{"testOrderId":"order"}','signed','s','2026-10-06T09:00:00Z')`} {
+		`INSERT INTO records(id,patient_id,kind,body,status,created_by,created_at) VALUES('result','p','test_result','{"testOrderId":"order"}','saved','s','2026-10-06T09:00:00Z')`} {
 		if _, err := h.db.Exec(q); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, id := range []string{"unrelated", "source", "child", "draft", "result"} {
+	for _, id := range []string{"unrelated", "source", "child", "draft"} {
 		code, out, _ := pageCall(h, "guardian", "records/"+id)
 		if code != 404 {
 			t.Fatal(id, code, out)
@@ -114,11 +114,10 @@ func TestGuardianRecordDetailEnforcesOriginalBindingAndRestrictionAncestry(t *te
 			t.Fatal(id, code)
 		}
 	}
-	h.db.Exec("UPDATE test_orders SET status='reviewed' WHERE id='order'")
-	if _, err := h.db.Exec(`INSERT INTO test_orders(id,patient_id,name,category,status,created_at) VALUES('foreign-order','q','Other result','lab','reviewed','2026-10-06T09:00:00Z')`); err != nil {
+	if _, err := h.db.Exec(`INSERT INTO test_orders(id,patient_id,name,category,status,created_at) VALUES('foreign-order','q','Other result','lab','resulted','2026-10-06T09:00:00Z')`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.db.Exec(`INSERT INTO records(id,patient_id,kind,body,status,created_by,created_at) VALUES('mismatched','p','test_result','{"testOrderId":"foreign-order"}','signed','s','2026-10-06T09:00:00Z')`); err != nil {
+	if _, err := h.db.Exec(`INSERT INTO records(id,patient_id,kind,body,status,created_by,created_at) VALUES('mismatched','p','test_result','{"testOrderId":"foreign-order"}','saved','s','2026-10-06T09:00:00Z')`); err != nil {
 		t.Fatal(err)
 	}
 	if code, _, _ := pageCall(h, "guardian", "records/mismatched"); code != 404 {

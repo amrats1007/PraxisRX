@@ -8,8 +8,8 @@ const code = buildSync({
     contents: `
 import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {ClinicalProfile} from './src/clinical-history';import {AppContext} from './src/ui';import {dictionary} from './src/i18n';
 const lang=document.body.dataset.lang;
-const app={lang,t:k=>dictionary[lang][k]||k,actor:{id:'physician',portal:'staff',permissions:['clinical.create','clinical.write','clinical.read']},online:true,refresh:0,epochs:{},accessRevision:0,drafts:{current:{}},receptionDrafts:{current:{}},receptionAccessPending:false,notify:()=>{},changed:()=>{}};
-function Fixture(){const [revision,setRevision]=useState();window.replaceRevision=setRevision;return <AppContext.Provider value={app}><ClinicalProfile patientId="synthetic-child" revision={revision}/></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
+const app={lang,t:k=>dictionary[lang][k]||k,actor:{id:'physician',portal:'staff',permissions:JSON.parse(document.body.dataset.permissions||'null')||['clinical.create','clinical.write','clinical.read']},online:true,refresh:0,epochs:{},accessRevision:0,drafts:{current:{}},receptionDrafts:{current:{}},receptionAccessPending:false,notify:()=>{},changed:()=>{}};
+function Fixture(){const [revision,setRevision]=useState();window.replaceRevision=setRevision;return <AppContext.Provider value={app}><ClinicalProfile patientId="synthetic-child" visitId={document.body.dataset.visitId} revision={revision}/></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
   bundle: true,
   platform: "browser",
@@ -19,7 +19,7 @@ function Fixture(){const [revision,setRevision]=useState();window.replaceRevisio
   write: false,
 }).outputFiles[0].text;
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} first clinical profile is editable and its saved draft requires Edit for further changes`, async ({
+  test(`${lang} first clinical profile is editable and its saved record requires Edit for further changes`, async ({
     page,
   }) => {
     const writes: { path: string; method: string; body: any }[] = [];
@@ -43,7 +43,7 @@ for (const lang of ["ar", "en"] as const) {
               id: "saved-profile",
               patientId: "synthetic-child",
               kind: "longitudinal_history",
-              status: "draft",
+              status: "saved",
               version: body.version ? body.version + 1 : 1,
               body: body.body || { profile: body.profile },
             },
@@ -93,7 +93,7 @@ for (const lang of ["ar", "en"] as const) {
       (window as any).replaceRevision({
         id: "saved-profile",
         patientId: "synthetic-child",
-        status: "draft",
+        status: "saved",
         version: 4,
         body: { profile: { birthHistory: "Newer authoritative history" } },
       }),
@@ -111,3 +111,162 @@ for (const lang of ["ar", "en"] as const) {
     });
   });
 }
+
+for (const scenario of [
+  "saved revision",
+  "merged patient",
+  "legacy without create",
+  "exact visit record",
+  "new visit from restricted history",
+] as const)
+  test(`medical history preserves visit ownership for ${scenario}`, async ({
+    page,
+  }) => {
+    const writes: any[] = [];
+    const profile = (text: string) => ({
+      profile: {
+        birthHistory: text,
+        allergyAssessment: "unknown",
+        allergies: [],
+        conditionAssessment: "unknown",
+        chronicConditions: [],
+      },
+    });
+    const legacy = {
+      id: "legacy",
+      patientId: "synthetic-child",
+      kind: "longitudinal_history",
+      status: "saved",
+      version: 1,
+      createdAt: "2026-10-21T10:00:00Z",
+      body: profile("Legacy history"),
+    };
+    const selected = {
+      ...legacy,
+      id: "selected",
+      visitId: "selected-visit",
+      createdAt: "2026-10-20T10:00:00Z",
+      body: profile("Selected visit history"),
+    };
+    await page.route(
+      "https://clinical-edit.praxisrx.invalid/**",
+      async (route) => {
+        const request = route.request(),
+          path = new URL(request.url()).pathname;
+        if (!path.startsWith("/api/"))
+          return route.fulfill({
+            contentType: "text/html",
+            body: `<body data-lang="en" ${scenario === "saved revision" ? "" : 'data-visit-id="selected-visit"'} ${scenario === "legacy without create" ? `data-permissions='["clinical.read","clinical.write"]'` : ""}><div id="root"></div></body>`,
+          });
+        if (request.method() === "GET")
+          return route.fulfill({
+            json: {
+              data: path.endsWith("/records")
+                ? scenario === "exact visit record"
+                  ? [legacy, selected]
+                  : scenario === "legacy without create"
+                    ? [legacy]
+                    : []
+                : path.endsWith("/clinical-profiles") &&
+                    scenario === "legacy without create"
+                  ? legacy
+                  : null,
+            },
+          });
+        const body = request.postDataJSON();
+        writes.push({ path, body });
+        return route.fulfill({
+          json: {
+            data: {
+              ...selected,
+              id: "saved",
+              patientId: body.patientId,
+              visitId: body.visitId,
+              body: { profile: body.profile },
+            },
+          },
+        });
+      },
+    );
+    await page.goto("https://clinical-edit.praxisrx.invalid/");
+    await page.addScriptTag({ content: code });
+    if (scenario === "legacy without create") {
+      await expect(page.locator(".medical-history-card")).toContainText(
+        "Legacy history",
+      );
+      await expect(
+        page.getByRole("button", { name: "Save", exact: true }),
+      ).toHaveCount(0);
+      await expect(page.locator(".medical-history-card")).toContainText(
+        "requires permission to create",
+      );
+      expect(writes).toEqual([]);
+      return;
+    }
+    if (scenario === "exact visit record") {
+      await expect(page.locator('[name="birthHistory"]')).toHaveValue(
+        "Selected visit history",
+      );
+      return;
+    }
+    await page.evaluate(
+      ({ merged, body }) =>
+        (window as any).replaceRevision({
+          id: "signed",
+          patientId: merged ? "merged-source" : "synthetic-child",
+          visitId: "source-visit",
+          status: "saved",
+          restricted: true,
+          version: 2,
+          body,
+        }),
+      {
+        merged: scenario === "merged patient",
+        body: profile("Saved history"),
+      },
+    );
+    const birth = page.locator('[name="birthHistory"]');
+    if (scenario === "merged patient") {
+      await expect(birth).toHaveValue("");
+      await expect(birth).toBeEditable();
+      await expect(page.locator(".medical-history-card")).toContainText(
+        "independent history for the current patient file",
+      );
+    } else {
+      await expect(birth).toBeDisabled();
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+    }
+    await birth.fill("Reviewed history");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(() => writes.length).toBe(1);
+    if (scenario === "saved revision") {
+      expect(writes[0]).toMatchObject({
+        path: "/api/v1/staff/records/signed",
+        body: {
+          version: 2,
+          body: { profile: { birthHistory: "Reviewed history" } },
+        },
+      });
+      expect(writes[0].body.sourceId).toBeUndefined();
+    } else {
+      expect(writes[0]).toMatchObject({
+        path: "/api/v1/staff/clinical-profiles",
+        body: { patientId: "synthetic-child", visitId: "selected-visit" },
+      });
+      if (scenario === "merged patient") {
+        expect(writes[0].body.sourceId).toBeUndefined();
+        expect(writes[0].body.version).toBeUndefined();
+      }
+    }
+    if (scenario === "new visit from restricted history") {
+      expect(writes[0]).toMatchObject({
+        path: "/api/v1/staff/clinical-profiles",
+        body: {
+          patientId: "synthetic-child",
+          visitId: "selected-visit",
+          sourceId: "signed",
+          version: 2,
+        },
+      });
+    }
+  });

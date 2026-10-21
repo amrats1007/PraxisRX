@@ -5,10 +5,7 @@ import { useApp } from "./ui";
 import { hasPermission } from "./workspace-model";
 import { PatientName } from "./patient-name";
 import Modal from "./modal";
-import {
-  useApplicationMutation,
-  useApplicationOpen,
-} from "./application-access";
+import { useApplicationMutation } from "./application-access";
 
 export function FinishConsultation({
   visit,
@@ -19,14 +16,13 @@ export function FinishConsultation({
 }) {
   const { actor, lang, online, changed, notify } = useApp(),
     ar = lang === "ar";
-  const clinicalWritable = useApplicationMutation("clinical");
-  const visitsOpen = useApplicationOpen("visits");
+  const visitsWritable = useApplicationMutation("visits");
   const [open, setOpen] = useState(false),
     [version, setVersion] = useState(0),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const running = useRef(false),
-    allowed = hasPermission(actor, "clinical.sign");
+    allowed = hasPermission(actor, "visits.finish");
   if (!allowed || visit.status !== "in_room") return null;
   const unsaved = hasUnsaved(),
     stale = open && version !== visit.version;
@@ -35,8 +31,7 @@ export function FinishConsultation({
       running.current ||
       !online ||
       !allowed ||
-      !clinicalWritable ||
-      !visitsOpen ||
+      !visitsWritable ||
       hasUnsaved() ||
       stale
     )
@@ -45,9 +40,8 @@ export function FinishConsultation({
     setBusy(true);
     setError("");
     try {
-      await api(`/staff/visits/${visit.id}/finalize`, "POST", {
+      await api(`/staff/visits/${visit.id}/finish`, "POST", {
         version,
-        exitRoom: true,
       });
       setOpen(false);
       notify(
@@ -72,7 +66,7 @@ export function FinishConsultation({
           (ar ? "إنهاء الكشف: " : "Finish consultation: ") + visit.patientName
         }
         title={ar ? "إنهاء الكشف" : "Finish consultation"}
-        disabled={!online || busy || !clinicalWritable || !visitsOpen}
+        disabled={!online || busy || !visitsWritable}
         onClick={(e) => {
           e.stopPropagation();
           setVersion(visit.version);
@@ -124,14 +118,7 @@ export function FinishConsultation({
             <button
               type="button"
               className="primary"
-              disabled={
-                busy ||
-                !online ||
-                unsaved ||
-                stale ||
-                !clinicalWritable ||
-                !visitsOpen
-              }
+              disabled={busy || !online || unsaved || stale || !visitsWritable}
               onClick={finish}
             >
               {ar ? "إنهاء الكشف" : "Finish consultation"}

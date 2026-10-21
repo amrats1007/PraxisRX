@@ -1,7 +1,101 @@
 import { test, expect, type Page } from "@playwright/test";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 // Synthetic API responses exercise the real portal shell and components.
 test.use({ serviceWorkers: "block" });
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} verified guardian sees ordinary saved records and received results without approval`, async ({
+    page,
+  }) => {
+    await portal(page, { lang });
+    const calls: string[] = [];
+    await page.route("**/api/v1/guardian/records?*", (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              id: "saved-note",
+              patientId: child.id,
+              visitId: "visit-a",
+              kind: "note",
+              status: "saved",
+              version: 2,
+              restricted: false,
+              body: { diagnosis: "Current saved finding" },
+            },
+          ],
+        },
+      }),
+    );
+    await page.route("**/api/v1/guardian/test-orders?*", (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              id: "received-cbc",
+              patientId: child.id,
+              visitId: "visit-a",
+              name: "Synthetic CBC",
+              status: "resulted",
+              version: 3,
+              result: { text: "Received result immediately available" },
+            },
+          ],
+        },
+      }),
+    );
+    await page.route("**/api/v1/guardian/attachments?*", (route) => {
+      calls.push(new URL(route.request().url()).pathname);
+      return route.fulfill({
+        json: {
+          data: [
+            {
+              id: "result-file",
+              patientId: child.id,
+              testOrderId: "received-cbc",
+              name: "CBC-report.pdf",
+            },
+          ],
+        },
+      });
+    });
+    await page
+      .getByRole("button", {
+        name:
+          lang === "ar"
+            ? "السجل الطبي للطفل Synthetic Child"
+            : "Medical records for Synthetic Child",
+        exact: true,
+      })
+      .click();
+    await expect(
+      page.getByText("Current saved finding", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", {
+        name: /Sign record|Review and approve|توقيع السجل|اعتماد النتيجة/,
+      }),
+    ).toHaveCount(0);
+    await page
+      .getByRole("button", {
+        name: lang === "ar" ? "الفحوصات" : "Tests",
+        exact: true,
+      })
+      .click();
+    await expect(
+      page.getByText("Received result immediately available", { exact: true }),
+    ).toBeVisible();
+    await page
+      .locator("summary")
+      .filter({ hasText: lang === "ar" ? "المرفقات" : "Attachments" })
+      .click();
+    await expect(
+      page.getByText("CBC-report.pdf", { exact: true }),
+    ).toBeVisible();
+    expect(calls).toContain("/api/v1/guardian/attachments");
+  });
+}
 
 const child = {
   id: "synthetic-child",
@@ -36,6 +130,7 @@ async function portal(
     policiesAcknowledged?: boolean;
   } = {},
 ) {
+  await serveRegistrationBuild(page);
   // At this UTC time the clinic's Cairo calendar is already October 12.
   await page.clock.install({ time: new Date("2026-10-11T22:00:00Z") });
   await page.addInitScript((lang) => {

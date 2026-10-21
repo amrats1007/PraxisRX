@@ -85,7 +85,6 @@ func (s *Service) visitVaccinationBody(ctx context.Context, tx *sql.Tx, in recor
 
 func (s *Service) registerVaccinationEncounters(mux *http.ServeMux, mw core.Middleware) {
 	s.route(mux, mw, "POST", "staff/vaccination-encounters", "clinical.create|clinical.write", false, s.saveVaccinationEncounter)
-	s.route(mux, mw, "POST", "staff/vaccination-encounters/sign", "clinical.sign", false, s.signVaccinationEncounter)
 }
 
 func vaccinationPartBody(part *vaccinationEncounterPart) (map[string]any, error) {
@@ -122,7 +121,7 @@ func vaccinationEncounterRecord(ctx context.Context, tx *sql.Tx, in vaccinationE
 	if record["patientId"] != in.PatientID || textField(record, "visitId") != in.VisitID || record["kind"] != kind {
 		return nil, core.E("invalid_input", 400)
 	}
-	if record["status"] != "draft" && record["status"] != "signed" {
+	if record["status"] != "saved" {
 		return nil, core.E("conflict", 409)
 	}
 	var child bool
@@ -143,7 +142,7 @@ func currentVaccinationNext(ctx context.Context, tx *sql.Tx, group string) (map[
 		return nil, nil
 	}
 	var id string
-	err := tx.QueryRowContext(ctx, `SELECT id FROM records r WHERE kind='vaccination_recommendation' AND status IN ('draft','signed') AND json_extract(body,'$.vaccinationEncounterId')=? AND NOT EXISTS(SELECT 1 FROM records child WHERE child.source_id=r.id) ORDER BY created_at DESC,id DESC LIMIT 1`, group).Scan(&id)
+	err := tx.QueryRowContext(ctx, `SELECT id FROM records r WHERE kind='vaccination_recommendation' AND status='saved' AND json_extract(body,'$.vaccinationEncounterId')=? AND NOT EXISTS(SELECT 1 FROM records child WHERE child.source_id=r.id) ORDER BY created_at DESC,id DESC LIMIT 1`, group).Scan(&id)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -209,17 +208,11 @@ func (s *Service) saveVaccinationEncounter(w http.ResponseWriter, r *http.Reques
 			}
 			if kind == "vaccination_recommendation" && !vaccinationPartPresent(body) {
 				if previous != nil {
-					if !required(in.Reason) {
-						return nil, core.E("reason_required", 400)
-					}
 					_, err = tx.ExecContext(ctx, `UPDATE records SET status='superseded',version=version+1 WHERE id=?`, part.ID)
 				}
 				return nil, err
 			}
 			if previous != nil {
-				if !required(in.Reason) {
-					return nil, core.E("reason_required", 400)
-				}
 				body["amendment"] = map[string]any{"sourceId": part.ID, "reason": in.Reason}
 			}
 			saveCtx := ctx
@@ -238,11 +231,6 @@ func (s *Service) saveVaccinationEncounter(w http.ResponseWriter, r *http.Reques
 			if _, err = tx.ExecContext(ctx, `UPDATE records SET body=? WHERE id=?`, core.JSON(canonical), record["id"]); err != nil {
 				return nil, err
 			}
-			if previous != nil && previous["status"] == "draft" {
-				if _, err = tx.ExecContext(ctx, `UPDATE records SET status='superseded',version=version+1 WHERE id=?`, part.ID); err != nil {
-					return nil, err
-				}
-			}
 			return one(ctx, tx, "SELECT "+recordCols+" FROM records WHERE id=?", record["id"])
 		}
 		savedHistory, err := save(in.History, historyKind)
@@ -254,60 +242,5 @@ func (s *Service) saveVaccinationEncounter(w http.ResponseWriter, r *http.Reques
 			return nil, err
 		}
 		return map[string]any{"history": savedHistory, "next": savedNext}, nil
-	})
-}
-
-func (s *Service) signVaccinationEncounter(w http.ResponseWriter, r *http.Request) {
-	var in vaccinationEncounterInput
-	if err := core.Decode(r, &in); err != nil {
-		core.Fail(w, r, err)
-		return
-	}
-	s.command(w, r, "record.vaccination_encounter.sign", in.PatientID, in, func(tx *sql.Tx) (any, error) {
-		historyKind, err := in.givenKind()
-		if err != nil {
-			return nil, err
-		}
-		if in.History == nil || in.History.ID == "" {
-			return nil, core.E("invalid_input", 400)
-		}
-		history, err := vaccinationEncounterRecord(r.Context(), tx, in, in.History, historyKind)
-		if err != nil {
-			return nil, err
-		}
-		next, err := currentVaccinationNext(r.Context(), tx, vaccinationEncounterGroup(history))
-		if err != nil {
-			return nil, err
-		}
-		if next != nil && (next["patientId"] != in.PatientID || textField(next, "visitId") != in.VisitID) {
-			return nil, core.E("conflict", 409)
-		}
-		if next != nil && (in.Next == nil || next["id"] != in.Next.ID) || next == nil && in.Next != nil {
-			return nil, core.E("conflict", 409)
-		}
-		sign := func(part *vaccinationEncounterPart, kind string) (map[string]any, error) {
-			record, err := vaccinationEncounterRecord(r.Context(), tx, in, part, kind)
-			if err != nil || record == nil {
-				return record, err
-			}
-			if record["status"] == "draft" {
-				if err = validateClinical(kind, core.JSON(record["body"])); err != nil {
-					return nil, err
-				}
-				if _, err = tx.ExecContext(r.Context(), `UPDATE records SET status='signed',signed_by=?,signed_at=?,version=version+1 WHERE id=?`, core.ActorFrom(r.Context()).ID, s.stamp(), part.ID); err != nil {
-					return nil, err
-				}
-			}
-			return one(r.Context(), tx, "SELECT "+recordCols+" FROM records WHERE id=?", part.ID)
-		}
-		history, err = sign(in.History, historyKind)
-		if err != nil {
-			return nil, err
-		}
-		next, err = sign(in.Next, "vaccination_recommendation")
-		if err != nil {
-			return nil, err
-		}
-		return map[string]any{"history": history, "next": next}, nil
 	})
 }

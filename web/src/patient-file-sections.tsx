@@ -173,9 +173,7 @@ export function PatientResultHistory({
       : null,
   );
   const external = useResource<Row[]>(
-    ["clinical.read", "clinical.sign", "results.capture", "results.read"].some(
-      can,
-    )
+    ["clinical.read", "results.capture", "results.read"].some(can)
       ? `/staff/external-results?${query}`
       : null,
   );
@@ -206,7 +204,6 @@ export function PatientResultHistory({
                       {
                         ordered: ar ? "مطلوبة" : "Ordered",
                         resulted: ar ? "نتيجة مستلمة" : "Result received",
-                        reviewed: ar ? "معتمدة" : "Reviewed",
                       } as Row
                     )[test.status] || test.status}
                   </Badge>

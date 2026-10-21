@@ -49,17 +49,16 @@ func TestAllocationBoundsAndRefundReleasePreserveSignedLedger(t *testing.T) {
 		t.Fatal(data)
 	}
 }
-func TestSupersededUnreviewedResultsDoNotBlockCurrentReviewedOrder(t *testing.T) {
+func TestSupersededResultsDoNotBlockCurrentSavedOrder(t *testing.T) {
 	h := setup(t)
 	order := h.create("test-orders", `{"patientId":"p","name":"CBC","category":"lab"}`, "order")
 	h.expect("staff", "test-orders/"+order+"/result", `{"version":1,"result":{"value":4}}`, "first", 200)
 	h.expect("staff", "test-orders/"+order+"/result", `{"version":2,"result":{"value":5},"reason":"correct lab transcription"}`, "second", 200)
-	h.expect("staff", "test-orders/"+order+"/review", `{"version":3,"restricted":false}`, "review", 200)
 	code, out := h.call("guardian", "GET", "test-orders?patientId=p", "", "")
 	if code != 200 || len(out["data"].([]any)) != 1 {
 		t.Fatal("superseded draft suppressed reviewed current result", code, out)
 	}
 	var result string
-	h.db.QueryRow("SELECT id FROM records WHERE status='signed' AND kind='test_result'").Scan(&result)
-	h.expect("staff", "records/"+result+"/amend", `{"version":2,"body":{"result":{"value":6}},"reason":"correction"}`, "bypass", 409)
+	h.db.QueryRow("SELECT id FROM records WHERE status='saved' AND kind='test_result'").Scan(&result)
+	h.expectUpdate("records/"+result, `{"version":1,"body":{"result":{"value":6}},"reason":"correction"}`, "bypass", 409)
 }

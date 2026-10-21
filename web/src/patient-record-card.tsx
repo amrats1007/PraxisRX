@@ -1,6 +1,6 @@
 import { parse, download, type Row } from "./api";
 import type { ReactNode } from "react";
-import { Clock3, FileText, UserRound } from "lucide-react";
+import { Clock3, FileText } from "lucide-react";
 import { fileDateTime } from "./patient-file-date";
 import {
   More,
@@ -180,9 +180,6 @@ export function PatientRecordCard({
           {t(record.kind === "note" ? "clinicalNote" : record.kind)}
         </>
       }
-      aside={
-        presentation === "file" ? undefined : <Badge>{t(record.status)}</Badge>
-      }
     >
       <div className="record-meta">
         {presentation === "file" ? (
@@ -191,30 +188,9 @@ export function PatientRecordCard({
               <Clock3 size={16} aria-hidden="true" />
               <bdi dir="ltr">{fileDateTime(record.createdAt, lang)}</bdi>
             </span>
-            <span>
-              <UserRound size={16} aria-hidden="true" />
-              {t(record.status)}
-              {record.signedAt &&
-                new Date(record.signedAt).getTime() !==
-                  new Date(record.createdAt).getTime() && (
-                  <>
-                    {" "}
-                    · <bdi dir="ltr">{fileDateTime(record.signedAt, lang)}</bdi>
-                  </>
-                )}
-            </span>
           </>
         ) : (
-          <>
-            {date(record.createdAt, lang)}
-            {record.signedAt && (
-              <>
-                {" "}
-                · {ar ? "تاريخ الاعتماد: " : "Signed: "}
-                {date(record.signedAt, lang)}
-              </>
-            )}
-          </>
+          date(record.createdAt, lang)
         )}
         {record.restricted && (
           <Badge>
@@ -257,9 +233,12 @@ export function PatientExternalResult({
 }) {
   const { actor, lang, notify } = useApp(),
     ar = lang === "ar",
-    allowed = ["clinical.read", "clinical.sign", "results.capture"].some((p) =>
-      hasPermission(actor, p),
-    );
+    allowed = [
+      "clinical.read",
+      "results.read",
+      "results.create",
+      "results.capture",
+    ].some((p) => hasPermission(actor, p));
   const result = useResource<Row>(
       allowed ? `/staff/external-results/${id}` : null,
     ),
@@ -274,12 +253,7 @@ export function PatientExternalResult({
               <p>
                 {(
                   {
-                    captured: ar
-                      ? "بانتظار مراجعة الطبيب"
-                      : "Awaiting doctor review",
-                    reviewed_signed: ar
-                      ? "معتمدة من الطبيب"
-                      : "Reviewed and signed",
+                    captured: ar ? "نتيجة محفوظة" : "Saved result",
                     superseded: ar
                       ? "نتيجة سابقة لها تصحيح"
                       : "Earlier corrected result",

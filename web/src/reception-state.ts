@@ -40,8 +40,6 @@ export type ReceptionCommandStage =
   | "payment.allocate"
   | "transfer.report"
   | "result.restrict"
-  | "result.review.visibility"
-  | "result.review"
   | "result.correct"
   | "result.upload"
   | "external.upload"
@@ -88,12 +86,7 @@ export function receptionCommandPermissions(
     "register.manage": c.recordPayment,
     "payment.allocate": c.recordPayment,
     "transfer.report": c.paymentCreate,
-    "result.restrict":
-      can("clinical.restrict") &&
-      (can("clinical.read") || can("clinical.sign") || c.captureResults),
-    "result.review.visibility":
-      can("clinical.sign") && can("clinical.restrict"),
-    "result.review": can("clinical.sign"),
+    "result.restrict": can("clinical.restrict") && c.resultsRead,
     "result.correct": c.captureResults,
     "result.upload":
       c.uploadAttachments &&
@@ -193,8 +186,6 @@ export function sanitizeReceptionDrafts(
     allocation: commands["payment.allocate"],
     transferReport: commands["transfer.report"],
     resultRestriction: commands["result.restrict"],
-    resultReviewVisibility: commands["result.review.visibility"],
-    resultReview: commands["result.review"],
     externalUpload: commands["external.upload"],
     intake: commands["visit.intake"],
     intakeManual: commands["visit.intake.manual"],
@@ -305,7 +296,7 @@ export function receptionIntakeDrafts(
 function canRetainClinical(actor: Actor) {
   return (
     actor.portal === "staff" &&
-    ["clinical.sign", "clinical.read", "clinical.write"].some(
+    ["clinical.read", "clinical.write", "clinical.create"].some(
       (p) => actor.permissions.includes(p) || actor.permissions.includes("*"),
     )
   );

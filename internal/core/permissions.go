@@ -405,21 +405,31 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 			}
 		}
 		return required, nil
-	case "record.vaccination_encounter.sign":
-		return one("clinical.sign")
+	case "record.sign", "record.vaccination_encounter.sign", "visit.finalize", "test.review", "external.review", "record.amend", "record.revise_draft":
+		return nil, E("clinical_approval_retired", 410)
 	case "vaccine.administer":
 		// Direct administration requires independent clinical authority.
 		return PermissionRequirements{"clinical.create|clinical.write", "clinical.create|vaccinations.administer"}, nil
-	case "record.amend", "record.revise_draft", "test.update":
+	case "record.update", "test.update":
 		return one("clinical.write")
 	case "profile.create":
 		if text("sourceId") != "" {
-			return one("clinical.write")
+			var sourceVisit string
+			err := tx.QueryRowContext(ctx, `SELECT COALESCE(visit_id,'') FROM records WHERE id=? AND patient_id=? AND kind='longitudinal_history'`, text("sourceId"), text("patientId")).Scan(&sourceVisit)
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil, E("invalid_source", 400)
+			}
+			if err != nil {
+				return nil, err
+			}
+			if sourceVisit == text("visitId") {
+				return one("clinical.write")
+			}
 		}
 		return one("clinical.create")
-	case "record.sign", "visit.finalize", "test.review", "external.review":
-		return one("clinical.sign")
-	case "record.restrict":
+	case "visit.finish":
+		return one("visits.finish")
+	case "record.restrict", "test.restrict":
 		return one("clinical.restrict")
 	case "test.cancel":
 		return one("clinical.delete")

@@ -88,10 +88,10 @@ func TestPrescriptionDisplayLanguagesPersistAndReachCanonicalOutput(t *testing.T
 		}
 	}
 	clinical := core.JSON(map[string]any{"medicines": medicines})
-	if _, err := h.s.e.DB.Exec(`INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('language-rx','patient','prescription',?,'signed','staff',?,'staff',?)`, clinical, core.Now(), core.Now()); err != nil {
+	if _, err := h.s.e.DB.Exec(`INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('language-rx','patient','prescription',?,'saved','staff',?,'staff',?)`, clinical, core.Now(), core.Now()); err != nil {
 		t.Fatal(err)
 	}
-	artifact := dataID(t, h.call("staff", "POST", "records/language-rx/print", map[string]any{"templateId": id}))
+	artifact := dataID(t, h.call("staff", "POST", "records/language-rx/print", map[string]any{"templateId": id, "version": 1}))
 	pdf := h.call("staff", "GET", "print-artifacts/"+artifact, nil)
 	for _, want := range []string{"1. دواء عربي", "English dose — 2 — ml — Entered schedule"} {
 		if pdf.Code != 200 || !bytes.Contains(pdf.Body.Bytes(), []byte(utf16hex(want))) {
@@ -159,10 +159,10 @@ func TestPrescriptionDisplayLanguageDefaultMatchesPreviewAndIssuedPDF(t *testing
 					}
 				}
 				clinical := core.JSON(map[string]any{"medicines": medicines})
-				if _, err := h.s.e.DB.Exec(`INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('display-rx','patient','prescription',?,'signed','staff',?,'staff',?)`, clinical, core.Now(), core.Now()); err != nil {
+				if _, err := h.s.e.DB.Exec(`INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('display-rx','patient','prescription',?,'saved','staff',?,'staff',?)`, clinical, core.Now(), core.Now()); err != nil {
 					t.Fatal(err)
 				}
-				artifact := dataID(t, call("records/display-rx/print", map[string]any{"templateId": id}))
+				artifact := dataID(t, call("records/display-rx/print", map[string]any{"templateId": id, "version": 1}))
 				pdf := h.call("staff", "GET", "print-artifacts/"+artifact, nil)
 				for _, want := range []string{"1. " + medicineName, doseName + " — 0 — ml — Entered schedule"} {
 					if pdf.Code != 200 || !bytes.Contains(pdf.Body.Bytes(), []byte(utf16hex(want))) {

@@ -5,10 +5,9 @@ import (
 	"testing"
 )
 
-func TestPatientNumbersExternalResultMetadataPreservesSignedSource(t *testing.T) {
+func TestPatientNumbersExternalResultMetadataPreservesSavedSource(t *testing.T) {
 	h := setup(t)
 	id := h.create("external-results", `{"patientId":"p","visitId":"v","name":"CBC","category":"lab","result":{"value":4}}`, "numeric-external")
-	h.expect("staff", "external-results/"+id+"/review", `{"version":1,"restricted":false}`, "numeric-review", 200)
 	var before, record string
 	if err := h.db.QueryRow(`SELECT record_id FROM external_results WHERE id=?`, id).Scan(&record); err != nil {
 		t.Fatal(err)
@@ -33,6 +32,6 @@ func TestPatientNumbersExternalResultMetadataPreservesSignedSource(t *testing.T)
 	}
 	var after string
 	if err := h.db.QueryRow(`SELECT body FROM records WHERE id=?`, record).Scan(&after); err != nil || after != before {
-		t.Fatal("display metadata rewrote signed evidence", err)
+		t.Fatal("display metadata rewrote saved evidence", err)
 	}
 }
