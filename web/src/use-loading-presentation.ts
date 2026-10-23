@@ -1,4 +1,10 @@
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   activeDataLoadingPresentation,
   registerLoadingPresentation,
@@ -18,5 +24,15 @@ export function useLoadingPresentation(
     subscribeDataLoading,
     activeDataLoadingPresentation,
   );
-  return enabled && active === owner;
+  const eligible = enabled && active === owner;
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!eligible) {
+      setVisible(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setVisible(true), 200);
+    return () => window.clearTimeout(timer);
+  }, [eligible]);
+  return eligible && visible;
 }

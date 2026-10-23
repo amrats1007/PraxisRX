@@ -500,7 +500,7 @@ export function HolidayDateField({
               {ar ? "إعادة المحاولة" : "Retry"}
             </button>
           </span>
-        ) : availability.fetching ? (
+        ) : availability.loading ? (
           <span>{loadingDataText(ar)}</span>
         ) : (
           message ||

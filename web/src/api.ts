@@ -49,9 +49,9 @@ export async function api<T = any>(
   body?: unknown,
   extraHeaders?: Record<string, string>,
   observeResponse?: (response: Response) => void,
-  requestOptions?: { signal?: AbortSignal },
+  requestOptions?: { signal?: AbortSignal; background?: boolean },
 ): Promise<T> {
-  return withDataLoading(async () => {
+  const load = async () => {
     if (!navigator.onLine)
       throw new ApiError(
         "disconnected",
@@ -137,6 +137,13 @@ export async function api<T = any>(
       );
     }
     return result.data;
+  };
+  return requestOptions?.background ? load() : withDataLoading(load);
+}
+// Background reads retain the same connection, authorization and error handling.
+export function backgroundRead<T = any>(path: string): Promise<T> {
+  return api<T>(path, "GET", undefined, undefined, undefined, {
+    background: true,
   });
 }
 export async function download(path: string, filename: string) {

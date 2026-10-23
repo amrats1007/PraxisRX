@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { api, waitForSessionRotation, type Actor, type Row } from "./api";
+import {
+  backgroundRead,
+  waitForSessionRotation,
+  type Actor,
+  type Row,
+} from "./api";
 
 import { eventScopes } from "./event-scopes";
 export function useLive(
@@ -48,7 +53,7 @@ export function useLive(
       )
         return;
       try {
-        const dashboard = await api("/staff/dashboard");
+        const dashboard = await backgroundRead("/staff/dashboard");
         if (
           !stopped &&
           callbacks.current.clinicalEnabled &&
@@ -118,7 +123,7 @@ export function useLive(
           return;
         if (event.action === "session.changed") {
           callbacks.current.onAccessChange();
-          void api("/" + actor.portal + "/auth/me")
+          void backgroundRead("/" + actor.portal + "/auth/me")
             .then((result) => {
               if (!stopped) callbacks.current.onSession(result);
             })
@@ -128,7 +133,7 @@ export function useLive(
           callbacks.current.onAccessChange();
         if (actor.portal === "guardian" && event.action.startsWith("policy.")) {
           callbacks.current.onAccessChange();
-          void api("/guardian/auth/me")
+          void backgroundRead("/guardian/auth/me")
             .then((result) => {
               if (!stopped) callbacks.current.onSession(result);
             })
@@ -164,7 +169,7 @@ export function useLive(
         await waitForSessionRotation();
         if (stopped) return;
         try {
-          const result = await api<{
+          const result = await backgroundRead<{
             actor: Actor;
             policiesAcknowledged?: boolean;
           }>("/" + actor.portal + "/auth/me");

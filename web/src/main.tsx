@@ -30,7 +30,15 @@ import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-500.css";
 import "@fontsource/inter/latin-600.css";
 import "@fontsource/inter/latin-700.css";
-import { api, setCSRF, setLanguage, field, type Actor, type Row } from "./api";
+import {
+  api,
+  backgroundRead,
+  setCSRF,
+  setLanguage,
+  field,
+  type Actor,
+  type Row,
+} from "./api";
 import { dictionary, displayLocale, type Lang } from "./i18n";
 import { AppContext, State, useApp, useResource } from "./ui";
 import {
@@ -337,7 +345,10 @@ function App() {
     window.addEventListener("online", update);
     window.addEventListener("offline", update);
     window.addEventListener("praxisrx-connection", host);
-    const reconnect = setInterval(() => api("/setup").catch(() => {}), 15000);
+    const reconnect = setInterval(
+      () => backgroundRead("/setup").catch(() => {}),
+      15000,
+    );
     if ("serviceWorker" in navigator && import.meta.env.PROD)
       navigator.serviceWorker.register("/sw.js");
     return () => {

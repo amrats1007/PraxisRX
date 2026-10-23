@@ -136,6 +136,13 @@ export function useResource<T = any>(
   const pageLimit = useRef(200);
   useEffect(() => {
     let active = true;
+    // Refresh already displayed data quietly. New identities, pages and retries
+    // after an error still need foreground feedback.
+    const background =
+      loadedPath === path &&
+      loadedAccess === accessRevision &&
+      loadedPage === pages &&
+      !error;
     if (previous.current !== path || loadedAccess !== accessRevision) {
       setData(null);
       setLoadedPath(null);
@@ -145,7 +152,7 @@ export function useResource<T = any>(
     setError("");
     if (!path) return;
     setSettledRequest(null);
-    setLoadingMore(pages > 1);
+    setLoadingMore(pages > 1 && !background);
     const read = async (url: string) => {
       let more = false;
       let limit = 200;
@@ -162,6 +169,7 @@ export function useResource<T = any>(
               200,
           );
         },
+        { background },
       );
       return { data, more, limit };
     };
@@ -239,7 +247,7 @@ export function useResource<T = any>(
         count: Math.max(1, pages - 1),
       }),
     loadMore: () => {
-      if (current && hasMore && !loadingMore)
+      if (current && hasMore && !loadingMore && settledRequest === requestKey)
         setPageRequest({ path, access: accessRevision, count: pages + 1 });
     },
   };
@@ -248,14 +256,19 @@ export function More({
   resource,
   label,
 }: {
-  resource: { hasMore: boolean; loadingMore: boolean; loadMore: () => void };
+  resource: {
+    hasMore: boolean;
+    loadingMore: boolean;
+    fetching?: boolean;
+    loadMore: () => void;
+  };
   label?: string;
 }) {
   const { lang, online } = useApp();
   return resource.hasMore ? (
     <div className="pagination">
       <button
-        disabled={resource.loadingMore || !online}
+        disabled={resource.loadingMore || resource.fetching || !online}
         onClick={resource.loadMore}
       >
         {resource.loadingMore
@@ -276,6 +289,7 @@ export function State({
     reload: () => void;
     hasMore?: boolean;
     loadingMore?: boolean;
+    fetching?: boolean;
     loadMore?: () => void;
     paginationMode?: string;
     hasPrevious?: boolean;
@@ -321,14 +335,20 @@ export function State({
       {resource.paginationMode === "page" && resource.loadMore ? (
         <div className="pagination">
           <button
-            disabled={!resource.hasPrevious || !!resource.loadingMore}
+            disabled={
+              !resource.hasPrevious ||
+              !!resource.loadingMore ||
+              !!resource.fetching
+            }
             onClick={resource.previousPage}
           >
             {t("previousPage")}
           </button>
           <span>{resource.page}</span>
           <button
-            disabled={!resource.hasMore || !!resource.loadingMore}
+            disabled={
+              !resource.hasMore || !!resource.loadingMore || !!resource.fetching
+            }
             onClick={resource.loadMore}
           >
             {t("nextPage")}
@@ -341,6 +361,7 @@ export function State({
             resource={{
               hasMore: resource.hasMore,
               loadingMore: !!resource.loadingMore,
+              fetching: resource.fetching,
               loadMore: resource.loadMore,
             }}
             label={moreLabel}

@@ -22,11 +22,19 @@
   transform: translateX(-50%);
   z-index: 10000;
 }
-.dialog-data-loading {
+.dialog-data-loading-slot {
   position: sticky;
   top: 0;
   z-index: 2;
-  margin: 0 auto 12px;
+  height: 0;
+  pointer-events: none;
+}
+.dialog-data-loading {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
 }
 .global-data-loading svg,
 .dialog-data-loading svg {
