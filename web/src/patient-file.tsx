@@ -14,11 +14,7 @@ import {
 import { PatientRecordCard } from "./patient-record-card";
 import Modal from "./modal";
 import { ProfileSummary } from "./clinical-history";
-import {
-  hasPermission,
-  workspaceNavigation,
-  workspacePageTitle,
-} from "./workspace-model";
+import { hasPermission, workspaceNavigation } from "./workspace-model";
 import {
   receptionCapabilities,
   receptionFinanceAccess,
@@ -156,7 +152,6 @@ export function PatientFile({ clinic }: { clinic: Row }) {
   if (!tabs.length || actor?.mustChangePassword)
     return (
       <>
-        <h1>{workspacePageTitle("patient-file", lang, t)}</h1>
         <p role="status">
           {ar
             ? "لا توجد أقسام ملف مخوّلة لهذا الحساب"

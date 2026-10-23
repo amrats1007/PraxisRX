@@ -174,6 +174,9 @@ func (s *Service) authenticate(r *http.Request, portal string) (core.Actor, stri
 	if json.Unmarshal([]byte(perms), &a.Permissions) != nil {
 		return a, "", core.E("unauthorized", 401)
 	}
+	if err = core.ApplyApplicationAccess(r.Context(), s.e.DB, &a); err != nil {
+		return a, "", err
+	}
 	a.Restricted = restricted == 1
 	return a, csrf, nil
 }
@@ -236,17 +239,27 @@ func (s *Service) Middleware(permission string, h http.HandlerFunc) http.Handler
 			}
 		}
 		if err == nil && portal == "staff" {
-			err = core.E("forbidden", 403)
-			entry := core.PermissionEntry(permission)
-			if r.Method == http.MethodGet || r.Method == http.MethodHead {
-				entry = core.ReadPermissionEntry(permission)
-			}
-			for _, p := range strings.Split(entry, "|") {
-				if p != "" && a.Can(p) {
+			if a.ApplicationLevels != nil && r.Method == http.MethodPost && r.URL.Path == "/api/v1/staff/backups/export" {
+				err = core.RequireApplicationLevel(a, "backup-export", 1)
+			} else {
+				err = core.E("forbidden", 403)
+				entry := core.PermissionEntry(permission)
+				if permission == "" {
 					err = nil
-					break
+				}
+				if r.Method == http.MethodGet || r.Method == http.MethodHead {
+					entry = core.ReadPermissionEntry(permission)
+				}
+				for _, p := range strings.Split(entry, "|") {
+					if p != "" && a.Can(p) {
+						err = nil
+						break
+					}
 				}
 			}
+		}
+		if err == nil && !managedReadAllowed(a, r) {
+			err = core.E("forbidden", 403)
 		}
 		if err != nil {
 			core.Fail(w, r, err)
@@ -298,6 +311,7 @@ func (s *Service) Register(m *http.ServeMux) {
 	m.Handle("GET /api/v1/guardian/policies", s.Middleware("", s.guardianPolicies))
 	m.Handle("POST /api/v1/guardian/policies/acknowledge", s.Middleware("", s.acknowledgePolicies))
 	s.registerApplicationAccess(m)
+	s.registerManagedAccess(m)
 }
 func (s *Service) setupStatus(w http.ResponseWriter, r *http.Request) {
 	var n int
@@ -370,7 +384,7 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 		}
 		defaults["vitals"] = systemVitals
 		defaults["refundPolicy"] = map[string]any{"requireSeparateApprover": false, "instructions": ""}
-		defaults["security"] = map[string]any{"sessionMinutes": 480, "guardianSessionMinutes": 480, "remoteStaffEnabled": false, "remoteGuardianEnabled": false}
+		defaults["security"] = map[string]any{"sessionMinutes": 480, "guardianSessionMinutes": 480, "guardianPortalEnabled": false, "remoteStaffEnabled": false, "remoteGuardianEnabled": false}
 		defaults["backup"] = map[string]any{"intervalMinutes": 15, "directory": s.opt.BackupDirectory, "r2Enabled": false}
 		for key, value := range defaults {
 			if _, err := tx.Exec("INSERT INTO settings(key,value,updated_at) VALUES(?,?,?)", key, core.JSON(value), core.Time(s.e.Now())); err != nil {
@@ -415,6 +429,10 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request, portal string) {
 		return
 	}
 	json.Unmarshal([]byte(perms), &a.Permissions)
+	if err := core.ApplyApplicationAccess(r.Context(), s.e.DB, &a); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	a.Restricted = temp == 1
 	if temp == 1 {
 		end, err := time.Parse(time.RFC3339Nano, expires.String)
@@ -602,6 +620,12 @@ func (s *Service) publicClinic(w http.ResponseWriter, r *http.Request) {
 		json.Unmarshal([]byte(raw), &refund)
 	}
 	result := map[string]any{"configured": err == nil, "clinic": clinic, "visitTypes": types, "policies": s.policyList(r.Context(), true), "paymentChannels": channels, "refundPolicy": refund}
+	enabled, portalErr := core.GuardianPortalEnabled(r.Context(), s.e.DB)
+	if portalErr != nil {
+		core.Fail(w, r, portalErr)
+		return
+	}
+	result["guardianPortalEnabled"] = enabled
 	if schedule.Validate() == nil {
 		result["schedule"] = map[string]any{"opens": schedule.Opens, "closes": schedule.Closes, "days": schedule.Days, "weeklyHours": schedule.WeeklyHours}
 	}
@@ -672,6 +696,10 @@ func (s *Service) savePolicy(w http.ResponseWriter, r *http.Request) {
 	core.Handle(w, r, res, err)
 }
 func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
+	if err := s.e.SyncWorkday(r.Context()); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	rows, err := s.e.DB.QueryContext(r.Context(), "SELECT key,value,version FROM settings WHERE key NOT IN ('r2','tls.caBlobKey')")
 	if err != nil {
 		core.Fail(w, r, err)
@@ -702,10 +730,20 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 		}
 		var v any
 		json.Unmarshal([]byte(raw), &v)
-		result[key] = v
-		versions[key] = version
+		if projected, allowed := scopedSetting(core.ActorFrom(r.Context()), key, v); allowed {
+			result[key] = projected
+			versions[key] = version
+		}
 	}
 	result["_versions"] = versions
+	currentWorkday, err := core.ReadWorkday(r.Context(), s.e.DB, s.e.Now())
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	if currentWorkday != nil && (core.ActorFrom(r.Context()).ApplicationLevels == nil || core.ApplicationLevel(core.ActorFrom(r.Context()), "hours") >= 1) {
+		result["_workday"] = currentWorkday
+	}
 	core.Reply(w, 200, result)
 }
 func (s *Service) saveSetting(w http.ResponseWriter, r *http.Request) {
@@ -719,6 +757,18 @@ func (s *Service) saveSetting(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := r.PathValue("key")
+	a := core.ActorFrom(r.Context())
+	if a.ApplicationLevels != nil && b.Section == "" && (key == "schedule" || key == "clinicalMasterData") {
+		r = r.WithContext(core.WithCommandPayloadIdentity(r.Context(), "settings.update", b))
+	}
+	if b.Section == "" {
+		value, err := s.mergeManagedSetting(r, a, key, b.Value)
+		if err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+		b.Value = value
+	}
 	var patch map[string]json.RawMessage
 	valid := false
 	if b.Section != "" {
@@ -752,7 +802,6 @@ func (s *Service) saveSetting(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	a := core.ActorFrom(r.Context())
 	var affectedApplications []string
 	ctx := core.WithPermissionResolver(r.Context(), func(tx *sql.Tx) (core.PermissionRequirements, error) {
 		var previous string
@@ -865,26 +914,10 @@ func (s *Service) saveSetting(w http.ResponseWriter, r *http.Request) {
 		_, err = tx.Exec("INSERT INTO settings(key,value,version,updated_at) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,version=excluded.version,updated_at=excluded.updated_at", key, string(value), version+1, core.Time(s.e.Now()))
 		return map[string]any{"version": version + 1, "value": value}, err
 	})
-	core.Handle(w, r, result, err)
+	core.Handle(w, r, projectSettingResult(a, key, result), err)
 }
-func (s *Service) users(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.e.DB.Query("SELECT u.id,u.portal,u.username,u.name,u.phone,u.permissions,u.active,u.must_change,COALESCE(w.workspace_role,'') FROM users u LEFT JOIN staff_workspace_roles w ON w.user_id=u.id ORDER BY u.name")
-	if err != nil {
-		core.Fail(w, r, err)
-		return
-	}
-	defer rows.Close()
-	result := []any{}
-	for rows.Next() {
-		var id, portal, username, name, phone, raw, workspaceRole string
-		var active, must int
-		rows.Scan(&id, &portal, &username, &name, &phone, &raw, &active, &must, &workspaceRole)
-		var p []string
-		json.Unmarshal([]byte(raw), &p)
-		result = append(result, map[string]any{"id": id, "portal": portal, "username": username, "name": name, "phone": phone, "permissions": p, "active": active == 1, "mustChangePassword": must == 1, "workspaceRole": workspaceRole})
-	}
-	core.Reply(w, 200, result)
-}
+func (s *Service) users(w http.ResponseWriter, r *http.Request) { s.managedUsers(w, r) }
+
 func grants(a core.Actor, p []string) bool {
 	known := map[string]bool{}
 	for _, v := range Permissions {

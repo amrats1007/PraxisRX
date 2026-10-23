@@ -246,11 +246,6 @@ export function PatientMerge() {
   };
   return (
     <>
-      <p className="merge-page-intro">
-        {ar
-          ? "راجع الملفين وروابط الأسرة قبل تأكيد الدمج."
-          : "Review both files and family links before confirming the merge."}
-      </p>
       <section className="patient-file patient-merge reception-app-panel">
         <div className="reception-merge-files merge-file-selection">
           {(["source", "target"] as const).map((which) => {

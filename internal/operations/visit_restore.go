@@ -36,7 +36,7 @@ func (s *Service) restoreVisit(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		var active int
-		if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM visits WHERE patient_id IN "+staffPatientFamily+" AND status IN ('waiting','in_room')", root).Scan(&active); err != nil {
+		if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM visits WHERE patient_id IN "+staffPatientFamily+" AND status IN ('waiting','in_room') AND "+core.OpenVisitSQL(""), root).Scan(&active); err != nil {
 			return nil, err
 		}
 		if active != 0 {
@@ -64,7 +64,7 @@ func (s *Service) restoreVisit(w http.ResponseWriter, r *http.Request) {
 				return nil, err
 			}
 		}
-		day, err := s.queueDay()
+		day, err := s.queueDay(ctx, tx)
 		if err != nil {
 			return nil, err
 		}

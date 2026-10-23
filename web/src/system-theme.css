@@ -1,0 +1,130 @@
+/* Presentation only: keep component dimensions, order and document layout. */
+@media screen {
+  button,
+  .button,
+  input,
+  select {
+    font-weight: 600;
+  }
+
+  h2,
+  h3,
+  .field > span {
+    font-weight: 700;
+  }
+
+  input:disabled,
+  select:disabled,
+  textarea:disabled,
+  input[readonly],
+  textarea[readonly] {
+    color: var(--text);
+    -webkit-text-fill-color: var(--text);
+    opacity: 1;
+  }
+
+  .tabs button.active,
+  .clinical-workflow-tabs.tabs button.active,
+  .administration-app-tabs button.active,
+  .clinical-tab-nav button.active,
+  .patient-profile-tabs button[aria-pressed="true"] {
+    color: var(--on-primary);
+    background: var(--teal);
+    border-color: var(--teal);
+  }
+
+  .doctor-patients .patient-profile-tabs button[aria-pressed="true"] {
+    color: var(--on-primary);
+    background: var(--teal);
+    border-color: var(--teal);
+  }
+
+  .system-header.topbar,
+  .system-header.public-header {
+    color: var(--header-text);
+    background: var(--header-bg);
+    border-color: var(--header-accent);
+  }
+
+  .system-header .brand,
+  .system-header .system-header-workspace-home,
+  .system-header .system-header-marker,
+  .system-header .connection {
+    color: var(--header-text);
+  }
+
+  .system-header .brand-name > span,
+  .system-header .connection .live-indicator,
+  .system-header .connection > svg {
+    color: var(--header-accent);
+  }
+
+  .system-header .system-header-workspace-home,
+  .system-header .system-header-marker {
+    border-color: var(--header-border);
+  }
+
+  .system-header .system-header-actions > button,
+  .system-header .preference-controls button,
+  .system-header .notifications > button {
+    color: var(--header-text);
+    background: var(--header-surface);
+    border-color: var(--header-border);
+  }
+
+  .system-header .system-header-actions > button:hover,
+  .system-header .preference-controls button:hover,
+  .system-header .notifications > button:hover {
+    background: var(--header-bg);
+    border-color: var(--header-accent);
+  }
+
+  .system-header .notification-panel {
+    color: var(--text);
+    background: var(--surface);
+  }
+
+  .growth-chart {
+    --growth-grid: color-mix(in srgb, var(--muted) 32%, var(--surface));
+    --growth-centile: color-mix(in srgb, var(--muted) 75%, var(--surface));
+  }
+
+  .notification-count {
+    color: var(--on-primary);
+  }
+
+  .badge-urgent,
+  .badge-cancelled,
+  .badge-rejected,
+  .badge-expired,
+  .badge-quarantined,
+  .offline-banner {
+    color: var(--danger);
+    background: var(--danger-soft);
+  }
+}
+
+/* Printed records remain ink-on-paper even when the UI uses dark appearance. */
+@media print {
+  html,
+  html[data-theme="dark"] {
+    --bg: #fff;
+    --surface: #fff;
+    --input-bg: #fff;
+    --text: #17334e;
+    --navy: #17334e;
+    --muted: #41586e;
+    --border: #9bafc0;
+    --control-border: #71899f;
+    --teal: #007476;
+    --on-primary: #fff;
+    --teal-soft: #dcecef;
+    --danger: #b34444;
+    --danger-soft: #fcebec;
+    --warning-bg: #fff7e7;
+    --warning-text: #82611b;
+    --info-bg: #e0edf7;
+    --info-text: #235b86;
+    color-scheme: light;
+  }
+}

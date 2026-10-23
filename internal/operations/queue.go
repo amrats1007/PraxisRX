@@ -8,12 +8,9 @@ import (
 	"time"
 )
 
-func (s *Service) queueDay() (string, error) {
-	loc, err := time.LoadLocation("Africa/Cairo")
-	if err != nil {
-		return "", err
-	}
-	return s.e.Now().In(loc).Format("2006-01-02"), nil
+func (s *Service) queueDay(ctx context.Context, q queryer) (string, error) {
+	day, _, _, err := s.operatingWindow(ctx, q)
+	return day, err
 }
 
 // Remove a waiting position without reapplying scheduled-time sorting or
@@ -34,12 +31,12 @@ func (s *Service) removeWaitingQueuePosition(ctx context.Context, tx *sql.Tx, id
 	if !found {
 		return nil
 	}
-	return compactWaitingPositions(ctx, tx, list, id)
+	return s.compactWaitingPositions(ctx, tx, list, id)
 }
 
 // Reuse the cohort's existing order, including a reasoned manual order. Room
 // occupants keep their historical rank but no longer reserve a waiting place.
-func compactWaitingPositions(ctx context.Context, tx *sql.Tx, list []map[string]any, excludeID string) error {
+func (s *Service) compactWaitingPositions(ctx context.Context, tx *sql.Tx, list []map[string]any, excludeID string) error {
 	var rank int64
 	for _, visit := range list {
 		if visit["id"] == excludeID || visit["status"] != "waiting" {
@@ -47,6 +44,9 @@ func compactWaitingPositions(ctx context.Context, tx *sql.Tx, list []map[string]
 		}
 		rank++
 		if visit["queueOrder"].(int64) != rank {
+			if err := s.e.GuardDataMutation(ctx, tx, core.DataResource{ApplicationID: "visits", Type: "visit", ID: visit["id"].(string)}); err != nil {
+				return err
+			}
 			if _, err := tx.ExecContext(ctx, "UPDATE visits SET queue_order=?,version=version+1 WHERE id=?", rank, visit["id"]); err != nil {
 				return err
 			}
@@ -59,7 +59,7 @@ func compactWaitingPositions(ctx context.Context, tx *sql.Tx, list []map[string]
 // including across midnight. Later arrivals append to that same queue.
 func (s *Service) autoOrderWaiting(ctx context.Context, tx *sql.Tx) error {
 	var override int
-	err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM registry_history h WHERE json_extract(h.body,'$.action')='queue_override' AND EXISTS(SELECT 1 FROM json_each(h.body,'$.cohortVisitIds') j JOIN visits v ON v.id=j.value WHERE v.status='waiting')").Scan(&override)
+	err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM registry_history h WHERE json_extract(h.body,'$.action')='queue_override' AND EXISTS(SELECT 1 FROM json_each(h.body,'$.cohortVisitIds') j JOIN visits v ON v.id=j.value WHERE v.status='waiting' AND "+core.OpenVisitSQL("v")+")").Scan(&override)
 	if err != nil || override > 0 {
 		return err
 	}
@@ -96,6 +96,9 @@ func (s *Service) autoOrderWaiting(ctx context.Context, tx *sql.Tx) error {
 	for i, visit := range list {
 		rank := int64(i + 1)
 		if visit["queueOrder"].(int64) != rank {
+			if err := s.e.GuardDataMutation(ctx, tx, core.DataResource{ApplicationID: "visits", Type: "visit", ID: visit["id"].(string)}); err != nil {
+				return err
+			}
 			if _, err = tx.ExecContext(ctx, "UPDATE visits SET queue_order=?,version=version+1 WHERE id=?", rank, visit["id"]); err != nil {
 				return err
 			}
@@ -108,7 +111,7 @@ func (s *Service) recordQueueOverride(ctx context.Context, tx *sql.Tx, id string
 	if err := tx.QueryRowContext(ctx, "SELECT patient_id FROM visits WHERE id=?", id).Scan(&patient); err != nil {
 		return err
 	}
-	day, err := s.queueDay()
+	day, err := s.queueDay(ctx, tx)
 	if err != nil {
 		return err
 	}
@@ -125,20 +128,18 @@ func (s *Service) recordQueueOverride(ctx context.Context, tx *sql.Tx, id string
 	return s.history(ctx, tx, patient, map[string]any{"action": "queue_override", "visitId": id, "oldQueueOrder": old, "queueOrder": next, "reason": reason, "cohortDate": day, "cohortVisitIds": ids})
 }
 
-// Active visits continue across Cairo midnight without changing their original
-// operating day. Future visits are excluded, including legacy arrival-only rows.
+// Lifecycle assignment is authoritative after activation, including legacy
+// registrations whose calendar date differs from their assigned operating day.
+// Unassigned visits retain the previous registration/arrival fallback.
+const currentQueueCohortSQL = `(EXISTS(SELECT 1 FROM visit_lifecycle queue_lifecycle JOIN clinic_workday_state queue_workday ON queue_workday.active_id=queue_lifecycle.workday_id WHERE queue_lifecycle.visit_id=v.id AND queue_workday.singleton=1)
+ OR (NOT EXISTS(SELECT 1 FROM visit_lifecycle queue_lifecycle WHERE queue_lifecycle.visit_id=v.id) AND (r.operating_day<=? OR (r.visit_id IS NULL AND julianday(v.arrived_at)<julianday(?)))))`
+
+// Active visits continue across Cairo midnight until their saved next boundary.
+// Future visits are excluded, including legacy arrival-only rows.
 func (s *Service) currentQueue(ctx context.Context, q queryer) ([]map[string]any, error) {
-	day, err := s.queueDay()
+	day, _, next, err := s.operatingWindow(ctx, q)
 	if err != nil {
 		return nil, err
 	}
-	start, err := clinicDay(day)
-	if err != nil {
-		return nil, err
-	}
-	next, err := nextClinicDay(start)
-	if err != nil {
-		return nil, err
-	}
-	return rows(ctx, q, `SELECT v.id,v.status,v.slot_at,v.arrived_at,v.queue_order FROM visits v LEFT JOIN visit_registration r ON r.visit_id=v.id WHERE v.status IN ('waiting','in_room') AND (r.operating_day<=? OR (r.visit_id IS NULL AND julianday(v.arrived_at)<julianday(?))) ORDER BY v.queue_order,julianday(v.slot_at),julianday(v.arrived_at),v.id`, day, core.Time(next))
+	return rows(ctx, q, `SELECT v.id,v.status,v.slot_at,v.arrived_at,v.queue_order FROM visits v LEFT JOIN visit_registration r ON r.visit_id=v.id WHERE `+core.OpenVisitSQL("v")+` AND v.status IN ('waiting','in_room') AND `+currentQueueCohortSQL+` ORDER BY v.queue_order,julianday(v.slot_at),julianday(v.arrived_at),v.id`, day, core.Time(next))
 }

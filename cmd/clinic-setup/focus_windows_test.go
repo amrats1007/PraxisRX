@@ -182,7 +182,7 @@ func TestActualWizardOwnerButtonsDistinguishPointerAndTabFocus(t *testing.T) {
 	}
 	for x := uintptr(12); x < uintptr(bounds.Right-12); x++ {
 		got, _, _ := themeGetPixel.Call(dc, x, 4)
-		if got != uintptr(w.theme.Colors.Surface) {
+		if got != uintptr(w.theme.Colors.Header) {
 			t.Fatalf("pointer owner-button focus painted an unwanted ring at x=%d: %#x", x, got)
 		}
 	}
@@ -196,7 +196,7 @@ func TestActualWizardOwnerButtonsDistinguishPointerAndTabFocus(t *testing.T) {
 	w.theme.DrawButton(&item)
 	for x := uintptr(12); x < uintptr(bounds.Right-12); x++ {
 		got, _, _ := themeGetPixel.Call(dc, x, 4)
-		if got == uintptr(w.theme.Colors.Surface) {
+		if got == uintptr(w.theme.Colors.Header) {
 			t.Fatalf("actual keyboard owner-button ring has a dotted gap at x=%d", x)
 		}
 	}

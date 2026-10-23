@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { Pencil } from "lucide-react";
-import { useApplicationMutation } from "./application-access";
+import {
+  useApplicationMutation,
+  useApplicationMinimum,
+} from "./application-access";
 
 // Edit permission belongs to this record and authority, never to its neighbour.
 export function useFormEditMode(
@@ -31,7 +34,7 @@ export function FormEditButton({
   disabled?: boolean;
   className?: string;
 }) {
-  const applicationWritable = useApplicationMutation();
+  const applicationWritable = useApplicationMinimum(3);
   return (
     <button
       type="button"

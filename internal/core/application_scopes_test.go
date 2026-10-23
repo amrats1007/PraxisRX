@@ -16,6 +16,7 @@ func TestSettingsApplicationsSeparateSharedStorage(t *testing.T) {
 	}{
 		{"unchanged", "schedule", `{"visitTypes":[]}`, `{"visitTypes":[]}`, nil},
 		{"hours", "schedule", `{"opens":"09:00","visitTypes":[{"id":"exam"}]}`, `{"opens":"10:00","visitTypes":[{"id":"exam"}]}`, []string{"hours"}},
+		{"workday belongs to hours", "schedule", `{"visitTypes":[],"dailyLimits":[],"portalLimits":{}}`, `{"visitTypes":[],"dailyLimits":[],"portalLimits":{},"workday":{"startsAt":"12:00","endsAt":"22:00","endsNextDay":false}}`, []string{"hours"}},
 		{"capacity independent", "schedule", `{"dailyLimits":[],"portalLimits":{}}`, `{"dailyLimits":[{"day":1}],"portalLimits":{}}`, []string{"daily-capacity"}},
 		{"mixed schedule", "schedule", `{"visitTypes":[{"id":"old"}],"dailyLimits":[{"visitTypes":[{"visitType":"old"}]}],"portalLimits":{"visitTypes":[{"visitType":"old"}]}}`, `{"visitTypes":[],"dailyLimits":[{"visitTypes":[]}],"portalLimits":{"visitTypes":[]}}`, []string{"daily-capacity", "portal-capacity", "visit-types"}},
 		{"medicine only", "clinicalMasterData", `{"medications":[],"diagnoses":[{"id":"x"}]}`, `{"medications":[{"id":"medicine","doses":[{}]}],"diagnoses":[{"id":"x"}]}`, []string{"medications"}},

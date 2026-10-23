@@ -30,12 +30,12 @@ export function SystemHeader({
   children: ReactNode;
 }) {
   const header = useRef<HTMLElement>(null);
-  const brand =
-    surface !== "public" && clinic ? (
-      <ClinicHeaderBrand clinic={clinic} lang={lang} />
-    ) : (
-      <SystemBrand dark={dark} />
-    );
+  const clinicIdentity = surface !== "public" && clinic;
+  const brand = clinicIdentity ? (
+    <ClinicHeaderBrand clinic={clinicIdentity} lang={lang} />
+  ) : (
+    <SystemBrand dark={dark} />
+  );
   useLayoutEffect(() => {
     const element = header.current;
     if (!element) return;
@@ -64,7 +64,9 @@ export function SystemHeader({
     >
       <div className="system-header-identity">
         {menu}
-        {onHome ? (
+        {clinicIdentity ? (
+          <div className="brand">{brand}</div>
+        ) : onHome ? (
           <button
             type="button"
             className="brand"

@@ -14,6 +14,7 @@ import {
 } from "./ui";
 import { ProfileSummary } from "./clinical-history";
 import { hasPermission } from "./workspace-model";
+import { useDataLock, DataLockControl } from "./data-lock";
 import { EncounterRecordBody } from "./encounter-record-body";
 import { examinationLabel, examinationAnswer } from "./examination-values";
 export function PatientRecordBody({
@@ -171,6 +172,24 @@ export function PatientRecordCard({
       : null,
   );
   const documents = artifacts || issued.data || [];
+  const lockApp =
+    actor?.applicationLevels &&
+    !actor.applicationLevels.clinical &&
+    ["test_result", "external_test_result"].includes(record.kind)
+      ? "results"
+      : "clinical";
+  const lockTarget =
+    actor?.portal === "staff" &&
+    (actor.applicationLevels
+      ? (actor.applicationLevels[lockApp] || 0) > 0
+      : hasPermission(actor, "clinical.read"))
+      ? {
+          applicationId: lockApp,
+          resourceType: "record",
+          resourceId: record.id,
+        }
+      : null;
+  const lock = useDataLock(lockTarget);
   return (
     <Card
       className={presentation === "file" ? "file-record-card" : ""}
@@ -198,6 +217,7 @@ export function PatientRecordCard({
           </Badge>
         )}
       </div>
+      {lockTarget && <DataLockControl lock={lock} />}
       {record.kind === "external_test_result" && body.externalResultId ? (
         <PatientExternalResult id={body.externalResultId} />
       ) : (

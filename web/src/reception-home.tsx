@@ -7,22 +7,29 @@ import {
   ClipboardCheck,
   ContactRound,
   DoorOpen,
+  House,
   Users,
 } from "lucide-react";
 import type { Row } from "./api";
 import { displayLocale } from "./i18n";
 import { RoomPatientBadges } from "./room-patient-badges";
 import { PatientName } from "./patient-name";
+import { PageHeading } from "./page-heading";
 import {
   receptionAge,
   receptionCapabilities,
   type ReceptionDay,
 } from "./reception-model";
-import { useReceptionDayRefresh } from "./reception-day-clock";
+import {
+  useReceptionDayRefresh,
+  useReceptionToday,
+} from "./reception-day-clock";
+import { ReceptionHomeBookings } from "./reception-home-bookings";
 import { State, useApp, useResource } from "./ui";
 import { workspaceNavigation } from "./workspace-model";
 import { ReceptionApplications } from "./reception-shell";
 import "./reception-home.css";
+import "./home-app-cards.css";
 
 export function ReceptionHome({ clinic }: { clinic: Row }) {
   const { actor, lang, navigate, receptionAccessPending } = useApp();
@@ -41,14 +48,15 @@ export function ReceptionHome({ clinic }: { clinic: Row }) {
   );
   const day = useResource<ReceptionDay>(
     canReadDay && !receptionAccessPending
-      ? "/staff/reception/day?status=waiting&sort=queue&limit=8"
+      ? "/staff/reception/day?status=waiting&sort=queue&limit=4"
       : null,
     "page",
   );
   useReceptionDayRefresh(day.data, day.reload);
+  const bookingDay = useReceptionToday(day.data);
   const snapshot = day.data;
   const waiting =
-    snapshot?.rows.filter((row) => row.status === "waiting") || [];
+    snapshot?.rows.filter((row) => row.status === "waiting").slice(0, 4) || [];
   const rooms = snapshot?.rooms || (snapshot?.room ? [snapshot.room] : []);
   const clock = useMemo(
     () => ({
@@ -111,29 +119,30 @@ export function ReceptionHome({ clinic }: { clinic: Row }) {
   ];
   return (
     <section className="reception-home" aria-labelledby="reception-home-title">
-      <header className="reception-home-intro">
-        <div>
-          <h1 id="reception-home-title">
-            {ar ? "مساحة الاستقبال" : "Reception workspace"}
-          </h1>
-          <p>
-            {ar
-              ? "كل ما تحتاجه لبدء يومك"
-              : "Everything you need to start your day"}
-          </p>
-        </div>
-        {snapshot?.day && (
-          <time dateTime={snapshot.day}>
-            <CalendarDays size={17} aria-hidden="true" />
-            {new Intl.DateTimeFormat(displayLocale(lang), {
-              dateStyle: "full",
-              timeZone: "Africa/Cairo",
-            }).format(new Date(`${snapshot.day}T12:00:00Z`))}
-          </time>
-        )}
-      </header>
+      <PageHeading
+        id="reception-home-title"
+        className="reception-home-intro"
+        Icon={House}
+        title={ar ? "مساحة الاستقبال" : "Reception workspace"}
+        description={
+          ar
+            ? "كل ما تحتاجه لبدء يومك"
+            : "Everything you need to start your day"
+        }
+        actions={
+          snapshot?.day && (
+            <time dateTime={snapshot.day}>
+              <CalendarDays size={17} aria-hidden="true" />
+              {new Intl.DateTimeFormat(displayLocale(lang), {
+                dateStyle: "full",
+                timeZone: "Africa/Cairo",
+              }).format(new Date(`${snapshot.day}T12:00:00Z`))}
+            </time>
+          )
+        }
+      />
       {applications.length > 0 && (
-        <div className="reception-home-launch">
+        <div className="reception-home-launch home-app-launch">
           <ReceptionApplications />
         </div>
       )}
@@ -159,6 +168,55 @@ export function ReceptionHome({ clinic }: { clinic: Row }) {
                 ))}
               </div>
               <div className="reception-home-panels">
+                <section
+                  className="reception-home-panel reception-home-room"
+                  aria-labelledby="reception-home-room-title"
+                >
+                  <header>
+                    <h2 id="reception-home-room-title">
+                      {ar ? "غرفة الكشف الآن" : "Examination room now"}
+                      <span className="reception-home-panel-count">
+                        {numbers.format(snapshot.counts.inRoom)}
+                      </span>
+                    </h2>
+                    <DoorOpen size={22} aria-hidden="true" />
+                  </header>
+                  {rooms.length ? (
+                    rooms.map((visit) => (
+                      <div
+                        className="reception-home-room-patient"
+                        key={visit.visitId || visit.id}
+                        data-visit-id={visit.visitId || visit.id}
+                        data-priority={visit.priority}
+                      >
+                        <div>
+                          <h3>
+                            <PatientName>{visit.patientName}</PatientName>
+                          </h3>
+                          <div className="reception-home-room-badges">
+                            <RoomPatientBadges
+                              visit={visit}
+                              lang={lang}
+                              detailsOnly
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="reception-home-empty">
+                      <p>
+                        {waiting.length
+                          ? ar
+                            ? "يمكن تجهيز المريض التالي من قائمة الانتظار."
+                            : "The next waiting patient can be prepared for their visit."
+                          : ar
+                            ? "لا توجد زيارة داخل الغرفة حاليًا."
+                            : "There is no consultation in the room right now."}
+                      </p>
+                    </div>
+                  )}
+                </section>
                 <section
                   className="reception-home-panel reception-home-waiting"
                   aria-labelledby="reception-home-waiting-title"
@@ -241,7 +299,6 @@ export function ReceptionHome({ clinic }: { clinic: Row }) {
                     </div>
                   ) : (
                     <div className="reception-home-empty">
-                      <Users size={28} aria-hidden="true" />
                       <p>
                         {ar
                           ? "لا يوجد مرضى في الانتظار حاليًا."
@@ -259,61 +316,20 @@ export function ReceptionHome({ clinic }: { clinic: Row }) {
                     <Arrow size={16} aria-hidden="true" />
                   </button>
                 </section>
-                <section
-                  className="reception-home-panel reception-home-room"
-                  aria-labelledby="reception-home-room-title"
-                >
-                  <header>
-                    <h2 id="reception-home-room-title">
-                      {ar ? "غرفة الكشف الآن" : "Examination room now"}
-                      <span className="reception-home-panel-count">
-                        {numbers.format(snapshot.counts.inRoom)}
-                      </span>
-                    </h2>
-                    <DoorOpen size={22} aria-hidden="true" />
-                  </header>
-                  {rooms.length ? (
-                    rooms.map((visit) => (
-                      <div
-                        className="reception-home-room-patient"
-                        key={visit.visitId || visit.id}
-                        data-visit-id={visit.visitId || visit.id}
-                        data-priority={visit.priority}
-                      >
-                        <div>
-                          <h3>
-                            <PatientName>{visit.patientName}</PatientName>
-                          </h3>
-                          <div className="reception-home-room-badges">
-                            <RoomPatientBadges
-                              visit={visit}
-                              lang={lang}
-                              detailsOnly
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="reception-home-empty">
-                      <DoorOpen size={28} aria-hidden="true" />
-                      <strong>{ar ? "الغرفة متاحة" : "Room available"}</strong>
-                      <p>
-                        {waiting.length
-                          ? ar
-                            ? "يمكن تجهيز المريض التالي من قائمة الانتظار."
-                            : "The next waiting patient can be prepared for their visit."
-                          : ar
-                            ? "لا توجد زيارة داخل الغرفة حاليًا."
-                            : "There is no consultation in the room right now."}
-                      </p>
-                    </div>
-                  )}
-                </section>
+                {capabilities.booking && (
+                  <ReceptionHomeBookings
+                    day={bookingDay}
+                    visitType={visitType}
+                  />
+                )}
               </div>
             </>
           )}
         </State>
+      ) : capabilities.booking ? (
+        <div className="reception-home-panels">
+          <ReceptionHomeBookings day={bookingDay} visitType={visitType} />
+        </div>
       ) : (
         <div className="reception-home-panel reception-home-welcome">
           <ContactRound size={30} aria-hidden="true" />

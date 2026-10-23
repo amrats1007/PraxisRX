@@ -86,3 +86,42 @@ export function useReceptionToday(
     ).toISOString(),
   );
 }
+
+// The calendar date may advance while the clinic's saved workday is still
+// active. Stop fresh attendance at its exact boundary until a new server
+// snapshot arrives, including when a sleeping tab wakes up.
+export function useReceptionWorkday(
+  clock: Pick<ReceptionDay, "day" | "serverNow" | "nextDayAt"> | null,
+) {
+  const snapshot = useRef({ clock, receivedAt: performance.now() });
+  if (snapshot.current.clock !== clock)
+    snapshot.current = { clock, receivedAt: performance.now() };
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const update = () => tick((value) => value + 1);
+    const remaining = clock
+      ? Date.parse(clock.nextDayAt) -
+        Date.parse(clock.serverNow) -
+        (performance.now() - snapshot.current.receivedAt)
+      : NaN;
+    const timer =
+      Number.isFinite(remaining) && remaining > 0
+        ? setTimeout(update, Math.min(Math.ceil(remaining), 2147483647))
+        : undefined;
+    window.addEventListener("focus", update);
+    window.addEventListener("pageshow", update);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", update);
+      window.removeEventListener("pageshow", update);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [clock]);
+  if (!clock) return null;
+  const remaining =
+    Date.parse(clock.nextDayAt) -
+    Date.parse(clock.serverNow) -
+    (performance.now() - snapshot.current.receivedAt);
+  return remaining > 0 ? clock.day : null;
+}

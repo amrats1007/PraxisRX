@@ -475,19 +475,22 @@ func TestMultipleStaffFutureAppointmentsMayOverlap(t *testing.T) {
 	}
 	noAttendance(t, h)
 }
-func TestStaffArrivalFutureDayAccepted(t *testing.T) {
+func TestStaffArrivalFutureDayWaitsForItsWorkday(t *testing.T) {
 	h := setup(t)
 	h.e.Now = func() time.Time { return time.Date(2026, 10, 13, 9, 0, 0, 0, time.UTC) }
 	id := booking(t, h, "p", "2026-10-14T13:00:00+03:00", "book")
 	code, out := h.call("staff", "POST", "visits", fmt.Sprintf(`{"patientId":"p","appointmentId":%q}`, id), "arrive")
-	if code != 200 || out["data"].(map[string]any)["status"] != "waiting" {
+	if code != 409 || out["error"].(map[string]any)["code"] != "attendance_day_mismatch" {
 		t.Fatal(code, out)
 	}
+	noAttendance(t, h)
 	var arrived any
 	h.db.QueryRow(`SELECT arrived_at FROM appointments WHERE id=?`, id).Scan(&arrived)
-	if arrived == nil {
+	if arrived != nil {
 		t.Fatal(arrived)
 	}
+	h.e.Now = func() time.Time { return time.Date(2026, 10, 14, 9, 0, 0, 0, time.UTC) }
+	arrival(t, h, "p", id, "arrive-on-booking-day")
 }
 func TestConcurrentAttendanceOneVisitNoCharge(t *testing.T) {
 	h := setup(t)
@@ -554,7 +557,7 @@ func TestArrivalCanonicalFamilyDedup(t *testing.T) {
 		})
 	}
 }
-func TestArrivalLateAndNoShowDoNotRequireReason(t *testing.T) {
+func TestArrivalLateAndNoShowRespectWorkdayWithoutReason(t *testing.T) {
 	for _, tc := range []struct {
 		name, at, operatingDay string
 		noShow                 bool
@@ -587,6 +590,11 @@ func TestArrivalLateAndNoShowDoNotRequireReason(t *testing.T) {
 				t.Fatal(err)
 			}
 			body := fmt.Sprintf(`{"patientId":"p","appointmentId":%q,"appointmentVersion":%d}`, id, version)
+			if tc.operatingDay != "2026-10-06" {
+				expectCapacityResponse(t, h, "staff", "visits", body, "arrive", 409, "attendance_day_mismatch")
+				noAttendance(t, h)
+				return
+			}
 			first := h.post("visits", body, "arrive", 200)["data"].(map[string]any)
 			second := h.post("visits", body, "arrive", 200)["data"].(map[string]any)
 			if first["id"] != second["id"] || first["patientId"] != "p" || first["appointmentId"] != id || first["queueOrder"] != float64(1) {
@@ -650,9 +658,10 @@ func TestLateArrivalStillChecksAppointmentSnapshotAndIdentity(t *testing.T) {
 func TestArrivalLegacyLateReasonStillReplaysExactly(t *testing.T) {
 	h := setup(t)
 	id := booking(t, h, "p", "2026-10-06T13:00:00+03:00", "book")
-	h.e.Now = func() time.Time { return time.Date(2026, 10, 7, 9, 0, 0, 0, time.UTC) }
+	h.e.Now = func() time.Time { return time.Date(2026, 10, 6, 10, 35, 0, 0, time.UTC) }
 	body := fmt.Sprintf(`{"patientId":"p","appointmentId":%q,"lateArrivalReason":"previous client entry"}`, id)
 	first := h.post("visits", body, "legacy-arrive", 200)["data"].(map[string]any)
+	h.e.Now = func() time.Time { return time.Date(2026, 10, 7, 9, 0, 0, 0, time.UTC) }
 	second := h.post("visits", body, "legacy-arrive", 200)["data"].(map[string]any)
 	if first["id"] != second["id"] {
 		t.Fatal(first, second)

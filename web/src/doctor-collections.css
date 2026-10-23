@@ -4,7 +4,6 @@
   min-width: 0;
   color: var(--text);
 }
-.collections-heading,
 .collections-actions,
 .collections-period,
 .collections-presets,
@@ -17,18 +16,6 @@
   align-items: center;
   gap: 0.7rem;
   justify-content: space-between;
-}
-.collections-heading {
-  margin-bottom: 0.3rem;
-}
-.collections-heading h1 {
-  font-size: 1.55rem;
-  margin: 0 0 0.3rem;
-}
-.collections-heading p {
-  color: var(--muted);
-  font-size: 0.86rem;
-  margin: 0;
 }
 .collections-actions {
   justify-content: flex-start;
@@ -62,7 +49,7 @@
 }
 .collections-presets button[aria-pressed="true"] {
   background: var(--teal);
-  color: #fff;
+  color: var(--on-primary);
 }
 .collections-dates {
   justify-content: flex-start;
@@ -138,12 +125,12 @@
 }
 .collections-metric-primary {
   background: var(--teal);
-  color: white;
+  color: var(--on-primary);
   border-color: var(--teal);
 }
 .collections-metric-primary .collections-metric-label,
 .collections-metric-primary > small {
-  color: #dbefef;
+  color: var(--on-primary);
 }
 .collections-notes {
   display: flex;
@@ -323,6 +310,13 @@
   width: 100%;
   padding: 0.6rem 0.2rem;
 }
+.collections-search input:focus {
+  box-shadow: none;
+}
+.collections-search:focus-within {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
 .collections-filters select {
   width: auto;
   max-width: 100%;
@@ -371,14 +365,14 @@
   color: var(--teal);
 }
 .collections-status[data-status="cancelled"] {
-  color: #a26268;
-  background: #faf0f1;
+  color: var(--danger);
+  background: var(--danger-soft);
 }
 .collections-unpaid {
-  color: #987230;
+  color: var(--warning-text);
 }
 .collections-refunded {
-  color: #a26874;
+  color: var(--danger);
 }
 .collections-movement-summary {
   display: flex;
@@ -471,10 +465,6 @@
   .collections-overview {
     grid-template-columns: minmax(0, 1fr);
   }
-  .collections-heading {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
 }
 @media (max-width: 600px) {
   .collections-metrics {
@@ -492,12 +482,6 @@
   }
   .collections-metric > small {
     font-size: 0.65rem;
-  }
-  .collections-heading h1 {
-    font-size: 1.4rem;
-  }
-  .collections-heading p {
-    font-size: 0.78rem;
   }
   .collections-actions button {
     font-size: 0.8rem;
@@ -567,14 +551,14 @@
 }
 
 html[data-theme="dark"] .collections-metric-primary {
-  color: #14313a;
+  color: var(--on-primary);
 }
 html[data-theme="dark"] .collections-metric-primary .collections-metric-label,
 html[data-theme="dark"] .collections-metric-primary > small {
-  color: #25454b;
+  color: var(--on-primary);
 }
 html[data-theme="dark"] .collections-presets button[aria-pressed="true"] {
-  color: #14313a;
+  color: var(--on-primary);
 }
 html[data-theme="dark"] .collections-status[data-status="cancelled"] {
   color: var(--danger);

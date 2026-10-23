@@ -8,6 +8,7 @@ import { PrescriptionPreview, prescriptionText } from "./prescription-paper";
 import { MedicineDosePicker } from "./prescription-inputs";
 import "./prescription.css";
 import { withDataLoading } from "./data-loading";
+import { useDataLock, DataLockControl } from "./data-lock";
 
 export function PrescriptionComposer({
   patientId,
@@ -71,6 +72,15 @@ function PrescriptionEditor({
   const { actor, lang, online, drafts, changed, notify } = useApp(),
     ar = lang === "ar";
   const applicationWritable = useApplicationGate();
+  const lock = useDataLock(
+    current
+      ? {
+          applicationId: "clinical",
+          resourceType: "record",
+          resourceId: current.id,
+        }
+      : null,
+  );
   const formId = `prescription-form-${useId()}`;
   const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
     null,
@@ -204,6 +214,7 @@ function PrescriptionEditor({
           </p>
         )}
         <State resource={catalog}>{null}</State>
+        {current && <DataLockControl lock={lock} />}
         <CommandForm
           formId={formId}
           actionsTarget={actionsTarget}
@@ -212,6 +223,7 @@ function PrescriptionEditor({
           reset={false}
           draft={{ instructions, ...(cached?.fields || {}) }}
           disabled={
+            !lock.writable ||
             !hasPermission(
               actor,
               current ? "clinical.write" : "clinical.create",

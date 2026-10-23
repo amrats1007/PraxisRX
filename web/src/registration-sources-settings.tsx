@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { api, type Row } from "./api";
-import { hasOperation } from "./permissions";
+import { useApplicationOperation } from "./application-access";
 import { Card, CommandForm, useApp } from "./ui";
 import {
   defaultRegistrationSources,
@@ -41,8 +41,8 @@ export function RegistrationSourcesSettings({
       setDraft(structuredClone(incoming));
     }
   }, [incomingVersion, snapshot.version, dirty, incoming]);
-  const canAdd = hasOperation(actor, "settings.create"),
-    canEdit = hasOperation(actor, "settings.manage");
+  const canAdd = useApplicationOperation("settings.create"),
+    canEdit = useApplicationOperation("settings.manage");
   const canSave = snapshot.version === 0 ? canAdd : canEdit || canAdd;
   const label = (source: RegistrationSource) =>
     source[ar ? "nameAr" : "nameEn"] ||

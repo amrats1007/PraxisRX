@@ -228,6 +228,8 @@ async function fixture(page: Page, lang = "ar") {
         },
         csrf: "test",
       };
+    else if (path.endsWith("/data-access"))
+      data = { closed: false, version: 0, canClose: false, canOpen: false };
     else if (path === "/staff/application-access")
       data = openApplicationStates(permissions);
     else if (path === "/public/clinic")

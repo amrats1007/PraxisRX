@@ -1,18 +1,18 @@
 .landing {
-  --landing-warm: #fff3df;
-  --landing-warm-text: #9b6b2b;
-  --landing-lilac: #efedf8;
-  --landing-lilac-text: #726599;
+  --landing-warm: var(--teal-soft);
+  --landing-warm-text: var(--teal);
+  --landing-lilac: var(--bg);
+  --landing-lilac-text: var(--navy);
   display: grid;
   gap: 30px;
   max-width: var(--public-content-width);
   margin: 8px auto 24px;
 }
 html[data-theme="dark"] .landing {
-  --landing-warm: #3a332a;
-  --landing-warm-text: #e4c18b;
-  --landing-lilac: #333246;
-  --landing-lilac-text: #c4b8e8;
+  --landing-warm: var(--teal-soft);
+  --landing-warm-text: var(--teal);
+  --landing-lilac: var(--bg);
+  --landing-lilac-text: var(--navy);
 }
 .landing-hero {
   display: grid;

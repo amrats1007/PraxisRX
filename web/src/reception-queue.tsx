@@ -6,6 +6,7 @@ import {
   receptionPatientReference,
   receptionVisitActionPermissions,
   receptionRefundPaid,
+  requestBookingDay,
   type ReceptionVisitAction,
   type ReceptionDay,
   type ReceptionRow,
@@ -121,6 +122,7 @@ export function QueuePanel({
       .filter(
         (row) =>
           row.kind === "visit" &&
+          row.lifecycle !== "closed" &&
           row.status === "waiting" &&
           row.operatingDay <= day.day &&
           !!row.visitId,
@@ -224,7 +226,8 @@ export function QueuePanel({
   const identity = (row: ReceptionRow) => (
     <small className="reception-row-identity">
       <ReceptionFact Icon={UserRound}>
-        {(row.dobEstimated ? "≈ " : "") + receptionAge(row.dob, day.day, lang)}
+        {(row.dobEstimated ? "≈ " : "") +
+          receptionAge(row.dob, requestBookingDay(day.serverNow), lang)}
       </ReceptionFact>
     </small>
   );
@@ -363,6 +366,7 @@ export function QueuePanel({
     const canAct =
       !!onAction &&
       row.kind === "visit" &&
+      row.lifecycle !== "closed" &&
       !!row.visitId &&
       ["waiting", "in_room", "post_consultation", "cancelled"].includes(
         row.status,
@@ -408,6 +412,7 @@ export function QueuePanel({
     return (
       <div className="reception-row-actions">
         {row.status === "cancelled" &&
+          row.lifecycle !== "closed" &&
           row.visitId &&
           capabilities.queueManage && (
             <ReceptionVisitRestore

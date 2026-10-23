@@ -15,6 +15,31 @@ import { ClinicSpecialty } from "./clinic-presentation";
 import { Card, CommandForm, Field, useApp } from "./ui";
 import "./portal-entry.css";
 
+export function GuardianPortalUnavailable() {
+  const { lang } = useApp();
+  const ar = lang === "ar";
+  return (
+    <div className="auth-page">
+      <Card
+        title={
+          ar
+            ? "بوابة ولي الأمر غير متاحة حاليًا"
+            : "Guardian portal is currently unavailable"
+        }
+      >
+        <p>
+          {ar
+            ? "يرجى التواصل مع العيادة عند الحاجة إلى المساعدة."
+            : "Please contact the clinic if you need assistance."}
+        </p>
+        <a className="button" href="/">
+          {ar ? "العودة إلى الصفحة الرئيسية" : "Back to homepage"}
+        </a>
+      </Card>
+    </div>
+  );
+}
+
 export function PortalEntry({
   portal,
   clinic,

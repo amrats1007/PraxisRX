@@ -68,6 +68,21 @@ test.beforeAll(async ({ request }) => {
     username,
     password,
   });
+  // This isolated integration fixture explicitly enables guardian journeys.
+  const fixtureSettings = (
+    await (await request.get("/api/v1/staff/settings")).json()
+  ).data;
+  if (fixtureSettings.security?.guardianPortalEnabled !== true)
+    await command(
+      request,
+      "/staff/settings/security",
+      {
+        version: fixtureSettings._versions?.security || 0,
+        value: { ...fixtureSettings.security, guardianPortalEnabled: true },
+      },
+      fixtureAuth.csrf,
+      "PUT",
+    );
   const occupiedRoom = (
     await (await request.get("/api/v1/staff/dashboard")).json()
   ).data.room;
@@ -1281,12 +1296,13 @@ test("clinic settings preserve multiline details, typed phones and different wee
   });
   const schedule = page.locator(".card").filter({
     has: page.getByRole("heading", {
-      name: "ساعات العمل",
+      name: "أيام وساعات الحجز",
       exact: true,
       level: 2,
     }),
   });
-  const openSchedule = async () => page.goto("/staff/admin/hours");
+  const openSchedule = async () =>
+    page.goto("/staff/admin/hours?section=booking-hours");
   const save = async (key: string, card: typeof clinic) => {
     const response = page.waitForResponse(
       (r) =>

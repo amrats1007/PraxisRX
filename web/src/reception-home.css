@@ -3,19 +3,6 @@
   gap: 22px;
   min-width: 0;
 }
-.reception-home-intro {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 14px;
-  padding-block: 4px;
-}
-.reception-home-intro h1 {
-  font-size: var(--font-size-page);
-  margin: 0 0 4px;
-}
-.reception-home-intro p,
 .reception-home-panel p {
   color: var(--muted);
   font-size: var(--font-size-body);
@@ -28,89 +15,6 @@
   gap: 8px;
   color: var(--muted);
   font-size: var(--font-size-small);
-}
-.reception-home-launch {
-  min-width: 0;
-}
-.reception-home-launch > .reception-app-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
-  gap: 12px;
-  min-width: 0;
-  margin: 0;
-}
-.reception-home-launch .reception-app-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: 42px 1fr;
-  align-items: start;
-  width: 100%;
-  min-height: 160px;
-  padding: 18px;
-  gap: 17px 12px;
-  border-radius: 12px;
-  transition:
-    background-color 150ms,
-    border-color 150ms;
-}
-.reception-home-launch .reception-app-card > svg:first-child {
-  box-sizing: border-box;
-  grid-column: 1;
-  grid-row: 1;
-  width: 42px;
-  height: 42px;
-  padding: 9px;
-  background: var(--teal-soft);
-  border-radius: 10px;
-}
-.reception-home-launch .reception-app-card-arrow {
-  grid-column: 2;
-  grid-row: 1;
-  align-self: center;
-  width: 17px;
-  height: 17px;
-  margin: 0;
-  color: var(--muted);
-}
-.reception-home-launch .reception-app-card-copy {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  gap: 5px;
-}
-.reception-home-launch .reception-app-card-copy strong {
-  font-size: var(--font-size-body);
-}
-.reception-home-launch
-  .reception-app-card-copy
-  :is(small, strong > span:first-child) {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  overflow: visible;
-}
-.reception-home-launch .reception-app-card:hover {
-  border-color: var(--teal);
-  background: color-mix(in srgb, var(--surface) 96%, var(--teal));
-}
-.reception-home-launch .reception-app-card:focus-visible {
-  outline: 3px solid var(--teal);
-  outline-offset: 3px;
-}
-.reception-home-launch .reception-app-card[data-primary] {
-  border-color: color-mix(in srgb, var(--teal) 40%, var(--border));
-  background: color-mix(in srgb, var(--teal-soft) 80%, var(--surface));
-}
-.reception-home-launch .reception-app-card[data-primary]:hover {
-  border-color: var(--teal);
-  background: var(--teal-soft);
-}
-.reception-home-launch .reception-app-card[data-primary] > svg:first-child {
-  color: #fff;
-  background: var(--teal);
-}
-.reception-home-launch
-  .reception-app-card[data-primary]
-  .reception-app-card-arrow {
-  color: var(--teal);
 }
 .reception-home-metrics {
   display: grid;
@@ -158,7 +62,7 @@
 }
 .reception-home-panels {
   display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   align-items: stretch;
 }
@@ -169,11 +73,21 @@
   border-radius: var(--radius-card);
   background: var(--surface);
 }
-.reception-home-waiting {
+.reception-home-room {
+  grid-column: 1 / -1;
+}
+.reception-home-panels:not(:has(.reception-home-bookings))
+  .reception-home-waiting,
+.reception-home-bookings:only-child {
+  grid-column: 1 / -1;
+}
+.reception-home-room,
+.reception-home-waiting,
+.reception-home-bookings {
   display: flex;
   flex-direction: column;
 }
-.reception-home-waiting
+:is(.reception-home-waiting, .reception-home-bookings)
   > :is(.reception-home-table-scroll, .reception-home-empty) {
   margin-bottom: 14px;
 }
@@ -215,42 +129,43 @@
   max-width: 100%;
   overflow-x: auto;
 }
-.reception-home-waiting table {
+:is(.reception-home-waiting, .reception-home-bookings) table {
   width: 100%;
   table-layout: auto;
   border-collapse: collapse;
   font-size: var(--font-size-body);
   min-width: 0;
 }
-.reception-home-waiting :is(th, td) {
+:is(.reception-home-waiting, .reception-home-bookings) :is(th, td) {
   text-align: start;
   vertical-align: middle;
   padding: 10px 8px;
   overflow-wrap: anywhere;
 }
-.reception-home-waiting th {
+:is(.reception-home-waiting, .reception-home-bookings) th {
   color: var(--muted);
   background: var(--bg);
   font-weight: 500;
 }
-.reception-home-waiting td {
+:is(.reception-home-waiting, .reception-home-bookings) td {
   border-bottom: 1px solid var(--border);
   max-width: none;
   white-space: nowrap;
 }
-.reception-home-waiting tr[data-priority="urgent"] {
+:is(.reception-home-waiting, .reception-home-bookings)
+  tr[data-priority="urgent"] {
   background: color-mix(in srgb, var(--danger) 7%, var(--surface));
 }
-.reception-home-waiting td strong {
+:is(.reception-home-waiting, .reception-home-bookings) td strong {
   display: inline;
   font-weight: 600;
 }
-.reception-home-waiting .patient-name-label {
+:is(.reception-home-waiting, .reception-home-bookings) .patient-name-label {
   width: max-content;
   min-width: max-content;
   max-width: none;
 }
-.reception-home-waiting .patient-name-text {
+:is(.reception-home-waiting, .reception-home-bookings) .patient-name-text {
   flex: 0 0 auto;
   white-space: nowrap;
   overflow-wrap: normal;
@@ -370,7 +285,14 @@
   white-space: normal;
   text-align: start;
 }
-.reception-home-empty,
+.reception-home-empty {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 100px;
+  padding-block: 20px;
+  text-align: center;
+}
 .reception-home-welcome {
   display: grid;
   justify-items: start;
@@ -378,9 +300,6 @@
   padding-block: 20px;
 }
 @media (max-width: 1000px) {
-  .reception-home-panels {
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  }
   .reception-home-room-patient {
     gap: 8px;
   }
@@ -400,14 +319,6 @@
     border-inline-start: 0;
   }
 }
-@media (max-width: 650px) {
-  .reception-home-launch > .reception-app-cards {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
-  }
-  .reception-home-launch .reception-app-card {
-    min-height: 144px;
-  }
-}
 @media (max-width: 420px) {
   .reception-home {
     gap: 16px;
@@ -416,13 +327,13 @@
     padding-inline: 8px;
     gap: 6px 8px;
   }
-  .reception-home-waiting :is(th, td) {
+  :is(.reception-home-waiting, .reception-home-bookings) :is(th, td) {
     padding-inline: 4px;
   }
-  .reception-home-waiting table {
+  :is(.reception-home-waiting, .reception-home-bookings) table {
     font-size: var(--font-size-small);
   }
-  .reception-home-waiting th {
+  :is(.reception-home-waiting, .reception-home-bookings) th {
     white-space: normal;
   }
   .reception-home-order-column {

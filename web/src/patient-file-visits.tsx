@@ -115,6 +115,15 @@ export function PatientFileVisits({
                 <span className="file-visit-option-meta">
                   <span>{typeName(visit)}</span>
                   <span>{receptionLabel(visit.status, lang)}</span>
+                  <span>
+                    {visit.lifecycle === "closed"
+                      ? ar
+                        ? "زيارة مغلقة"
+                        : "Closed visit"
+                      : ar
+                        ? "زيارة مفتوحة"
+                        : "Open visit"}
+                  </span>
                 </span>
               </button>
             ))}
@@ -165,6 +174,21 @@ export function PatientFileVisits({
                     </bdi>
                     <span>{typeName(selected)}</span>
                     <span>{receptionLabel(selected.status, lang)}</span>
+                    <span>
+                      {selected.lifecycle === "closed"
+                        ? ar
+                          ? "زيارة مغلقة"
+                          : "Closed visit"
+                        : ar
+                          ? "زيارة مفتوحة"
+                          : "Open visit"}
+                    </span>
+                  </p>
+                )}
+                {selected?.lifecycle === "closed" && selected.closedAt && (
+                  <p className="file-muted">
+                    {ar ? "وقت الإغلاق: " : "Closed at: "}
+                    <bdi dir="ltr">{fileDateTime(selected.closedAt, lang)}</bdi>
                   </p>
                 )}
                 <p className="file-visit-source">

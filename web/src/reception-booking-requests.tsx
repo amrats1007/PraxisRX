@@ -4,11 +4,8 @@ import {
   ArrowRight,
   CalendarDays,
   CheckCircle2,
-  ClipboardList,
-  Clock3,
-  Folder,
   Search,
-  Stethoscope,
+  UsersRound,
 } from "lucide-react";
 import type { Row } from "./api";
 import { State, useApp, useResource } from "./ui";
@@ -18,7 +15,7 @@ import { RegistrationDialog } from "./registration-dialog";
 import { ReceptionPagination } from "./reception-pagination";
 import {
   receptionCapabilities,
-  type FollowupBookingRequest,
+  type ReceptionBookingRequest,
 } from "./reception-model";
 import "./reception-booking-requests.css";
 
@@ -27,18 +24,20 @@ export function ReceptionBookingRequests({ clinic }: { clinic: Row }) {
     ar = lang === "ar",
     c = receptionCapabilities(actor);
   const [status, setStatus] = useState("pending"),
+    [source, setSource] = useState("all"),
     [day, setDay] = useState(""),
     [search, setSearch] = useState(""),
     [query, setQuery] = useState(""),
-    [selected, setSelected] = useState<FollowupBookingRequest | null>(null),
+    [selected, setSelected] = useState<ReceptionBookingRequest | null>(null),
     [notice, setNotice] = useState("");
   useEffect(() => {
     const timer = setTimeout(() => setQuery(search.trim()), 250);
     return () => clearTimeout(timer);
   }, [search]);
-  const requests = useResource<FollowupBookingRequest[]>(
+  const canReadGuardian = c.booking || c.review;
+  const requests = useResource<ReceptionBookingRequest[]>(
     (c.booking || c.review) && !receptionAccessPending
-      ? `/staff/reception/followups?status=${status}&limit=25${day ? "&day=" + encodeURIComponent(day) : ""}${query ? "&search=" + encodeURIComponent(query) : ""}`
+      ? `/staff/reception/followups?status=${status}&limit=25${canReadGuardian ? "&includeGuardian=true" : ""}${source !== "all" ? "&source=" + encodeURIComponent(source) : ""}${day ? "&day=" + encodeURIComponent(day) : ""}${query ? "&search=" + encodeURIComponent(query) : ""}`
       : null,
     "page",
   );
@@ -53,7 +52,7 @@ export function ReceptionBookingRequests({ clinic }: { clinic: Row }) {
           timeZone: "Africa/Cairo",
         }).format(new Date(value))
       : "—";
-  const visitType = (row: FollowupBookingRequest) => {
+  const visitType = (row: ReceptionBookingRequest) => {
     const current = (clinic.visitTypes || []).find(
       (type: Row) => type.id === row.visitType,
     );
@@ -68,14 +67,9 @@ export function ReceptionBookingRequests({ clinic }: { clinic: Row }) {
       className="reception-booking-requests"
       aria-label={ar ? "طلبات حجز الزيارات" : "Visit booking requests"}
     >
-      <p className="reception-page-description">
-        {ar
-          ? "راجع متابعات الطبيب واستكمل حجز الزيارات المطلوبة للمرضى."
-          : "Review doctor follow-ups and complete the requested visit bookings."}
-      </p>
       <div className="reception-request-filters">
         <label className="field reception-request-search">
-          <span>{searchLabel}</span>
+          <span>{ar ? "البحث عن مريض" : "Find a patient"}</span>
           <span className="reception-request-search-input">
             <Search size={18} aria-hidden="true" />
             <input
@@ -101,12 +95,28 @@ export function ReceptionBookingRequests({ clinic }: { clinic: Row }) {
             <option value="all">{ar ? "الكل" : "All"}</option>
           </select>
         </label>
-        <label className="field">
-          <span>{ar ? "تاريخ المتابعة" : "Follow-up date"}</span>
+        <label className="field reception-request-source-filter">
+          <span>{ar ? "المصدر" : "Source"}</span>
+          <select
+            aria-label={ar ? "المصدر" : "Source"}
+            value={source}
+            onChange={(event) => setSource(event.target.value)}
+          >
+            <option value="all">{ar ? "الكل" : "All"}</option>
+            <option value="doctor_followup">
+              {ar ? "متابعة الطبيب" : "Doctor follow-up"}
+            </option>
+            <option value="guardian_portal">
+              {ar ? "بوابة ولي الأمر" : "Guardian portal"}
+            </option>
+          </select>
+        </label>
+        <label className="field reception-request-date-filter">
+          <span>{ar ? "تاريخ الزيارة" : "Visit date"}</span>
           <input
             type="date"
             lang="en"
-            aria-label={ar ? "تاريخ المتابعة" : "Follow-up date"}
+            aria-label={ar ? "تاريخ الزيارة" : "Visit date"}
             value={day}
             onChange={(event) => setDay(event.target.value)}
           />
@@ -114,6 +124,7 @@ export function ReceptionBookingRequests({ clinic }: { clinic: Row }) {
       </div>
       {notice && (
         <p role="status" className="reception-request-notice">
+          <CheckCircle2 size={18} aria-hidden="true" />
           {notice}
         </p>
       )}
@@ -125,77 +136,79 @@ export function ReceptionBookingRequests({ clinic }: { clinic: Row }) {
         }}
       >
         <div className="reception-followup-requests">
+          {!!requests.data?.length && (
+            <div className="reception-request-list-header" aria-hidden="true">
+              <span>{ar ? "المريض" : "Patient"}</span>
+              <span>{ar ? "المصدر" : "Source"}</span>
+              <span>{ar ? "نوع الزيارة" : "Visit type"}</span>
+              <span>{ar ? "التاريخ المطلوب" : "Requested date"}</span>
+              <span>{ar ? "الإجراء" : "Action"}</span>
+            </div>
+          )}
           {(requests.data || []).map((row) => (
-            <article className="reception-followup-request" key={row.id}>
+            <article
+              className="reception-followup-request"
+              data-source={row.source}
+              key={`${row.source}:${row.id}`}
+            >
               <div className="reception-request-patient">
                 <h2>
                   <PatientName>{row.patientName}</PatientName>
                 </h2>
-                <div>
-                  <span className="reception-request-source">
-                    <Stethoscope size={14} aria-hidden="true" />
-                    {ar ? "متابعة الطبيب" : "Doctor follow-up"}
-                  </span>
-                  {row.patientNumber && (
-                    <span
-                      className="patient-search-result-detail"
-                      data-field="file"
-                      title={`${ar ? "رقم الملف" : "File number"}: ${row.patientNumber}`}
-                    >
-                      <Folder size={13} aria-hidden="true" />
-                      <bdi dir="ltr">{row.patientNumber}</bdi>
-                    </span>
-                  )}
-                </div>
               </div>
               <dl>
-                <div>
+                <div className="reception-request-source-column">
+                  <dt>{ar ? "المصدر" : "Source"}</dt>
+                  <dd className="reception-request-source">
+                    {row.source === "guardian_portal" ? (
+                      <>
+                        <UsersRound size={15} aria-hidden="true" />
+                        {ar ? "بوابة ولي الأمر" : "Guardian portal"}
+                      </>
+                    ) : (
+                      <>{ar ? "متابعة الطبيب" : "Doctor follow-up"}</>
+                    )}
+                  </dd>
+                </div>
+                <div className="reception-request-visit-type">
                   <dt>{ar ? "نوع الزيارة" : "Visit type"}</dt>
                   <dd>{visitType(row)}</dd>
                 </div>
-                <div>
-                  <dt>{ar ? "تاريخ المتابعة" : "Follow-up date"}</dt>
+                <div className="reception-request-date">
+                  <dt>
+                    {row.source === "guardian_portal"
+                      ? ar
+                        ? "التاريخ المطلوب"
+                        : "Requested date"
+                      : ar
+                        ? "تاريخ المتابعة"
+                        : "Follow-up date"}
+                  </dt>
                   <dd>
-                    <CalendarDays size={15} aria-hidden="true" />
                     <time dateTime={row.requestedDate}>
                       {calendarDate(row.requestedDate)}
                     </time>
                   </dd>
                 </div>
               </dl>
-              <div className="reception-request-disposition">
-                <span
-                  className="reception-request-status"
-                  data-status={row.bookingStatus}
-                >
-                  {row.bookingStatus === "booked" ? (
-                    <CheckCircle2 size={15} aria-hidden="true" />
-                  ) : (
-                    <Clock3 size={15} aria-hidden="true" />
-                  )}
-                  {row.bookingStatus === "booked"
-                    ? ar
-                      ? "تم الحجز"
-                      : "Booked"
-                    : ar
-                      ? "بانتظار الحجز"
-                      : "Awaiting booking"}
-                </span>
-                {row.bookingStatus === "pending" && c.bookingCreate && (
-                  <button
-                    type="button"
-                    className="primary"
-                    disabled={receptionAccessPending}
-                    onClick={() => {
-                      setNotice("");
-                      setSelected(row);
-                    }}
-                  >
-                    {ar ? "استكمال الحجز" : "Complete booking"}
-                    <Arrow size={16} aria-hidden="true" />
-                  </button>
+              {row.bookingStatus === "pending" &&
+                c.bookingCreate &&
+                (row.source === "doctor_followup" || c.review) && (
+                  <div className="reception-request-disposition">
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={receptionAccessPending}
+                      onClick={() => {
+                        setNotice("");
+                        setSelected(row);
+                      }}
+                    >
+                      {ar ? "استكمال الحجز" : "Complete booking"}
+                      <Arrow size={16} aria-hidden="true" />
+                    </button>
+                  </div>
                 )}
-              </div>
               {row.bookingStatus === "booked" && (
                 <p className="reception-request-booking">
                   <CalendarDays size={15} aria-hidden="true" />
@@ -221,12 +234,16 @@ export function ReceptionBookingRequests({ clinic }: { clinic: Row }) {
           ))}
           {requests.data?.length === 0 && (
             <div className="reception-requests-empty">
-              <ClipboardList size={30} aria-hidden="true" />
               <p>
                 {ar
                   ? "لا توجد طلبات حجز تطابق البحث."
                   : "No booking requests match your search."}
               </p>
+              <small>
+                {ar
+                  ? "ستظهر هنا طلبات متابعة الطبيب وبوابة ولي الأمر المتاحة لحسابك."
+                  : "Doctor follow-up and guardian portal requests available to your account appear here."}
+              </small>
             </div>
           )}
         </div>
@@ -249,15 +266,21 @@ export function ReceptionBookingRequests({ clinic }: { clinic: Row }) {
             name: selected.patientName,
             patientNumber: selected.patientNumber,
           }}
-          followupRequest={selected}
+          {...(selected.source === "guardian_portal"
+            ? { bookingRequest: selected.guardianRequest }
+            : { followupRequest: selected })}
           initialMode="booking"
           onClose={() => setSelected(null)}
           onSaved={() => {
             setSelected(null);
             setNotice(
-              ar
-                ? "تم حجز الزيارة وربطها بمتابعة الطبيب."
-                : "Visit booked and linked to the doctor's follow-up.",
+              selected.source === "guardian_portal"
+                ? ar
+                  ? "تم تأكيد الحجز"
+                  : "Booking confirmed"
+                : ar
+                  ? "تم حجز الزيارة وربطها بمتابعة الطبيب."
+                  : "Visit booked and linked to the doctor's follow-up.",
             );
             requests.reload();
           }}

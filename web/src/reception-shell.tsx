@@ -23,8 +23,8 @@ export function ReceptionApplications({ exclude }: { exclude?: string } = {}) {
       "Find, register and manage patients",
     ],
     "booking-requests": [
-      "متابعات الطبيب واستكمال حجز الزيارات",
-      "Doctor follow-ups and visit booking",
+      "طلبات متابعة الطبيب وبوابة ولي الأمر",
+      "Doctor follow-up and guardian portal requests",
     ],
     "patient-file": [
       "بيانات المريض وزياراته وسجلاته",
@@ -37,7 +37,7 @@ export function ReceptionApplications({ exclude }: { exclude?: string } = {}) {
   };
   return (
     <nav
-      className="reception-app-cards"
+      className="reception-app-cards home-app-cards"
       aria-label={
         lang === "ar" ? "تطبيقات الاستقبال" : "Reception applications"
       }
@@ -50,14 +50,14 @@ export function ReceptionApplications({ exclude }: { exclude?: string } = {}) {
             <button
               key={item.id}
               disabled={receptionAccessPending}
-              className="reception-app-card"
+              className="reception-app-card home-app-card"
               data-primary={item.id === "reception" || undefined}
               aria-label={title}
               aria-current={location.page === item.id ? "page" : undefined}
               onClick={() => navigate?.(item.id)}
             >
               <item.icon size={24} aria-hidden="true" />
-              <span className="reception-app-card-copy">
+              <span className="reception-app-card-copy home-app-card-copy">
                 <strong>
                   <span title={title}>{title}</span>
                 </strong>
@@ -66,7 +66,7 @@ export function ReceptionApplications({ exclude }: { exclude?: string } = {}) {
                 </small>
               </span>
               <Arrow
-                className="reception-app-card-arrow"
+                className="reception-app-card-arrow home-app-card-arrow"
                 size={16}
                 aria-hidden="true"
               />
@@ -77,7 +77,7 @@ export function ReceptionApplications({ exclude }: { exclude?: string } = {}) {
   );
 }
 export function ReceptionShell({ children }: { children: ReactNode }) {
-  const { lang, t, receptionAccessPending } = useApp();
+  const { lang, receptionAccessPending } = useApp();
   const location = readWorkspaceLocation();
   return (
     <>
@@ -94,19 +94,7 @@ export function ReceptionShell({ children }: { children: ReactNode }) {
         {["dashboard", "reception"].includes(location.page) ? (
           children
         ) : (
-          <section className="reception-app-page">
-            {location.page !== "patient-file" && (
-              <h1>{workspacePageTitle(location.page, lang, t)}</h1>
-            )}
-            {location.page === "patients" && (
-              <p className="reception-page-description">
-                {lang === "ar"
-                  ? "ابحث عن المرضى وأدر بياناتهم وتابع زياراتهم السابقة"
-                  : "Find patients, manage their details and review previous visits."}
-              </p>
-            )}
-            {children}
-          </section>
+          <section className="reception-app-page">{children}</section>
         )}
       </fieldset>
     </>

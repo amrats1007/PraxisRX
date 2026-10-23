@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2, Syringe, Save } from "lucide-react";
 import { api, type Row } from "./api";
 import { Card, useApp } from "./ui";
-import { hasOperation } from "./permissions";
+import { useApplicationOperation } from "./application-access";
 import { useApplicationMutation } from "./application-access";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
 import { ExaminationSettings } from "./examination-settings";
@@ -66,9 +66,9 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
   const { lang, actor, accessRevision, online, notify, changed } = useApp(),
     ar = lang === "ar";
   const writable = useApplicationMutation();
-  const canAdd = writable && hasOperation(actor, "settings.create"),
-    canEdit = writable && hasOperation(actor, "settings.manage"),
-    canDelete = writable && hasOperation(actor, "settings.delete");
+  const canAdd = useApplicationOperation("settings.create"),
+    canEdit = useApplicationOperation("settings.manage"),
+    canDelete = useApplicationOperation("settings.delete");
   const original = values.clinicalMasterData?.vaccinationSchedule || {
     nameAr: "",
     nameEn: "",

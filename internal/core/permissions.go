@@ -275,9 +275,37 @@ func FieldChanges(old, next map[string]any) PermissionChanges {
 }
 
 func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resource string, payload any, replay bool) (PermissionRequirements, error) {
+	if action == "data.close" || action == "data.open" {
+		if a.Portal != "staff" {
+			return nil, E("forbidden", 403)
+		}
+		var target DataResource
+		p := applicationMap(DecodeJSON([]byte(JSON(payload))))
+		if err := json.Unmarshal([]byte(JSON(p["resource"])), &target); err != nil {
+			return nil, E("invalid_input", 400)
+		}
+		minimum := 3
+		if action == "data.open" {
+			minimum = 4
+		}
+		if err := RequireApplicationLevel(a, target.ApplicationID, minimum); err != nil {
+			return nil, err
+		}
+		if a.ApplicationLevels == nil {
+			return ApplicationRequirements(target.ApplicationID, action == "data.open")
+		}
+		return nil, nil
+	}
 	if action == "application.close" || action == "application.open" {
 		if a.Portal != "staff" {
 			return nil, E("forbidden", 403)
+		}
+		if a.ApplicationLevels != nil {
+			minimum := 3
+			if action == "application.open" {
+				minimum = 4
+			}
+			return nil, RequireApplicationLevel(a, resource, minimum)
 		}
 		return ApplicationRequirements(resource, action == "application.open")
 	}
@@ -294,6 +322,12 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 		return PermissionRequirements{permission}, nil
 	}
 	switch action {
+	case "access_role.create":
+		return one("users.create")
+	case "access_role.update":
+		return one("users.manage")
+	case "access_role.delete":
+		return one("users.delete")
 	case "patient.create":
 		return one("patients.create")
 	case "patient.update":
@@ -529,6 +563,8 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 		return one("records.print")
 	case "backup.r2.upload", "backup.snapshot":
 		return one("backup.create")
+	case "backup.export.snapshot":
+		return one("backup.read")
 	case "backup.r2.configure", "backup.recovery.initialize":
 		return one("backup.manage")
 	case "branding.upload":
@@ -565,6 +601,10 @@ func commandActor(ctx context.Context, tx *sql.Tx, snapshot Actor) (Actor, error
 		return Actor{}, E("forbidden", 403)
 	}
 	current.Permissions = permissions
+	current.ApplicationLevels = nil
+	if err = ApplyApplicationAccess(ctx, tx, &current); err != nil {
+		return Actor{}, err
+	}
 	return current, nil
 }
 
@@ -573,6 +613,12 @@ func sortedRequirements(r PermissionRequirements) PermissionRequirements { sort.
 // CheckPermissions authorizes work whose effects must begin outside a database
 // transaction (for example a remote backup upload). Commands recheck on receipt.
 func (e *Engine) CheckPermissions(ctx context.Context, a Actor, required PermissionRequirements) error {
+	return e.CheckApplicationPermissions(ctx, a, required, nil)
+}
+
+// CheckApplicationPermissions also checks scoped authority before effects that
+// must start outside the command transaction, such as writing a backup archive.
+func (e *Engine) CheckApplicationPermissions(ctx context.Context, a Actor, required PermissionRequirements, levels map[string]int) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	tx, err := e.DB.BeginTx(ctx, nil)
@@ -592,5 +638,20 @@ func (e *Engine) CheckPermissions(ctx context.Context, a Actor, required Permiss
 	if err = RequirePermissions(a, required); err != nil {
 		return err
 	}
-	return RequirePermissions(current, required)
+	if err := RequirePermissions(current, required); err != nil {
+		return err
+	}
+	for id, minimum := range levels {
+		if a.ApplicationLevels != nil {
+			if err := RequireApplicationLevel(a, id, minimum); err != nil {
+				return err
+			}
+		}
+		if current.ApplicationLevels != nil {
+			if err := RequireApplicationLevel(current, id, minimum); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

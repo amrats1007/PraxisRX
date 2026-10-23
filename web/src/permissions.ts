@@ -84,7 +84,7 @@ for (const application of [
   "refund-policy",
 ])
   applicationMutationPermissions[application] = mutations("settings.manage");
-for (const application of ["team", "administrators"])
+for (const application of ["team", "administrators", "roles"])
   applicationMutationPermissions[application] = mutations("users.manage");
 for (const application of [
   "products",

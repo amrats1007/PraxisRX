@@ -322,11 +322,6 @@ export function PolicyAcknowledgement({
           : "Review current clinic policies"
       }
     >
-      <p className="callout">
-        {lang === "ar"
-          ? "اقرأ النسخ الحالية ووافق عليها لإتاحة الحجز والسجلات والمدفوعات والمحادثات."
-          : "Read and acknowledge the current policies to access booking, records, payments and conversations."}
-      </p>
       <State resource={r}>
         <CommandForm
           submitLabel={

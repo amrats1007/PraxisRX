@@ -1,6 +1,5 @@
-import { useSyncExternalStore } from "react";
 import { LoaderCircle } from "lucide-react";
-import { pendingDataLoads, subscribeDataLoading } from "./data-loading";
+import { useLoadingPresentation } from "./use-loading-presentation";
 import { useApp } from "./ui";
 import "./data-loading.css";
 
@@ -10,8 +9,8 @@ export function DataLoadingIndicator({
   embedded?: boolean;
 }) {
   const { t } = useApp();
-  const pending = useSyncExternalStore(subscribeDataLoading, pendingDataLoads);
-  if (!pending) return null;
+  const visible = useLoadingPresentation(embedded ? "dialog" : "page");
+  if (!visible) return null;
   return (
     <div
       className={embedded ? "dialog-data-loading" : "global-data-loading"}

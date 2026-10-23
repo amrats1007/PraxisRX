@@ -376,7 +376,7 @@ test("booking browser date and operating day survive live room refresh", async (
   await expect(page.locator(".reception-operating-day")).toHaveCount(0);
 });
 for (const lang of ["ar", "en"] as const)
-  test(`${lang} queue date browses days independently and survives live updates`, async ({
+  test(`${lang} current queue and independent booking date survive live updates`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1920, height: 1050 });
@@ -417,7 +417,8 @@ for (const lang of ["ar", "en"] as const)
         headers: { "X-Has-More": String(hasMore) },
       });
     });
-    await expect(queueDate).toHaveValue(f.day().day);
+    await expect(bookingDate).toBeVisible();
+    await expect(queueDate).toHaveCount(0);
     await bookingDate.fill("2026-10-15");
     f.pushEvent("reception.queue.changed");
     const next = page.locator(".reception-queue-panel").getByRole("button", {
@@ -430,35 +431,29 @@ for (const lang of ["ar", "en"] as const)
       .poll(() => reads.at(-1)?.searchParams.get("offset"))
       .toBe("200");
     hasMore = false;
-    await queueDate.fill("2026-10-12");
-    await expect
-      .poll(() => reads.at(-1)?.searchParams.get("day"))
-      .toBe("2026-10-12");
-    expect(reads.at(-1)?.searchParams.get("offset")).toBeNull();
+    f.setDay({ ...f.day(), day: "2026-10-14" });
+    f.pushEvent("reception.queue.changed");
     await expect(
       page.locator(".reception-queue-panel .reception-child"),
-    ).toHaveText(["Queue child 2026-10-12"]);
+    ).toHaveText(["Queue child 2026-10-14"]);
     await expect(bookingDate).toHaveValue("2026-10-15");
     const before = reads.length;
     f.pushEvent("reception.queue.changed");
     await expect.poll(() => reads.length).toBeGreaterThan(before);
-    await expect(queueDate).toHaveValue("2026-10-12");
-    expect(reads.at(-1)?.searchParams.get("day")).toBe("2026-10-12");
-    await queueDate.fill("");
-    await expect(queueDate).toHaveValue(f.day().day);
-    await expect.poll(() => reads.at(-1)?.searchParams.get("day")).toBeNull();
+    await expect(queueDate).toHaveCount(0);
+    expect(reads.every((read) => !read.searchParams.has("day"))).toBe(true);
     await expect(bookingDate).toHaveValue("2026-10-15");
     expect(f.mutations).toEqual([]);
     for (const width of [1920, 390, 320]) {
       await page.setViewportSize({ width, height: 1050 });
-      await expect(queueDate).toBeVisible();
+      await expect(queueDate).toHaveCount(0);
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       ).toBe(true);
       await page.screenshot({
-        path: test.info().outputPath(`queue-date-${lang}-${width}.png`),
+        path: test.info().outputPath(`current-queue-${lang}-${width}.png`),
         fullPage: true,
       });
     }

@@ -36,6 +36,8 @@ type ReceptionRow struct {
 	VisitID                string                     `json:"visitId,omitempty"`
 	Version                int64                      `json:"version"`
 	Status                 string                     `json:"status"`
+	Lifecycle              string                     `json:"lifecycle,omitempty"`
+	ClosedAt               string                     `json:"closedAt,omitempty"`
 	SlotAt                 string                     `json:"slotAt"`
 	ArrivedAt              string                     `json:"arrivedAt,omitempty"`
 	RoomEnteredAt          string                     `json:"roomEnteredAt,omitempty"`
@@ -163,9 +165,9 @@ const receptionCandidates = `WITH RECURSIVE family(root_id,id) AS (
  WHERE a.status<>'cancelled' AND NOT EXISTS(SELECT 1 FROM visits v WHERE v.appointment_id=a.id)
  AND (bp.booking_day=? OR (bp.appointment_id IS NULL AND substr(a.start_at,1,19)>=substr(?,1,19) AND substr(a.start_at,1,19)<substr(?,1,19)))
  UNION ALL
- SELECT CASE WHEN v.appointment_id IS NULL THEN 'visit:'||v.id ELSE 'appointment:'||v.appointment_id END,'visit',v.patient_id,f.root_id,p.name,p.dob,p.dob_estimated,COALESCE(v.appointment_id,''),v.id,v.version,v.status,v.slot_at,v.arrived_at,COALESCE(reg.operating_day,''),v.queue_order,v.visit_type,v.priority,COALESCE(reg.source,a.source,'walk-in'),COALESCE(reg.notes,a.notes,''),EXISTS(SELECT 1 FROM room_sessions rs WHERE rs.visit_id=v.id AND rs.exited_at IS NULL),COALESCE(origin.origin,''),COALESCE(bp.booking_day,''),bp.booking_order,CASE WHEN v.status='cancelled' THEN v.cancellation_reason ELSE '' END
+ SELECT CASE WHEN v.appointment_id IS NULL THEN 'visit:'||v.id ELSE 'appointment:'||v.appointment_id END,'visit',v.patient_id,f.root_id,p.name,p.dob,p.dob_estimated,COALESCE(v.appointment_id,''),v.id,v.version,v.status,v.slot_at,v.arrived_at,COALESCE((SELECT wd.day FROM visit_lifecycle vl JOIN clinic_workdays wd ON wd.id=vl.workday_id WHERE vl.visit_id=v.id),reg.operating_day,''),v.queue_order,v.visit_type,v.priority,COALESCE(reg.source,a.source,'walk-in'),COALESCE(reg.notes,a.notes,''),EXISTS(SELECT 1 FROM room_sessions rs WHERE rs.visit_id=v.id AND rs.exited_at IS NULL),COALESCE(origin.origin,''),COALESCE(bp.booking_day,''),bp.booking_order,CASE WHEN v.status='cancelled' THEN v.cancellation_reason ELSE '' END
  FROM visits v JOIN patients p ON p.id=v.patient_id LEFT JOIN family f ON f.id=p.id LEFT JOIN appointments a ON a.id=v.appointment_id LEFT JOIN visit_registration reg ON reg.visit_id=v.id LEFT JOIN visit_registration_origins origin ON origin.visit_id=v.id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=v.appointment_id
- WHERE v.status IN ('waiting','in_room') OR (
+ WHERE NOT EXISTS(SELECT 1 FROM visit_lifecycle vl WHERE vl.visit_id=v.id AND vl.lifecycle='closed') AND (v.status IN ('waiting','in_room') OR (
  v.status='post_consultation' AND (
  reg.operating_day=? OR (
  reg.visit_id IS NULL AND substr(v.arrived_at,1,19)>=substr(?,1,19) AND substr(v.arrived_at,1,19)<substr(?,1,19)
@@ -174,6 +176,7 @@ const receptionCandidates = `WITH RECURSIVE family(root_id,id) AS (
  )))
  OR (v.status='cancelled' AND julianday(COALESCE(NULLIF(v.cancelled_at,''),NULLIF(reg.operating_day,'')||'T12:00:00+03:00',v.arrived_at))>=julianday(?) AND julianday(COALESCE(NULLIF(v.cancelled_at,''),NULLIF(reg.operating_day,'')||'T12:00:00+03:00',v.arrived_at))<julianday(?))
  OR (? AND (reg.operating_day=? OR (reg.visit_id IS NULL AND julianday(v.arrived_at)>=julianday(?) AND julianday(v.arrived_at)<julianday(?))))
+ OR EXISTS(SELECT 1 FROM visit_lifecycle vl WHERE vl.visit_id=v.id AND vl.lifecycle='open'))
 )
  SELECT c.*,CAST((SELECT number FROM patient_numbers WHERE patient_id=c.patient_id) AS TEXT),
  COALESCE(CAST((SELECT number FROM patient_numbers WHERE patient_id=c.canonical_patient_id) AS TEXT),''),
@@ -185,7 +188,9 @@ const receptionCandidates = `WITH RECURSIVE family(root_id,id) AS (
  CASE WHEN c.visit_id<>'' THEN COALESCE((SELECT note FROM visit_doctor_notes WHERE visit_id=c.visit_id),'') ELSE COALESCE((SELECT note FROM appointment_doctor_notes WHERE appointment_id=c.appointment_id),'') END AS doctor_note,
  CASE WHEN c.status='in_room' THEN COALESCE((SELECT entered_at FROM room_sessions WHERE visit_id=c.visit_id AND exited_at IS NULL ORDER BY julianday(entered_at) DESC,id DESC LIMIT 1),'') ELSE '' END AS room_entered_at,
  CASE WHEN c.status='post_consultation' THEN COALESCE((SELECT exited_at FROM room_sessions WHERE visit_id=c.visit_id AND exited_at IS NOT NULL ORDER BY julianday(exited_at) DESC,id DESC LIMIT 1),'') ELSE '' END AS room_exited_at,
- CASE WHEN c.status='cancelled' THEN COALESCE((SELECT cancelled_at FROM visits WHERE id=c.visit_id),'') ELSE '' END AS cancelled_at
+ CASE WHEN c.status='cancelled' THEN COALESCE((SELECT cancelled_at FROM visits WHERE id=c.visit_id),'') ELSE '' END AS cancelled_at,
+ CASE WHEN c.kind='visit' THEN COALESCE((SELECT vl.lifecycle FROM visit_lifecycle vl WHERE vl.visit_id=c.visit_id),'open') ELSE '' END AS lifecycle,
+ COALESCE((SELECT vl.closed_at FROM visit_lifecycle vl WHERE vl.visit_id=c.visit_id),'') AS closed_at
  FROM candidates c LEFT JOIN patient_search_terms t ON t.patient_id=c.canonical_patient_id`
 
 func receptionCandidateArgs(day string, start, next time.Time, includeSelectedDay bool) []any {
@@ -197,7 +202,7 @@ func scanReceptionRow(rs *sql.Rows, loc *time.Location) (ReceptionRow, bool, err
 	var canonical sql.NullString
 	var order, bookingOrder sql.NullInt64
 	var occupied bool
-	err := rs.Scan(&row.ID, &row.Kind, &row.PatientID, &canonical, &row.PatientName, &row.DOB, &row.DOBEstimated, &row.AppointmentID, &row.VisitID, &row.Version, &row.Status, &row.SlotAt, &row.ArrivedAt, &row.OperatingDay, &order, &row.VisitType, &row.Priority, &row.Source, &row.Notes, &occupied, &row.RegistrationOrigin, &row.BookingDay, &bookingOrder, &row.CancellationReason, &row.PatientNumber, &row.CanonicalPatientNumber, &row.PaymentMode, &row.TransferType, &row.Gender, &row.Phone, &row.Address, &row.DoctorNote, &row.RoomEnteredAt, &row.RoomExitedAt, &row.CancelledAt)
+	err := rs.Scan(&row.ID, &row.Kind, &row.PatientID, &canonical, &row.PatientName, &row.DOB, &row.DOBEstimated, &row.AppointmentID, &row.VisitID, &row.Version, &row.Status, &row.SlotAt, &row.ArrivedAt, &row.OperatingDay, &order, &row.VisitType, &row.Priority, &row.Source, &row.Notes, &occupied, &row.RegistrationOrigin, &row.BookingDay, &bookingOrder, &row.CancellationReason, &row.PatientNumber, &row.CanonicalPatientNumber, &row.PaymentMode, &row.TransferType, &row.Gender, &row.Phone, &row.Address, &row.DoctorNote, &row.RoomEnteredAt, &row.RoomExitedAt, &row.CancelledAt, &row.Lifecycle, &row.ClosedAt)
 	if err != nil {
 		return row, false, err
 	}
@@ -282,39 +287,39 @@ func (s *Service) readReceptionDay(ctx context.Context, a core.Actor, day string
 	if err := s.validateReceptionFilters(ctx, a, f); err != nil {
 		return out, err
 	}
-	loc, err := time.LoadLocation("Africa/Cairo")
-	if err != nil {
+	if err := s.e.SyncWorkday(ctx); err != nil {
 		return out, err
-	}
-	now := s.e.Now()
-	today := now.In(loc).Format("2006-01-02")
-	out.Day = today
-	out.ServerNow = core.Time(now)
-	if day != "" {
-		out.Day = day
-	}
-	start, err := clinicDay(out.Day)
-	if err != nil {
-		return out, err
-	}
-	// AddDate on noon retains the intended adjacent civil date across skipped midnight.
-	next, err := nextClinicDay(start)
-	if err != nil {
-		return out, err
-	}
-	out.NextDayAt = core.Time(next)
-	if out.Day != today {
-		refreshAt, refreshErr := nextClinicDay(now.In(loc))
-		if refreshErr != nil {
-			return out, refreshErr
-		}
-		out.NextDayAt = core.Time(refreshAt)
 	}
 	tx, err := s.e.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return out, err
 	}
 	defer tx.Rollback()
+	loc, err := time.LoadLocation("Africa/Cairo")
+	if err != nil {
+		return out, err
+	}
+	now := s.e.Now()
+	today, start, next, err := s.operatingWindow(ctx, tx)
+	if err != nil {
+		return out, err
+	}
+	out.Day = today
+	out.ServerNow = core.Time(now)
+	out.NextDayAt = core.Time(next)
+	if day != "" {
+		out.Day = day
+	}
+	if out.Day != today {
+		start, err = clinicDay(out.Day)
+		if err != nil {
+			return out, err
+		}
+		next, err = nextClinicDay(start)
+		if err != nil {
+			return out, err
+		}
+	}
 	selectedDate := out.Day != today
 	args := receptionCandidateArgs(out.Day, start, next, selectedDate)
 	where := " WHERE 1=1"

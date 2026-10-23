@@ -22,11 +22,14 @@ import { api, type Actor, type Row, field } from "./api";
 import { displayLocale, type Lang, type T } from "./i18n";
 import { resourceScope } from "./event-scopes";
 import { useResourceLoading } from "./resource-loading-boundary";
+import { useLoadingPresentation } from "./use-loading-presentation";
+import { PageHeadingTitleContext } from "./page-heading";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
 import {
   mutationApplication,
   useApplicationAccess,
   useApplicationMutation,
+  useApplicationMinimum,
 } from "./application-access";
 export type ClinicalDraft = {
   fields: Record<string, string>;
@@ -284,11 +287,20 @@ export function State({
   const { t } = useApp();
   // A panel can receive a resource fetched outside its loading boundary.
   useResourceLoading(resource.loading);
+  const showLoading = useLoadingPresentation("inline", resource.loading);
   if (resource.loading)
     return (
-      <div className="state" role="status">
-        <LoaderCircle className="spin" />
-        {t("loading")}
+      <div
+        className="state"
+        role={showLoading ? "status" : undefined}
+        aria-busy="true"
+      >
+        {showLoading && (
+          <>
+            <LoaderCircle className="spin" />
+            {t("loading")}
+          </>
+        )}
       </div>
     );
   if (resource.error)
@@ -366,11 +378,14 @@ export function Card({
   children: ReactNode;
   className?: string;
 }) {
+  const pageTitle = useContext(PageHeadingTitleContext);
+  const visibleTitle =
+    typeof title === "string" && title === pageTitle ? undefined : title;
   return (
     <section className={`card ${className}`}>
-      {(title || aside) && (
+      {(visibleTitle || aside) && (
         <div className="card-title">
-          <h2>{title}</h2>
+          {visibleTitle && <h2>{visibleTitle}</h2>}
           {aside}
         </div>
       )}
@@ -497,6 +512,7 @@ export function CommandForm({
   editKey = "",
   formId,
   actionsTarget,
+  minimumLevel,
 }: {
   children: ReactNode;
   onSubmit: (v: Record<string, string>, form: HTMLFormElement) => Promise<any>;
@@ -514,9 +530,12 @@ export function CommandForm({
   editKey?: string;
   formId?: string;
   actionsTarget?: HTMLElement | null;
+  minimumLevel?: number;
 }) {
   const { online, notify, t, changed, lang, actor, accessRevision } = useApp();
-  const applicationWritable = useApplicationMutation();
+  const applicationWritable = useApplicationMinimum(
+    minimumLevel ?? (editFirst ? 3 : 2),
+  );
   disabled = disabled || !applicationWritable;
   const edit = useFormEditMode(
     editFirst,
@@ -645,7 +664,19 @@ export function Action({
 }) {
   const { online, notify, changed, t } = useApp();
   const currentApplication = useApplicationAccess().id;
-  const applicationWritable = useApplicationMutation(
+  const minimum =
+    method === "DELETE" ||
+    /\/(?:cancel|void|reverse|revoke|remove|delete|deactivate)$/.test(path)
+      ? 5
+      : method === "PUT" ||
+          method === "PATCH" ||
+          /\/(?:access|finish|room|entry|exit|verify|approve|execute|restrict|publish|close)$/.test(
+            path,
+          )
+        ? 3
+        : 2;
+  const applicationWritable = useApplicationMinimum(
+    minimum,
     currentApplication === "administrators"
       ? currentApplication
       : mutationApplication(path) || undefined,

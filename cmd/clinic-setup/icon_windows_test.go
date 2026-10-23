@@ -93,13 +93,17 @@ func TestSetupIconButtonDoesNotPaintAccessibleLabel(t *testing.T) {
 			}
 			// A 20px icon is centered in the 44px target. Its accessible native
 			// label must not introduce text pixels outside that icon rectangle.
+			background := theme.Colors.Surface
+			if id == controlLanguage || id == controlTheme {
+				background = theme.Colors.Header
+			}
 			for y := 5; y < 39; y++ {
 				for x := 5; x < 39; x++ {
 					if x >= 12 && x < 32 && y >= 12 && y < 32 {
 						continue
 					}
 					got, _, _ := themeGetPixel.Call(hdc, uintptr(x), uintptr(y))
-					if got != uintptr(theme.Colors.Surface) {
+					if got != uintptr(background) {
 						t.Fatalf("text or icon outside centered 20px area at (%d,%d): %#x", x, y, got)
 					}
 				}

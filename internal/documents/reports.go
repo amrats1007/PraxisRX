@@ -12,6 +12,26 @@ import (
 // Event lists use UTC whole-second bounds so fractional RFC3339 timestamps at
 // the first second of the Cairo civil day are included correctly.
 func (s *Service) exportReport(ctx context.Context, kind string, start, end time.Time, from, to string) (string, []string, [][]string, error) {
+	if actor := core.ActorFrom(ctx); actor.ApplicationLevels != nil {
+		application := ""
+		switch kind {
+		case "visits", "appointments", "no-shows", "noShows", "patient-volume", "patientVolume":
+			application = "report-visits"
+		case "queue":
+			application = "report-queue"
+		case "payments", "charges", "refunds", "outstanding", "allocations", "payment-allocations", "financial":
+			application = "report-finance"
+		case "diagnoses", "vaccinations", "workload", "doctorWorkload":
+			application = "report-clinical"
+		case "inventory", "stock-movements", "stockMovements", "stock-flow", "discrepancies":
+			application = "report-stock"
+		default:
+			return "", nil, nil, core.E("invalid_report", 400)
+		}
+		if err := core.RequireApplicationLevel(actor, application, 1); err != nil {
+			return "", nil, nil, err
+		}
+	}
 	var title, query string
 	var heads []string
 	args := []any{core.Time(start), core.Time(end)}

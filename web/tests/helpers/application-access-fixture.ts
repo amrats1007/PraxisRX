@@ -24,7 +24,8 @@ for (const id of [
   "expiry-alerts",
 ])
   edit[id] = ["settings.manage"];
-for (const id of ["team", "administrators"]) edit[id] = ["users.manage"];
+for (const id of ["team", "administrators", "roles"])
+  edit[id] = ["users.manage"];
 for (const id of [
   "products",
   "stock-receipts",
@@ -58,7 +59,7 @@ const deletePermission = (id: string) =>
       ? ["settings.delete"]
       : id === "charges"
         ? ["payments.delete"]
-        : ["team", "administrators"].includes(id)
+        : ["team", "administrators", "roles"].includes(id)
           ? ["users.delete"]
           : [
                 "products",

@@ -5,7 +5,7 @@ import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 test.use({ serviceWorkers: "block", baseURL: "http://127.0.0.1:8080" });
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} horizontal lists remain beside each other with both date controls at laptop widths`, async ({
+  test(`${lang} horizontal lists remain beside each other with the booking date control at laptop widths`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1846, height: 1000 });
@@ -59,7 +59,7 @@ for (const lang of ["ar", "en"] as const) {
         page.getByLabel(lang === "ar" ? "تاريخ قائمة الانتظار" : "Queue date", {
           exact: true,
         }),
-      ).toBeVisible();
+      ).toHaveCount(0);
       await expect(
         page.getByLabel(lang === "ar" ? "تاريخ الحجز" : "Booking date", {
           exact: true,

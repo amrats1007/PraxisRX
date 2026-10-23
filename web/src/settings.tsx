@@ -1,8 +1,14 @@
 import { hasOperation, resourceAccess } from "./permissions";
-import { useEffect, useState } from "react";
+import {
+  useApplicationOperation,
+  ApplicationMutationBoundary,
+} from "./application-access";
+import { useEffect, useState, type ReactNode } from "react";
+import { DataLockControl, useDataLock } from "./data-lock";
 import { AccountAccess } from "./account-access";
 import { VitalsSettings } from "./vitals-settings";
 import { GrowthStandardsSettings } from "./growth-standards-settings";
+import { ClinicWorkdaySettings } from "./clinic-workday-settings";
 import { ExaminationSettings } from "./examination-settings";
 import { VaccinationSettings } from "./vaccination-settings";
 import { RegistrationSourcesSettings } from "./registration-sources-settings";
@@ -215,120 +221,181 @@ export function Settings({
           ))}
         </nav>
       )}
-      {selectedTab === "users" ? (
-        <AccountAccess
-          key={(applicationId || "users") + (applicationSection || "")}
-          accountGroup={
-            applicationId === "team"
-              ? "team"
-              : applicationId === "administrators"
-                ? "administrators"
+      <SavedSettingBoundary
+        values={r.data}
+        applicationId={applicationId}
+        settingKey={
+          selectedTab === "workflow"
+            ? applicationId === "security"
+              ? "security"
+              : applicationId === "refund-policy"
+                ? "refundPolicy"
+                : ""
+            : selectedTab
+        }
+      >
+        {selectedTab === "users" ? (
+          <AccountAccess
+            key={(applicationId || "users") + (applicationSection || "")}
+            accountGroup={
+              applicationId === "team"
+                ? "team"
+                : applicationId === "administrators"
+                  ? "administrators"
+                  : undefined
+            }
+            view={
+              applicationId
+                ? applicationSection === "new"
+                  ? "new"
+                  : "accounts"
                 : undefined
-          }
-          view={
-            applicationId
-              ? applicationSection === "new"
-                ? "new"
-                : "accounts"
-              : undefined
-          }
-        />
-      ) : selectedTab === "policies" ? (
-        <Policies
-          view={
-            applicationId
-              ? applicationSection === "new"
-                ? "new"
-                : "versions"
-              : undefined
-          }
-        />
-      ) : selectedTab === "printing" ? (
-        <PrintLayouts />
-      ) : selectedTab === "clinicalMasterData" ? (
-        <State resource={r}>
-          {r.data &&
-            (applicationId === "medications" ? (
-              <MedicationSettings
-                key={
-                  "medications:" + (r.data._versions?.clinicalMasterData ?? 0)
-                }
-                values={r.data}
-              />
-            ) : applicationId === "vaccinations" ? (
-              <VaccinationSettings values={r.data} />
-            ) : ["examination", "medical-history"].includes(
-                applicationId || "",
-              ) ? (
-              <ExaminationSettings
-                key={
-                  (applicationId || "examination") +
-                  ":" +
-                  (r.data._versions?.clinicalMasterData ?? 0)
-                }
-                values={r.data}
-                medicalHistory={applicationId === "medical-history"}
-              />
-            ) : (
-              <MasterDataSettings
-                key={
-                  (applicationId || "catalogs") +
-                  (r.data._versions?.clinicalMasterData ?? 0)
-                }
-                values={r.data}
-                initialCategory={applicationId}
-                isolated={!!applicationId}
-              />
-            ))}
-        </State>
-      ) : selectedTab === "registrationSources" ? (
-        r.data ? (
-          <RegistrationSourcesSettings
-            values={r.data}
-            refreshing={r.fetching}
-            readError={r.error}
-            reload={r.reload}
+            }
           />
-        ) : (
-          <State resource={r}>
-            <Empty />
-          </State>
-        )
-      ) : selectedTab === "growthStandards" ? (
-        r.data ? (
-          <GrowthStandardsSettings
-            key={actor?.id}
-            values={r.data}
-            refreshing={r.fetching}
-            readError={r.error}
-            reload={r.reload}
+        ) : selectedTab === "policies" ? (
+          <Policies
+            view={
+              applicationId
+                ? applicationSection === "new"
+                  ? "new"
+                  : "versions"
+                : undefined
+            }
           />
-        ) : (
+        ) : selectedTab === "printing" ? (
+          <PrintLayouts />
+        ) : selectedTab === "clinicalMasterData" ? (
           <State resource={r}>
-            <Empty />
+            {r.data &&
+              (applicationId === "medications" ? (
+                <MedicationSettings
+                  key={
+                    "medications:" + (r.data._versions?.clinicalMasterData ?? 0)
+                  }
+                  values={r.data}
+                />
+              ) : applicationId === "vaccinations" ? (
+                <VaccinationSettings values={r.data} />
+              ) : ["examination", "medical-history"].includes(
+                  applicationId || "",
+                ) ? (
+                <ExaminationSettings
+                  key={
+                    (applicationId || "examination") +
+                    ":" +
+                    (r.data._versions?.clinicalMasterData ?? 0)
+                  }
+                  values={r.data}
+                  medicalHistory={applicationId === "medical-history"}
+                />
+              ) : (
+                <MasterDataSettings
+                  key={
+                    (applicationId || "catalogs") +
+                    (r.data._versions?.clinicalMasterData ?? 0)
+                  }
+                  values={r.data}
+                  initialCategory={applicationId}
+                  isolated={!!applicationId}
+                />
+              ))}
           </State>
-        )
-      ) : selectedTab === "backup" ? (
-        <Backups view={applicationId} />
-      ) : (
-        <State resource={r}>
-          {r.data && (
-            <SettingEditor
-              key={
-                selectedTab +
-                (applicationId || "") +
-                (applicationSection || "") +
-                JSON.stringify(r.data._versions)
-              }
-              settingKey={selectedTab}
+        ) : selectedTab === "registrationSources" ? (
+          r.data ? (
+            <RegistrationSourcesSettings
               values={r.data}
-              applicationId={applicationId}
-              applicationSection={applicationSection}
+              refreshing={r.fetching}
+              readError={r.error}
+              reload={r.reload}
             />
-          )}
-        </State>
-      )}
+          ) : (
+            <State resource={r}>
+              <Empty />
+            </State>
+          )
+        ) : selectedTab === "growthStandards" ? (
+          r.data ? (
+            <GrowthStandardsSettings
+              key={actor?.id}
+              values={r.data}
+              refreshing={r.fetching}
+              readError={r.error}
+              reload={r.reload}
+            />
+          ) : (
+            <State resource={r}>
+              <Empty />
+            </State>
+          )
+        ) : selectedTab === "schedule" &&
+          applicationId === "hours" &&
+          applicationSection === "workday" ? (
+          r.data ? (
+            <ClinicWorkdaySettings
+              key={r.data._versions?.schedule ?? 0}
+              values={r.data}
+              refreshing={r.fetching}
+              readError={r.error}
+              reload={r.reload}
+            />
+          ) : (
+            <State resource={r}>
+              <Empty />
+            </State>
+          )
+        ) : selectedTab === "backup" ? (
+          <Backups view={applicationId} />
+        ) : (
+          <State resource={r}>
+            {r.data && (
+              <SettingEditor
+                key={
+                  selectedTab +
+                  (applicationId || "") +
+                  (applicationSection || "") +
+                  JSON.stringify(r.data._versions)
+                }
+                settingKey={selectedTab}
+                values={r.data}
+                applicationId={applicationId}
+                applicationSection={applicationSection}
+              />
+            )}
+          </State>
+        )}
+      </SavedSettingBoundary>
     </>
+  );
+}
+function SavedSettingBoundary({
+  values,
+  applicationId,
+  settingKey,
+  children,
+}: {
+  values: Row | null;
+  applicationId?: string;
+  settingKey: string;
+  children: ReactNode;
+}) {
+  const saved = !!applicationId && (values?._versions?.[settingKey] || 0) > 0;
+  const lock = useDataLock(
+    saved
+      ? {
+          applicationId: applicationId!,
+          resourceType: "setting",
+          resourceId: settingKey,
+        }
+      : null,
+  );
+  if (!saved) return <>{children}</>;
+  return (
+    <div className="saved-setting-boundary">
+      <DataLockControl lock={lock} />
+      <ApplicationMutationBoundary writable={lock.writable}>
+        <fieldset className="saved-setting-fields">{children}</fieldset>
+      </ApplicationMutationBoundary>
+    </div>
   );
 }
 function SettingEditor({
@@ -343,9 +410,9 @@ function SettingEditor({
   applicationSection?: string;
 }) {
   const { t, lang, navigate, actor } = useApp();
-  const canAdd = hasOperation(actor, "settings.create"),
-    canEdit = hasOperation(actor, "settings.manage"),
-    canDelete = hasOperation(actor, "settings.delete");
+  const canAdd = useApplicationOperation("settings.create"),
+    canEdit = useApplicationOperation("settings.manage"),
+    canDelete = useApplicationOperation("settings.delete");
   const current = values[key] || {};
   const clinicSection =
     applicationId === "clinic" ? applicationSection || "identity" : undefined;
@@ -413,6 +480,11 @@ function SettingEditor({
             <CommandForm
               editFirst={canEdit}
               editKey={"refundPolicy:" + (values._versions?.refundPolicy ?? 0)}
+              disabled={
+                !!actor?.applicationLevels &&
+                !canEdit &&
+                (values._versions?.refundPolicy || 0) > 0
+              }
               reset={false}
               onSubmit={async (v) => {
                 await update("refundPolicy", {
@@ -459,17 +531,49 @@ function SettingEditor({
             <CommandForm
               editFirst={canEdit}
               editKey={"security:" + (values._versions?.security ?? 0)}
+              disabled={
+                !!actor?.applicationLevels &&
+                !canEdit &&
+                (values._versions?.security || 0) > 0
+              }
               reset={false}
               onSubmit={(v) =>
                 update("security", {
                   ...values.security,
                   sessionMinutes: Number(v.sessionMinutes),
                   guardianSessionMinutes: Number(v.guardianSessionMinutes),
+                  guardianPortalEnabled: v.guardianPortalEnabled === "true",
                   remoteStaffEnabled: v.remoteStaffEnabled === "true",
                   remoteGuardianEnabled: v.remoteGuardianEnabled === "true",
                 })
               }
             >
+              <Field
+                name="guardianPortalEnabled"
+                label={
+                  lang === "ar"
+                    ? "تشغيل بوابة ولي الأمر"
+                    : "Enable guardian portal"
+                }
+                defaultValue={String(
+                  values.security?.guardianPortalEnabled === true,
+                )}
+                options={[
+                  {
+                    value: "false",
+                    label: lang === "ar" ? "غير مفعّلة" : "Disabled",
+                  },
+                  {
+                    value: "true",
+                    label: lang === "ar" ? "مفعّلة" : "Enabled",
+                  },
+                ]}
+              />
+              <p className="muted">
+                {lang === "ar"
+                  ? "إيقاف البوابة يمنع دخول أولياء الأمور واستخدامها، مع الاحتفاظ بالحسابات والبيانات. الوصول من خارج الشبكة يحتاج أيضًا إلى تفعيل إعداد الوصول الخارجي."
+                  : "Disabling the portal blocks guardian access while retaining accounts and data. Access outside the local network also requires the remote access setting."}
+              </p>
               <Field
                 name="sessionMinutes"
                 label={
@@ -546,6 +650,13 @@ function SettingEditor({
   return (
     <Card title={title}>
       <CommandForm
+        disabled={
+          !!actor?.applicationLevels &&
+          !canEdit &&
+          (values._versions?.[key] || 0) > 0 &&
+          !["visit-types", "payment-channels"].includes(applicationId || "") &&
+          clinicSection !== "services"
+        }
         editFirst={
           canEdit &&
           (!!values._versions?.[key] || Object.keys(current).length > 0)
@@ -938,12 +1049,11 @@ function EditRow({
   doctorFollowupToggle?: boolean;
 }) {
   const { lang, actor } = useApp();
-  const canEdit =
-    hasOperation(actor, "settings.manage") ||
-    (!existing && hasOperation(actor, "settings.create"));
-  const canDelete =
-    hasOperation(actor, "settings.delete") ||
-    (!existing && hasOperation(actor, "settings.create"));
+  const createAllowed = useApplicationOperation("settings.create");
+  const editAllowed = useApplicationOperation("settings.manage");
+  const deleteAllowed = useApplicationOperation("settings.delete");
+  const canEdit = editAllowed || (!existing && createAllowed);
+  const canDelete = deleteAllowed || (!existing && createAllowed);
   return (
     <div className="edit-row">
       {fields.map((k) => (
@@ -1332,7 +1442,12 @@ function Backups({ view }: { view?: string } = {}) {
           )}
           {showBackupExport && (
             <CommandForm
-              disabled={!hasOperation(actor, "backup.manage")}
+              minimumLevel={1}
+              disabled={
+                actor?.applicationLevels
+                  ? (actor.applicationLevels["backup-export"] || 0) < 1
+                  : !hasOperation(actor, "backup.manage")
+              }
               submitLabel={
                 lang === "ar"
                   ? "تنزيل النسخ المشفرة"

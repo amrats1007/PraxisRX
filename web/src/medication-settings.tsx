@@ -1,10 +1,13 @@
-import { hasOperation } from "./permissions";
-import { useApplicationMutation } from "./application-access";
+import {
+  useApplicationMutation,
+  useApplicationOperation,
+} from "./application-access";
 import { useState, useRef, type FormEvent } from "react";
 import { Plus, Trash2, Save } from "lucide-react";
 import { api, type Row } from "./api";
 import { Card, useApp } from "./ui";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
+import { DataLockControl, useDataLock } from "./data-lock";
 import "./examination-settings.css";
 import "./prescription.css";
 
@@ -12,9 +15,9 @@ export function MedicationSettings({ values }: { values: Row }) {
   const { lang, actor, accessRevision, online, notify, changed } = useApp(),
     ar = lang === "ar";
   const applicationWritable = useApplicationMutation();
-  const canAdd = applicationWritable && hasOperation(actor, "settings.create"),
-    canEdit = applicationWritable && hasOperation(actor, "settings.manage"),
-    canDelete = applicationWritable && hasOperation(actor, "settings.delete");
+  const canAdd = useApplicationOperation("settings.create"),
+    canEdit = useApplicationOperation("settings.manage"),
+    canDelete = useApplicationOperation("settings.delete");
   const original: Row[] = values.clinicalMasterData?.medications || [];
   const [medicines, setMedicines] = useState<Row[]>(original),
     [selected, setSelected] = useState(original[0]?.id),
@@ -25,6 +28,17 @@ export function MedicationSettings({ values }: { values: Row }) {
   const edit = useFormEditMode(
     canEdit && (version > 0 || original.length > 0),
     JSON.stringify([actor?.id, accessRevision, version]),
+  );
+  const savedMedicine = original.find((m) => m.id === selected);
+  const dataLock = useDataLock(
+    savedMedicine
+      ? {
+          applicationId: "medications",
+          resourceType: "setting-item",
+          resourceId: "clinicalMasterData",
+          itemKey: `medications/${savedMedicine.id}`,
+        }
+      : null,
   );
   const disabled = busy || edit.locked || !online || !applicationWritable,
     medicine = medicines.find((m) => m.id === selected);
@@ -107,6 +121,12 @@ export function MedicationSettings({ values }: { values: Row }) {
           {error}
         </p>
       )}
+      {savedMedicine && (
+        <div className="medication-data-state">
+          <strong>{savedMedicine[ar ? "nameAr" : "nameEn"]}</strong>
+          <DataLockControl lock={dataLock} />
+        </div>
+      )}
       <form onSubmit={submit}>
         <div className="examination-builder">
           <nav
@@ -145,7 +165,10 @@ export function MedicationSettings({ values }: { values: Row }) {
             </button>
           </nav>
           {medicine ? (
-            <fieldset disabled={disabled} className="examination-definition">
+            <fieldset
+              disabled={disabled || !dataLock.writable}
+              className="examination-definition"
+            >
               <div className="examination-definition-grid">
                 {["nameAr", "nameEn"].map((key) => (
                   <label className="field" key={key}>

@@ -49,11 +49,22 @@ func (s *Service) recipients(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("invalid_input", 400))
 		return
 	}
-	if err := binding(r.Context(), s.E.DB, core.ActorFrom(r.Context()), patient); err != nil {
+	limit, offset, err := core.ParsePage(r)
+	if err != nil {
 		core.Fail(w, r, err)
 		return
 	}
-	staff, err := pageRows(w, r, s.E.DB, "SELECT id,name,permissions FROM users WHERE portal='staff' AND active=1 AND must_change=0 AND EXISTS(SELECT 1 FROM json_each(CASE WHEN json_valid(users.permissions) THEN users.permissions ELSE '[]' END) WHERE value IN('*','chat.use','chat.create')) ORDER BY created_at DESC,id DESC")
+	tx, err := s.E.DB.BeginTx(r.Context(), &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	defer tx.Rollback()
+	if err := binding(r.Context(), tx, core.ActorFrom(r.Context()), patient); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	staff, err := rows(r.Context(), tx, "SELECT id,name,permissions FROM users WHERE portal='staff' AND active=1 AND must_change=0 ORDER BY created_at DESC,id DESC")
 	if err != nil {
 		core.Fail(w, r, err)
 		return
@@ -64,10 +75,25 @@ func (s *Service) recipients(w http.ResponseWriter, r *http.Request) {
 		if json.Unmarshal([]byte(member["permissions"].(string)), &permissions) != nil {
 			continue
 		}
-		if core.CanAny(core.Actor{Permissions: permissions}, "chat.use|chat.create") {
+		actor := core.Actor{ID: member["id"].(string), Portal: "staff", Permissions: permissions}
+		if err := core.ApplyApplicationAccess(r.Context(), tx, &actor); err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+		if core.CanAny(actor, "chat.use|chat.create") {
 			out = append(out, map[string]any{"id": member["id"], "name": member["name"]})
 		}
 	}
+	more := offset < len(out) && len(out)-offset > limit
+	if offset >= len(out) {
+		out = []map[string]any{}
+	} else {
+		out = out[offset:]
+		if len(out) > limit {
+			out = out[:limit]
+		}
+	}
+	core.SetPageHeaders(w, limit, offset, more)
 	core.Reply(w, 200, out)
 }
 func threadAccess(ctx context.Context, q queryer, a core.Actor, id string) (string, error) {
@@ -187,9 +213,7 @@ func (s *Service) createThread(w http.ResponseWriter, r *http.Request) {
 		}
 		var staffCount int
 		for id := range members {
-			var portal, permissions string
-			var active bool
-			err := tx.QueryRowContext(ctx, "SELECT portal,permissions,active FROM users WHERE id=?", id).Scan(&portal, &permissions, &active)
+			member, active, err := chatMemberActor(ctx, tx, id)
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil, core.E("invalid_member", 400)
 			}
@@ -199,18 +223,17 @@ func (s *Service) createThread(w http.ResponseWriter, r *http.Request) {
 			if !active {
 				return nil, core.E("invalid_member", 400)
 			}
-			if portal == "guardian" {
+			if member.Portal == "guardian" {
 				if guardian != id || in.PatientID == "" {
 					return nil, core.E("invalid_member", 400)
 				}
-				if err = binding(ctx, tx, core.Actor{ID: id, Portal: portal}, in.PatientID); err != nil {
+				if err = binding(ctx, tx, member, in.PatientID); err != nil {
 					return nil, err
 				}
 			} else {
 				staffCount++
 				if id != a.ID {
-					var perms []string
-					if json.Unmarshal([]byte(permissions), &perms) != nil || !core.CanAny(core.Actor{Permissions: perms}, "chat.use|chat.create") {
+					if !core.CanAny(member, "chat.use|chat.create") {
 						return nil, core.E("invalid_member", 400)
 					}
 				}
@@ -306,5 +329,5 @@ func (s *Service) saveClinical(w http.ResponseWriter, r *http.Request) {
 }
 func (s *Service) reports(w http.ResponseWriter, r *http.Request) {
 	out, err := ReportData(r.Context(), s.E, r.URL.Query().Get("from"), r.URL.Query().Get("to"))
-	core.Handle(w, r, out, err)
+	core.Handle(w, r, projectReportApplications(core.ActorFrom(r.Context()), out), err)
 }

@@ -43,6 +43,8 @@ async function settingsFixture(page: Page, lang = "ar", closed = false) {
         clinic: { nameAr: "عيادة اختبار", nameEn: "Test clinic" },
         policies: [],
       };
+    else if (path.endsWith("/data-access"))
+      data = { closed: false, version: 0, canClose: false, canOpen: false };
     else if (path.endsWith("/application-access"))
       data = openApplicationStates(["*"]).map((state) =>
         state.id === "registration-sources" ? { ...state, closed } : state,

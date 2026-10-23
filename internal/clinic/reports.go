@@ -105,7 +105,7 @@ func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Ti
 	}
 	out["noShowRate"] = rate
 	out["unarrivedNoShows"] = counts["noShows"] - counts["lateArrivals"]
-	sessions, err := rows(ctx, tx, "SELECT rs.entered_at,rs.exited_at,v.arrived_at FROM room_sessions rs JOIN visits v ON v.id=rs.visit_id WHERE substr(rs.entered_at,1,19)<substr(?,1,19) AND (rs.exited_at IS NULL OR substr(rs.exited_at,1,19)>=substr(?,1,19))", b, a)
+	sessions, err := rows(ctx, tx, "SELECT rs.entered_at,rs.exited_at,v.arrived_at,EXISTS(SELECT 1 FROM room_session_closures automatic WHERE automatic.session_id=rs.id) AS automatic_release FROM room_sessions rs JOIN visits v ON v.id=rs.visit_id WHERE substr(rs.entered_at,1,19)<substr(?,1,19) AND (rs.exited_at IS NULL OR substr(rs.exited_at,1,19)>=substr(?,1,19))", b, a)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +123,7 @@ func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Ti
 			if err != nil {
 				return nil, err
 			}
-			if !exited.Before(start) && exited.Before(end) {
+			if session["automaticRelease"] != int64(1) && !exited.Before(start) && exited.Before(end) {
 				completedCount++
 			}
 		}

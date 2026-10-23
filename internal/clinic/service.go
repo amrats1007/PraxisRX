@@ -423,13 +423,13 @@ func (s *Service) finish(w http.ResponseWriter, r *http.Request) {
 		if err := tx.QueryRowContext(ctx, "SELECT id FROM room_sessions WHERE visit_id=? AND exited_at IS NULL", id).Scan(&room); err != nil {
 			return nil, core.E("not_in_room", 409)
 		}
-		if _, err := tx.ExecContext(ctx, "UPDATE room_sessions SET exited_at=?,exited_by=? WHERE id=? AND visit_id=? AND exited_at IS NULL", s.stamp(), core.ActorFrom(ctx).ID, room, id); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE room_sessions SET exited_at=?,exited_by=? WHERE id=? AND visit_id=? AND exited_at IS NULL", core.Time(s.E.CommandTime(tx)), core.ActorFrom(ctx).ID, room, id); err != nil {
 			return nil, err
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE visits SET status='post_consultation',version=version+1 WHERE id=? AND version=?", id, in.Version); err != nil {
 			return nil, err
 		}
-		return map[string]any{"id": id, "status": "post_consultation", "version": in.Version + 1}, nil
+		return one(ctx, tx, "SELECT id,status,version,"+core.VisitLifecycleFields("")+" FROM visits WHERE id=?", id)
 	})
 }
 func (s *Service) createOrder(w http.ResponseWriter, r *http.Request) {

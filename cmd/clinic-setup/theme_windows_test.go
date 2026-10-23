@@ -83,10 +83,10 @@ func TestThemeRendersSystemPaletteAndFocus(t *testing.T) {
 		x, y int
 		want uintptr
 	}{
-		{2, 2, 0x00faf7f4}, // CSS #f4f7fa in COLORREF byte order.
+		{2, 2, 0x00f3ede6}, // CSS #e6edf3 in COLORREF byte order.
 		{40, 40, 0x00ffffff},
-		{100, 20, 0x00efe9e3},
-		{100, 110, 0x00787708},
+		{100, 20, 0x00c0af9b},
+		{100, 110, 0x00767400},
 	} {
 		got, _, _ := themeGetPixel.Call(hdc, uintptr(pixel.x), uintptr(pixel.y))
 		if got != pixel.want {
@@ -115,7 +115,7 @@ func TestThemeSwitchesToDarkEnglishAndReleasesOldBrushes(t *testing.T) {
 	for _, pixel := range []struct {
 		x, y int
 		want uintptr
-	}{{2, 2, 0x002e2114}, {40, 40, 0x003b2c1b}, {100, 20, 0x00564531}, {100, 110, 0x00c5d36e}} {
+	}{{2, 2, 0x0024170b}, {40, 40, 0x003d2b17}, {100, 20, 0x007d6548}, {100, 110, 0x00c2c552}} {
 		if got, _, _ := themeGetPixel.Call(hdc, uintptr(pixel.x), uintptr(pixel.y)); got != pixel.want {
 			t.Fatalf("dark pixel(%d,%d)=%#x, want%#x", pixel.x, pixel.y, got, pixel.want)
 		}
@@ -140,7 +140,7 @@ func TestThemeSwitchesToDarkEnglishAndReleasesOldBrushes(t *testing.T) {
 		t.Fatal("unsupported language accepted")
 	}
 	theme.PaintBackground(hdc, 200, 160)
-	if got, _, _ := themeGetPixel.Call(hdc, 2, 2); got != 0x002e2114 {
+	if got, _, _ := themeGetPixel.Call(hdc, 2, 2); got != 0x0024170b {
 		t.Fatal("rejected presentation modified palette")
 	}
 }
@@ -157,7 +157,7 @@ func TestThemeDisabledInputHasNoActiveFocusRing(t *testing.T) {
 	defer closeCanvas()
 	theme.DrawInputBorder(hdc, themeRect{10, 10, 150, 50}, true, true)
 	got, _, _ := themeGetPixel.Call(hdc, 80, 10)
-	if got != 0x00efe9e3 {
+	if got != 0x009f8971 {
 		t.Fatalf("disabled input keeps an active focus border: got %#x", got)
 	}
 }

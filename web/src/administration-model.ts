@@ -151,8 +151,29 @@ export const administrationApplications: AdministrationApplication[] = [
     "hours",
     "clinic",
     ["ساعات العمل", "Working hours"],
-    ["أيام ومواعيد العمل", "Working days and hours"],
+    ["يوم تشغيل العيادة ومواعيد الحجز", "Clinic workday and booking hours"],
     Clock,
+    undefined,
+    [
+      section(
+        "workday",
+        ["تعريف يوم عمل العيادة", "Clinic workday definition"],
+        [
+          "بداية يوم التشغيل والإغلاق التلقائي للزيارات عند بداية اليوم التالي",
+          "Daily operating start and automatic visit closure at the next start",
+        ],
+        Clock,
+      ),
+      section(
+        "booking-hours",
+        ["أيام وساعات الحجز", "Booking days and hours"],
+        [
+          "المواعيد الأسبوعية المتاحة للحجز",
+          "Weekly hours available for booking",
+        ],
+        CalendarDays,
+      ),
+    ],
   ),
   app(
     "visit-types",
@@ -207,8 +228,22 @@ export const administrationApplications: AdministrationApplication[] = [
     "security",
     "team",
     ["أمان الجلسات والوصول", "Session & access security"],
-    ["الجلسات والوصول الخارجي", "Sessions and remote access"],
+    [
+      "تشغيل بوابة ولي الأمر والجلسات والوصول الخارجي",
+      "Guardian portal, sessions and remote access",
+    ],
     KeyRound,
+  ),
+  app(
+    "roles",
+    "team",
+    ["إدارة الأدوار", "Role management"],
+    [
+      "الأدوار المرتبطة ومستويات التطبيقات",
+      "Live roles and application levels",
+    ],
+    KeyRound,
+    ["users.manage"],
   ),
   app(
     "vitals",
@@ -490,6 +525,11 @@ export function administrationApplicationAllowed(
   actor: Actor | null,
   application: AdministrationApplication,
 ) {
+  if (actor?.applicationLevels)
+    return (
+      actor.portal === "staff" &&
+      (actor.applicationLevels[application.id] || 0) >= 1
+    );
   const has = (permission: string) => resourceAccess(actor, permission);
   return (
     actor?.portal === "staff" &&

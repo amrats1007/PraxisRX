@@ -26,7 +26,7 @@ func (s *Service) bookingPosition(w http.ResponseWriter, r *http.Request) {
 	day := r.URL.Query().Get("day")
 	var err error
 	if day == "" {
-		day, err = s.queueDay()
+		day, err = s.calendarDay()
 	}
 	if err == nil {
 		_, err = clinicDay(day)

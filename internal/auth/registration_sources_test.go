@@ -35,7 +35,7 @@ func TestRegistrationSourcesDefaultsAndRoundTrip(t *testing.T) {
 	if core.JSON(all["registrationSources"]) != core.JSON(saved["value"]) {
 		t.Fatal(all)
 	}
-	wantStatus(t, f.request(admin, "POST", "/api/v1/staff/application-access/registration-sources/close", "close", `{"version":0}`), 200)
+	seedLegacyApplicationClosure(t, f, "registration-sources")
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/registrationSources", "closed", `{"version":1,"value":`+sourceSettings+`}`), 200) // true no-op
 	next := core.DecodeJSON([]byte(sourceSettings)).(map[string]any)
 	next["defaultBooking"] = "referral"

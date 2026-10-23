@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"strings"
 
@@ -13,6 +14,21 @@ import (
 // patient-scoped refresh signal when clinical content becomes hidden. The event
 // never includes the protected record/order identifier or its contents.
 func (a *App) projectEvent(ctx context.Context, user core.Actor, actor string, event Event) (Event, bool, error) {
+	if event.Action == "data.close" || event.Action == "data.open" {
+		var target core.DataResource
+		if json.Unmarshal([]byte(event.Resource), &target) != nil || user.Portal != "staff" || core.RequireApplicationLevel(user, target.ApplicationID, 1) != nil {
+			return event, false, nil
+		}
+		event.Resource = "data:" + target.ApplicationID
+		return event, true, nil
+	}
+	if event.Action == "workday_rollover" {
+		event.Resource = "workday"
+		return event, workdayEventAllowed(user), nil
+	}
+	if user.Portal == "staff" && user.ApplicationLevels != nil {
+		return a.managedApplicationEvent(ctx, user, actor, event)
+	}
 	if strings.HasPrefix(event.Action, "booking_request.") {
 		return a.bookingRequestEvent(ctx, user, actor, event)
 	}
@@ -109,6 +125,12 @@ func (a *App) projectEvent(ctx context.Context, user core.Actor, actor string, e
 	}
 	event.Resource = patient
 	return event, true, nil
+}
+
+// A workday invalidation contains no visit, patient or configuration identifiers.
+// Operational staff need it even when they cannot read administration settings.
+func workdayEventAllowed(user core.Actor) bool {
+	return user.Portal == "staff" && core.CanAny(user, core.ReadPermissionEntry("queue.read|queue.manage|visits.manage|visits.intake|appointments.manage|clinical.read|patients.read|settings.manage|reports.read|results.capture"))
 }
 
 // Initial save commands use the original patient as their event resource. Their

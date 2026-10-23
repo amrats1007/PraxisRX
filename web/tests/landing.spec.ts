@@ -34,6 +34,7 @@ async function landing(
     policies?: Record<string, unknown>[];
     staffOrigin?: string;
     guardianOrigin?: string;
+    guardianPortalEnabled?: boolean;
   } = {},
 ) {
   await page.addInitScript(
@@ -75,6 +76,7 @@ async function landing(
           policies: options.policies || [],
           staffOrigin: options.staffOrigin,
           guardianOrigin: options.guardianOrigin,
+          guardianPortalEnabled: options.guardianPortalEnabled ?? false,
         },
       },
     }),
@@ -324,7 +326,7 @@ for (const lang of ["ar", "en"] as const) {
       exact: true,
     });
     const tooltip = homepage.getByRole("tooltip");
-    const availability = lang === "ar" ? "سيتم إتاحته قريبًا" : "Coming soon";
+    const availability = lang === "ar" ? "غير متاح" : "Unavailable";
     const homepageURL = page.url();
     await expect(homepage.locator('a[href$="/guardian"]')).toHaveCount(0);
     await expect(guardian).toBeDisabled();
@@ -373,6 +375,51 @@ test("homepage preserves the configured external staff portal URL", async ({
     "https://staff.example.test/staff",
   );
 });
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} enabled guardian portal offers the configured entry link`, async ({
+    page,
+  }) => {
+    await landing(page, {
+      lang,
+      guardianPortalEnabled: true,
+      staffOrigin: new URL(test.info().project.use.baseURL as string).origin,
+      guardianOrigin: "https://guardian.example.test",
+    });
+    const entry = page.locator(".landing").getByRole("link", {
+      name: lang === "ar" ? "بوابة ولي الأمر" : "Guardian portal",
+      exact: true,
+    });
+    await expect(entry).toHaveAttribute(
+      "href",
+      "https://guardian.example.test/guardian",
+    );
+    await expect(entry).not.toHaveAttribute("aria-disabled", "true");
+    await expect(page.locator(".landing-guardian-tooltip")).toHaveCount(0);
+  });
+  test(`${lang} disabled guardian portal blocks its direct login page`, async ({
+    page,
+  }) => {
+    await landing(page, { lang, guardianPortalEnabled: false });
+    await page.goto("/guardian");
+    await expect(
+      page.getByRole("heading", {
+        name:
+          lang === "ar"
+            ? "بوابة ولي الأمر غير متاحة حاليًا"
+            : "Guardian portal is currently unavailable",
+      }),
+    ).toBeVisible();
+    await expect(
+      page.locator('input[name="username"],input[name="password"]'),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("link", {
+        name: lang === "ar" ? "العودة إلى الصفحة الرئيسية" : "Back to homepage",
+      }),
+    ).toHaveAttribute("href", "/");
+  });
+}
 
 test("Arabic mobile homepage keeps contacts and hours readable without horizontal overflow", async ({
   page,

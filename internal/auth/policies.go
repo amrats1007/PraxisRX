@@ -117,6 +117,11 @@ func (s *Service) acknowledgePolicies(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) replySession(w http.ResponseWriter, r *http.Request, a core.Actor, csrf string, err error) {
 	out := map[string]any{"actor": a, "csrf": csrf}
+	if err == nil && a.Portal == "staff" {
+		var access core.AccountApplicationAccess
+		access, err = core.ReadAccountApplicationAccess(r.Context(), s.e.DB, a.ID)
+		out["applicationAccess"] = access
+	}
 	if err == nil && a.Portal == "guardian" {
 		var acknowledged bool
 		acknowledged, err = s.GuardianPoliciesAcknowledged(r.Context(), a.ID)

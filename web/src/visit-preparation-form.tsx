@@ -53,6 +53,10 @@ export function PreparationForm({
   submitLabel,
   confirmation,
   editFirst = false,
+  disabled = false,
+  newAttemptDisabled = false,
+  newAttemptDisabledReason,
+  retryAction,
 }: {
   draftKey: string;
   stage: ReceptionCommandStage;
@@ -81,6 +85,12 @@ export function PreparationForm({
     disabled?: boolean;
   };
   editFirst?: boolean;
+  disabled?: boolean;
+  // An unresolved command may still need its original receipt after a
+  // workday boundary; this blocks only a fresh command intent.
+  newAttemptDisabled?: boolean;
+  newAttemptDisabledReason?: string;
+  retryAction?: { label: ReactNode; className?: string };
 }) {
   const app = useApp(),
     { actor, receptionDrafts, receptionAccessPending, online, lang, changed } =
@@ -92,7 +102,8 @@ export function PreparationForm({
     JSON.stringify([actor?.id, app.accessRevision, draftKey, section, version]),
     applicationId,
   );
-  const applicationWritable = useApplicationMutation(applicationId);
+  const applicationAccess = useApplicationMutation(applicationId);
+  const applicationWritable = applicationAccess && !disabled;
   const writable = useRef(applicationWritable);
   writable.current = applicationWritable;
   const draft = usePreparationDraft(draftKey),
@@ -171,6 +182,7 @@ export function PreparationForm({
       busy ||
       submitting.current ||
       confirmation?.disabled ||
+      (!unresolved && newAttemptDisabled) ||
       recovery ||
       !online ||
       (edit.locked && !unresolved)
@@ -241,6 +253,7 @@ export function PreparationForm({
                       busy ||
                       !online ||
                       !applicationWritable ||
+                      newAttemptDisabled ||
                       confirmation.disabled
                     }
                     onClick={() => void submit(true)}
@@ -340,9 +353,17 @@ export function PreparationForm({
                       form={formId}
                       className={submitClassName}
                       aria-label={submitLabel}
-                      title={submitLabel}
+                      title={
+                        newAttemptDisabled
+                          ? newAttemptDisabledReason
+                          : submitLabel
+                      }
                       disabled={
-                        busy || !online || !applicationWritable || !!unresolved
+                        busy ||
+                        !online ||
+                        !applicationWritable ||
+                        !!unresolved ||
+                        newAttemptDisabled
                       }
                     >
                       {label}
@@ -364,9 +385,15 @@ export function PreparationForm({
                   type="submit"
                   className={submitClassName}
                   aria-label={submitLabel}
-                  title={submitLabel}
+                  title={
+                    newAttemptDisabled ? newAttemptDisabledReason : submitLabel
+                  }
                   disabled={
-                    busy || !online || !applicationWritable || !!unresolved
+                    busy ||
+                    !online ||
+                    !applicationWritable ||
+                    !!unresolved ||
+                    newAttemptDisabled
                   }
                 >
                   {label}
@@ -375,10 +402,16 @@ export function PreparationForm({
             </form>
             {unresolved && !busy && (
               <button
+                className={retryAction?.className}
+                aria-label={
+                  ar ? "إعادة المحاولة بنفس الطلب" : "Retry same request"
+                }
+                title={ar ? "إعادة المحاولة بنفس الطلب" : "Retry same request"}
                 disabled={busy || !online || !applicationWritable}
                 onClick={() => void submit()}
               >
-                {ar ? "إعادة المحاولة بنفس الطلب" : "Retry same request"}
+                {retryAction?.label ||
+                  (ar ? "إعادة المحاولة بنفس الطلب" : "Retry same request")}
               </button>
             )}
             {stale && (

@@ -58,6 +58,14 @@ CREATE TABLE IF NOT EXISTS command_permissions(actor_id TEXT NOT NULL,command_ke
 CREATE TABLE IF NOT EXISTS command_applications(actor_id TEXT NOT NULL,command_key TEXT NOT NULL,applications TEXT NOT NULL,PRIMARY KEY(actor_id,command_key),FOREIGN KEY(actor_id,command_key) REFERENCES commands(actor_id,command_key));
 CREATE TABLE IF NOT EXISTS application_access(application_id TEXT PRIMARY KEY,closed INTEGER NOT NULL CHECK(closed IN (0,1)),version INTEGER NOT NULL CHECK(version>0),updated_by TEXT NOT NULL,updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS data_migrations(key TEXT PRIMARY KEY,applied_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS access_roles(id TEXT PRIMARY KEY,name_ar TEXT NOT NULL,name_en TEXT NOT NULL DEFAULT '',description TEXT NOT NULL DEFAULT '',version INTEGER NOT NULL CHECK(version>0));
+CREATE TABLE IF NOT EXISTS access_role_grants(role_id TEXT NOT NULL REFERENCES access_roles(id) ON DELETE CASCADE,application_id TEXT NOT NULL,level INTEGER NOT NULL CHECK(level BETWEEN 0 AND 5),PRIMARY KEY(role_id,application_id));
+CREATE TABLE IF NOT EXISTS account_application_access(user_id TEXT PRIMARY KEY REFERENCES users(id),role_id TEXT REFERENCES access_roles(id),version INTEGER NOT NULL CHECK(version>0));
+CREATE TABLE IF NOT EXISTS account_application_overrides(user_id TEXT NOT NULL REFERENCES account_application_access(user_id) ON DELETE CASCADE,application_id TEXT NOT NULL,level INTEGER NOT NULL CHECK(level BETWEEN 0 AND 5),PRIMARY KEY(user_id,application_id));
+CREATE INDEX IF NOT EXISTS account_application_role ON account_application_access(role_id);
+CREATE TABLE IF NOT EXISTS account_access_versions(user_id TEXT PRIMARY KEY REFERENCES users(id),version INTEGER NOT NULL CHECK(version>0));
+CREATE TABLE IF NOT EXISTS data_locks(application_id TEXT NOT NULL,resource_type TEXT NOT NULL,resource_id TEXT NOT NULL,item_key TEXT NOT NULL DEFAULT '',closed INTEGER NOT NULL CHECK(closed IN (0,1)),version INTEGER NOT NULL CHECK(version>0),closed_by TEXT NOT NULL DEFAULT '',closed_at TEXT NOT NULL DEFAULT '',PRIMARY KEY(application_id,resource_type,resource_id,item_key));
+CREATE TABLE IF NOT EXISTS command_access(actor_id TEXT NOT NULL,command_key TEXT NOT NULL,levels TEXT NOT NULL,resources TEXT NOT NULL,PRIMARY KEY(actor_id,command_key),FOREIGN KEY(actor_id,command_key) REFERENCES commands(actor_id,command_key));
 CREATE TABLE IF NOT EXISTS audit(id TEXT PRIMARY KEY, actor_id TEXT NOT NULL, action TEXT NOT NULL, resource TEXT NOT NULL, created_at TEXT NOT NULL, request_id TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS outbox(seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, actor_id TEXT NOT NULL, action TEXT NOT NULL, resource TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS notification_reads(user_id TEXT NOT NULL REFERENCES users(id), event_id TEXT NOT NULL, read_at TEXT NOT NULL, PRIMARY KEY(user_id,event_id));

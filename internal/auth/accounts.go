@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -12,16 +13,17 @@ import (
 )
 
 type accountInput struct {
-	Portal        string   `json:"portal"`
-	WorkspaceRole string   `json:"workspaceRole"`
-	Username      string   `json:"username"`
-	Name          string   `json:"name"`
-	Phone         string   `json:"phone"`
-	Identity      string   `json:"identity"`
-	Address       string   `json:"address"`
-	Password      string   `json:"password"`
-	Temporary     *bool    `json:"temporary"`
-	Permissions   []string `json:"permissions"`
+	Portal            string                  `json:"portal"`
+	WorkspaceRole     string                  `json:"workspaceRole"`
+	Username          string                  `json:"username"`
+	Name              string                  `json:"name"`
+	Phone             string                  `json:"phone"`
+	Identity          string                  `json:"identity"`
+	Address           string                  `json:"address"`
+	Password          string                  `json:"password"`
+	Temporary         *bool                   `json:"temporary"`
+	Permissions       []string                `json:"permissions"`
+	ApplicationAccess *applicationAccessInput `json:"applicationAccess,omitempty"`
 }
 
 func (s *Service) createUser(w http.ResponseWriter, r *http.Request) { s.createAccount(w, r, false) }
@@ -35,7 +37,15 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 		return
 	}
 	a := core.ActorFrom(r.Context())
+	if a.ApplicationLevels != nil && b.Portal == "staff" && b.ApplicationAccess == nil {
+		core.Fail(w, r, core.E("application_access_required", 400))
+		return
+	}
 	if guardianOnly {
+		if b.ApplicationAccess != nil {
+			core.Fail(w, r, core.E("invalid_input", 400))
+			return
+		}
 		if (b.Portal != "" && b.Portal != "guardian") || len(b.Permissions) > 0 || b.WorkspaceRole != "" {
 			core.Fail(w, r, core.E("invalid_input", 400))
 			return
@@ -69,8 +79,30 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 	if b.WorkspaceRole != "" {
 		payload["workspaceRole"] = b.WorkspaceRole
 	}
+	if b.ApplicationAccess != nil {
+		payload["applicationAccess"] = b.ApplicationAccess
+	}
 	delivered := ""
 	result, err := s.e.Command(r.Context(), a, core.Key(r), "user.create", b.Portal+":"+b.Username, payload, func(tx *sql.Tx) (any, error) {
+		fresh, _, err := accountTarget(tx, a.ID)
+		if err != nil {
+			return nil, err
+		}
+		a = fresh
+		if !grants(a, b.Permissions) {
+			return nil, core.E("forbidden", 403)
+		}
+		if err := core.RequireApplicationLevel(a, accountApplication(b.Portal, b.WorkspaceRole), 2); err != nil {
+			return nil, err
+		}
+		if b.ApplicationAccess != nil {
+			if b.Portal != "staff" {
+				return nil, core.E("invalid_input", 400)
+			}
+			if _, err := s.checkProposedAccess(r.Context(), tx, a, *b.ApplicationAccess); err != nil {
+				return nil, err
+			}
+		}
 		username := b.Username
 		if username == "" {
 			username = "guardian." + strings.ToLower(randomToken()[:22])
@@ -99,6 +131,11 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 		}
 		if err = saveWorkspaceRole(tx, id, b.WorkspaceRole); err != nil {
 			return nil, err
+		}
+		if b.ApplicationAccess != nil {
+			if err = core.SaveAccountApplicationAccess(r.Context(), tx, id, b.ApplicationAccess.RoleID, b.ApplicationAccess.Overrides, b.ApplicationAccess.Version); err != nil {
+				return nil, err
+			}
 		}
 		if temporary {
 			if err = s.recordCredentialDelivery(tx, a.ID, id, "Initial account credential"); err != nil {
@@ -159,107 +196,10 @@ func accountTarget(tx *sql.Tx, id string) (core.Actor, bool, error) {
 	if err = json.Unmarshal([]byte(raw), &a.Permissions); err != nil {
 		return a, false, err
 	}
+	if err = core.ApplyApplicationAccess(context.Background(), tx, &a); err != nil {
+		return a, false, err
+	}
 	return a, active == 1, nil
-}
-func (s *Service) access(w http.ResponseWriter, r *http.Request) {
-	var b struct {
-		Permissions   []string `json:"permissions"`
-		Active        bool     `json:"active"`
-		WorkspaceRole *string  `json:"workspaceRole,omitempty"`
-	}
-	if err := core.Decode(r, &b); err != nil {
-		core.Fail(w, r, err)
-		return
-	}
-	a := core.ActorFrom(r.Context())
-	id := r.PathValue("id")
-	if b.WorkspaceRole != nil && !validWorkspaceRole(*b.WorkspaceRole) {
-		core.Fail(w, r, core.E("invalid_input", 400))
-		return
-	}
-	validGrants := grants(a, currentPermissions(b.Permissions))
-	requested := core.Actor{Permissions: b.Permissions}
-	if id == a.ID || (!validGrants && !requested.Can("*")) {
-		core.Fail(w, r, core.E("forbidden", 403))
-		return
-	}
-	result, err := s.e.Command(r.Context(), a, core.Key(r), "user.access", id, b, func(tx *sql.Tx) (any, error) {
-		target, active, err := accountTarget(tx, id)
-		if err != nil {
-			return nil, err
-		}
-		if !dominates(a, target) {
-			return nil, core.E("forbidden", 403)
-		}
-		for _, permission := range b.Permissions {
-			if !retiredPermission(permission) {
-				continue
-			}
-			preserved := false
-			for _, existing := range target.Permissions {
-				if existing == permission {
-					preserved = true
-					break
-				}
-			}
-			if !preserved {
-				return nil, core.E("forbidden", 403)
-			}
-		}
-		// Role-only edits may retain identical legacy wildcard grants, but never
-		// create, expand or copy wildcard authority to another account.
-		if !validGrants && core.JSON(b.Permissions) != core.JSON(target.Permissions) {
-			return nil, core.E("forbidden", 403)
-		}
-		if target.Portal == "guardian" && len(b.Permissions) > 0 {
-			return nil, core.E("invalid_input", 400)
-		}
-		if target.Portal == "guardian" && b.WorkspaceRole != nil && *b.WorkspaceRole != "" {
-			return nil, core.E("invalid_input", 400)
-		}
-		proposed := core.Actor{Permissions: b.Permissions}
-		if target.Portal == "staff" && active && target.Can("users.manage") && target.Can("settings.manage") && (!b.Active || !proposed.Can("users.manage") || !proposed.Can("settings.manage")) {
-			rows, err := tx.Query("SELECT permissions FROM users WHERE portal='staff' AND active=1 AND id<>?", id)
-			if err != nil {
-				return nil, err
-			}
-			remaining := false
-			for rows.Next() {
-				var raw string
-				if err = rows.Scan(&raw); err != nil {
-					rows.Close()
-					return nil, err
-				}
-				var actor core.Actor
-				if err = json.Unmarshal([]byte(raw), &actor.Permissions); err != nil {
-					rows.Close()
-					return nil, err
-				}
-				if actor.Can("users.manage") && actor.Can("settings.manage") {
-					remaining = true
-				}
-			}
-			err = rows.Err()
-			rows.Close()
-			if err != nil {
-				return nil, err
-			}
-			if !remaining {
-				return nil, core.E("last_administrator_required", 409)
-			}
-		}
-		if _, err = tx.Exec("UPDATE users SET permissions=?,active=? WHERE id=?", core.JSON(b.Permissions), b.Active, id); err != nil {
-			return nil, err
-		}
-		if b.WorkspaceRole != nil {
-			if err = saveWorkspaceRole(tx, id, *b.WorkspaceRole); err != nil {
-				return nil, err
-			}
-		}
-		_, err = tx.Exec("DELETE FROM sessions WHERE user_id=?", id)
-		return map[string]bool{"updated": true}, err
-	})
-	core.Handle(w, r, result, err)
 }
 func (s *Service) recordCredentialDelivery(tx *sql.Tx, actorID, userID, reason string) error {
 	_, err := tx.Exec("INSERT INTO credential_deliveries(id,user_id,actor_id,reason,created_at) VALUES(?,?,?,?,?)", core.ID(), userID, actorID, reason, core.Time(s.e.Now()))
@@ -292,11 +232,16 @@ func (s *Service) reissueCredential(w http.ResponseWriter, r *http.Request, guar
 	}
 	delivered := ""
 	result, err := s.e.Command(r.Context(), a, core.Key(r), "credential.reissue", id, map[string]any{"reason": b.Reason, "guardianOnly": guardianOnly}, func(tx *sql.Tx) (any, error) {
+		fresh, _, err := accountTarget(tx, a.ID)
+		if err != nil {
+			return nil, err
+		}
+		a = fresh
 		target, _, err := accountTarget(tx, id)
 		if err != nil {
 			return nil, err
 		}
-		if (guardianOnly && target.Portal != "guardian") || !dominates(a, target) {
+		if (guardianOnly && target.Portal != "guardian") || !accessDominates(a, target) {
 			return nil, core.E("forbidden", 403)
 		}
 		delivered = randomToken()

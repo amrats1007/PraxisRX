@@ -118,6 +118,8 @@ async function accessFixture(
         },
         csrf: "synthetic-csrf",
       };
+    else if (path.endsWith("/data-access"))
+      data = { closed: false, version: 0, canClose: false, canOpen: false };
     else if (path.endsWith("/staff/application-access")) {
       reads++;
       if (delayInitial && reads === 1) await initialWait;
@@ -270,7 +272,7 @@ test("initial loading blocks edits without flashing an error, and application st
     page.getByText("Unable to refresh application state", { exact: true }),
   ).toHaveCount(0);
   fixture.releaseInitial();
-  await page.goto("/staff/admin/hours");
+  await page.goto("/staff/admin/hours?section=booking-hours");
   await expect(page.locator(".application-access-toolbar")).toHaveCount(0);
   await page
     .locator("main form")

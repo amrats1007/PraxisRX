@@ -48,6 +48,11 @@ func fileData(t *testing.T, w *httptest.ResponseRecorder) map[string]any {
 }
 func fileActor(t *testing.T, a *App, id, portal string, permissions []string) fileClient {
 	t.Helper()
+	if portal == "guardian" {
+		// Guardian workflow fixtures explicitly opt in to the portal. Tests for
+		// disabled access set the flag themselves, so false is never overwritten.
+		execFixture(t, a, `INSERT INTO settings(key,value,updated_at) VALUES('security','{"guardianPortalEnabled":true}','now') ON CONFLICT(key) DO UPDATE SET value=json_set(value,'$.guardianPortalEnabled',json('true')) WHERE json_type(value,'$.guardianPortalEnabled') IS NULL`)
+	}
 	hash, err := auth.HashPassword("FixturePassword123!")
 	if err != nil {
 		t.Fatal(err)

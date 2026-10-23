@@ -14,6 +14,7 @@ const applicationIds = [
   "portal-capacity",
   "team",
   "administrators",
+  "roles",
   "security",
   "vitals",
   "growth-standards",
@@ -50,6 +51,7 @@ const applicationIds = [
 ];
 
 const applicationChildren: Record<string, string[]> = {
+  hours: ["Home", "Clinic workday definition", "Booking days and hours"],
   clinic: ["Home", "Identity & details", "Services", "Contact & location"],
   team: ["Home", "Accounts & access", "New account"],
   administrators: ["Home", "Accounts & access", "New account"],
@@ -162,7 +164,9 @@ async function administration(
     const body = request.postData() ? request.postDataJSON() : undefined;
     requests.push({ path, method, body });
     let data: unknown = [];
-    if (path.endsWith("/application-access"))
+    if (path.endsWith("/data-access"))
+      data = { closed: false, version: 0, canClose: false, canOpen: false };
+    else if (path.endsWith("/application-access"))
       data = openApplicationStates(options.permissions || ["*"]);
     else if (path.endsWith("/setup"))
       data = { required: false, development: true };
@@ -246,6 +250,69 @@ function cards(page: Page) {
   return page.locator(".administration-tool[data-application-id]");
 }
 
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} administration enables and disables the guardian portal without changing remote access or session settings`, async ({
+    page,
+  }) => {
+    const f = await administration(page, {
+      lang,
+      path: "/staff/admin/security",
+    });
+    const control = page.getByLabel(
+      lang === "ar" ? "تشغيل بوابة ولي الأمر" : "Enable guardian portal",
+      { exact: true },
+    );
+    await expect(control).toHaveValue("false");
+    await page
+      .getByRole("button", {
+        name: lang === "ar" ? "تعديل" : "Edit",
+        exact: true,
+      })
+      .click();
+    await control.selectOption("true");
+    await page
+      .getByRole("button", {
+        name: lang === "ar" ? "حفظ" : "Save",
+        exact: true,
+      })
+      .click();
+    await expect
+      .poll(() => f.settings.security.guardianPortalEnabled)
+      .toBe(true);
+    expect(f.settings.security).toMatchObject({
+      sessionMinutes: 480,
+      guardianSessionMinutes: 240,
+      remoteStaffEnabled: false,
+      remoteGuardianEnabled: false,
+    });
+    await expect(control).toHaveValue("true");
+    await page
+      .getByRole("button", {
+        name: lang === "ar" ? "تعديل" : "Edit",
+        exact: true,
+      })
+      .click();
+    await control.selectOption("false");
+    await page
+      .getByRole("button", {
+        name: lang === "ar" ? "حفظ" : "Save",
+        exact: true,
+      })
+      .click();
+    await expect
+      .poll(() => f.settings.security.guardianPortalEnabled)
+      .toBe(false);
+    expect(
+      f.requests
+        .filter(
+          (r) =>
+            r.path === "/api/v1/staff/settings/security" && r.method === "PUT",
+        )
+        .map((r) => r.body.value.guardianPortalEnabled),
+    ).toEqual([true, false]);
+  });
+}
+
 function application(page: Page, id: string) {
   return page.locator(`.administration-tool[data-application-id="${id}"]`);
 }
@@ -258,17 +325,17 @@ function protectedRequests(requests: Request[]) {
   );
 }
 
-test("the authorized administration directory contains exactly 41 applications in eight groups", async ({
+test("the authorized administration directory contains exactly 42 applications in eight groups", async ({
   page,
 }) => {
   const { requests } = await administration(page);
-  await expect(cards(page)).toHaveCount(41);
+  await expect(cards(page)).toHaveCount(42);
   await expect(page.locator(".administration-group")).toHaveCount(8);
   const ids = await cards(page).evaluateAll((elements) =>
     elements.map((element) => element.getAttribute("data-application-id")),
   );
   expect(ids.slice().sort()).toEqual(applicationIds.slice().sort());
-  expect(new Set(ids).size).toBe(41);
+  expect(new Set(ids).size).toBe(42);
   await expect(
     page
       .getByRole("banner")
@@ -294,12 +361,12 @@ test("directory search filters applications and clearing it restores the full di
   });
   await search.fill("portal");
   await expect(application(page, "portal-capacity")).toBeVisible();
-  expect(await cards(page).count()).toBeLessThan(41);
+  expect(await cards(page).count()).toBeLessThan(42);
   await expect(application(page, "products")).toHaveCount(0);
   await search.fill("synthetic-no-matching-application");
   await expect(cards(page)).toHaveCount(0);
   await search.fill("");
-  await expect(cards(page)).toHaveCount(41);
+  await expect(cards(page)).toHaveCount(42);
 });
 
 test("every directory card opens its own canonical application", async ({
@@ -330,7 +397,7 @@ test("every directory card opens its own canonical application", async ({
     } else await expect(navigation).toHaveCount(0);
     await page.goBack();
     await expect(page).toHaveURL(/\/staff\/admin$/);
-    await expect(cards(page)).toHaveCount(41);
+    await expect(cards(page)).toHaveCount(42);
   }
 });
 
@@ -369,7 +436,7 @@ test("clinic navigation exposes only its own children and browser back restores 
   await expect(page).toHaveURL(/\/staff\/admin\/clinic$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/staff\/admin$/);
-  await expect(cards(page)).toHaveCount(41);
+  await expect(cards(page)).toHaveCount(42);
 });
 
 test("opening an application from the bottom of the directory starts at its header", async ({
@@ -487,7 +554,7 @@ test("users-only access exposes team and administrators without requesting clini
   const { requests } = await administration(page, {
     permissions: ["users.manage"],
   });
-  await expect(cards(page)).toHaveCount(2);
+  await expect(cards(page)).toHaveCount(3);
   await expect(application(page, "team")).toBeVisible();
   await expect(application(page, "administrators")).toBeVisible();
   await application(page, "team").click();
@@ -581,7 +648,7 @@ for (const id of [
       path: `/staff/admin/${id}`,
     });
     await expect(page).toHaveURL(/\/staff\/admin$/);
-    await expect(cards(page)).toHaveCount(2);
+    await expect(cards(page)).toHaveCount(3);
     expect(protectedRequests(requests)).toEqual([]);
   });
 }
@@ -629,7 +696,7 @@ for (const lang of ["ar", "en"] as const) {
         "dir",
         lang === "ar" ? "rtl" : "ltr",
       );
-      await expect(cards(page)).toHaveCount(41);
+      await expect(cards(page)).toHaveCount(42);
       const capture =
         test.info().project.name === "chromium" &&
         [390, 1440].includes(width) &&

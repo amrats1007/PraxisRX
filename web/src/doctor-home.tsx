@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -6,22 +6,33 @@ import {
   CalendarDays,
   ClipboardCheck,
   DoorOpen,
+  Stethoscope,
   Users,
 } from "lucide-react";
 import { field, list, type Row } from "./api";
 import { displayLocale } from "./i18n";
 import { DoctorApplications } from "./doctor-shell";
 import { PatientName } from "./patient-name";
+import { PageHeading } from "./page-heading";
 import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { RoomExitAction } from "./room-exit";
-import { Badge, Card, date, More, State, useApp, useResource } from "./ui";
+import { HomeBookingPreview } from "./reception-home-bookings";
+import {
+  useReceptionDayRefresh,
+  useReceptionToday,
+} from "./reception-day-clock";
+import { receptionCapabilities } from "./reception-model";
+import { Badge, Card, date, State, useApp, useResource } from "./ui";
 import { hasPermission, workspaceNavigation } from "./workspace-model";
 import "./doctor-home.css";
+import "./reception-home.css";
+import "./home-app-cards.css";
 
 export function DoctorHome({ clinic }: { clinic: Row }) {
   const { actor, lang, navigate } = useApp();
   const ar = lang === "ar";
   const Arrow = ar ? ArrowLeft : ArrowRight;
+  const numbers = new Intl.NumberFormat(displayLocale(lang));
   const can = (permission: string) => hasPermission(actor, permission);
   const pages = new Set(
     workspaceNavigation(actor, "work").map((item) => item.id),
@@ -30,10 +41,30 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
     can("patients.read") ? "/staff/dashboard" : null,
   );
   const data = dashboard.data || {};
+  const clock = useMemo(
+    () =>
+      data.serverNow && data.nextDayAt
+        ? {
+            serverNow: String(data.serverNow),
+            nextDayAt: String(data.nextDayAt),
+          }
+        : null,
+    [data.serverNow, data.nextDayAt],
+  );
+  useReceptionDayRefresh(clock, dashboard.reload);
+  const calendarDay = useReceptionToday(clock);
+  const bookingDay = data.day || calendarDay;
   const counts = data.counts || data;
-  const queue = list(data.queue);
+  const allVisits = list(data.queue);
+  const queue = allVisits.filter((visit) => visit.lifecycle !== "closed");
   const waiting = queue.filter((visit) => visit.status === "waiting");
-  const rooms: Row[] = data.rooms || (data.room ? [data.room] : []);
+  const rooms: Row[] = (data.rooms || (data.room ? [data.room] : [])).filter(
+    (room: Row) =>
+      room.lifecycle !== "closed" &&
+      !allVisits.some(
+        (visit) => visit.id === room.visitId && visit.lifecycle === "closed",
+      ),
+  );
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30000);
@@ -71,37 +102,41 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
   const metrics = [
     [
       "appointmentsToday",
-      ar ? "مواعيد اليوم" : "Today's appointments",
+      ar ? "حجز" : "Today's appointments",
       CalendarClock,
     ],
-    ["waiting", ar ? "في الانتظار" : "Waiting", Users],
-    ["inRoom", ar ? "مرضى في غرفة الكشف" : "Patients in the room", DoorOpen],
+    ["waiting", ar ? "منتظر" : "Waiting", Users],
+    ["inRoom", ar ? "بالغرفة" : "Patients in the room", DoorOpen],
     [
       "completedToday",
-      ar ? "زيارات غادرت الغرفة" : "Visits that left the room",
+      ar ? "تم الكشف" : "Visits that left the room",
       ClipboardCheck,
     ],
   ] as const;
   return (
     <div className="staff-home doctor-home">
-      <div className="staff-home-intro">
-        <div>
-          <h1>{ar ? "مساحة الطبيب" : "Doctor workspace"}</h1>
-          <p>
-            {ar
-              ? "كل ما تحتاجه لمتابعة مرضاك اليوم"
-              : "Everything you need to care for your patients today"}
-          </p>
-        </div>
-        <span className="staff-home-date">
-          <CalendarDays size={17} aria-hidden="true" />
-          {new Intl.DateTimeFormat(displayLocale(lang), {
-            dateStyle: "full",
-            timeZone: "Africa/Cairo",
-          }).format(now)}
-        </span>
+      <PageHeading
+        className="staff-home-intro"
+        Icon={Stethoscope}
+        title={ar ? "مساحة الطبيب" : "Doctor workspace"}
+        description={
+          ar
+            ? "كل ما تحتاجه لمتابعة مرضاك اليوم"
+            : "Everything you need to care for your patients today"
+        }
+        actions={
+          <span className="staff-home-date">
+            <CalendarDays size={17} aria-hidden="true" />
+            {new Intl.DateTimeFormat(displayLocale(lang), {
+              dateStyle: "full",
+              timeZone: "Africa/Cairo",
+            }).format(now)}
+          </span>
+        }
+      />
+      <div className="doctor-home-launch home-app-launch">
+        <DoctorApplications />
       </div>
-      <DoctorApplications />
       {can("patients.read") && (
         <State resource={dashboard}>
           <div className="staff-home-stats">
@@ -118,8 +153,13 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
               className="doctor-home-room"
               title={
                 <>
+                  <span className="doctor-home-panel-heading-copy">
+                    {ar ? "المرضى بالغرفة" : "Patients in the room"}
+                    <span className="reception-home-panel-count">
+                      {numbers.format(counts.inRoom ?? rooms.length)}
+                    </span>
+                  </span>
                   <DoorOpen size={22} aria-hidden="true" />
-                  {ar ? "المرضى بالغرفة" : "Patients in the room"}
                 </>
               }
             >
@@ -197,14 +237,19 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
               className="doctor-home-waiting"
               title={
                 <>
+                  <span className="doctor-home-panel-heading-copy">
+                    {ar ? "قائمة الانتظار" : "Waiting list"}
+                    <span className="reception-home-panel-count">
+                      {numbers.format(counts.waiting ?? waiting.length)}
+                    </span>
+                  </span>
                   <Users size={22} aria-hidden="true" />
-                  {ar ? "قائمة الانتظار" : "Waiting list"}
                 </>
               }
             >
               {waiting.length ? (
                 <div className="staff-home-list">
-                  {waiting.map((visit) => (
+                  {waiting.slice(0, 4).map((visit) => (
                     <div className="doctor-home-waiting-row" key={visit.id}>
                       <div className="doctor-home-person-copy">
                         <strong>
@@ -244,15 +289,14 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
                   </p>
                 </div>
               )}
-              <More
-                resource={dashboard}
-                label={
-                  ar
-                    ? "تحميل بقية الأطفال في الانتظار"
-                    : "Load more waiting children"
-                }
-              />
             </Card>
+            {receptionCapabilities(actor).booking && (
+              <HomeBookingPreview
+                day={bookingDay}
+                visitType={(id) => visitType({ visitType: id })}
+                workspace="doctor"
+              />
+            )}
           </div>
         </State>
       )}

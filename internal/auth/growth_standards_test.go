@@ -198,7 +198,7 @@ func TestGrowthStandardsClosureFreezesConfigurationWritesButAllowsRead(t *testin
 	a := f.actor("admin", "staff", []string{"settings.create", "settings.manage", "settings.delete", "applications.growth-standards.open"})
 	body := `{"version":0,"value":` + growthDefaults + `}`
 	wantStatus(t, f.request(a, "PUT", "/api/v1/staff/settings/growthStandards", "saved", body), 200)
-	wantStatus(t, f.request(a, "POST", "/api/v1/staff/application-access/growth-standards/close", "closed", `{"version":0}`), 200)
+	seedLegacyApplicationClosure(t, f, "growth-standards")
 	wantStatus(t, f.request(a, "GET", "/api/v1/staff/growth-standards", "", ""), 200)
 	wantStatus(t, f.request(a, "PUT", "/api/v1/staff/settings/growthStandards", "saved", body), 423)
 	wantStatus(t, f.request(a, "PUT", "/api/v1/staff/settings/growthStandards", "closed-edit", `{"version":1,"value":`+strings.Replace(growthDefaults, "weight", "height", 1)+`}`), 423)
@@ -278,7 +278,7 @@ func TestGrowthStandardsSparseHistoricalNoOpStaysReadOnlyWhenClosed(t *testing.T
 		t.Fatal(err)
 	}
 	editor := f.actor("editor", "staff", []string{"settings.manage"})
-	wantStatus(t, f.request(editor, "POST", "/api/v1/staff/application-access/growth-standards/close", "closed", `{"version":0}`), 200)
+	seedLegacyApplicationClosure(t, f, "growth-standards")
 	read := f.request(editor, "GET", "/api/v1/staff/settings", "", "")
 	wantStatus(t, read, 200)
 	value := data(t, read)["growthStandards"].(map[string]any)

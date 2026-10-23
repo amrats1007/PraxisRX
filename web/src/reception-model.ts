@@ -197,6 +197,8 @@ export type ReceptionRow = {
   visitId?: string;
   version: number;
   status: string;
+  lifecycle?: "open" | "closed";
+  closedAt?: string;
   slotAt: string;
   bookingDay?: string;
   bookingOrder?: number;
@@ -257,6 +259,12 @@ export type FollowupBookingRequest = {
   appointmentStartAt: string;
   followupChanged: boolean;
 };
+export type ReceptionBookingRequest =
+  | FollowupBookingRequest
+  | (Omit<FollowupBookingRequest, "source"> & {
+      source: "guardian_portal";
+      guardianRequest: BookingRequest;
+    });
 export type SavedReceptionView = {
   id: string;
   name: string;

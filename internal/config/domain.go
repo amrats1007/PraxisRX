@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/misktech/praxisrx/internal/workday"
 )
 
 type Clinic struct {
@@ -58,6 +59,7 @@ type VisitType struct {
 	DoctorFollowup        bool     `json:"doctorFollowup,omitempty"`
 }
 type Schedule struct {
+	Workday      *workday.Definition  `json:"workday,omitempty"`
 	Opens        string               `json:"opens"`
 	Closes       string               `json:"closes"`
 	Days         []int                `json:"days"`
@@ -114,6 +116,11 @@ func (s Schedule) ValidateVisitCatalog() error {
 // Working hours can be configured before visit types; Type keeps booking disabled
 // until an enabled type is explicitly configured.
 func (s Schedule) Validate() error {
+	if s.Workday != nil {
+		if err := s.Workday.Validate(); err != nil {
+			return err
+		}
+	}
 	if len(s.WeeklyHours) > 0 {
 		seen := map[int]bool{}
 		for _, hours := range s.WeeklyHours {

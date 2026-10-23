@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
+import { receptionFixture } from "./helpers/reception-fixture";
 
 test.use({ serviceWorkers: "block" });
 
@@ -19,6 +20,8 @@ async function doctor(
     visit?: Record<string, unknown>;
     patientName?: string;
     dashboard?: Record<string, unknown>;
+    bookings?: Record<string, unknown>[];
+    bookingCount?: number;
   } = {},
 ) {
   const lang = options.lang || "en";
@@ -59,6 +62,7 @@ async function doctor(
   };
   const writes: { path: string; body: any }[] = [];
   const reads: string[] = [];
+  const bookingQueries: string[] = [];
   await page.routeWebSocket("**/api/v1/staff/events", () => {});
   await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url()),
@@ -138,8 +142,17 @@ async function doctor(
       };
     else if (path === "/staff/visits")
       data = options.visit ? [options.visit] : [];
-    else if (path === "/staff/appointments") data = [appointment];
-    else if (path === "/staff/chat")
+    else if (path === "/staff/appointments") {
+      bookingQueries.push(url.search);
+      data =
+        url.searchParams.get("countsOnly") === "true"
+          ? {
+              scheduled:
+                options.bookingCount ??
+                (options.bookings || [appointment]).length,
+            }
+          : options.bookings || [appointment];
+    } else if (path === "/staff/chat")
       data = [{ id: "t1", patientId: child.id, title: "Child follow-up" }];
     else if (path === "/staff/chat/t1/messages")
       data = [
@@ -158,8 +171,172 @@ async function doctor(
       name: lang === "ar" ? "تطبيقات الطبيب" : "Doctor applications",
     }),
   ).toBeVisible();
-  return { writes, child, reads };
+  return { writes, child, reads, bookingQueries };
 }
+
+for (const lang of ["ar", "en"] as const) {
+  test(`doctor home ${lang} shows four waiting visits and bookings with totals below the full-width room`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 1100 });
+    const waiting = Array.from({ length: 6 }, (_, i) => ({
+      id: `waiting-${i}`,
+      patientId: `child-${i}`,
+      patientName: `Waiting child ${i + 1}`,
+      status: "waiting",
+      lifecycle: "open",
+      queueOrder: i + 1,
+      visitType: "exam",
+      arrivedAt: "2026-10-23T10:00:00Z",
+    }));
+    const booked = waiting.map((row, i) => ({
+      ...row,
+      id: `booking-${i}`,
+      patientName: `Booked child ${i + 1}`,
+      status: "scheduled",
+      bookingOrder: i + 1,
+      bookingDay: "2026-10-23",
+      arrivedAt: null,
+    }));
+    const f = await doctor(page, {
+      lang,
+      bookings: booked,
+      bookingCount: 9,
+      dashboard: {
+        day: "2026-10-23",
+        serverNow: "2026-10-23T22:30:00Z",
+        nextDayAt: "2026-10-24T09:00:00Z",
+        counts: {
+          waiting: 6,
+          inRoom: 2,
+          appointmentsToday: 9,
+          completedToday: 3,
+        },
+        queue: waiting,
+        rooms: [1, 2].map((i) => ({
+          visitId: `room-${i}`,
+          patientId: `room-child-${i}`,
+          patientName: `Room child ${i}`,
+        })),
+      },
+    });
+    const room = page.locator(".doctor-home-room"),
+      waitingPanel = page.locator(".doctor-home-waiting"),
+      bookings = page.locator(".doctor-home-bookings");
+    await expect(bookings).toBeVisible();
+    await expect(waitingPanel.locator(".doctor-home-waiting-row")).toHaveCount(
+      4,
+    );
+    await expect(waitingPanel.locator(".patient-name-text")).toHaveText(
+      waiting.slice(0, 4).map((row) => row.patientName),
+    );
+    await expect(bookings.locator("tbody tr")).toHaveCount(4);
+    await expect(bookings.locator("tbody .patient-name-text")).toHaveText(
+      booked.slice(0, 4).map((row) => row.patientName),
+    );
+    await expect(room.locator(".reception-home-panel-count")).toHaveText("2");
+    await expect(
+      waitingPanel.locator(".reception-home-panel-count"),
+    ).toHaveText("6");
+    await expect(bookings.locator(".reception-home-panel-count")).toHaveText(
+      "9",
+    );
+    expect(
+      f.bookingQueries.some(
+        (query) =>
+          new URLSearchParams(query).get("day") === "2026-10-23" &&
+          new URLSearchParams(query).get("limit") === "4",
+      ),
+    ).toBe(true);
+    const rb = (await room.boundingBox())!,
+      wb = (await waitingPanel.boundingBox())!,
+      bb = (await bookings.boundingBox())!,
+      grid = (await page.locator(".staff-home-primary-grid").boundingBox())!;
+    expect(Math.abs(rb.width - grid.width)).toBeLessThan(2);
+    expect(rb.y + rb.height).toBeLessThan(wb.y);
+    expect(Math.abs(wb.y - bb.y)).toBeLessThan(2);
+    expect(Math.abs(wb.width - bb.width)).toBeLessThan(2);
+    await page.screenshot({
+      path: test.info().outputPath(`doctor-home-lists-${lang}-desktop.png`),
+      fullPage: true,
+    });
+    await page.setViewportSize({ width: 390, height: 900 });
+    const mw = (await waitingPanel.boundingBox())!,
+      mb = (await bookings.boundingBox())!;
+    expect(mw.y + mw.height).toBeLessThan(mb.y);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: test.info().outputPath(`doctor-home-lists-${lang}-phone.png`),
+      fullPage: true,
+    });
+    expect(f.writes).toHaveLength(0);
+  });
+}
+
+test("doctor home application cards share reception card layout and appearance", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await doctor(page, { lang: "ar" });
+  const properties = async (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((card) => {
+        const style = getComputedStyle(card),
+          icon = card.querySelector(":scope > svg:first-child")!,
+          title = card.querySelector("strong")!,
+          description = card.querySelector("small")!;
+        const i = icon.getBoundingClientRect(),
+          t = title.getBoundingClientRect(),
+          d = description.getBoundingClientRect();
+        return {
+          display: style.display,
+          padding: style.padding,
+          minHeight: style.minHeight,
+          radius: style.borderRadius,
+          gap: style.gap,
+          background: style.backgroundColor,
+          border: style.borderColor,
+          iconWidth: i.width,
+          iconHeight: i.height,
+          titleSize: getComputedStyle(title).fontSize,
+          inlineTitle: Math.abs(t.y + t.height / 2 - (i.y + i.height / 2)) < 2,
+          descriptionBelow: d.y >= Math.max(i.bottom, t.bottom),
+          descriptionSpansIcon: d.x <= i.x && d.right >= i.right,
+        };
+      });
+  const actual = await properties(".doctor-home .doctor-app-card");
+  expect(actual.inlineTitle).toBe(true);
+  expect(actual.descriptionBelow).toBe(true);
+  expect(actual.descriptionSpansIcon).toBe(true);
+  await receptionFixture(page, {
+    permissions: ["*"],
+    lang: "ar",
+    path: "/staff",
+  });
+  await expect(
+    page.locator(".reception-home .reception-app-card").first(),
+  ).toBeVisible();
+  expect(actual).toEqual(
+    await properties(".reception-home .reception-app-card"),
+  );
+});
+
+test("doctor home avoids booking reads without appointment read authority", async ({
+  page,
+}) => {
+  const f = await doctor(page, {
+    permissions: ["patients.read", "clinical.read", "clinical.write"],
+  });
+  await expect(page.locator(".doctor-home-room")).toBeVisible();
+  await expect(page.locator(".doctor-home-bookings")).toHaveCount(0);
+  expect(f.bookingQueries).toHaveLength(0);
+});
 
 for (const lang of ["ar", "en"] as const) {
   test(`doctor ${lang} has application cards and keeps administration separate`, async ({
@@ -332,10 +509,7 @@ test("doctor patient files expose only granted sections", async ({ page }) => {
     })
     .fill(child.name);
   await page.getByRole("option").filter({ hasText: child.name }).click();
-  await expect(page.getByRole("tab")).toHaveText([
-    "Overview",
-    "Patient details",
-  ]);
+  await expect(page.getByRole("tab")).toHaveText(["Patient details"]);
   await page.getByRole("tab", { name: "Patient details", exact: true }).click();
   await expect(page.getByRole("tabpanel")).toContainText(child.phone);
   expect(
@@ -446,7 +620,7 @@ for (const lang of ["ar", "en"] as const)
     });
   }
 
-test("patient context and an unsaved examination survive home navigation", async ({
+test("a doctor can reselect a room patient and retain an unsaved examination after home navigation", async ({
   page,
 }) => {
   await doctor(page, { visit: designVisit });
@@ -469,6 +643,9 @@ test("patient context and an unsaved examination survive home navigation", async
   await doctorHome(page).click();
   await nav
     .getByRole("button", { name: "Clinical workspace", exact: true })
+    .click();
+  await page
+    .locator('.clinical-room-list [data-visit-id="design-visit"]')
     .click();
   await page
     .getByRole("button", { name: "Medical examination", exact: true })
@@ -611,6 +788,11 @@ for (const lang of ["ar", "en"] as const) {
       })
       .click();
     await expect(page).toHaveURL(/\/staff\/clinical$/);
+    const roomOption = page.locator(
+      `.clinical-room-option[data-visit-id="${designVisit.id}"]`,
+    );
+    await expect(roomOption).toHaveAttribute("aria-pressed", "true");
+    await roomOption.click();
     await expect(
       page.locator(`.clinical-room-option[data-visit-id="${designVisit.id}"]`),
     ).toHaveAttribute("aria-pressed", "true");
@@ -694,7 +876,7 @@ for (const lang of ["ar", "en"] as const) {
       },
     });
     const metric = page.locator(".staff-home-stats > div").filter({
-      hasText: lang === "ar" ? "مرضى في غرفة الكشف" : "Patients in the room",
+      hasText: lang === "ar" ? "بالغرفة" : "Patients in the room",
     });
     await expect(metric).toBeVisible();
     await expect(metric.locator("strong")).toHaveText("7");
@@ -711,6 +893,9 @@ async function openDesignExamination(page: Page, lang: "ar" | "en") {
       name: lang === "ar" ? "متابعة الزيارة" : "Continue visit",
       exact: true,
     })
+    .click();
+  await page
+    .locator(`.clinical-room-option[data-visit-id="${designVisit.id}"]`)
     .click();
   await page
     .getByRole("button", {

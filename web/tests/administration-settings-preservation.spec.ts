@@ -164,6 +164,8 @@ async function isolatedSettings(
         },
         csrf: "synthetic-csrf",
       };
+    else if (path.endsWith("/data-access"))
+      data = { closed: false, version: 0, canClose: false, canOpen: false };
     else if (path.endsWith("/application-access"))
       data = openApplicationStates(permissions);
     else if (path.endsWith("/staff/settings")) data = settings;
@@ -548,7 +550,10 @@ test("services-only edits retain identity, contact, logo and service metadata", 
 test("working-hours edits retain typed visit prices and both capacity settings", async ({
   page,
 }) => {
-  const writes = await isolatedSettings(page, "/staff/admin/hours");
+  const writes = await isolatedSettings(
+    page,
+    "/staff/admin/hours?section=booking-hours",
+  );
   await page.getByLabel("Sunday opening time", { exact: true }).fill("08:30");
   const saved = await save(page, writes);
   expect(saved.path).toBe("/api/v1/staff/settings/schedule");

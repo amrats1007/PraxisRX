@@ -46,7 +46,7 @@ func TestVaccinationSettingsClosureAndIndependentCrud(t *testing.T) {
 	f := fixture(t)
 	admin := f.actor("admin-vaccinations", "staff", []string{"settings.create", "settings.manage", "settings.delete", "applications.vaccinations.open"})
 	body := `{"version":0,"value":` + vaccinationSettingsFixture + `}`
-	wantStatus(t, f.request(admin, "POST", "/api/v1/staff/application-access/vaccinations/close", "close", `{"version":0}`), 200)
+	seedLegacyApplicationClosure(t, f, "vaccinations")
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/clinicalMasterData", "closed-save", body), 423)
 	wantStatus(t, f.request(admin, "POST", "/api/v1/staff/application-access/vaccinations/open", "open", `{"version":1}`), 200)
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/clinicalMasterData", "save", body), 200)

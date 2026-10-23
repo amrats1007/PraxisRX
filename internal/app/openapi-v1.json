@@ -7606,7 +7606,7 @@
           }
         },
         "x-permission": "patients.read",
-        "description": "Current clinic dashboard. rooms contains all active room occupants; legacy room contains the first occupant or null."
+        "description": "Current clinic dashboard. day is the saved active clinic workday date, with serverNow and nextDayAt providing its server clock and rollover boundary for home booking previews, including after midnight. rooms contains all active room occupants; legacy room contains the first occupant or null."
       }
     },
     "/api/v1/staff/events": {
@@ -12426,7 +12426,7 @@
           "staff"
         ],
         "summary": "staff settings",
-        "description": "Growth standards values are validated and projected with canonical optional string fields without writing stored settings. Invalid stored growth configuration returns 409 invalid_configuration.",
+        "description": "Growth standards values are validated and projected with canonical optional string fields without writing stored settings. Invalid stored growth configuration returns 409 invalid_configuration. Optional schedule.workday follows ClinicWorkdayDefinition and is managed from administration hours/workday. Optional _workday follows ClinicWorkday and describes the active saved interval.",
         "security": [
           {
             "StaffSession": []
@@ -12452,7 +12452,32 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Success"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Success"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "schedule": {
+                              "type": "object",
+                              "properties": {
+                                "workday": {
+                                  "$ref": "#/components/schemas/ClinicWorkdayDefinition"
+                                }
+                              }
+                            },
+                            "_workday": {
+                              "$ref": "#/components/schemas/ClinicWorkday"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -12508,7 +12533,7 @@
           "staff"
         ],
         "summary": "staff settings {key}",
-        "description": "For key growthStandards, value must conform to GrowthStandards. Optional strings are canonicalized before persistence and CRUD comparison. Invalid stored previous configuration returns 409 invalid_configuration. An unchanged canonical value is a no-op that preserves the stored version, including during application closure. Creation, editing and deletion of references, tables and rows independently require settings.create, settings.manage and settings.delete. Stable globally unique IDs preserve the CRUD distinction. The growth-standards application closure freezes configuration mutations and confirmed-command replay. Normal version, CSRF, idempotency and audit rules apply.",
+        "description": "For key growthStandards, value must conform to GrowthStandards. Optional strings are canonicalized before persistence and CRUD comparison. Invalid stored previous configuration returns 409 invalid_configuration. An unchanged canonical value is a no-op that preserves the stored version, including during application closure. Creation, editing and deletion of references, tables and rows independently require settings.create, settings.manage and settings.delete. Stable globally unique IDs preserve the CRUD distinction. The growth-standards application closure freezes configuration mutations and confirmed-command replay. Normal version, CSRF, idempotency and audit rules apply. For key schedule, optional workday follows ClinicWorkdayDefinition and belongs to the hours application. Preserve unrelated schedule fields. Initial activation closes previous operating days by actual arrival; later changes retain current saved bounds and apply from subsequent workdays. A changed start uses one transition interval. Removing a previously activated definition fails 400 workday_definition_required. Existing CRUD rights, version checks and application-closure rules remain authoritative.",
         "security": [
           {
             "StaffSession": []
@@ -15884,6 +15909,20 @@
               "maximum": 10000000,
               "default": 0
             }
+          },
+          {
+            "name": "lifecycle",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "closed",
+                "all"
+              ]
+            },
+            "description": "Independent lifecycle filter; operational room/waiting reads default to open, while patient and exact-id history retain both."
           }
         ],
         "responses": {
@@ -15892,7 +15931,22 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Success"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Success"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/VisitLifecycle"
+                          }
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             },
@@ -15956,7 +16010,8 @@
             }
           }
         },
-        "x-permission": "patients.read|clinical.read"
+        "x-permission": "patients.read|clinical.read",
+        "description": "Visit responses include VisitLifecycle metadata. Exact-id and patient history queries include closed visits. Unscoped active waiting/in_room reads default to open visits. Medical record edits retain the original visit and do not reopen it."
       },
       "post": {
         "operationId": "POST_api_v1_staff_visits",
@@ -16065,7 +16120,7 @@
             }
           }
         },
-        "description": "Staff registration is independent of clinic hours, duration windows, time grids, same-day restrictions, reservation overlaps and configured quotas. Omitted walk-in slotAt uses the server time inside the idempotent command. Valid patient/type/fee, permissions, versions and clinical state remain enforced."
+        "description": "Booked attendance requires the booking's selected Cairo date (bookingDay, or the Cairo date of startAt for legacy timed bookings) to equal the saved current clinic workday date. Previous/future dates return 409 attendance_day_mismatch before any attendance or payment-choice mutation. A workday may extend past midnight until its saved next-day boundary; pending workday definition changes do not replace the active boundary. Confirmed identical-key replay retains its original receipt across rollover. Direct walk-in registration remains independent of clinic hours, duration windows, time grids, reservation overlaps and configured quotas; omitted slotAt uses the command's captured server time. Valid patient/type/fee, permissions, versions and clinical state remain enforced."
       }
     },
     "/api/v1/staff/visits/{id}/cancel": {
@@ -16701,7 +16756,8 @@
               }
             }
           }
-        }
+        },
+        "description": " Normal completion changes an open visit from in_room to post_consultation and releases its room, without closing the visit. Closed operational actions fail 409 visit_closed."
       }
     },
     "/api/v1/staff/registration-sources": {
@@ -20111,7 +20167,7 @@
           "staff"
         ],
         "summary": "Doctor follow-up booking requests for reception",
-        "description": "Latest valid saved doctor follow-ups are visible immediately, including draft records and overdue dates. Returns operational booking details only, not clinical bodies. The latest revision replaces ancestors. A live linked appointment marks the request booked; cancellation returns it to pending. Search, status and Cairo civil date filters precede pagination. Reading never creates a request or appointment. Guardian booking approval remains a separate workflow for future portal integration.",
+        "description": "Latest valid saved doctor follow-ups are visible immediately, including draft records and overdue dates. Returns operational booking details only, not clinical bodies. The latest revision replaces ancestors. A live linked appointment marks the request booked; cancellation returns it to pending. With includeGuardian=true, staff with current guardian-request read authority also receive pending and approved guardian portal requests in the same filtered and paginated list. Source is doctor_followup or guardian_portal; guardian rows include the original guardianRequest for the existing review and approval workflow. Search, status and Cairo civil date filters precede pagination. Reading never creates a request or appointment.",
         "security": [
           {
             "StaffSession": []
@@ -20119,6 +20175,28 @@
         ],
         "x-permission": "appointments.manage|appointments.review",
         "parameters": [
+          {
+            "name": "includeGuardian",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "description": "Filter booking requests by their actual origin before pagination.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "doctor_followup",
+                "guardian_portal"
+              ],
+              "default": "all"
+            }
+          },
           {
             "name": "status",
             "in": "query",
@@ -20197,7 +20275,14 @@
                             "type": "string"
                           },
                           "source": {
-                            "type": "string"
+                            "type": "string",
+                            "enum": [
+                              "doctor_followup",
+                              "guardian_portal"
+                            ]
+                          },
+                          "guardianRequest": {
+                            "$ref": "#/components/schemas/BookingRequest"
                           },
                           "patientId": {
                             "type": "string"
@@ -25577,7 +25662,7 @@
             }
           }
         },
-        "description": "Exit only the selected active room session to post_consultation. Checks version and current operational finish authority, changes no clinical records, and supports re-entry. Only the visits application must be open."
+        "description": "Exit only the selected active room session to post_consultation. Checks version and current operational finish authority, changes no clinical records, and supports re-entry. Only the visits application must be open. Normal completion changes an open visit from in_room to post_consultation and releases its room, without closing the visit. Closed operational actions fail 409 visit_closed."
       }
     },
     "/api/v1/staff/test-orders/{id}/restrict": {
@@ -25698,6 +25783,301 @@
           }
         },
         "description": "Change result visibility using current version and independent restriction authority. This is not a result approval transition."
+      }
+    },
+    "/api/v1/staff/access-applications": {
+      "get": {
+        "summary": "Application catalog and read-only capabilities",
+        "responses": {
+          "200": {
+            "description": "Successful operation"
+          },
+          "403": {
+            "description": "Application authority denied"
+          },
+          "409": {
+            "description": "Version or assignment conflict"
+          },
+          "423": {
+            "description": "Saved resource is closed"
+          }
+        }
+      }
+    },
+    "/api/v1/staff/access-roles": {
+      "get": {
+        "summary": "Roles, linked accounts and current lock states",
+        "responses": {
+          "200": {
+            "description": "Successful operation"
+          },
+          "403": {
+            "description": "Application authority denied"
+          },
+          "409": {
+            "description": "Version or assignment conflict"
+          },
+          "423": {
+            "description": "Saved resource is closed"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a role with cumulative application levels",
+        "responses": {
+          "200": {
+            "description": "Successful operation"
+          },
+          "403": {
+            "description": "Application authority denied"
+          },
+          "409": {
+            "description": "Version or assignment conflict"
+          },
+          "423": {
+            "description": "Saved resource is closed"
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessRoleWrite"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/access-roles/{id}": {
+      "put": {
+        "summary": "Versioned role update with atomic linked-account checks",
+        "responses": {
+          "200": {
+            "description": "Successful operation"
+          },
+          "403": {
+            "description": "Application authority denied"
+          },
+          "409": {
+            "description": "Version or assignment conflict"
+          },
+          "423": {
+            "description": "Saved resource is closed"
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessRoleWrite"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete an unused open role",
+        "responses": {
+          "200": {
+            "description": "Successful operation"
+          },
+          "403": {
+            "description": "Application authority denied"
+          },
+          "409": {
+            "description": "Version or assignment conflict"
+          },
+          "423": {
+            "description": "Saved resource is closed"
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/users/{id}/application-access": {
+      "get": {
+        "summary": "Read account role, overrides and effective application levels",
+        "responses": {
+          "200": {
+            "description": "Successful operation"
+          },
+          "403": {
+            "description": "Application authority denied"
+          },
+          "409": {
+            "description": "Version or assignment conflict"
+          },
+          "423": {
+            "description": "Saved resource is closed"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/staff/data-access": {
+      "get": {
+        "summary": "Read manual lock state of an authorized saved resource",
+        "responses": {
+          "200": {
+            "description": "Successful operation"
+          },
+          "403": {
+            "description": "Application authority denied"
+          },
+          "409": {
+            "description": "Version or assignment conflict"
+          },
+          "423": {
+            "description": "Saved resource is closed"
+          }
+        },
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "Close at level 3 or reopen at level 4; independent of workday closure",
+        "responses": {
+          "200": {
+            "description": "Successful operation"
+          },
+          "403": {
+            "description": "Application authority denied"
+          },
+          "409": {
+            "description": "Version or assignment conflict"
+          },
+          "423": {
+            "description": "Saved resource is closed"
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataLockChange"
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -25939,17 +26319,31 @@
             "type": "array"
           },
           "workspaceRole": {
-            "type": "string",
-            "enum": [
-              "",
-              "doctor",
-              "assistant",
-              "admin"
-            ],
-            "description": "Optional staff workspace presentation only; never grants permissions. Omission preserves the current role; an empty string restores legacy permission-based workspace selection. Guardian accounts must not carry a staff role."
+            "type": "string"
+          },
+          "applicationAccess": {
+            "$ref": "#/components/schemas/AccountApplicationAccessWrite"
+          },
+          "name": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "accessVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
           }
         },
-        "type": "object"
+        "type": "object",
+        "description": " Managed accounts use an explicit applicationAccess matrix; legacy identity edits omit it to preserve existing grants."
       },
       "auth.changePassword": {
         "additionalProperties": false,
@@ -26008,9 +26402,13 @@
               "admin"
             ],
             "description": "Optional staff workspace presentation only; never grants permissions. An omitted or empty role keeps legacy permission-based workspace selection. Guardian accounts must not carry a staff role."
+          },
+          "applicationAccess": {
+            "$ref": "#/components/schemas/AccountApplicationAccessWrite"
           }
         },
-        "type": "object"
+        "type": "object",
+        "description": " Managed accounts use an explicit applicationAccess matrix; legacy identity edits omit it to preserve existing grants."
       },
       "auth.login": {
         "additionalProperties": false,
@@ -28311,6 +28709,18 @@
               "wallet"
             ],
             "description": "Required only when paymentMode is transfer; omitted for later or cash. No payment-channel or transfer-reference entry is required."
+          },
+          "lifecycle": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "description": "Present for visit rows. Operational reception only returns open visits."
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -28332,7 +28742,8 @@
         "properties": {
           "day": {
             "type": "string",
-            "format": "date"
+            "format": "date",
+            "description": "Authoritative operating date, which may differ from the Cairo calendar date before the configured daily start."
           },
           "serverNow": {
             "type": "string",
@@ -28340,7 +28751,8 @@
           },
           "nextDayAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Saved next operating-day start; the frontend refreshes then using serverNow, regardless of client clock."
           },
           "rows": {
             "type": "array",
@@ -29434,6 +29846,230 @@
           },
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "ClinicWorkdayDefinition": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "startsAt",
+          "endsAt",
+          "endsNextDay"
+        ],
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "description": "Daily Cairo workday boundary; previous visits close at the next start."
+          },
+          "endsAt": {
+            "type": "string",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "endsNextDay": {
+            "type": "boolean",
+            "description": "End belongs to the following local calendar day. The end must be after the start and no later than the next start."
+          }
+        }
+      },
+      "ClinicWorkday": {
+        "type": "object",
+        "required": [
+          "id",
+          "day",
+          "startsAt",
+          "endsAt",
+          "nextDayAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "description": "Cairo civil date of the saved workday start."
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "nextDayAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Immutable saved closure boundary. Settings changes apply to subsequent workdays."
+          }
+        }
+      },
+      "VisitLifecycle": {
+        "type": "object",
+        "properties": {
+          "lifecycle": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "description": "Independent from waiting, in_room, post_consultation and cancelled. Closing preserves the last status and medical editing rights."
+          },
+          "closedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Saved next-start boundary; null while open."
+          },
+          "workdayDay": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Saved workday date, or null before first activation."
+          }
+        }
+      },
+      "DataResource": {
+        "type": "object",
+        "required": [
+          "applicationId",
+          "resourceType",
+          "resourceId"
+        ],
+        "properties": {
+          "applicationId": {
+            "type": "string"
+          },
+          "resourceType": {
+            "type": "string"
+          },
+          "resourceId": {
+            "type": "string"
+          },
+          "itemKey": {
+            "type": "string"
+          }
+        }
+      },
+      "DataLockChange": {
+        "type": "object",
+        "required": [
+          "applicationId",
+          "resourceType",
+          "resourceId",
+          "version",
+          "closed"
+        ],
+        "properties": {
+          "applicationId": {
+            "type": "string"
+          },
+          "resourceType": {
+            "type": "string"
+          },
+          "resourceId": {
+            "type": "string"
+          },
+          "itemKey": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "closed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AccountApplicationAccess": {
+        "type": "object",
+        "properties": {
+          "managed": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "roleId": {
+            "type": "string"
+          },
+          "overrides": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            }
+          },
+          "levels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            }
+          }
+        }
+      },
+      "AccessRoleWrite": {
+        "type": "object",
+        "required": [
+          "nameAr",
+          "levels"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "levels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            }
+          }
+        }
+      },
+      "AccountApplicationAccessWrite": {
+        "type": "object",
+        "required": [
+          "version",
+          "overrides"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "roleId": {
+            "type": "string"
+          },
+          "overrides": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            }
           }
         }
       }

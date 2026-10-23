@@ -22,6 +22,10 @@ func (t *wizardTheme) textWidth(dc uintptr, text string, font uintptr, rtl bool)
 }
 
 func (w *wizard) drawBrand(dc uintptr, bounds themeRect, flags uint32) themeRect {
+	return w.drawBrandColors(dc, bounds, flags, w.theme.Colors.Navy, w.theme.Colors.Teal)
+}
+
+func (w *wizard) drawBrandColors(dc uintptr, bounds themeRect, flags, baseColor, accentColor uint32) themeRect {
 	t := w.theme
 	base, accent := uiText(w.lang, "brandBase"), uiText(w.lang, "brandAccent")
 	baseWidth := t.textWidth(dc, base, t.BrandTextFont(), false)
@@ -48,8 +52,8 @@ func (w *wizard) drawBrand(dc uintptr, bounds themeRect, flags uint32) themeRect
 	baseRect.Right = baseRect.Left + baseWidth
 	accentRect.Left = baseRect.Right
 	flags &^= themeDrawTextRTL | themeDrawTextRight | themeDrawTextCenter
-	t.DrawText(dc, base, baseRect, t.BrandTextFont(), t.Colors.Navy, flags)
-	t.DrawText(dc, accent, accentRect, t.BrandTextFont(), t.Colors.Teal, flags)
+	t.DrawText(dc, base, baseRect, t.BrandTextFont(), baseColor, flags)
+	t.DrawText(dc, accent, accentRect, t.BrandTextFont(), accentColor, flags)
 	return nameRect
 }
 

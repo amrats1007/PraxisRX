@@ -42,13 +42,13 @@ func TestNativeRadioTilePaintingRetainsExclusiveCheckState(t *testing.T) {
 	dc, closeCanvas := themeTestCanvas(t, 240, 42)
 	defer closeCanvas()
 	procSendMessage.Call(second, 0x0317, dc, 0x000e)
-	if got, _, _ := themeGetPixel.Call(dc, 120, 5); got != 0x00f2f5e7 {
+	if got, _, _ := themeGetPixel.Call(dc, 120, 5); got != 0x00efecdc {
 		t.Fatalf("selected radio tile did not paint the web soft fill: %#x", got)
 	}
-	if got, _, _ := themeGetPixel.Call(dc, 120, 0); got != 0x00787708 {
+	if got, _, _ := themeGetPixel.Call(dc, 120, 0); got != 0x00767400 {
 		t.Fatalf("selected radio tile lost teal border: %#x", got)
 	}
-	if got, _, _ := themeGetPixel.Call(dc, 219, 21); got != 0x00787708 {
+	if got, _, _ := themeGetPixel.Call(dc, 219, 21); got != 0x00767400 {
 		t.Fatalf("Arabic selected indicator is not on the right: %#x", got)
 	}
 	if err := theme.SetPresentation("en", true); err != nil {
@@ -57,10 +57,10 @@ func TestNativeRadioTilePaintingRetainsExclusiveCheckState(t *testing.T) {
 	theme.StyleControl(controlLocal, first)
 	theme.StyleControl(controlLAN, second)
 	procSendMessage.Call(second, 0x0317, dc, 0x000e)
-	if got, _, _ := themeGetPixel.Call(dc, 120, 5); got != 0x003f4324 {
+	if got, _, _ := themeGetPixel.Call(dc, 120, 5); got != 0x004c3f20 {
 		t.Fatalf("dark radio tile uses old light fill: %#x", got)
 	}
-	if got, _, _ := themeGetPixel.Call(dc, 21, 21); got != 0x00c5d36e {
+	if got, _, _ := themeGetPixel.Call(dc, 21, 21); got != 0x00c2c552 {
 		t.Fatalf("English selected indicator is not on the left: %#x", got)
 	}
 	procSendMessage.Call(first, 0x00f5, 0, 0)

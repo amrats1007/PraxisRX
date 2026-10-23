@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useDataLock, DataLockControl } from "./data-lock";
 import { MessageSquareText, Ruler } from "lucide-react";
 import { list, parse, type Row } from "./api";
 import { Field, useApp, useResource } from "./ui";
@@ -109,6 +110,23 @@ export function VisitIntake({
       : null,
   );
   const draft = usePreparationDraft(draftKey);
+  const canLock = actor?.applicationLevels
+    ? (actor.applicationLevels.intake || 0) >= 1
+    : [
+        "visits.intake.read",
+        "visits.intake",
+        "visits.intake.create",
+        "visits.intake.delete",
+      ].some(can);
+  const lock = useDataLock(
+    permitted && r.data?.intake && canLock
+      ? {
+          applicationId: "intake",
+          resourceType: "intake",
+          resourceId: visitId,
+        }
+      : null,
+  );
   if (!permitted) return null;
   const intake = r.data?.intake;
   if (!intake)
@@ -387,123 +405,128 @@ export function VisitIntake({
         </p>
       )}
       {canMutate ? (
-        <PreparationForm
-          editFirst={
-            !!intake.chiefComplaint || Object.keys(observations).length > 0
-          }
-          formId={formId}
-          submitTarget={submitTarget}
-          submitClassName="primary"
-          draftKey={draftKey}
-          stage="visit.intake"
-          section="intake"
-          initial={initial}
-          version={intake.version}
-          path={"/staff/visits/" + visitId + "/observations"}
-          label={
-            measurementsOnly || clinical
-              ? ar
-                ? "حفظ"
-                : "Save"
-              : ar
-                ? "حفظ التجهيز"
-                : "Save intake"
-          }
-          onSaved={() => {
-            notify(
-              ar
-                ? "تم حفظ القياسات والعلامات الحيوية."
-                : "Complaint and measurements saved.",
-            );
-            setValidationError("");
-            r.reload();
-            onSaved?.();
-          }}
-          adopt={{
-            id: visitId,
-            version: intake.version,
-            onAdopt: () => r.reload(),
-          }}
-          body={(v) => {
-            for (const field of editableFields) {
-              const range = ranges[field.key];
-              const raw = v[field.key];
-              if (!range || raw === "" || raw === undefined) continue;
-              const value = Number(raw);
-              if (
-                !Number.isFinite(value) ||
-                value > range.max ||
-                value < range.min ||
-                (field.key !== "temperature" && value === 0) ||
-                field.unit !== range.unit
-              )
-                throw new Error(invalidMeasurement(field.key));
+        <>
+          {canLock && <DataLockControl lock={lock} />}
+          <PreparationForm
+            disabled={!lock.writable}
+            editFirst={
+              !!intake.chiefComplaint || Object.keys(observations).length > 0
             }
-            const nextObservations = {
-              ...Object.fromEntries(
-                Object.entries(v.__observations || {}).filter(
-                  ([key]) => !editableFields.some((field) => field.key === key),
-                ),
-              ),
-              ...registrationMeasurements(editableFields, v, {
-                previous: v.__observations,
-                automaticMetadata,
-                lang,
-              }),
-            };
-            assertMeasurementAccess(
-              v.__observations || {},
-              nextObservations,
-              intake.chiefComplaint || "",
-              v.chiefComplaint || "",
-              access,
-              lang,
-            );
-            return {
-              version: v.__version,
-              chiefComplaint: v.chiefComplaint || "",
-              reason: clinical
+            formId={formId}
+            submitTarget={submitTarget}
+            submitClassName="primary"
+            draftKey={draftKey}
+            stage="visit.intake"
+            section="intake"
+            initial={initial}
+            version={intake.version}
+            path={"/staff/visits/" + visitId + "/observations"}
+            label={
+              measurementsOnly || clinical
                 ? ar
-                  ? "تحديث الشكوى والقياسات بواسطة الطبيب"
-                  : "Physician updated complaint and measurements"
-                : v.reason ||
-                  (measurementsOnly
-                    ? ar
-                      ? "تحديث من نافذة القياسات"
-                      : "Updated from measurements window"
-                    : ""),
-              observations: nextObservations,
-            };
-          }}
-        >
-          {clinical ? (
-            <ClinicalIntakeLayout
-              hideMeasurementsHeading={clinicalSection === "measurements"}
-              complaint={
-                clinicalSection === "measurements" ? null : complaintInput
+                  ? "حفظ"
+                  : "Save"
+                : ar
+                  ? "حفظ التجهيز"
+                  : "Save intake"
+            }
+            onSaved={() => {
+              notify(
+                ar
+                  ? "تم حفظ القياسات والعلامات الحيوية."
+                  : "Complaint and measurements saved.",
+              );
+              setValidationError("");
+              r.reload();
+              onSaved?.();
+            }}
+            adopt={{
+              id: visitId,
+              version: intake.version,
+              onAdopt: () => r.reload(),
+            }}
+            body={(v) => {
+              for (const field of editableFields) {
+                const range = ranges[field.key];
+                const raw = v[field.key];
+                if (!range || raw === "" || raw === undefined) continue;
+                const value = Number(raw);
+                if (
+                  !Number.isFinite(value) ||
+                  value > range.max ||
+                  value < range.min ||
+                  (field.key !== "temperature" && value === 0) ||
+                  field.unit !== range.unit
+                )
+                  throw new Error(invalidMeasurement(field.key));
               }
-              measurements={
-                clinicalSection === "complaint" ? [] : measurementInputs
-              }
-            />
-          ) : (
-            <>
-              {complaintInput}
-              {measurementInputs}
-            </>
-          )}
-          {!automaticMetadata && (
-            <Field
-              name="reason"
-              label={ar ? "سبب التعديل" : "Correction reason"}
-              required={
-                clinical ||
-                !!intake.chiefComplaint ||
-                Object.keys(observations).length > 0
-              }
-            />
-          )}
-        </PreparationForm>
+              const nextObservations = {
+                ...Object.fromEntries(
+                  Object.entries(v.__observations || {}).filter(
+                    ([key]) =>
+                      !editableFields.some((field) => field.key === key),
+                  ),
+                ),
+                ...registrationMeasurements(editableFields, v, {
+                  previous: v.__observations,
+                  automaticMetadata,
+                  lang,
+                }),
+              };
+              assertMeasurementAccess(
+                v.__observations || {},
+                nextObservations,
+                intake.chiefComplaint || "",
+                v.chiefComplaint || "",
+                access,
+                lang,
+              );
+              return {
+                version: v.__version,
+                chiefComplaint: v.chiefComplaint || "",
+                reason: clinical
+                  ? ar
+                    ? "تحديث الشكوى والقياسات بواسطة الطبيب"
+                    : "Physician updated complaint and measurements"
+                  : v.reason ||
+                    (measurementsOnly
+                      ? ar
+                        ? "تحديث من نافذة القياسات"
+                        : "Updated from measurements window"
+                      : ""),
+                observations: nextObservations,
+              };
+            }}
+          >
+            {clinical ? (
+              <ClinicalIntakeLayout
+                hideMeasurementsHeading={clinicalSection === "measurements"}
+                complaint={
+                  clinicalSection === "measurements" ? null : complaintInput
+                }
+                measurements={
+                  clinicalSection === "complaint" ? [] : measurementInputs
+                }
+              />
+            ) : (
+              <>
+                {complaintInput}
+                {measurementInputs}
+              </>
+            )}
+            {!automaticMetadata && (
+              <Field
+                name="reason"
+                label={ar ? "سبب التعديل" : "Correction reason"}
+                required={
+                  clinical ||
+                  !!intake.chiefComplaint ||
+                  Object.keys(observations).length > 0
+                }
+              />
+            )}
+          </PreparationForm>
+        </>
       ) : (
         <ClinicalIntakeLayout
           readOnly

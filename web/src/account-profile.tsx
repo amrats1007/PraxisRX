@@ -5,6 +5,7 @@ import { CommandForm, State, useApp, useResource } from "./ui";
 import { PasswordChange } from "./auth";
 import { useApplicationAccess } from "./application-access";
 import { staffWorkspaceRole } from "./workspace-model";
+import { PageHeading } from "./page-heading";
 import "./account-profile.css";
 
 export function AccountProfile({
@@ -46,14 +47,17 @@ export function AccountProfile({
       className="account-profile"
       aria-labelledby="account-profile-title"
     >
-      <header className="account-profile-heading">
-        <h1 id="account-profile-title">{ar ? "الملف الشخصي" : "My profile"}</h1>
-        <p>
-          {ar
+      <PageHeading
+        id="account-profile-title"
+        className="account-profile-heading"
+        Icon={UserRound}
+        title={ar ? "الملف الشخصي" : "My profile"}
+        description={
+          ar
             ? "إدارة بياناتك وإعدادات حسابك."
-            : "Manage your details and account settings."}
-        </p>
-      </header>
+            : "Manage your details and account settings."
+        }
+      />
       <div className="account-profile-layout">
         <aside
           className="account-identity"

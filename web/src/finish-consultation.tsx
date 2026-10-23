@@ -23,7 +23,8 @@ export function FinishConsultation({
     [error, setError] = useState("");
   const running = useRef(false),
     allowed = hasPermission(actor, "visits.finish");
-  if (!allowed || visit.status !== "in_room") return null;
+  if (!allowed || visit.status !== "in_room" || visit.lifecycle === "closed")
+    return null;
   const unsaved = hasUnsaved(),
     stale = open && version !== visit.version;
   async function finish() {
@@ -31,6 +32,7 @@ export function FinishConsultation({
       running.current ||
       !online ||
       !allowed ||
+      visit.lifecycle === "closed" ||
       !visitsWritable ||
       hasUnsaved() ||
       stale

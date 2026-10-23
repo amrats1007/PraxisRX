@@ -5,6 +5,7 @@ export type Actor = {
   name: string;
   portal: "staff" | "guardian";
   permissions: string[];
+  applicationLevels?: Record<string, number>;
   workspaceRole?: "doctor" | "assistant" | "admin";
   mustChangePassword: boolean;
 };
@@ -111,8 +112,14 @@ export async function api<T = any>(
       error: { code: "invalid_response", message: `HTTP ${response.status}` },
     }));
     if (!response.ok || result.error) {
+      if (result.error?.code === "guardian_portal_disabled")
+        window.dispatchEvent(
+          new CustomEvent("praxisrx-guardian-portal-disabled"),
+        );
       if (result.error?.code === "application_closed")
         window.dispatchEvent(new CustomEvent("praxisrx-application-closed"));
+      if (result.error?.code === "data_closed")
+        window.dispatchEvent(new CustomEvent("praxisrx-data-closed"));
       if (result.error?.code === "policy_acknowledgement_required")
         window.dispatchEvent(new CustomEvent("praxisrx-policies-required"));
       if (result.error?.code === "unauthorized")

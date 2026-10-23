@@ -99,6 +99,11 @@ test("install metadata refreshes stale branding and survives offline use", async
   try {
     await page.goto(fixture.origin);
 
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
+      "content",
+      "#142f48",
+    );
+
     // Vite development mode does not register the production worker automatically.
     await page.evaluate(async () => {
       await navigator.serviceWorker.register("/sw.js");
@@ -118,6 +123,8 @@ test("install metadata refreshes stale branding and survives offline use", async
     }, manifestURL);
     expect(fresh.name).toBe("PraxisRX");
     expect(fresh.short_name).toBe("PraxisRX");
+    expect(fresh.theme_color).toBe("#142f48");
+    expect(fresh.background_color).toBe("#e6edf3");
     expect(fresh.icons).toEqual([
       {
         src: "/brand/praxisrx-app-icon-192.png",

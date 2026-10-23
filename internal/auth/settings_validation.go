@@ -74,7 +74,7 @@ func validateSetting(key string, raw json.RawMessage) bool {
 		}
 		for key, x := range v {
 			switch key {
-			case "remoteStaffEnabled", "remoteGuardianEnabled":
+			case "remoteStaffEnabled", "remoteGuardianEnabled", "guardianPortalEnabled":
 				if _, ok := x.(bool); !ok {
 					return false
 				}

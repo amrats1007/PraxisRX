@@ -1,5 +1,8 @@
 export function resourceScope(path: string | null) {
   if (!path) return "";
+  if (path.includes("/data-access")) return "data-access";
+  if (path.includes("/access-roles") || path.includes("/access-applications"))
+    return "settings";
   if (/\/reception\/(?:visits|appointments)\/[^/]+\/refund/.test(path))
     return "finance";
   if (path.includes("/application-access")) return "application-access";
@@ -46,6 +49,27 @@ export function resourceScope(path: string | null) {
   return "identity";
 }
 export function eventScopes(action: string): string[] {
+  if (action.startsWith("data."))
+    return [
+      "data-access",
+      "settings",
+      "records",
+      "visits",
+      "reception",
+      "stock",
+      "finance",
+    ];
+  if (action.startsWith("access.") || action.startsWith("access_role."))
+    return ["settings", "identity", "data-access"];
+  if (action === "workday_rollover")
+    return [
+      "reception",
+      "visits",
+      "dashboard",
+      "settings",
+      "appointments",
+      "reports",
+    ];
   if (action === "registration.sources.changed") return ["settings"];
   if (action === "reports.collections.changed")
     return [
@@ -80,7 +104,13 @@ export function eventScopes(action: string): string[] {
       "dashboard",
     ];
   if (action.startsWith("booking_request."))
-    return ["booking-requests", "appointments", "reception", "dashboard"];
+    return [
+      "booking-requests",
+      "followups",
+      "appointments",
+      "reception",
+      "dashboard",
+    ];
   if (/^external\./.test(action))
     return [
       "external-results",

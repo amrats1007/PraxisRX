@@ -1,19 +1,14 @@
 .app-shell[data-doctor="true"] .staff-home.doctor-home {
   gap: 24px;
 }
-.app-shell[data-doctor="true"] .doctor-home .staff-home-intro {
-  align-items: center;
-  gap: 20px;
-  padding: 0 0 4px;
+.app-shell[data-doctor="true"] .doctor-home .staff-home-intro.page-heading {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
-.app-shell[data-doctor="true"] .doctor-home .staff-home-intro h1 {
-  margin: 0 0 8px;
-  color: var(--navy);
-  font-size: var(--font-size-page);
-  line-height: var(--line-heading);
-}
-.app-shell[data-doctor="true"] .doctor-home .staff-home-intro > div > p {
-  font-size: var(--font-size-body);
+.app-shell[data-doctor="true"] .doctor-home .staff-home-intro.page-heading h1 {
+  margin: 0;
 }
 .app-shell[data-doctor="true"] .doctor-home .staff-home-date {
   display: inline-flex;
@@ -22,86 +17,6 @@
   gap: 8px;
   color: var(--muted);
   font-size: var(--font-size-small);
-}
-.app-shell[data-doctor="true"] .doctor-home .doctor-app-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
-  gap: 14px;
-}
-.app-shell[data-doctor="true"] .doctor-home .doctor-app-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto 1fr;
-  align-items: start;
-  align-content: start;
-  width: 100%;
-  min-height: 180px;
-  padding: 20px;
-  gap: 16px 12px;
-  border-radius: 12px;
-}
-.app-shell[data-doctor="true"] .doctor-home .doctor-app-card > svg:first-child {
-  box-sizing: content-box;
-  grid-column: 1;
-  grid-row: 1;
-  width: 24px;
-  height: 24px;
-  padding: 12px;
-  border-radius: 12px;
-  background: var(--teal-soft);
-  color: var(--teal);
-}
-.app-shell[data-doctor="true"] .doctor-home .doctor-app-card-copy {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  align-self: end;
-  gap: 6px;
-}
-.app-shell[data-doctor="true"] .doctor-home .doctor-app-card-copy strong {
-  font-size: var(--font-size-section);
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-}
-.app-shell[data-doctor="true"] .doctor-home .doctor-app-card-copy small {
-  font-size: var(--font-size-label);
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-}
-.app-shell[data-doctor="true"] .doctor-home .doctor-app-card > svg:last-child {
-  grid-column: 2;
-  grid-row: 1;
-  align-self: center;
-  width: 19px;
-  height: 19px;
-  margin: 0;
-  color: var(--muted);
-  transform: none;
-}
-.app-shell[data-doctor="true"]
-  .doctor-home
-  .doctor-app-card[data-primary="true"] {
-  background: color-mix(in srgb, var(--teal-soft) 60%, var(--surface));
-  border-color: color-mix(in srgb, var(--teal) 45%, var(--border));
-}
-.app-shell[data-doctor="true"]
-  .doctor-home
-  .doctor-app-card[data-primary="true"]
-  > svg:first-child {
-  background: var(--teal);
-  color: var(--on-primary, #fff);
-}
-html[data-theme="dark"]
-  .app-shell[data-doctor="true"]
-  .doctor-home
-  .doctor-app-card[data-primary="true"]
-  > svg:first-child {
-  color: var(--bg);
-}
-.app-shell[data-doctor="true"] .doctor-home .doctor-app-card:hover {
-  border-color: var(--teal);
-  background: var(--teal-soft);
 }
 .app-shell[data-doctor="true"] .doctor-home .staff-home-stats {
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -155,7 +70,7 @@ html[data-theme="dark"]
   font-size: var(--font-size-small);
 }
 .app-shell[data-doctor="true"] .doctor-home .staff-home-primary-grid {
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: stretch;
   gap: 16px;
 }
@@ -171,7 +86,7 @@ html[data-theme="dark"]
 .app-shell[data-doctor="true"] .doctor-home .card-title h2 {
   display: flex;
   flex: 1;
-  flex-direction: row-reverse;
+  flex-direction: row;
   justify-content: space-between;
   align-items: center;
   gap: 10px;
@@ -183,6 +98,26 @@ html[data-theme="dark"]
 }
 .doctor-home-person-copy {
   min-width: 0;
+}
+.doctor-home-room {
+  grid-column: 1 / -1;
+}
+.doctor-home
+  .staff-home-primary-grid:not(:has(.doctor-home-bookings))
+  .doctor-home-waiting {
+  grid-column: 1 / -1;
+}
+.doctor-home-panel-heading-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.doctor-home-bookings {
+  padding: 20px 24px;
+}
+.doctor-home-bookings > header {
+  padding-block-end: 16px;
+  border-block-end: 1px solid var(--border);
 }
 .doctor-home-person-copy :is(h3, strong) {
   display: block;
@@ -269,7 +204,7 @@ html[data-theme="dark"]
   max-width: 40ch;
   font-size: var(--font-size-label);
 }
-@media (max-width: 1180px) {
+@media (max-width: 760px) {
   .app-shell[data-doctor="true"] .doctor-home .staff-home-primary-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -284,14 +219,6 @@ html[data-theme="dark"]
 @media (max-width: 599px) {
   .app-shell[data-doctor="true"] .staff-home.doctor-home {
     gap: 18px;
-  }
-  .app-shell[data-doctor="true"] .doctor-home .doctor-app-card {
-    min-height: 144px;
-    padding: 16px;
-    gap: 12px;
-  }
-  .app-shell[data-doctor="true"] .doctor-home .doctor-app-card-copy strong {
-    font-size: var(--font-size-body);
   }
   .app-shell[data-doctor="true"] .doctor-home .staff-home-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));

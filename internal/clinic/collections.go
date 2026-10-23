@@ -78,6 +78,9 @@ func (s *Service) collections(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) collectionSnapshot(ctx context.Context, query url.Values) (map[string]any, error) {
+	if err := core.RequireApplicationLevel(core.ActorFrom(ctx), "report-finance", 1); err != nil {
+		return nil, err
+	}
 	from, to, start, end, err := collectionDates(s.E.Now(), query)
 	if err != nil {
 		return nil, err

@@ -67,6 +67,7 @@ const administrativePermissions = [
   "stock.manage",
 ];
 export function canUseAdministration(actor: Actor | null) {
+  if (actor?.applicationLevels) return visibleAdministrationApplications(actor).length > 0;
   return (
     actor?.portal === "staff" &&
     administrativePermissions.some((p) => resourceAccess(actor, p))

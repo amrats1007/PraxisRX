@@ -4,7 +4,10 @@ import { list, type Row } from "./api";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
 import { useApp } from "./ui";
 import "./vitals-settings.css";
-import { useApplicationMutation } from "./application-access";
+import {
+  useApplicationMutation,
+  useApplicationMinimum,
+} from "./application-access";
 
 type Entry = { id: string; field: Row };
 const entries = (value: Row): Entry[] =>
@@ -69,9 +72,12 @@ export function VitalsSettings({
     JSON.stringify([actor?.id, accessRevision, version]),
   );
   const applicationWritable = useApplicationMutation("vitals");
-  canAdd = canAdd && applicationWritable;
-  canEdit = canEdit && applicationWritable;
-  canDelete = canDelete && applicationWritable;
+  const createAllowed = useApplicationMinimum(2, "vitals");
+  const editAllowed = useApplicationMinimum(3, "vitals");
+  const deleteAllowed = useApplicationMinimum(5, "vitals");
+  canAdd = canAdd && createAllowed;
+  canEdit = canEdit && editAllowed;
+  canDelete = canDelete && deleteAllowed;
   const unavailable = busy || !online || !applicationWritable;
   const measurements = rows.filter(
     (entry) => entry.field.key !== "chiefComplaint" && !entry.field.protected,

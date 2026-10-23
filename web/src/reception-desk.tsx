@@ -152,7 +152,6 @@ export function ReceptionDesk({
       visitType: "all",
       sort: "queue",
     });
-  const [selectedQueueDay, setSelectedQueueDay] = useState<string | null>(null);
   const preferences = useResource<ReceptionPreferences>(
     receptionPreferencesAccess(actor) && !receptionAccessPending
       ? "/staff/reception/preferences"
@@ -211,7 +210,6 @@ export function ReceptionDesk({
   const query = new URLSearchParams({
     ...authorizedFilters,
     attendedOnly: "true",
-    ...(selectedQueueDay ? { day: selectedQueueDay } : {}),
     ...(filters.source ? { source: filters.source.trim() } : {}),
   }); // Financial/preparation keys are never defaults or speculative reads.
   const day = useResource<ReceptionDay>(
@@ -232,11 +230,11 @@ export function ReceptionDesk({
     ),
   );
   const today = useReceptionToday(day.data);
-  const queueDay = selectedQueueDay || today;
+  const queueDay = day.data?.day || today;
   const [selectedBookingDay, setSelectedBookingDay] = useState<string | null>(
     null,
   );
-  const bookingDay = selectedBookingDay || today;
+  const bookingDay = selectedBookingDay || queueDay;
   useReceptionDayRefresh(day.data, day.reload);
   const [registration, setRegistration] = useState<{
     mode: "arrival" | "booking";
@@ -681,22 +679,7 @@ export function ReceptionDesk({
                 day={day.data}
                 selectedStatus={filters.status}
                 onStatusChange={(status) => setFilter("status", status)}
-              >
-                <input
-                  className="reception-queue-date reception-list-date"
-                  type="date"
-                  lang="en"
-                  aria-label={ar ? "تاريخ قائمة الانتظار" : "Queue date"}
-                  value={queueDay}
-                  onChange={(event) =>
-                    setSelectedQueueDay(
-                      event.target.value && event.target.value !== today
-                        ? event.target.value
-                        : null,
-                    )
-                  }
-                />
-              </QueueCounts>
+              />
               <div className="reception-panel-header-actions">
                 <button
                   className="reception-panel-filters-toggle"
@@ -832,11 +815,11 @@ export function ReceptionDesk({
                   density={prefs.density}
                   presentation={layout === "split" ? "compact" : "ledger"}
                   reorderSort={authorizedFilters.sort || "queue"}
-                  reorderScope={`${query.toString()}|page:${day.page}`}
+                  reorderScope={`${queueDay}|${query.toString()}|page:${day.page}`}
                   reorderFetching={
                     day.fetching || day.loading || day.loadingMore
                   }
-                  onReordered={queueDay === today ? day.reload : undefined}
+                  onReordered={day.reload}
                   reorderError={day.error}
                   onAction={(row, action) => select(row, action)}
                 />
@@ -983,6 +966,9 @@ export function ReceptionDesk({
             <AppointmentsPanel
               clinic={clinic}
               day={bookingDay}
+              attendanceClock={day.data}
+              attendanceAvailable={!day.fetching && !day.error}
+              refreshWorkday={day.reload}
               filtersOpen={filtersOpen.appointments}
               filterId="reception-appointment-filters"
               onCountsChange={setBookingCounts}

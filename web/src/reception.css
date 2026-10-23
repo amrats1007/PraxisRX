@@ -656,24 +656,28 @@
 .reception-layout-tools select {
   min-height: var(--control-height);
 }
+.reception-view-buttons button {
+  background: var(--bg);
+  color: var(--muted);
+}
 .reception-view-buttons
   button:is([aria-pressed="true"], :hover, :active, :focus-visible) {
-  background: #e5e7eb;
-  border-color: #9ca3af;
-  color: #374151;
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
 }
 html[data-theme="dark"]
   .reception-view-buttons
   button:is([aria-pressed="true"], :hover, :active, :focus-visible) {
-  background: #374151;
-  border-color: #6b7280;
-  color: #f3f4f6;
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
 }
 .reception-view-buttons button:focus-visible {
-  outline-color: #6b7280;
+  outline-color: var(--muted);
 }
 html[data-theme="dark"] .reception-view-buttons button:focus-visible {
-  outline-color: #9ca3af;
+  outline-color: var(--muted);
 }
 .reception-panels {
   align-items: flex-start;

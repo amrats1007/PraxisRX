@@ -92,9 +92,7 @@ async function fixture(
     }
     return route.fulfill({ json: { data } });
   });
-  const buildDir =
-    process.env.PRAXISRX_E2E_BUILD_DIR ||
-    resolve("../.local/reception-refunds-20261021/dist");
+  const buildDir = process.env.PRAXISRX_E2E_BUILD_DIR || resolve("dist");
   if (settings.visual)
     await page.route("**/assets/**", (route) =>
       route.fulfill({
@@ -200,7 +198,9 @@ test("refund dialog keeps fee and payment read only and records partial then rem
   await dialog
     .getByRole("button", { name: "تسجيل الاسترداد", exact: true })
     .click();
-  await expect(dialog.getByRole("status")).toContainText("تم تسجيل الاسترداد");
+  await expect(
+    dialog.getByRole("status").filter({ hasText: "تم تسجيل الاسترداد" }),
+  ).toBeVisible();
   expect(calls).toHaveLength(1);
   expect(calls[0].body).toEqual({
     kind: "partial",
@@ -264,7 +264,9 @@ test("cancelled booking refund opens its own read-only dialog and executes direc
   await dialog
     .getByRole("button", { name: "تسجيل الاسترداد", exact: true })
     .click();
-  await expect(dialog.getByRole("status")).toContainText("تم تسجيل الاسترداد");
+  await expect(
+    dialog.getByRole("status").filter({ hasText: "تم تسجيل الاسترداد" }),
+  ).toBeVisible();
   expect(calls[0].path).toBe(
     "/api/v1/staff/reception/appointments/b-cancelled/refunds",
   );
@@ -300,7 +302,9 @@ test("uncertain committed refund reopens and retries the same request even with 
   await dialog
     .getByRole("button", { name: "إعادة المحاولة بنفس الطلب" })
     .click();
-  await expect(dialog.getByRole("status")).toContainText("تم تسجيل الاسترداد");
+  await expect(
+    dialog.getByRole("status").filter({ hasText: "تم تسجيل الاسترداد" }),
+  ).toBeVisible();
   expect(calls).toHaveLength(2);
   expect(calls[1]).toEqual(calls[0]);
 });

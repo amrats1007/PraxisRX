@@ -105,7 +105,13 @@ async function fixture(
     if (path === "/setup")
       data = { required: state.surface === "setup", development: true };
     else if (path === "/public/clinic")
-      data = { clinic, policies: [], visitTypes: [], schedule: {} };
+      data = {
+        clinic,
+        policies: [],
+        visitTypes: [],
+        schedule: {},
+        guardianPortalEnabled: true,
+      };
     else if (path.endsWith("/auth/me")) {
       if (!authenticated.has(state.surface) || !state.signedIn) {
         await route.fulfill({
@@ -274,6 +280,36 @@ async function expectHeaderFits(page: Page, width: number, lang: Lang) {
     }
   }
 }
+
+test("an existing guardian workspace closes when the server disables the portal", async ({
+  page,
+}) => {
+  const { show } = await fixture(page);
+  await show("guardian");
+  await expect(page.locator(".app-shell")).toBeVisible();
+  await page.route(/\/api\/v1\/guardian\/children(?:\?|$)/, (route) =>
+    route.fulfill({
+      status: 403,
+      json: {
+        error: {
+          code: "guardian_portal_disabled",
+          message: "Guardian portal is currently unavailable",
+        },
+      },
+    }),
+  );
+  await page.reload();
+  await expect(
+    page.getByRole("heading", {
+      name: "Guardian portal is currently unavailable",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.locator(".app-shell")).toHaveCount(0);
+  await expect(
+    page.locator('input[name="username"],input[name="password"]'),
+  ).toHaveCount(0);
+});
 
 for (const lang of ["ar", "en"] as const)
   for (const role of ["doctor", "assistant", "admin"] as const)
@@ -789,6 +825,158 @@ async function buttonColors(locator: Locator) {
     };
   });
 }
+
+function contrastRatio(foreground: string, background: string) {
+  const luminance = (color: string) => {
+    const channels = color
+      .match(/[\d.]+/g)!
+      .slice(0, 3)
+      .map(Number);
+    const linear = channels.map((channel) => {
+      const value = channel / 255;
+      return value <= 0.04045
+        ? value / 12.92
+        : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+  };
+  const a = luminance(foreground),
+    b = luminance(background);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`${theme} navy theme keeps header and editable account data readable`, async ({
+    page,
+  }) => {
+    const { show } = await fixture(page, { theme, lang: "ar" });
+    for (const surface of ["public", "staff", "guardian", "admin"] as const) {
+      await show(surface);
+      const colors = await header(page).evaluate((element) => {
+        const style = getComputedStyle(element);
+        const brand = getComputedStyle(element.querySelector(".brand")!);
+        return { background: style.backgroundColor, text: brand.color };
+      });
+      expect(
+        contrastRatio(colors.text, colors.background),
+      ).toBeGreaterThanOrEqual(7);
+      // The approved shared header remains a dark navy identity in both themes.
+      expect(
+        colors.background
+          .match(/[\d.]+/g)!
+          .slice(0, 3)
+          .map(Number)
+          .every((v) => v < 100),
+      ).toBe(true);
+      await page.screenshot({
+        path: test.info().outputPath(`theme-${theme}-${surface}.png`),
+        fullPage: true,
+      });
+    }
+    await show("staff");
+    const statusColors = await page.evaluate(() => {
+      const badge = document.createElement("span");
+      badge.className = "badge badge-completed";
+      badge.textContent = "تم";
+      document.querySelector("main")!.append(badge);
+      const style = getComputedStyle(badge);
+      const colors = { text: style.color, background: style.backgroundColor };
+      badge.remove();
+      return colors;
+    });
+    expect(
+      contrastRatio(statusColors.text, statusColors.background),
+    ).toBeGreaterThanOrEqual(4.5);
+    await header(page)
+      .getByRole("button", { name: labels.ar.account, exact: true })
+      .click();
+    const control = page
+      .locator('main input:not([type="hidden"]):visible')
+      .first();
+    const colors = await control.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        text: style.color,
+        background: style.backgroundColor,
+        border: style.borderTopColor,
+      };
+    });
+    expect(
+      contrastRatio(colors.text, colors.background),
+    ).toBeGreaterThanOrEqual(7);
+    expect(
+      contrastRatio(colors.border, colors.background),
+    ).toBeGreaterThanOrEqual(3);
+    const primary = await buttonColors(
+      page.locator('main button.primary[type="submit"]:visible'),
+    );
+    expect(
+      contrastRatio(primary.text, primary.background),
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+}
+
+test("theme styling preserves shared screen geometry while switching appearance", async ({
+  page,
+}) => {
+  const { show } = await fixture(page, { lang: "ar" });
+  await show("admin");
+  const geometry = () =>
+    page
+      .locator(".system-header, main, .administration-tool")
+      .evaluateAll((elements) =>
+        elements.map((element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          return { x, y, width, height, text: element.textContent };
+        }),
+      );
+  const before = await geometry();
+  await header(page)
+    .getByRole("button", { name: labels.ar.theme, exact: true })
+    .click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  expect(await geometry()).toEqual(before);
+});
+
+test("printing from dark appearance keeps paper surfaces and readable ink", async ({
+  page,
+}) => {
+  const { show } = await fixture(page, { theme: "dark", lang: "ar" });
+  await show("staff");
+  await header(page)
+    .getByRole("button", { name: labels.ar.account, exact: true })
+    .click();
+  await page.emulateMedia({ media: "print" });
+  const colors = await page.locator("html").evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      surface: style.getPropertyValue("--surface").trim(),
+      scheme: style.colorScheme,
+      text: getComputedStyle(document.body).color,
+      background: style.backgroundColor,
+    };
+  });
+  expect(colors.surface).toBe("#fff");
+  expect(colors.scheme).toBe("light");
+  expect(contrastRatio(colors.text, colors.background)).toBeGreaterThanOrEqual(
+    7,
+  );
+  const statusInk = await page.evaluate(() => {
+    return ["--warning-text", "--info-text", "--danger"].map((token) => {
+      const sample = document.createElement("span");
+      sample.style.color = `var(${token})`;
+      document.body.append(sample);
+      const color = getComputedStyle(sample).color;
+      sample.remove();
+      return color;
+    });
+  });
+  for (const ink of statusInk) {
+    expect(contrastRatio(ink, "rgb(255, 255, 255)")).toBeGreaterThanOrEqual(
+      4.5,
+    );
+  }
+});
 
 for (const theme of ["light", "dark"] as const) {
   test(`${theme} administration uses the same system palette, header and primary actions as work`, async ({

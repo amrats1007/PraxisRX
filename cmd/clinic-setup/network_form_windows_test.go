@@ -172,7 +172,7 @@ func TestNetworkFormNativeTrustAdapterAndLifetime(t *testing.T) {
 	themeGetClientRect.Call(combo, uintptr(unsafe.Pointer(&rect)))
 	dc, closeCanvas := themeTestCanvas(t, int(rect.Right), int(rect.Bottom))
 	procSendMessage.Call(combo, 0x317, dc, 0xe)
-	if got, _, _ := themeGetPixel.Call(dc, uintptr(rect.Right/2), 0); got != uintptr(theme.Colors.Border) {
+	if got, _, _ := themeGetPixel.Call(dc, uintptr(rect.Right/2), 0); got != uintptr(theme.Colors.ControlBorder) {
 		t.Errorf("dark native selector border uses wrong palette: %#x", got)
 	}
 	if got, _, _ := themeGetPixel.Call(dc, 10, 5); got != uintptr(theme.Colors.Surface) {

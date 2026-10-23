@@ -28,7 +28,7 @@ export function DoctorApplications() {
   };
   return (
     <nav
-      className="doctor-app-cards"
+      className="doctor-app-cards home-app-cards"
       aria-label={ar ? "تطبيقات الطبيب" : "Doctor applications"}
     >
       {workspaceNavigation(actor, "work")
@@ -38,20 +38,24 @@ export function DoctorApplications() {
           return (
             <button
               key={item.id}
-              className="doctor-app-card"
+              className="doctor-app-card home-app-card"
               data-primary={item.id === "clinical" ? "true" : undefined}
               aria-label={title}
               aria-current={page === item.id ? "page" : undefined}
               onClick={() => navigate?.(item.id)}
             >
               <item.icon size={20} aria-hidden="true" />
-              <span className="doctor-app-card-copy">
+              <span className="doctor-app-card-copy home-app-card-copy">
                 <strong title={title}>{title}</strong>
                 <small title={descriptions[item.id]?.[ar ? 0 : 1]}>
                   {descriptions[item.id]?.[ar ? 0 : 1]}
                 </small>
               </span>
-              <Arrow size={14} aria-hidden="true" />
+              <Arrow
+                className="home-app-card-arrow"
+                size={14}
+                aria-hidden="true"
+              />
             </button>
           );
         })}

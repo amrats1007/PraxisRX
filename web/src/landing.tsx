@@ -111,40 +111,50 @@ export function Landing({ clinic }: { clinic: Row }) {
             </span>
           </p>
           <div className="hero-actions landing-actions">
-            <span
-              className="landing-guardian-entry"
-              onMouseEnter={() => setGuardianTooltipOpen(true)}
-              onMouseLeave={() => setGuardianTooltipOpen(false)}
-            >
-              <span
-                className="landing-guardian-control"
-                role="button"
-                tabIndex={0}
-                aria-label={t("guardian")}
-                aria-disabled="true"
-                aria-describedby="landing-guardian-availability"
-                onFocus={() => setGuardianTooltipOpen(true)}
-                onBlur={() => setGuardianTooltipOpen(false)}
+            {clinic.guardianPortalEnabled === true ? (
+              <a
+                className="primary button"
+                href={portalURL(clinic, "guardian")}
               >
-                <button
-                  className="primary button"
-                  type="button"
-                  disabled
-                  aria-hidden="true"
+                {t("guardian")}
+                <Arrow size={19} aria-hidden="true" />
+              </a>
+            ) : (
+              <span
+                className="landing-guardian-entry"
+                onMouseEnter={() => setGuardianTooltipOpen(true)}
+                onMouseLeave={() => setGuardianTooltipOpen(false)}
+              >
+                <span
+                  className="landing-guardian-control"
+                  role="button"
+                  tabIndex={0}
+                  aria-label={t("guardian")}
+                  aria-disabled="true"
+                  aria-describedby="landing-guardian-availability"
+                  onFocus={() => setGuardianTooltipOpen(true)}
+                  onBlur={() => setGuardianTooltipOpen(false)}
                 >
-                  {t("guardian")}
-                  <Arrow size={19} aria-hidden="true" />
-                </button>
+                  <button
+                    className="primary button"
+                    type="button"
+                    disabled
+                    aria-hidden="true"
+                  >
+                    {t("guardian")}
+                    <Arrow size={19} aria-hidden="true" />
+                  </button>
+                </span>
+                <span
+                  id="landing-guardian-availability"
+                  className="landing-guardian-tooltip"
+                  role="tooltip"
+                  hidden={!guardianTooltipOpen}
+                >
+                  {arabic ? "غير متاح" : "Unavailable"}
+                </span>
               </span>
-              <span
-                id="landing-guardian-availability"
-                className="landing-guardian-tooltip"
-                role="tooltip"
-                hidden={!guardianTooltipOpen}
-              >
-                {arabic ? "سيتم إتاحته قريبًا" : "Coming soon"}
-              </span>
-            </span>
+            )}
             <a className="button" href={portalURL(clinic, "staff")}>
               <Users size={18} aria-hidden="true" />
               {t("staff")}

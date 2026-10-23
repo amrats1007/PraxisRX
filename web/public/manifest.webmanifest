@@ -7,8 +7,8 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f4f7fa",
-  "theme_color": "#087f80",
+  "background_color": "#e6edf3",
+  "theme_color": "#142f48",
   "icons": [
     {
       "src": "/brand/praxisrx-app-icon-192.png",

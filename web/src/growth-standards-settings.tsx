@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Copy, Plus, Save, Trash2 } from "lucide-react";
 import { api, ApiError, type Row } from "./api";
 import { Card, useApp } from "./ui";
-import { hasOperation } from "./permissions";
+import { useApplicationOperation } from "./application-access";
 import { useApplicationMutation } from "./application-access";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
 import {
@@ -61,9 +61,9 @@ export function GrowthStandardsSettings({
   const { actor, lang, online, accessRevision, changed, notify } = useApp();
   const ar = lang === "ar";
   const writable = useApplicationMutation();
-  const canAdd = hasOperation(actor, "settings.create");
-  const canEdit = hasOperation(actor, "settings.manage");
-  const canDelete = hasOperation(actor, "settings.delete");
+  const canAdd = useApplicationOperation("settings.create");
+  const canEdit = useApplicationOperation("settings.manage");
+  const canDelete = useApplicationOperation("settings.delete");
   const incoming = (values.growthStandards ??
     defaultGrowthStandards()) as GrowthStandards;
   const incomingVersion = values._versions?.growthStandards ?? 0;

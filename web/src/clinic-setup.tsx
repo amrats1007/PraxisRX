@@ -3,6 +3,7 @@ import {
   Building2,
   MapPin,
   Clock3,
+  Settings,
   Stethoscope,
   ShieldCheck,
 } from "lucide-react";
@@ -26,6 +27,7 @@ import {
 import "./clinic-setup.css";
 import { ClinicEmailFields } from "./clinic-email-fields";
 import { clinicEmailValue } from "./clinic-email";
+import { PageHeading } from "./page-heading";
 
 function SetupSection({
   id,
@@ -85,19 +87,23 @@ export function Setup({
   ];
   return (
     <div className="setup-page">
-      <header className="setup-heading">
-        <span className="setup-eyebrow">
-          {ar
-            ? "الخطوة الأولى لبدء العمل"
-            : "Your first step to getting started"}
-        </span>
-        <h1>{t("setup")}</h1>
-        <p className="muted">
-          {ar
+      <PageHeading
+        className="setup-heading"
+        Icon={Settings}
+        title={t("setup")}
+        eyebrow={
+          <span className="setup-eyebrow">
+            {ar
+              ? "الخطوة الأولى لبدء العمل"
+              : "Your first step to getting started"}
+          </span>
+        }
+        description={
+          ar
             ? "جهّز هوية عيادتك ومواعيدها، ثم أنشئ حساب المدير."
-            : "Set up your clinic identity and opening hours, then create the administrator account."}
-        </p>
-      </header>
+            : "Set up your clinic identity and opening hours, then create the administrator account."
+        }
+      />
       <div className="setup-layout">
         <aside className="setup-outline">
           <strong>{ar ? "إعدادات العيادة" : "Clinic setup"}</strong>

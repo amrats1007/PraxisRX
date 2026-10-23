@@ -631,6 +631,11 @@ test("data loading stays visible until concurrent reads settle and clears after 
   await expect.poll(() => pending.length).toBeGreaterThanOrEqual(2);
   const loading = page.locator(".global-data-loading");
   await expect(loading).toBeVisible();
+  await expect(
+    page
+      .locator('[role="status"]:visible')
+      .filter({ hasText: /^جارٍ التحميل…$/ }),
+  ).toHaveCount(1);
   expect(
     await loading.evaluate((element) => {
       const box = element.getBoundingClientRect();
@@ -739,12 +744,28 @@ test("a details window shows loading while its attachments load and remains usab
     .click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.locator(".dialog-data-loading")).toBeVisible();
+  await expect(page.locator(".global-data-loading")).toHaveCount(0);
+  await expect(
+    page.locator('[role="status"]:visible').filter({ hasText: /^Loading…$/ }),
+  ).toHaveCount(1);
   await expect.poll(() => !!release).toBe(true);
   await release!();
   await expect(dialog.locator(".dialog-data-loading")).toBeHidden();
   await expect(dialog).toContainText("Past diagnosis");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
+  release = undefined;
+  await page
+    .getByRole("region", { name: "Previous visits data", exact: true })
+    .getByRole("button", { name: "View details", exact: true })
+    .click();
+  await expect(dialog.locator(".dialog-data-loading")).toBeVisible();
+  await expect.poll(() => !!release).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".global-data-loading")).toBeVisible();
+  await release!();
+  await expect(page.locator(".global-data-loading")).toBeHidden();
 });
 
 test("medical history reviews changed settings without losing incompatible entered answers", async ({
@@ -5541,7 +5562,9 @@ async function fixture(
     } else {
       reads.push(path + url.search);
       const patientId = url.searchParams.get("patientId");
-      if (path === "/staff/application-access")
+      if (path.endsWith("/data-access"))
+        data = { closed: false, version: 0, canClose: false, canOpen: false };
+      else if (path === "/staff/application-access")
         data = openApplicationStates(permissions);
       else if (path === "/setup") data = { required: false };
       else if (path === "/public/clinic")
@@ -7002,26 +7025,34 @@ test("write-only doctor does not request protected longitudinal history", async 
   ).toHaveCount(0);
 });
 
-test("dark overview retains native theme and exposes all recorded measurements", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 1000 });
-  await page.addInitScript(() =>
-    localStorage.setItem("praxisrx-theme", "dark"),
-  );
-  await fixture(page, { longContent: true });
-  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
-  await page
-    .locator(".clinical-measurements")
-    .getByRole("button", { name: "عرض", exact: true })
-    .click();
-  await expect(page.getByRole("dialog")).toContainText("98 %");
-  await page.keyboard.press("Escape");
-  await page.screenshot({
-    path: test.info().outputPath("clinical-overview-dark.png"),
-    fullPage: true,
+for (const width of [390, 1985])
+  test(`dark overview retains native theme and exposes all recorded measurements at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.addInitScript(() =>
+      localStorage.setItem("praxisrx-theme", "dark"),
+    );
+    await fixture(page, { longContent: width === 390 });
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    if (width === 390) {
+      await page
+        .locator(".clinical-measurements")
+        .getByRole("button", { name: "عرض", exact: true })
+        .click();
+      await expect(page.getByRole("dialog")).toContainText("98 %");
+      await page.keyboard.press("Escape");
+    } else {
+      const measurements = page.locator(".clinical-measurements");
+      for (const value of ["18", "38.2", "108"]) {
+        await expect(measurements).toContainText(value);
+      }
+    }
+    await page.screenshot({
+      path: test.info().outputPath("clinical-overview-dark.png"),
+      fullPage: true,
+    });
   });
-});
 
 test("vaccination preview respects saved revisions, completed orders, unknown dates and calendar-day boundaries", () => {
   const recommendation = {

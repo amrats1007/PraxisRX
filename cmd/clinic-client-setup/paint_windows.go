@@ -21,7 +21,7 @@ import (
 //go:embed assets/brand/*.png assets/icons/*.png assets/icons/LICENSE.txt
 var clientDesignAssets embed.FS
 
-type clientColors struct{ Background, Surface, Text, Muted, Border, Teal, Soft, Navy, Disabled, PrimaryText uint32 }
+type clientColors struct{ Background, Surface, Text, Muted, Border, Teal, Soft, Navy, Disabled, PrimaryText, ControlBorder, Header, HeaderText, HeaderMuted, HeaderAccent uint32 }
 type clientRect struct{ Left, Top, Right, Bottom int32 }
 
 func clientBlend(background, foreground, alpha uint32) uint32 {
@@ -36,13 +36,13 @@ func (p *clientPresentation) setPresentation(lang string, dark bool) error {
 	if lang != "ar" && lang != "en" {
 		return fmt.Errorf("unsupported client setup language %q", lang)
 	}
-	colors := clientColors{Background: 0x00faf7f4, Surface: 0x00ffffff, Text: 0x004a3523, Muted: 0x0085705f, Border: 0x00efe9e3, Teal: 0x00787708, Soft: 0x00f2f5e7, Navy: 0x004e3317, Disabled: 0x00faf8f6, PrimaryText: 0x00ffffff}
+	colors := clientColors{Background: 0x00f3ede6, Surface: 0x00ffffff, Text: 0x004e3317, Muted: 0x006e5841, Border: 0x00c0af9b, Teal: 0x00767400, Soft: 0x00efecdc, Navy: 0x004e3317, Disabled: 0x00faf8f6, PrimaryText: 0x00ffffff, ControlBorder: 0x009f8971, Header: 0x00482f14, HeaderText: 0x00faf5f0, HeaderMuted: 0x00dacec3, HeaderAccent: 0x00c2c552}
 	if dark {
-		colors = clientColors{Background: 0x002e2114, Surface: 0x003b2c1b, Text: 0x00f1eae1, Muted: 0x00bfafa0, Border: 0x00564531, Teal: 0x00c5d36e, Soft: 0x003f4324, Navy: 0x00f1eae1, PrimaryText: 0x002e2114}
+		colors = clientColors{Background: 0x0024170b, Surface: 0x003d2b17, Text: 0x00faf5f0, Muted: 0x00dacec3, Border: 0x007d6548, Teal: 0x00c2c552, Soft: 0x004c3f20, Navy: 0x00faf5f0, PrimaryText: 0x00312309, ControlBorder: 0x009e8464, Header: 0x00382610, HeaderText: 0x00faf5f0, HeaderMuted: 0x00dacec3, HeaderAccent: 0x00c2c552}
 		colors.Disabled = clientBlend(colors.Background, colors.Surface, 128)
 	}
-	var brushes [4]uintptr
-	for i, color := range []uint32{colors.Background, colors.Surface, colors.Soft, colors.Disabled} {
+	var brushes [5]uintptr
+	for i, color := range []uint32{colors.Background, colors.Surface, colors.Soft, colors.Disabled, colors.Header} {
 		brushes[i], _, _ = clientGDI.NewProc("CreateSolidBrush").Call(uintptr(color))
 		if brushes[i] == 0 {
 			for _, h := range brushes {
@@ -53,8 +53,8 @@ func (p *clientPresentation) setPresentation(lang string, dark bool) error {
 			return fmt.Errorf("create client setup presentation brush")
 		}
 	}
-	old := []uintptr{p.background, p.surface, p.soft, p.disabled}
-	p.background, p.surface, p.soft, p.disabled = brushes[0], brushes[1], brushes[2], brushes[3]
+	old := []uintptr{p.background, p.surface, p.soft, p.disabled, p.header}
+	p.background, p.surface, p.soft, p.disabled, p.header = brushes[0], brushes[1], brushes[2], brushes[3], brushes[4]
 	p.lang, p.dark, p.colors = lang, dark, colors
 	for _, h := range old {
 		if h != 0 {
@@ -166,13 +166,13 @@ func (p *clientPresentation) paint(dc uintptr) {
 	bounds := clientRect{0, 0, int32(p.px(clientWidth)), int32(p.px(clientHeight))}
 	user.NewProc("FillRect").Call(dc, uintptr(unsafe.Pointer(&bounds)), p.background)
 	header := clientRect{0, 0, bounds.Right, int32(p.px(88))}
-	user.NewProc("FillRect").Call(dc, uintptr(unsafe.Pointer(&header)), p.surface)
+	user.NewProc("FillRect").Call(dc, uintptr(unsafe.Pointer(&header)), p.header)
 	p.drawBrand(dc)
 	flags := uint32(0x24)
 	if p.lang == "ar" {
 		flags |= 0x20002
 	}
-	p.drawText(dc, clientText(p.lang, "tagline"), p.box(450, 51, 376, 25), p.smallFont(), p.colors.Muted, flags)
+	p.drawText(dc, clientText(p.lang, "tagline"), p.box(450, 51, 376, 25), p.smallFont(), p.colors.HeaderMuted, flags)
 	title := clientText(p.lang, "title")
 	titleBounds := p.box(290, 103, 536, 38)
 	width := p.textWidth(dc, title, p.titleFont()) + int32(p.px(2))
@@ -232,8 +232,8 @@ func (p *clientPresentation) drawBrand(dc uintptr) {
 	accent := base
 	accent.Left = base.Right
 	accent.Right = accent.Left + accentWidth + p.px32(2)
-	p.drawText(dc, "Praxis", base, p.brand, p.colors.Navy, 0x24)
-	p.drawText(dc, "RX", accent, p.brand, p.colors.Teal, 0x24)
+	p.drawText(dc, "Praxis", base, p.brand, p.colors.HeaderText, 0x24)
+	p.drawText(dc, "RX", accent, p.brand, p.colors.HeaderAccent, 0x24)
 }
 
 func (p *clientPresentation) px32(n int) int32 { return int32(p.px(n)) }

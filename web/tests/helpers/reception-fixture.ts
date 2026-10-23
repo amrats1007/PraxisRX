@@ -158,7 +158,9 @@ export async function receptionFixture(
         key: req.headers()["idempotency-key"],
       });
     let data: any = [];
-    if (path.endsWith("/application-access"))
+    if (path.endsWith("/data-access"))
+      data = { closed: false, version: 0, canClose: false, canOpen: false };
+    else if (path.endsWith("/application-access"))
       data = openApplicationStates(permissions);
     else if (path.endsWith("/registration-sources"))
       data = { value: defaultRegistrationSources(), version: 0 };

@@ -158,6 +158,8 @@ async function fixture(
     let data: any = [];
     let more = false;
     if (Object.hasOwn(resources, path)) data = resources[path];
+    else if (path.endsWith("/data-access"))
+      data = { closed: false, version: 0, canClose: false, canOpen: false };
     else if (path.endsWith("/application-access"))
       data = openApplicationStates(permissions);
     else if (path === "/setup") data = { required: false, development: true };

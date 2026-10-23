@@ -231,7 +231,7 @@
   .patient-profile
   > .row-actions
   > button:has(.lucide-file-text) {
-  color: white;
+  color: var(--on-primary);
   background: var(--teal);
 }
 .app-shell[data-doctor="true"] .patient-profile-tabs {
@@ -359,8 +359,8 @@
   border-radius: 24px;
 }
 .app-shell[data-doctor="true"] .doctor-appointments .badge-scheduled {
-  background: #dff1ff;
-  color: #145f91;
+  background: var(--info-bg);
+  color: var(--info-text);
 }
 .app-shell[data-doctor="true"] .doctor-appointments .badge-arrived {
   background: var(--teal-soft);
@@ -439,27 +439,27 @@
 }
 .app-shell[data-doctor="true"] .appointment-detail-actions .appointment-attend {
   background: var(--teal);
-  color: #fff;
+  color: var(--on-primary);
 }
 html[data-theme="dark"]
   .app-shell[data-doctor="true"]
   .doctor-appointments
   .badge-scheduled {
-  background: #243e53;
-  color: #a6d8ff;
+  background: var(--info-bg);
+  color: var(--info-text);
 }
 html[data-theme="dark"]
   .app-shell[data-doctor="true"]
   .patient-profile
   > .row-actions
   > button:has(.lucide-file-text) {
-  color: #14212e;
+  color: var(--on-primary);
 }
 html[data-theme="dark"]
   .app-shell[data-doctor="true"]
   .appointment-detail-actions
   .appointment-attend {
-  color: #14212e;
+  color: var(--on-primary);
 }
 @media (max-width: 1199px) {
   .app-shell[data-doctor="true"] .staff-home-arrival {

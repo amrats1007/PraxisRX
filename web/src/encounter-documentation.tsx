@@ -6,6 +6,7 @@ import { hasPermission } from "./workspace-model";
 import { EncounterRecordBody } from "./encounter-record-body";
 import "./encounter-documentation.css";
 import { ConfiguredExamination } from "./configured-examination";
+import { useDataLock, DataLockControl } from "./data-lock";
 import "./examination-settings.css";
 
 export type EncounterKind = "medical_examination" | "diagnosis";
@@ -56,6 +57,15 @@ export function EncounterDocumentation({
       : ar
         ? "الفحص الطبى"
         : "Medical examination";
+  const lock = useDataLock(
+    current
+      ? {
+          applicationId: "clinical",
+          resourceType: "record",
+          resourceId: current.id,
+        }
+      : null,
+  );
   const Icon = kind === "diagnosis" ? ClipboardList : Stethoscope;
   const key = `${patientId}|${visitId || "history"}|${kind}|${source?.id || "encounter"}`;
   return (
@@ -71,36 +81,39 @@ export function EncounterDocumentation({
       }
     >
       <State resource={records}>
-        {(current ? mayWrite : mayCreate) &&
-        kind === "medical_examination" &&
-        !Array.isArray(parse(current?.body)?.findings) ? (
-          <ConfiguredExamination
-            key={`${current?.id || "new"}:${current?.version || 0}`}
-            patientId={patientId}
-            visitId={visitId}
-            current={current}
-            draftKey={key}
-            onSaved={setSaved}
-          />
-        ) : (current ? mayWrite : mayCreate) ? (
-          <EncounterEditor
-            key={`${current?.id || "new"}:${current?.version || 0}`}
-            kind={kind}
-            patientId={patientId}
-            visitId={visitId}
-            current={current}
-            draftKey={key}
-            onSaved={setSaved}
-          />
-        ) : current ? (
-          <EncounterRecordBody record={current} />
-        ) : (
-          <p className="empty">
-            {ar
-              ? "لا توجد بيانات مسجلة لهذه الزيارة"
-              : "No clinical data recorded for this visit"}
-          </p>
-        )}
+        {current && <DataLockControl lock={lock} />}
+        <fieldset className="data-lock-fields" disabled={!lock.writable}>
+          {(current ? mayWrite : mayCreate) &&
+          kind === "medical_examination" &&
+          !Array.isArray(parse(current?.body)?.findings) ? (
+            <ConfiguredExamination
+              key={`${current?.id || "new"}:${current?.version || 0}`}
+              patientId={patientId}
+              visitId={visitId}
+              current={current}
+              draftKey={key}
+              onSaved={setSaved}
+            />
+          ) : (current ? mayWrite : mayCreate) ? (
+            <EncounterEditor
+              key={`${current?.id || "new"}:${current?.version || 0}`}
+              kind={kind}
+              patientId={patientId}
+              visitId={visitId}
+              current={current}
+              draftKey={key}
+              onSaved={setSaved}
+            />
+          ) : current ? (
+            <EncounterRecordBody record={current} />
+          ) : (
+            <p className="empty">
+              {ar
+                ? "لا توجد بيانات مسجلة لهذه الزيارة"
+                : "No clinical data recorded for this visit"}
+            </p>
+          )}
+        </fieldset>
       </State>
     </Card>
   );

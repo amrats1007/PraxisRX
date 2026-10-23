@@ -19,7 +19,7 @@ func TestStartupRegistersPublicAndPortalRoutes(t *testing.T) {
 	for _, tc := range []struct {
 		path   string
 		status int
-	}{{"/api/v1/setup", 200}, {"/api/v1/health", 200}, {"/api/v1/staff/patients", 401}, {"/api/v1/guardian/records", 401}, {"/api/v1/unknown", 404}} {
+	}{{"/api/v1/setup", 200}, {"/api/v1/health", 200}, {"/api/v1/staff/patients", 401}, {"/api/v1/guardian/records", 403}, {"/api/v1/unknown", 404}} {
 		r := httptest.NewRequest("GET", tc.path, nil)
 		w := httptest.NewRecorder()
 		a.Handler("development").ServeHTTP(w, r)

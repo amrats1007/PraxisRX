@@ -73,3 +73,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.data-lock-fields {
+  display: block;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}

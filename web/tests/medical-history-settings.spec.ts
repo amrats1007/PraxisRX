@@ -46,7 +46,9 @@ async function fixture(page: Page, lang: string) {
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     let data: any = [];
-    if (path.endsWith("/application-access"))
+    if (path.endsWith("/data-access"))
+      data = { closed: false, version: 0, canClose: false, canOpen: false };
+    else if (path.endsWith("/application-access"))
       data = openApplicationStates(permissions);
     else if (path.endsWith("/setup"))
       data = { required: false, development: true };

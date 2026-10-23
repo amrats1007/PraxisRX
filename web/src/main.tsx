@@ -20,6 +20,7 @@ import {
   Stethoscope,
   UsersRound,
   HeartPulse,
+  KeyRound,
 } from "lucide-react";
 import "@fontsource/noto-sans-arabic/arabic-400.css";
 import "@fontsource/noto-sans-arabic/arabic-500.css";
@@ -38,6 +39,11 @@ import {
   ApplicationScope,
 } from "./application-access";
 import { Login, PasswordChange, Setup, PolicyAcknowledgement } from "./auth";
+import {
+  PageHeading,
+  PageHeadingScope,
+  workspacePageDescription,
+} from "./page-heading";
 import { AccountProfile } from "./account-profile";
 import { Appointments, Patients, Queue } from "./operations";
 import { PatientFile } from "./patient-file";
@@ -57,6 +63,7 @@ import Modal from "./modal";
 import { DataLoadingIndicator } from "./data-loading-indicator";
 import { version as systemVersion } from "../package.json";
 import { Landing } from "./landing";
+import { GuardianPortalUnavailable } from "./portal-entry";
 import { AdministrationHome } from "./administration-home";
 import { AdministrationApplication } from "./administration-application";
 import { StaffHome } from "./staff-home";
@@ -90,6 +97,8 @@ import "./workspace-shell.css";
 import "./system-header.css";
 import "./design-system.css";
 import "./patient-directory.css";
+import "./system-theme.css";
+import "./page-heading.css";
 function App() {
   const [lang, setLang] = useState<Lang>(() =>
     localStorage.getItem("praxisrx-language") === "en" ? "en" : "ar",
@@ -293,6 +302,18 @@ function App() {
       window.removeEventListener("praxisrx-unauthorized", unauthorized);
   }, [actor?.id, actor?.portal]);
   useEffect(() => {
+    const unavailable = () => {
+      setClinic((current) => ({ ...current, guardianPortalEnabled: false }));
+      if (actor?.portal === "guardian") signOutLocal();
+    };
+    window.addEventListener("praxisrx-guardian-portal-disabled", unavailable);
+    return () =>
+      window.removeEventListener(
+        "praxisrx-guardian-portal-disabled",
+        unavailable,
+      );
+  }, [actor?.id, actor?.portal]);
+  useEffect(() => {
     const required = () => {
       if (actor?.portal === "guardian") {
         setPoliciesAcknowledged(false);
@@ -363,9 +384,13 @@ function App() {
           refundPolicy: data.refundPolicy,
           staffOrigin: data.staffOrigin,
           guardianOrigin: data.guardianOrigin,
+          guardianPortalEnabled: data.guardianPortalEnabled === true,
           policies: data.policies,
         });
-        if (portal) {
+        if (
+          portal &&
+          (portal !== "guardian" || data.guardianPortalEnabled === true)
+        ) {
           try {
             acceptAuth(await api("/" + portal + "/auth/me"));
           } catch (e) {
@@ -396,6 +421,27 @@ function App() {
   const nav = workspaceNavigation(actor, location.surface);
   const active = page;
   const pageTitle = workspacePageTitle(active, lang, t);
+  const policyReviewRequired =
+    !profileOpen && actor?.portal === "guardian" && !policiesAcknowledged;
+  const displayedPageTitle = actor?.mustChangePassword
+    ? t("changePassword")
+    : policyReviewRequired
+      ? lang === "ar"
+        ? "مراجعة سياسات العيادة الحالية"
+        : "Review current clinic policies"
+      : pageTitle;
+  const PageIcon = actor?.mustChangePassword
+    ? KeyRound
+    : policyReviewRequired
+      ? ShieldCheck
+      : nav.find((item) => item.id === active)?.icon;
+  const ownsPageHeading =
+    !actor?.mustChangePassword &&
+    !policyReviewRequired &&
+    (profileOpen ||
+      (actor?.portal === "staff" && active === "dashboard") ||
+      (doctor && active === "collections") ||
+      (administrative && active !== "administration"));
   const surfaceTitle = workspaceTitle(actor, location.surface, lang);
   useEffect(() => {
     if (location.surface === "admin")
@@ -489,7 +535,7 @@ function App() {
     notify,
     changed: () => setRefresh((x) => x + 1),
   };
-  const controls = (
+  const installControl = (
     <div className="preference-controls">
       <button
         type="button"
@@ -530,21 +576,10 @@ function App() {
       >
         <Download size={20} aria-hidden="true" />
       </button>
-      {canOpenChat && (
-        <button
-          type="button"
-          className="system-chat"
-          title={t("chat")}
-          aria-label={t("chat")}
-          aria-haspopup="dialog"
-          onClick={(event) => {
-            event.currentTarget.focus();
-            setChatOpenFor(chatScope);
-          }}
-        >
-          <MessageCircle size={20} aria-hidden="true" />
-        </button>
-      )}
+    </div>
+  );
+  const controls = (
+    <div className="preference-controls">
       <button
         type="button"
         className="preference-icon"
@@ -659,6 +694,7 @@ function App() {
             />
             <span>{t(online ? "online" : "offline")}</span>
           </div>
+          {installControl}
           {canUseAdministration(actor) &&
             staffWorkspaceRole(actor) !== "admin" && (
               <button
@@ -697,6 +733,7 @@ function App() {
             )}
         </>
       )}
+      {!actor && installControl}
       {controls}
       {actor && (
         <>
@@ -713,6 +750,25 @@ function App() {
             <UserRound size={20} aria-hidden="true" />
             <span className="system-account-name">{actor.name}</span>
           </button>
+          {canOpenChat && (
+            <button
+              type="button"
+              className="system-chat"
+              title={t("chat")}
+              aria-label={t("chat")}
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                event.currentTarget.focus();
+                setChatOpenFor(chatScope);
+              }}
+            >
+              <MessageCircle size={20} aria-hidden="true" />
+            </button>
+          )}
+          {!actor.mustChangePassword &&
+            (actor.portal === "staff" || policiesAcknowledged) && (
+              <Notifications />
+            )}
           <button
             className="system-logout"
             title={t("logout")}
@@ -721,10 +777,6 @@ function App() {
           >
             <LogOut size={18} aria-hidden="true" />
           </button>
-          {!actor.mustChangePassword &&
-            (actor.portal === "staff" || policiesAcknowledged) && (
-              <Notifications />
-            )}
         </>
       )}
     </SystemHeader>
@@ -747,6 +799,9 @@ function App() {
                         await boot();
                       }}
                     />
+                  ) : portal === "guardian" &&
+                    clinic.guardianPortalEnabled !== true ? (
+                    <GuardianPortalUnavailable />
                   ) : portal ? (
                     <Login
                       portal={portal}
@@ -846,116 +901,87 @@ function App() {
                 )}
                 <div className="workspace">
                   <main className="workspace-main">
-                    {!profileOpen &&
-                      !actor.mustChangePassword &&
-                      (!reception || active === "patient-file") &&
-                      !(
-                        doctor &&
-                        (active === "dashboard" ||
-                          active === "clinical" ||
-                          active === "collections")
-                      ) &&
-                      (!administrative || active === "administration") && (
-                        <div className="page-heading">
-                          <div>
-                            {!administrative && active !== "patient-file" && (
-                              <p>
-                                {new Intl.DateTimeFormat(displayLocale(lang), {
+                    <PageHeadingScope title={displayedPageTitle}>
+                      {!ownsPageHeading && (
+                        <PageHeading
+                          title={displayedPageTitle}
+                          Icon={PageIcon}
+                          eyebrow={
+                            !actor.mustChangePassword &&
+                            !policyReviewRequired &&
+                            !administrative &&
+                            !reception &&
+                            active !== "patient-file" &&
+                            active !== "clinical"
+                              ? new Intl.DateTimeFormat(displayLocale(lang), {
                                   dateStyle: "full",
                                   timeZone: "Africa/Cairo",
-                                }).format(new Date())}
-                              </p>
-                            )}
-                            <h1>{pageTitle}</h1>
-                            {((doctor && active !== "dashboard") ||
-                              active === "patient-file") && (
-                              <p
-                                className={
-                                  doctor
-                                    ? "doctor-page-description"
-                                    : "workspace-page-description"
-                                }
-                              >
-                                {
-                                  (
-                                    {
-                                      clinical:
-                                        lang === "ar"
-                                          ? "راجع ملف الطفل ووثّق الرعاية وتابع زيارته."
-                                          : "Review the child’s history, document care and follow up.",
-                                      patients:
-                                        lang === "ar"
-                                          ? "ابحث عن الطفل واختر ملفه لعرض بياناته وإدارة زيارته."
-                                          : "Find a child and open their file to review details and manage their visit.",
-                                      "patient-file":
-                                        lang === "ar"
-                                          ? "استعرض بيانات المريض وتابع زياراته ونتائجه السابقة."
-                                          : "Find a patient and review the file sections available to your account.",
-                                      appointments:
-                                        lang === "ar"
-                                          ? "عرض المواعيد لليوم المختار وإدارة حضور المرضى."
-                                          : "Review appointments for the selected day and manage arrivals.",
-                                      chat:
-                                        lang === "ar"
-                                          ? "محادثات داخل العيادة مرتبطة بالمرضى."
-                                          : "Patient-related conversations within the clinic.",
-                                    } as Record<string, string>
-                                  )[active]
-                                }
-                              </p>
-                            )}
-                          </div>
-                        </div>
+                                }).format(new Date())
+                              : undefined
+                          }
+                          description={
+                            policyReviewRequired
+                              ? lang === "ar"
+                                ? "اقرأ النسخ الحالية ووافق عليها لإتاحة الحجز والسجلات والمدفوعات والمحادثات."
+                                : "Read and acknowledge the current policies to access booking, records, payments and conversations."
+                              : actor.portal === "staff" &&
+                                  !actor.mustChangePassword
+                                ? workspacePageDescription(active, lang)
+                                : undefined
+                          }
+                        />
                       )}
-                    {!online && (
-                      <p className="offline-banner" role="alert">
-                        {t("offline")}
-                      </p>
-                    )}
-                    {actor.mustChangePassword ? (
-                      <PasswordChange
-                        onDone={(result) => {
-                          acceptAuth(result);
-                          setProfileOpen(false);
-                        }}
-                      />
-                    ) : profileOpen ? (
-                      <AccountProfile
-                        key={actor.id}
-                        workspace={surfaceTitle}
-                        onBack={() => setProfileOpen(false)}
-                        onUpdated={(saved) =>
-                          setActor((current) =>
-                            current && current.id === saved.id
-                              ? { ...current, name: saved.name }
-                              : current,
-                          )
-                        }
-                        onAuthUpdated={acceptAuth}
-                      />
-                    ) : actor.portal === "guardian" && !policiesAcknowledged ? (
-                      <PolicyAcknowledgement onDone={acceptAuth} />
-                    ) : reception ? (
-                      <ReceptionShell>
+                      {!online && (
+                        <p className="offline-banner" role="alert">
+                          {t("offline")}
+                        </p>
+                      )}
+                      {actor.mustChangePassword ? (
+                        <PasswordChange
+                          onDone={(result) => {
+                            acceptAuth(result);
+                            setProfileOpen(false);
+                          }}
+                        />
+                      ) : profileOpen ? (
+                        <AccountProfile
+                          key={actor.id}
+                          workspace={surfaceTitle}
+                          onBack={() => setProfileOpen(false)}
+                          onUpdated={(saved) =>
+                            setActor((current) =>
+                              current && current.id === saved.id
+                                ? { ...current, name: saved.name }
+                                : current,
+                            )
+                          }
+                          onAuthUpdated={acceptAuth}
+                        />
+                      ) : actor.portal === "guardian" &&
+                        !policiesAcknowledged ? (
+                        <PolicyAcknowledgement onDone={acceptAuth} />
+                      ) : reception ? (
+                        <ReceptionShell>
+                          <Content
+                            key={actor.id + "|" + accessRevision}
+                            page={active}
+                            guardian={false}
+                            clinic={clinic}
+                            administrative={false}
+                            section={location.section}
+                          />
+                        </ReceptionShell>
+                      ) : (
                         <Content
                           key={actor.id + "|" + accessRevision}
                           page={active}
-                          guardian={false}
+                          guardian={actor.portal === "guardian"}
                           clinic={clinic}
-                          administrative={false}
+                          administrative={administrative}
                           section={location.section}
                         />
-                      </ReceptionShell>
-                    ) : (
-                      <Content
-                        key={actor.id + "|" + accessRevision}
-                        page={active}
-                        guardian={actor.portal === "guardian"}
-                        clinic={clinic}
-                        administrative={administrative}
-                        section={location.section}
-                      />
-                    )}
+                      )}
+                    </PageHeadingScope>
                   </main>
                   <Attribution dark={dark} />
                 </div>
@@ -1227,7 +1253,7 @@ function Attribution({
         >
           <div className="footer-policy-content">
             {policies.loading ? (
-              <p role="status">{t("loading")}</p>
+              <State resource={policies}>{null}</State>
             ) : policies.error ? (
               <div role="alert">
                 <p>{policies.error}</p>

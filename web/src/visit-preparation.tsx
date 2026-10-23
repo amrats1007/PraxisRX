@@ -344,6 +344,7 @@ export function VisitPreparation({
             c.clinicalRead) &&
           resultsSection}
         {entryOnly &&
+          current.lifecycle !== "closed" &&
           c.queueManage &&
           ["waiting", "post_consultation"].includes(current.status) &&
           r.data && (
@@ -385,6 +386,7 @@ export function VisitPreparation({
             </PreparationForm>
           )}
         {exitOnly &&
+          current.lifecycle !== "closed" &&
           c.queueManage &&
           current.status === "in_room" &&
           r.data && (

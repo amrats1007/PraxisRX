@@ -7,6 +7,15 @@ import (
 	"github.com/misktech/praxisrx/internal/core"
 )
 
+// Existing installation-wide closures remain transition fixtures; new HTTP
+// clients cannot create these states after resource locking replaces them.
+func seedLegacyApplicationClosure(t *testing.T, f *authFixture, id string) {
+	t.Helper()
+	if _, err := f.db.Exec("INSERT INTO application_access(application_id,closed,version,updated_by,updated_at) VALUES(?,1,1,'legacy','now')", id); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestApplicationHTTPReadOnlyCloseOpenAndIndependentSettings(t *testing.T) {
 	f := fixture(t)
 	reader := f.actor("reader", "staff", []string{"settings.read"})
@@ -17,9 +26,12 @@ func TestApplicationHTTPReadOnlyCloseOpenAndIndependentSettings(t *testing.T) {
 	next := `{"fields":[{"key":"chiefComplaint","required":true},{"key":"weight","unit":"kg","nameAr":"وزن المريض","required":false}]}`
 	f.db.Exec(`INSERT INTO settings(key,value,version,updated_at) VALUES('vitals',?,1,'now')`, old)
 	wantStatus(t, f.request(reader, "GET", "/api/v1/staff/settings", "", ""), 200)
-	wantStatus(t, f.request(reader, "POST", "/api/v1/staff/application-access/vitals/close", "reader-close", `{"version":0}`), 403)
+	wantStatus(t, f.request(reader, "POST", "/api/v1/staff/application-access/vitals/close", "reader-close", `{"version":0}`), 410)
 	wantStatus(t, f.request(editor, "PUT", "/api/v1/staff/settings/vitals", "original", `{"version":1,"value":`+next+`}`), 200)
-	wantStatus(t, f.request(editor, "POST", "/api/v1/staff/application-access/vitals/close", "close", `{"version":0}`), 200)
+	wantStatus(t, f.request(editor, "POST", "/api/v1/staff/application-access/vitals/close", "close", `{"version":0}`), 410)
+	if _, err := f.db.Exec("INSERT INTO application_access(application_id,closed,version,updated_by,updated_at) VALUES('vitals',1,1,'legacy','now')"); err != nil {
+		t.Fatal(err)
+	}
 	// Reads survive closure; both direct mutation and confirmed-command replay are blocked.
 	wantStatus(t, f.request(reader, "GET", "/api/v1/staff/settings", "", ""), 200)
 	wantStatus(t, f.request(editor, "PUT", "/api/v1/staff/settings/vitals", "original", `{"version":1,"value":`+next+`}`), 423)
@@ -52,7 +64,10 @@ func TestClosedSharedSettingsSiblingDoesNotBlockIndependentCatalog(t *testing.T)
 	if _, err := f.db.Exec(`INSERT INTO settings(key,value,version,updated_at) VALUES('clinicalMasterData',?,1,'now')`, old); err != nil {
 		t.Fatal(err)
 	}
-	wantStatus(t, f.request(a, "POST", "/api/v1/staff/application-access/diagnoses/close", "close-diagnoses", `{"version":0}`), 200)
+	wantStatus(t, f.request(a, "POST", "/api/v1/staff/application-access/diagnoses/close", "close-diagnoses", `{"version":0}`), 410)
+	if _, err := f.db.Exec("INSERT INTO application_access(application_id,closed,version,updated_by,updated_at) VALUES('diagnoses',1,1,'legacy','now')"); err != nil {
+		t.Fatal(err)
+	}
 	var next map[string]any
 	json.Unmarshal([]byte(old), &next)
 	next["medications"].([]any)[0].(map[string]any)["nameEn"] = "Updated medicine"

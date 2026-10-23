@@ -1,4 +1,4 @@
-import { hasOperation } from "./permissions";
+import { useApplicationOperation } from "./application-access";
 import { useState } from "react";
 import { api, type Row, list } from "./api";
 import { Card, CommandForm, useApp, useResource } from "./ui";
@@ -37,9 +37,9 @@ export function MasterDataSettings({
   isolated?: boolean;
 }) {
   const { lang, t, actor } = useApp();
-  const canAdd = hasOperation(actor, "settings.create"),
-    canEdit = hasOperation(actor, "settings.manage"),
-    canDelete = hasOperation(actor, "settings.delete");
+  const canAdd = useApplicationOperation("settings.create"),
+    canEdit = useApplicationOperation("settings.manage"),
+    canDelete = useApplicationOperation("settings.delete");
   const [catalog, setCatalog] = useState<Row>(values.clinicalMasterData || {});
   const [category, setCategory] = useState(
     ["medications", "diagnoses", "allergens", "investigations"].includes(

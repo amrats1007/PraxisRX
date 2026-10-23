@@ -5,10 +5,10 @@
 .clinical-previous-visits {
   margin-block-start: 20px;
   padding: 18px;
-  border: 1px solid #e3e9ef;
+  border: 1px solid var(--border);
   border-radius: 12px;
-  background: #fff;
-  color: #17334e;
+  background: var(--surface);
+  color: var(--navy);
 }
 .clinical-history-heading,
 .clinical-history-heading h3,
@@ -31,7 +31,7 @@
 }
 .clinical-history-heading > span,
 .clinical-history-date {
-  color: #5f7085;
+  color: var(--muted);
   font-size: 0.85rem;
 }
 .clinical-history-strips {
@@ -44,9 +44,9 @@
   align-items: center;
   gap: 14px;
   padding: 10px 12px;
-  border: 1px solid #e3e9ef;
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: #f7f9fb;
+  background: var(--bg);
 }
 .clinical-history-date small {
   display: block;
@@ -61,7 +61,7 @@
   font-size: 0.9rem;
 }
 .clinical-history-strip > button {
-  color: #087778;
+  color: var(--teal);
   white-space: nowrap;
 }
 .clinical-history-dialog {

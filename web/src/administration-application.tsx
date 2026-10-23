@@ -9,6 +9,8 @@ import { Finance, Stock } from "./finance";
 import { Reports } from "./communication";
 import type { Row } from "./api";
 import { ApplicationScope } from "./application-access";
+import { AccessRoles } from "./access-roles";
+import { PageHeading, PageHeadingScope } from "./page-heading";
 
 export function AdministrationApplication({
   id,
@@ -29,8 +31,16 @@ export function AdministrationApplication({
   const Forward = ar ? ArrowLeft : ArrowRight;
   const Separator = ar ? ChevronLeft : ChevronRight;
   const selected = application.sections.find((item) => item.id === section);
+  const sections = application.sections.filter(
+    (item) =>
+      item.id !== "new" ||
+      !["team", "administrators"].includes(id) ||
+      !actor?.applicationLevels ||
+      (actor.applicationLevels[id] || 0) >= 2,
+  );
   const home = application.sections.length > 0 && !selected;
   const view = () => {
+    if (id === "roles") return <AccessRoles />;
     if (["payments", "charges", "refunds"].includes(id))
       return (
         <Finance
@@ -66,43 +76,40 @@ export function AdministrationApplication({
   return (
     <ApplicationScope id={id}>
       <div className="administration-application" data-application-id={id}>
-        <header className="administration-app-header">
-          <div className="administration-app-identity">
-            <div className="administration-app-breadcrumb">
-              <button onClick={() => navigate?.("administration")}>
-                {ar ? "الإدارة" : "Administration"}
-              </button>
-              <Separator size={14} aria-hidden="true" />
-              <button
-                onClick={() => navigate?.(id)}
-                aria-current={!selected ? "page" : undefined}
-              >
-                {application.title[index]}
-              </button>
-              {selected && (
-                <>
-                  <Separator size={14} aria-hidden="true" />
-                  <span aria-current="page">{selected.title[index]}</span>
-                </>
-              )}
-            </div>
-            <div className="administration-app-title">
-              <span className="workspace-tool-icon">
-                <application.icon size={27} aria-hidden="true" />
-              </span>
-              <div>
-                <h1>{application.title[index]}</h1>
-                <p>{application.description[index]}</p>
-              </div>
-            </div>
+        <div className="administration-app-header">
+          <div className="administration-app-breadcrumb">
+            <button onClick={() => navigate?.("administration")}>
+              {ar ? "الإدارة" : "Administration"}
+            </button>
+            <Separator size={14} aria-hidden="true" />
+            <button
+              onClick={() => navigate?.(id)}
+              aria-current={!selected ? "page" : undefined}
+            >
+              {application.title[index]}
+            </button>
+            {selected && (
+              <>
+                <Separator size={14} aria-hidden="true" />
+                <span aria-current="page">{selected.title[index]}</span>
+              </>
+            )}
           </div>
-          <button
-            className="administration-back"
-            onClick={() => navigate?.("administration")}
-          >
-            <Back size={19} aria-hidden="true" />
-            {ar ? "العودة إلى الإدارة" : "Back to administration"}
-          </button>
+          <PageHeading
+            className="administration-app-title"
+            title={application.title[index]}
+            description={application.description[index]}
+            Icon={application.icon}
+            actions={
+              <button
+                className="administration-back"
+                onClick={() => navigate?.("administration")}
+              >
+                <Back size={19} aria-hidden="true" />
+                {ar ? "العودة إلى الإدارة" : "Back to administration"}
+              </button>
+            }
+          />
           {application.sections.length > 0 && (
             <nav
               className="administration-app-tabs administration-app-navigation"
@@ -115,7 +122,7 @@ export function AdministrationApplication({
               >
                 {ar ? "الرئيسية" : "Home"}
               </button>
-              {application.sections.map((item) => (
+              {sections.map((item) => (
                 <button
                   key={item.id}
                   className={selected?.id === item.id ? "active" : ""}
@@ -127,7 +134,7 @@ export function AdministrationApplication({
               ))}
             </nav>
           )}
-        </header>
+        </div>
 
         {home ? (
           <>
@@ -151,7 +158,7 @@ export function AdministrationApplication({
             <section className="administration-group">
               <h2>{ar ? "أقسام التطبيق" : "Application sections"}</h2>
               <div className="administration-grid administration-sections-grid">
-                {application.sections.map((item) => {
+                {sections.map((item) => {
                   const Icon = item.icon || application.icon;
                   return (
                     <button
@@ -174,18 +181,27 @@ export function AdministrationApplication({
             </section>
           </>
         ) : (
-          <section
-            className="administration-app-content"
-            key={`${id}|${selected?.id || ""}`}
-          >
+          <>
             {selected && (
-              <div className="administration-section-heading">
-                <h2>{selected.title[index]}</h2>
-                <p>{selected.description[index]}</p>
-              </div>
+              <PageHeading
+                className="administration-section-heading"
+                level={2}
+                title={selected.title[index]}
+                description={selected.description[index]}
+                Icon={selected.icon || application.icon}
+              />
             )}
-            {view()}
-          </section>
+            <section
+              className="administration-app-content"
+              key={`${id}|${selected?.id || ""}`}
+            >
+              <PageHeadingScope
+                title={selected?.title[index] || application.title[index]}
+              >
+                {view()}
+              </PageHeadingScope>
+            </section>
+          </>
         )}
       </div>
     </ApplicationScope>

@@ -1,0 +1,135 @@
+package auth
+
+import (
+	"github.com/misktech/praxisrx/internal/core"
+	"net/http"
+	"strings"
+)
+
+// HTTP admission is deliberately independent of shared legacy route grants.
+func managedReadAllowed(a core.Actor, r *http.Request) bool {
+	if a.ApplicationLevels == nil || r.Method != "GET" && r.Method != "HEAD" {
+		return true
+	}
+	path := strings.TrimPrefix(r.URL.Path, "/api/v1/staff/")
+	parts := strings.Split(path, "/")
+	apps := []string{}
+	switch parts[0] {
+	case "access-roles":
+		apps = []string{"roles"}
+	case "users", "permissions":
+		apps = []string{"team", "administrators", "guardians"}
+	case "stock":
+		apps = []string{"products", "stock-receipts", "containers", "stock-reconciliation", "stock-movements", "expiry-alerts"}
+		if len(parts) > 1 && parts[1] == "movements" {
+			apps = []string{"stock-movements"}
+		}
+	case "records":
+		apps = []string{"clinical"}
+	case "external-results", "test-orders":
+		// Clinical owns order creation and consumes its saved results; the
+		// results application adds its separate capture/correction workflow.
+		apps = []string{"results", "clinical"}
+	case "visits":
+		apps = []string{"visits", "intake", "clinical"}
+		if strings.Contains(path, "refund") {
+			apps = []string{"refunds"}
+		}
+		if strings.Contains(path, "observations") {
+			apps = []string{"intake", "clinical"}
+		}
+	case "patients":
+		apps = []string{"patients"}
+		if len(parts) > 2 {
+			switch parts[2] {
+			case "history", "clinical-overview":
+				apps = []string{"clinical"}
+			case "attended-visits":
+				apps = []string{"guardians"}
+			case "growth":
+				apps = []string{"clinical"}
+			}
+		}
+	case "guardians", "child-requests", "bindings":
+		apps = []string{"guardians"}
+	case "appointments":
+		apps = []string{"appointments"}
+		if strings.Contains(path, "advance-payments") {
+			apps = []string{"payments"}
+		}
+	case "reception":
+		apps = []string{"appointments", "visits", "intake"}
+		if strings.Contains(path, "refund") {
+			apps = []string{"refunds"}
+		}
+	case "payments", "register":
+		apps = []string{"payments"}
+	case "charges":
+		apps = []string{"charges"}
+	case "refunds":
+		apps = []string{"refunds"}
+	case "reports":
+		apps = []string{"report-visits", "report-queue", "report-finance", "report-clinical", "report-stock"}
+	case "chat":
+		apps = []string{"chat"}
+	case "print-templates", "print-paper-assets":
+		apps = []string{"print-templates", "documents", "clinical"}
+	case "print-artifacts":
+		apps = []string{"documents", "clinical"}
+	case "backups":
+		apps = []string{"backups-local"}
+		if len(parts) > 1 && parts[1] == "r2" {
+			apps = []string{"backups-cloud"}
+		}
+	case "health":
+		apps = []string{"system-health"}
+	case "policies":
+		apps = []string{"policies"}
+	case "growth-standards":
+		apps = []string{"growth-standards", "clinical"}
+	case "registration-sources":
+		apps = []string{"registration-sources", "patients", "appointments", "visits", "intake", "report-visits"}
+	case "clinic-settings", "clinical-master-data", "vaccine-options":
+		apps = []string{"clinical", "results", "intake", "print-templates", "products", "containers"}
+	case "workflow-settings", "dashboard":
+		apps = []string{"patients", "visits", "appointments"}
+	}
+	if len(apps) == 0 {
+		return true
+	}
+	for _, app := range apps {
+		if core.ApplicationLevel(a, app) >= 1 {
+			return true
+		}
+	}
+	return false
+}
+func scopedSetting(a core.Actor, key string, value any) (any, bool) {
+	if a.ApplicationLevels == nil {
+		return value, true
+	}
+	fields, shared := value.(map[string]any)
+	if shared && (key == "schedule" || key == "clinicalMasterData") {
+		out := map[string]any{}
+		for field, v := range fields {
+			apps := core.SettingsApplications(key, nil, map[string]any{field: v})
+			if len(apps) != 1 {
+				continue
+			} // Unknown shared fields have no read owner yet.
+			for _, app := range apps {
+				if core.ApplicationLevel(a, app) >= 1 {
+					out[field] = v
+					break
+				}
+			}
+		}
+		return out, len(out) > 0
+	}
+	apps := core.SettingsApplications(key, nil, value)
+	for _, app := range apps {
+		if core.ApplicationLevel(a, app) >= 1 {
+			return value, true
+		}
+	}
+	return nil, false
+}

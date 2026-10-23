@@ -82,7 +82,7 @@ func (a *App) configureCloud(w http.ResponseWriter, r *http.Request) {
 	core.Handle(w, r, result, err)
 }
 func (a *App) uploadCloud(w http.ResponseWriter, r *http.Request) {
-	if err := a.Engine.CheckPermissions(r.Context(), core.ActorFrom(r.Context()), core.PermissionRequirements{"backup.create"}); err != nil {
+	if err := a.Engine.CheckApplicationPermissions(r.Context(), core.ActorFrom(r.Context()), core.PermissionRequirements{"backup.create"}, map[string]int{"backups-cloud": 2}); err != nil {
 		core.Fail(w, r, err)
 		return
 	}

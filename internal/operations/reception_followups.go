@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -54,6 +55,32 @@ const followupRequestsSQL = followupChains + `, requests AS (
  AND date(requested_date,'+0 days')=requested_date
 )`
 
+const receptionRequestColumns = `id,root_record_id,record_version,source,patient_id,source_patient_id,patient_name,patient_number,source_visit_id,saved_at,doctor_name,requested_date,visit_type,visit_type_name_ar,visit_type_name_en,booking_status,appointment_id,appointment_status,booking_day,booking_order,appointment_start_at,followup_changed`
+
+// Keep each origin's booking workflow and immutable guardian identity. The
+// combined projection is filtered and paginated once, before returning rows.
+const receptionGuardianRequestsSQL = `, display_requests AS (
+ SELECT ` + receptionRequestColumns + `,search_text,'' AS guardian_request FROM valid_requests
+ UNION ALL
+ SELECT r.id,'',r.version,'guardian_portal',r.patient_id,r.patient_id,p.name,
+ COALESCE(CAST(n.number AS TEXT),''),'',r.created_at,'',r.start_at,r.visit_type,'','',
+ CASE WHEN r.status='approved' THEN 'booked' ELSE 'pending' END,
+ COALESCE(a.id,''),COALESCE(a.status,''),COALESCE(bp.booking_day,''),bp.booking_order,COALESCE(a.start_at,''),0,
+ COALESCE(t.normalized_text,''),
+ json_object('id',r.id,'patientId',r.patient_id,'patientName',p.name,'patientNumber',COALESCE(CAST(n.number AS TEXT),''),
+ 'guardianId',r.guardian_id,'guardianName',g.name,'startAt',r.start_at,'visitType',r.visit_type,'priority',r.priority,
+ 'chiefComplaint',r.chief_complaint,'notes',r.notes,'status',r.status,'effectiveStatus',r.status,'version',r.version,
+ 'reason',r.reason,'appointmentId',COALESCE(a.id,''),'appointmentStatus',COALESCE(a.status,''),
+ 'appointmentStartAt',COALESCE(a.start_at,''),'appointmentBookingDay',COALESCE(bp.booking_day,''),
+ 'appointmentBookingOrder',bp.booking_order,'createdAt',r.created_at,'updatedAt',r.updated_at)
+ FROM booking_requests r JOIN booking_request_history origin ON origin.request_id=r.id AND origin.version=1 AND origin.patient_id=r.patient_id AND origin.guardian_id=r.guardian_id
+ JOIN patients p ON p.id=r.patient_id JOIN users g ON g.id=r.guardian_id
+ LEFT JOIN patient_numbers n ON n.patient_id=p.id
+ JOIN families f ON f.id=r.patient_id LEFT JOIN patient_search_terms t ON t.patient_id=f.root_id
+ LEFT JOIN appointments a ON a.id=r.appointment_id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id
+ WHERE r.status IN ('pending','approved')
+)`
+
 func (s *Service) receptionFollowups(w http.ResponseWriter, r *http.Request) {
 	tx, err := s.e.DB.BeginTx(r.Context(), &sql.TxOptions{ReadOnly: true})
 	if err != nil {
@@ -82,7 +109,21 @@ func (s *Service) receptionFollowups(w http.ResponseWriter, r *http.Request) {
 	if status == "" {
 		status = "pending"
 	}
+	combined := r.URL.Query().Get("includeGuardian") == "true" && sharedBookingRead(actor, current)
+	statement, table, columns := followupRequestsSQL, "valid_requests", receptionRequestColumns
+	if combined {
+		statement += receptionGuardianRequestsSQL
+		table, columns = "display_requests", columns+",guardian_request"
+	}
 	where, args := "1=1", []any{}
+	if source := r.URL.Query().Get("source"); source != "" && source != "all" {
+		if source != "doctor_followup" && source != "guardian_portal" {
+			core.Fail(w, r, core.E("invalid_input", 400))
+			return
+		}
+		where += " AND source=?"
+		args = append(args, source)
+	}
 	if status != "all" {
 		if status != "pending" && status != "booked" {
 			core.Fail(w, r, core.E("invalid_input", 400))
@@ -92,20 +133,45 @@ func (s *Service) receptionFollowups(w http.ResponseWriter, r *http.Request) {
 		args = append(args, status)
 	}
 	if day := r.URL.Query().Get("day"); day != "" {
-		if _, err = clinicDay(day); err != nil {
-			core.Fail(w, r, err)
+		start, parseErr := clinicDay(day)
+		if parseErr != nil {
+			core.Fail(w, r, parseErr)
 			return
 		}
-		where += " AND requested_date=?"
-		args = append(args, day)
+		if combined {
+			end, parseErr := nextClinicDay(start)
+			if parseErr != nil {
+				core.Fail(w, r, parseErr)
+				return
+			}
+			where += " AND ((source='doctor_followup' AND requested_date=?) OR (source='guardian_portal' AND requested_date>=? AND requested_date<?))"
+			args = append(args, day, core.Time(start), core.Time(end))
+		} else {
+			where += " AND requested_date=?"
+			args = append(args, day)
+		}
 	}
 	if search := identity.NormalizeSearch(r.URL.Query().Get("search")); search != "" {
 		where += " AND (instr(search_text,?)>0 OR instr(patient_number,?)>0 OR instr(lower(patient_name),?)>0)"
 		args = append(args, search, search, search)
 	}
-	out, err := pageRows(w, r, tx, followupRequestsSQL+` SELECT id,root_record_id,record_version,source,patient_id,source_patient_id,patient_name,patient_number,source_visit_id,saved_at,doctor_name,requested_date,visit_type,visit_type_name_ar,visit_type_name_en,booking_status,appointment_id,appointment_status,booking_day,booking_order,appointment_start_at,followup_changed FROM valid_requests WHERE `+where+` ORDER BY CASE WHEN booking_status='pending' THEN 0 ELSE 1 END,requested_date,saved_at,id`, args...)
+	out, err := pageRows(w, r, tx, statement+` SELECT `+columns+` FROM `+table+` WHERE `+where+` ORDER BY CASE WHEN booking_status='pending' THEN 0 ELSE 1 END,requested_date,saved_at,source,id`, args...)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	for _, row := range out {
 		row["followupChanged"] = row["followupChanged"] == int64(1)
+		if row["source"] == "guardian_portal" {
+			var request BookingRequest
+			if err = json.Unmarshal([]byte(row["guardianRequest"].(string)), &request); err != nil {
+				core.Fail(w, r, err)
+				return
+			}
+			row["guardianRequest"] = request
+		} else {
+			delete(row, "guardianRequest")
+		}
 	}
 	core.Handle(w, r, out, err)
 }

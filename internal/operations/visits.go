@@ -159,10 +159,24 @@ func (s *Service) validateMeasurements(values map[string]Measurement) error {
 	return nil
 }
 func visitRow(ctx context.Context, q queryer, id string) (map[string]any, error) {
-	return one(ctx, q, "SELECT v.*,COALESCE((SELECT note FROM visit_doctor_notes WHERE visit_id=v.id),'') AS doctor_note,COALESCE(origin.origin,'') AS registration_origin,bp.booking_day,bp.booking_order,p.name AS patient_name,"+patientNumberFields+visitPaymentFields+" FROM visits v JOIN patients p ON p.id=v.patient_id LEFT JOIN visit_registration_origins origin ON origin.visit_id=v.id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=v.appointment_id WHERE v.id=?", id)
+	return one(ctx, q, "SELECT v.*,"+core.VisitLifecycleFields("v")+",COALESCE((SELECT note FROM visit_doctor_notes WHERE visit_id=v.id),'') AS doctor_note,COALESCE(origin.origin,'') AS registration_origin,bp.booking_day,bp.booking_order,p.name AS patient_name,"+patientNumberFields+visitPaymentFields+" FROM visits v JOIN patients p ON p.id=v.patient_id LEFT JOIN visit_registration_origins origin ON origin.visit_id=v.id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=v.appointment_id WHERE v.id=?", id)
 }
 func (s *Service) visitList(w http.ResponseWriter, r *http.Request) {
+	if err := s.e.SyncWorkday(r.Context()); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	where, args := "1=1", []any{}
+	lifecycle := r.URL.Query().Get("lifecycle")
+	if lifecycle != "" && lifecycle != "all" && lifecycle != "open" && lifecycle != "closed" {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
+	if lifecycle == "open" || (lifecycle == "" && r.URL.Query().Get("id") == "" && r.URL.Query().Get("patientId") == "" && receptionChoice(r.URL.Query().Get("status"), "waiting", "in_room")) {
+		where += " AND " + core.OpenVisitSQL("v")
+	} else if lifecycle == "closed" {
+		where += " AND NOT (" + core.OpenVisitSQL("v") + ")"
+	}
 	for field, col := range map[string]string{"patientId": "v.patient_id", "id": "v.id", "status": "v.status"} {
 		if v := r.URL.Query().Get(field); v != "" {
 			if field == "patientId" {
@@ -179,7 +193,7 @@ func (s *Service) visitList(w http.ResponseWriter, r *http.Request) {
 			args = append(args, v)
 		}
 	}
-	out, err := pageRows(w, r, s.e.DB, "SELECT v.*,COALESCE((SELECT note FROM visit_doctor_notes WHERE visit_id=v.id),'') AS doctor_note,p.name AS patient_name,p.dob AS patient_dob,p.dob_estimated AS patient_dob_estimated,p.gender AS patient_gender,p.address AS patient_address,COALESCE(reg.source,a.source,'') AS source,COALESCE(reg.notes,a.notes,'') AS notes,COALESCE(origin.origin,'') AS registration_origin,"+patientNumberFields+visitPaymentFields+" FROM visits v JOIN patients p ON p.id=v.patient_id LEFT JOIN visit_registration reg ON reg.visit_id=v.id LEFT JOIN appointments a ON a.id=v.appointment_id LEFT JOIN visit_registration_origins origin ON origin.visit_id=v.id WHERE "+where+" ORDER BY v.created_at DESC,v.id DESC", args...)
+	out, err := pageRows(w, r, s.e.DB, "SELECT v.*,"+core.VisitLifecycleFields("v")+",COALESCE((SELECT note FROM visit_doctor_notes WHERE visit_id=v.id),'') AS doctor_note,p.name AS patient_name,p.dob AS patient_dob,p.dob_estimated AS patient_dob_estimated,p.gender AS patient_gender,p.address AS patient_address,COALESCE(reg.source,a.source,'') AS source,COALESCE(reg.notes,a.notes,'') AS notes,COALESCE(origin.origin,'') AS registration_origin,"+patientNumberFields+visitPaymentFields+" FROM visits v JOIN patients p ON p.id=v.patient_id LEFT JOIN visit_registration reg ON reg.visit_id=v.id LEFT JOIN appointments a ON a.id=v.appointment_id LEFT JOIN visit_registration_origins origin ON origin.visit_id=v.id WHERE "+where+" ORDER BY v.created_at DESC,v.id DESC", args...)
 	if err == nil {
 		err = addVisitRoomSessions(r.Context(), s.e.DB, out)
 	}
@@ -236,7 +250,7 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		var n int
-		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM visits WHERE patient_id IN "+staffPatientFamily+" AND status IN ('waiting','in_room')", root).Scan(&n); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM visits WHERE patient_id IN "+staffPatientFamily+" AND status IN ('waiting','in_room') AND "+core.OpenVisitSQL(""), root).Scan(&n); err != nil {
 			return nil, err
 		}
 		if n > 0 {
@@ -281,8 +295,8 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 		} else {
 			var patient string
 			var appointmentVersion int64
-			var arrived sql.NullString
-			err := tx.QueryRowContext(ctx, "SELECT patient_id,start_at,end_at,visit_type,priority,status,arrived_at,version FROM appointments WHERE id=?", appointment).Scan(&patient, &slot, &end, &kind, &priority, &status, &arrived, &appointmentVersion)
+			var arrived, bookingDay sql.NullString
+			err := tx.QueryRowContext(ctx, `SELECT a.patient_id,a.start_at,a.end_at,a.visit_type,a.priority,a.status,a.arrived_at,a.version,bp.booking_day FROM appointments a LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id WHERE a.id=?`, appointment).Scan(&patient, &slot, &end, &kind, &priority, &status, &arrived, &appointmentVersion, &bookingDay)
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil, core.E("not_found", 404)
 			}
@@ -313,6 +327,27 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 			if n > 0 {
 				return nil, core.E("attendance_exists", 409)
 			}
+			// The booking's selected date is compared with the saved active
+			// workday, using this command's single captured instant. Midnight
+			// alone must neither expire yesterday's workday nor admit tomorrow.
+			if !bookingDay.Valid {
+				start, err := timeValue(slot)
+				if err != nil {
+					return nil, err
+				}
+				loc, err := time.LoadLocation("Africa/Cairo")
+				if err != nil {
+					return nil, err
+				}
+				bookingDay.String = start.In(loc).Format("2006-01-02")
+			}
+			day, err := s.queueDay(ctx, tx)
+			if err != nil {
+				return nil, err
+			}
+			if bookingDay.String != day {
+				return nil, core.E("attendance_day_mismatch", 409)
+			}
 		}
 		if err = saveRegistrationPayment(ctx, tx, appointment, in.PaymentMode, in.TransferType); err != nil {
 			return nil, err
@@ -326,17 +361,13 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 				return nil, err
 			}
 		}
-		loc, err := time.LoadLocation("Africa/Cairo")
-		if err != nil {
-			return nil, err
-		}
 		late := false
 		if dailyBooking == 0 {
 			ends, err := timeValue(end)
 			if err != nil {
 				return nil, err
 			}
-			late = !s.e.Now().Before(ends)
+			late = !s.e.CommandTime(tx).Before(ends)
 		}
 		required, err := s.requiredFields(ctx, tx, kind)
 		if err != nil {
@@ -375,7 +406,7 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		id := core.ID()
-		stamp := s.now()
+		stamp := core.Time(s.e.CommandTime(tx))
 		if _, err = tx.ExecContext(ctx, "INSERT INTO visits(id,patient_id,appointment_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,observations,chief_complaint,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", id, in.PatientID, appointment, kind, priority, slot, stamp, order, core.JSON(required), core.JSON(in.Observations), in.ChiefComplaint, stamp); err != nil {
 			return nil, err
 		}
@@ -397,7 +428,11 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 				return nil, err
 			}
 		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO visit_registration(visit_id,operating_day,source,notes) SELECT ?,?,source,notes FROM appointments WHERE id=?`, id, s.e.Now().In(loc).Format("2006-01-02"), appointment); err != nil {
+		operatingDay, err := s.queueDay(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		if _, err = tx.ExecContext(ctx, `INSERT INTO visit_registration(visit_id,operating_day,source,notes) SELECT ?,?,source,notes FROM appointments WHERE id=?`, id, operatingDay, appointment); err != nil {
 			return nil, err
 		}
 		if in.Source != nil || in.Notes != nil {
@@ -484,7 +519,7 @@ func (s *Service) observations(w http.ResponseWriter, r *http.Request) {
 		if json.Unmarshal([]byte(history), &snapshots) != nil {
 			return nil, core.E("invalid_observation_history", 409)
 		}
-		snapshots = append(snapshots, map[string]any{"observations": oldValues, "chiefComplaint": complaint, "actorId": a.ID, "createdAt": s.now(), "reason": in.Reason})
+		snapshots = append(snapshots, map[string]any{"observations": oldValues, "chiefComplaint": complaint, "actorId": a.ID, "createdAt": core.Time(s.e.CommandTime(tx)), "reason": in.Reason})
 		var keys []string
 		if json.Unmarshal([]byte(required), &keys) != nil {
 			return nil, core.E("invalid_requirements", 409)
@@ -538,14 +573,14 @@ func (s *Service) RoomEntry(ctx context.Context, a core.Actor, key, id string, v
 				return nil, err
 			}
 			var active int
-			if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM visits WHERE id<>? AND patient_id IN "+staffPatientFamily+" AND status IN ('waiting','in_room')", id, root).Scan(&active); err != nil {
+			if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM visits WHERE id<>? AND patient_id IN "+staffPatientFamily+" AND status IN ('waiting','in_room') AND "+core.OpenVisitSQL(""), id, root).Scan(&active); err != nil {
 				return nil, err
 			}
 			if active > 0 {
 				return nil, core.E("patient_already_arrived", 409)
 			}
 		}
-		day, err := s.queueDay()
+		day, err := s.queueDay(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
@@ -578,7 +613,7 @@ func (s *Service) RoomEntry(ctx context.Context, a core.Actor, key, id string, v
 		if err := s.removeWaitingQueuePosition(ctx, tx, id); err != nil {
 			return nil, err
 		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO room_sessions(id,visit_id,entered_at,entered_by) VALUES(?,?,?,?)", core.ID(), id, s.now(), a.ID); err != nil {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO room_sessions(id,visit_id,entered_at,entered_by) VALUES(?,?,?,?)", core.ID(), id, core.Time(s.e.CommandTime(tx)), a.ID); err != nil {
 			return nil, err
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE visits SET status='in_room',version=version+1 WHERE id=?", id); err != nil {
@@ -649,7 +684,7 @@ func (s *Service) RoomExit(ctx context.Context, a core.Actor, key, id string, ve
 		} else if err != nil {
 			return nil, err
 		}
-		if _, err := tx.ExecContext(ctx, "UPDATE room_sessions SET exited_at=?,exited_by=? WHERE id=?", s.now(), a.ID, session); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE room_sessions SET exited_at=?,exited_by=? WHERE id=?", core.Time(s.e.CommandTime(tx)), a.ID, session); err != nil {
 			return nil, err
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE visits SET status=?,version=version+1 WHERE id=?", nextStatus, id); err != nil {
@@ -663,7 +698,7 @@ func (s *Service) RoomExit(ctx context.Context, a core.Actor, key, id string, ve
 			if err != nil {
 				return nil, err
 			}
-			if err := compactWaitingPositions(ctx, tx, cohort, ""); err != nil {
+			if err := s.compactWaitingPositions(ctx, tx, cohort, ""); err != nil {
 				return nil, err
 			}
 		}
@@ -697,7 +732,7 @@ func (s *Service) queue(w http.ResponseWriter, r *http.Request) {
 		if status != "waiting" {
 			return nil, core.E("visit_not_waiting", 409)
 		}
-		day, err := s.queueDay()
+		day, err := s.queueDay(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
@@ -772,7 +807,7 @@ func (s *Service) cancelVisit(w http.ResponseWriter, r *http.Request) {
 		if err := s.removeWaitingQueuePosition(ctx, tx, id); err != nil {
 			return nil, err
 		}
-		if _, err := tx.ExecContext(ctx, "UPDATE visits SET status='cancelled',cancelled_at=?,cancellation_reason=?,version=version+1 WHERE id=?", s.now(), in.Reason, id); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE visits SET status='cancelled',cancelled_at=?,cancellation_reason=?,version=version+1 WHERE id=?", core.Time(s.e.CommandTime(tx)), in.Reason, id); err != nil {
 			return nil, err
 		}
 		if appointment.Valid {
@@ -791,6 +826,10 @@ func (s *Service) cancelVisit(w http.ResponseWriter, r *http.Request) {
 }
 func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	if err := s.e.SyncWorkday(ctx); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	limit, offset, err := core.ParsePage(r)
 	if err != nil {
 		core.Fail(w, r, err)
@@ -813,12 +852,18 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a, b := core.Time(start), core.Time(next)
-	out := map[string]any{}
+	operatingDay, opStart, opNext, err := s.operatingWindow(ctx, s.e.DB)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	c, d := core.Time(opStart), core.Time(opNext)
+	out := map[string]any{"day": operatingDay, "serverNow": core.Time(day), "nextDayAt": d}
 	showFinancials := canAny(core.ActorFrom(ctx), "payments.record|payments.verify|refunds.request|refunds.approve|refunds.execute|reports.read")
 	for _, query := range []struct {
 		Key, SQL string
 		Args     []any
-	}{{"patients", "SELECT COUNT(*) FROM patients WHERE canonical_id IS NULL", nil}, {"appointmentsToday", "SELECT COUNT(*) FROM appointments a" + bookingPositionJoin + " WHERE a.status<>'cancelled' AND (bp.booking_day=? OR (bp.appointment_id IS NULL AND substr(a.start_at,1,19)>=substr(?,1,19) AND substr(a.start_at,1,19)<substr(?,1,19)))", []any{day.Format("2006-01-02"), a, b}}, {"waiting", "SELECT COUNT(*) FROM visits WHERE status='waiting'", nil}, {"inRoom", "SELECT COUNT(*) FROM room_sessions WHERE exited_at IS NULL", nil}, {"completedToday", "SELECT COUNT(*) FROM room_sessions WHERE substr(exited_at,1,19)>=substr(?,1,19) AND substr(exited_at,1,19)<substr(?,1,19)", []any{a, b}}, {"outstandingMinor", "WITH RECURSIVE family(root_id,id) AS (SELECT id,id FROM patients WHERE canonical_id IS NULL UNION SELECT f.root_id,p.id FROM patients p JOIN family f ON p.canonical_id=f.id) SELECT COALESCE(SUM(MAX(balance,0)),0) FROM (SELECT f.root_id,SUM(COALESCE((SELECT SUM(amount_minor) FROM charges c WHERE c.patient_id=f.id),0)-COALESCE((SELECT SUM(amount_minor) FROM payments pay WHERE pay.patient_id=f.id),0)+COALESCE((SELECT SUM(r.amount_minor) FROM refunds r JOIN payments pay ON pay.id=r.payment_id WHERE pay.patient_id=f.id AND r.status='executed'),0)) AS balance FROM family f GROUP BY f.root_id)", nil}} {
+	}{{"patients", "SELECT COUNT(*) FROM patients WHERE canonical_id IS NULL", nil}, {"appointmentsToday", "SELECT COUNT(*) FROM appointments a" + bookingPositionJoin + " WHERE a.status<>'cancelled' AND (bp.booking_day=? OR (bp.appointment_id IS NULL AND substr(a.start_at,1,19)>=substr(?,1,19) AND substr(a.start_at,1,19)<substr(?,1,19)))", []any{day.Format("2006-01-02"), a, b}}, {"waiting", "SELECT COUNT(*) FROM visits WHERE status='waiting' AND " + core.OpenVisitSQL(""), nil}, {"inRoom", "SELECT COUNT(*) FROM room_sessions WHERE exited_at IS NULL", nil}, {"completedToday", "SELECT COUNT(*) FROM room_sessions rs WHERE julianday(rs.exited_at)>=julianday(?) AND julianday(rs.exited_at)<julianday(?) AND NOT EXISTS(SELECT 1 FROM room_session_closures rc WHERE rc.session_id=rs.id)", []any{c, d}}, {"outstandingMinor", "WITH RECURSIVE family(root_id,id) AS (SELECT id,id FROM patients WHERE canonical_id IS NULL UNION SELECT f.root_id,p.id FROM patients p JOIN family f ON p.canonical_id=f.id) SELECT COALESCE(SUM(MAX(balance,0)),0) FROM (SELECT f.root_id,SUM(COALESCE((SELECT SUM(amount_minor) FROM charges c WHERE c.patient_id=f.id),0)-COALESCE((SELECT SUM(amount_minor) FROM payments pay WHERE pay.patient_id=f.id),0)+COALESCE((SELECT SUM(r.amount_minor) FROM refunds r JOIN payments pay ON pay.id=r.payment_id WHERE pay.patient_id=f.id AND r.status='executed'),0)) AS balance FROM family f GROUP BY f.root_id)", nil}} {
 		var n int64
 		if query.Key == "outstandingMinor" && !showFinancials {
 			continue
@@ -842,7 +887,7 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 			out[key] = amount
 		}
 	}
-	queue, err := rows(ctx, s.e.DB, "SELECT v.*,p.name AS patient_name,"+patientNumberFields+" FROM visits v JOIN patients p ON p.id=v.patient_id WHERE v.status IN ('waiting','in_room') OR (v.status='post_consultation' AND substr(v.arrived_at,1,19)>=substr(?,1,19) AND substr(v.arrived_at,1,19)<substr(?,1,19)) ORDER BY v.queue_order,v.slot_at,v.id LIMIT ? OFFSET ?", a, b, limit+1, offset)
+	queue, err := rows(ctx, s.e.DB, "SELECT v.*,"+core.VisitLifecycleFields("v")+",p.name AS patient_name,"+patientNumberFields+" FROM visits v JOIN patients p ON p.id=v.patient_id WHERE "+core.OpenVisitSQL("v")+" AND (EXISTS(SELECT 1 FROM visit_lifecycle vl WHERE vl.visit_id=v.id AND vl.lifecycle='open') OR v.status IN ('waiting','in_room') OR (v.status='post_consultation' AND julianday(v.arrived_at)>=julianday(?) AND julianday(v.arrived_at)<julianday(?))) ORDER BY v.queue_order,v.slot_at,v.id LIMIT ? OFFSET ?", c, d, limit+1, offset)
 	if err != nil {
 		core.Fail(w, r, err)
 		return
@@ -858,7 +903,7 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	projectVisits(queue, core.ActorFrom(ctx))
-	room, err := rows(ctx, s.e.DB, "SELECT rs.visit_id,v.patient_id,p.name AS patient_name,rs.entered_at,"+patientNumberFields+" FROM room_sessions rs JOIN visits v ON v.id=rs.visit_id JOIN patients p ON p.id=v.patient_id WHERE rs.exited_at IS NULL")
+	room, err := rows(ctx, s.e.DB, "SELECT rs.visit_id,v.patient_id,p.name AS patient_name,rs.entered_at,"+patientNumberFields+" FROM room_sessions rs JOIN visits v ON v.id=rs.visit_id JOIN patients p ON p.id=v.patient_id WHERE rs.exited_at IS NULL AND "+core.OpenVisitSQL("v"))
 	if err != nil {
 		core.Fail(w, r, err)
 		return

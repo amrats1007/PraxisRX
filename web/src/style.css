@@ -4,18 +4,32 @@
 html {
   --public-content-width: 1120px;
   --public-gutter: clamp(16px, 6vw, 24px);
-  --bg: #f4f7fa;
+  --bg: #e6edf3;
   --surface: #fff;
-  --text: #23354a;
-  --muted: #5f7085;
-  --border: #e3e9ef;
-  --teal: #087778;
-  --teal-soft: #e7f5f2;
+  --text: #17334e;
+  --muted: #41586e;
+  --border: #9bafc0;
+  --control-border: #71899f;
+  --input-bg: #fff;
+  --teal: #007476;
+  --primary: var(--teal);
+  --on-primary: #fff;
+  --teal-soft: #dcecef;
   --navy: #17334e;
   --shadow: 0 3px 15px #1b3a5410;
   --danger: #b34444;
   --warning-bg: #fff7e7;
   --warning-text: #82611b;
+  --danger-soft: #fcebec;
+  --info-bg: #e0edf7;
+  --info-text: #235b86;
+  --header-bg: #142f48;
+  --header-surface: #1d405b;
+  --header-text: #f0f5fa;
+  --header-muted: #c3ceda;
+  --header-border: #5c7a91;
+  --header-accent: #52c5c2;
+  color-scheme: light;
   color: var(--text);
   background: var(--bg);
   font-family: var(--font-ui);
@@ -27,18 +41,25 @@ html[lang="en"] {
   line-height: var(--line-body);
 }
 html[data-theme="dark"] {
-  --bg: #14212e;
-  --surface: #1b2c3b;
-  --text: #e1eaf1;
-  --muted: #a0afbf;
-  --border: #314556;
-  --teal: #6ed3c5;
-  --teal-soft: #24433f;
-  --navy: #e1eaf1;
+  --bg: #0b1724;
+  --surface: #172b3d;
+  --text: #f0f5fa;
+  --muted: #c3ceda;
+  --border: #48657d;
+  --control-border: #64849e;
+  --input-bg: #102335;
+  --teal: #52c5c2;
+  --on-primary: #092331;
+  --teal-soft: #203f4c;
+  --navy: #f0f5fa;
   --shadow: 0 3px 15px #0002;
-  --danger: #f09494;
-  --warning-bg: #4b4024;
-  --warning-text: #e9cf87;
+  --danger: #ff969c;
+  --danger-soft: #452e3a;
+  --warning-bg: #493d24;
+  --warning-text: #fdda8e;
+  --info-bg: #193b56;
+  --info-text: #b4d9ff;
+  --header-bg: #102638;
   color-scheme: dark;
 }
 body {
@@ -88,12 +109,12 @@ button:disabled {
 button.primary,
 .button.primary {
   background: var(--teal);
-  color: #fff;
+  color: var(--on-primary);
   border-color: var(--teal);
 }
 html[data-theme="dark"] button.primary,
 html[data-theme="dark"] .button.primary {
-  color: #14212e;
+  color: var(--on-primary);
 }
 button.primary:hover {
   filter: brightness(0.95);
@@ -101,9 +122,10 @@ button.primary:hover {
 input,
 select,
 textarea {
+  --border: var(--control-border);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  background: var(--surface);
+  background: var(--input-bg);
   color: var(--text);
   padding: 10px 12px;
   width: 100%;
@@ -116,7 +138,7 @@ input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--teal);
-  box-shadow: 0 0 0 3px #087f801a;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 22%, transparent);
 }
 input[type="checkbox"] {
   width: 17px;
@@ -679,8 +701,8 @@ tbody tr:last-child td {
 .badge-rejected,
 .badge-expired,
 .badge-quarantined {
-  background: #fff0ed;
-  color: #9f4836;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 .badge-pending,
 .badge-waiting,
@@ -1000,7 +1022,12 @@ dd {
 }
 .hero-art {
   position: relative;
-  background: radial-gradient(circle, #d9eeea 0%, #e8f3f2 52%, transparent 53%);
+  background: radial-gradient(
+    circle,
+    var(--teal-soft) 0%,
+    var(--bg) 52%,
+    transparent 53%
+  );
   min-height: 365px;
   display: flex;
   align-items: center;
@@ -1225,8 +1252,8 @@ dd {
   background: transparent;
 }
 .offline-banner {
-  background: #fff0ed;
-  color: #9c4545;
+  background: var(--danger-soft);
+  color: var(--danger);
   padding: 14px 20px;
   border-radius: 9px;
   font-size: var(--font-size-small);
@@ -1878,7 +1905,7 @@ html[lang="ar"] .footer-brand {
   color: var(--muted);
 }
 .notification-panel .read {
-  opacity: 0.6;
+  color: var(--muted);
 }
 .notification-panel article button {
   font-size: var(--font-size-action);
@@ -1922,12 +1949,12 @@ html[lang="ar"] .footer-brand {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #17334e;
+  background: var(--navy);
 }
 .legend-line {
   height: 2px;
   width: 18px;
-  background: #087f80;
+  background: var(--teal);
 }
 @media print {
   .sidebar,
@@ -1982,8 +2009,8 @@ html[lang="ar"] .footer-brand {
   flex: 1;
 }
 .badge-near_expiry {
-  background: #fff7e7;
-  color: #82611b;
+  background: var(--warning-bg);
+  color: var(--warning-text);
 }
 .pagination {
   display: flex;

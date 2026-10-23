@@ -21,7 +21,7 @@ func SettingsApplications(key string, previous, incoming any) []string {
 	var fields map[string]string
 	switch key {
 	case "schedule":
-		fields = map[string]string{"opens": "hours", "closes": "hours", "days": "hours", "weeklyHours": "hours", "visitTypes": "visit-types", "dailyLimits": "daily-capacity", "portalLimits": "portal-capacity"}
+		fields = map[string]string{"opens": "hours", "closes": "hours", "days": "hours", "weeklyHours": "hours", "workday": "hours", "visitTypes": "visit-types", "dailyLimits": "daily-capacity", "portalLimits": "portal-capacity"}
 	case "clinicalMasterData":
 		fields = map[string]string{"medications": "medications", "diagnoses": "diagnoses", "allergens": "allergens", "investigations": "investigations", "examinationFields": "examination", "medicalHistoryFields": "medical-history", "vaccinationHistoryFields": "vaccinations", "vaccinationAdministrationFields": "vaccinations", "vaccinationRecommendationFields": "vaccinations", "vaccinationSchedule": "vaccinations"}
 	case "registrationSources":
@@ -137,6 +137,8 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		}
 	}
 	switch action {
+	case "access_role.create", "access_role.update", "access_role.delete":
+		add("roles")
 	case "clinic.setup", "administrator.recover", "password.change", "policies.acknowledge", "reception.preferences":
 		return nil, nil // Bootstrap, recovery and personal/session state remain usable.
 	case "guardian.register", "profile.update":
@@ -348,6 +350,8 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		add("print-templates")
 	case "backup.snapshot":
 		add("backups-local")
+	case "backup.export.snapshot":
+		add("backup-export")
 	case "backup.r2.configure", "backup.r2.upload":
 		add("backups-cloud")
 	case "backup.recovery.initialize":

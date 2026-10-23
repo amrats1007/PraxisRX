@@ -4,19 +4,15 @@
   margin: 0 auto;
 }
 .setup-page .setup-heading {
+  display: flex;
   margin-bottom: 28px;
-  gap: 8px;
 }
 .setup-eyebrow {
   color: var(--teal);
   font-size: var(--font-size-small);
   font-weight: 600;
 }
-.setup-heading h1 {
-  font-size: var(--font-size-page);
-}
-.setup-heading > p {
-  font-size: var(--font-size-body);
+.setup-heading .page-heading-description {
   max-width: 760px;
 }
 .setup-layout {
@@ -236,9 +232,6 @@
   .clinic-service-row {
     grid-template-columns: 1fr;
     padding: 14px;
-  }
-  .setup-heading h1 {
-    font-size: var(--font-size-page);
   }
   .setup-section {
     padding: 20px 16px;

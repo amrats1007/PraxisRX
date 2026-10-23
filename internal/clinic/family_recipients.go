@@ -10,11 +10,8 @@ import (
 )
 
 func chatStoredStaff(ctx context.Context, q queryer, a core.Actor, clinical bool) (core.Actor, error) {
-	current := core.Actor{ID: a.ID}
-	var raw string
-	var active, restricted int
-	err := q.QueryRowContext(ctx, "SELECT portal,permissions,active,must_change FROM users WHERE id=?", a.ID).Scan(&current.Portal, &raw, &active, &restricted)
-	if err != nil || a.Portal != "staff" || a.Restricted || !core.CanAny(a, "chat.use|chat.create") || current.Portal != "staff" || active != 1 || restricted != 0 || json.Unmarshal([]byte(raw), &current.Permissions) != nil || !core.CanAny(current, "chat.use|chat.create") {
+	current, active, err := chatMemberActor(ctx, q, a.ID)
+	if err != nil || a.Portal != "staff" || a.Restricted || !core.CanAny(a, "chat.use|chat.create") || current.Portal != "staff" || current.Restricted || !active || !core.CanAny(current, "chat.use|chat.create") {
 		return current, core.E("forbidden", 403)
 	}
 	if clinical && (!a.Can("clinical.create") || !current.Can("clinical.create")) {
@@ -132,22 +129,19 @@ func chatCreateAuthority(ctx context.Context, q queryer, a core.Actor, key, pati
 		}
 	}
 	for _, id := range members {
-		var portal, raw string
-		var active int
-		err := q.QueryRowContext(ctx, "SELECT portal,permissions,active FROM users WHERE id=?", id).Scan(&portal, &raw, &active)
-		if err != nil || active != 1 {
+		member, active, err := chatMemberActor(ctx, q, id)
+		if err != nil || !active {
 			return core.E("invalid_member", 400)
 		}
-		if portal == "guardian" {
+		if member.Portal == "guardian" {
 			if id != guardian {
 				return core.E("invalid_member", 400)
 			}
-			if err = binding(ctx, q, core.Actor{ID: id, Portal: portal}, patient); err != nil {
+			if err = binding(ctx, q, member, patient); err != nil {
 				return err
 			}
 		} else {
-			var p []string
-			if json.Unmarshal([]byte(raw), &p) != nil || !core.CanAny(core.Actor{Permissions: p}, "chat.use|chat.create") {
+			if !core.CanAny(member, "chat.use|chat.create") {
 				return core.E("invalid_member", 400)
 			}
 		}

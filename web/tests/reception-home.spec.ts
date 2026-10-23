@@ -154,7 +154,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(page.locator(".reception-desk")).toBeVisible();
     await page
       .getByRole("button", {
-        name: ar ? "الصفحة الرئيسية لمساحة العمل" : "Workspace home",
+        name: ar ? "مساحة الاستقبال" : "Reception workspace",
         exact: true,
       })
       .click();
@@ -211,7 +211,7 @@ for (const permission of [
   "payments.record",
   "chat.use",
 ]) {
-  test(`home with ${permission} does not request unauthorized operational data`, async ({
+  test(`home with ${permission} requests only authorized operational data`, async ({
     page,
   }) => {
     const fixture = await receptionFixture(page, {
@@ -222,10 +222,17 @@ for (const permission of [
     await expect(page.locator(".reception-home")).toBeVisible();
     await expect(page.locator(".reception-home-metrics")).toHaveCount(0);
     expect(
-      fixture.requests.filter((path) =>
-        /reception\/day|\/(dashboard|appointments|tasks|chat)(\?|$)/.test(path),
+      fixture.requests.filter(
+        (path) =>
+          /reception\/day|\/(dashboard|tasks|chat)(\?|$)/.test(path) ||
+          (permission !== "appointments.manage" &&
+            /\/appointments(\?|$)/.test(path)),
       ),
     ).toEqual([]);
+    if (permission === "appointments.manage")
+      await expect(page.locator(".reception-home-bookings")).toContainText(
+        "Little Adam",
+      );
     expect(fixture.mutations).toHaveLength(0);
   });
 }
@@ -447,10 +454,9 @@ test("populated Arabic home preserves waiting and room context on desktop and ph
         (badge) => badge.scrollWidth <= badge.clientWidth + 1,
       ),
     ).toBe(true);
-    await expect(page.locator(".reception-home-table-scroll")).toHaveCSS(
-      "overflow-x",
-      "auto",
-    );
+    await expect(
+      page.locator(".reception-home-waiting .reception-home-table-scroll"),
+    ).toHaveCSS("overflow-x", "auto");
     expect(
       await page
         .locator(".reception-home-waiting .patient-name-text")

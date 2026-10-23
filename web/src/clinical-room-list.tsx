@@ -20,7 +20,7 @@ export function ClinicalRoomList({
   const { lang } = useApp(),
     ar = lang === "ar";
   const visits = (resource.data || []).filter(
-    (visit) => visit.status === "in_room",
+    (visit) => visit.status === "in_room" && visit.lifecycle !== "closed",
   );
   const selectedVisit = visits.find((visit) => visit.id === selectedVisitId);
   const [now, setNow] = useState(Date.now);

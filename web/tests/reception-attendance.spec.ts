@@ -5,9 +5,26 @@ import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 test.use({ serviceWorkers: "block" });
 test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
-async function attendanceFixture(page: Page, uncertain = false) {
-  await page.clock.install({ time: new Date("2026-10-13T09:00:00Z") });
+async function attendanceFixture(
+  page: Page,
+  uncertain = false,
+  options: {
+    now?: string;
+    bookingDay?: string;
+    workdayDay?: string;
+    nextDayAt?: string;
+  } = {},
+) {
+  const now = options.now || "2026-10-13T09:00:00Z";
+  const bookingDay = options.bookingDay || "2026-10-13";
+  await page.clock.install({ time: new Date(now) });
   const f = await receptionFixture(page, { permissions: ["*"] });
+  f.setDay({
+    ...f.day(),
+    day: options.workdayDay || "2026-10-13",
+    serverNow: now,
+    nextDayAt: options.nextDayAt || "2026-10-13T21:00:00Z",
+  });
   const appointment = {
     id: "book-a",
     patientId: "child-a",
@@ -17,7 +34,8 @@ async function attendanceFixture(page: Page, uncertain = false) {
     dob: "2023-01-01",
     version: 3,
     status: "scheduled",
-    startAt: "2026-10-13T10:00:00Z",
+    startAt: `${bookingDay}T10:00:00Z`,
+    bookingDay,
     visitType: "exam",
     priority: "normal",
     source: "phone",
@@ -106,8 +124,84 @@ async function attendanceFixture(page: Page, uncertain = false) {
       .locator(".reception-booking-panel")
       .getByRole("button", { name: "Booked child", exact: true }),
   ).toBeVisible({ timeout: 15000 });
-  return { writes, reads, applied };
+  return {
+    writes,
+    reads,
+    applied,
+    setDay: f.setDay,
+    day: f.day,
+    pushEvent: f.pushEvent,
+  };
 }
+
+for (const bookingDay of ["2026-10-12", "2026-10-14"])
+  test(`attendance is disabled for booking date ${bookingDay} outside the active workday`, async ({
+    page,
+  }) => {
+    const f = await attendanceFixture(page, false, { bookingDay });
+    await page.getByLabel("Booking date", { exact: true }).fill(bookingDay);
+    const attendance = page
+      .locator(".reception-booking-panel")
+      .getByRole("button", { name: "Record attendance", exact: true });
+    await expect(attendance).toBeDisabled();
+    await expect(attendance).toHaveAttribute(
+      "title",
+      /current clinic workday/i,
+    );
+    expect(f.writes).toHaveLength(0);
+  });
+
+test("after midnight the active workday booking stays selected and attendance remains available", async ({
+  page,
+}) => {
+  const f = await attendanceFixture(page, false, {
+    now: "2026-10-13T22:30:00Z",
+    workdayDay: "2026-10-13",
+    nextDayAt: "2026-10-14T09:00:00Z",
+  });
+  await expect(page.getByLabel("Booking date", { exact: true })).toHaveValue(
+    "2026-10-13",
+  );
+  const attendance = page
+    .locator(".reception-booking-panel")
+    .getByRole("button", { name: "Record attendance", exact: true });
+  await expect(attendance).toBeEnabled();
+  await attendance.click();
+  await page
+    .getByRole("dialog", { name: "Confirm attendance", exact: true })
+    .getByRole("button", { name: "Confirm attendance", exact: true })
+    .click();
+  await expect.poll(() => f.writes.length).toBe(1);
+});
+
+test("attendance confirmation expires at the workday boundary while the page remains open", async ({
+  page,
+}) => {
+  const f = await attendanceFixture(page, false, {
+    now: "2026-10-14T08:59:00Z",
+    workdayDay: "2026-10-13",
+    nextDayAt: "2026-10-14T09:00:00Z",
+  });
+  await page.getByLabel("Booking date", { exact: true }).fill("2026-10-14");
+  await page.getByLabel("Booking date", { exact: true }).fill("2026-10-13");
+  await page
+    .locator(".reception-booking-panel")
+    .getByRole("button", { name: "Record attendance", exact: true })
+    .click();
+  const confirm = page
+    .getByRole("dialog", { name: "Confirm attendance", exact: true })
+    .getByRole("button", { name: "Confirm attendance", exact: true });
+  await expect(confirm).toBeEnabled();
+  f.setDay({
+    ...f.day(),
+    day: "2026-10-14",
+    serverNow: "2026-10-14T09:00:00Z",
+    nextDayAt: "2026-10-15T09:00:00Z",
+  });
+  await page.clock.runFor(60100);
+  await expect(confirm).toBeDisabled();
+  expect(f.writes).toHaveLength(0);
+});
 
 test("bookings stay outside the queue and enter waiting only after the row attendance icon is pressed", async ({
   page,
@@ -172,37 +266,61 @@ test("bookings stay outside the queue and enter waiting only after the row atten
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("an uncertain attendance click retries the exact original command without a second visit intent", async ({
-  page,
-}) => {
-  const f = await attendanceFixture(page, true),
-    bookings = page.locator(".reception-booking-panel");
-  await bookings
-    .getByRole("button", { name: "Record attendance", exact: true })
-    .click();
-  await page
-    .getByRole("dialog", { name: "Confirm attendance", exact: true })
-    .getByRole("button", { name: "Confirm attendance", exact: true })
-    .click();
-  await expect.poll(() => f.writes.length).toBe(1);
-  await expect(
-    bookings.getByRole("button", { name: "Retry same request", exact: true }),
-  ).toBeVisible();
-  await page.evaluate(() =>
-    window.dispatchEvent(
-      new CustomEvent("praxisrx-connection", { detail: true }),
-    ),
-  );
-  await bookings
-    .getByRole("button", { name: "Retry same request", exact: true })
-    .click();
-  await expect.poll(() => f.writes.length).toBe(2);
-  expect(f.writes[1]).toEqual(f.writes[0]);
-  expect(f.applied.size).toBe(1);
-  await expect(
-    page
-      .locator(".reception-queue-panel")
-      .locator(".reception-child")
-      .filter({ hasText: "Booked child" }),
-  ).toBeVisible();
-});
+for (const rollover of [false, true])
+  test(`an uncertain attendance click retries the original command ${rollover ? "across workday rollover" : "without a second visit intent"}`, async ({
+    page,
+  }) => {
+    const f = await attendanceFixture(
+        page,
+        true,
+        rollover
+          ? {
+              now: "2026-10-14T08:59:00Z",
+              nextDayAt: "2026-10-14T09:00:00Z",
+            }
+          : {},
+      ),
+      bookings = page.locator(".reception-booking-panel");
+    if (rollover) {
+      await page.getByLabel("Booking date", { exact: true }).fill("2026-10-14");
+      await page.getByLabel("Booking date", { exact: true }).fill("2026-10-13");
+    }
+    await bookings
+      .getByRole("button", { name: "Record attendance", exact: true })
+      .click();
+    await page
+      .getByRole("dialog", { name: "Confirm attendance", exact: true })
+      .getByRole("button", { name: "Confirm attendance", exact: true })
+      .click();
+    await expect.poll(() => f.writes.length).toBe(1);
+    await expect(
+      bookings.getByRole("button", { name: "Retry same request", exact: true }),
+    ).toBeVisible();
+    if (rollover) {
+      f.setDay({
+        ...f.day(),
+        day: "2026-10-14",
+        serverNow: "2026-10-14T09:00:00Z",
+        nextDayAt: "2026-10-15T09:00:00Z",
+      });
+      await page.clock.runFor(60100);
+      f.pushEvent("workday_rollover");
+    }
+    await page.evaluate(() =>
+      window.dispatchEvent(
+        new CustomEvent("praxisrx-connection", { detail: true }),
+      ),
+    );
+    await bookings
+      .getByRole("button", { name: "Retry same request", exact: true })
+      .click();
+    await expect.poll(() => f.writes.length).toBe(2);
+    expect(f.writes[1]).toEqual(f.writes[0]);
+    expect(f.applied.size).toBe(1);
+    await expect(
+      page
+        .locator(".reception-queue-panel")
+        .locator(".reception-child")
+        .filter({ hasText: "Booked child" }),
+    ).toBeVisible();
+  });

@@ -67,6 +67,85 @@ func TestReceptionFollowupsAppearImmediatelyAndExposeOnlyBookingDetails(t *testi
 	}
 }
 
+func TestReceptionRequestSourcesShareFiltersAndPaginationWithoutBooking(t *testing.T) {
+	h := bookingRequestHarness(t)
+	seedReceptionFollowup(t, h, "doctor-request", "p", "", "saved", "2026-10-07")
+	guardian := createBookingRequest(t, h, "p", "2026-10-07T13:00:00+03:00", "guardian-request")
+	other := createBookingRequest(t, h, "p", "2026-10-08T13:00:00+03:00", "other-day")
+	// This UTC date belongs to October 7 in Cairo, including after midnight.
+	if _, err := h.db.Exec(`UPDATE booking_requests SET start_at='2026-10-06T22:30:00Z' WHERE id=?`, guardian["id"]); err != nil {
+		t.Fatal(err)
+	}
+	read := func(query string) []any {
+		t.Helper()
+		code, out := h.call("staff", "GET", "reception/followups?includeGuardian=true&"+query, "", "")
+		if code != 200 {
+			t.Fatal(code, out)
+		}
+		return out["data"].([]any)
+	}
+	first := read("status=pending&day=2026-10-07&limit=1")
+	if len(first) != 1 || first[0].(map[string]any)["source"] != "guardian_portal" {
+		t.Fatal("guardian request missing from combined first page", first)
+	}
+	row := first[0].(map[string]any)
+	original := row["guardianRequest"].(map[string]any)
+	if original["id"] != guardian["id"] || original["patientId"] != "p" || original["guardianId"] != "g" || original["version"] != float64(1) || original["startAt"] != "2026-10-06T22:30:00Z" {
+		t.Fatal("guardian review lost its original identity or version", original)
+	}
+	second := read("status=pending&day=2026-10-07&limit=1&offset=1")
+	if len(second) != 1 || second[0].(map[string]any)["source"] != "doctor_followup" || second[0].(map[string]any)["id"] != "doctor-request" {
+		t.Fatal("sources were paginated separately", second)
+	}
+	if len(read("status=pending&day=2026-10-07&limit=1&offset=2")) != 0 || len(read("status=pending&day=2026-10-08")) != 1 || len(read("status=pending&search=does-not-exist")) != 0 {
+		t.Fatal("combined date/search filters did not precede pagination")
+	}
+	filtered := read("status=pending&source=guardian_portal&limit=1&offset=1")
+	if len(filtered) != 1 || filtered[0].(map[string]any)["id"] != other["id"] || filtered[0].(map[string]any)["source"] != "guardian_portal" {
+		t.Fatal("source filter did not precede pagination", filtered)
+	}
+	filtered = read("status=pending&source=doctor_followup")
+	if len(filtered) != 1 || filtered[0].(map[string]any)["id"] != "doctor-request" {
+		t.Fatal("doctor source filter mixed request origins", filtered)
+	}
+	if len(read("status=pending&source=all")) != 3 {
+		t.Fatal("all sources omitted a request")
+	}
+	if code, out := h.call("staff", "GET", "reception/followups?includeGuardian=true&source=phone", "", ""); code != 400 {
+		t.Fatal("invalid request source accepted", code, out)
+	}
+	var count int
+	if err := h.db.QueryRow(`SELECT COUNT(*) FROM appointments`).Scan(&count); err != nil || count != 0 {
+		t.Fatal("reading the sources created an appointment", count, err)
+	}
+	h.post("booking-requests/"+other["id"].(string)+"/approve", `{"version":1}`, "approve-other", 200)
+	booked := read("status=booked")
+	if len(booked) != 1 || booked[0].(map[string]any)["source"] != "guardian_portal" || booked[0].(map[string]any)["appointmentId"] == "" {
+		t.Fatal("approved guardian request lost its source or booking", booked)
+	}
+}
+
+func TestReceptionGuardianSourcesRequireCurrentGuardianRequestReadAuthority(t *testing.T) {
+	h := bookingRequestHarness(t)
+	seedReceptionFollowup(t, h, "doctor-request", "p", "", "saved", "2026-10-07")
+	createBookingRequest(t, h, "p", "2026-10-07T13:00:00+03:00", "guardian-request")
+	if _, err := h.db.Exec(`UPDATE users SET permissions='["appointments.read"]' WHERE id='s'`); err != nil {
+		t.Fatal(err)
+	}
+	actor := core.Actor{ID: "s", Portal: "staff", Permissions: []string{"appointments.read"}}
+	code, out := followupActorCall(h, actor, "GET", "reception/followups?includeGuardian=true", "", "")
+	if code != 200 || len(out["data"].([]any)) != 2 {
+		t.Fatal("read-only booking authority cannot inspect both sources", code, out)
+	}
+	if _, err := h.db.Exec(`UPDATE users SET permissions='[]' WHERE id='s'`); err != nil {
+		t.Fatal(err)
+	}
+	code, out = followupActorCall(h, actor, "GET", "reception/followups?includeGuardian=true", "", "")
+	if code != 403 {
+		t.Fatal("revoked read authority exposed request sources", code, out)
+	}
+}
+
 func TestReceptionFollowupReadDoesNotRequireClinicalReadAndChecksStoredAuthority(t *testing.T) {
 	h := setup(t)
 	seedReceptionFollowup(t, h, "f", "p", "", "saved", "2026-10-07")

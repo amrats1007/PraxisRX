@@ -7,32 +7,37 @@ import { ReceptionPagination } from "./reception-pagination";
 import { visitPaymentLabel } from "./visit-payment-choice";
 import {
   formattedMeasurementValue,
-  hasMeasurementValue,
   measurementLabel,
   measurementLinkedDetails,
 } from "./intake-measurements";
 
 type VisitDetail = [string, ReactNode];
 
+const hasVisitDetail = (value: unknown) =>
+  value !== undefined &&
+  value !== null &&
+  (typeof value !== "string" || (value.trim() !== "" && value.trim() !== "—"));
+
 function detailRows(fields: VisitDetail[], prefix: string) {
-  return fields.flatMap((_, index) =>
+  const populated = fields.filter(([, value]) => hasVisitDetail(value));
+  return populated.flatMap((_, index) =>
     index % 2
       ? []
       : [
           <tr key={index}>
-            {[index, index + 1].map((position) => {
-              const field = fields[position];
+            {populated.slice(index, index + 2).map((field, offset) => {
+              const position = index + offset;
               const id = `${prefix}-${position}`;
               return (
                 <Fragment key={position}>
-                  <th scope="row" id={id} aria-hidden={!field || undefined}>
-                    {field?.[0]}
+                  <th scope="row" id={id}>
+                    {field[0]}
                   </th>
                   <td
-                    headers={field ? id : undefined}
-                    aria-hidden={!field || undefined}
+                    headers={id}
+                    colSpan={index + 1 === populated.length ? 3 : undefined}
                   >
-                    {field ? field[1] || "—" : null}
+                    {field[1]}
                   </td>
                 </Fragment>
               );
@@ -89,7 +94,9 @@ export function PatientDirectoryVisits({
                   : "Arrival time";
               const visitDate = date(visitAt, lang);
               const timestamp = (value: string | null) =>
-                value ? <time dateTime={value}>{date(value, lang)}</time> : "—";
+                hasVisitDetail(value) ? (
+                  <time dateTime={value!}>{date(value, lang)}</time>
+                ) : null;
               const fields: VisitDetail[] = [
                 [timeLabel, timestamp(visitAt)],
                 [
@@ -107,7 +114,9 @@ export function PatientDirectoryVisits({
                 ],
                 [
                   lang === "ar" ? "المصدر" : "Source",
-                  <RegistrationSourceName value={visit.source} />,
+                  hasVisitDetail(visit.source) ? (
+                    <RegistrationSourceName value={visit.source} />
+                  ) : null,
                 ],
                 [
                   lang === "ar" ? "طريقة الدفع" : "Payment method",
@@ -122,7 +131,7 @@ export function PatientDirectoryVisits({
                 ],
               ];
               const roomFields: VisitDetail[] = (
-                visit.roomSessions?.length ? visit.roomSessions : [{}]
+                visit.roomSessions || []
               ).flatMap((session: Row): VisitDetail[] => [
                 [
                   lang === "ar" ? "دخول الغرفة" : "Room entry",
@@ -145,7 +154,7 @@ export function PatientDirectoryVisits({
                         typeof raw === "object" && raw !== null
                           ? raw
                           : { value: raw };
-                      if (!hasMeasurementValue(observation.value)) return [];
+                      if (!hasVisitDetail(observation.value)) return [];
                       const definition = (definitions.data?.fields || []).find(
                         (field: Row) => field.key === key,
                       ) || {
@@ -228,30 +237,34 @@ export function PatientDirectoryVisits({
                           ],
                           [
                             lang === "ar" ? "ملاحظات الزيارة" : "Visit notes",
-                            <span className="patient-directory-visit-notes">
-                              {visit.notes || "—"}
-                            </span>,
+                            hasVisitDetail(visit.notes) ? (
+                              <span className="patient-directory-visit-notes">
+                                {visit.notes}
+                              </span>
+                            ) : null,
                           ],
                         ],
                         `${tableId}-${visit.id}-notes`,
                       )}
-                      <tr>
-                        <th
-                          scope="row"
-                          id={`${tableId}-${visit.id}-doctor-note`}
-                        >
-                          {lang === "ar"
-                            ? "ملاحظات للطبيب"
-                            : "Notes for the doctor"}
-                        </th>
-                        <td
-                          className="patient-directory-visit-notes"
-                          colSpan={3}
-                          headers={`${tableId}-${visit.id}-doctor-note`}
-                        >
-                          {visit.doctorNote || "—"}
-                        </td>
-                      </tr>
+                      {hasVisitDetail(visit.doctorNote) && (
+                        <tr>
+                          <th
+                            scope="row"
+                            id={`${tableId}-${visit.id}-doctor-note`}
+                          >
+                            {lang === "ar"
+                              ? "ملاحظات للطبيب"
+                              : "Notes for the doctor"}
+                          </th>
+                          <td
+                            className="patient-directory-visit-notes"
+                            colSpan={3}
+                            headers={`${tableId}-${visit.id}-doctor-note`}
+                          >
+                            {visit.doctorNote}
+                          </td>
+                        </tr>
+                      )}
                     </tbody>
                     {showMeasurements && measurements.length > 0 && (
                       <tbody>
@@ -266,24 +279,6 @@ export function PatientDirectoryVisits({
                           measurements,
                           `${tableId}-${visit.id}-measurements`,
                         )}
-                      </tbody>
-                    )}
-                    {showMeasurements && measurements.length === 0 && (
-                      <tbody>
-                        <tr>
-                          <th
-                            colSpan={3}
-                            scope="row"
-                            id={`${tableId}-${visit.id}-measurements`}
-                          >
-                            {lang === "ar"
-                              ? "القياسات والعلامات الحيوية"
-                              : "Measurements and vital signs"}
-                          </th>
-                          <td headers={`${tableId}-${visit.id}-measurements`}>
-                            —
-                          </td>
-                        </tr>
                       </tbody>
                     )}
                   </table>

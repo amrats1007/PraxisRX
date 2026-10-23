@@ -32,6 +32,7 @@ type ApplicationAccess = {
 };
 const AccessContext = createContext<ApplicationAccess | null>(null);
 const ScopeContext = createContext<string | null>(null);
+const MutationContext = createContext(true);
 const eventName = "praxisrx-applications-changed";
 const storageKey = "praxisrx-application-access-refresh";
 const readOnlyApplications = new Set([
@@ -138,16 +139,28 @@ export function useApplicationAccess(applicationId?: string | null) {
 export function useApplicationGate() {
   const access = useContext(AccessContext);
   const { actor } = useApp();
-  const latest = useRef({ access, actor });
-  latest.current = { access, actor };
+  const mutationAllowed = useContext(MutationContext);
+  const latest = useRef({ access, actor, mutationAllowed });
+  latest.current = { access, actor, mutationAllowed };
   return useCallback((id: string | null | undefined) => {
-    const { access, actor } = latest.current;
+    const { access, actor, mutationAllowed } = latest.current;
+    if (!mutationAllowed) return false;
     if (!id || !actor) return true;
+    if (id === "backup-export" && actor.applicationLevels)
+      return (
+        (actor.applicationLevels[id] || 0) >= 1 &&
+        !access?.pending &&
+        !access?.error
+      );
     if (id === "backup-export") id = "backups-local";
+    if (actor.applicationLevels && (actor.applicationLevels[id] || 0) < 2)
+      return false;
     if (readOnlyApplications.has(id)) return true;
     if (!(applicationMutationPermissions[id]?.length > 0 || id === "documents"))
       return false;
     const state = access?.states.get(id);
+    if (actor.applicationLevels)
+      return !access?.pending && !access?.error && (!state || !state.closed);
     return (
       !!state &&
       !state.closed &&
@@ -163,6 +176,41 @@ export function useApplicationGate() {
 
 export function useApplicationMutation(applicationId?: string | null) {
   return useApplicationAccess(applicationId).canMutate;
+}
+export function useApplicationMinimum(
+  minimum: number,
+  applicationId?: string | null,
+) {
+  const { actor } = useApp();
+  const scope = useContext(ScopeContext);
+  const id = applicationId === undefined ? scope : applicationId;
+  const writable = useApplicationMutation(id);
+  return (
+    writable &&
+    (!actor?.applicationLevels ||
+      !id ||
+      (actor.applicationLevels[id] || 0) >= minimum)
+  );
+}
+// Shared legacy route grants never confer an operation in a sibling application.
+export function useApplicationOperation(
+  permission: string,
+  applicationId?: string | null,
+) {
+  const { actor } = useApp();
+  const scope = useContext(ScopeContext);
+  const id = applicationId === undefined ? scope : applicationId;
+  const writable = useApplicationMutation(id);
+  if (!actor?.applicationLevels || !id)
+    return writable && hasOperation(actor, permission);
+  const minimum = permission.endsWith(".delete")
+    ? 5
+    : permission.endsWith(".create")
+      ? 2
+      : permission.endsWith(".read")
+        ? 1
+        : 3;
+  return writable && (actor.applicationLevels[id] || 0) >= minimum;
 }
 export function useApplicationOpen(applicationId: string) {
   const access = useApplicationAccess(applicationId);
@@ -189,6 +237,20 @@ export function ApplicationBoundary({
   children: ReactNode;
 }) {
   return <ApplicationScope id={id}>{children}</ApplicationScope>;
+}
+export function ApplicationMutationBoundary({
+  writable,
+  children,
+}: {
+  writable: boolean;
+  children: ReactNode;
+}) {
+  const parent = useContext(MutationContext);
+  return (
+    <MutationContext.Provider value={parent && writable}>
+      {children}
+    </MutationContext.Provider>
+  );
 }
 
 export function commandApplication(stage: string): string | null {
@@ -249,6 +311,7 @@ export function mutationApplication(path: string, body?: Row): string | null {
   if (/\/print-templates/.test(path)) return "print-templates";
   if (/\/policies/.test(path)) return "policies";
   if (/\/users/.test(path)) return "team";
+  if (/\/access-roles/.test(path)) return "roles";
   if (/\/backups\/r2/.test(path)) return "backups-cloud";
   if (/\/backups/.test(path)) return "backups-local";
   if (/\/settings\/vitals/.test(path)) return "vitals";

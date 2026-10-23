@@ -1,5 +1,7 @@
-import { hasOperation } from "./permissions";
-import { useApplicationMutation } from "./application-access";
+import {
+  useApplicationMutation,
+  useApplicationOperation,
+} from "./application-access";
 import { useRef, useState, type FormEvent } from "react";
 import {
   ArrowDown,
@@ -47,9 +49,9 @@ export function ExaminationSettings({
       ? "medicalHistoryFields"
       : "examinationFields";
   const applicationWritable = useApplicationMutation();
-  const canAdd = applicationWritable && hasOperation(actor, "settings.create"),
-    canEdit = applicationWritable && hasOperation(actor, "settings.manage"),
-    canDelete = applicationWritable && hasOperation(actor, "settings.delete");
+  const canAdd = useApplicationOperation("settings.create"),
+    canEdit = useApplicationOperation("settings.manage"),
+    canDelete = useApplicationOperation("settings.delete");
   const original: Row[] =
     values.clinicalMasterData?.[catalogKey] ??
     (vaccinationMode

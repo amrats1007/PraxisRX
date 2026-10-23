@@ -138,7 +138,7 @@ func TestNativePreviewSnapshotsAtRequestedDPIs(t *testing.T) {
 			t.Fatalf("native %s PNG dimensions are incorrect (want %dx%d, got %v): %v", test.state, test.w, test.h, decoded.Bounds(), err)
 		}
 		r, g, b, a := decoded.At(0, test.h-1).RGBA()
-		if r != 0xf4f4 || g != 0xf7f7 || b != 0xfafa || a != 0xffff {
+		if r != 0xe6e6 || g != 0xeded || b != 0xf3f3 || a != 0xffff {
 			t.Fatalf("native %s preview did not use production background: %x %x %x %x", test.state, r, g, b, a)
 		}
 		if test.state == "initial" || test.state == "complete-closed" {

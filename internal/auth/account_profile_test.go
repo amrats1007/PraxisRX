@@ -7,6 +7,47 @@ import (
 	"github.com/misktech/praxisrx/internal/core"
 )
 
+func TestOwnProfileSaveInvalidatesStaleAdministratorIdentityVersion(t *testing.T) {
+	for _, managed := range []bool{false, true} {
+		name := "legacy"
+		if managed {
+			name = "managed"
+		}
+		t.Run(name, func(t *testing.T) {
+			f := fixture(t)
+			admin := f.actor("owner", "staff", []string{"*"})
+			worker := f.actor("worker", "staff", []string{"queue.read"})
+			version := 0
+			if managed {
+				tx, err := f.db.BeginTx(t.Context(), nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err = core.SaveAccountApplicationAccess(t.Context(), tx, "worker", "", map[string]int{"clinical": 2}, 0); err != nil {
+					tx.Rollback()
+					t.Fatal(err)
+				}
+				if err = tx.Commit(); err != nil {
+					t.Fatal(err)
+				}
+				version = 1
+			}
+			wantStatus(t, f.request(worker, "PUT", "/api/v1/staff/auth/profile", "personal", `{"name":"Self updated","phone":"01012345678"}`), 200)
+			body := core.JSON(map[string]any{"name": "Stale administrator form", "phone": "01000000000", "active": true, "accessVersion": version})
+			wantStatus(t, f.request(admin, "POST", "/api/v1/staff/users/worker/access", "stale-admin", body), 409)
+			state, err := core.ReadAccountApplicationAccess(t.Context(), f.db, "worker")
+			if err != nil || state.Managed != managed || state.Version != int64(version+1) {
+				t.Fatalf("bad state %+v %v", state, err)
+			}
+			var saved, permissions string
+			f.db.QueryRow("SELECT name,permissions FROM users WHERE id='worker'").Scan(&saved, &permissions)
+			if saved != "Self updated" || permissions != `["queue.read"]` {
+				t.Fatalf("stale overwrite %s %s", saved, permissions)
+			}
+		})
+	}
+}
+
 func TestStaffAccountProfileUpdatesOnlyOwnNameAndPhone(t *testing.T) {
 	f := fixture(t)
 	client := f.actor("profile-worker", "staff", []string{"queue.read"})

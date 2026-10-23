@@ -260,10 +260,10 @@
   gap: 8px;
 }
 .administration-brand .brand-name > span {
-  color: #087778;
+  color: var(--teal);
 }
 html[data-theme="dark"] .administration-brand .brand-name > span {
-  color: #6ed3c5;
+  color: var(--teal);
 }
 .administration-marker {
   display: inline-flex;
@@ -316,6 +316,7 @@ html[data-theme="dark"] .administration-brand .brand-name > span {
 .administration-search input {
   border: 0;
   border-radius: 0;
+  box-shadow: none;
   padding: 15px 0;
   min-width: 0;
   width: 100%;
@@ -330,19 +331,12 @@ html[data-theme="dark"] .administration-brand .brand-name > span {
 }
 .administration-app-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-4) var(--space-6);
-  padding: var(--space-6) var(--space-6) 0;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
   margin-bottom: var(--space-6);
 }
-.administration-app-header:not(:has(.administration-app-tabs)) {
-  padding-bottom: var(--space-6);
-}
-.administration-app-identity {
-  min-width: 0;
+.administration-app-header .administration-app-title {
+  margin-bottom: 0;
 }
 .administration-app-breadcrumb {
   display: flex;
@@ -351,7 +345,6 @@ html[data-theme="dark"] .administration-brand .brand-name > span {
   gap: 7px;
   color: var(--muted);
   font-size: var(--font-size-small);
-  margin-bottom: 13px;
 }
 .administration-app-breadcrumb button {
   background: none;
@@ -360,26 +353,6 @@ html[data-theme="dark"] .administration-brand .brand-name > span {
   min-height: 28px;
   color: var(--workspace-accent);
   font-size: inherit;
-}
-.administration-app-title {
-  display: flex;
-  gap: 15px;
-  align-items: center;
-}
-.administration-app-title h1 {
-  font-size: var(--font-size-page);
-  line-height: var(--line-heading);
-}
-.administration-app-title p,
-.administration-section-heading p {
-  margin: 3px 0 0;
-  color: var(--muted);
-  font-size: var(--font-size-small);
-}
-.administration-app-title .workspace-tool-icon {
-  width: 54px;
-  height: 54px;
-  flex-basis: 54px;
 }
 .administration-back {
   align-self: center;
@@ -419,7 +392,7 @@ html[data-theme="dark"] .administration-brand .brand-name > span {
   color: var(--workspace-accent);
   margin: 15px 30px;
 }
-.administration-section-heading {
+.administration-application > .administration-section-heading {
   margin-bottom: 21px;
 }
 .administration-section-heading h2 {
@@ -507,8 +480,6 @@ html[data-theme="dark"] .administration-brand .brand-name > span {
     margin: 0;
   }
   .administration-app-header {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 18px 18px 0;
     gap: 15px;
   }
   .administration-back {

@@ -32,7 +32,7 @@ type clientPresentation struct {
 	dpi                                                int
 	body, label, small, heading, latin, latinSmall     uintptr
 	title, brand, latinHeading, latinLabel, latinTitle uintptr
-	background, surface, soft, disabled                uintptr
+	background, surface, soft, disabled, header        uintptr
 	lang                                               string
 	dark, manual                                       bool
 	colors                                             clientColors
@@ -69,10 +69,10 @@ func newClientPresentation(dpi int) (_ *clientPresentation, err error) {
 		face         string
 		size, weight int
 	}{
-		{&p.body, "Noto Sans Arabic", 16, 400}, {&p.label, "Noto Sans Arabic", 14, 400},
+		{&p.body, "Noto Sans Arabic", 16, 400}, {&p.label, "Noto Sans Arabic SemiBold", 14, 600},
 		{&p.small, "Noto Sans Arabic", 13, 400}, {&p.heading, "Noto Sans Arabic SemiBold", 18, 600},
 		{&p.latin, "Inter", 16, 400}, {&p.latinSmall, "Inter", 13, 400},
-		{&p.latinLabel, "Inter", 14, 400}, {&p.latinHeading, "Inter SemiBold", 18, 600},
+		{&p.latinLabel, "Inter SemiBold", 14, 600}, {&p.latinHeading, "Inter SemiBold", 18, 600},
 		{&p.title, "Noto Sans Arabic SemiBold", 22, 600}, {&p.brand, "Inter SemiBold", 24, 600},
 		{&p.latinTitle, "Inter SemiBold", 22, 600},
 	} {
@@ -89,7 +89,7 @@ func newClientPresentation(dpi int) (_ *clientPresentation, err error) {
 }
 
 func (p *clientPresentation) close() {
-	for _, h := range []uintptr{p.body, p.label, p.small, p.heading, p.latin, p.latinSmall, p.title, p.brand, p.latinHeading, p.latinLabel, p.latinTitle, p.background, p.surface, p.soft, p.disabled} {
+	for _, h := range []uintptr{p.body, p.label, p.small, p.heading, p.latin, p.latinSmall, p.title, p.brand, p.latinHeading, p.latinLabel, p.latinTitle, p.background, p.surface, p.soft, p.disabled, p.header} {
 		if h != 0 {
 			clientGDI.NewProc("DeleteObject").Call(h)
 		}
@@ -137,7 +137,12 @@ func (p *clientPresentation) drawControl(address uintptr) bool {
 		return false
 	}
 	fill, border, text := uintptr(p.colors.Surface), uintptr(p.colors.Border), uintptr(p.colors.Text)
+	if d.ControlType == 4 && (d.ControlID == 3 || d.ControlID == 4) {
+		fill, text = uintptr(p.colors.Header), uintptr(p.colors.HeaderText)
+		border = uintptr(clientBlend(p.colors.Header, p.colors.HeaderText, 80))
+	}
 	if d.ControlType == 5 && d.ControlID >= 210 && d.ControlID <= 214 {
+		border = uintptr(p.colors.ControlBorder)
 		parent, _, _ := user.NewProc("GetParent").Call(d.Window)
 		edit, _, _ := user.NewProc("GetDlgItem").Call(parent, uintptr(d.ControlID-200))
 		focus, _, _ := user.NewProc("GetFocus").Call()
@@ -180,7 +185,7 @@ func (p *clientPresentation) drawControl(address uintptr) bool {
 		background = p.surface
 	}
 	if d.ControlType == 4 && (d.ControlID == 3 || d.ControlID == 4) {
-		background = p.surface
+		background = p.header
 	}
 	user.NewProc("FillRect").Call(d.DC, uintptr(unsafe.Pointer(&d.Rect)), background)
 	clientGDI.NewProc("SelectObject").Call(d.DC, brush)
@@ -195,7 +200,7 @@ func (p *clientPresentation) drawControl(address uintptr) bool {
 					name = "sun"
 				}
 			}
-			p.drawAsset(d.DC, "icons/"+name+".png", int(d.Rect.Left)+p.px(11), int(d.Rect.Top)+p.px(11), p.px(20), p.colors.Navy, true)
+			p.drawAsset(d.DC, "icons/"+name+".png", int(d.Rect.Left)+p.px(11), int(d.Rect.Top)+p.px(11), p.px(20), uint32(text), true)
 		} else {
 			buffer := make([]uint16, 512)
 			getText.Call(d.Window, uintptr(unsafe.Pointer(&buffer[0])), uintptr(len(buffer)))

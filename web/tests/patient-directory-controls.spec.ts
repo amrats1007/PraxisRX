@@ -514,7 +514,7 @@ for (const lang of ["ar", "en"] as const)
       ).toHaveCount(2);
       await expect(
         visit.getByRole("rowheader", { name: exitLabel, exact: true }),
-      ).toHaveCount(2);
+      ).toHaveCount(1);
       await expect(
         visit.getByRole("rowheader", {
           name:
@@ -772,34 +772,112 @@ test("directory add patient uses the desk patient-only registration dialog", asy
   expect(writes).toHaveLength(1);
 });
 
-test("header chat sits between install and language controls", async ({
+test("header places install before workspace and chat before notifications and sign out", async ({
   page,
 }) => {
   await directory(page, "ar");
   const order = await page
-    .locator(".preference-controls")
-    .evaluate((el) =>
-      Array.from(el.children).map((button) =>
-        button.getAttribute("aria-label"),
-      ),
+    .locator(".system-header-actions button")
+    .evaluateAll((buttons) =>
+      buttons.map((button) => button.getAttribute("aria-label")),
     );
-  const chat = await page.locator(".system-chat").getAttribute("aria-label");
-  expect(order.indexOf(chat)).toBe(1);
-  expect(
-    await page
-      .locator(".preference-controls > button")
-      .nth(0)
-      .locator("svg.lucide-download")
-      .count(),
-  ).toBe(1);
-  expect(
-    await page
-      .locator(".preference-controls > button")
-      .nth(2)
-      .locator("svg.lucide-globe")
-      .count(),
-  ).toBe(1);
+  expect(order.indexOf("تثبيت التطبيق")).toBeGreaterThanOrEqual(0);
+  expect(order.indexOf("فتح مساحة الإدارة")).toBe(
+    order.indexOf("تثبيت التطبيق") + 1,
+  );
+  expect(order.indexOf("الإشعارات")).toBe(order.indexOf("الرسائل") + 1);
+  expect(order.indexOf("تسجيل الخروج")).toBe(order.indexOf("الإشعارات") + 1);
 });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} previous visit tables omit missing details and preserve zero and no measurements`, async ({
+    page,
+  }) => {
+    const f = await directory(page, lang, 390);
+    await page.route("**/api/v1/staff/visits?**", (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              id: "sparse-visit",
+              status: "cancelled",
+              priority: "normal",
+              notes: " \n ",
+              doctorNote: "  ",
+              chiefComplaint: "",
+              roomSessions: [],
+              observations: {
+                weight: { value: null, unit: "kg" },
+                temperature: { value: "", unit: "°C" },
+                height: { value: "  ", unit: "cm" },
+              },
+            },
+            {
+              id: "partial-visit",
+              status: "in_room",
+              chiefComplaint: "Recorded complaint",
+              doctorNote: "Recorded doctor note",
+              roomSessions: [
+                { enteredAt: "2026-10-01T09:30:00Z", exitedAt: null },
+              ],
+              observations: {
+                pain: { value: 0 },
+                fasting: { value: false },
+              },
+            },
+          ],
+        },
+      }),
+    );
+    await page
+      .getByRole("button", { name: "Directory patient", exact: true })
+      .click();
+    const profile = page.locator(".patient-profile");
+    await profile
+      .getByRole("button", {
+        name: lang === "ar" ? "الزيارات السابقة" : "Previous visits",
+        exact: true,
+      })
+      .click();
+    const visits = profile.locator(".patient-directory-visit-list table");
+    await expect(visits).toHaveCount(2);
+    await expect(visits.first().getByRole("rowheader")).toHaveText(
+      lang === "ar"
+        ? ["الحالة", "أولوية الزيارة"]
+        : ["Status", "Visit priority"],
+    );
+    await expect(visits.first().locator("tbody")).toHaveCount(1);
+    await expect(visits.nth(1)).toContainText("Recorded complaint");
+    await expect(visits.nth(1)).toContainText("Recorded doctor note");
+    await expect(
+      visits.nth(1).getByRole("rowheader", {
+        name: lang === "ar" ? "الخروج من الغرفة" : "Room exit",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await expect(
+      visits.nth(1).getByRole("cell", { name: "0", exact: true }),
+    ).toBeVisible();
+    await expect(
+      visits.nth(1).getByRole("cell", {
+        name: lang === "ar" ? "لا" : "No",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      visits.getByRole("cell", { name: "—", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      visits.locator('th[aria-hidden="true"],td[aria-hidden="true"]'),
+    ).toHaveCount(0);
+    expect(
+      await profile.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    ).toBe(true);
+    expect(f.writes).toHaveLength(0);
+    await profile.screenshot({
+      path: test.info().outputPath(`populated-visit-details-${lang}.png`),
+    });
+  });
 
 test("registry readers can review previous visits without an edit action", async ({
   page,

@@ -5,6 +5,8 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 import { ApiError, type Row } from "./api";
 import { useApp, useResource, State } from "./ui";
+import { useReceptionWorkday } from "./reception-day-clock";
+import type { ReceptionDay } from "./reception-model";
 import { PatientName } from "./patient-name";
 import { ReceptionAppointmentCancel } from "./reception-appointment-cancel";
 import { ReceptionBookingRestore } from "./reception-booking-restore";
@@ -16,6 +18,7 @@ import { displayLocale, westernDigits } from "./i18n";
 import { visitPaymentLabel } from "./visit-payment-choice";
 import {
   UserCheck,
+  RotateCcw,
   Pencil,
   CalendarX2,
   Clock3,
@@ -66,6 +69,9 @@ export type BookingCounts = { scheduled: number; cancelled: number };
 export function AppointmentsPanel({
   clinic,
   day,
+  attendanceClock,
+  attendanceAvailable,
+  refreshWorkday,
   onSelect,
   filters: externalFilters,
   onFiltersChange,
@@ -78,6 +84,9 @@ export function AppointmentsPanel({
 }: {
   clinic: Row;
   day: string;
+  attendanceClock: Pick<ReceptionDay, "day" | "serverNow" | "nextDayAt"> | null;
+  attendanceAvailable: boolean;
+  refreshWorkday: () => void;
   onSelect: (appointment: Row) => void;
   filters?: ReceptionFilters;
   onFiltersChange?: (filters: ReceptionFilters) => void;
@@ -95,6 +104,10 @@ export function AppointmentsPanel({
     actor?.portal === "staff" &&
     actor.permissions.some((p) => p === "*" || p === "appointments.manage");
   const ar = lang === "ar";
+  const attendanceDay = useReceptionWorkday(attendanceClock);
+  const attendanceDayMessage = ar
+    ? "يمكن تسجيل الحضور لحجوزات يوم عمل العيادة الحالي فقط."
+    : "Attendance can only be recorded for the current clinic workday.";
   const attendedBookingMessage = ar
     ? "تم تسجيل حضور المريض لهذا الحجز. راجع الزيارة المرتبطة من قائمة الانتظار."
     : "Attendance has already been recorded for this booking. Review the linked visit in the waiting list.";
@@ -111,6 +124,12 @@ export function AppointmentsPanel({
   };
   const handleAttendanceError = (error: unknown) => {
     if (!(error instanceof ApiError) || error.httpStatus !== 409) return false;
+    if (error.code === "attendance_day_mismatch") {
+      notify(error.message);
+      refreshWorkday();
+      r.reload();
+      return true;
+    }
     if (error.code === "attendance_exists") {
       notify(attendedBookingMessage);
       return true;
@@ -494,6 +513,16 @@ export function AppointmentsPanel({
               label={<UserCheck size={18} aria-hidden="true" />}
               submitLabel={ar ? "الحضور" : "Record attendance"}
               submitClassName="reception-icon-action reception-attendance-action"
+              newAttemptDisabled={
+                !attendanceAvailable ||
+                !attendanceDay ||
+                receptionAppointmentDay(row) !== attendanceDay
+              }
+              newAttemptDisabledReason={attendanceDayMessage}
+              retryAction={{
+                label: <RotateCcw size={18} aria-hidden="true" />,
+                className: "reception-icon-action reception-attendance-action",
+              }}
               confirmation={{
                 title: ar ? "تأكيد تسجيل الحضور" : "Confirm attendance",
                 subject: <PatientName>{row.patientName}</PatientName>,

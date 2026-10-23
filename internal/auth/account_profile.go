@@ -45,7 +45,19 @@ func (s *Service) staffAccountProfile(w http.ResponseWriter, r *http.Request) {
 	cookie, _ := r.Cookie(cookieName("staff"))
 	ctx := core.WithCommandAuthorization(r.Context(), s.commandAuthority(r.Context(), a, digest(cookie.Value), false))
 	result, err := s.e.Command(ctx, a, core.Key(r), "account.profile.update", a.ID, b, func(tx *sql.Tx) (any, error) {
-		_, err := tx.ExecContext(ctx, "UPDATE users SET name=?,phone=? WHERE id=? AND portal='staff'", b.Name, b.Phone, a.ID)
+		access, err := core.ReadAccountApplicationAccess(ctx, tx, a.ID)
+		if err != nil {
+			return nil, err
+		}
+		if access.Managed {
+			err = core.SaveAccountApplicationAccess(ctx, tx, a.ID, access.RoleID, access.Overrides, access.Version)
+		} else {
+			err = core.AdvanceAccountAccessVersion(ctx, tx, a.ID, access.Version)
+		}
+		if err != nil {
+			return nil, err
+		}
+		_, err = tx.ExecContext(ctx, "UPDATE users SET name=?,phone=? WHERE id=? AND portal='staff'", b.Name, b.Phone, a.ID)
 		return b, err
 	})
 	core.Handle(w, r, result, err)

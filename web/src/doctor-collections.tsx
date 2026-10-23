@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   CalendarDays,
+  ChartNoAxesCombined,
   CheckCircle2,
   Clock3,
   Download,
@@ -17,6 +18,7 @@ import { day, date, money, State, useApp, useResource } from "./ui";
 import { displayLocale } from "./i18n";
 import Modal from "./modal";
 import { PatientName } from "./patient-name";
+import { PageHeading } from "./page-heading";
 import { hasPermission } from "./workspace-model";
 import { ReceptionPagination } from "./reception-pagination";
 import {
@@ -344,29 +346,29 @@ export function DoctorCollections({ clinic }: { clinic: Row }) {
         "Collections and visits report",
       )}
     >
-      <div className="collections-heading">
-        <div>
-          <h1>{text("التحصيل والزيارات", "Collections and visits")}</h1>
-          <p>
-            {text(
-              "نظرة شاملة على زيارات العيادة والمدفوعات والمبالغ المستردة.",
-              "A clear overview of clinic visits, payments and refunds.",
-            )}
-          </p>
-        </div>
-        <div className="collections-actions">
-          <button disabled={!ready} onClick={printReport}>
-            <Printer size={17} />
-            {text("طباعة التقرير", "Print report")}
-          </button>
-          <button disabled={!ready || exporting} onClick={exportReport}>
-            <Download size={17} />
-            {exporting
-              ? text("جارٍ التصدير…", "Exporting…")
-              : text("تصدير Excel", "Export Excel")}
-          </button>
-        </div>
-      </div>
+      <PageHeading
+        className="collections-heading"
+        Icon={ChartNoAxesCombined}
+        title={text("التحصيل والزيارات", "Collections and visits")}
+        description={text(
+          "نظرة شاملة على زيارات العيادة والمدفوعات والمبالغ المستردة.",
+          "A clear overview of clinic visits, payments and refunds.",
+        )}
+        actions={
+          <div className="collections-actions">
+            <button disabled={!ready} onClick={printReport}>
+              <Printer size={17} />
+              {text("طباعة التقرير", "Print report")}
+            </button>
+            <button disabled={!ready || exporting} onClick={exportReport}>
+              <Download size={17} />
+              {exporting
+                ? text("جارٍ التصدير…", "Exporting…")
+                : text("تصدير Excel", "Export Excel")}
+            </button>
+          </div>
+        }
+      />
       <div className="collections-period">
         <div className="collections-presets">
           {[

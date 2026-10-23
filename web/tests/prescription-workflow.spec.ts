@@ -61,6 +61,8 @@ async function fixture(page: Page, config: any = {}) {
     emptyPreviewError = false,
     delayPreview = false,
     release: () => void = () => {};
+  let manuallyClosed = !!config.closed;
+  let lockVersion = 0;
   const catalog = {
     medications: [
       {
@@ -159,7 +161,21 @@ async function fixture(page: Page, config: any = {}) {
           body: `<html lang="${config.lang || "ar"}" dir="${config.lang === "en" ? "ltr" : "rtl"}"><head><meta charset="utf-8"><style>${css}</style></head><body data-config='${JSON.stringify({ lang: "ar", ...config, permissions, settings })}'><main style="padding:20px;max-width:1600px;margin:auto"><div id="root"></div></main></body></html>`,
         });
       let data: any = null;
-      if (path.endsWith("/application-access"))
+      if (path.endsWith("/data-access")) {
+        if (req.method() === "POST") {
+          const body = req.postDataJSON();
+          writes.push({ path, method: req.method(), body });
+          manuallyClosed = body.closed;
+          lockVersion++;
+        }
+        data = {
+          closed: manuallyClosed,
+          version: lockVersion,
+          canClose: !!config.manualLock && !manuallyClosed,
+          canOpen:
+            !!config.manualLock && manuallyClosed && config.mayReopen !== false,
+        };
+      } else if (path.endsWith("/application-access"))
         data = openApplicationStates(permissions);
       else if (path.endsWith("/clinical-master-data"))
         data = { value: catalog };
@@ -694,6 +710,94 @@ for (const lang of ["ar", "en"] as const) {
     await expect(print).toBeEnabled({ timeout: 15000 });
   });
 }
+test("manual prescription lock preserves its draft and allows qualified reopening", async ({
+  page,
+}) => {
+  const f = await fixture(page, {
+    lang: "en",
+    manualLock: true,
+    records: [
+      {
+        id: "locked-rx",
+        patientId: "p1",
+        visitId: "v1",
+        kind: "prescription",
+        status: "saved",
+        version: 1,
+        body: {
+          medicines: [
+            {
+              medicineId: "m1",
+              doseId: "d1",
+              name: "Test medicine A",
+              amount: 2,
+              unit: "ml",
+            },
+          ],
+          instructions: "Saved instructions",
+        },
+      },
+    ],
+  });
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const input = page.getByLabel("Additional prescription instructions");
+  await input.fill("Retained correction draft");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(input).toBeDisabled();
+  await expect(input).toHaveValue("Retained correction draft");
+  await expect(
+    page.getByRole("button", { name: "Close", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Save", exact: true }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "Reopen", exact: true }).click();
+  await expect(input).toBeEnabled();
+  await expect(input).toHaveValue("Retained correction draft");
+  expect(
+    f.writes
+      .filter((w) => w.path.endsWith("/data-access"))
+      .map((w) => w.body.closed),
+  ).toEqual([true, false]);
+});
+
+test("closed prescription stays readable without reopen authority", async ({
+  page,
+}) => {
+  await fixture(page, {
+    lang: "en",
+    manualLock: true,
+    closed: true,
+    mayReopen: false,
+    records: [
+      {
+        id: "locked-rx",
+        patientId: "p1",
+        visitId: "v1",
+        kind: "prescription",
+        status: "saved",
+        version: 1,
+        body: { medicines: [], instructions: "Saved locked instructions" },
+      },
+    ],
+  });
+  await expect(
+    page.getByText("Closed for editing", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByLabel("Additional prescription instructions"),
+  ).toHaveValue("Saved locked instructions");
+  await expect(
+    page.getByRole("button", { name: "Reopen", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Close", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Edit", exact: true }),
+  ).toBeDisabled();
+});
+
 test("prescription failed or pending preview cannot print stale content", async ({
   page,
 }) => {

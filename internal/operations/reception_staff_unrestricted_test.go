@@ -61,9 +61,10 @@ func TestStaffReceptionArrivalAcceptsAnyExplicitTimestamp(t *testing.T) {
 	h := setup(t)
 	seedCapacityAppointment(t, h, "future", "2030-01-01T10:00:00Z", "2030-01-01T10:20:00Z", "scheduled", "normal")
 	code, out := h.call("staff", "POST", "visits", `{"patientId":"p","appointmentId":"future","visitType":"consult","priority":"normal"}`, "future-arrival")
-	if code != 200 {
-		t.Fatalf("staff confirmation of a future booking was rejected: %d %v", code, out)
+	if code != 409 || out["error"].(map[string]any)["code"] != "attendance_day_mismatch" {
+		t.Fatalf("future booking attendance must wait for its workday: %d %v", code, out)
 	}
+	noAttendance(t, h)
 }
 
 func TestStaffReceptionApprovesExpiredRequestAtUnrestrictedTime(t *testing.T) {

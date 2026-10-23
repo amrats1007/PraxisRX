@@ -26,7 +26,7 @@ type VisitRegistrationInput struct {
 
 func visitOperatingDay(ctx context.Context, q queryer, id string) (string, error) {
 	var day, at string
-	if err := q.QueryRowContext(ctx, `SELECT COALESCE(r.operating_day,''),v.arrived_at FROM visits v LEFT JOIN visit_registration r ON r.visit_id=v.id WHERE v.id=?`, id).Scan(&day, &at); err != nil {
+	if err := q.QueryRowContext(ctx, `SELECT COALESCE((SELECT wd.day FROM visit_lifecycle vl JOIN clinic_workdays wd ON wd.id=vl.workday_id WHERE vl.visit_id=v.id),r.operating_day,''),v.arrived_at FROM visits v LEFT JOIN visit_registration r ON r.visit_id=v.id WHERE v.id=?`, id).Scan(&day, &at); err != nil {
 		return "", err
 	}
 	if day != "" {
@@ -164,7 +164,7 @@ func (s *Service) carryForward(w http.ResponseWriter, r *http.Request) {
 		if old["status"] != "waiting" {
 			return nil, core.E("visit_not_waiting", 409)
 		}
-		day, err := s.queueDay()
+		day, err := s.queueDay(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
@@ -241,6 +241,10 @@ const preparationPermission = "queue.read|queue.manage|visits.manage|visits.inta
 func (s *Service) preparation(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	a := core.ActorFrom(ctx)
+	if err := s.e.SyncWorkday(ctx); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	tx, err := s.e.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		core.Fail(w, r, err)
@@ -267,17 +271,7 @@ func (s *Service) preparation(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("forbidden", 403))
 		return
 	}
-	day, err := s.queueDay()
-	if err != nil {
-		core.Fail(w, r, err)
-		return
-	}
-	start, err := clinicDay(day)
-	if err != nil {
-		core.Fail(w, r, err)
-		return
-	}
-	next, err := nextClinicDay(start)
+	day, start, next, err := s.operatingWindow(ctx, tx)
 	if err != nil {
 		core.Fail(w, r, err)
 		return

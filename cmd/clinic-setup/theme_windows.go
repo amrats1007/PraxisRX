@@ -14,13 +14,13 @@ import (
 
 // COLORREF uses 0x00bbggrr, the reverse byte order of a CSS hex color.
 const (
-	themeColorBackground uint32 = 0x00faf7f4 // #f4f7fa
+	themeColorBackground uint32 = 0x00f3ede6 // #e6edf3
 	themeColorSurface    uint32 = 0x00ffffff
-	themeColorText       uint32 = 0x004a3523 // #23354a
-	themeColorMuted      uint32 = 0x0085705f // #5f7085
-	themeColorBorder     uint32 = 0x00efe9e3 // #e3e9ef
-	themeColorTeal       uint32 = 0x00787708 // #087778
-	themeColorSoft       uint32 = 0x00f2f5e7 // #e7f5f2
+	themeColorText       uint32 = 0x004e3317 // #17334e
+	themeColorMuted      uint32 = 0x006e5841 // #41586e
+	themeColorBorder     uint32 = 0x00c0af9b // #9bafc0
+	themeColorTeal       uint32 = 0x00767400 // #007476
+	themeColorSoft       uint32 = 0x00efecdc // #dcecef
 	themeColorNavy       uint32 = 0x004e3317 // #17334e
 	themeColorDisabled   uint32 = 0x00faf8f6 // #f6f8fa
 
@@ -96,22 +96,23 @@ type themeBitmapInfo struct {
 }
 
 type themeColors struct {
-	Background, Surface, Text, Muted, Border, Teal, Soft, Navy uint32
-	Disabled, PrimaryText, Shadow                              uint32
+	Background, Surface, Text, Muted, Border, Teal, Soft, Navy                 uint32
+	Disabled, PrimaryText, Shadow                                              uint32
+	ControlBorder, Header, HeaderText, HeaderMuted, HeaderAccent, HeaderBorder uint32
 }
 
 type wizardTheme struct {
-	DPI                                                     int
-	Language                                                string
-	Dark                                                    bool
-	Colors                                                  themeColors
-	BodyFont, LatinFont, HeadingFont, TitleFont, BrandFont  uintptr
-	LatinHeadingFont, LatinTitleFont                        uintptr
-	LabelFont, LatinLabelFont, SmallFont, LatinSmallFont    uintptr
-	backgroundBrush, surfaceBrush, softBrush, disabledBrush uintptr
-	fontResources                                           []uintptr
-	controlError                                            error
-	copiedButtons                                           map[uintptr]time.Time
+	DPI                                                                  int
+	Language                                                             string
+	Dark                                                                 bool
+	Colors                                                               themeColors
+	BodyFont, LatinFont, HeadingFont, TitleFont, BrandFont               uintptr
+	LatinHeadingFont, LatinTitleFont                                     uintptr
+	LabelFont, LatinLabelFont, SmallFont, LatinSmallFont                 uintptr
+	backgroundBrush, surfaceBrush, softBrush, disabledBrush, headerBrush uintptr
+	fontResources                                                        []uintptr
+	controlError                                                         error
+	copiedButtons                                                        map[uintptr]time.Time
 }
 
 func (t *wizardTheme) SetPresentation(language string, dark bool) error {
@@ -119,14 +120,16 @@ func (t *wizardTheme) SetPresentation(language string, dark bool) error {
 		return fmt.Errorf("unsupported setup language %q", language)
 	}
 	colors := themeColors{Background: themeColorBackground, Surface: themeColorSurface, Text: themeColorText, Muted: themeColorMuted, Border: themeColorBorder, Teal: themeColorTeal, Soft: themeColorSoft, Navy: themeColorNavy, Disabled: themeColorDisabled, PrimaryText: themeColorSurface}
+	colors.ControlBorder = 0x009f8971
+	colors.Header, colors.HeaderText, colors.HeaderMuted, colors.HeaderAccent, colors.HeaderBorder = 0x00482f14, 0x00faf5f0, 0x00dacec3, 0x00c2c552, 0x00917a5c
 	colors.Shadow = themeBlend(colors.Background, 0x00543a1b, 16)
 	if dark {
-		colors = themeColors{Background: 0x002e2114, Surface: 0x003b2c1b, Text: 0x00f1eae1, Muted: 0x00bfafa0, Border: 0x00564531, Teal: 0x00c5d36e, Soft: 0x003f4324, Navy: 0x00f1eae1, PrimaryText: 0x002e2114}
+		colors = themeColors{Background: 0x0024170b, Surface: 0x003d2b17, Text: 0x00faf5f0, Muted: 0x00dacec3, Border: 0x007d6548, Teal: 0x00c2c552, Soft: 0x004c3f20, Navy: 0x00faf5f0, PrimaryText: 0x00312309, ControlBorder: 0x009e8464, Header: 0x00382610, HeaderText: 0x00faf5f0, HeaderMuted: 0x00dacec3, HeaderAccent: 0x00c2c552, HeaderBorder: 0x00917a5c}
 		colors.Disabled = themeBlend(colors.Background, colors.Surface, 128)
 		colors.Shadow = themeBlend(colors.Background, 0, 34)
 	}
-	var brushes [4]uintptr
-	for i, color := range []uint32{colors.Background, colors.Surface, colors.Soft, colors.Disabled} {
+	var brushes [5]uintptr
+	for i, color := range []uint32{colors.Background, colors.Surface, colors.Soft, colors.Disabled, colors.Header} {
 		brushes[i], _, _ = themeCreateSolidBrush.Call(uintptr(color))
 		if brushes[i] == 0 {
 			for _, brush := range brushes {
@@ -137,8 +140,8 @@ func (t *wizardTheme) SetPresentation(language string, dark bool) error {
 			return fmt.Errorf("create setup presentation brush")
 		}
 	}
-	old := [4]uintptr{t.backgroundBrush, t.surfaceBrush, t.softBrush, t.disabledBrush}
-	t.backgroundBrush, t.surfaceBrush, t.softBrush, t.disabledBrush = brushes[0], brushes[1], brushes[2], brushes[3]
+	old := [5]uintptr{t.backgroundBrush, t.surfaceBrush, t.softBrush, t.disabledBrush, t.headerBrush}
+	t.backgroundBrush, t.surfaceBrush, t.softBrush, t.disabledBrush, t.headerBrush = brushes[0], brushes[1], brushes[2], brushes[3], brushes[4]
 	t.Language, t.Dark, t.Colors = language, dark, colors
 	for _, brush := range old {
 		if brush != 0 {
@@ -227,8 +230,8 @@ func newWizardTheme(dpi int) (theme *wizardTheme, err error) {
 	}{
 		{&theme.BodyFont, "Noto Sans Arabic", 16, 400},
 		{&theme.LatinFont, "Inter", 16, 400},
-		{&theme.LabelFont, "Noto Sans Arabic", 14, 400},
-		{&theme.LatinLabelFont, "Inter", 14, 400},
+		{&theme.LabelFont, "Noto Sans Arabic SemiBold", 14, 600},
+		{&theme.LatinLabelFont, "Inter SemiBold", 14, 600},
 		{&theme.SmallFont, "Noto Sans Arabic", 13, 400},
 		{&theme.LatinSmallFont, "Inter", 13, 400},
 		{&theme.HeadingFont, "Noto Sans Arabic SemiBold", 18, 600},
@@ -285,7 +288,7 @@ func (t *wizardTheme) Close() {
 	t.detachThemeButtons()
 	t.detachStatusScrollControls()
 	t.detachFocusControls()
-	for _, object := range []*uintptr{&t.BodyFont, &t.LatinFont, &t.LabelFont, &t.LatinLabelFont, &t.SmallFont, &t.LatinSmallFont, &t.HeadingFont, &t.TitleFont, &t.BrandFont, &t.LatinHeadingFont, &t.LatinTitleFont, &t.backgroundBrush, &t.surfaceBrush, &t.softBrush, &t.disabledBrush} {
+	for _, object := range []*uintptr{&t.BodyFont, &t.LatinFont, &t.LabelFont, &t.LatinLabelFont, &t.SmallFont, &t.LatinSmallFont, &t.HeadingFont, &t.TitleFont, &t.BrandFont, &t.LatinHeadingFont, &t.LatinTitleFont, &t.backgroundBrush, &t.surfaceBrush, &t.softBrush, &t.disabledBrush, &t.headerBrush} {
 		if *object != 0 {
 			procDeleteObject.Call(*object)
 			*object = 0
@@ -311,7 +314,7 @@ func (t *wizardTheme) DrawCard(hdc uintptr, rect themeRect) {
 }
 
 func (t *wizardTheme) DrawInputBorder(hdc uintptr, rect themeRect, focused, disabled bool) {
-	border, fill, line := t.Colors.Border, t.Colors.Surface, 1
+	border, fill, line := t.Colors.ControlBorder, t.Colors.Surface, 1
 	if focused && !disabled {
 		border, line = t.Colors.Teal, 2
 	}
@@ -409,6 +412,11 @@ func (t *wizardTheme) DrawButton(item *drawItemInfo) bool {
 	}
 	themeFillRect.Call(item.HDC, uintptr(unsafe.Pointer(&rect)), cornerBrush)
 	fill, border, text := t.Colors.Surface, t.Colors.Border, t.Colors.Text
+	if int(item.ControlID) == controlLanguage || int(item.ControlID) == controlTheme {
+		cornerBrush = t.headerBrush
+		themeFillRect.Call(item.HDC, uintptr(unsafe.Pointer(&rect)), cornerBrush)
+		fill, border, text = t.Colors.Header, t.Colors.HeaderBorder, t.Colors.HeaderText
+	}
 	primary, disabled, pressed := int(item.ControlID) == controlInstall, item.ItemState&0x0004 != 0, item.ItemState&0x0001 != 0
 	if primary {
 		fill, border, text = t.Colors.Teal, t.Colors.Teal, t.Colors.PrimaryText
@@ -424,6 +432,12 @@ func (t *wizardTheme) DrawButton(item *drawItemInfo) bool {
 		if primary {
 			fill = themeBlend(t.Colors.Teal, 0, 24)
 			border = fill
+		}
+	}
+	if !disabled && (int(item.ControlID) == controlLanguage || int(item.ControlID) == controlTheme) {
+		text = t.Colors.HeaderText
+		if pressed || item.ItemState&0x0040 != 0 {
+			fill, border = themeBlend(t.Colors.Header, t.Colors.HeaderText, 24), t.Colors.HeaderAccent
 		}
 	}
 	t.rounded(item.HDC, rect, 8, fill, border, 1)

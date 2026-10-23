@@ -6,6 +6,13 @@ func init() {
 		codes  []string
 		ar, en string
 	}{
+		{[]string{"guardian_portal_disabled"}, "بوابة ولي الأمر غير متاحة حاليًا", "Guardian portal is currently unavailable"},
+		{[]string{"application_access_required"}, "حدد التطبيقات ومستوى الصلاحية لكل تطبيق للحساب الجديد", "Choose the applications and each application's access level for this new account"},
+		{[]string{"delegation_forbidden"}, "لا يمكنك منح مستوى أعلى من صلاحياتك في التطبيق المحدد", "You cannot delegate a higher level than your access to the selected application"},
+		{[]string{"own_access_increase_forbidden"}, "لا يمكنك زيادة صلاحيات حسابك بتعديل الدور المرتبط به", "You cannot increase your own access by changing its assigned role"},
+		{[]string{"role_in_use"}, "غيّر أدوار الحسابات المرتبطة أو افصلها عن الدور قبل حذفه", "Reassign or detach the linked accounts before deleting this role"},
+		{[]string{"application_close_retired"}, "استخدم إغلاق السجل أو البند المطلوب من داخل التطبيق", "Close the selected saved record or item inside the application"},
+		{[]string{"invalid_data_resource"}, "حدد سجلًا أو بندًا محفوظًا داخل التطبيق المسموح", "Select a saved record or item in an authorized application"},
 		{[]string{"paper_image_invalid", "paper_image_size"}, "اختر صورة PNG أو JPEG صالحة حتى 8 ميجابايت و16 مليون بكسل", "Use a valid PNG or JPEG image up to 8 MB and 16 million pixels"},
 		{[]string{"diagnosis_unavailable"}, "اختر تشخيصاً مفعلاً من قائمة التشخيصات في إعدادات النظام", "Select an enabled diagnosis from the system settings catalog"},
 		{[]string{"medication_dose_unavailable"}, "اختر دواء وجرعة مفعّلين من إعدادات النظام", "Select an enabled medicine and dose from system settings"},
@@ -52,6 +59,7 @@ func init() {
 		{[]string{"cloud_upload_failed"}, "تعذر رفع النسخة السحابية؛ النسخة المحلية محفوظة. راجع الاتصال وإعدادات الحساب", "The local backup is retained; check connectivity and cloud settings before retrying"},
 		{[]string{"remote_access_disabled"}, "الدخول الخارجي غير مفعّل؛ تواصل مع مسؤول العيادة", "Contact the clinic administrator to enable external access"},
 		{[]string{"patient_reservation_active"}, "للمريض موعد لم ينتهِ بعد؛ انتظر انتهاءه أو ألغِ الحجز الحالي", "Wait until the current appointment ends or cancel it before booking another"},
+		{[]string{"attendance_day_mismatch"}, "يمكن تسجيل الحضور لحجوزات يوم عمل العيادة الحالي فقط؛ راجع تاريخ الحجز ويوم العمل الحالي", "Attendance can only be recorded for the current clinic workday. Check the booking date and current workday"},
 		{[]string{"slot_unavailable", "appointment_unavailable"}, "الموعد لم يعد متاحاً؛ حدّث القائمة واختر فترة أخرى", "Refresh availability and choose another time slot"},
 		{[]string{"daily_visit_limit"}, "اكتمل العدد المحدد للزيارات في هذا اليوم أو لهذا النوع من الزيارات؛ اختر يوماً آخر أو تواصل مع فريق العيادة", "The daily or visit-type booking count is full; choose another day or contact the clinic"},
 		{[]string{"portal_booking_limit"}, "اكتمل العدد المحدد لحجوزات البوابة لهذا اليوم أو نوع الزيارة، أو للحجوزات القادمة؛ اختر يوماً آخر أو تواصل مع فريق العيادة", "The portal daily, visit-type, or upcoming booking limit has been reached; choose another day or contact the clinic"},

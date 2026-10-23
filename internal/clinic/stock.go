@@ -221,7 +221,7 @@ func (s *Service) stock(w http.ResponseWriter, r *http.Request) {
 		p["low"] = balance <= p["lowStock"].(int64)
 	}
 	disc, err := rows(ctx, s.E.DB, "SELECT * FROM stock_discrepancies ORDER BY created_at,id")
-	core.Handle(w, r, map[string]any{"products": products, "lots": lots, "containers": containers, "discrepancies": disc, "nearExpiryDays": days}, err)
+	core.Handle(w, r, projectStockApplications(core.ActorFrom(ctx), map[string]any{"products": products, "lots": lots, "containers": containers, "discrepancies": disc, "nearExpiryDays": days}), err)
 }
 func (s *Service) product(w http.ResponseWriter, r *http.Request) {
 	var in struct {

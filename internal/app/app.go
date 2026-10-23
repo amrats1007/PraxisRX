@@ -135,6 +135,7 @@ func NewWithConfigDir(ctx context.Context, c platform.Runtime, assets fs.FS, con
 	}
 	a.Auth = auth.New(e, auth.Options{Development: c.Development, BootstrapToken: token, Origins: []string{c.LANOrigin, c.StaffOrigin, c.GuardianOrigin}, BackupDirectory: c.BackupDir, SecretFingerprint: v.Fingerprint})
 	a.Auth.Register(a.mux)
+	a.registerDataAccess()
 	operationsService := operations.New(e)
 	operationsService.SetGuardianPolicyCheck(a.Auth.GuardianPoliciesAcknowledgedTx)
 	operationsService.Register(a.mux, a.Auth.Middleware)
@@ -150,6 +151,14 @@ func NewWithConfigDir(ctx context.Context, c platform.Runtime, assets fs.FS, con
 	})
 	a.mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { core.Fail(w, r, core.E("not_found", 404)) })
 	a.mux.HandleFunc("/", a.static)
+	if a.updateWorkAllowed() {
+		if err = a.Engine.SyncWorkday(ctx); err != nil {
+			cancel()
+			db.Close()
+			return nil, err
+		}
+	}
+	a.startWorkdayClock()
 	release = false
 	return a, nil
 }
@@ -260,6 +269,16 @@ func (a *App) Handler(mode string) http.Handler {
 
 		if mode != "lan" && mode != "development" {
 			r.Header.Del("X-Forwarded-For")
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/v1/guardian/") && r.URL.Path != "/api/v1/guardian/auth/logout" {
+			if err := core.RequireGuardianPortal(r.Context(), a.Engine.DB); err != nil {
+				core.Fail(w, r, err)
+				return
+			}
+			ctx := core.WithCommandAuthorization(r.Context(), func(tx *sql.Tx) error {
+				return core.RequireGuardianPortal(r.Context(), tx)
+			})
+			r = r.WithContext(ctx)
 		}
 		if !a.Config.Development && r.Method != "GET" && r.Method != "HEAD" && strings.HasPrefix(r.URL.Path, "/api/v1/") && !setupCommand(r.URL.Path) {
 			status := a.Backup.Status()
@@ -394,7 +413,7 @@ func (a *App) backups(w http.ResponseWriter, r *http.Request) {
 	core.Reply(w, 200, result)
 }
 func (a *App) snapshot(w http.ResponseWriter, r *http.Request) {
-	if err := a.Engine.CheckPermissions(r.Context(), core.ActorFrom(r.Context()), core.PermissionRequirements{"backup.create"}); err != nil {
+	if err := a.Engine.CheckApplicationPermissions(r.Context(), core.ActorFrom(r.Context()), core.PermissionRequirements{"backup.create"}, map[string]int{"backups-local": 2}); err != nil {
 		core.Fail(w, r, err)
 		return
 	}
@@ -439,7 +458,12 @@ func (a *App) recovery(w http.ResponseWriter, r *http.Request) {
 	w.Write(bytes)
 }
 func (a *App) export(w http.ResponseWriter, r *http.Request) {
-	if err := a.Engine.CheckPermissions(r.Context(), core.ActorFrom(r.Context()), core.PermissionRequirements{"backup.manage"}); err != nil {
+	actor := core.ActorFrom(r.Context())
+	required := core.PermissionRequirements{"backup.manage"}
+	if actor.ApplicationLevels != nil {
+		required = core.PermissionRequirements{"backup.read"}
+	}
+	if err := a.Engine.CheckApplicationPermissions(r.Context(), actor, required, map[string]int{"backup-export": 1}); err != nil {
 		core.Fail(w, r, err)
 		return
 	}
@@ -482,6 +506,9 @@ type Event struct {
 }
 
 func (a *App) visibleEvent(ctx context.Context, user core.Actor, actor, action, resource string) bool {
+	if action == "workday_rollover" {
+		return workdayEventAllowed(user)
+	}
 	if strings.HasPrefix(action, "task.") {
 		return false
 	}
@@ -668,6 +695,10 @@ func (a *App) events(w http.ResponseWriter, r *http.Request) {
 		case <-ticker.C:
 			if !a.updateWorkAllowed() {
 				conn.Close(websocket.StatusTryAgainLater, "update maintenance")
+				return
+			}
+			if user.Portal == "guardian" && core.RequireGuardianPortal(ctx, a.Engine.DB) != nil {
+				conn.Close(websocket.StatusPolicyViolation, "portal unavailable")
 				return
 			}
 			current, _, err := a.Auth.SessionActor(r, user.Portal)

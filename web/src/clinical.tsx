@@ -141,11 +141,15 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
       "results.capture",
       "results.create",
     ].some(can);
+  const doctorSelection =
+    workflowContext?.patientId && workflowContext.visitId
+      ? workflowContext
+      : clinicalContext;
   const [patientId, setPatient] = useState(
-    doctor ? "" : workflowContext?.patientId || "",
+    (doctor ? doctorSelection : workflowContext)?.patientId || "",
   );
   const [visitId, setVisit] = useState(
-    guardian || doctor ? "" : workflowContext?.visitId || "",
+    guardian ? "" : (doctor ? doctorSelection : workflowContext)?.visitId || "",
   );
   const readTabs = mayReadClinical
     ? [
@@ -210,6 +214,11 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
           : 0;
     if (offset) nav.scrollBy({ left: offset, behavior: "instant" });
   }, [guardian, patientId, availableTabs.join("|"), tab]);
+  useEffect(() => {
+    if (!doctor || !doctorSelection) return;
+    setPatient(doctorSelection.patientId || "");
+    setVisit(doctorSelection.visitId || "");
+  }, [doctor, doctorSelection?.patientId, doctorSelection?.visitId]);
   useEffect(() => {
     if (doctor) return;
     const context =
@@ -432,6 +441,19 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
             )}
           </div>
         )}
+        {doctor && activeVisit?.lifecycle === "closed" && (
+          <div className="callout clinical-context" aria-live="polite">
+            <strong>{lang === "ar" ? "زيارة مغلقة" : "Closed visit"}</strong>
+            <span>{field(activeVisit, "patientName")}</span>
+            <span>{date(activeVisit.arrivedAt, lang)}</span>
+            <Badge>{activeVisit.status}</Badge>
+            <small>
+              {lang === "ar"
+                ? "تُحفظ التعديلات على هذه الزيارة الأصلية في السجل الطبي."
+                : "Changes are saved to this original visit in the medical history."}
+            </small>
+          </div>
+        )}
         {!doctor && (
           <div className="toolbar">
             <SelectPatient
@@ -536,6 +558,15 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
             {activeVisit && (
               <span>
                 <Badge>{activeVisit.status}</Badge>
+                <span>
+                  {activeVisit.lifecycle === "closed"
+                    ? lang === "ar"
+                      ? "زيارة مغلقة"
+                      : "Closed visit"
+                    : lang === "ar"
+                      ? "زيارة مفتوحة"
+                      : "Open visit"}
+                </span>
               </span>
             )}
             {activeVisit &&

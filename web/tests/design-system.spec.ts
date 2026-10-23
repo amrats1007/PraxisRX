@@ -235,7 +235,9 @@ async function fixture(
         },
         csrf: "synthetic",
       };
-    } else if (path.endsWith("/application-access"))
+    } else if (path.endsWith("/data-access"))
+      data = { closed: false, version: 0, canClose: false, canOpen: false };
+    else if (path.endsWith("/application-access"))
       data = openApplicationStates(["*"]);
     else if (path === "/staff/settings") data = settings;
     else if (path === "/staff/clinical-master-data")

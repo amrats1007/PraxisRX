@@ -40,47 +40,47 @@
 }
 .growth-chart svg text {
   font-family: Inter, sans-serif;
-  fill: #657685;
+  fill: var(--muted);
   font-size: 13px;
 }
 .growth-chart svg text:last-child {
   font-family: inherit;
 }
 .growth-grid {
-  stroke: #e7ebee;
+  stroke: var(--growth-grid, var(--border));
   stroke-width: 1;
 }
 .growth-centile {
-  stroke: #a6b2ba;
+  stroke: var(--growth-centile, var(--muted));
   stroke-width: 1.2;
 }
 .growth-median {
-  stroke: #6c8292;
+  stroke: var(--muted);
   stroke-width: 1.7;
 }
 .growth-age-line {
-  stroke: #78969b;
+  stroke: var(--muted);
   stroke-dasharray: 5 5;
 }
 .growth-trajectory {
-  stroke: #437f83;
+  stroke: var(--teal);
   stroke-width: 2;
   fill: none;
 }
 .growth-point {
-  fill: #fff;
-  stroke: #437f83;
+  fill: var(--surface);
+  stroke: var(--teal);
   stroke-width: 2;
   cursor: pointer;
 }
 .growth-current {
-  fill: #437f83;
-  stroke: #fff;
+  fill: var(--teal);
+  stroke: var(--surface);
   stroke-width: 2.5;
-  filter: drop-shadow(0 0 1px #437f83);
+  filter: drop-shadow(0 0 1px var(--teal));
 }
 .growth-point:focus {
-  outline: 2px solid #437f83;
+  outline: 2px solid var(--teal);
   outline-offset: 4px;
 }
 .growth-chart-editable {
@@ -91,7 +91,7 @@
   justify-content: center;
   flex-wrap: wrap;
   gap: 16px;
-  color: #657685;
+  color: var(--muted);
   font-family: Inter, sans-serif;
   font-size: 0.75rem;
   padding-bottom: 4px;

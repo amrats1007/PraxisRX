@@ -172,6 +172,14 @@ func (b *Backup) Status() map[string]any {
 	return map[string]any{"ready": b.Ready(), "lastSuccess": last, "stale": b.lastSuccess.IsZero() || b.e.Now().Sub(b.lastSuccess) > 30*time.Minute, "error": b.lastError, "repositoryConfigured": true, "cloudEnabled": b.cloudEnabled.Load(), "lastCloudSuccess": cloudLast, "cloudError": b.lastCloudError}
 }
 func (b *Backup) Snapshot(ctx context.Context) (id string, err error) {
+	return b.snapshot(ctx, false)
+}
+
+func (b *Backup) snapshot(ctx context.Context, exporting bool) (id string, err error) {
+	commandAction := "backup.snapshot"
+	if exporting && core.ActorFrom(ctx).ApplicationLevels != nil {
+		commandAction = "backup.export.snapshot"
+	}
 	ctx, release, err := b.e.BeginApplicationWork(ctx, "backups-local")
 	if err != nil {
 		return "", err
@@ -192,7 +200,7 @@ func (b *Backup) Snapshot(ctx context.Context) (id string, err error) {
 		e := b.e.DB.QueryRowContext(ctx, "SELECT action,resource,payload_hash,response FROM commands WHERE actor_id=? AND command_key=?", actor.ID, commandKey).Scan(&action, &resource, &payloadHash, &response)
 		if e == nil {
 			h := sha256.Sum256([]byte("{}"))
-			if action != "backup.snapshot" || resource != "clinic" || payloadHash != hex.EncodeToString(h[:]) {
+			if action != commandAction || resource != "clinic" || payloadHash != hex.EncodeToString(h[:]) {
 				return "", core.E("idempotency_conflict", 409)
 			}
 			// Use the command engine for cached authorization as well. A receipt
@@ -415,7 +423,7 @@ func (b *Backup) Snapshot(ctx context.Context) (id string, err error) {
 	if commandKey == "" {
 		commandKey = id
 	}
-	_, err = b.e.Command(ctx, actor, commandKey, "backup.snapshot", "clinic", map[string]any{}, func(tx *sql.Tx) (any, error) {
+	_, err = b.e.Command(ctx, actor, commandKey, commandAction, "clinic", map[string]any{}, func(tx *sql.Tx) (any, error) {
 		_, e := tx.ExecContext(ctx, "INSERT INTO backups(id,path,hash,status,created_at,detail) VALUES(?,?,?,'complete',?,'encrypted consistent SQLite snapshot and referenced blobs')", id, destination, hash, meta.CreatedAt)
 		return map[string]string{"id": id}, e
 	})
@@ -585,7 +593,7 @@ func validHash(s string) bool {
 	return err == nil && len(b) == 32 && s == strings.ToLower(s)
 }
 func (b *Backup) Export(ctx context.Context, w io.Writer) error {
-	id, err := b.Snapshot(ctx)
+	id, err := b.snapshot(ctx, true)
 	if err != nil {
 		return err
 	}

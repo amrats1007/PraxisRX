@@ -33,7 +33,7 @@ func (s *Service) queueReorder(w http.ResponseWriter, r *http.Request) {
 		}
 		// Capture the cohort day once, inside a fresh command. Exact replays must
 		// retain their original result even after midnight or a later room entry.
-		day, err := s.queueDay()
+		day, _, next, err := s.operatingWindow(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
@@ -62,18 +62,10 @@ func (s *Service) queueReorder(w http.ResponseWriter, r *http.Request) {
 				return nil, core.E("visit_operating_day_mismatch", 409)
 			}
 		}
-		start, err := clinicDay(day)
-		if err != nil {
-			return nil, err
-		}
-		next, err := nextClinicDay(start)
-		if err != nil {
-			return nil, err
-		}
 		// Resolve anchors against the whole waiting cohort, regardless of the
 		// caller's visible filters, sorting, page or gaps in existing ranks.
 		cohort, err := rows(ctx, tx, `SELECT v.id,v.patient_id,v.queue_order FROM visits v LEFT JOIN visit_registration r ON r.visit_id=v.id
- WHERE v.status='waiting' AND (r.operating_day<=? OR (r.visit_id IS NULL AND julianday(v.arrived_at)<julianday(?)))
+ WHERE `+core.OpenVisitSQL("v")+` AND v.status='waiting' AND `+currentQueueCohortSQL+`
  ORDER BY v.queue_order,julianday(v.slot_at),julianday(v.arrived_at),v.id`, day, core.Time(next))
 		if err != nil {
 			return nil, err

@@ -804,6 +804,35 @@
   opacity: 0.5;
 }
 
+/* Attendance recovery needs room for its message without squeezing the
+   patient's identity or covering its retry action in compact rows. */
+.reception-desk
+  .reception-list-table[data-presentation="compact"]
+  .reception-record--booking:has(
+    .reception-appointment-attendance [role="alert"]
+  )
+  > .reception-row-actions {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+  padding-inline-start: 0;
+  padding-block-start: 8px;
+  border-inline-start: 0;
+  border-block-start: 1px solid var(--border);
+}
+
+.reception-desk
+  .reception-list-table
+  .reception-row-actions:has(.reception-appointment-attendance [role="alert"])
+  .reception-appointment-attendance {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.reception-appointment-attendance [role="alert"] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .reception-desk
   .reception-list-table
   .reception-row-actions

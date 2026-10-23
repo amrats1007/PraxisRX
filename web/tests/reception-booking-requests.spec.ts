@@ -5,7 +5,12 @@ import { defaultRegistrationSources } from "../src/registration-sources-model";
 
 test.use({ serviceWorkers: "block" });
 
-async function requestsFixture(page: Page, lang = "ar", writable = true) {
+async function requestsFixture(
+  page: Page,
+  lang = "ar",
+  writable = true,
+  review = false,
+) {
   await serveRegistrationBuild(page);
   let socket: WebSocketRoute | undefined;
   await page.routeWebSocket("**/api/v1/staff/events", (route) => {
@@ -24,6 +29,7 @@ async function requestsFixture(page: Page, lang = "ar", writable = true) {
     ...(writable
       ? ["appointments.create", "appointments.manage", "patients.create"]
       : []),
+    ...(review ? ["appointments.review"] : []),
   ];
   let booked = false,
     fail = false;
@@ -146,6 +152,9 @@ async function requestsFixture(page: Page, lang = "ar", writable = true) {
         .filter(
           (row) =>
             (status === "all" || status === row.bookingStatus) &&
+            (!url.searchParams.get("source") ||
+              url.searchParams.get("source") === "all" ||
+              url.searchParams.get("source") === row.source) &&
             (!url.searchParams.get("day") ||
               url.searchParams.get("day") === row.requestedDate) &&
             (!url.searchParams.get("search") ||
@@ -204,6 +213,162 @@ async function requestsFixture(page: Page, lang = "ar", writable = true) {
     },
   };
 }
+
+for (const lang of ["ar", "en"])
+  test(`${lang} request source column separates doctor follow-ups from guardian portal requests`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar",
+      f = await requestsFixture(page, lang, true, true);
+    const guardianRequest = {
+      id: "guardian-request",
+      patientId: "p1",
+      patientName: f.patient.name,
+      guardianId: "g1",
+      guardianName: "ولي أمر الاختبار",
+      startAt: "2026-10-26T09:00:00Z",
+      visitType: "exam",
+      priority: "normal",
+      chiefComplaint: "طلب عبر البوابة",
+      notes: "ملاحظة ولي الأمر",
+      status: "pending",
+      effectiveStatus: "pending",
+      version: 3,
+    };
+    f.setRows([
+      f.followup,
+      {
+        ...f.followup,
+        id: guardianRequest.id,
+        source: "guardian_portal",
+        requestedDate: guardianRequest.startAt,
+        guardianRequest,
+      },
+    ]);
+    let approved = false,
+      detailReads = 0;
+    await page.route(
+      "**/api/v1/staff/booking-requests/guardian-request",
+      (route) => {
+        detailReads++;
+        return route.fulfill({
+          json: {
+            data: approved
+              ? {
+                  ...guardianRequest,
+                  status: "approved",
+                  effectiveStatus: "approved",
+                  version: 4,
+                  appointmentId: "guardian-appointment",
+                  appointmentStatus: "scheduled",
+                }
+              : guardianRequest,
+          },
+        });
+      },
+    );
+    const approvals: any[] = [];
+    await page.route(
+      "**/api/v1/staff/booking-requests/guardian-request/approve",
+      (route) => {
+        approvals.push(route.request().postDataJSON());
+        approved = true;
+        return route.fulfill({
+          json: {
+            data: {
+              outcome: "approved",
+              appointment: { id: "guardian-appointment" },
+            },
+          },
+        });
+      },
+    );
+    await page
+      .getByRole("button", {
+        name: ar ? "طلبات الحجز" : "Booking requests",
+        exact: true,
+      })
+      .click();
+    const rows = page.locator(".reception-followup-request");
+    await expect(rows).toHaveCount(2);
+    await expect(
+      rows.nth(0).locator(".reception-request-source-column dt"),
+    ).toHaveText(ar ? "المصدر" : "Source");
+    await expect(rows.nth(0).locator(".reception-request-source")).toHaveText(
+      ar ? "متابعة الطبيب" : "Doctor follow-up",
+    );
+    await expect(rows.nth(1).locator(".reception-request-source")).toHaveText(
+      ar ? "بوابة ولي الأمر" : "Guardian portal",
+    );
+    expect(
+      f.requests.some((path) => path.includes("includeGuardian=true")),
+    ).toBe(true);
+    const sourceFilter = page.getByLabel(ar ? "المصدر" : "Source", {
+      exact: true,
+    });
+    await sourceFilter.selectOption("guardian_portal");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.locator(".reception-request-source")).toHaveText(
+      ar ? "بوابة ولي الأمر" : "Guardian portal",
+    );
+    expect(
+      f.requests.some((path) => path.includes("source=guardian_portal")),
+    ).toBe(true);
+    await sourceFilter.selectOption("doctor_followup");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.locator(".reception-request-source")).toHaveText(
+      ar ? "متابعة الطبيب" : "Doctor follow-up",
+    );
+    await sourceFilter.selectOption("all");
+    await expect(rows).toHaveCount(2);
+    for (const width of [1440, 1200, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await expect(
+        rows.nth(1).locator(".reception-request-source"),
+      ).toBeVisible();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      if (width >= 390) {
+        const statusBox = (await page
+          .getByLabel(ar ? "حالة الحجز" : "Booking status", { exact: true })
+          .boundingBox())!;
+        const sourceBox = (await sourceFilter.boundingBox())!;
+        expect(Math.abs(statusBox.y - sourceBox.y)).toBeLessThanOrEqual(1);
+      }
+      await page.screenshot({
+        path: test.info().outputPath(`sources-${lang}-${width}.png`),
+        fullPage: true,
+      });
+    }
+    await rows
+      .nth(1)
+      .getByRole("button", {
+        name: ar ? "استكمال الحجز" : "Complete booking",
+        exact: true,
+      })
+      .click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText(guardianRequest.guardianName);
+    await expect(dialog).toContainText(guardianRequest.chiefComplaint);
+    await expect.poll(() => detailReads).toBeGreaterThan(0);
+    expect(f.writes).toHaveLength(0);
+    await dialog
+      .getByRole("button", {
+        name: ar ? "اعتماد الحجز" : "Confirm appointment",
+        exact: true,
+      })
+      .click();
+    await expect(dialog).toHaveCount(0);
+    expect(approvals).toEqual([
+      { version: 3, reason: "", paymentMode: "later" },
+    ]);
+    expect(
+      f.writes.filter((write) => write.path === "/staff/appointments"),
+    ).toHaveLength(0);
+  });
 
 for (const lang of ["ar", "en"])
   test(`${lang} reception app completes a saved doctor follow-up through the ordinary booking form`, async ({
@@ -281,7 +446,9 @@ for (const lang of ["ar", "en"])
     await page
       .getByLabel(ar ? "حالة الحجز" : "Booking status", { exact: true })
       .selectOption("booked");
-    await expect(row).toContainText(ar ? "تم الحجز" : "Booked");
+    await expect(row.locator(".reception-request-booking")).toContainText(
+      ar ? "الحجز:" : "Booking:",
+    );
     expect(f.requests.some((p) => p.includes("/staff/records"))).toBe(false);
   });
 
@@ -393,7 +560,7 @@ test("request filtering and pagination preserve the full list across pages", asy
   await expect(
     pagination.getByRole("button", { name: "الصفحة التالية", exact: true }),
   ).toBeDisabled();
-  await page.getByLabel("تاريخ المتابعة", { exact: true }).fill("2026-10-24");
+  await page.getByLabel("تاريخ الزيارة", { exact: true }).fill("2026-10-24");
   await expect(page.locator(".reception-followup-request")).toHaveCount(0);
   expect(
     f.requests.some(

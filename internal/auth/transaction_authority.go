@@ -35,7 +35,11 @@ func (s *Service) commandAuthority(ctx context.Context, snapshot core.Actor, ses
 		if err = json.Unmarshal([]byte(raw), &permissions); err != nil {
 			return core.E("unauthorized", 401)
 		}
-		if core.JSON(permissions) != core.JSON(snapshot.Permissions) || workspaceRole != snapshot.WorkspaceRole {
+		fresh := core.Actor{ID: snapshot.ID, Portal: portal, Permissions: permissions, WorkspaceRole: workspaceRole}
+		if err := core.ApplyApplicationAccess(ctx, tx, &fresh); err != nil {
+			return err
+		}
+		if core.JSON(fresh.Permissions) != core.JSON(snapshot.Permissions) || core.JSON(fresh.ApplicationLevels) != core.JSON(snapshot.ApplicationLevels) || workspaceRole != snapshot.WorkspaceRole {
 			return core.E("permissions_changed", 403)
 		}
 		if requirePolicies {
