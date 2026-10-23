@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { buildSync } from "esbuild";
+import { allAllowedHolidayAvailability } from "./helpers/holiday-availability-fixture";
 
 test.use({ serviceWorkers: "block" });
 const rootKey = "registration:new";
@@ -73,6 +74,15 @@ async function fixture(
       if (request.method() !== "GET")
         writes.push(request.method() + " " + path);
       let data: any = [];
+      if (path.endsWith("/holidays/availability"))
+        return route.fulfill({
+          json: {
+            data: allAllowedHolidayAvailability(
+              new URL(request.url()),
+              "2026-10-23",
+            ),
+          },
+        });
       if (path.endsWith("/patients/child-a"))
         data = {
           id: "child-a",

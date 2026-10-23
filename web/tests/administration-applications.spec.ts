@@ -26,6 +26,7 @@ const applicationIds = [
   "allergens",
   "investigations",
   "policies",
+  "notifications",
   "payment-channels",
   "payments",
   "charges",
@@ -51,7 +52,12 @@ const applicationIds = [
 ];
 
 const applicationChildren: Record<string, string[]> = {
-  hours: ["Home", "Clinic workday definition", "Booking days and hours"],
+  hours: [
+    "Home",
+    "Clinic workday definition",
+    "Booking days and hours",
+    "Clinic holidays",
+  ],
   clinic: ["Home", "Identity & details", "Services", "Contact & location"],
   team: ["Home", "Accounts & access", "New account"],
   administrators: ["Home", "Accounts & access", "New account"],
@@ -183,6 +189,28 @@ async function administration(
           mustChangePassword: false,
         },
         csrf: "synthetic-csrf",
+      };
+    else if (path.endsWith("/staff/notification-settings"))
+      data = {
+        version: 1,
+        policy: {
+          enabled: true,
+          portals: { staff: true, guardian: true },
+          defaults: {
+            bell: true,
+            popup: false,
+            sound: false,
+            includeOwn: true,
+          },
+          quiet: { enabled: false, start: "22:00", end: "08:00" },
+          mute: { until: "", allChannels: false },
+          presentation: { durationSeconds: 6, volume: 0.35 },
+          rules: [],
+        },
+        catalog: [],
+        categories: [],
+        roles: [],
+        serverNow: "2026-10-23T10:00:00Z",
       };
     else if (path.endsWith("/staff/settings")) data = settings;
     else if (method === "PUT" && path.includes("/staff/settings/")) {
@@ -325,22 +353,21 @@ function protectedRequests(requests: Request[]) {
   );
 }
 
-test("the authorized administration directory contains exactly 42 applications in eight groups", async ({
+test("the authorized administration directory contains exactly 43 applications in eight groups", async ({
   page,
 }) => {
   const { requests } = await administration(page);
-  await expect(cards(page)).toHaveCount(42);
+  await expect(cards(page)).toHaveCount(43);
   await expect(page.locator(".administration-group")).toHaveCount(8);
   const ids = await cards(page).evaluateAll((elements) =>
     elements.map((element) => element.getAttribute("data-application-id")),
   );
   expect(ids.slice().sort()).toEqual(applicationIds.slice().sort());
-  expect(new Set(ids).size).toBe(42);
-  await expect(
-    page
-      .getByRole("banner")
-      .getByRole("button", { name: "Administration home", exact: true }),
-  ).toContainText("Synthetic clinic");
+  expect(new Set(ids).size).toBe(43);
+  await expect(page.getByRole("banner")).toContainText("Synthetic clinic");
+  await expect(page.getByRole("banner")).toContainText(
+    "Administration workspace",
+  );
   await expect(page.locator(".sidebar, .sidebar-overlay")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Menu", exact: true }),
@@ -361,12 +388,12 @@ test("directory search filters applications and clearing it restores the full di
   });
   await search.fill("portal");
   await expect(application(page, "portal-capacity")).toBeVisible();
-  expect(await cards(page).count()).toBeLessThan(42);
+  expect(await cards(page).count()).toBeLessThan(43);
   await expect(application(page, "products")).toHaveCount(0);
   await search.fill("synthetic-no-matching-application");
   await expect(cards(page)).toHaveCount(0);
   await search.fill("");
-  await expect(cards(page)).toHaveCount(42);
+  await expect(cards(page)).toHaveCount(43);
 });
 
 test("every directory card opens its own canonical application", async ({
@@ -397,7 +424,7 @@ test("every directory card opens its own canonical application", async ({
     } else await expect(navigation).toHaveCount(0);
     await page.goBack();
     await expect(page).toHaveURL(/\/staff\/admin$/);
-    await expect(cards(page)).toHaveCount(42);
+    await expect(cards(page)).toHaveCount(43);
   }
 });
 
@@ -436,7 +463,7 @@ test("clinic navigation exposes only its own children and browser back restores 
   await expect(page).toHaveURL(/\/staff\/admin\/clinic$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/staff\/admin$/);
-  await expect(cards(page)).toHaveCount(42);
+  await expect(cards(page)).toHaveCount(43);
 });
 
 test("opening an application from the bottom of the directory starts at its header", async ({
@@ -696,7 +723,7 @@ for (const lang of ["ar", "en"] as const) {
         "dir",
         lang === "ar" ? "rtl" : "ltr",
       );
-      await expect(cards(page)).toHaveCount(42);
+      await expect(cards(page)).toHaveCount(43);
       const capture =
         test.info().project.name === "chromium" &&
         [390, 1440].includes(width) &&

@@ -8,6 +8,10 @@ import { PatientName } from "./patient-name";
 import { VisitPaymentChoice } from "./visit-payment-choice";
 import { LinkedAppointmentSchedule } from "./appointment-schedule";
 import {
+  HolidayDateField,
+  requireHolidayAvailability,
+} from "./holiday-availability";
+import {
   receptionCapabilities,
   receptionLabel,
   receptionPatientReference,
@@ -219,6 +223,20 @@ export function BookingRequestDialog({
     setNotice("");
     const allowed = () => owns(stage) && draft.attempts[stage] === attempt;
     try {
+      if (!exact && action === "approve" && attempt.status !== "confirmed") {
+        await requireHolidayAvailability(
+          "bookingApproval",
+          selectedDay,
+          lang,
+          "staff",
+          {
+            startAt: selectedStart,
+            visitType: snapshot.visitType,
+            priority: snapshot.priority,
+          },
+        );
+        if (!allowed()) return;
+      }
       const result = await runReceptionAttempt<Row>(attempt);
       if (!allowed()) return;
       const fresh = await api<BookingRequest>(
@@ -462,25 +480,22 @@ export function BookingRequestDialog({
         >
           {c.review && c.bookingCreate && (
             <>
-              <label className="field">
-                <span>{t("date")}</span>
-                <input
-                  type="date"
-                  lang="en"
-                  aria-label={t("date")}
-                  value={selectedDay}
-                  onChange={(e) =>
-                    patch("requestApproval", {
-                      day: e.target.value,
-                      startAt:
-                        e.target.value && selectedTime
-                          ? timestamp(`${e.target.value}T${selectedTime}`)
-                          : "",
-                      agreed: false,
-                    })
-                  }
-                />
-              </label>
+              <HolidayDateField
+                action="bookingApproval"
+                timed
+                label={t("date")}
+                value={selectedDay}
+                onChange={(day) =>
+                  patch("requestApproval", {
+                    day,
+                    startAt:
+                      day && selectedTime
+                        ? timestamp(`${day}T${selectedTime}`)
+                        : "",
+                    agreed: false,
+                  })
+                }
+              />
               <label className="field">
                 <span>{ar ? "وقت الموعد" : "Appointment time"}</span>
                 <input

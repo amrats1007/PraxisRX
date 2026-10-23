@@ -316,6 +316,8 @@ func CommandDataResources(ctx context.Context, tx *sql.Tx, actor Actor, action, 
 		return nil
 	}
 	switch {
+	case action == "notification.policy.update":
+		add("notifications", "setting", "notifications")
 	case action == "data.close" || action == "data.open" || action == "application.open" || action == "application.close":
 		return nil, nil
 	case action == "settings.update":

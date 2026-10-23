@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { type Row } from "./api";
@@ -58,13 +59,7 @@ export function MedicineDosePicker({
                 <strong>{label(m)}</strong>
               </button>
             ))}
-            {!all.length && (
-              <p className="muted">
-                {ar
-                  ? "لا توجد أدوية مفعّلة. أضف الأدوية وجرعاتها من إعدادات النظام."
-                  : "No enabled medicines. Configure medicines and doses in system settings."}
-              </p>
-            )}
+            {!all.length && <p className="muted">{emptyDataText(ar)}</p>}
           </div>
         </section>
         <section className="prescription-list">
@@ -77,11 +72,7 @@ export function MedicineDosePicker({
                   : "Select a medicine to see its doses"}
               </p>
             ) : !doses.length ? (
-              <p className="muted">
-                {ar
-                  ? "لا توجد جرعات مفعّلة لهذا الدواء"
-                  : "No enabled doses for this medicine"}
-              </p>
+              <p className="muted">{emptyDataText(ar)}</p>
             ) : (
               doses.map((d) => (
                 <button

@@ -2,6 +2,10 @@ import { test, expect, type Page } from "@playwright/test";
 import { buildSync } from "esbuild";
 import { defaultIntakeSettings } from "./helpers/reception-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
+import {
+  allAllowedHolidayAvailability,
+  fillRegistrationTime,
+} from "./helpers/holiday-availability-fixture";
 const code = buildSync({
   stdin: {
     contents: `import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {RegistrationDialog} from './src/registration-dialog';import {AppContext} from './src/ui';import {dictionary} from './src/i18n';import {sanitizeReceptionDrafts} from './src/reception-state';import {ApplicationAccessProvider} from './src/application-access';
@@ -223,6 +227,22 @@ async function fixture(
         });
       }
       let data: any = [];
+      if (path.endsWith("/holidays/availability"))
+        return route.fulfill({
+          json: {
+            data: allAllowedHolidayAvailability(
+              u,
+              await page.evaluate(() =>
+                new Intl.DateTimeFormat("en-CA", {
+                  timeZone: "Africa/Cairo",
+                  year: "numeric",
+                  month: "2-digit",
+                  day: "2-digit",
+                }).format(new Date()),
+              ),
+            ),
+          },
+        });
       if (path.endsWith("/application-access"))
         data = openApplicationStates([]);
       if (path.endsWith("/reception/intake-settings"))
@@ -384,7 +404,7 @@ async function visitFields(page: Page) {
   const timeDetails = page.locator(".registration-arrival-time");
   if ((await timeDetails.getAttribute("open")) === null)
     await timeDetails.locator("summary").click();
-  await page.getByLabel("Time", { exact: true }).fill("2030-01-14T11:00");
+  await fillRegistrationTime(timeDetails, "2030-01-14T11:00");
 }
 async function bookingFields(page: Page) {
   await page.getByLabel("Date", { exact: true }).fill("2030-01-14");
@@ -392,6 +412,56 @@ async function bookingFields(page: Page) {
     page.getByLabel("Booking position", { exact: true }),
   ).toHaveCount(0);
 }
+test.describe("booking calendar", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
+
+  for (const target of ["2030-01-15", "2030-01-16"]) {
+    test(`blocks past Cairo dates and permits booking on ${target}`, async ({
+      page,
+    }) => {
+      await page.clock.install({ time: new Date("2030-01-14T22:30:00Z") });
+      const posts = await fixture(page);
+      await page.getByText("Register booking", { exact: true }).click();
+      await select(page);
+      const input = page.getByLabel("Date", { exact: true });
+      await input.fill("2030-01-14");
+      await expect(input).toHaveAttribute("min", "2030-01-15");
+      expect(
+        await input.evaluate((node: HTMLInputElement) => !node.checkValidity()),
+      ).toBe(true);
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      expect(posts).toHaveLength(0);
+
+      await input.fill(target);
+      expect(
+        await input.evaluate((node: HTMLInputElement) => node.checkValidity()),
+      ).toBe(true);
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      expect(posts).toHaveLength(1);
+      expect(posts[0].body.day).toBe(target);
+    });
+  }
+
+  test("advances the earliest booking date while the dialog stays open overnight", async ({
+    page,
+  }) => {
+    await page.clock.install({ time: new Date("2030-01-14T21:59:50Z") });
+    const posts = await fixture(page);
+    await page.getByText("Register booking", { exact: true }).click();
+    await select(page);
+    const input = page.getByLabel("Date", { exact: true });
+    await input.fill("2030-01-14");
+    await expect(input).toHaveAttribute("min", "2030-01-14");
+    await page.clock.fastForward(31000);
+    await expect(input).toHaveAttribute("min", "2030-01-15");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    expect(posts).toHaveLength(0);
+  });
+});
+
 test("booking ignores a removed manual rank retained in an older draft", async ({
   page,
 }) => {

@@ -6,6 +6,122 @@ test.use({ serviceWorkers: "block" });
 test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
 for (const lang of ["ar", "en"] as const) {
+  test(`${lang} doctor and reception previews have identical content and geometry except full-list links`, async ({
+    page,
+  }) => {
+    const f = await receptionFixture(page, {
+      permissions: ["*"],
+      lang,
+      path: "/staff/dashboard",
+    });
+    const snapshot = f.day();
+    const waiting = {
+      ...snapshot.rows[0],
+      status: "waiting",
+      dob: "2020-05-17",
+      dobEstimated: true,
+      gender: "female",
+      address: "Recorded patient address",
+    };
+    const room = {
+      ...waiting,
+      id: "room-preview",
+      visitId: "room-preview",
+      status: "in_room",
+      priority: "urgent",
+    };
+    f.setDay({
+      ...snapshot,
+      rows: [waiting],
+      rooms: [room],
+      counts: { ...snapshot.counts, waiting: 1, inRoom: 1 },
+    });
+    await page.route("**/api/v1/staff/dashboard", (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            ...snapshot,
+            queue: [waiting],
+            rooms: [room],
+            counts: { waiting: 1, inRoom: 1 },
+          },
+        },
+      }),
+    );
+    let role = "assistant";
+    await page.route("**/api/v1/staff/auth/me", (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            actor: {
+              id: "preview-user",
+              portal: "staff",
+              workspaceRole: role,
+              name: "Synthetic user",
+              permissions: ["*"],
+            },
+            csrf: "fixture",
+          },
+        },
+      }),
+    );
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1050 });
+      const views = [];
+      for (const workspace of ["assistant", "doctor"]) {
+        role = workspace;
+        await page.goto("/staff/dashboard");
+        const panels = page.locator(".reception-home-panels");
+        await expect(
+          panels.locator(".reception-home-waiting tbody tr"),
+        ).toHaveCount(1);
+        await expect(
+          panels.locator(".reception-home-bookings tbody tr"),
+        ).toHaveCount(1);
+        await page.evaluate(() => document.fonts.ready);
+        views.push(
+          await panels.locator(".reception-home-panel").evaluateAll((panels) =>
+            panels.map((panel) => {
+              const origin = panel.getBoundingClientRect();
+              return Array.from(
+                panel.querySelectorAll(
+                  "header,h2,.reception-home-room-patient,.reception-home-room-badges,.reception-pill,table,th,td,.patient-name-label",
+                ),
+              ).map((element) => {
+                const style = getComputedStyle(element),
+                  box = element.getBoundingClientRect();
+                return {
+                  text: element.textContent?.replace(/\s+/g, " ").trim(),
+                  font: style.fontSize,
+                  weight: style.fontWeight,
+                  color: style.color,
+                  background: style.backgroundColor,
+                  padding: style.padding,
+                  x: Math.round(box.x - origin.x),
+                  y: Math.round(box.y - origin.y),
+                  width: Math.round(box.width),
+                  height: Math.round(box.height),
+                };
+              });
+            }),
+          ),
+        );
+        await expect(panels.locator("button")).toHaveCount(
+          workspace === "doctor" ? 0 : 2,
+        );
+        await panels.screenshot({
+          path: test
+            .info()
+            .outputPath(`${lang}-${width}-${workspace}-previews.png`),
+        });
+      }
+      expect(views[1]).toEqual(views[0]);
+    }
+    expect(f.mutations).toHaveLength(0);
+  });
+}
+
+for (const lang of ["ar", "en"] as const) {
   test(`reception home ${lang} previews four waiting visits and bookings below the full-width room`, async ({
     page,
   }) => {

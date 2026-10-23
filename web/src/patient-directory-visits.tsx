@@ -1,10 +1,11 @@
 import { RegistrationSourceName } from "./registration-sources";
-import { Fragment, useId, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
 import { parse, type Row } from "./api";
 import { Empty, State, date, useApp, useResource } from "./ui";
 import { receptionCapabilities, receptionLabel } from "./reception-model";
 import { ReceptionPagination } from "./reception-pagination";
 import { visitPaymentLabel } from "./visit-payment-choice";
+import { roomDuration } from "./room-duration";
 import {
   formattedMeasurementValue,
   measurementLabel,
@@ -69,6 +70,28 @@ export function PatientDirectoryVisits({
       : null,
     "page",
   );
+  const [now, setNow] = useState(Date.now);
+  const hasActiveRoomSession = (visits.data || []).some(
+    (visit) =>
+      visit.status === "in_room" &&
+      visit.lifecycle !== "closed" &&
+      (visit.roomSessions || []).some(
+        (session: Row) => session.exitedAt == null,
+      ),
+  );
+  useEffect(() => {
+    if (!hasActiveRoomSession) return;
+    const update = () => setNow(Date.now());
+    update();
+    const interval = window.setInterval(update, 1000);
+    document.addEventListener("visibilitychange", update);
+    window.addEventListener("focus", update);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", update);
+      window.removeEventListener("focus", update);
+    };
+  }, [hasActiveRoomSession]);
   return (
     <div className="patient-directory-visits">
       <State
@@ -93,6 +116,7 @@ export function PatientDirectoryVisits({
                   ? "وقت الحضور"
                   : "Arrival time";
               const visitDate = date(visitAt, lang);
+              const duration = roomDuration(visit, now);
               const timestamp = (value: string | null) =>
                 hasVisitDetail(value) ? (
                   <time dateTime={value!}>{date(value, lang)}</time>
@@ -228,6 +252,25 @@ export function PatientDirectoryVisits({
                     </colgroup>
                     <tbody>
                       {detailRows(fields, `${tableId}-${visit.id}-details`)}
+                      {duration !== "—" && (
+                        <tr>
+                          <th
+                            scope="row"
+                            colSpan={2}
+                            id={`${tableId}-${visit.id}-duration`}
+                          >
+                            {lang === "ar"
+                              ? "إجمالي الوقت بغرفة الكشف"
+                              : "Total time in examination room"}
+                          </th>
+                          <td
+                            colSpan={2}
+                            headers={`${tableId}-${visit.id}-duration`}
+                          >
+                            <bdi dir="ltr">{duration}</bdi>
+                          </td>
+                        </tr>
+                      )}
                       {detailRows(roomFields, `${tableId}-${visit.id}-rooms`)}
                       {detailRows(
                         [

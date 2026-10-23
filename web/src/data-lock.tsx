@@ -1,3 +1,4 @@
+import { loadingDataText } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { useApp, useResource, date } from "./ui";
@@ -82,8 +83,10 @@ export function useDataLock(target: DataResource | null) {
 }
 export function DataLockControl({
   lock,
+  scopeLabel,
 }: {
   lock: ReturnType<typeof useDataLock>;
+  scopeLabel?: string;
 }) {
   const { lang, online, notify } = useApp();
   const ar = lang === "ar";
@@ -100,24 +103,17 @@ export function DataLockControl({
   if (!state || typeof state.closed !== "boolean")
     return (
       <p className="muted" role="status">
-        {ar ? "جار التحقق من حالة البيانات…" : "Checking data state…"}
+        {loadingDataText(ar)}
       </p>
     );
   return (
     <div
       className="data-lock-state"
+      data-closed={state.closed}
       role="group"
-      aria-label={ar ? "حالة البيانات" : "Data state"}
+      aria-label={scopeLabel || (ar ? "حالة البيانات" : "Data state")}
     >
-      <span>
-        {state.closed
-          ? ar
-            ? "مغلقة للتعديل"
-            : "Closed for editing"
-          : ar
-            ? "مفتوحة للتعديل"
-            : "Open for editing"}
-      </span>
+      {scopeLabel && <span className="data-lock-label">{scopeLabel}</span>}
       {state.closedAt && (
         <small>
           {state.closedBy} · {date(state.closedAt, lang)}
@@ -126,6 +122,11 @@ export function DataLockControl({
       {(state.closed ? state.canOpen : state.canClose) && (
         <button
           type="button"
+          aria-label={
+            scopeLabel
+              ? `${state.closed ? (ar ? "فتح" : "Reopen") : ar ? "إغلاق" : "Close"} ${scopeLabel}`
+              : undefined
+          }
           disabled={!online || lock.busy || lock.fetching}
           onClick={async () => {
             try {

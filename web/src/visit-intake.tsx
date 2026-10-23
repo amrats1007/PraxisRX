@@ -1,3 +1,4 @@
+import { loadingDataText } from "./i18n";
 import { useState, type ReactNode } from "react";
 import { useDataLock, DataLockControl } from "./data-lock";
 import { MessageSquareText, Ruler } from "lucide-react";
@@ -132,7 +133,7 @@ export function VisitIntake({
   if (!intake)
     return (
       <p role={r.error ? "alert" : undefined}>
-        {r.error || (ar ? "تحميل البيانات" : "Loading intake")}
+        {r.error || loadingDataText(ar)}
       </p>
     );
   const observations = parse(intake.observations) || {},
@@ -406,8 +407,8 @@ export function VisitIntake({
       )}
       {canMutate ? (
         <>
-          {canLock && <DataLockControl lock={lock} />}
           <PreparationForm
+            actionControls={canLock && <DataLockControl lock={lock} />}
             disabled={!lock.writable}
             editFirst={
               !!intake.chiefComplaint || Object.keys(observations).length > 0

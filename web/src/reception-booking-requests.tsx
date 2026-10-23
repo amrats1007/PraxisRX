@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -234,11 +235,7 @@ export function ReceptionBookingRequests({ clinic }: { clinic: Row }) {
           ))}
           {requests.data?.length === 0 && (
             <div className="reception-requests-empty">
-              <p>
-                {ar
-                  ? "لا توجد طلبات حجز تطابق البحث."
-                  : "No booking requests match your search."}
-              </p>
+              <p>{emptyDataText(ar)}</p>
               <small>
                 {ar
                   ? "ستظهر هنا طلبات متابعة الطبيب وبوابة ولي الأمر المتاحة لحسابك."

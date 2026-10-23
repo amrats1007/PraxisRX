@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { ClipboardList, FilePenLine } from "lucide-react";
 import { parse, type Row } from "./api";
 import { State, useApp, useResource } from "./ui";
@@ -110,16 +111,7 @@ function EncounterSummaryCard({
                     : "Latest recorded patient diagnosis"
                   : title
               }
-              text={
-                text ||
-                (diagnosis
-                  ? ar
-                    ? "لا يوجد تشخيص مسجل لهذا المريض"
-                    : "No recorded diagnosis for this patient"
-                  : ar
-                    ? "لا توجد خطة علاج مسجلة لهذا المريض"
-                    : "No treatment plan recorded for this patient")
-              }
+              text={text || emptyDataText(ar)}
               actions={
                 <ClinicalSummaryHistory
                   label={

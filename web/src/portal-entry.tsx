@@ -13,6 +13,7 @@ import {
 import { api, field, type Row } from "./api";
 import { ClinicSpecialty } from "./clinic-presentation";
 import { Card, CommandForm, Field, useApp } from "./ui";
+import { PortalGuide } from "./portal-guide";
 import "./portal-entry.css";
 
 export function GuardianPortalUnavailable() {
@@ -164,19 +165,24 @@ export function PortalEntry({
             ))}
           </div>
         </section>
-        <Card className="auth-card portal-login-card" title={t("login")}>
-          <span className="portal-login-icon">
-            <ShieldCheck size={26} aria-hidden="true" />
-          </span>
-          <p className="portal-login-intro">
-            {guardian
-              ? arabic
-                ? "أهلًا بعودتك. ادخل إلى حساب ولي الأمر."
-                : "Welcome back. Sign in to your guardian account."
-              : arabic
-                ? "استخدم حساب فريق العيادة الخاص بك."
-                : "Use your individual clinic staff account."}
-          </p>
+        <Card className="auth-card portal-login-card">
+          <div className="portal-login-heading">
+            <span className="portal-login-icon">
+              <ShieldCheck size={26} aria-hidden="true" />
+            </span>
+            <div>
+              <h2>{t("login")}</h2>
+              <p className="portal-login-intro">
+                {guardian
+                  ? arabic
+                    ? "أهلًا بعودتك. ادخل إلى حساب ولي الأمر."
+                    : "Welcome back. Sign in to your guardian account."
+                  : arabic
+                    ? "استخدم حساب فريق العيادة الخاص بك."
+                    : "Use your individual clinic staff account."}
+              </p>
+            </div>
+          </div>
           <CommandForm
             reset={false}
             notifySuccess={false}
@@ -213,6 +219,7 @@ export function PortalEntry({
           </p>
         </Card>
       </div>
+      <PortalGuide portal={portal} />
     </div>
   );
 }

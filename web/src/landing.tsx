@@ -5,7 +5,6 @@ import {
   Baby,
   BriefcaseMedical,
   CalendarDays,
-  Clock3,
   HeartPulse,
   MapPin,
   MessageCircle,
@@ -222,9 +221,6 @@ export function Landing({ clinic }: { clinic: Row }) {
           )}
           {hasHours && (
             <div className="landing-panel landing-hours-panel">
-              <span className="landing-panel-icon">
-                <Clock3 size={22} aria-hidden="true" />
-              </span>
               <ClinicWeeklyHours
                 clinic={clinic}
                 lang={lang}

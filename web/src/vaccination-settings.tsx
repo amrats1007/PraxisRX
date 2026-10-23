@@ -1,3 +1,5 @@
+import { emptyDataText } from "./i18n";
+import { FormActionControls } from "./form-action-controls";
 import { useRef, useState, type FormEvent } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2, Syringe, Save } from "lucide-react";
 import { api, type Row } from "./api";
@@ -437,15 +439,12 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                 </div>
               </>
             ) : (
-              <p className="empty">
-                {ar
-                  ? "أضف التطعيمات والجرعات التي يعتمدها الطبيب في جدول العيادة."
-                  : "Add the vaccines and doses adopted by the doctor."}
-              </p>
+              <p className="empty">{emptyDataText(ar)}</p>
             )}
           </div>
         </div>
         <div className="form-actions">
+          <FormActionControls />
           {edit.locked ? (
             <FormEditButton
               lang={lang}

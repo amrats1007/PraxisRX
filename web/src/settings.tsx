@@ -5,16 +5,22 @@ import {
 } from "./application-access";
 import { useEffect, useState, type ReactNode } from "react";
 import { DataLockControl, useDataLock } from "./data-lock";
+import { FormActionControlsProvider } from "./form-action-controls";
 import { AccountAccess } from "./account-access";
 import { VitalsSettings } from "./vitals-settings";
 import { GrowthStandardsSettings } from "./growth-standards-settings";
 import { ClinicWorkdaySettings } from "./clinic-workday-settings";
+import { ClinicHolidaySettings } from "./clinic-holiday-settings";
+import { NotificationSettings } from "./notification-settings";
 import { ExaminationSettings } from "./examination-settings";
 import { VaccinationSettings } from "./vaccination-settings";
 import { RegistrationSourcesSettings } from "./registration-sources-settings";
 import { MedicationSettings } from "./medication-settings";
 import { PrintLayouts } from "./print-template-settings";
-import { administrationApplication } from "./administration-model";
+import {
+  administrationApplication,
+  administrationApplicationAllowed,
+} from "./administration-model";
 import { MasterDataSettings } from "./clinical-master";
 import { LogoPicker, uploadClinicLogo } from "./branding";
 import { ClinicEmailFields } from "./clinic-email-fields";
@@ -73,6 +79,7 @@ const applicationSettings: Record<string, string> = {
   allergens: "clinicalMasterData",
   investigations: "clinicalMasterData",
   policies: "policies",
+  notifications: "notifications",
   "payment-channels": "paymentChannels",
   "refund-policy": "workflow",
   "expiry-alerts": "stock",
@@ -155,7 +162,13 @@ export function Settings({
       ? ["settings.manage"]
       : [settingPermissions[selectedTab] || "settings.manage"];
   const canUseApplication =
-    !applicationId || (!!selectedTab && applicationPermissions.every(allowed));
+    !applicationId ||
+    (applicationId === "notifications"
+      ? administrationApplicationAllowed(
+          actor,
+          administrationApplication("notifications")!,
+        )
+      : !!selectedTab && applicationPermissions.every(allowed));
   const needsSettingData =
     !applicationId ||
     [
@@ -175,6 +188,7 @@ export function Settings({
       : null,
   );
   if (!canUseApplication) return <Empty />;
+  if (applicationId === "notifications") return <NotificationSettings />;
   return (
     <>
       {!applicationId && (
@@ -329,6 +343,22 @@ export function Settings({
           )
         ) : selectedTab === "schedule" &&
           applicationId === "hours" &&
+          applicationSection === "holidays" ? (
+          r.data ? (
+            <ClinicHolidaySettings
+              key={actor?.id}
+              values={r.data}
+              refreshing={r.fetching}
+              readError={r.error}
+              reload={r.reload}
+            />
+          ) : (
+            <State resource={r}>
+              <Empty />
+            </State>
+          )
+        ) : selectedTab === "schedule" &&
+          applicationId === "hours" &&
           applicationSection === "workday" ? (
           r.data ? (
             <ClinicWorkdaySettings
@@ -378,6 +408,7 @@ function SavedSettingBoundary({
   settingKey: string;
   children: ReactNode;
 }) {
+  const { lang } = useApp();
   const saved = !!applicationId && (values?._versions?.[settingKey] || 0) > 0;
   const lock = useDataLock(
     saved
@@ -391,10 +422,24 @@ function SavedSettingBoundary({
   if (!saved) return <>{children}</>;
   return (
     <div className="saved-setting-boundary">
-      <DataLockControl lock={lock} />
-      <ApplicationMutationBoundary writable={lock.writable}>
-        <fieldset className="saved-setting-fields">{children}</fieldset>
-      </ApplicationMutationBoundary>
+      <FormActionControlsProvider
+        value={
+          <DataLockControl
+            lock={lock}
+            scopeLabel={
+              applicationId === "medications"
+                ? lang === "ar"
+                  ? "كل إعدادات الأدوية"
+                  : "all medication settings"
+                : undefined
+            }
+          />
+        }
+      >
+        <ApplicationMutationBoundary writable={lock.writable}>
+          <fieldset className="saved-setting-fields">{children}</fieldset>
+        </ApplicationMutationBoundary>
+      </FormActionControlsProvider>
     </div>
   );
 }

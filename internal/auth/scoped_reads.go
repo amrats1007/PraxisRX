@@ -15,6 +15,8 @@ func managedReadAllowed(a core.Actor, r *http.Request) bool {
 	parts := strings.Split(path, "/")
 	apps := []string{}
 	switch parts[0] {
+	case "notification-settings":
+		apps = []string{"notifications"}
 	case "access-roles":
 		apps = []string{"roles"}
 	case "users", "permissions":

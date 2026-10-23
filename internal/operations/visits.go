@@ -8,6 +8,7 @@ import (
 	"github.com/misktech/praxisrx/internal/clinic"
 	"github.com/misktech/praxisrx/internal/config"
 	"github.com/misktech/praxisrx/internal/core"
+	"github.com/misktech/praxisrx/internal/holidays"
 	"github.com/misktech/praxisrx/internal/measurements"
 	"net/http"
 	"strings"
@@ -263,6 +264,9 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 		}
 		var slot, kind, priority, end, status string
 		if appointment == "" {
+			if err := s.requireHolidayNow(ctx, tx, holidays.DirectVisit); err != nil {
+				return nil, err
+			}
 			source, notes := "walk-in", ""
 			if in.Source != nil {
 				source = *in.Source
@@ -282,7 +286,7 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 			if in.Notes != nil {
 				notes = *in.Notes
 			}
-			ap, err := s.reserveTx(ctx, tx, a, appointmentInput{PatientID: in.PatientID, StartAt: in.SlotAt, VisitType: in.VisitType, Priority: in.Priority, Source: source, Notes: notes, CapacityOverride: in.CapacityOverride}, reservationOptions{WalkIn: true})
+			ap, err := s.reserveTx(ctx, tx, a, appointmentInput{PatientID: in.PatientID, StartAt: in.SlotAt, VisitType: in.VisitType, Priority: in.Priority, Source: source, Notes: notes, CapacityOverride: in.CapacityOverride}, reservationOptions{WalkIn: true, HolidayAction: holidays.DirectVisit})
 			if err != nil {
 				return nil, err
 			}
@@ -347,6 +351,9 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 			}
 			if bookingDay.String != day {
 				return nil, core.E("attendance_day_mismatch", 409)
+			}
+			if err = s.requireHolidayNow(ctx, tx, holidays.Attendance); err != nil {
+				return nil, err
 			}
 		}
 		if err = saveRegistrationPayment(ctx, tx, appointment, in.PaymentMode, in.TransferType); err != nil {
@@ -603,11 +610,11 @@ func (s *Service) RoomEntry(ctx context.Context, a core.Actor, key, id string, v
 		if err := s.validateMeasurements(values); err != nil {
 			return nil, err
 		}
-		measurementsOptional, err := roomEntryMeasurementsOptional(ctx, tx)
+		policy, err := loadRoomEntryIntakePolicy(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
-		if !intakeRequirementsMet(keys, values, complaint, measurementsOptional) {
+		if !intakeRequirementsMet(keys, values, complaint, policy) {
 			return nil, core.E("intake_incomplete", 409)
 		}
 		if err := s.removeWaitingQueuePosition(ctx, tx, id); err != nil {
@@ -887,7 +894,8 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 			out[key] = amount
 		}
 	}
-	queue, err := rows(ctx, s.e.DB, "SELECT v.*,"+core.VisitLifecycleFields("v")+",p.name AS patient_name,"+patientNumberFields+" FROM visits v JOIN patients p ON p.id=v.patient_id WHERE "+core.OpenVisitSQL("v")+" AND (EXISTS(SELECT 1 FROM visit_lifecycle vl WHERE vl.visit_id=v.id AND vl.lifecycle='open') OR v.status IN ('waiting','in_room') OR (v.status='post_consultation' AND julianday(v.arrived_at)>=julianday(?) AND julianday(v.arrived_at)<julianday(?))) ORDER BY v.queue_order,v.slot_at,v.id LIMIT ? OFFSET ?", c, d, limit+1, offset)
+	patientDetails := "p.dob AS patient_dob,p.dob_estimated AS patient_dob_estimated,p.gender AS patient_gender,p.address AS patient_address,"
+	queue, err := rows(ctx, s.e.DB, "SELECT v.*,"+core.VisitLifecycleFields("v")+",p.name AS patient_name,"+patientDetails+patientNumberFields+" FROM visits v JOIN patients p ON p.id=v.patient_id WHERE "+core.OpenVisitSQL("v")+" AND (EXISTS(SELECT 1 FROM visit_lifecycle vl WHERE vl.visit_id=v.id AND vl.lifecycle='open') OR v.status IN ('waiting','in_room') OR (v.status='post_consultation' AND julianday(v.arrived_at)>=julianday(?) AND julianday(v.arrived_at)<julianday(?))) ORDER BY v.queue_order,v.slot_at,v.id LIMIT ? OFFSET ?", c, d, limit+1, offset)
 	if err != nil {
 		core.Fail(w, r, err)
 		return
@@ -903,7 +911,7 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	projectVisits(queue, core.ActorFrom(ctx))
-	room, err := rows(ctx, s.e.DB, "SELECT rs.visit_id,v.patient_id,p.name AS patient_name,rs.entered_at,"+patientNumberFields+" FROM room_sessions rs JOIN visits v ON v.id=rs.visit_id JOIN patients p ON p.id=v.patient_id WHERE rs.exited_at IS NULL AND "+core.OpenVisitSQL("v"))
+	room, err := rows(ctx, s.e.DB, "SELECT rs.visit_id,v.patient_id,p.name AS patient_name,"+patientDetails+"v.priority,v.arrived_at,v.slot_at,v.created_at,COALESCE((SELECT origin FROM visit_registration_origins WHERE visit_id=v.id),'') AS registration_origin,rs.entered_at,"+patientNumberFields+" FROM room_sessions rs JOIN visits v ON v.id=rs.visit_id JOIN patients p ON p.id=v.patient_id WHERE rs.exited_at IS NULL AND "+core.OpenVisitSQL("v"))
 	if err != nil {
 		core.Fail(w, r, err)
 		return

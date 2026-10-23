@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { PatientRecordBody } from "./patient-record-card";
 import { ApplicationScope, useApplicationGate } from "./application-access";
 import { PatientName } from "./patient-name";
@@ -6,6 +7,7 @@ import { VisitResults } from "./visit-results";
 import { ExternalResultCard } from "./external-result-form";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { ResourceLoadingBoundary } from "./resource-loading-boundary";
+import { HolidayDateField } from "./holiday-availability";
 import {
   BarChart3,
   CalendarDays,
@@ -27,7 +29,9 @@ import {
   TestRequestForm,
 } from "./clinical-investigations";
 import { ClinicalRoomList } from "./clinical-room-list";
+import { PageHeading, workspacePageDescription } from "./page-heading";
 import { ClinicalTabHistory } from "./clinical-tab-history";
+import { MeasurementComparison } from "./measurement-comparison";
 import { VisitIntake } from "./visit-intake";
 import { GrowthPanel } from "./growth";
 import "./clinical-intake.css";
@@ -43,7 +47,12 @@ import {
   VaccineRevision,
 } from "./clinical-history";
 import { api, download, field, list, children, parse, type Row } from "./api";
-import { hasPermission, staffWorkspaceRole } from "./workspace-model";
+import {
+  hasPermission,
+  readWorkspaceLocation,
+  staffWorkspaceRole,
+  workspacePageTitle,
+} from "./workspace-model";
 import {
   Badge,
   Card,
@@ -141,15 +150,9 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
       "results.capture",
       "results.create",
     ].some(can);
-  const doctorSelection =
-    workflowContext?.patientId && workflowContext.visitId
-      ? workflowContext
-      : clinicalContext;
-  const [patientId, setPatient] = useState(
-    (doctor ? doctorSelection : workflowContext)?.patientId || "",
-  );
+  const [patientId, setPatient] = useState(workflowContext?.patientId || "");
   const [visitId, setVisit] = useState(
-    guardian ? "" : (doctor ? doctorSelection : workflowContext)?.visitId || "",
+    guardian ? "" : workflowContext?.visitId || "",
   );
   const readTabs = mayReadClinical
     ? [
@@ -215,21 +218,16 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
     if (offset) nav.scrollBy({ left: offset, behavior: "instant" });
   }, [guardian, patientId, availableTabs.join("|"), tab]);
   useEffect(() => {
-    if (!doctor || !doctorSelection) return;
-    setPatient(doctorSelection.patientId || "");
-    setVisit(doctorSelection.visitId || "");
-  }, [doctor, doctorSelection?.patientId, doctorSelection?.visitId]);
-  useEffect(() => {
-    if (doctor) return;
+    // Live room context never selects a patient for the doctor.
     const context =
       workflowContext != null
         ? workflowContext
-        : !guardian
+        : !guardian && !doctor
           ? clinicalContext
           : null;
-    if (context) {
-      setPatient(context.patientId || "");
-      setVisit(guardian ? "" : context.visitId || "");
+    if (context || doctor) {
+      setPatient(context?.patientId || "");
+      setVisit(guardian ? "" : context?.visitId || "");
     }
   }, [
     doctor,
@@ -309,6 +307,7 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
     });
   };
   const intakeDraftKey = "clinical-intake:" + patientId + "|" + visitId;
+  const [comparisonRevision, setComparisonRevision] = useState(0);
   const hasUnsavedVisitDrafts = (patient = patientId, visit = visitId) => {
     if (!patient || !visit) return false;
     const intakeDraft =
@@ -421,13 +420,22 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
         onChange={() => setDraftRevision((revision) => revision + 1)}
       >
         {doctor && (
-          <div className="clinical-overview">
+          <div className="clinical-page-heading">
+            <PageHeading
+              title={workspacePageTitle(readWorkspaceLocation().page, lang, t)}
+              description={workspacePageDescription("clinical", lang)}
+              Icon={Stethoscope}
+            />
             <ClinicalRoomList
               resource={roomVisits}
               selectedVisitId={visitId}
               onSelect={selectRoomVisit}
               hasUnsaved={(v) => hasUnsavedVisitDrafts(v.patientId, v.id)}
             />
+          </div>
+        )}
+        {doctor && (
+          <div className="clinical-overview">
             {patientId ? (
               <ClinicalPatientSummary
                 key={patientId + "|" + visitId}
@@ -631,13 +639,28 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
                     {doctor && mayReadClinical && tab === "visitIntake" && (
                       <Card className="clinical-intake-card">
                         {visitId ? (
-                          <VisitIntake
-                            key={patientId + "|" + visitId}
-                            visitId={visitId}
+                          <MeasurementComparison
+                            patientId={patientId}
+                            patientName={
+                              patientOptions.find(
+                                (patient) => patient.id === patientId,
+                              )?.name || activeVisit?.patientName
+                            }
+                            visit={activeVisit}
                             draftKey={intakeDraftKey}
-                            clinical
-                            clinicalSection="measurements"
-                          />
+                            revision={comparisonRevision}
+                          >
+                            <VisitIntake
+                              key={patientId + "|" + visitId}
+                              visitId={visitId}
+                              draftKey={intakeDraftKey}
+                              clinical
+                              clinicalSection="measurements"
+                              onSaved={() =>
+                                setComparisonRevision((value) => value + 1)
+                              }
+                            />
+                          </MeasurementComparison>
                         ) : (
                           <p className="muted">
                             {lang === "ar"
@@ -1206,12 +1229,17 @@ function RecordComposer({
             }
             required
           />
-          <Field name="followupDate" label={t("date")} type="date" required />
+          <HolidayDateField
+            action="followupBooking"
+            name="followupDate"
+            label={t("date")}
+            defaultValue={(saved?.fields || originalFields).followupDate || ""}
+            warningOnly
+            required
+          />
           {!visitTypes.length && (
             <p className="wide muted" role="status">
-              {lang === "ar"
-                ? "لا توجد أنواع زيارات متاحة لمتابعة الطبيب. اربط نوعًا مفعّلًا من «أنواع الزيارات والأسعار»."
-                : "No visit types are available for doctor follow-up. Link an enabled type in Visit types & prices."}
+              {emptyDataText(lang === "ar")}
             </p>
           )}
         </>

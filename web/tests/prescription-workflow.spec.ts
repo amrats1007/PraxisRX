@@ -783,7 +783,11 @@ test("closed prescription stays readable without reopen authority", async ({
   });
   await expect(
     page.getByText("Closed for editing", { exact: true }),
-  ).toBeVisible();
+  ).toHaveCount(0);
+  await expect(page.locator(".data-lock-state")).toHaveAttribute(
+    "data-closed",
+    "true",
+  );
   await expect(
     page.getByLabel("Additional prescription instructions"),
   ).toHaveValue("Saved locked instructions");
@@ -1765,7 +1769,7 @@ test("saved prescription has no signing control and respects missing print permi
   ).toHaveCount(0);
   expect(f.previews).toHaveLength(0);
 });
-test("medicine settings save dose presets and retain other configured catalogs", async ({
+test("medicine settings save dose labels without removed fields and retain existing presets", async ({
   page,
 }) => {
   const f = await fixture(page, { mode: "medications" }),
@@ -1775,11 +1779,16 @@ test("medicine settings save dose presets and retain other configured catalogs",
   for (const [label, value] of [
     ["الاسم بالعربية", "جرعة جديدة"],
     ["الاسم بالإنجليزية", "New dose"],
-    ["الكمية", "3"],
-    ["الوحدة", "ml"],
-    ["التكرار / المواعيد", "Entered schedule"],
   ])
     await card.getByLabel(label + " 3", { exact: true }).fill(value);
+  for (const label of [
+    "الكمية",
+    "الوحدة",
+    "التكرار / المواعيد",
+    "المدة",
+    "تعليمات الجرعة",
+  ])
+    await expect(card.getByLabel(new RegExp(`^${label} \\d+$`))).toHaveCount(0);
   await card.getByRole("button", { name: "حفظ", exact: true }).click();
   await expect.poll(() => f.writes.length).toBe(1);
   expect(f.writes[0].body.value.diagnoses).toEqual(
@@ -1787,10 +1796,14 @@ test("medicine settings save dose presets and retain other configured catalogs",
   );
   expect(f.writes[0].body.value.medications[0].doses[2]).toMatchObject({
     nameEn: "New dose",
-    amount: 3,
-    schedule: "Entered schedule",
     enabled: true,
   });
+  const doses = f.writes[0].body.value.medications[0].doses;
+  for (const key of ["amount", "unit", "schedule", "duration", "instructions"])
+    expect(doses[2]).not.toHaveProperty(key);
+  expect(doses.slice(0, 2)).toEqual(
+    f.settings.clinicalMasterData.medications[0].doses,
+  );
 });
 for (const width of [390, 768, 1440])
   test(`prescription adjacent lists and paper fit ${width}px`, async ({

@@ -1,6 +1,6 @@
 import { HeartPulse, ShieldAlert } from "lucide-react";
 import { parse, type Row } from "./api";
-import { displayLocale } from "./i18n";
+import { displayLocale, emptyDataText } from "./i18n";
 import { State, useApp, type useResource } from "./ui";
 import { ClinicalSummaryValue } from "./clinical-summary-value";
 
@@ -66,13 +66,7 @@ export function ClinicalHistorySummary({
         : ar
           ? "لا توجد أمراض مزمنة حسب التقييم المسجل"
           : "No chronic conditions in the recorded assessment"
-      : allergy
-        ? ar
-          ? "الحساسية غير معلومة"
-          : "Allergy status unknown; no assessment recorded"
-        : ar
-          ? "الأمراض المزمنة غير معلومة"
-          : "Chronic-condition status unknown; no assessment recorded.";
+      : emptyDataText(ar);
   const text = names.length
     ? names.join(" | ")
     : profile.error || profile.loading

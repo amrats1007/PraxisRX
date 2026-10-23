@@ -226,15 +226,18 @@ for (const lang of ["ar", "en"] as const) {
     );
   });
 
-  test(`${lang} doctor home preserves national IDs in both visit lists`, async ({
+  test(`${lang} doctor home omits national IDs like the reception home previews`, async ({
     page,
   }) => {
     await setup(page, lang, "doctor", "staff", "/staff/dashboard");
-    await checkBadge(page.locator(".doctor-home-room-row"), lang);
-    await checkBadge(page.locator(".doctor-home-waiting-row").first(), lang);
+    await expect(
+      page.locator(
+        ".doctor-home-room-row .patient-national-id-badge, .doctor-home-waiting-row .patient-national-id-badge",
+      ),
+    ).toHaveCount(0);
   });
 
-  test(`${lang} national ID stays off the reception waiting table and appears on room and doctor home cards`, async ({
+  test(`${lang} national ID stays off all reception and doctor home previews`, async ({
     page,
   }) => {
     const f = await setup(page, lang, "assistant", "staff", "/staff/dashboard");
@@ -244,7 +247,9 @@ for (const lang of ["ar", "en"] as const) {
     await expect(waiting.locator(".patient-national-id-badge")).toHaveCount(0);
     f.setDay({ ...f.day(), room: { ...f.day().rows[0], status: "in_room" } });
     await page.reload();
-    await checkBadge(page.locator(".reception-home-room"), lang);
+    await expect(
+      page.locator(".reception-home-room .patient-national-id-badge"),
+    ).toHaveCount(0);
     await page.route("**/api/v1/staff/auth/me", (route) =>
       route.fulfill({
         json: {
@@ -262,8 +267,11 @@ for (const lang of ["ar", "en"] as const) {
       }),
     );
     await page.reload();
-    await checkBadge(page.locator(".doctor-home-room-row"), lang);
-    await checkBadge(page.locator(".doctor-home-waiting-row").first(), lang);
+    await expect(
+      page.locator(
+        ".doctor-home-room-row .patient-national-id-badge, .doctor-home-waiting-row .patient-national-id-badge",
+      ),
+    ).toHaveCount(0);
   });
 
   test(`${lang} room identity retains national ID while clinical summary omits its duplicate header`, async ({

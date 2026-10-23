@@ -727,7 +727,7 @@ test("future booking exposes date position notes and complaint while hiding meas
     .getByRole("combobox", { name: "نوع الزيارة", exact: true })
     .selectOption("exam");
   await expect(
-    dialog.locator('.registration-visit-fields input[type="date"]'),
+    dialog.locator(".registration-visit-fields .holiday-date-control input"),
   ).toBeVisible();
   const slot = dialog.getByLabel("الدور", { exact: true });
   await expect(slot).toBeVisible();
@@ -972,7 +972,7 @@ async function openCaptureState(
         .getByRole("button", { name: "حجز زيارة", exact: true })
         .click();
       await page
-        .locator('.registration-visit-fields input[type="date"]')
+        .locator(".registration-visit-fields .holiday-date-control input")
         .fill("2026-10-14");
       await page
         .getByRole("dialog")

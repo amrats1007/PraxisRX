@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { RegistrationSourceName } from "./registration-sources";
 import { useState } from "react";
 import { api, type Row } from "./api";
@@ -226,13 +227,7 @@ export function ReceptionRefundDialog({
           </PreparationForm>
         </fieldset>
       ) : (
-        ready && (
-          <p>
-            {ar
-              ? "لا توجد رسوم مدفوعة متاحة للاسترداد لهذه الزيارة."
-              : "No paid fee is available to refund."}
-          </p>
-        )
+        ready && <p>{emptyDataText(ar)}</p>
       )}
       {!!current?.refunds?.length && (
         <section className="reception-refund-history">

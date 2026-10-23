@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { hasOperation, resourceAccess } from "./permissions";
 import { useEffect, useState } from "react";
 import { VisitIntake } from "./visit-intake";
@@ -21,6 +22,12 @@ import Modal from "./modal";
 import { patientBirthDate } from "./patient-birth";
 import { CredentialReissue } from "./credentials";
 import { bookWithCapacityConfirmation } from "./booking-capacity";
+import {
+  HolidayDateField,
+  HolidayDateTimeField,
+  HolidayNotice,
+  requireHolidayAvailability,
+} from "./holiday-availability";
 import {
   CalendarDays,
   DoorOpen,
@@ -868,11 +875,7 @@ export function Patients({ clinic }: { clinic: Row }) {
                         />
                       )}
                   {!patientContacts.length && (
-                    <p className="muted">
-                      {lang === "ar"
-                        ? "لا توجد جهات اتصال إضافية"
-                        : "No additional contacts"}
-                    </p>
+                    <p className="muted">{emptyDataText(lang === "ar")}</p>
                   )}
                 </div>
                 {doctor && resourceAccess(actor, "guardians.manage") && (
@@ -1456,13 +1459,27 @@ function LegacyAppointments({
             <CommandForm
               reset={false}
               disabled={!guardian && !sourceSettings.ready}
-              onSubmit={(v) => {
+              onSubmit={async (v) => {
                 if (!slot)
                   throw new Error(
                     lang === "ar"
                       ? "اختر وقتاً متاحاً"
                       : "Select an available slot",
                   );
+                await requireHolidayAvailability(
+                  guardian ? "guardianRequest" : "receptionBooking",
+                  selectedDay,
+                  lang,
+                  guardian ? "guardian" : "staff",
+                  {
+                    startAt: slot,
+                    endAt: slots.data?.find(
+                      (entry: Row) => entry.startAt === slot,
+                    )?.endAt,
+                    visitType,
+                    priority,
+                  },
+                );
                 return bookWithCapacityConfirmation(
                   prefix + "/appointments",
                   {
@@ -1479,6 +1496,17 @@ function LegacyAppointments({
                 );
               }}
             >
+              <HolidayDateField
+                action={guardian ? "guardianRequest" : "receptionBooking"}
+                timed
+                label={lang === "ar" ? "تاريخ الحجز" : "Booking date"}
+                value={selectedDay}
+                onChange={(date) => {
+                  chooseDay(date);
+                  setSlot("");
+                }}
+                required
+              />
               <div className="wide">
                 <SelectPatient
                   patients={patientOptions.filter(
@@ -1730,6 +1758,14 @@ export function Queue({ clinic }: { clinic: Row }) {
             </summary>
             <CommandForm
               onSubmit={async (v) => {
+                await requireHolidayAvailability("directVisit", "", lang);
+                await requireHolidayAvailability(
+                  "directVisit",
+                  v.slotAt.slice(0, 10),
+                  lang,
+                  "staff",
+                  { startAt: timestamp(v.slotAt) },
+                );
                 const visit = await bookWithCapacityConfirmation(
                   "/staff/visits",
                   {
@@ -1779,12 +1815,13 @@ export function Queue({ clinic }: { clinic: Row }) {
                   label: t(v),
                 }))}
               />
-              <Field
+              <HolidayDateTimeField
+                action="directVisit"
                 name="slotAt"
                 label={t("time")}
                 required
-                type="datetime-local"
               />
+              <HolidayNotice action="directVisit" />
               <Field
                 name="chiefComplaint"
                 label={t("chiefComplaint")}

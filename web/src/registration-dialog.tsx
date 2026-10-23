@@ -44,6 +44,13 @@ import { registrationMeasurements } from "./intake-measurements";
 import { VisitPaymentChoice } from "./visit-payment-choice";
 import { ReceptionBookingEditFields } from "./reception-booking-edit";
 import {
+  HolidayDateField,
+  HolidayDateTimeField,
+  HolidayNotice,
+  requireHolidayAvailability,
+} from "./holiday-availability";
+import { useReceptionToday } from "./reception-day-clock";
+import {
   RegistrationSourceSelect,
   useRegistrationSources,
 } from "./registration-sources";
@@ -489,6 +496,7 @@ function RegularRegistrationDialog({
       : null,
   );
   const bookingDay = fields.day ?? bookingPosition.data?.day ?? day();
+  const today = useReceptionToday();
   useEffect(() => {
     if (
       mode === "booking" &&
@@ -1213,6 +1221,47 @@ function RegularRegistrationDialog({
       if (invalid) {
         reportInvalid(invalid);
         return;
+      }
+      if (!patientOnly && !registered) {
+        if (mode === "booking") {
+          if (
+            !editingBooking ||
+            bookingDay !== receptionAppointmentDay(appointment!)
+          )
+            await requireHolidayAvailability(
+              editingBooking
+                ? "reschedule"
+                : followupRequest
+                  ? "followupBooking"
+                  : "receptionBooking",
+              bookingDay,
+              lang,
+            );
+        } else {
+          await requireHolidayAvailability(
+            pinned ? "attendance" : "directVisit",
+            "",
+            lang,
+          );
+          if (!pinned && fields.slotAt)
+            await requireHolidayAvailability(
+              "directVisit",
+              String(fields.slotAt).slice(0, 10),
+              lang,
+              "staff",
+              { startAt: timestamp(fields.slotAt) },
+            );
+        }
+        if (
+          !ownsStage(
+            mode === "booking"
+              ? editingBooking
+                ? "appointment.update"
+                : "appointment.book"
+              : "visit.arrive",
+          )
+        )
+          return;
       }
       if (!patientOnly)
         draft.sections[section] = {
@@ -2105,6 +2154,9 @@ function RegularRegistrationDialog({
           bookingEdit.locked
         }
       >
+        {!patientOnly && !visit && !registered && mode === "arrival" && (
+          <HolidayNotice action={pinned ? "attendance" : "directVisit"} />
+        )}
         {showPatientLookup && (
           <section className="registration-search-section">
             {!patient && (
@@ -2163,6 +2215,7 @@ function RegularRegistrationDialog({
         {!showPatientLookup && !editingBooking && patientIdentity}
         {editingBooking ? (
           <ReceptionBookingEditFields
+            existingDay={receptionAppointmentDay(appointment!)}
             types={types}
             values={{
               ...fields,
@@ -2259,17 +2312,18 @@ function RegularRegistrationDialog({
                   </label>
                   {mode === "booking" ? (
                     <>
-                      <label>
-                        {t("date")}
-                        <input
-                          type="date"
-                          lang="en"
-                          aria-label={t("date")}
-                          required
-                          value={bookingDay}
-                          onChange={(e) => edited({ day: e.target.value })}
-                        />
-                      </label>
+                      <HolidayDateField
+                        action={
+                          followupRequest
+                            ? "followupBooking"
+                            : "receptionBooking"
+                        }
+                        label={t("date")}
+                        required
+                        min={today}
+                        value={bookingDay}
+                        onChange={(day) => edited({ day })}
+                      />
                     </>
                   ) : pinned ? (
                     <div>
@@ -2456,21 +2510,21 @@ function RegularRegistrationDialog({
               <summary>
                 {ar ? "تحديد وقت التسجيل" : "Choose registration time"}
               </summary>
-              <label className="field">
-                <span>{t("time")}</span>
-                <input
-                  type="datetime-local"
-                  lang="en"
-                  aria-label={t("time")}
-                  value={fields.slotAt || ""}
-                  onChange={(e) => edited({ slotAt: e.target.value })}
-                />
-                <small>
-                  {ar
-                    ? "يُسجّل وقت الخادم تلقائيًا عند تركه فارغًا"
-                    : "Uses the server time automatically when left blank"}
-                </small>
-              </label>
+              <HolidayDateTimeField
+                action="directVisit"
+                label={t("time")}
+                value={fields.slotAt || ""}
+                onChange={(slotAt) => edited({ slotAt })}
+              />
+              <small>
+                {ar
+                  ? "يُسجّل وقت الخادم تلقائيًا عند تركه فارغًا"
+                  : "Uses the server time automatically when left blank"}
+              </small>
+              <HolidayNotice
+                action="directVisit"
+                day={String(fields.slotAt || "").slice(0, 10)}
+              />
             </details>
           )}
       </fieldset>

@@ -81,8 +81,11 @@
 }
 .portal-feature-list > div {
   display: flex;
-  align-items: start;
+  align-items: center;
   gap: 13px;
+}
+.portal-feature-list > div > div {
+  min-width: 0;
 }
 .portal-feature-list > div > span {
   display: grid;
@@ -112,20 +115,34 @@
   padding: 32px;
   box-shadow: 0 12px 35px #17334e0d;
 }
-.portal-login-card .card-title h2 {
+.portal-login-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 23px;
+}
+.portal-login-heading > div {
+  min-width: 0;
+}
+.portal-login-heading h2 {
   font-size: var(--font-size-section);
-  margin: 45px 0 0;
+  margin: 0;
 }
 .portal-login-icon {
-  position: absolute;
-  top: 29px;
-  inset-inline-start: 32px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--teal-soft);
   color: var(--teal);
 }
 .portal-login-intro {
   color: var(--muted);
   font-size: var(--font-size-small);
-  margin: 6px 0 23px;
+  margin: 6px 0 0;
+  line-height: var(--line-body);
 }
 .portal-login-card input {
   min-height: var(--control-height);
@@ -169,9 +186,6 @@
   }
   .portal-entry .portal-login-card {
     padding: 26px;
-  }
-  .portal-login-icon {
-    inset-inline-start: 26px;
   }
 }
 @media (max-width: 600px) {

@@ -1,0 +1,395 @@
+import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+
+test.use({ serviceWorkers: "block" });
+type Delivery = { bell: boolean; popup: boolean; sound: boolean };
+const all = { bell: true, popup: true, sound: true };
+
+async function fixture(page: Page, lang: "ar" | "en" = "en", dark = false) {
+  await serveRegistrationBuild(page);
+  await page.addInitScript(
+    ({ lang, dark }) => {
+      localStorage.setItem("praxisrx-language", lang);
+      localStorage.setItem("praxisrx-theme", dark ? "dark" : "light");
+      const state = { played: 0 };
+      (window as any).__notificationAudio = state;
+      class SyntheticAudioContext {
+        state = "suspended";
+        currentTime = 0;
+        destination = {};
+        async resume() {
+          this.state = "running";
+        }
+        createOscillator() {
+          return {
+            type: "",
+            frequency: { setValueAtTime() {} },
+            connect() {},
+            disconnect() {},
+            start() {
+              state.played++;
+            },
+            stop() {},
+            onended: null,
+          };
+        }
+        createGain() {
+          return {
+            gain: {
+              setValueAtTime() {},
+              linearRampToValueAtTime() {},
+              exponentialRampToValueAtTime() {},
+            },
+            connect() {},
+            disconnect() {},
+          };
+        }
+      }
+      (window as any).AudioContext = SyntheticAudioContext;
+    },
+    { lang, dark },
+  );
+  const notification = (seq: number, delivery: Delivery = all) => ({
+    id: `event-${seq}`,
+    seq,
+    action: "visit.finish",
+    resource: "safe-resource",
+    titleAr: `إشعار اختبار ${seq}`,
+    titleEn: `Synthetic notification ${seq}`,
+    createdAt: new Date().toISOString(),
+    read: false,
+    delivery,
+    policyVersion: 1,
+  });
+  let items = [notification(1)],
+    seq = 1;
+  let socket: WebSocketRoute | undefined;
+  let denyFeed = false;
+  let quiet = false,
+    muted = false,
+    failRead = false;
+  let dashboardReads = 0;
+  const claims: string[] = [],
+    reads: string[] = [];
+  const claimed = new Set<string>();
+  await page.routeWebSocket("**/api/v1/staff/events", (route) => {
+    socket = route;
+  });
+  await page.route("**/api/v1/**", async (route) => {
+    const request = route.request(),
+      url = new URL(request.url()),
+      path = url.pathname.replace("/api/v1", "");
+    let data: unknown = [];
+    if (path === "/setup") data = { required: false, development: true };
+    else if (path === "/public/clinic")
+      data = {
+        clinic: { nameAr: "عيادة الاختبار", nameEn: "Synthetic clinic" },
+        schedule: {},
+        policies: [],
+        visitTypes: [],
+      };
+    else if (path === "/staff/auth/me")
+      data = {
+        actor: {
+          id: "notification-doctor",
+          name: "Synthetic doctor",
+          portal: "staff",
+          workspaceRole: "doctor",
+          permissions: ["clinical.read", "patients.read"],
+          mustChangePassword: false,
+        },
+        csrf: "synthetic-csrf",
+        policiesAcknowledged: true,
+      };
+    else if (path === "/staff/dashboard") {
+      dashboardReads++;
+      data = {
+        counts: { appointmentsToday: 0, waiting: 0 },
+        queue: [],
+        room: null,
+      };
+    } else if (path === "/staff/notifications") {
+      if (denyFeed)
+        return route.fulfill({
+          status: 403,
+          json: {
+            error: { code: "forbidden", message: "Notification access denied" },
+          },
+        });
+      const older = url.searchParams.get("before");
+      data = {
+        items: older
+          ? [notification(0, { bell: true, popup: false, sound: false })]
+          : items,
+        hasMore: !older,
+        nextBefore: older ? "" : "1",
+        unread: items.filter((item) => item.delivery.bell && !item.read).length,
+        latestSeq: seq,
+        serverNow: new Date().toISOString(),
+        presentation: { durationSeconds: 30, volume: 0.35, quiet, muted },
+      };
+    } else if (/\/notifications\/[^/]+\/present$/.test(path)) {
+      const id = path.split("/").at(-2)!;
+      claims.push(id);
+      data = { claimed: !claimed.has(id) };
+      claimed.add(id);
+    } else if (path.endsWith("/read") || path.endsWith("/read-all")) {
+      reads.push(path);
+      if (failRead)
+        return route.fulfill({
+          status: 403,
+          json: {
+            error: {
+              code: "forbidden",
+              message:
+                lang === "ar"
+                  ? "تعذر تسجيل القراءة"
+                  : "Read acknowledgement denied",
+            },
+          },
+        });
+      const id = path.split("/").at(-2);
+      items = items.map((item) => ({
+        ...item,
+        read:
+          item.delivery.bell && (path.endsWith("/read-all") || item.id === id)
+            ? true
+            : item.read,
+      }));
+      data = { read: true };
+    }
+    await route.fulfill({ json: { data } });
+  });
+  await page.goto("/staff/dashboard");
+  await expect(page.locator(".notifications .notification-count")).toHaveText(
+    "1",
+  );
+  // The initial socket connection refreshes the feed again. Establish the
+  // silent baseline through the rendered centre before emitting a new event;
+  // otherwise a startup refresh can legitimately absorb it into that baseline.
+  await page
+    .getByRole("button", {
+      name: lang === "ar" ? "الإشعارات" : "Notifications",
+      exact: true,
+    })
+    .click();
+  await expect(page.locator(".notification-panel article")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".notification-panel")).toHaveCount(0);
+  return {
+    claims,
+    reads,
+    dashboardReads: () => dashboardReads,
+    async emit(delivery: Delivery = all, action = "visit.finish") {
+      const item = notification(++seq, delivery);
+      items = [item, ...items];
+      socket?.send(
+        JSON.stringify({ id: item.id, seq, action, resource: "safe-resource" }),
+      );
+      await expect
+        .poll(() =>
+          page.locator(".notifications .notification-count").textContent(),
+        )
+        .toBe(
+          String(
+            items.filter((entry) => entry.delivery.bell && !entry.read)
+              .length || "",
+          ),
+        );
+      return item;
+    },
+    refresh(action = "visit.finish") {
+      socket?.send(JSON.stringify({ action, resource: "safe-resource" }));
+    },
+    setQuiet(value: boolean) {
+      quiet = value;
+    },
+    setMuted(value: boolean) {
+      muted = value;
+    },
+    removeAll() {
+      items = [];
+    },
+    failRead() {
+      failRead = true;
+    },
+    denyFeed() {
+      denyFeed = true;
+    },
+  };
+}
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} initial notifications stay silent; channel delivery and acknowledgement work`, async ({
+    page,
+  }) => {
+    const f = await fixture(page, lang);
+    await expect(
+      page.locator(".notification-popup, .notification-audio-help"),
+    ).toHaveCount(0);
+    expect(f.claims).toEqual([]);
+    await f.emit({ bell: true, popup: false, sound: false });
+    expect(f.claims).toEqual([]);
+    const popup = await f.emit({ bell: false, popup: true, sound: false });
+    await expect(page.locator(".notification-popup")).toContainText(
+      lang === "ar" ? popup.titleAr : popup.titleEn,
+    );
+    await expect.poll(() => f.claims.length).toBe(1);
+    f.refresh();
+    await page
+      .getByRole("button", {
+        name: lang === "ar" ? "الإشعارات" : "Notifications",
+        exact: true,
+      })
+      .click();
+    await expect(page.locator(".notification-panel article")).toHaveCount(2);
+    await expect(page.locator(".notification-panel")).not.toContainText(
+      popup.titleEn,
+    );
+    await page
+      .getByRole("button", {
+        name: lang === "ar" ? "قراءة الكل" : "Mark all read",
+        exact: true,
+      })
+      .click();
+    await expect(page.locator(".notification-count")).toHaveCount(0);
+    expect(f.reads).toEqual(["/staff/notifications/read-all"]);
+    await page.keyboard.press("Escape");
+    await expect(
+      page.getByRole("button", {
+        name: lang === "ar" ? "الإشعارات" : "Notifications",
+        exact: true,
+      }),
+    ).toBeFocused();
+    expect(f.claims).toHaveLength(1);
+  });
+
+test("sound-only notifications request local audio activation without entering the bell", async ({
+  page,
+}) => {
+  const f = await fixture(page);
+  const first = await f.emit({ bell: false, popup: false, sound: true });
+  await expect(page.locator(".notification-audio-help")).toBeVisible();
+  await expect(page.locator(".notification-popup")).toHaveCount(0);
+  await page.getByRole("button", { name: "Enable notification sound" }).click();
+  await expect(page.locator(".notification-audio-help")).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__notificationAudio.played))
+    .toBe(1);
+  await page.waitForTimeout(1600);
+  await f.emit({ bell: false, popup: false, sound: true });
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__notificationAudio.played))
+    .toBe(2);
+  await page
+    .getByRole("button", { name: "Notifications", exact: true })
+    .click();
+  await expect(page.locator(".notification-panel article")).toHaveCount(1);
+  await expect(page.locator(".notification-panel")).not.toContainText(
+    first.titleEn,
+  );
+});
+
+test("quiet and muted feeds preserve bell entries without transient claims or replay", async ({
+  page,
+}) => {
+  const f = await fixture(page);
+  f.setQuiet(true);
+  await f.emit();
+  await expect(
+    page.locator(".notification-popup, .notification-audio-help"),
+  ).toHaveCount(0);
+  f.setQuiet(false);
+  f.setMuted(true);
+  await f.emit();
+  await expect(
+    page.locator(".notification-popup, .notification-audio-help"),
+  ).toHaveCount(0);
+  f.setMuted(false);
+  f.refresh();
+  await page
+    .getByRole("button", { name: "Notifications", exact: true })
+    .click();
+  await expect(page.locator(".notification-panel article")).toHaveCount(3);
+  expect(f.claims).toEqual([]);
+});
+
+test("reconnect establishes a silent baseline and visibility refresh removes rendered alerts", async ({
+  page,
+}) => {
+  const f = await fixture(page);
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new CustomEvent("praxisrx-live-connected", {
+        detail: { userId: "notification-doctor", portal: "staff" },
+      }),
+    ),
+  );
+  await f.emit({ bell: true, popup: true, sound: false });
+  await page
+    .getByRole("button", { name: "Notifications", exact: true })
+    .click();
+  await expect(page.locator(".notification-panel article")).toHaveCount(2);
+  await expect(page.locator(".notification-popup")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await f.emit({ bell: true, popup: true, sound: false });
+  await expect(page.locator(".notification-popup")).toHaveCount(1);
+  f.removeAll();
+  f.refresh("record.visibility.changed");
+  await expect(page.locator(".notification-popup")).toHaveCount(0);
+});
+
+test("bell pagination and read errors stay accessible on a narrow dark Arabic screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const f = await fixture(page, "ar", true);
+  await page.getByRole("button", { name: "الإشعارات", exact: true }).click();
+  await page.getByRole("button", { name: "الأقدم", exact: true }).click();
+  await expect(page.locator(".notification-panel article")).toContainText(
+    "إشعار اختبار 0",
+  );
+  await page.getByRole("button", { name: "الأحدث", exact: true }).click();
+  await expect(page.locator(".notification-panel article")).toContainText(
+    "إشعار اختبار 1",
+  );
+  f.failRead();
+  await page.getByRole("button", { name: "تمت القراءة", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("تعذر تسجيل القراءة");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.screenshot({
+    path: test.info().outputPath("notification-bell-ar-dark-mobile.png"),
+    fullPage: true,
+  });
+});
+
+test("all channels off still refreshes the operational dashboard", async ({
+  page,
+}) => {
+  const f = await fixture(page);
+  const prior = f.dashboardReads();
+  await f.emit({ bell: false, popup: false, sound: false });
+  await expect.poll(() => f.dashboardReads()).toBeGreaterThan(prior);
+  expect(f.claims).toEqual([]);
+  await expect(page.locator(".notification-popup")).toHaveCount(0);
+});
+
+test("a denied feed immediately removes previously rendered notification content", async ({
+  page,
+}) => {
+  const f = await fixture(page);
+  await f.emit({ bell: true, popup: true, sound: false });
+  await expect(page.locator(".notification-popup")).toHaveCount(1);
+  f.denyFeed();
+  f.refresh("record.visibility.changed");
+  await page
+    .getByRole("button", { name: "Notifications", exact: true })
+    .click();
+  await expect(page.locator(".notification-panel [role=alert]")).toContainText(
+    "Notification access denied",
+  );
+  await expect(page.locator(".notification-popup")).toHaveCount(0);
+  await expect(page.locator(".notification-panel article")).toHaveCount(0);
+});

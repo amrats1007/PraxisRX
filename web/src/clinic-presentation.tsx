@@ -1,4 +1,5 @@
 import {
+  Clock3,
   MessageCircle,
   Phone,
   PhoneCall,
@@ -214,8 +215,17 @@ export function ClinicWeeklyHours({
       className="clinic-weekly-hours"
       aria-label={lang === "ar" ? "مواعيد العيادة" : "Clinic hours"}
     >
-      <h2>{lang === "ar" ? "مواعيد العيادة" : "Clinic hours"}</h2>
-      {description && <p className="clinic-hours-description">{description}</p>}
+      <header className="landing-panel-heading">
+        <span className="landing-panel-icon">
+          <Clock3 size={22} aria-hidden="true" />
+        </span>
+        <div>
+          <h2>{lang === "ar" ? "مواعيد العيادة" : "Clinic hours"}</h2>
+          {description && (
+            <p className="clinic-hours-description">{description}</p>
+          )}
+        </div>
+      </header>
       <dl>
         {days.map((day, index) => {
           const hours = weekly.find((hours) => hours.day === index);

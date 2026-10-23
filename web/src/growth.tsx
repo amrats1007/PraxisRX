@@ -1,3 +1,4 @@
+import { loadingDataText } from "./i18n";
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { api, ApiError, parse, type Row } from "./api";
 import { useApp, useResource, date } from "./ui";
@@ -369,7 +370,7 @@ export function GrowthPanel({
       </div>
       {!configuration.data && !configuration.error && (
         <p className="muted" role="status">
-          {ar ? "تحميل مراجع النمو…" : "Loading growth references…"}
+          {loadingDataText(ar)}
         </p>
       )}
       {configurationError && (
@@ -382,9 +383,7 @@ export function GrowthPanel({
       )}
       {history.loading || history.hasMore ? (
         <p className="muted" role="status">
-          {ar
-            ? "تحميل قياسات الزيارات السابقة…"
-            : "Loading previous measurements…"}
+          {loadingDataText(ar)}
         </p>
       ) : null}
       {history.error || patientResource.error ? (

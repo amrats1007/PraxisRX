@@ -35,6 +35,7 @@ func Applications() []Application {
 		{"administrators", "حسابات الإدارة", "Administrator accounts", "users.manage", "users.delete"},
 		{"roles", "إدارة الأدوار", "Access roles", "users.manage", "users.delete"},
 		settings("security", "أمان الجلسات والوصول", "Session and access security"),
+		settings("notifications", "الإشعارات", "Notifications"),
 		settings("vitals", "الشكوى والقياسات والعلامات الحيوية", "Complaint, measurements and vital signs"),
 		settings("growth-standards", "مراجع ومعايير النمو", "Growth references and standards"),
 		settings("medications", "دليل الأدوية", "Medication catalog"),

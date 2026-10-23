@@ -218,17 +218,17 @@ func (s *Service) preparationReadiness(ctx context.Context, q queryer, id string
 		return "", false, core.E("invalid_intake", 409)
 	}
 	valid := s.validateMeasurements(values) == nil
-	complete := valid && intakeRequirementsMet(keys, values, complaint, false)
+	complete := valid && intakeRequirementsMet(keys, values, complaint, roomEntryIntakePolicy{})
 	if complete {
 		return "complete", true, nil
 	}
 	canEnterRoom := false
 	if valid {
-		optional, err := roomEntryMeasurementsOptional(ctx, q)
+		policy, err := loadRoomEntryIntakePolicy(ctx, q)
 		if err != nil {
 			return "", false, err
 		}
-		canEnterRoom = optional && intakeRequirementsMet(keys, values, complaint, true)
+		canEnterRoom = intakeRequirementsMet(keys, values, complaint, policy)
 	}
 	if !req(complaint) && len(values) == 0 {
 		return "not_started", canEnterRoom, nil

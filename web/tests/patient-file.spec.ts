@@ -540,11 +540,21 @@ for (const lang of ["ar", "en"] as const)
       expect(f.posts).toEqual([]);
     });
 
-test("selected design opens clinical visits and the latest visit records automatically", async ({
+test("selecting a patient defaults to details and loads clinical visits only when opened", async ({
   page,
 }) => {
   const f = await fixture(page);
   await select(page);
+  await expect(
+    page.getByRole("tab", { name: "Patient details", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tabpanel")).toContainText(f.patient.phone);
+  expect(
+    f.reads.some((path) =>
+      /^\/staff\/(visits|records|clinical-profiles)[?]/.test(path),
+    ),
+  ).toBe(false);
+  await page.getByRole("tab", { name: "Clinical visits", exact: true }).click();
   await expect(
     page.getByRole("tab", { name: "Clinical visits", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
@@ -554,6 +564,10 @@ test("selected design opens clinical visits and the latest visit records automat
   await expect(
     page.getByRole("region", { name: "Selected visit records", exact: true }),
   ).toBeVisible();
+  await select(page);
+  await expect(
+    page.getByRole("tab", { name: "Patient details", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
   expect(f.posts).toEqual([]);
 });
 
@@ -647,6 +661,7 @@ test("nonclinical tabs stay lazy while the selected visits tab loads its records
 }) => {
   const f = await fixture(page);
   await select(page);
+  await page.getByRole("tab", { name: "Clinical visits", exact: true }).click();
   await expect(
     page.getByText("Prior respiratory assessment", { exact: true }),
   ).toBeVisible();
@@ -753,6 +768,7 @@ test("selecting an older visit replaces its records and closes the previous reco
 }) => {
   const f = await fixture(page);
   await select(page);
+  await page.getByRole("tab", { name: "Clinical visits", exact: true }).click();
   await page
     .getByRole("button", { name: "Review current record", exact: true })
     .click();
@@ -788,6 +804,7 @@ test("record read failure stays retryable for the selected visit", async ({
 }) => {
   const f = await fixture(page, { failRecordsOnce: true });
   await select(page);
+  await page.getByRole("tab", { name: "Clinical visits", exact: true }).click();
   const records = page.getByRole("region", {
     name: "Selected visit records",
     exact: true,
@@ -807,6 +824,7 @@ test("an older selected visit keeps its heading and selected row after tabs and 
 }) => {
   const f = await fixture(page);
   await select(page);
+  await page.getByRole("tab", { name: "Clinical visits", exact: true }).click();
   await page
     .getByRole("button", { name: "Load older visits", exact: true })
     .click();
@@ -847,6 +865,7 @@ test("patient file updates identity and the open record live while retaining ori
 }) => {
   const f = await fixture(page, { merged: true });
   await select(page);
+  await page.getByRole("tab", { name: "Clinical visits", exact: true }).click();
   await page
     .getByRole("button", { name: "Review current record", exact: true })
     .click();
@@ -1067,6 +1086,12 @@ for (const { width, lang, theme } of [
       })
       .fill(f.patient.name);
     await page.getByRole("option").filter({ hasText: f.patient.name }).click();
+    await page
+      .getByRole("tab", {
+        name: lang === "ar" ? "الزيارات السريرية" : "Clinical visits",
+        exact: true,
+      })
+      .click();
     await expect(
       page.getByText("تمت مراجعة الأعراض وخطة المتابعة.", { exact: true }),
     ).toBeVisible();
@@ -1126,6 +1151,18 @@ for (const { width, lang, theme } of [
       })
       .fill(f.patient.name);
     await page.getByRole("option").filter({ hasText: f.patient.name }).click();
+    await expect(
+      page.getByRole("tab", {
+        name: lang === "ar" ? "بيانات المريض" : "Patient details",
+        exact: true,
+      }),
+    ).toHaveAttribute("aria-selected", "true");
+    await page
+      .getByRole("tab", {
+        name: lang === "ar" ? "الزيارات السريرية" : "Clinical visits",
+        exact: true,
+      })
+      .click();
     await expect(
       page.getByText("تمت مراجعة الأعراض وخطة المتابعة.", { exact: true }),
     ).toBeVisible();

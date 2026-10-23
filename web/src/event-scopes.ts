@@ -1,5 +1,7 @@
 export function resourceScope(path: string | null) {
   if (!path) return "";
+  if (path.includes("/notification-settings")) return "notification-settings";
+  if (path.includes("/holidays/availability")) return "holiday-availability";
   if (path.includes("/data-access")) return "data-access";
   if (path.includes("/access-roles") || path.includes("/access-applications"))
     return "settings";
@@ -49,6 +51,8 @@ export function resourceScope(path: string | null) {
   return "identity";
 }
 export function eventScopes(action: string): string[] {
+  if (action === "notification.policy.update") return ["notification-settings", "notifications"];
+  if (action === "holiday.calendar.changed") return ["holiday-availability"];
   if (action.startsWith("data."))
     return [
       "data-access",
@@ -63,6 +67,7 @@ export function eventScopes(action: string): string[] {
     return ["settings", "identity", "data-access"];
   if (action === "workday_rollover")
     return [
+      "holiday-availability",
       "reception",
       "visits",
       "dashboard",
@@ -159,6 +164,7 @@ export function eventScopes(action: string): string[] {
     ];
   if (action === "session.changed")
     return [
+      "holiday-availability",
       "identity",
       "reception",
       "settings",
@@ -210,6 +216,7 @@ export function eventScopes(action: string): string[] {
     )
   )
     return [
+      "holiday-availability",
       "reports",
       "reception",
       "settings",

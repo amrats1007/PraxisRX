@@ -1,0 +1,193 @@
+.clinic-holiday-settings,
+.clinic-holiday-preview {
+  min-width: 0;
+}
+.clinic-holiday-settings > .muted,
+.clinic-holiday-preview > .muted {
+  line-height: var(--line-body);
+}
+.holiday-settings-section {
+  min-width: 0;
+  padding-block: 8px 20px;
+}
+.clinic-holiday-settings .holiday-settings-section > fieldset,
+.clinic-holiday-settings .clinic-holiday-entry > fieldset {
+  display: block;
+}
+.holiday-settings-section + .holiday-settings-section {
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
+}
+.holiday-settings-section h3 {
+  margin: 0 0 16px;
+}
+.holiday-section-heading,
+.holiday-entry-heading,
+.holiday-entry-heading > strong,
+.holiday-preview-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.holiday-section-heading,
+.holiday-entry-heading {
+  justify-content: space-between;
+}
+.holiday-section-heading h3 {
+  margin-bottom: 0;
+}
+.holiday-section-heading {
+  margin-bottom: 16px;
+}
+.holiday-default-rules,
+.holiday-override-rules,
+.holiday-entry-fields,
+.holiday-preview-rules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  min-width: 0;
+}
+.holiday-default-rules {
+  margin-top: 16px;
+}
+.holiday-default-rules .check {
+  align-items: flex-start;
+  padding: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  border-radius: var(--radius-control);
+  margin: 0;
+}
+.holiday-default-rules input {
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+.holiday-preset {
+  max-width: 560px;
+}
+.clinic-holiday-entries {
+  display: grid;
+  gap: 16px;
+}
+.clinic-holiday-entry {
+  padding: 18px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+.holiday-entry-heading {
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+.holiday-entry-heading > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.holiday-entry-heading svg,
+.holiday-preview-status svg {
+  flex-shrink: 0;
+}
+.holiday-delete,
+.holiday-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.holiday-add {
+  margin-top: 16px;
+}
+.holiday-entry-fields .field,
+.holiday-override-rules .field {
+  min-width: 0;
+  margin: 0;
+}
+.holiday-entry-fields input,
+.holiday-entry-fields select,
+.holiday-override-rules select,
+.holiday-preset select {
+  width: 100%;
+  min-width: 0;
+}
+.holiday-entry-toggles,
+.holiday-weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 22px;
+  margin-block: 18px;
+}
+.holiday-entry-toggles .check,
+.holiday-weekdays .check {
+  margin: 0;
+}
+.holiday-inherited {
+  color: var(--muted);
+  margin-bottom: 0;
+}
+.holiday-override-rules {
+  margin-top: 16px;
+}
+.holiday-preview-date {
+  max-width: 300px;
+}
+.holiday-preview-status {
+  flex-wrap: wrap;
+  padding: 14px;
+  margin-top: 16px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+.holiday-preview-status.is-holiday {
+  border-inline-start: 4px solid var(--primary);
+}
+.holiday-preview-rules {
+  margin-block: 16px;
+}
+.holiday-preview-rule {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  padding: 12px;
+}
+.holiday-preview-rule strong {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.holiday-preview-rule[data-allowed="true"] strong {
+  color: var(--primary);
+}
+.holiday-booking-count {
+  font-weight: 700;
+}
+.holiday-booking-details {
+  display: grid;
+  gap: 8px;
+  padding-inline-start: 20px;
+}
+.holiday-booking-details li > * + * {
+  margin-inline-start: 12px;
+}
+@media (max-width: 650px) {
+  .holiday-default-rules,
+  .holiday-override-rules,
+  .holiday-entry-fields,
+  .holiday-preview-rules {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .clinic-holiday-entry {
+    padding: 14px;
+  }
+  .holiday-entry-heading {
+    align-items: flex-start;
+  }
+  .holiday-entry-toggles {
+    flex-direction: column;
+    gap: 12px;
+  }
+}

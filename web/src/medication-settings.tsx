@@ -1,3 +1,5 @@
+import { emptyDataText } from "./i18n";
+import { FormActionControls } from "./form-action-controls";
 import {
   useApplicationMutation,
   useApplicationOperation,
@@ -62,20 +64,15 @@ export function MedicationSettings({ values }: { values: Row }) {
         !m.nameAr?.trim() ||
         !m.nameEn?.trim() ||
         (m.doses || []).some(
-          (d: Row) =>
-            !d.nameAr?.trim() ||
-            !d.nameEn?.trim() ||
-            !(Number(d.amount) > 0) ||
-            !d.unit?.trim() ||
-            !d.schedule?.trim(),
+          (d: Row) => !d.nameAr?.trim() || !d.nameEn?.trim(),
         ),
     );
     if (invalid) {
       setSelected(invalid.id);
       setError(
         ar
-          ? "أكمل أسماء الأدوية والجرعات والكمية والوحدة والتكرار."
-          : "Complete medicine/dose labels, amount, unit and frequency.",
+          ? "أكمل أسماء الأدوية والجرعات بالعربية والإنجليزية."
+          : "Complete medicine and dose names in Arabic and English.",
       );
       return;
     }
@@ -100,11 +97,6 @@ export function MedicationSettings({ values }: { values: Row }) {
   const labels: Record<string, [string, string]> = {
     nameAr: ["الاسم بالعربية", "Arabic name"],
     nameEn: ["الاسم بالإنجليزية", "English name"],
-    amount: ["الكمية", "Amount"],
-    unit: ["الوحدة", "Unit"],
-    schedule: ["التكرار / المواعيد", "Frequency / schedule"],
-    duration: ["المدة", "Duration"],
-    instructions: ["تعليمات الجرعة", "Dose instructions"],
   };
   return (
     <Card
@@ -124,7 +116,6 @@ export function MedicationSettings({ values }: { values: Row }) {
       {savedMedicine && (
         <div className="medication-data-state">
           <strong>{savedMedicine[ar ? "nameAr" : "nameEn"]}</strong>
-          <DataLockControl lock={dataLock} />
         </div>
       )}
       <form onSubmit={submit}>
@@ -203,57 +194,25 @@ export function MedicationSettings({ values }: { values: Row }) {
                       {Object.keys(labels).map((key) => (
                         <label className="field" key={key}>
                           <span>{labels[key][ar ? 0 : 1]}</span>
-                          {key === "instructions" ? (
-                            <textarea
-                              disabled={
-                                disabled ||
-                                !(
-                                  canEdit ||
-                                  !original
-                                    .find((m) => m.id === selected)
-                                    ?.doses?.some((d: Row) => d.id === dose.id)
-                                )
-                              }
-                              aria-label={
-                                labels[key][ar ? 0 : 1] + " " + (index + 1)
-                              }
-                              value={dose[key] || ""}
-                              onChange={(e) =>
-                                updateDose(index, key, e.target.value)
-                              }
-                            />
-                          ) : (
-                            <input
-                              disabled={
-                                disabled ||
-                                !(
-                                  canEdit ||
-                                  !original
-                                    .find((m) => m.id === selected)
-                                    ?.doses?.some((d: Row) => d.id === dose.id)
-                                )
-                              }
-                              aria-label={
-                                labels[key][ar ? 0 : 1] + " " + (index + 1)
-                              }
-                              type={key === "amount" ? "number" : "text"}
-                              min={key === "amount" ? 0.000001 : undefined}
-                              step={key === "amount" ? "any" : undefined}
-                              value={dose[key] ?? ""}
-                              required={
-                                !["duration", "instructions"].includes(key)
-                              }
-                              onChange={(e) =>
-                                updateDose(
-                                  index,
-                                  key,
-                                  key === "amount"
-                                    ? Number(e.target.value)
-                                    : e.target.value,
-                                )
-                              }
-                            />
-                          )}
+                          <input
+                            disabled={
+                              disabled ||
+                              !(
+                                canEdit ||
+                                !original
+                                  .find((m) => m.id === selected)
+                                  ?.doses?.some((d: Row) => d.id === dose.id)
+                              )
+                            }
+                            aria-label={
+                              labels[key][ar ? 0 : 1] + " " + (index + 1)
+                            }
+                            value={dose[key] ?? ""}
+                            required
+                            onChange={(e) =>
+                              updateDose(index, key, e.target.value)
+                            }
+                          />
                         </label>
                       ))}
                     </div>
@@ -305,11 +264,6 @@ export function MedicationSettings({ values }: { values: Row }) {
                         id: crypto.randomUUID(),
                         nameAr: "",
                         nameEn: "",
-                        amount: "",
-                        unit: "",
-                        schedule: "",
-                        duration: "",
-                        instructions: "",
                         enabled: true,
                       },
                     ])
@@ -336,14 +290,12 @@ export function MedicationSettings({ values }: { values: Row }) {
               </div>
             </fieldset>
           ) : (
-            <p className="empty">
-              {ar
-                ? "أضف أول دواء ثم أضف جرعاته."
-                : "Add the first medicine, then its dose presets."}
-            </p>
+            <p className="empty">{emptyDataText(ar)}</p>
           )}
         </div>
         <div className="form-actions">
+          <FormActionControls />
+          {savedMedicine && <DataLockControl lock={dataLock} />}
           {edit.locked ? (
             <FormEditButton
               lang={lang}

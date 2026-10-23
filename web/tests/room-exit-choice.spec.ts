@@ -6,10 +6,9 @@ test.use({ serviceWorkers: "block" });
 test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} doctor home requests the same exit confirmation`, async ({
+  test(`${lang} doctor home matches reception without room exit actions`, async ({
     page,
   }) => {
-    const ar = lang === "ar";
     const f = await receptionFixture(page, {
       permissions: ["*"],
       lang,
@@ -30,35 +29,9 @@ for (const lang of ["ar", "en"] as const) {
       }),
     );
     await page.reload();
-    await page
-      .locator(".doctor-home-room-row")
-      .getByRole("button", {
-        name: ar ? "تسجيل الخروج" : "Record room exit",
-        exact: true,
-      })
-      .click();
-    const dialog = page.getByRole("dialog", {
-      name: ar ? "خروج من الغرفة" : "Exit room",
-      exact: true,
-    });
-    const choice = dialog.getByRole("combobox", {
-      name: ar ? "حالة الزيارة بعد الخروج" : "Visit status after exit",
-    });
-    await expect(choice).toHaveValue("post_consultation");
-    expect(
-      f.mutations.filter((c) => c.path.endsWith("/room-exit")),
-    ).toHaveLength(0);
-    await choice.selectOption("waiting");
-    await dialog
-      .getByRole("button", {
-        name: ar ? "خروج من الغرفة" : "Exit room",
-        exact: true,
-      })
-      .click();
-    await expect(dialog).toHaveCount(0);
-    const calls = f.mutations.filter((c) => c.path.endsWith("/room-exit"));
-    expect(calls).toHaveLength(1);
-    expect(calls[0].body).toEqual({ version: 9, status: "waiting" });
+    await expect(page.locator(".doctor-home-room")).toBeVisible();
+    await expect(page.locator(".doctor-home-room button")).toHaveCount(0);
+    expect(f.mutations).toHaveLength(0);
   });
   for (const status of ["waiting", "post_consultation"]) {
     test(`${lang} room exit confirms ${status} and enables entry again`, async ({

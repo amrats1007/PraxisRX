@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { useState } from "react";
 import { PatientName } from "./patient-name";
 import type { Row } from "./api";
@@ -119,11 +120,7 @@ export function BookingReview({ clinic }: { clinic: Row }) {
             </article>
           ))}
           {requests.data?.length === 0 && (
-            <p className="reception-app-empty">
-              {ar
-                ? "لا توجد طلبات تطابق الفلاتر"
-                : "No requests match these filters"}
-            </p>
+            <p className="reception-app-empty">{emptyDataText(ar)}</p>
           )}
         </div>
       </State>

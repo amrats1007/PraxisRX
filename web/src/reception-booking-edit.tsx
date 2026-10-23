@@ -5,15 +5,18 @@ import { RegistrationSourceSelect } from "./registration-sources";
 import { useApp } from "./ui";
 import { VisitPaymentChoice } from "./visit-payment-choice";
 import "./visit-preparation.css";
+import { HolidayDateField } from "./holiday-availability";
 
 export function ReceptionBookingEditFields({
   values,
   types,
   onChange,
+  existingDay,
 }: {
   values: Row;
   types: Row[];
   onChange: (patch: Row) => void;
+  existingDay?: string;
 }) {
   const { lang, t } = useApp(),
     ar = lang === "ar";
@@ -78,22 +81,14 @@ export function ReceptionBookingEditFields({
           </label>
         </div>
         <div className="reception-booking-edit-schedule">
-          <label className="field">
-            <span>
-              {t("date")}{" "}
-              <b className="required" aria-hidden="true">
-                *
-              </b>
-            </span>
-            <input
-              type="date"
-              lang="en"
-              aria-label={t("date")}
-              required
-              value={values.day}
-              onChange={(event) => onChange({ day: event.target.value })}
-            />
-          </label>
+          <HolidayDateField
+            action="reschedule"
+            label={t("date")}
+            required
+            value={values.day}
+            allowExistingDay={existingDay}
+            onChange={(day) => onChange({ day })}
+          />
         </div>
       </section>
       <section className="reception-visit-edit-section wide">

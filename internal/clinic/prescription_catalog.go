@@ -73,7 +73,12 @@ func normalizePrescription(ctx context.Context, tx *sql.Tx, raw json.RawMessage,
 				if dose.ID != did || !dose.Enabled {
 					continue
 				}
-				medicines[i] = map[string]any{"medicineId": mid, "doseId": did, "name": medicine.NameEn, "nameAr": medicine.NameAr, "nameEn": medicine.NameEn, "doseNameAr": dose.NameAr, "doseNameEn": dose.NameEn, "amount": dose.Amount, "unit": dose.Unit, "schedule": dose.Schedule, "duration": dose.Duration, "instructions": dose.Instructions}
+				snapshot := map[string]any{"medicineId": mid, "doseId": did, "name": medicine.NameEn, "nameAr": medicine.NameAr, "nameEn": medicine.NameEn, "doseNameAr": dose.NameAr, "doseNameEn": dose.NameEn}
+				if dose.Amount > 0 {
+					snapshot["amount"], snapshot["unit"], snapshot["schedule"] = dose.Amount, dose.Unit, dose.Schedule
+					snapshot["duration"], snapshot["instructions"] = dose.Duration, dose.Instructions
+				}
+				medicines[i] = snapshot
 				found = true
 				break
 			}

@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import {
   RegistrationSourceName,
   useRegistrationSources,
@@ -40,6 +41,11 @@ import {
   type ReceptionPresentation,
 } from "./reception-record";
 import { PreparationForm } from "./visit-preparation-form";
+import {
+  HolidayNotice,
+  requireHolidayAvailability,
+  useHolidayAvailability,
+} from "./holiday-availability";
 import {
   receptionCapabilities,
   receptionLabel,
@@ -105,6 +111,20 @@ export function AppointmentsPanel({
     actor.permissions.some((p) => p === "*" || p === "appointments.manage");
   const ar = lang === "ar";
   const attendanceDay = useReceptionWorkday(attendanceClock);
+  const holidayAttendance = useHolidayAvailability(
+    "attendance",
+    attendanceDay || "",
+    c.visitCreate,
+  );
+  const holidayCurrentDay =
+    holidayAttendance.data?.dayBasis === "workday" &&
+    holidayAttendance.data?.workdayConfigured
+      ? holidayAttendance.data.operatingDay
+      : holidayAttendance.data?.today;
+  const attendanceHolidayBlocked =
+    holidayAttendance.data?.days?.find(
+      (entry) => entry.date === holidayCurrentDay,
+    )?.allowed === false;
   const attendanceDayMessage = ar
     ? "يمكن تسجيل الحضور لحجوزات يوم عمل العيادة الحالي فقط."
     : "Attendance can only be recorded for the current clinic workday.";
@@ -514,11 +534,21 @@ export function AppointmentsPanel({
               submitLabel={ar ? "الحضور" : "Record attendance"}
               submitClassName="reception-icon-action reception-attendance-action"
               newAttemptDisabled={
+                attendanceHolidayBlocked ||
                 !attendanceAvailable ||
                 !attendanceDay ||
                 receptionAppointmentDay(row) !== attendanceDay
               }
-              newAttemptDisabledReason={attendanceDayMessage}
+              newAttemptDisabledReason={
+                attendanceHolidayBlocked
+                  ? ar
+                    ? "تسجيل الحضور غير مسموح خلال إجازة العيادة الحالية."
+                    : "Attendance is unavailable during the current clinic holiday."
+                  : attendanceDayMessage
+              }
+              beforeSubmit={() =>
+                requireHolidayAvailability("attendance", "", lang)
+              }
               retryAction={{
                 label: <RotateCcw size={18} aria-hidden="true" />,
                 className: "reception-icon-action reception-attendance-action",
@@ -594,6 +624,7 @@ export function AppointmentsPanel({
   );
   return (
     <>
+      {c.visitCreate && <HolidayNotice action="attendance" />}
       {orderedReorder.feedback}
       {timedReorder.feedback}
       <div
@@ -815,11 +846,7 @@ export function AppointmentsPanel({
           </table>
         </div>
         {!r.data?.length && (
-          <p className="reception-empty">
-            {ar
-              ? "لا توجد زيارات محجوزة تطابق العرض"
-              : "No appointments match this view"}
-          </p>
+          <p className="reception-empty">{emptyDataText(ar)}</p>
         )}
       </State>
       {!r.error && (

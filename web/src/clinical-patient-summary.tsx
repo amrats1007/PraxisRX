@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { useState } from "react";
 import {
   ClipboardList,
@@ -100,12 +101,12 @@ export function EmptyClinicalPatientSummary() {
       <div className="clinical-history-summary-row clinical-intake-summary-row">
         {card(
           "clinical-complaint clinical-intake-summary-card",
-          ar ? "الشكوى الرئيسية:" : "Chief complaint:",
+          ar ? "الشكوى الرئيسية" : "Chief complaint",
           FileText,
         )}
         {card(
           "clinical-measurements clinical-intake-summary-card",
-          ar ? "القياسات:" : "Measurements:",
+          ar ? "القياسات" : "Measurements",
           Ruler,
         )}
       </div>
@@ -257,13 +258,7 @@ export function ClinicalPatientSummary({
         </strong>
         <ClinicalSummaryValue
           title={ar ? "ملاحظة للطبيب" : "Note to doctor"}
-          text={
-            doctorNote.trim()
-              ? doctorNote
-              : ar
-                ? "لا توجد ملاحظة مسجلة لهذه الزيارة."
-                : "No note recorded for this visit."
-          }
+          text={doctorNote.trim() ? doctorNote : emptyDataText(ar)}
         />
       </section>
       <div className="clinical-history-summary-row">
@@ -282,7 +277,7 @@ export function ClinicalPatientSummary({
         <section className="clinical-complaint clinical-intake-summary-card">
           <strong className="clinical-complaint-label">
             <FileText size={16} aria-hidden="true" />
-            {ar ? "الشكوى الرئيسية:" : "Chief complaint:"}
+            {ar ? "الشكوى الرئيسية" : "Chief complaint"}
           </strong>
           <ClinicalSummaryValue
             title={ar ? "الشكوى الرئيسية" : "Chief complaint"}
@@ -291,10 +286,7 @@ export function ClinicalPatientSummary({
                 ? ar
                   ? "بيانات الشكوى غير متاحة لهذا الحساب"
                   : "Complaint details are not available to this account"
-                : currentVisit?.chiefComplaint ||
-                  (ar
-                    ? "لم تسجل شكوى لهذه الزيارة"
-                    : "No complaint recorded for this visit")
+                : currentVisit?.chiefComplaint || emptyDataText(ar)
             }
             actions={
               intakeRead && (
@@ -314,7 +306,7 @@ export function ClinicalPatientSummary({
         <section className="clinical-measurements clinical-intake-summary-card">
           <strong className="clinical-complaint-label">
             <Ruler size={16} aria-hidden="true" />
-            {ar ? "القياسات:" : "Measurements:"}
+            {ar ? "القياسات" : "Measurements"}
           </strong>
           <ClinicalSummaryValue
             title={
@@ -331,9 +323,7 @@ export function ClinicalPatientSummary({
                   ? ar
                     ? "القياسات غير متاحة لهذا الحساب"
                     : "Measurements are not available to this account"
-                  : ar
-                    ? "لا توجد قياسات مسجلة"
-                    : "No recorded measurements"
+                  : emptyDataText(ar)
             }
             details={
               observations.length ? measurementDetails(observations) : undefined

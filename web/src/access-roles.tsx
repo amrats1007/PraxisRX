@@ -137,7 +137,6 @@ function RoleDetails({
             : "New role"
       }
     >
-      {role && <DataLockControl lock={lock} />}
       {role && (
         <button
           type="button"
@@ -177,6 +176,7 @@ function RoleDetails({
       <CommandForm
         key={formKey}
         editFirst={!!role}
+        actionControls={role && <DataLockControl lock={lock} />}
         reset={false}
         disabled={
           !canEdit ||

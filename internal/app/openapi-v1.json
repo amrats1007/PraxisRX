@@ -232,7 +232,7 @@
             }
           },
           "409": {
-            "description": "Version, idempotency or domain conflict",
+            "description": "Version, idempotency or domain conflict clinic_holiday identifies the denied action and Cairo/operating day; staff may receive matching holiday names. No partial booking, attendance, request decision or financial change is committed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -350,7 +350,7 @@
             }
           },
           "409": {
-            "description": "Version, idempotency or domain conflict",
+            "description": "Version, idempotency or domain conflict clinic_holiday identifies the denied action and Cairo/operating day; staff may receive matching holiday names. No partial booking, attendance, request decision or financial change is committed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4354,7 +4354,7 @@
             }
           },
           "409": {
-            "description": "Version, idempotency or domain conflict",
+            "description": "Version, idempotency or domain conflict clinic_holiday identifies the denied action and Cairo/operating day; staff may receive matching holiday names. No partial booking, attendance, request decision or financial change is committed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4474,7 +4474,7 @@
             }
           },
           "409": {
-            "description": "Version, idempotency or domain conflict",
+            "description": "Version, idempotency or domain conflict clinic_holiday identifies the denied action and Cairo/operating day; staff may receive matching holiday names. No partial booking, attendance, request decision or financial change is committed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4603,7 +4603,7 @@
             }
           },
           "409": {
-            "description": "Version, idempotency or domain conflict",
+            "description": "Version, idempotency or domain conflict clinic_holiday identifies the denied action and Cairo/operating day; staff may receive matching holiday names. No partial booking, attendance, request decision or financial change is committed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -16099,7 +16099,7 @@
             }
           },
           "409": {
-            "description": "Version, idempotency or domain conflict",
+            "description": "Version, idempotency or domain conflict clinic_holiday identifies the denied action and Cairo/operating day; staff may receive matching holiday names. No partial booking, attendance, request decision or financial change is committed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -16637,7 +16637,7 @@
             }
           }
         },
-        "description": "Admit an eligible waiting or consulted visit. Multiple distinct active visits are supported. Returns entryWarnings=[out_of_turn] when a waiting visit is not next, without blocking admission. The current vitals.allowRoomEntryWithoutMeasurements setting defaults to false; when true, missing measurements may be completed after entry. Required chief complaint, validation of recorded measurements, current authority, day, version and same-visit uniqueness checks remain. Visit requirement snapshots are unchanged."
+        "description": "Admit an eligible waiting or consulted visit. Multiple distinct active visits are supported. Returns entryWarnings=[out_of_turn] when a waiting visit is not next, without blocking admission. The current vitals.allowRoomEntryWithoutMeasurements and vitals.allowRoomEntryWithoutComplaint settings independently allow missing measurements and a missing complaint to be completed after entry; both default to false. Validation of recorded measurements, current authority, day, version and same-visit uniqueness checks remain. Visit requirement snapshots and intake completion status are unchanged."
       }
     },
     "/api/v1/staff/visits/{id}/room-exit": {
@@ -21375,7 +21375,7 @@
             }
           },
           "409": {
-            "description": "Version, idempotency or domain conflict",
+            "description": "Version, idempotency or domain conflict clinic_holiday identifies the denied action and Cairo/operating day; staff may receive matching holiday names. No partial booking, attendance, request decision or financial change is committed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -21651,7 +21651,7 @@
             }
           },
           "409": {
-            "description": "Version, idempotency or domain conflict",
+            "description": "Version, idempotency or domain conflict clinic_holiday identifies the denied action and Cairo/operating day; staff may receive matching holiday names. No partial booking, attendance, request decision or financial change is committed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -21908,7 +21908,7 @@
             }
           },
           "409": {
-            "description": "Version, idempotency or domain conflict",
+            "description": "Version, idempotency or domain conflict clinic_holiday identifies the denied action and Cairo/operating day; staff may receive matching holiday names. No partial booking, attendance, request decision or financial change is committed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -22046,7 +22046,7 @@
             }
           },
           "409": {
-            "description": "Version, idempotency or domain conflict",
+            "description": "Version, idempotency or domain conflict clinic_holiday identifies the denied action and Cairo/operating day; staff may receive matching holiday names. No partial booking, attendance, request decision or financial change is committed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -22188,7 +22188,7 @@
             }
           },
           "409": {
-            "description": "Version, idempotency or domain conflict",
+            "description": "Version, idempotency or domain conflict clinic_holiday identifies the denied action and Cairo/operating day; staff may receive matching holiday names. No partial booking, attendance, request decision or financial change is committed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -23900,7 +23900,7 @@
             }
           },
           "409": {
-            "description": "Version, idempotency or domain conflict",
+            "description": "Version, idempotency or domain conflict clinic_holiday identifies the denied action and Cairo/operating day; staff may receive matching holiday names. No partial booking, attendance, request decision or financial change is committed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -24764,7 +24764,7 @@
             }
           },
           "409": {
-            "description": "Version, idempotency or domain conflict",
+            "description": "Version, idempotency or domain conflict clinic_holiday identifies the denied action and Cairo/operating day; staff may receive matching holiday names. No partial booking, attendance, request decision or financial change is committed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -24894,7 +24894,7 @@
             }
           },
           "409": {
-            "description": "Version, idempotency or domain conflict",
+            "description": "Version, idempotency or domain conflict clinic_holiday identifies the denied action and Cairo/operating day; staff may receive matching holiday names. No partial booking, attendance, request decision or financial change is committed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -26079,6 +26079,322 @@
           }
         }
       }
+    },
+    "/api/v1/staff/holidays/availability": {
+      "get": {
+        "operationId": "GET_api_v1_staff_holidays_availability",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Read bounded holiday availability for an operational action",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "directVisit",
+                "receptionBooking",
+                "attendance",
+                "guardianRequest",
+                "followupBooking",
+                "bookingApproval",
+                "reschedule"
+              ]
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "day",
+                "timed"
+              ],
+              "default": "day"
+            },
+            "description": "A supplied startAt also selects timed mode."
+          },
+          {
+            "name": "startAt",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "endAt",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "visitType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current server policy and Cairo dates; guardians receive only their availability.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/HolidayAvailability"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "appointments.manage",
+        "description": "Inclusive date range, maximum 93 days. Availability is informational; writes recheck current policy transactionally. Guardians can only query guardianRequest and receive no staff rules, holiday names or booking details. Day mode evaluates the named holiday date. Timed mode makes a civil date selectable if any part of that date allows the action; the selected interval is checked separately against saved workday boundaries with an exclusive end. With startAt only, visitType/priority infer the current configured duration; without visitType only the instant is checked."
+      }
+    },
+    "/api/v1/guardian/holidays/availability": {
+      "get": {
+        "operationId": "GET_api_v1_guardian_holidays_availability",
+        "tags": [
+          "guardian"
+        ],
+        "summary": "Read bounded holiday availability for an operational action",
+        "security": [
+          {
+            "GuardianSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "guardianRequest"
+              ]
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "day",
+                "timed"
+              ],
+              "default": "day"
+            },
+            "description": "A supplied startAt also selects timed mode."
+          },
+          {
+            "name": "startAt",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "endAt",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "visitType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current server policy and Cairo dates; guardians receive only their availability.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/HolidayAvailability"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "appointments.manage",
+        "description": "Inclusive date range, maximum 93 days. Availability is informational; writes recheck current policy transactionally. Guardians can only query guardianRequest and receive no staff rules, holiday names or booking details. Day mode evaluates the named holiday date. Timed mode makes a civil date selectable if any part of that date allows the action; the selected interval is checked separately against saved workday boundaries with an exclusive end. With startAt only, visitType/priority infer the current configured duration; without visitType only the instant is checked."
+      }
     }
   },
   "components": {
@@ -26489,7 +26805,8 @@
         "properties": {
           "value": {
             "additionalProperties": true,
-            "type": "object"
+            "type": "object",
+            "description": "For schedule updates, holidayCalendar follows HolidayCalendar and belongs exclusively to hours. Retain sibling hours, workday, catalog and capacity fields; existing scoped-setting merges, version checks and locks apply."
           },
           "version": {
             "format": "int64",
@@ -26842,6 +27159,9 @@
                   "type": "object"
                 },
                 "type": "array"
+              },
+              "holidayCalendar": {
+                "$ref": "#/components/schemas/HolidayCalendar"
               }
             },
             "type": "object"
@@ -26878,10 +27198,15 @@
       "auth.validateSetting": {
         "additionalProperties": false,
         "properties": {
+          "allowRoomEntryWithoutComplaint": {
+            "type": "boolean",
+            "default": false,
+            "description": "Vitals setting: allow room entry without a complaint while retaining saved intake requirements and the separate required-measurements policy."
+          },
           "allowRoomEntryWithoutMeasurements": {
             "type": "boolean",
             "default": false,
-            "description": "Vitals setting: allow room entry with missing required measurements while retaining the required chief complaint and validation of recorded values."
+            "description": "Vitals setting: allow room entry with missing required measurements while retaining the separate complaint policy and validation of recorded values."
           },
           "fields": {
             "items": {
@@ -28539,7 +28864,7 @@
         "properties": {
           "canEnterRoom": {
             "type": "boolean",
-            "description": "Current intake eligibility for room entry, including the measurement deferral policy. Does not change preparationStatus; other command guards are rechecked on entry."
+            "description": "Current intake eligibility for room entry, including the independent complaint and measurement deferral policies. Does not change preparationStatus; other command guards are rechecked on entry."
           },
           "preparationStatus": {
             "type": "string",
@@ -30069,6 +30394,314 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 5
+            }
+          }
+        }
+      },
+      "HolidayRules": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "directVisit": {
+            "type": "boolean",
+            "default": false
+          },
+          "receptionBooking": {
+            "type": "boolean",
+            "default": false
+          },
+          "attendance": {
+            "type": "boolean",
+            "default": false
+          },
+          "guardianRequest": {
+            "type": "boolean",
+            "default": false
+          },
+          "followupBooking": {
+            "type": "boolean",
+            "default": false
+          },
+          "bookingApproval": {
+            "type": "boolean",
+            "default": false
+          },
+          "reschedule": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "description": "Independent holiday permissions. Omitted permissions deny on matching holidays; a day without matching enabled holidays allows all actions. Every overlapping holiday must allow an action."
+      },
+      "HolidayEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "kind"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": false
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "date",
+              "range",
+              "weekly"
+            ]
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "weekdays": {
+            "type": "array",
+            "maxItems": 7,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            }
+          },
+          "annual": {
+            "type": "boolean",
+            "default": false
+          },
+          "customized": {
+            "type": "boolean",
+            "default": false
+          },
+          "overrides": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "directVisit": {
+                "type": "string",
+                "enum": [
+                  "inherit",
+                  "allow",
+                  "deny"
+                ]
+              },
+              "receptionBooking": {
+                "type": "string",
+                "enum": [
+                  "inherit",
+                  "allow",
+                  "deny"
+                ]
+              },
+              "attendance": {
+                "type": "string",
+                "enum": [
+                  "inherit",
+                  "allow",
+                  "deny"
+                ]
+              },
+              "guardianRequest": {
+                "type": "string",
+                "enum": [
+                  "inherit",
+                  "allow",
+                  "deny"
+                ]
+              },
+              "followupBooking": {
+                "type": "string",
+                "enum": [
+                  "inherit",
+                  "allow",
+                  "deny"
+                ]
+              },
+              "bookingApproval": {
+                "type": "string",
+                "enum": [
+                  "inherit",
+                  "allow",
+                  "deny"
+                ]
+              },
+              "reschedule": {
+                "type": "string",
+                "enum": [
+                  "inherit",
+                  "allow",
+                  "deny"
+                ]
+              }
+            }
+          }
+        },
+        "description": "Date or inclusive date range, or recurring weekdays (Sunday=0). Annual repeats use Gregorian dates; an isolated February 29 never matches a different date. Annual ranges are at most 366 days. Overrides apply only while customized is true."
+      },
+      "HolidayCalendar": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "dayBasis": {
+            "type": "string",
+            "enum": [
+              "workday",
+              "calendar"
+            ],
+            "default": "workday"
+          },
+          "defaults": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HolidayRules"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entries": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "maxItems": 1000,
+            "items": {
+              "$ref": "#/components/schemas/HolidayEntry"
+            }
+          }
+        },
+        "description": "Optional schedule.holidayCalendar owned by the hours application. Missing/null preserves existing behavior. Workday basis uses saved Cairo clinic workday intervals, falling back to the Cairo civil day when workday definition is absent. Editing this policy does not cancel or mutate existing bookings."
+      },
+      "HolidayAvailability": {
+        "type": "object",
+        "required": [
+          "action",
+          "dayBasis",
+          "today",
+          "operatingDay",
+          "workdayConfigured",
+          "days"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "directVisit",
+              "receptionBooking",
+              "attendance",
+              "guardianRequest",
+              "followupBooking",
+              "bookingApproval",
+              "reschedule"
+            ]
+          },
+          "dayBasis": {
+            "type": "string",
+            "enum": [
+              "workday",
+              "calendar"
+            ]
+          },
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "operatingDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "workdayConfigured": {
+            "type": "boolean"
+          },
+          "days": {
+            "type": "array",
+            "maxItems": 93,
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "holiday",
+                "allowed"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "holiday": {
+                  "type": "boolean"
+                },
+                "allowed": {
+                  "type": "boolean"
+                },
+                "holidayNames": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Staff only."
+                },
+                "actions": {
+                  "$ref": "#/components/schemas/HolidayRules",
+                  "description": "Staff only."
+                },
+                "bookingCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Only with current appointment read authority."
+                },
+                "appointments": {
+                  "type": "array",
+                  "maxItems": 50,
+                  "items": {
+                    "type": "object"
+                  },
+                  "description": "Permission-scoped affected booking preview, bounded to the requested range."
+                }
+              }
+            }
+          },
+          "interval": {
+            "type": "object",
+            "required": [
+              "allowed"
+            ],
+            "properties": {
+              "allowed": {
+                "type": "boolean"
+              },
+              "day": {
+                "type": "string",
+                "format": "date"
+              },
+              "holidayNames": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Staff only."
+              }
             }
           }
         }

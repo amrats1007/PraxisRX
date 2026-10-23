@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { receptionFixture } from "./helpers/reception-fixture";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+import { fillRegistrationTime } from "./helpers/holiday-availability-fixture";
 
 test.use({ serviceWorkers: "block" });
 test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
@@ -256,7 +257,7 @@ for (const lang of ["ar", "en"] as const) {
         (value) => new Date(value).toISOString(),
         chosen,
       );
-    await time.locator('input[type="datetime-local"]').fill(chosen);
+    await fillRegistrationTime(time, chosen);
     await f.dialog
       .getByRole("button", {
         name: f.ar ? "حفظ" : "Save",

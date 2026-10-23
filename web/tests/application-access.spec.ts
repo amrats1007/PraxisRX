@@ -191,7 +191,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(editor.locator('[name="key"]')).toHaveValue("height");
     await editor
       .getByRole("tab", {
-        name: ar ? "الشكوى الرئيسية" : "Chief complaint",
+        name: ar ? "الشكوى" : "Complaint",
         exact: true,
       })
       .click();
@@ -252,9 +252,7 @@ test("a read-only grant loads definitions without enabling editing, creation, de
   await expect(
     editor.getByRole("button", { name: "Delete", exact: true }),
   ).toHaveCount(0);
-  await editor
-    .getByRole("tab", { name: "Chief complaint", exact: true })
-    .click();
+  await editor.getByRole("tab", { name: "Complaint", exact: true }).click();
   await expect(editor.locator('[name="nameEn"]')).toHaveValue(
     "Chief complaint",
   );

@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { hasOperation, resourceAccess } from "./permissions";
 import { useEffect, useState } from "react";
 import { ConfiguredVaccination } from "./vaccination-documentation";
@@ -71,7 +72,7 @@ export function ClinicalProfile({
     visitProfiles.data?.find(
       (row) => row.status === "saved" && row.visitId === visitId,
     ) ||
-    r.data;
+    (!visitId || guardian ? r.data : null);
   const p = parse(current?.body)?.profile || parse(current?.body) || {};
   const belongsToAnotherPatient =
     !!current?.patientId && current.patientId !== patientId;
@@ -97,7 +98,13 @@ export function ClinicalProfile({
                 </p>
               )}
               <ProfileForm
-                key={patientId + "|" + (current?.id || "new")}
+                key={
+                  patientId +
+                  "|" +
+                  (visitId || "") +
+                  "|" +
+                  (current?.id || "new")
+                }
                 patientId={patientId}
                 visitId={visitId}
                 current={belongsToAnotherPatient ? null : current}
@@ -114,13 +121,12 @@ export function ClinicalProfile({
         ) : (
           <>
             {!guardian &&
-              current &&
               needsCreation &&
               hasOperation(actor, "clinical.write") && (
                 <p className="muted">
                   {lang === "ar"
-                    ? "حفظ نسخة من هذا السجل للزيارة الحالية يتطلب صلاحية إنشاء سجل طبي."
-                    : "Saving a copy of this history for the current visit requires permission to create a clinical record."}
+                    ? "تسجيل تاريخ مرضي جديد يتطلب صلاحية إنشاء سجل طبي."
+                    : "Recording a new medical history requires permission to create a clinical record."}
                 </p>
               )}
             <ProfileSummary profile={p} />
@@ -377,9 +383,7 @@ function ProfileForm({
         <span />
       </div>
       {rows.length === 0 && (
-        <p className="medical-history-empty">
-          {lang === "ar" ? "لم تُضف تفاصيل بعد" : "No details added yet"}
-        </p>
+        <p className="medical-history-empty">{emptyDataText(lang === "ar")}</p>
       )}
       {rows.map((row, i) => (
         <div className="clinical-history-row medical-history-entry-row" key={i}>
@@ -754,11 +758,7 @@ function ProfileForm({
             )}
           </div>
           {!fields.length && (
-            <p className="muted">
-              {lang === "ar"
-                ? "لا توجد بنود مفعّلة للتاريخ المرضى في إعدادات العيادة."
-                : "No medical history fields are enabled in clinic settings."}
-            </p>
+            <p className="muted">{emptyDataText(lang === "ar")}</p>
           )}
           <HistoryArchive
             entries={retainedEntries}

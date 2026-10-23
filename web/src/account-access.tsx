@@ -384,7 +384,6 @@ function AccountDetails({
     <Card
       title={(ar ? "صلاحيات الحساب: " : "Account access: ") + selected.name}
     >
-      <DataLockControl lock={lock} />
       <button
         type="button"
         disabled={!online}
@@ -402,6 +401,7 @@ function AccountDetails({
       <CommandForm
         key={`${selected.id}-${formKey}`}
         editFirst
+        actionControls={<DataLockControl lock={lock} />}
         reset={false}
         disabled={
           !canEdit ||

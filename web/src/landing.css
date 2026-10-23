@@ -401,24 +401,12 @@ html[data-theme="dark"] .landing {
 .landing .clinic-map-link:hover {
   border-color: var(--teal);
 }
-.landing-hours-panel {
-  position: relative;
-}
-.landing-hours-panel > .landing-panel-icon {
-  position: absolute;
-  top: 28px;
-  inset-inline-start: 28px;
-}
 .landing .clinic-weekly-hours h2 {
-  display: flex;
-  align-items: center;
-  margin: 0 0 3px;
-  padding-inline-start: 57px;
+  margin: 0;
   font-size: var(--font-size-section);
 }
 .landing .clinic-hours-description {
-  margin: 0 0 22px;
-  padding-inline-start: 57px;
+  margin: 3px 0 0;
   color: var(--muted);
   font-size: var(--font-size-small);
   line-height: var(--line-label);
@@ -496,6 +484,7 @@ html[data-theme="dark"] .landing {
 }
 .landing-benefit-icon {
   grid-row: 1 / 3;
+  align-self: center;
 }
 .landing-benefit:nth-child(2) .landing-benefit-icon {
   color: var(--landing-warm-text);
@@ -619,10 +608,6 @@ html[data-theme="dark"] .landing {
   .landing-panel h2,
   .landing .clinic-weekly-hours h2 {
     font-size: var(--font-size-section);
-  }
-  .landing-hours-panel > .landing-panel-icon {
-    top: 22px;
-    inset-inline-start: 19px;
   }
   .landing .clinic-phones a,
   .landing .clinic-phones li > span {

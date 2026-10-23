@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { useRef, useState } from "react";
 import { CirclePlus, Stethoscope, ClipboardList, Trash2 } from "lucide-react";
 import { api, parse, type Row } from "./api";
@@ -45,6 +46,9 @@ export function EncounterDocumentation({
       : null,
   );
   const [saved, setSaved] = useState<Row | null>(null);
+  const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
+    null,
+  );
   const current = freshest(
     source || records.data?.find((r) => r.status !== "superseded"),
     saved,
@@ -81,12 +85,13 @@ export function EncounterDocumentation({
       }
     >
       <State resource={records}>
-        {current && <DataLockControl lock={lock} />}
         <fieldset className="data-lock-fields" disabled={!lock.writable}>
           {(current ? mayWrite : mayCreate) &&
           kind === "medical_examination" &&
           !Array.isArray(parse(current?.body)?.findings) ? (
             <ConfiguredExamination
+              actionsTarget={actionsTarget}
+              disabled={!lock.writable}
               key={`${current?.id || "new"}:${current?.version || 0}`}
               patientId={patientId}
               visitId={visitId}
@@ -96,6 +101,8 @@ export function EncounterDocumentation({
             />
           ) : (current ? mayWrite : mayCreate) ? (
             <EncounterEditor
+              actionsTarget={actionsTarget}
+              disabled={!lock.writable}
               key={`${current?.id || "new"}:${current?.version || 0}`}
               kind={kind}
               patientId={patientId}
@@ -107,13 +114,12 @@ export function EncounterDocumentation({
           ) : current ? (
             <EncounterRecordBody record={current} />
           ) : (
-            <p className="empty">
-              {ar
-                ? "لا توجد بيانات مسجلة لهذه الزيارة"
-                : "No clinical data recorded for this visit"}
-            </p>
+            <p className="empty">{emptyDataText(ar)}</p>
           )}
         </fieldset>
+        <div className="record-action-row" ref={setActionsTarget}>
+          {current && <DataLockControl lock={lock} />}
+        </div>
       </State>
     </Card>
   );
@@ -125,6 +131,8 @@ function EncounterEditor({
   current,
   draftKey,
   onSaved,
+  actionsTarget,
+  disabled,
 }: {
   kind: EncounterKind;
   patientId: string;
@@ -132,6 +140,8 @@ function EncounterEditor({
   current?: Row;
   draftKey: string;
   onSaved: (r: Row) => void;
+  actionsTarget: HTMLElement | null;
+  disabled: boolean;
 }) {
   const { lang, drafts } = useApp(),
     ar = lang === "ar",
@@ -187,14 +197,16 @@ function EncounterEditor({
     <>
       {kind === "diagnosis" && <State resource={catalog}>{null}</State>}
       <CommandForm
+        actionsTarget={actionsTarget}
         className="encounter-form"
         editFirst={!!current}
         editKey={`${draftKey}:${current?.id}:${current?.version}`}
         reset={false}
         draft={fields}
         disabled={
-          kind === "diagnosis" &&
-          (catalog.loading || !!catalog.error || !catalog.data)
+          disabled ||
+          (kind === "diagnosis" &&
+            (catalog.loading || !!catalog.error || !catalog.data))
         }
         onDraft={retain}
         onSubmit={async (v) => {
@@ -340,11 +352,7 @@ function EncounterEditor({
               }))}
             />
             {!choices.length && !catalog.loading && !catalog.error && (
-              <p className="wide muted">
-                {ar
-                  ? "أضف التشخيصات وفعّلها من إعدادات النظام ← التشخيصات."
-                  : "Add and enable diagnoses in system settings → Diagnoses."}
-              </p>
+              <p className="wide muted">{emptyDataText(ar)}</p>
             )}
             <Field
               name="description"

@@ -1,0 +1,100 @@
+.notification-alert-stack {
+  position: fixed;
+  top: calc(var(--system-header-height, 68px) + 16px);
+  inset-inline-end: 20px;
+  z-index: 90;
+  display: grid;
+  gap: 10px;
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - var(--system-header-height, 68px) - 32px);
+  overflow-y: auto;
+  color: var(--text);
+  pointer-events: none;
+}
+.notification-popup,
+.notification-audio-help {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--teal);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+}
+.notification-popup > svg,
+.notification-audio-help > svg {
+  flex-shrink: 0;
+  color: var(--teal);
+  margin-top: 4px;
+}
+.notification-popup > div,
+.notification-audio-help > div {
+  min-width: 0;
+  flex: 1;
+}
+.notification-popup strong {
+  display: block;
+  font-size: var(--font-size-label);
+  overflow-wrap: anywhere;
+}
+.notification-popup small {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+.notification-popup > button,
+.notification-audio-help > button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 4px;
+  flex-shrink: 0;
+}
+.notification-audio-help p {
+  margin: 0 0 10px;
+  font-size: var(--font-size-small);
+}
+.notification-audio-help p[role="status"] {
+  margin: 10px 0 0;
+  color: var(--muted);
+}
+.notification-panel .notification-panel-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-block: 10px;
+  border-block-end: 1px solid var(--border);
+}
+.notification-panel .notification-panel-actions > span {
+  font-size: var(--font-size-small);
+  color: var(--muted);
+}
+.notification-panel .notification-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+}
+.notification-panel .notification-pagination span {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+.notification-panel .notification-inline-error {
+  margin-block: 10px;
+  color: var(--danger);
+  font-size: var(--font-size-small);
+}
+.notification-alert-stack button:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+}
+@media (max-width: 600px) {
+  .notification-alert-stack {
+    inset-inline-end: 16px;
+  }
+}

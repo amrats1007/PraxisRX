@@ -12,7 +12,7 @@
 .clinical-intake-card .form-grid > fieldset {
   display: block;
   padding-block-end: 24px;
-  border-block-end: 1px solid var(--border);
+  border-block-end: 0;
 }
 .clinical-complaint-card .form-grid {
   padding-block-end: 24px;

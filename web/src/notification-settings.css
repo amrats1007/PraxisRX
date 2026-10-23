@@ -1,0 +1,256 @@
+.notification-settings {
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+}
+.notification-settings-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.notification-settings-tabs button {
+  flex: 1 1 145px;
+  min-width: 0;
+  justify-content: center;
+}
+.notification-settings-tabs button[aria-selected="true"] {
+  color: var(--on-primary, #fff);
+  background: var(--primary, #145b70);
+  border-color: var(--primary, #145b70);
+}
+.notification-settings-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  padding: 14px 16px;
+  background: var(--surface-soft, var(--surface));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.notification-settings-summary > strong {
+  color: var(--primary, #145b70);
+}
+.notification-settings-summary small {
+  flex-basis: 100%;
+}
+.notification-settings .form-grid > fieldset {
+  display: block;
+}
+.notification-settings .form-actions {
+  margin-top: 16px;
+}
+.notification-settings .form-grid > fieldset > .notification-settings-grid {
+  margin-block: 16px;
+}
+.notification-settings-panel {
+  min-width: 0;
+}
+.notification-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.notification-settings-block {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.notification-settings-block h3 {
+  margin: 0 0 12px;
+}
+.notification-settings-block p:last-child {
+  margin-bottom: 0;
+}
+.notification-settings-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  cursor: pointer;
+}
+.notification-settings-toggle input {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 auto;
+  accent-color: var(--primary, #145b70);
+}
+.notification-settings-fields {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.notification-settings-fields > .field {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.notification-settings-fields input,
+.notification-settings-fields select,
+.notification-settings .field input,
+.notification-settings .field select {
+  width: 100%;
+  min-width: 0;
+}
+.notification-settings-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.notification-settings-rule {
+  padding: 14px;
+  margin-top: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.notification-settings-rule-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.notification-settings-rule-heading p {
+  margin: 4px 0;
+}
+.notification-settings-rule-fields {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+.notification-settings-rule-fields .field {
+  min-width: 0;
+  font-size: 0.88rem;
+}
+.notification-settings-rule-fields select {
+  width: 100%;
+  min-width: 0;
+}
+.notification-settings-rule-fields small {
+  color: var(--muted);
+}
+.notification-settings-rule[data-disabled="true"] {
+  border-inline-start: 4px solid var(--muted, #64748b);
+}
+.notification-settings-category {
+  margin-top: 16px;
+}
+.notification-settings-category > summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 12px 0;
+}
+.notification-settings-category .notification-settings-category-rule {
+  background: var(--surface-soft, var(--surface));
+}
+.notification-settings-bulk {
+  padding: 12px;
+  margin: 12px 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.notification-settings-account {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin: 12px 0;
+}
+.notification-settings-account .notification-settings-fields {
+  margin-top: 10px;
+}
+.notification-settings-history {
+  display: grid;
+  gap: 12px;
+}
+.notification-settings-decision {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  display: grid;
+  gap: 7px;
+}
+.notification-settings-decision header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.notification-settings-decision p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.notification-settings-channel-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.notification-settings-channel-list span {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 5px 10px;
+}
+.notification-settings-channel-list span[data-active="true"] {
+  color: var(--primary, #145b70);
+  font-weight: 700;
+}
+.notification-settings-local-preview {
+  position: fixed;
+  inset-block-end: 24px;
+  inset-inline-end: 24px;
+  width: min(370px, calc(100vw - 32px));
+  z-index: 2400;
+  padding: 18px;
+  border: 1px solid var(--primary, #145b70);
+  border-inline-start-width: 5px;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 45px #0003;
+}
+.notification-settings-local-preview strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.notification-settings-local-preview p {
+  margin: 8px 0 12px;
+}
+.notification-settings [role="tabpanel"]:focus {
+  outline: none;
+}
+@media (max-width: 900px) {
+  .notification-settings-rule-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .notification-settings-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .notification-settings-rule-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .notification-settings-tabs button {
+    flex-basis: 120px;
+    font-size: 0.88rem;
+  }
+  .notification-settings-block,
+  .notification-settings-rule {
+    padding: 12px;
+  }
+  .notification-settings-fields {
+    align-items: stretch;
+  }
+  .notification-settings-fields > .field {
+    flex-basis: 100%;
+  }
+}

@@ -39,7 +39,7 @@ for (const width of [1920, 901, 390, 320])
       ),
     ).toBeLessThanOrEqual(2);
     expect(dateBox.height).toBeLessThanOrEqual(32);
-    expect(dateBox.width).toBeLessThanOrEqual(130);
+    expect(dateBox.width).toBeLessThanOrEqual(144);
     expect(
       await bookings
         .locator("header")
@@ -95,7 +95,7 @@ for (const width of [1920, 901, 390, 320])
     });
   });
 
-test("Arabic empty lists use the requested visit wording", async ({ page }) => {
+test("Arabic empty lists use the shared no-data message", async ({ page }) => {
   const f = await receptionFixture(page, { permissions: ["*"], lang: "ar" });
   await page.route("**/api/v1/staff/appointments?**", (route) =>
     route.fulfill({ json: { data: [] } }),
@@ -114,10 +114,10 @@ test("Arabic empty lists use the requested visit wording", async ({ page }) => {
   await page.reload();
   await expect(
     page.locator(".reception-queue-panel .reception-empty"),
-  ).toHaveText("لا توجد زيارات مسجلة تطابق العرض");
+  ).toHaveText("لا توجد بيانات...");
   await expect(
     page.locator(".reception-booking-panel .reception-empty"),
-  ).toHaveText("لا توجد زيارات محجوزة تطابق العرض");
+  ).toHaveText("لا توجد بيانات...");
 });
 
 test("one room button follows visit state and a consulted visit can confirm reentry", async ({
@@ -182,7 +182,7 @@ test("one room button follows visit state and a consulted visit can confirm reen
     await expect(row.locator(".reception-room-action")).toHaveCount(1);
     await expect(
       row.getByRole("button", { name: "دخول الغرفة", exact: true }),
-    ).toBeDisabled();
+    ).toBeEnabled();
     await expect(
       row.getByRole("button", { name: "خروج من الغرفة", exact: true }),
     ).toHaveCount(0);

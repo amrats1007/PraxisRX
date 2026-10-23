@@ -15,6 +15,83 @@ const record = (id: string, visitId: string, extra = {}) => ({
   ...extra,
 });
 
+test("previous medical history previews every saved narrative field", () => {
+  const entries = clinicalHistoryEntries({
+    tab: "clinicalProfile",
+    currentVisit,
+    records: [
+      record("history", "old", {
+        kind: "longitudinal_history",
+        body: {
+          profile: {
+            birthHistory: "Birth details",
+            medicalHistory: "Previous illness details",
+            surgicalHistory: "Previous surgery details",
+            familyHistory: "Family details",
+          },
+        },
+      }),
+    ],
+  });
+  expect(clinicalHistorySummary(entries[0], "clinicalProfile", false)).toBe(
+    "Birth details · Previous illness details · Previous surgery details · Family details",
+  );
+});
+
+test("previous configured medical history preserves saved labels, options, zero and false", () => {
+  const entries = clinicalHistoryEntries({
+    tab: "clinicalProfile",
+    currentVisit,
+    records: [
+      record("history", "old", {
+        kind: "longitudinal_history",
+        body: {
+          profile: {
+            historyFields: [
+              {
+                id: "symptoms",
+                nameAr: "التاريخ المسجل",
+                nameEn: "Recorded history",
+                type: "textarea",
+              },
+              {
+                id: "count",
+                nameAr: "المرات السابقة",
+                nameEn: "Previous count",
+                type: "number",
+              },
+              {
+                id: "exposure",
+                nameAr: "تعرض سابق",
+                nameEn: "Previous exposure",
+                type: "checkbox",
+              },
+              {
+                id: "course",
+                nameAr: "النمط",
+                nameEn: "Course",
+                type: "select",
+                options: [
+                  { id: "episodic", nameAr: "متقطع", nameEn: "Episodic" },
+                ],
+              },
+            ],
+            historyAnswers: {
+              symptoms: "Saved illness details",
+              count: 0,
+              exposure: false,
+              course: "episodic",
+            },
+          },
+        },
+      }),
+    ],
+  });
+  expect(clinicalHistorySummary(entries[0], "clinicalProfile", true)).toBe(
+    "التاريخ المسجل: Saved illness details · المرات السابقة: 0 · تعرض سابق: لا · النمط: متقطع",
+  );
+});
+
 test("previous diagnoses group by visit and retain every saved revision in details", () => {
   const entries = clinicalHistoryEntries({
     tab: "diagnosis",

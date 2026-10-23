@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { type Row } from "./api";
 import { Badge, Card, State, date, useApp, useResource } from "./ui";
 import { hasPermission } from "./workspace-model";
@@ -41,9 +42,7 @@ export function PatientVisitHistory({
         </Card>
       ))}
       {visits.data?.length === 0 && (
-        <p className="callout">
-          {ar ? "لا توجد زيارات محفوظة" : "No saved visits"}
-        </p>
+        <p className="callout">{emptyDataText(ar)}</p>
       )}
       {visits.hasMore && (
         <button disabled={visits.loadingMore} onClick={visits.loadMore}>

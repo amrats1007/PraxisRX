@@ -32,6 +32,24 @@
   gap: 0.65rem;
   padding-block: 0.65rem;
 }
+.form-actions > .data-lock-state,
+.record-action-row > .data-lock-state {
+  padding-block: 0;
+}
+.form-actions:has(> .data-lock-state),
+.record-action-row {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+.record-action-row {
+  display: flex;
+  margin-block-start: 12px;
+}
+.record-action-row > .form-actions {
+  padding: 0;
+  margin: 0;
+}
 .account-search {
   margin-block-end: 1rem;
 }

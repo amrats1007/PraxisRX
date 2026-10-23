@@ -230,7 +230,28 @@ export function clinicalHistorySummary(
           ...(profile.chronicConditions || []),
         ].map((row: Row) => row.name),
       );
-      text.push(profile.birthHistory, profile.familyHistory);
+      const answers: Row = {
+        birthHistory: profile.birthHistory,
+        medicalHistory: profile.medicalHistory,
+        surgicalHistory: profile.surgicalHistory,
+        familyHistory: profile.familyHistory,
+        ...profile.historyAnswers,
+      };
+      for (const [key, value] of Object.entries(answers)) {
+        if (
+          value === undefined ||
+          value === null ||
+          value === "" ||
+          (Array.isArray(value) && !value.length)
+        )
+          continue;
+        const field = profile.historyFields?.find(
+          (item: Row) => item.id === key,
+        );
+        if (["allergies", "chronic_conditions"].includes(field?.type)) continue;
+        const answer = examinationAnswer(field || {}, value, ar);
+        text.push(field ? `${examinationLabel(field, ar)}: ${answer}` : answer);
+      }
     } else
       text.push(
         body.vaccineName ||

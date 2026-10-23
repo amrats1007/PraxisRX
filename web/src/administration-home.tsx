@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, Search, ShieldCheck } from "lucide-react";
 import { useApp } from "./ui";
@@ -116,9 +117,7 @@ export function AdministrationHome() {
       )}
       {visible.length > 0 && filtered.length === 0 && (
         <p className="empty" role="status">
-          {ar
-            ? "لا توجد تطبيقات تطابق البحث."
-            : "No applications match your search."}
+          {emptyDataText(ar)}
         </p>
       )}
     </div>

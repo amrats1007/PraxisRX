@@ -772,7 +772,7 @@ test("directory add patient uses the desk patient-only registration dialog", asy
   expect(writes).toHaveLength(1);
 });
 
-test("header places install before workspace and chat before notifications and sign out", async ({
+test("header places workspace switch beside the workspace name and chat before notifications and sign out", async ({
   page,
 }) => {
   await directory(page, "ar");
@@ -782,9 +782,13 @@ test("header places install before workspace and chat before notifications and s
       buttons.map((button) => button.getAttribute("aria-label")),
     );
   expect(order.indexOf("تثبيت التطبيق")).toBeGreaterThanOrEqual(0);
-  expect(order.indexOf("فتح مساحة الإدارة")).toBe(
-    order.indexOf("تثبيت التطبيق") + 1,
-  );
+  await expect(
+    page.locator(".system-header-workspace").getByRole("button", {
+      name: "فتح مساحة الإدارة",
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect(order).not.toContain("فتح مساحة الإدارة");
   expect(order.indexOf("الإشعارات")).toBe(order.indexOf("الرسائل") + 1);
   expect(order.indexOf("تسجيل الخروج")).toBe(order.indexOf("الإشعارات") + 1);
 });
@@ -919,3 +923,134 @@ test("doctor patient navigation retains the dedicated patient-file workspace", a
   await expect(page).toHaveURL(/\/staff\/patient-file$/);
   await expect(page.locator(".patient-file")).toBeVisible();
 });
+
+for (const lang of ["ar", "en"] as const)
+  for (const width of [390, 1440])
+    test(`${lang} previous visits show total room time across re-entry at ${width}px`, async ({
+      page,
+    }, testInfo) => {
+      await page.clock.setFixedTime(new Date("2026-10-01T10:00:00Z"));
+      const f = await directory(page, lang, width, ["patients.read"]);
+      const visit = {
+        id: "room-history",
+        status: "post_consultation",
+        createdAt: "2026-10-01T08:00:00Z",
+        roomSessions: [
+          {
+            enteredAt: "2026-10-01T09:10:00Z",
+            exitedAt: "2026-10-01T09:25:00Z",
+          },
+          {
+            enteredAt: "2026-10-01T12:30:00+03:00",
+            exitedAt: "2026-10-01T12:37:30+03:00",
+          },
+        ],
+      };
+      await page.route("**/api/v1/staff/visits?**", (route) =>
+        route.fulfill({ json: { data: [visit] } }),
+      );
+      await page
+        .getByRole("button", { name: "Directory patient", exact: true })
+        .click();
+      await page
+        .getByRole("button", {
+          name: lang === "ar" ? "الزيارات السابقة" : "Previous visits",
+          exact: true,
+        })
+        .click();
+      const profile = page.locator(".patient-profile");
+      const duration = profile
+        .getByRole("row")
+        .filter({
+          has: page.getByRole("rowheader", {
+            name:
+              lang === "ar"
+                ? "إجمالي الوقت بغرفة الكشف"
+                : "Total time in examination room",
+            exact: true,
+          }),
+        })
+        .getByRole("cell");
+      await expect(duration).toHaveText("00:22:30");
+      await page.clock.setFixedTime(new Date("2026-10-01T11:00:00Z"));
+      await expect(duration).toHaveText("00:22:30");
+      await page.reload();
+      await page
+        .getByRole("button", { name: "Directory patient", exact: true })
+        .click();
+      await page
+        .getByRole("button", {
+          name: lang === "ar" ? "الزيارات السابقة" : "Previous visits",
+          exact: true,
+        })
+        .click();
+      await expect(duration).toHaveText("00:22:30");
+      expect(f.writes).toHaveLength(0);
+      expect(
+        await profile.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      ).toBe(true);
+      await profile.screenshot({
+        path: testInfo.outputPath(`room-time-${lang}-${width}.png`),
+      });
+    });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} previous visit total adds the active session and stops after room exit`, async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date("2026-10-01T09:40:00Z"));
+    const f = await directory(page, lang);
+    const visit = {
+      id: "active-room-history",
+      status: "in_room",
+      createdAt: "2026-10-01T08:00:00Z",
+      roomSessions: [
+        { enteredAt: "2026-10-01T09:10:00Z", exitedAt: "2026-10-01T09:25:00Z" },
+        { enteredAt: "2026-10-01T09:30:00Z", exitedAt: null as string | null },
+      ],
+    };
+    await page.route("**/api/v1/staff/visits?**", (route) =>
+      route.fulfill({ json: { data: [visit] } }),
+    );
+    await page
+      .getByRole("button", { name: "Directory patient", exact: true })
+      .click();
+    await page
+      .getByRole("button", {
+        name: lang === "ar" ? "الزيارات السابقة" : "Previous visits",
+        exact: true,
+      })
+      .click();
+    const duration = page
+      .locator(".patient-profile")
+      .getByRole("row")
+      .filter({
+        has: page.getByRole("rowheader", {
+          name:
+            lang === "ar"
+              ? "إجمالي الوقت بغرفة الكشف"
+              : "Total time in examination room",
+          exact: true,
+        }),
+      })
+      .getByRole("cell");
+    await expect(duration).toHaveText("00:25:00");
+    await page.clock.setFixedTime(new Date("2026-10-01T09:40:03Z"));
+    await expect(duration).toHaveText("00:25:03");
+    visit.status = "post_consultation";
+    visit.roomSessions[1].exitedAt = "2026-10-01T09:40:03Z";
+    await page.reload();
+    await page
+      .getByRole("button", { name: "Directory patient", exact: true })
+      .click();
+    await page
+      .getByRole("button", {
+        name: lang === "ar" ? "الزيارات السابقة" : "Previous visits",
+        exact: true,
+      })
+      .click();
+    await expect(duration).toHaveText("00:25:03");
+    await page.clock.setFixedTime(new Date("2026-10-01T10:30:00Z"));
+    await expect(duration).toHaveText("00:25:03");
+    expect(f.writes).toHaveLength(0);
+  });

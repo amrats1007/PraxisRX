@@ -912,6 +912,9 @@ func (s *Service) saveSetting(w http.ResponseWriter, r *http.Request) {
 			return map[string]any{"version": version, "value": value}, nil
 		}
 		_, err = tx.Exec("INSERT INTO settings(key,value,version,updated_at) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,version=excluded.version,updated_at=excluded.updated_at", key, string(value), version+1, core.Time(s.e.Now()))
+		if err == nil && key == "schedule" {
+			_, err = tx.ExecContext(ctx, "INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES(?,?,'holiday.calendar.changed','availability',?)", core.ID(), a.ID, core.Time(s.e.CommandTime(tx)))
+		}
 		return map[string]any{"version": version + 1, "value": value}, err
 	})
 	core.Handle(w, r, projectSettingResult(a, key, result), err)

@@ -65,6 +65,7 @@
   }
 
   .system-header .system-header-actions > button,
+  .system-header .workspace-switch,
   .system-header .preference-controls button,
   .system-header .notifications > button {
     color: var(--header-text);
@@ -73,6 +74,7 @@
   }
 
   .system-header .system-header-actions > button:hover,
+  .system-header .workspace-switch:hover,
   .system-header .preference-controls button:hover,
   .system-header .notifications > button:hover {
     background: var(--header-bg);

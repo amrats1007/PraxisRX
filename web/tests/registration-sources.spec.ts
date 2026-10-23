@@ -234,7 +234,8 @@ test("registration uses configured choices defaults and disabled-source history"
   await dialog.getByRole("button", { name: "حجز زيارة", exact: true }).click();
   await expect(source).toHaveValue("guardian");
   await source.selectOption("referral");
-  await dialog.getByLabel("التاريخ", { exact: true }).fill("2026-10-22");
+  const bookingDate = dialog.getByLabel("التاريخ", { exact: true });
+  await bookingDate.fill((await bookingDate.getAttribute("min"))!);
   let body: any;
   await page.route("**/api/v1/staff/appointments", (route) => {
     if (route.request().method() !== "POST") return route.fallback();

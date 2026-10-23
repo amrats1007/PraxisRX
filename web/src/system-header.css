@@ -61,6 +61,14 @@ html {
   flex-basis: 180px;
 }
 
+.system-header .system-header-workspace {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .system-header .brand {
   flex: 0 1 auto;
   max-width: 100%;
@@ -380,8 +388,11 @@ html {
     gap: 4px 10px;
   }
 
-  .system-header .system-header-marker {
+  .system-header .system-header-workspace {
     flex-basis: 100%;
+  }
+
+  .system-header .system-header-marker {
     padding-inline-start: 0;
     border-inline-start: 0;
     font-size: var(--font-size-small);

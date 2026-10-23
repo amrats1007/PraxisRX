@@ -116,6 +116,8 @@ for (const scenario of [
   "saved revision",
   "merged patient",
   "legacy without create",
+  "new visit with legacy history",
+  "new visit with previous visit history",
   "exact visit record",
   "new visit from restricted history",
 ] as const)
@@ -168,8 +170,17 @@ for (const scenario of [
                     ? [legacy]
                     : []
                 : path.endsWith("/clinical-profiles") &&
-                    scenario === "legacy without create"
-                  ? legacy
+                    [
+                      "legacy without create",
+                      "new visit with legacy history",
+                      "new visit with previous visit history",
+                    ].includes(scenario)
+                  ? {
+                      ...legacy,
+                      ...(scenario === "new visit with previous visit history"
+                        ? { visitId: "previous-visit" }
+                        : {}),
+                    }
                   : null,
             },
           });
@@ -192,6 +203,9 @@ for (const scenario of [
     await page.addScriptTag({ content: code });
     if (scenario === "legacy without create") {
       await expect(page.locator(".medical-history-card")).toContainText(
+        "Unknown",
+      );
+      await expect(page.locator(".medical-history-card")).not.toContainText(
         "Legacy history",
       );
       await expect(
@@ -201,6 +215,29 @@ for (const scenario of [
         "requires permission to create",
       );
       expect(writes).toEqual([]);
+      return;
+    }
+    if (
+      scenario === "new visit with legacy history" ||
+      scenario === "new visit with previous visit history"
+    ) {
+      const birth = page.locator('[name="birthHistory"]');
+      await expect(birth).toHaveValue("");
+      await expect(birth).toBeEditable();
+      await birth.fill("New independent visit history");
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(birth).toBeDisabled();
+      expect(writes).toHaveLength(1);
+      expect(writes[0]).toMatchObject({
+        path: "/api/v1/staff/clinical-profiles",
+        body: {
+          patientId: "synthetic-child",
+          visitId: "selected-visit",
+          profile: { birthHistory: "New independent visit history" },
+        },
+      });
+      expect(writes[0].body.sourceId).toBeUndefined();
+      expect(writes[0].body.version).toBeUndefined();
       return;
     }
     if (scenario === "exact visit record") {

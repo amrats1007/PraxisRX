@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/misktech/praxisrx/internal/core"
+	"github.com/misktech/praxisrx/internal/holidays"
 )
 
 type appointmentSwapInput struct {
@@ -145,6 +146,9 @@ func (s *Service) swapAppointments(w http.ResponseWriter, r *http.Request) {
 				return nil, core.E("invalid_visit_type", 400)
 			}
 			booking.end = booking.start.Add(booking.duration)
+			if err = s.requireHolidayInterval(ctx, tx, holidays.Reschedule, booking.start, booking.end); err != nil {
+				return nil, err
+			}
 		}
 		updated := []map[string]any{}
 		for _, booking := range proposed {

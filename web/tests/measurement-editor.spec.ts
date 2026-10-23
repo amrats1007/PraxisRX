@@ -203,6 +203,80 @@ for (const lang of ["ar", "en"] as const) {
     await expect(policy).not.toBeChecked();
   });
 
+  test(`${lang} complaint room entry policy is independent, saved, cancelled and restored`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const { writes } = await fixture(
+      page,
+      ["settings.manage", "settings.create", "settings.delete"],
+      lang,
+    );
+    const editor = page.locator(".vitals-settings");
+    const complaint = editor.getByRole("checkbox", {
+      name: ar
+        ? "السماح بدخول غرفة الكشف بدون إدخال الشكوى"
+        : "Allow room entry without entering a complaint",
+      exact: true,
+    });
+    const measurements = editor.locator(
+      '[name="allowRoomEntryWithoutMeasurements"]',
+    );
+    const edit = () =>
+      editor
+        .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+        .click();
+    const save = () =>
+      editor
+        .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+        .click();
+    await expect(complaint).toBeDisabled();
+    await expect(complaint).not.toBeChecked();
+    await expect(
+      editor.getByRole("tab", {
+        name: ar ? "الشكوى" : "Complaint",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await edit();
+    await complaint.check();
+    await expect(measurements).not.toBeChecked();
+    await editor
+      .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
+      .click();
+    await expect(complaint).not.toBeChecked();
+    expect(writes).toEqual([]);
+    await edit();
+    await complaint.check();
+    await save();
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0]).toMatchObject({
+      version: 7,
+      value: { allowRoomEntryWithoutComplaint: true, fields: initialFields },
+    });
+    expect(writes[0].value.allowRoomEntryWithoutMeasurements).not.toBe(true);
+    await page.reload();
+    await expect(complaint).toBeChecked();
+    await expect(complaint).toBeDisabled();
+    await expect(measurements).not.toBeChecked();
+    await edit();
+    await measurements.check();
+    await complaint.uncheck();
+    await save();
+    await expect.poll(() => writes.length).toBe(2);
+    expect(writes[1]).toMatchObject({
+      version: 8,
+      value: {
+        allowRoomEntryWithoutComplaint: false,
+        allowRoomEntryWithoutMeasurements: true,
+        fields: initialFields,
+      },
+    });
+    await page.reload();
+    await expect(complaint).not.toBeChecked();
+    await expect(measurements).toBeChecked();
+  });
+
   test(`${lang} measurements have immutable keys, typed linked fields, height posture, and separate complaint management`, async ({
     page,
   }) => {
@@ -254,7 +328,7 @@ for (const lang of ["ar", "en"] as const) {
     });
     await editor
       .getByRole("tab", {
-        name: ar ? "الشكوى الرئيسية" : "Chief complaint",
+        name: ar ? "الشكوى" : "Complaint",
         exact: true,
       })
       .click();

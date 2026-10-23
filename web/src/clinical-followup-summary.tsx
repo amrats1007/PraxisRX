@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { useEffect, useState } from "react";
 import { FlaskConical, Syringe } from "lucide-react";
 import { parse, type Row } from "./api";
@@ -130,9 +131,7 @@ export function ClinicalFollowupSummary({
           (value, index, values) => value && values.indexOf(value) === index,
         )
         .join(" · ")
-    : ar
-      ? "لا يوجد تطعيم قادم مسجل."
-      : "No upcoming vaccination recorded.";
+    : emptyDataText(ar);
   const orderText = (order: Row) => {
     const result = parse(order.result);
     return [
@@ -212,9 +211,7 @@ export function ClinicalFollowupSummary({
             text={
               previousTests.length
                 ? previousTests.map(orderText).join(" | ")
-                : ar
-                  ? "لا توجد فحوصات مطلوبة من الزيارة السابقة."
-                  : "No tests ordered at the previous visit."
+                : emptyDataText(ar)
             }
             details={
               previousTests.length

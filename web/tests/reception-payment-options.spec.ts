@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { buildSync } from "esbuild";
+import { allAllowedHolidayAvailability } from "./helpers/holiday-availability-fixture";
 
 test.use({ serviceWorkers: "block" });
 const code = buildSync({
@@ -94,6 +95,15 @@ async function fixture(page: Page, lang: "ar" | "en" = "en") {
         return route.fulfill({ json: { data } });
       }
       let data: any = [];
+      if (path.endsWith("/holidays/availability"))
+        return route.fulfill({
+          json: {
+            data: allAllowedHolidayAvailability(
+              new URL(req.url()),
+              "2030-01-15",
+            ),
+          },
+        });
       if (path.endsWith("/reception/booking-position"))
         data = {
           day: new URL(req.url()).searchParams.get("day") || "2030-01-15",

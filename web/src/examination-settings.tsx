@@ -1,3 +1,5 @@
+import { emptyDataText } from "./i18n";
+import { FormActionControls } from "./form-action-controls";
 import {
   useApplicationMutation,
   useApplicationOperation,
@@ -488,16 +490,11 @@ export function ExaminationSettings({
               </section>
             </div>
           ) : (
-            <p className="empty">
-              {ar
-                ? medicalHistory
-                  ? "لا توجد بنود مفعّلة للتاريخ المرضى. أضف بندًا لإعداد النموذج."
-                  : "لا توجد بنود فحص. أضف أول بند لبدء إعداد النموذج."
-                : "No examination fields. Add the first field to configure the form."}
-            </p>
+            <p className="empty">{emptyDataText(ar)}</p>
           )}
         </div>
         <div className="form-actions">
+          <FormActionControls />
           {edit.locked ? (
             <FormEditButton
               lang={lang}

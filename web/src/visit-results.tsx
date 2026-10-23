@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { useId, useState } from "react";
 import {
   CalendarDays,
@@ -146,11 +147,7 @@ export function VisitResults({
         </div>
         <State resource={tests}>
           {!tests.data?.length && (
-            <p className="visit-results-empty">
-              {ar
-                ? "لا توجد فحوصات مطلوبة لهذا المريض."
-                : "No ordered tests for this patient."}
-            </p>
+            <p className="visit-results-empty">{emptyDataText(ar)}</p>
           )}
           {(tests.data || []).map((test, index) => (
             <ResultHistoryCard
@@ -390,11 +387,7 @@ export function VisitResults({
         )}
         <State resource={external}>
           {!external.data?.length && (
-            <p className="visit-results-empty">
-              {ar
-                ? "لا توجد نتائج خارجية مسجلة لهذا المريض."
-                : "No external results recorded for this patient."}
-            </p>
+            <p className="visit-results-empty">{emptyDataText(ar)}</p>
           )}
           {(external.data || []).map((x) => (
             <ExternalResultCard key={x.id} id={x.id} compact={compact} />

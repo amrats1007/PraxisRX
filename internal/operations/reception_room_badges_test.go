@@ -38,6 +38,18 @@ func TestReceptionRoomBadgesIncludeClinicalPatientAddress(t *testing.T) {
 					t.Fatal("room gender differs from the clinical visit", room, visit)
 				}
 			}
+			code, dashboard := h.call("staff", "GET", "dashboard?limit=1", "", "")
+			if code != 200 {
+				t.Fatal(code, dashboard)
+			}
+			data := dashboard["data"].(map[string]any)
+			for _, room := range []map[string]any{data["rooms"].([]any)[0].(map[string]any), data["queue"].([]any)[0].(map[string]any)} {
+				for _, key := range []string{"patientDob", "patientDobEstimated", "patientGender", "patientAddress"} {
+					if room[key] != visit[key] {
+						t.Fatalf("doctor home lost the visit patient's %s: room=%v visit=%v", key, room, visit)
+					}
+				}
+			}
 		})
 	}
 }

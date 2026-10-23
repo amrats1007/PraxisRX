@@ -522,6 +522,8 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 			return PermissionRequirements{"settings.create", "settings.manage", "settings.delete"}, nil
 		}
 		return one("settings.manage")
+	case "notification.policy.update":
+		return one("settings.manage")
 	case "user.create":
 		if text("portal") == "guardian" && a.Can("guardians.create") {
 			return one("guardians.create")

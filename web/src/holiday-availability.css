@@ -1,0 +1,109 @@
+.holiday-date-field {
+  position: relative;
+  min-width: 0;
+}
+.holiday-date-time {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, 0.6fr);
+  gap: 0.75rem;
+}
+.holiday-date-control {
+  display: flex;
+  gap: 0.4rem;
+  align-items: stretch;
+}
+.holiday-date-control input {
+  min-width: 0;
+  width: 100%;
+}
+.holiday-date-control > button {
+  flex: 0 0 auto;
+  padding: 0.5rem 0.65rem;
+}
+.holiday-calendar {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 100%;
+  z-index: 35;
+  width: min(22rem, calc(100vw - 2rem));
+  padding: 0.85rem;
+  border: 1px solid var(--border, #bccbd3);
+  background: var(--panel, var(--surface, #fff));
+  color: var(--text, #15384a);
+  border-radius: 0.8rem;
+  box-shadow: 0 0.8rem 2rem #1234422b;
+}
+.holiday-calendar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin-bottom: 0.65rem;
+}
+.holiday-calendar-heading button {
+  padding: 0.35rem;
+}
+.holiday-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.2rem;
+}
+.holiday-calendar-grid small {
+  text-align: center;
+  padding-block: 0.3rem;
+  font-size: 0.7rem;
+}
+.holiday-calendar-grid button {
+  display: block;
+  min-height: 2.15rem;
+  padding: 0.25rem;
+  text-align: center;
+  border: 1px solid transparent;
+  border-radius: 0.4rem;
+}
+.holiday-calendar-grid button.holiday {
+  border-color: #b98b37;
+  text-decoration: underline;
+  text-underline-offset: 0.35rem;
+}
+.holiday-calendar-grid button[aria-pressed="true"] {
+  background: #15586a;
+  color: #fff;
+  border-color: #15586a;
+  font-weight: 800;
+}
+.holiday-calendar-grid button.adjacent {
+  opacity: 0.55;
+}
+.holiday-calendar-grid button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  background: var(--surface-muted, #edf1f2);
+  color: var(--text-muted, #596e79);
+}
+.holiday-calendar-grid button:focus-visible {
+  outline: 3px solid #208392;
+  outline-offset: 1px;
+}
+.holiday-status {
+  font-size: 0.78rem;
+  line-height: 1.7;
+  color: var(--text-muted, #536873);
+}
+.holiday-status:empty {
+  display: none;
+}
+.holiday-status button {
+  font-size: inherit;
+  padding: 0.2rem 0.4rem;
+}
+.holiday-error {
+  color: var(--text, #15384a);
+}
+@media (max-width: 480px) {
+  .holiday-calendar {
+    position: relative;
+    margin-top: 0.5rem;
+    top: auto;
+  }
+}

@@ -1,4 +1,8 @@
 export type Lang = "ar" | "en";
+export const emptyDataText = (ar: boolean) =>
+  ar ? "لا توجد بيانات..." : "No data...";
+export const loadingDataText = (ar: boolean) =>
+  ar ? "جار تحميل البيانات..." : "Loading data...";
 // Product numbers always use 0-9 while labels, month names and direction stay localized.
 export const displayLocale = (lang: Lang) =>
   lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB-u-nu-latn";
@@ -107,8 +111,8 @@ export const dictionary = {
     cancel: "إلغاء",
     search: "بحث",
     new: "إضافة",
-    loading: "جارٍ التحميل…",
-    empty: "لا توجد بيانات لعرضها",
+    loading: loadingDataText(true),
+    empty: emptyDataText(true),
     refresh: "تحديث",
     logout: "تسجيل الخروج",
     welcome: "أهلاً بك",
@@ -241,8 +245,8 @@ export const dictionary = {
     cancel: "Cancel",
     search: "Search",
     new: "Add",
-    loading: "Loading…",
-    empty: "No data to display",
+    loading: loadingDataText(false),
+    empty: emptyDataText(false),
     refresh: "Refresh",
     logout: "Sign out",
     welcome: "Welcome",

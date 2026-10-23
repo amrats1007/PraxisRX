@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Bell, Check, X } from "lucide-react";
-import { api, waitForSessionRotation, type Actor, type Row, list } from "./api";
-import { Action, date, Empty, State, useApp, useResource } from "./ui";
+import { api, waitForSessionRotation, type Actor, type Row } from "./api";
 
 import { eventScopes } from "./event-scopes";
 export function useLive(
@@ -78,8 +76,14 @@ export function useLive(
         if (stopped) return;
         attempt = 0;
         setLive(true);
+        window.dispatchEvent(
+          new CustomEvent("praxisrx-live-connected", {
+            detail: { userId: actor.id, portal: actor.portal },
+          }),
+        );
         void room();
         callbacks.current.onEpochs([
+          "holiday-availability",
           "notifications",
           "reception",
           "dashboard",
@@ -149,6 +153,11 @@ export function useLive(
       socket.onclose = async () => {
         setLive(false);
         if (stopped) return;
+        window.dispatchEvent(
+          new CustomEvent("praxisrx-live-disconnected", {
+            detail: { userId: actor.id, portal: actor.portal },
+          }),
+        );
         // Password changes rotate the cookie while an existing socket still
         // carries its old token. Recheck the current HTTP session before
         // deciding whether to sign out, including policy-violation closes.
@@ -204,109 +213,4 @@ export function useLive(
   ]);
   return live;
 }
-export function Notifications() {
-  const { actor, lang } = useApp();
-  const [open, setOpen] = useState(false);
-  const allowed = !!actor;
-  const r = useResource<Row[]>(
-    allowed ? "/" + actor!.portal + "/notifications" : null,
-  );
-  if (!allowed) return null;
-  const events = list(r.data).slice().reverse();
-  const unread = events.filter((event) => !event.read).length;
-  return (
-    <div className="notifications">
-      <button
-        aria-label={lang === "ar" ? "الإشعارات" : "Notifications"}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <Bell size={18} />
-        {unread > 0 && <span className="notification-count">{unread}</span>}
-      </button>
-      {open && (
-        <section className="notification-panel">
-          <div className="card-title">
-            <h2>{lang === "ar" ? "الإشعارات" : "Notifications"}</h2>
-            <button
-              onClick={() => setOpen(false)}
-              aria-label={
-                lang === "ar" ? "إغلاق الإشعارات" : "Close notifications"
-              }
-            >
-              <X size={15} />
-            </button>
-          </div>
-          <State resource={r}>
-            {events.length ? (
-              events.map((event) => (
-                <article key={event.id} className={event.read ? "read" : ""}>
-                  <div>
-                    <strong>{eventTitle(event.action, lang)}</strong>
-                    <small>{date(event.createdAt, lang)}</small>
-                  </div>
-                  {!event.read && (
-                    <Action
-                      path={
-                        "/" +
-                        actor!.portal +
-                        "/notifications/" +
-                        event.id +
-                        "/read"
-                      }
-                    >
-                      <Check size={15} />
-                      {lang === "ar" ? "تمت القراءة" : "Mark read"}
-                    </Action>
-                  )}
-                </article>
-              ))
-            ) : (
-              <Empty />
-            )}
-          </State>
-        </section>
-      )}
-    </div>
-  );
-}
-function eventTitle(action: string, lang: string) {
-  const specific: Row = {
-    "application.close": ["غلق تطبيق", "Application closed"],
-    "application.open": ["فتح تطبيق", "Application opened"],
-    "visit.room_entry": [
-      "دخول طفل إلى الغرفة",
-      "Child entered the consultation room",
-    ],
-    "visit.room_exit": [
-      "خروج طفل من الغرفة",
-      "Child left the consultation room",
-    ],
-    "visit.arrive": ["تسجيل حضور طفل", "Child attendance registered"],
-    "visit.finish": ["انتهى الكشف", "Consultation finished"],
-    "payment.cash": ["تسجيل إيصال نقدي", "Cash receipt recorded"],
-    "refund.execute": ["تنفيذ استرداد", "Refund executed"],
-  };
-  if (specific[action]) return specific[action][lang === "ar" ? 0 : 1];
-  const family = action.split(".")[0];
-  const names: Row = {
-    visit: ["تحديث زيارة", "Visit updated"],
-    appointment: ["تحديث موعد", "Appointment updated"],
-    record: ["تحديث سجل طبي", "Medical record updated"],
-    test: ["تحديث فحص", "Test updated"],
-    chat: ["رسالة أو محادثة جديدة", "New conversation activity"],
-    message: ["رسالة جديدة", "New message"],
-    payment: ["تحديث دفع", "Payment updated"],
-    transfer: ["تحديث تحويل", "Transfer updated"],
-    refund: ["تحديث استرداد", "Refund updated"],
-    patient: ["تحديث ملف طفل", "Patient updated"],
-    child: ["طلب تسجيل طفل", "Child registration request"],
-    binding: ["تحديث ربط ولي الأمر", "Guardian binding updated"],
-    stock: ["تحديث المخزون", "Inventory updated"],
-    backup: ["تحديث النسخ الاحتياطي", "Backup updated"],
-  };
-  return (
-    names[family]?.[lang === "ar" ? 0 : 1] ||
-    (lang === "ar" ? "تحديث في العيادة" : "Clinic update")
-  );
-}
+export { Notifications } from "./notification-centre";

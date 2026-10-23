@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
-import { Check, Timer, Users } from "lucide-react";
+import { emptyDataText } from "./i18n";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Check, ChevronLeft, ChevronRight, Timer, Users } from "lucide-react";
 import { field, type Row } from "./api";
 import { PatientNameIcon } from "./patient-name";
-import { RoomPatientBadges } from "./room-patient-badges";
+import { roomPatientDetailBadges } from "./room-patient-badges";
+import { ReceptionBadgeStrip } from "./reception-record";
 import { More, State, useApp, useResource } from "./ui";
 import { FinishConsultation } from "./finish-consultation";
+import { roomDuration } from "./room-duration";
 
 export function ClinicalRoomList({
   resource,
@@ -24,6 +27,69 @@ export function ClinicalRoomList({
   );
   const selectedVisit = visits.find((visit) => visit.id === selectedVisitId);
   const [now, setNow] = useState(Date.now);
+  const listId = useId();
+  const viewport = useRef<HTMLDivElement>(null);
+  const [navigation, setNavigation] = useState({ left: false, right: false });
+  const measureNavigation = () => {
+    const node = viewport.current;
+    if (!node) return;
+    const limit = node.scrollWidth - node.clientWidth;
+    const offset = Math.abs(node.scrollLeft);
+    const start = offset > 1;
+    const end = offset < limit - 1;
+    const left = ar ? end : start;
+    const right = ar ? start : end;
+    setNavigation((previous) =>
+      previous.left === left && previous.right === right
+        ? previous
+        : { left, right },
+    );
+  };
+  useLayoutEffect(() => {
+    const node = viewport.current;
+    if (!node) return;
+    measureNavigation();
+    const observer = new ResizeObserver(measureNavigation);
+    observer.observe(node);
+    if (node.firstElementChild) observer.observe(node.firstElementChild);
+    node
+      .querySelectorAll(".clinical-room-item")
+      .forEach((card) => observer.observe(card));
+    return () => observer.disconnect();
+  }, [resource.data, resource.hasMore, lang]);
+  const move = (left: boolean) => {
+    const node = viewport.current;
+    if (!node) return;
+    node.scrollBy({
+      left: (left ? -1 : 1) * Math.max(1, node.clientWidth - 24),
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    });
+  };
+  const patientArrow = (left: boolean) => {
+    const label = ar
+      ? left
+        ? "إظهار المرضى جهة اليسار"
+        : "إظهار المرضى جهة اليمين"
+      : left
+        ? "Show patients to the left"
+        : "Show patients to the right";
+    const Icon = left ? ChevronLeft : ChevronRight;
+    return (
+      <button
+        type="button"
+        className="reception-badge-arrow"
+        aria-label={label}
+        title={label}
+        aria-controls={listId}
+        disabled={left ? !navigation.left : !navigation.right}
+        onClick={() => move(left)}
+      >
+        <Icon size={14} aria-hidden="true" />
+      </button>
+    );
+  };
   const hasPatients = visits.length > 0;
   useEffect(() => {
     if (!hasPatients) return;
@@ -44,10 +110,16 @@ export function ClinicalRoomList({
       aria-label={ar ? "المرضى بالغرفة" : "Patients in the room"}
     >
       <header>
-        <h2>
-          <Users size={18} />
-          {ar ? "المرضى بالغرفة" : "Patients in the room"}
-        </h2>
+        <div className="clinical-room-title">
+          <h2>
+            <Users size={18} />
+            {ar ? "المرضى بالغرفة" : "Patients in the room"}
+          </h2>
+          <span className="clinical-room-count">
+            {visits.length}
+            {resource.hasMore ? "+" : ""}
+          </span>
+        </div>
         {selectedVisit && (
           <span
             className="clinical-room-duration"
@@ -69,87 +141,81 @@ export function ClinicalRoomList({
             </span>
           </span>
         )}
-        <span className="clinical-room-count">
-          {visits.length}
-          {resource.hasMore ? "+" : ""}
-        </span>
       </header>
       <div
-        className="clinical-room-scroll"
-        tabIndex={0}
-        role="region"
-        aria-label={ar ? "قائمة المرضى بالغرفة" : "Room patient list"}
+        className="clinical-room-patients"
+        data-overflow={navigation.left || navigation.right}
       >
-        <State resource={{ ...resource, hasMore: false }}>
-          <div className="clinical-room-items">
-            {visits.map((visit) => {
-              const selected = selectedVisitId === visit.id;
-              return (
-                <div className="clinical-room-item" key={visit.id}>
-                  <button
-                    type="button"
-                    className="clinical-room-option"
+        {(navigation.left || navigation.right) && patientArrow(true)}
+        <div
+          ref={viewport}
+          id={listId}
+          className="clinical-room-scroll"
+          onScroll={measureNavigation}
+          tabIndex={0}
+          role="region"
+          aria-label={ar ? "قائمة المرضى بالغرفة" : "Room patient list"}
+        >
+          <State resource={{ ...resource, hasMore: false }}>
+            <div className="clinical-room-items">
+              {visits.map((visit) => {
+                const selected = selectedVisitId === visit.id;
+                return (
+                  <div
+                    className="clinical-room-item"
                     key={visit.id}
-                    data-visit-id={visit.id}
-                    data-priority={visit.priority}
-                    aria-pressed={selected}
-                    onClick={() => onSelect(visit)}
-                    aria-label={`${field(visit, "patientName")} · ${ar ? "ملف" : "Record"} ${visit.patientNumber || "—"}`}
+                    onClick={(event) => {
+                      if (
+                        event.currentTarget.contains(event.target as Node) &&
+                        !(event.target as Element).closest("button")
+                      )
+                        onSelect(visit);
+                    }}
                   >
-                    <span className="clinical-room-name">
-                      <PatientNameIcon className="clinical-room-avatar" />
-                      <strong title={field(visit, "patientName")}>
-                        {field(visit, "patientName")}
-                      </strong>
-                      {selected && (
-                        <Check size={17} className="clinical-room-selected" />
-                      )}
-                    </span>
-                    <span className="clinical-room-badges">
-                      <RoomPatientBadges
-                        visit={visit}
-                        lang={lang}
-                        detailsOnly
-                      />
-                    </span>
-                  </button>
-                  <FinishConsultation
-                    visit={visit}
-                    hasUnsaved={() => hasUnsaved?.(visit) || false}
-                  />
-                </div>
-              );
-            })}
-          </div>
-          {!visits.length && (
-            <p className="clinical-overview-empty">
-              {ar
-                ? "لا يوجد مرضى بالغرفة حاليًا."
-                : "No patients are in the room."}
-            </p>
-          )}
-          <More
-            resource={resource}
-            label={ar ? "تحميل مرضى إضافيين" : "Load more patients"}
-          />
-        </State>
+                    <button
+                      type="button"
+                      className="clinical-room-option"
+                      key={visit.id}
+                      data-visit-id={visit.id}
+                      data-priority={visit.priority}
+                      aria-pressed={selected}
+                      onClick={() => onSelect(visit)}
+                      aria-label={`${field(visit, "patientName")} · ${ar ? "ملف" : "Record"} ${visit.patientNumber || "—"}`}
+                    >
+                      <span className="clinical-room-name">
+                        <PatientNameIcon className="clinical-room-avatar" />
+                        <strong title={field(visit, "patientName")}>
+                          {field(visit, "patientName")}
+                        </strong>
+                        {selected && (
+                          <Check size={17} className="clinical-room-selected" />
+                        )}
+                      </span>
+                    </button>
+                    <div className="clinical-room-badges">
+                      <ReceptionBadgeStrip lang={lang}>
+                        {roomPatientDetailBadges(visit, lang)}
+                      </ReceptionBadgeStrip>
+                    </div>
+                    <FinishConsultation
+                      visit={visit}
+                      hasUnsaved={() => hasUnsaved?.(visit) || false}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            {!visits.length && (
+              <p className="clinical-overview-empty">{emptyDataText(ar)}</p>
+            )}
+            <More
+              resource={resource}
+              label={ar ? "تحميل مرضى إضافيين" : "Load more patients"}
+            />
+          </State>
+        </div>
+        {(navigation.left || navigation.right) && patientArrow(false)}
       </div>
     </section>
   );
-}
-
-function roomDuration(visit: Row, now: number) {
-  const session = [...(visit.roomSessions || [])]
-    .reverse()
-    .find((session) => !session.exitedAt);
-  const enteredAt = session?.enteredAt ? Date.parse(session.enteredAt) : NaN;
-  if (!Number.isFinite(enteredAt)) return "—";
-  const seconds = Math.max(0, Math.floor((now - enteredAt) / 1000));
-  return [
-    Math.floor(seconds / 3600),
-    Math.floor(seconds / 60) % 60,
-    seconds % 60,
-  ]
-    .map((value) => String(value).padStart(2, "0"))
-    .join(":");
 }

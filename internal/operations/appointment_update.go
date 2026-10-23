@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"github.com/misktech/praxisrx/internal/core"
+	"github.com/misktech/praxisrx/internal/holidays"
 	"net/http"
 )
 
@@ -67,7 +68,48 @@ func (s *Service) updateAppointment(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		result, err := s.reserveTx(ctx, tx, core.Actor{ID: actor, Portal: portal}, appointmentInput{PatientID: patient, StartAt: in.StartAt, Day: in.Day, BookingOrder: in.BookingOrder, VisitType: in.VisitType, Priority: in.Priority, Source: in.Source, Notes: in.Notes, DoctorNote: in.DoctorNote, ChiefComplaint: in.ChiefComplaint, PaymentMode: in.PaymentMode, TransferType: in.TransferType, CapacityOverride: in.CapacityOverride}, reservationOptions{ExcludeAppointmentID: id, CancelledEdit: status == "cancelled"})
+		opts := reservationOptions{ExcludeAppointmentID: id, CancelledEdit: status == "cancelled", HolidayAction: holidays.Reschedule}
+		oldDay, _ := old["bookingDay"].(string)
+		oldStart, _ := old["startAt"].(string)
+		if oldDay == "" && oldStart != "" && in.Day != "" && in.StartAt == "" && in.BookingOrder == nil {
+			// Reception submits the displayed civil date for legacy timed rows.
+			// Keeping that date must retain their time and booking representation.
+			day, err := clinicDay(in.Day)
+			if err != nil {
+				return nil, err
+			}
+			saved, err := timeValue(oldStart)
+			if err != nil {
+				return nil, err
+			}
+			if saved.In(day.Location()).Format("2006-01-02") == in.Day {
+				in.Day, in.StartAt = "", oldStart
+			}
+		}
+		sameTypeAndPriority := in.VisitType == old["visitType"] && in.Priority == old["priority"]
+		if in.Day != "" && in.Day == oldDay {
+			// A daily booking's non-date fields do not assign a new service day.
+			// A retained timed interval still needs a guard if its type changes.
+			opts.PreserveStartAt = oldStart
+			if oldStart == "" || sameTypeAndPriority {
+				opts.HolidayAction = ""
+				opts.PreserveEndAt, _ = old["endAt"].(string)
+			}
+		} else if in.Day == "" && oldDay == "" && sameTypeAndPriority {
+			proposed, err := timeValue(in.StartAt)
+			if err != nil {
+				return nil, err
+			}
+			saved, err := timeValue(oldStart)
+			if err != nil {
+				return nil, err
+			}
+			if proposed.Equal(saved) {
+				opts.HolidayAction = ""
+				opts.PreserveEndAt, _ = old["endAt"].(string)
+			}
+		}
+		result, err := s.reserveTx(ctx, tx, core.Actor{ID: actor, Portal: portal}, appointmentInput{PatientID: patient, StartAt: in.StartAt, Day: in.Day, BookingOrder: in.BookingOrder, VisitType: in.VisitType, Priority: in.Priority, Source: in.Source, Notes: in.Notes, DoctorNote: in.DoctorNote, ChiefComplaint: in.ChiefComplaint, PaymentMode: in.PaymentMode, TransferType: in.TransferType, CapacityOverride: in.CapacityOverride}, opts)
 		if err != nil {
 			return nil, err
 		}

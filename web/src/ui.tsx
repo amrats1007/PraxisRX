@@ -1,3 +1,5 @@
+import { loadingDataText } from "./i18n";
+import { useFormActionControls } from "./form-action-controls";
 import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { PatientName, PatientNameIcon } from "./patient-name";
 import { createPortal } from "react-dom";
@@ -7,6 +9,7 @@ import {
   useEffect,
   useState,
   useRef,
+  useId,
   type ReactNode,
   type FormEvent,
   type MutableRefObject,
@@ -256,9 +259,7 @@ export function More({
         onClick={resource.loadMore}
       >
         {resource.loadingMore
-          ? lang === "ar"
-            ? "جارٍ التحميل…"
-            : "Loading…"
+          ? loadingDataText(lang === "ar")
           : label || (lang === "ar" ? "تحميل المزيد" : "Load more")}
       </button>
     </div>
@@ -513,6 +514,7 @@ export function CommandForm({
   formId,
   actionsTarget,
   minimumLevel,
+  actionControls,
 }: {
   children: ReactNode;
   onSubmit: (v: Record<string, string>, form: HTMLFormElement) => Promise<any>;
@@ -531,7 +533,12 @@ export function CommandForm({
   formId?: string;
   actionsTarget?: HTMLElement | null;
   minimumLevel?: number;
+  actionControls?: ReactNode;
 }) {
+  const inheritedActionControls = useFormActionControls();
+  const generatedFormId = useId();
+  formId ??= actionsTarget !== undefined ? generatedFormId : undefined;
+  const hasActionControls = !!inheritedActionControls || !!actionControls;
   const { online, notify, t, changed, lang, actor, accessRevision } = useApp();
   const applicationWritable = useApplicationMinimum(
     minimumLevel ?? (editFirst ? 3 : 2),
@@ -580,6 +587,8 @@ export function CommandForm({
   }
   const actions = (
     <div className="form-actions">
+      {inheritedActionControls}
+      {actionControls}
       {submitHint && (
         <div className="form-submit-hint">
           <fieldset
@@ -636,9 +645,14 @@ export function CommandForm({
       >
         <fieldset disabled={busy || !online || disabled || edit.locked}>
           {children}
-          {!editFirst && actionsTarget === undefined && actions}
+          {!editFirst &&
+            !hasActionControls &&
+            actionsTarget === undefined &&
+            actions}
         </fieldset>
-        {editFirst && actionsTarget === undefined && actions}
+        {(editFirst || hasActionControls) &&
+          actionsTarget === undefined &&
+          actions}
       </form>
       {actionsTarget && createPortal(actions, actionsTarget)}
     </>

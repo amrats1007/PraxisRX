@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { useState } from "react";
 import { api, parse, type Row } from "./api";
 import { CommandForm, State, useApp, useResource } from "./ui";
@@ -9,12 +10,16 @@ export function ConfiguredExamination({
   current,
   draftKey,
   onSaved,
+  actionsTarget,
+  disabled = false,
 }: {
   patientId: string;
   visitId?: string;
   current?: Row;
   draftKey: string;
   onSaved: (r: Row) => void;
+  actionsTarget?: HTMLElement | null;
+  disabled?: boolean;
 }) {
   const { lang, drafts } = useApp(),
     ar = lang === "ar",
@@ -43,13 +48,11 @@ export function ConfiguredExamination({
   const render = (
     <>
       {!fields.length ? (
-        <p className="muted">
-          {ar
-            ? "أضف بنود الفحص وفعّلها من إعدادات النظام ← الفحص الطبى."
-            : "Add and enable examination fields in system settings → Medical examination fields."}
-        </p>
+        <p className="muted">{emptyDataText(ar)}</p>
       ) : (
         <CommandForm
+          actionsTarget={actionsTarget}
+          disabled={disabled}
           className="encounter-form configured-examination-form"
           editFirst={!!current}
           editKey={draftKey + ":" + current?.id + ":" + current?.version}

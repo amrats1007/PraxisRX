@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { useEffect, type ReactNode } from "react";
 import {
   ArrowDown,
@@ -129,9 +130,7 @@ export function PatientFileVisits({
             ))}
           </div>
           {visits.data && options.length === 0 && (
-            <p className="file-muted">
-              {ar ? "لا توجد زيارات محفوظة" : "No saved visits"}
-            </p>
+            <p className="file-muted">{emptyDataText(ar)}</p>
           )}
           {visits.hasMore && (
             <button

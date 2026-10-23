@@ -140,13 +140,7 @@ export function AdministrationApplication({
           <>
             <section className="workspace-welcome administration-welcome administration-app-welcome">
               <div>
-                <h2>
-                  {id === "clinic"
-                    ? ar
-                      ? "هوية واضحة لعيادتك"
-                      : "A clear identity for your clinic"
-                    : application.title[index]}
-                </h2>
+                <h2>{application.homeTitle[index]}</h2>
                 <p>
                   {ar
                     ? "اختر القسم الذي تريد إدارته."

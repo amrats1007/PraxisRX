@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/misktech/praxisrx/internal/core"
+	"github.com/misktech/praxisrx/internal/holidays"
 )
 
 type BookingRequest struct {
@@ -299,6 +300,9 @@ func (s *Service) validateBookingRequest(ctx context.Context, tx *sql.Tx, in boo
 	if !allowed || start.Before(open) || start.Add(time.Duration(duration)*time.Minute).After(close) {
 		return start, core.E("clinic_closed", 409)
 	}
+	if err = s.requireHolidayInterval(ctx, tx, holidays.GuardianRequest, start, start.Add(time.Duration(duration)*time.Minute)); err != nil {
+		return start, err
+	}
 	// No interval, quota consumption, appointment, visit or charge is created.
 	// All current capacity/price/duration/origin checks run at approval.
 	return start, nil
@@ -392,7 +396,7 @@ func (s *Service) decideBookingRequest(target string) http.HandlerFunc {
 					start = in.StartAt
 				}
 				origin := core.Actor{ID: request.GuardianID, Portal: "guardian"}
-				ap, reserveErr := s.reserveTx(r.Context(), tx, origin, appointmentInput{PatientID: request.PatientID, StartAt: start, VisitType: request.VisitType, Priority: request.Priority, Source: "guardian", Notes: request.Notes, DoctorNote: in.DoctorNote, PaymentMode: in.PaymentMode, TransferType: in.TransferType}, reservationOptions{})
+				ap, reserveErr := s.reserveTx(r.Context(), tx, origin, appointmentInput{PatientID: request.PatientID, StartAt: start, VisitType: request.VisitType, Priority: request.Priority, Source: "guardian", Notes: request.Notes, DoctorNote: in.DoctorNote, PaymentMode: in.PaymentMode, TransferType: in.TransferType}, reservationOptions{HolidayAction: holidays.BookingApproval})
 				if reserveErr != nil {
 					return nil, reserveErr
 				}

@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { useApplicationGate } from "./application-access";
 import { api, ApiError, type Row } from "./api";
@@ -376,11 +377,7 @@ export function PatientMerge() {
                   </p>
                 )}
                 {reviewed && !bindings.length && (
-                  <p className="merge-muted">
-                    {ar
-                      ? "لا توجد روابط أسرة في الملف المصدر تحتاج إلى قرار."
-                      : "No source-file family links require a decision."}
-                  </p>
+                  <p className="merge-muted">{emptyDataText(ar)}</p>
                 )}
                 {bindings.map((b) => (
                   <div className="merge-binding" key={b.bindingId}>

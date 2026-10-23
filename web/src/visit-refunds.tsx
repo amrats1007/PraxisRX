@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { useState } from "react";
 import { field, type Row } from "./api";
 import { receptionCommandPermissions } from "./reception-state";
@@ -315,13 +316,7 @@ function VisitRefundRequest({
         </PreparationForm>
       ) : (
         <>
-          {ready && (
-            <p>
-              {ar
-                ? "لا توجد رسوم مدفوعة متاحة للاسترداد لهذه الزيارة."
-                : "No paid visit fee is available to refund."}
-            </p>
-          )}
+          {ready && <p>{emptyDataText(ar)}</p>}
           <button type="button" disabled>
             {ar ? "تقديم طلب استرداد" : "Submit refund request"}
           </button>

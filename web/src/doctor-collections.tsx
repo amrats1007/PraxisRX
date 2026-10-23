@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { useEffect, useMemo, useState } from "react";
 import {
   CalendarDays,
@@ -596,10 +597,7 @@ export function DoctorCollections({ clinic }: { clinic: Row }) {
                       {groups.length === 0 && (
                         <tr>
                           <td colSpan={6}>
-                            {text(
-                              "لا توجد زيارات ضمن هذه الفترة والفلاتر.",
-                              "No visits match this period and filters.",
-                            )}
+                            {text(emptyDataText(true), emptyDataText(false))}
                           </td>
                         </tr>
                       )}
@@ -638,12 +636,7 @@ export function DoctorCollections({ clinic }: { clinic: Row }) {
                     </div>
                   ))}
                   {methods.length === 0 && (
-                    <p>
-                      {text(
-                        "لا توجد مبالغ مدفوعة ضمن الفلاتر.",
-                        "No payments match the filters.",
-                      )}
-                    </p>
+                    <p>{text(emptyDataText(true), emptyDataText(false))}</p>
                   )}
                 </div>
                 <div className="collections-panel-bottom">
@@ -931,10 +924,7 @@ export function DoctorCollections({ clinic }: { clinic: Row }) {
                       <tr>
                         <td colSpan={10}>
                           <p className="collections-empty">
-                            {text(
-                              "لا توجد بيانات تطابق الفترة والفلاتر المحددة.",
-                              "No data matches the selected period and filters.",
-                            )}
+                            {text(emptyDataText(true), emptyDataText(false))}
                           </p>
                         </td>
                       </tr>
@@ -1039,14 +1029,7 @@ export function DoctorCollections({ clinic }: { clinic: Row }) {
             ))}
           {!(report?.refunds || []).some(
             (r) => r.scopeId === selected.scopeId,
-          ) && (
-            <p>
-              {text(
-                "لا توجد استردادات لهذه الزيارة.",
-                "No refunds for this visit.",
-              )}
-            </p>
-          )}
+          ) && <p>{text(emptyDataText(true), emptyDataText(false))}</p>}
           <p className="collections-footnote">
             {text(
               "حالة الدفع بالاستقبال ليست إيصالًا ماليًا. راجع حركة التحصيل للاطلاع على الإيصالات والاستردادات المؤيدة بسجلات مالية.",

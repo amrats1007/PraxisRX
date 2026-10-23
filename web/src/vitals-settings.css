@@ -35,6 +35,9 @@
   color: var(--muted);
   font-size: var(--font-size-small);
 }
+.vitals-room-entry-policy > p + .check {
+  margin-block-start: 16px;
+}
 .vitals-settings-layout {
   display: grid;
   grid-template-columns: minmax(280px, 31%) minmax(0, 1fr);
@@ -374,7 +377,7 @@ html[dir="rtl"] .vitals-settings-details input:not([type="checkbox"]) {
 }
 .vitals-system-catalog ul {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 12px;
   list-style: none;
   padding: 0;
@@ -383,15 +386,61 @@ html[dir="rtl"] .vitals-settings-details input:not([type="checkbox"]) {
 .vitals-system-catalog li {
   display: grid;
   align-content: start;
-  gap: 4px;
-  padding: 12px;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
 }
-.vitals-system-catalog li > span {
-  text-align: start;
+.vitals-system-catalog h3,
+.vitals-system-catalog h4,
+.vitals-system-catalog h5 {
+  margin: 0;
+}
+.vitals-system-catalog h3 {
+  font-size: var(--font-size-section);
+}
+.vitals-system-catalog h4,
+.vitals-system-catalog h5 {
+  font-size: inherit;
+}
+.vitals-system-details {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.vitals-system-details > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.vitals-system-details dt {
   color: var(--muted);
+  font-size: var(--font-size-small);
+}
+.vitals-system-details dd {
+  margin: 0;
+  font-size: var(--font-size-body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.vitals-system-linked-fields,
+.vitals-system-linked-field,
+.vitals-system-options {
+  display: grid;
+  gap: 12px;
+}
+.vitals-system-linked-fields,
+.vitals-system-catalog li > .vitals-system-linked-field {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.vitals-system-linked-fields > p {
+  margin: 0;
 }
 .vitals-system-catalog small {
   color: var(--muted);

@@ -1,0 +1,410 @@
+import { test, expect, type Page } from "@playwright/test";
+import { buildSync } from "esbuild";
+
+const code = buildSync({
+  stdin: {
+    contents:
+      "import React,{useState}from'react';import{createRoot}from'react-dom/client';import{AppContext}from'./src/ui';import{MeasurementComparison}from'./src/measurement-comparison';function Fixture(){const[patient,setPatient]=useState('p1'),[visit,setVisit]=useState('v1'),[permissions,setPermissions]=useState(['clinical.read']),[revision,setRevision]=useState(0),[value,setValue]=useState('10');const drafts=React.useRef({});window.changePatient=setPatient;window.changeVisit=setVisit;window.revoke=()=>setPermissions([]);window.refreshSaved=()=>setRevision(x=>x+1);const context={lang:'en',t:key=>key,actor:{id:'doctor',portal:'staff',permissions},receptionDrafts:drafts,refresh:0,epochs:{},accessRevision:0};return <AppContext.Provider value={context}><MeasurementComparison patientId={patient} patientName={'Patient '+patient} visit={{id:visit,version:1,arrivedAt:'2026-10-01T10:00:00Z',observations:{weight:{value:10,unit:'kg'}}}} draftKey={'draft:'+patient} revision={revision}><label>Draft weight<input aria-label='Draft weight' value={value} onChange={e=>{setValue(e.target.value);drafts.current['draft:'+patient]={versions:{'dirty:intake':1},attempts:{}}}}/></label></MeasurementComparison></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);",
+    resolveDir: process.cwd(),
+    loader: "tsx",
+  },
+  bundle: true,
+  format: "iife",
+  platform: "browser",
+  jsx: "automatic",
+  loader: { ".css": "empty" },
+  write: false,
+}).outputFiles[0].text;
+
+function rows(count = 23) {
+  return Array.from({ length: count }, (_, i) => ({
+    id: "v" + (count - i),
+    patientId: i === 2 ? "merged" : "p1",
+    version: 2,
+    arrivedAt:
+      "2026-10-" +
+      String(Math.min(28, count - i)).padStart(2, "0") +
+      "T10:00:00Z",
+    observations: {
+      weight: { value: count - i, unit: i === 1 ? "g" : "kg" },
+      custom: { value: i === 2 ? false : "saved" },
+      retired: { value: 0, unit: "old" },
+    },
+  }));
+}
+async function fixture(
+  page: Page,
+  options: {
+    failOffset?: number;
+    count?: number;
+    denied?: boolean;
+    deniedOffset?: number;
+    definitionsFail?: boolean;
+    delayed?: boolean;
+  } = {},
+) {
+  const reads: string[] = [],
+    writes: string[] = [];
+  let fail = options.failOffset,
+    rejection = options.denied || options.deniedOffset !== undefined ? 403 : 0,
+    values = rows(options.count),
+    version = 2;
+  await page.route("https://comparison.praxisrx.invalid/**", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: '<meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div>',
+    }),
+  );
+  await page.route("**/api/v1/**", async (route) => {
+    const url = new URL(route.request().url());
+    reads.push(url.pathname + url.search);
+    if (route.request().method() !== "GET") writes.push(url.pathname);
+    if (url.pathname.endsWith("/intake-settings") && options.definitionsFail)
+      return route.fulfill({
+        status: 503,
+        json: { error: { message: "Definitions unavailable" } },
+      });
+    if (url.pathname.endsWith("/intake-settings"))
+      return route.fulfill({
+        json: {
+          data: {
+            fields: [
+              { key: "weight", nameAr: "الوزن", nameEn: "Weight", unit: "kg" },
+              { key: "custom", nameEn: "Custom", nameAr: "مخصص" },
+            ],
+          },
+        },
+      });
+    const offset = Number(url.searchParams.get("offset") || 0);
+    if (
+      rejection &&
+      (options.deniedOffset === undefined || offset === options.deniedOffset)
+    )
+      return route.fulfill({
+        status: rejection,
+        json: {
+          error: {
+            code: rejection === 403 ? "forbidden" : "unavailable",
+            message:
+              rejection === 403
+                ? "Current read access denied"
+                : "Read retry unavailable",
+          },
+        },
+      });
+    if (options.delayed && url.searchParams.get("patientId") === "p1")
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    if (fail === offset)
+      return route.fulfill({
+        status: 503,
+        json: { error: { message: "Partial history unavailable" } },
+      });
+    const data = (
+      url.searchParams.get("patientId") === "p2"
+        ? values.map((v) => ({
+            ...v,
+            id: "p2-" + v.id,
+            observations: {
+              ...v.observations,
+              weight: { value: 88, unit: "kg" },
+            },
+          }))
+        : values
+    )
+      .slice(offset, offset + 3)
+      .map((v) => ({ ...v, version }));
+    return route.fulfill({
+      json: { data },
+      headers: {
+        "X-Has-More": String(offset + 3 < values.length),
+        "X-Page-Limit": "3",
+      },
+    });
+  });
+  await page.goto("https://comparison.praxisrx.invalid/");
+  await page.addScriptTag({
+    content: code,
+  });
+  return {
+    reads,
+    writes,
+    reject: (status: number) => {
+      rejection = status;
+    },
+    retry: () => {
+      fail = undefined;
+    },
+    update: () => {
+      version++;
+      values = values.map((v) => ({
+        ...v,
+        observations: { ...v.observations, weight: { value: 77, unit: "kg" } },
+      }));
+    },
+  };
+}
+async function open(page: Page) {
+  await page
+    .getByRole("button", { name: "Compare measurements", exact: true })
+    .click();
+}
+test("drawer is closed until requested, loads each page once and preserves the same form draft", async ({
+  page,
+}) => {
+  const f = await fixture(page);
+  expect(f.reads).toHaveLength(0);
+  await page.getByLabel("Draft weight").fill("99");
+  await open(page);
+  await expect(page.locator(".measurement-comparison-content")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
+  expect(f.reads.filter((p) => p.includes("/visits?"))).toHaveLength(8);
+  await expect(
+    page.locator(".measurement-comparison-heading button"),
+  ).toHaveCount(0);
+  await expect(page.locator(".measurement-comparison-heading p")).toHaveCount(
+    0,
+  );
+  await expect(page.getByText("23 visits loaded", { exact: true })).toHaveCount(
+    0,
+  );
+  await expect(
+    page.locator(
+      ".measurement-comparison-grid details, .measurement-comparison-grid small, .measurement-comparison-grid strong",
+    ),
+  ).toHaveCount(0);
+  await expect(page.locator('tr[data-visit-id="v1"] th button')).toHaveText(
+    "01/10/2026",
+  );
+  await expect(
+    page.getByRole("status").filter({ hasText: "Save your changes" }),
+  ).toBeVisible();
+  await expect(page.locator('tr[data-visit-id="v1"]')).toBeVisible();
+  await open(page);
+  await expect(page.getByLabel("Draft weight")).toHaveValue("99");
+  expect(f.writes).toHaveLength(0);
+});
+test("partial page failure is explicit and retry resumes without refetching completed pages", async ({
+  page,
+}) => {
+  const f = await fixture(page, { failOffset: 3 });
+  await open(page);
+  await expect(
+    page.getByText("Partial history unavailable", { exact: false }),
+  ).toBeVisible();
+  await expect(page.locator("tr[data-visit-id]")).toHaveCount(4);
+  f.retry();
+  await page
+    .getByRole("button", { name: "Retry history", exact: true })
+    .click();
+  await expect(page.locator(".measurement-comparison-content")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
+  expect(
+    f.reads.filter((p) => p.includes("/visits?") && !p.includes("offset=")),
+  ).toHaveLength(1);
+});
+test("saved refresh updates chart/table while an unsaved draft is never plotted", async ({
+  page,
+}) => {
+  const f = await fixture(page, { count: 3 });
+  await open(page);
+  await expect(page.locator(".measurement-comparison-content")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
+  await page.getByLabel("Draft weight").fill("99");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Save your changes" }),
+  ).toBeVisible();
+  await expect(
+    page.locator('tr[data-visit-id="v3"] td').filter({ hasText: "99" }),
+  ).toHaveCount(0);
+  f.update();
+  await page.evaluate(() => (window as any).refreshSaved());
+  await expect(
+    page.locator('tr[data-visit-id="v3"] td').filter({ hasText: "77" }),
+  ).toHaveCount(1);
+  await expect(page.getByLabel("Draft weight")).toHaveValue("99");
+  expect(f.writes).toHaveLength(0);
+});
+test("patient change closes immediately and read revocation clears comparison", async ({
+  page,
+}) => {
+  await fixture(page);
+  await open(page);
+  await expect(page.locator(".measurement-comparison-content")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
+  await page.evaluate(() => (window as any).changePatient("p2"));
+  await expect(page.locator(".measurement-comparison-panel")).toHaveCount(0);
+  await open(page);
+  await expect(page.locator(".measurement-comparison-panel")).toBeVisible();
+  await page.evaluate(() => (window as any).revoke());
+  await expect(page.locator(".measurement-comparison-panel")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Compare measurements", exact: true }),
+  ).toHaveCount(0);
+});
+test("mobile dialog traps focus, closes with Escape and restores trigger focus", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixture(page, { count: 3 });
+  await open(page);
+  const dialog = page.getByRole("dialog", {
+    name: "Measurement and vital sign comparison",
+    exact: true,
+  });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator(".modal-close")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Compare measurements", exact: true }),
+  ).toBeFocused();
+});
+test("switching visits for the same patient keeps the drawer open on the displayed visit page", async ({
+  page,
+}) => {
+  await fixture(page);
+  await open(page);
+  await expect(page.locator(".measurement-comparison-content")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
+  await page.evaluate(() => (window as any).changeVisit("v22"));
+  await expect(page.locator(".measurement-comparison-panel")).toBeVisible();
+  await expect(page.locator('tr[data-visit-id="v22"]')).toHaveAttribute(
+    "data-current",
+    "true",
+  );
+});
+
+test("unit selection isolates points and chart selection reveals the matching table page", async ({
+  page,
+}) => {
+  await fixture(page);
+  await open(page);
+  await expect(page.locator(".measurement-comparison-content")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
+  await expect(page.getByLabel("Chart unit", { exact: true })).toHaveValue(
+    "kg",
+  );
+  await page.getByLabel("Chart unit", { exact: true }).selectOption("g");
+  await expect(
+    page.locator(".measurement-comparison-chart circle"),
+  ).toHaveCount(1);
+  await page.locator(".measurement-comparison-chart circle").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator('tr[data-visit-id="v22"]')).toHaveAttribute(
+    "data-highlighted",
+    "true",
+  );
+});
+
+test("server read revocation removes even the selected saved snapshot", async ({
+  page,
+}) => {
+  await fixture(page, { count: 3, denied: true });
+  await open(page);
+  await expect(
+    page.getByText("Current read access denied", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator("tr[data-visit-id]")).toHaveCount(0);
+  await expect(page.locator(".measurement-comparison-chart")).toHaveCount(0);
+});
+
+test("denied snapshots stay hidden across failed retry, reopening and responsive remount", async ({
+  page,
+}) => {
+  const f = await fixture(page, { count: 3, denied: true });
+  await open(page);
+  await expect(
+    page.getByText("Current read access denied", { exact: true }),
+  ).toBeVisible();
+  f.reject(503);
+  await page
+    .getByRole("button", { name: "Retry history", exact: true })
+    .click();
+  await expect(
+    page.getByText("Read retry unavailable", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator("tr[data-visit-id]")).toHaveCount(0);
+  await open(page);
+  await open(page);
+  await expect(
+    page.getByText("Read retry unavailable", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator("tr[data-visit-id]")).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(
+    page.getByText("Read retry unavailable", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator("tr[data-visit-id]")).toHaveCount(0);
+});
+test("authorized recovery after a later-page denial reloads every cleared page", async ({
+  page,
+}) => {
+  const f = await fixture(page, { count: 6, deniedOffset: 3 });
+  await open(page);
+  await expect(
+    page.getByText("Current read access denied", { exact: true }),
+  ).toBeVisible();
+  f.reject(0);
+  await page
+    .getByRole("button", { name: "Retry history", exact: true })
+    .click();
+  await expect(page.locator(".measurement-comparison-content")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
+  await expect(page.locator("tr[data-visit-id]")).toHaveCount(6);
+  expect(
+    f.reads
+      .filter((path) => path.includes("/visits?"))
+      .map((path) =>
+        Number(
+          new URL(path, "https://fixture").searchParams.get("offset") || 0,
+        ),
+      ),
+  ).toEqual([0, 3, 0, 3]);
+});
+test("missing definitions retain raw saved fields with an explicit retry message", async ({
+  page,
+}) => {
+  await fixture(page, { count: 3, definitionsFail: true });
+  await open(page);
+  await expect(
+    page.getByText(
+      "Measurement definitions could not be loaded; saved keys and values are shown.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("columnheader", { name: "retired", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('tr[data-visit-id="v3"]')).toContainText("0 old");
+});
+test("a delayed old-patient response cannot populate the newly selected patient", async ({
+  page,
+}) => {
+  const f = await fixture(page, { count: 3, delayed: true });
+  await open(page);
+  await expect
+    .poll(() => f.reads.some((p) => p.includes("patientId=p1")))
+    .toBe(true);
+  await page.evaluate(() => (window as any).changePatient("p2"));
+  await open(page);
+  await expect(page.locator(".measurement-comparison-panel")).toBeVisible();
+  await expect(page.locator('tr[data-visit-id="p2-v3"]')).toContainText(
+    "88 kg",
+  );
+  await expect(page.locator('tr[data-visit-id="v3"]')).toHaveCount(0);
+});

@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { allAllowedHolidayAvailability } from "./helpers/holiday-availability-fixture";
 export async function bookingRequestFixture(
   page: Page,
   options: {
@@ -201,9 +202,12 @@ export async function bookingRequestFixture(
             },
           },
         });
-    } else if (path === "/setup") data = { required: false, development: true };
+    } else if (path.endsWith("/holidays/availability"))
+      data = allAllowedHolidayAvailability(url, "2030-01-14");
+    else if (path === "/setup") data = { required: false, development: true };
     else if (path === "/public/clinic")
       data = {
+        guardianPortalEnabled: true,
         clinic: {
           nameAr: "عيادة الاختبار للأطفال",
           nameEn: "Synthetic clinic",

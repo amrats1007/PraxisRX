@@ -1,3 +1,4 @@
+import { loadingDataText } from "./i18n";
 import type { ReactNode } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useApp } from "./ui";
@@ -82,9 +83,7 @@ export function ReceptionShell({ children }: { children: ReactNode }) {
   return (
     <>
       {receptionAccessPending && (
-        <p role="status">
-          {lang === "ar" ? "جارٍ تحديث الصلاحيات…" : "Refreshing access…"}
-        </p>
+        <p role="status">{loadingDataText(lang === "ar")}</p>
       )}
       <fieldset
         className="reception-access-boundary"

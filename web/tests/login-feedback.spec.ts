@@ -49,6 +49,7 @@ async function fixture(
     else if (path === "/public/clinic")
       data = {
         clinic: { nameAr: "عيادة الاختبار", nameEn: "Synthetic clinic" },
+        guardianPortalEnabled: true,
         policies: [],
         visitTypes: [],
         schedule: {},
@@ -87,6 +88,72 @@ for (const lang of ["ar", "en"] as const)
       page,
     }) => {
       const { failure, writes } = await fixture(page, lang, portal);
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 1000 });
+        await expect(page.locator(".portal-login-heading h2")).toBeVisible();
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        for (const [group, title, description, icon, copy] of [
+          [
+            ".portal-login-heading",
+            "h2",
+            ".portal-login-intro",
+            ".portal-login-icon",
+            ":scope > div",
+          ],
+          [
+            ".portal-guide-heading-title",
+            "h2",
+            "p",
+            ".portal-guide-icon",
+            ":scope > div",
+          ],
+          ...[1, 2, 3].map((index) => [
+            `.portal-guide-step:nth-child(${index}) summary`,
+            ".portal-guide-step-title",
+            ".portal-guide-step-description",
+            ".portal-guide-step-icon",
+            ".portal-guide-step-copy",
+          ]),
+        ]) {
+          const bounds = await page.locator(group).evaluate(
+            (element, [title, description, icon, copy]) => {
+              const rect = (selector: string) =>
+                element.querySelector(selector)!.getBoundingClientRect();
+              const t = rect(title),
+                d = rect(description),
+                i = rect(icon),
+                c = rect(copy);
+              const rtl = getComputedStyle(element).direction === "rtl";
+              return {
+                start: rtl ? t.right - d.right : t.left - d.left,
+                center: i.y + i.height / 2 - (c.y + c.height / 2),
+                separateColumn: rtl ? d.right <= i.left : i.right <= d.left,
+              };
+            },
+            [title, description, icon, copy],
+          );
+          expect(Math.abs(bounds.start)).toBeLessThan(1);
+          expect(Math.abs(bounds.center)).toBeLessThan(1);
+          expect(bounds.separateColumn).toBe(true);
+        }
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
+        await page.screenshot({
+          path: test
+            .info()
+            .outputPath(`login-headings-${lang}-${portal}-${width}.png`),
+          fullPage: true,
+        });
+      }
+      const guideStep = page.locator(".portal-guide-step").first();
+      await guideStep.locator("summary").focus();
+      await page.keyboard.press("Enter");
+      await expect(guideStep).toHaveAttribute("open", "");
+      await page.keyboard.press("Enter");
+      await expect(guideStep).not.toHaveAttribute("open", "");
       const form = page.locator(".portal-login-card form");
       await form.locator('[name="username"]').fill("synthetic.user");
       await form.locator('[name="password"]').fill("Wrong password");

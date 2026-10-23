@@ -158,6 +158,7 @@ async function portal(
     if (path === "/setup") data = { required: false, development: true };
     else if (path === "/public/clinic") {
       data = {
+        guardianPortalEnabled: true,
         clinic: {
           nameAr: "عيادة اصطناعية للأطفال",
           nameEn: "Synthetic children's clinic",
@@ -392,7 +393,9 @@ test("new guardian sees an actionable child verification state", async ({
   await portal(page, { empty: true });
   const home = page.locator(".guardian-home");
   await expect(
-    home.getByText("No children linked yet", { exact: true }),
+    home
+      .locator(".guardian-start")
+      .getByRole("heading", { name: "No data...", exact: true }),
   ).toBeVisible();
   await home
     .getByRole("button", { name: "Request child registration", exact: true })

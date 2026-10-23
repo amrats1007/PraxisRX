@@ -1,0 +1,189 @@
+.measurement-comparison-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+  align-items: start;
+}
+.measurement-comparison-toolbar {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+}
+.measurement-comparison-toolbar button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-color: var(--teal);
+  color: var(--teal);
+}
+.measurement-comparison-form {
+  min-width: 0;
+  grid-column: 1;
+}
+.measurement-comparison-layout[data-open="true"] {
+  grid-template-columns: minmax(0, 1fr) minmax(440px, min(50%, 720px));
+}
+.measurement-comparison-panel {
+  min-width: 0;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+}
+.measurement-comparison-content {
+  min-width: 0;
+}
+.measurement-comparison-notice {
+  background: var(--teal-soft);
+  border-inline-start: 3px solid var(--teal);
+  padding: 10px;
+  line-height: 1.7;
+}
+.measurement-comparison-grid {
+  overflow: auto;
+  max-height: 420px;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.measurement-comparison-grid table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: max-content;
+  min-width: 100%;
+  font-size: var(--font-size-small);
+}
+.measurement-comparison-grid th,
+.measurement-comparison-grid td {
+  padding: 10px;
+  min-width: 120px;
+  border-block-end: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+  background: var(--surface);
+}
+.measurement-comparison-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg);
+}
+.measurement-comparison-grid th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  min-width: 170px;
+  max-width: 220px;
+}
+.measurement-comparison-grid thead th:first-child {
+  z-index: 3;
+}
+.measurement-comparison-grid th button {
+  display: grid;
+  text-align: start;
+  gap: 4px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  min-height: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.measurement-comparison-grid tr[data-current="true"] > * {
+  background: var(--teal-soft);
+}
+.measurement-comparison-grid tr[data-highlighted="true"] > * {
+  box-shadow: inset 0 -3px var(--teal);
+}
+.measurement-comparison-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block: 12px;
+}
+.measurement-comparison-chart-controls {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-block: 16px;
+}
+.measurement-comparison-chart-controls label {
+  display: grid;
+  gap: 5px;
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.measurement-comparison-chart-controls select {
+  min-width: 0;
+  width: 100%;
+}
+.measurement-comparison-chart {
+  margin: 12px 0 0;
+}
+.measurement-comparison-chart figcaption {
+  font-weight: 700;
+}
+.measurement-comparison-chart svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.measurement-comparison-chart svg line {
+  stroke: var(--border);
+}
+.measurement-comparison-chart svg text {
+  fill: var(--muted);
+  font-size: 12px;
+}
+.measurement-comparison-chart .comparison-line {
+  fill: none;
+  stroke: var(--teal);
+  stroke-width: 2;
+}
+.measurement-comparison-chart circle {
+  fill: var(--surface);
+  stroke: var(--teal);
+  stroke-width: 2;
+  cursor: pointer;
+}
+.measurement-comparison-chart circle[data-current="true"],
+.measurement-comparison-chart circle[data-highlighted="true"] {
+  fill: var(--teal);
+}
+.measurement-comparison-chart circle:focus {
+  outline: none;
+  stroke: var(--text);
+  stroke-width: 4;
+}
+.measurement-comparison-chart > p,
+.measurement-comparison-point {
+  font-size: var(--font-size-small);
+}
+.app-modal.measurement-comparison-modal {
+  width: min(960px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+}
+.measurement-comparison-modal .modal-heading {
+  justify-content: flex-end;
+}
+.measurement-comparison-modal .modal-heading h2 {
+  display: none;
+}
+.measurement-comparison-modal .modal-content {
+  min-width: 0;
+  padding: 16px;
+}
+@media (max-width: 600px) {
+  .measurement-comparison-toolbar button {
+    font-size: var(--font-size-small);
+  }
+  .measurement-comparison-grid {
+    max-height: 45dvh;
+  }
+}

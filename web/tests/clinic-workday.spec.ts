@@ -191,7 +191,7 @@ test("hours administration exposes separate workday and booking hours sections",
   await settingsFixture(page, { path: "/staff/admin/hours" });
   await expect(
     page.locator(".administration-sections-grid").getByRole("button"),
-  ).toHaveCount(2);
+  ).toHaveCount(3);
   await page
     .locator(".administration-sections-grid")
     .getByRole("button", { name: /Clinic workday definition/ })

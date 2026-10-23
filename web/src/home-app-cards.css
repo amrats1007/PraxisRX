@@ -11,7 +11,6 @@
 .app-shell .home-app-launch .home-app-cards .home-app-card {
   display: grid;
   grid-template-columns: 42px minmax(0, 1fr) 17px;
-  grid-template-rows: minmax(42px, auto) auto;
   align-items: center;
   width: 100%;
   min-height: 112px;
@@ -42,19 +41,18 @@
   color: var(--muted);
 }
 .home-app-launch .home-app-card-copy {
-  display: contents;
-}
-.home-app-launch .home-app-card-copy strong {
+  display: grid;
   grid-column: 2;
   grid-row: 1;
+  gap: 4px;
+  min-width: 0;
+  text-align: start;
+}
+.home-app-launch .home-app-card-copy strong {
   font-size: var(--font-size-body);
   white-space: normal;
   overflow: visible;
   text-overflow: clip;
-}
-.home-app-launch .home-app-card-copy small {
-  grid-column: 1 / -1;
-  grid-row: 2;
 }
 .home-app-launch .home-app-card-copy :is(small, strong > span:first-child) {
   white-space: normal;

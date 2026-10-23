@@ -8,6 +8,7 @@ import (
 	"github.com/misktech/praxisrx/internal/clinic"
 	"github.com/misktech/praxisrx/internal/config"
 	"github.com/misktech/praxisrx/internal/core"
+	"github.com/misktech/praxisrx/internal/holidays"
 	"github.com/misktech/praxisrx/internal/identity"
 	"net/http"
 	"time"
@@ -15,6 +16,7 @@ import (
 )
 
 func (s *Service) scheduling(m *http.ServeMux, mw core.Middleware) {
+	s.holidayRoutes(m, mw)
 	s.route(m, mw, "GET", "staff/reception/slots", "queue.manage|visits.manage", s.receptionSlots)
 	s.route(m, mw, "GET", "staff/reception/booking-position", "appointments.manage", s.bookingPosition)
 	for _, portal := range []string{"staff", "guardian"} {
@@ -127,6 +129,12 @@ type reservationOptions struct {
 	WalkIn               bool
 	ExcludeAppointmentID string
 	CancelledEdit        bool
+	// HolidayAction is selected by the trusted command branch, never by Source.
+	HolidayAction holidays.Action
+	// Notes-only edits retain the original interval after catalog changes,
+	// including timed bookings that acquired a daily position on restoration.
+	PreserveStartAt string
+	PreserveEndAt   string
 }
 
 func canonicalPatient(ctx context.Context, q queryer, id string) (string, error) {
@@ -192,11 +200,15 @@ func (s *Service) reserveTx(ctx context.Context, tx *sql.Tx, a core.Actor, in ap
 	}
 	staffRegistration := core.ActorFrom(ctx).Portal == "staff"
 	if staffRegistration && opts.WalkIn && in.StartAt == "" {
-		in.StartAt = s.now()
+		in.StartAt = core.Time(s.e.CommandTime(tx))
 	}
 	var start time.Time
-	if in.Day == "" {
-		start, err = timeValue(in.StartAt)
+	if in.Day == "" || opts.PreserveStartAt != "" {
+		startText := in.StartAt
+		if opts.PreserveStartAt != "" {
+			startText = opts.PreserveStartAt
+		}
+		start, err = timeValue(startText)
 		if err != nil {
 			return nil, err
 		}
@@ -207,6 +219,25 @@ func (s *Service) reserveTx(ctx context.Context, tx *sql.Tx, a core.Actor, in ap
 	}
 	local := start.In(loc)
 	end := start.Add(time.Duration(duration) * time.Minute)
+	if opts.PreserveEndAt != "" {
+		end, err = timeValue(opts.PreserveEndAt)
+		if err != nil {
+			return nil, err
+		}
+		if !end.After(start) {
+			return nil, core.E("invalid_input", 400)
+		}
+	}
+	if opts.HolidayAction != "" {
+		if in.Day != "" && opts.PreserveStartAt == "" {
+			err = s.requireHolidayDay(ctx, tx, opts.HolidayAction, in.Day)
+		} else {
+			err = s.requireHolidayInterval(ctx, tx, opts.HolidayAction, start, end)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
 	capacity := bookingCapacity{}
 	if !staffRegistration {
 		if local.Minute()%5 != 0 || local.Second() != 0 || local.Nanosecond() != 0 {
@@ -259,7 +290,7 @@ func (s *Service) reserveTx(ctx context.Context, tx *sql.Tx, a core.Actor, in ap
 	}
 	id := opts.ExcludeAppointmentID
 	startValue, endValue := "", ""
-	if in.Day == "" {
+	if in.Day == "" || opts.PreserveStartAt != "" {
 		startValue, endValue = core.Time(start), core.Time(end)
 	}
 	if id == "" {
@@ -412,7 +443,11 @@ func (s *Service) book(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		appointment, err := s.reserveTx(r.Context(), tx, core.ActorFrom(r.Context()), in, reservationOptions{})
+		action := holidays.ReceptionBooking
+		if followup != nil {
+			action = holidays.FollowupBooking
+		}
+		appointment, err := s.reserveTx(r.Context(), tx, core.ActorFrom(r.Context()), in, reservationOptions{HolidayAction: action})
 		if err != nil {
 			return nil, err
 		}

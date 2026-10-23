@@ -80,6 +80,7 @@ for (const application of [
   "allergens",
   "investigations",
   "policies",
+  "notifications",
   "payment-channels",
   "refund-policy",
 ])

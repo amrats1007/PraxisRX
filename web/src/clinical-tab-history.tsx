@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { useEffect, useState } from "react";
 import { CalendarDays, Eye, History, LockKeyhole } from "lucide-react";
 import { api, parse, type Row } from "./api";
@@ -129,13 +130,7 @@ export function ClinicalTabHistory({
                 !(
                   tab === "test" &&
                   (ordersResource.loading || ordersResource.error)
-                ) && (
-                  <p className="muted">
-                    {ar
-                      ? "لا توجد بيانات سابقة مسجلة في هذا القسم."
-                      : "No previous data recorded in this section."}
-                  </p>
-                )}
+                ) && <p className="muted">{emptyDataText(ar)}</p>}
               <div className="clinical-history-strips">
                 {visitEntries.map((entry) => strip(entry))}
               </div>
@@ -243,6 +238,7 @@ function HistoryDetails({
   const { lang, t } = useApp();
   const ar = lang === "ar";
   const kinds = clinicalHistoryKinds[tab];
+  const visitBased = tab === "visitIntake" || tab === "growth";
   const query = `patientId=${encodeURIComponent(patientId)}&visitId=${encodeURIComponent(entry.visitId || "")}`;
   // Fetch the selected visit independently: the list page may contain only a
   // subset of its records. No editor or mutation control is mounted here.
@@ -257,16 +253,17 @@ function HistoryDetails({
       : null,
   );
   const exactVisit = useResource<Row[]>(
-    entry.visitId && !entry.visit
-      ? `/staff/visits?id=${encodeURIComponent(entry.visitId)}`
+    entry.visitId && (visitBased || !entry.visit)
+      ? `/staff/visits?id=${encodeURIComponent(entry.visitId)}&patientId=${encodeURIComponent(patientId)}`
       : null,
   );
   const visit =
-    entry.visit || exactVisit.data?.find((row) => row.id === entry.visitId);
-  const intake = useResource<Row>(
-    entry.visitId && (tab === "visitIntake" || tab === "growth")
-      ? `/staff/reception/visits/${encodeURIComponent(entry.visitId)}/preparation`
-      : null,
+    (visitBased ? undefined : entry.visit) ||
+    exactVisit.data?.find((row) => row.id === entry.visitId);
+  // Historical visits can be completed or outside today's reception queue.
+  // Read their saved observations through the patient visit history instead.
+  const intakeFields = useResource<Row>(
+    entry.visitId && visitBased ? "/staff/reception/intake-settings" : null,
   );
   const allRecords = entry.visitId ? records.data || [] : entry.records;
   const allOrders = entry.visitId ? orders.data || [] : entry.orders;
@@ -323,18 +320,21 @@ function HistoryDetails({
         </footer>
       }
     >
-      <State resource={exactVisit}>{null}</State>
-      {(tab === "visitIntake" || tab === "growth") && (
-        <State resource={intake}>
-          {visit && intake.data?.intake && (
-            <HistoricalMeasurements
-              visit={{ ...visit, ...intake.data.intake }}
-              fields={intake.data.intake.fields || []}
-              tab={tab}
-            />
-          )}
-        </State>
-      )}
+      <State resource={exactVisit}>
+        {visitBased && (
+          <State resource={intakeFields}>
+            {visit ? (
+              <HistoricalMeasurements
+                visit={visit}
+                fields={intakeFields.data?.fields || []}
+                tab={tab}
+              />
+            ) : (
+              <p className="muted">{emptyDataText(ar)}</p>
+            )}
+          </State>
+        )}
+      </State>
       <State
         resource={records}
         moreLabel={ar ? "تحميل بقية السجلات" : "Load remaining records"}

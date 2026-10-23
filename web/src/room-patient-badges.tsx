@@ -13,7 +13,7 @@ import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { receptionAge, requestBookingDay } from "./reception-model";
 import { ReceptionPill } from "./reception-record";
 
-function RoomPatientDetails({ visit, lang }: { visit: Row; lang: Lang }) {
+export function roomPatientDetailBadges(visit: Row, lang: Lang) {
   const ar = lang === "ar";
   const direct = visit.registrationOrigin === "direct";
   const at = direct ? visit.slotAt || visit.createdAt : visit.arrivedAt;
@@ -28,98 +28,108 @@ function RoomPatientDetails({ visit, lang }: { visit: Row; lang: Lang }) {
   const estimated = visit.patientDobEstimated || visit.dobEstimated;
   const gender = visit.patientGender || visit.gender;
   const address = String(visit.patientAddress || visit.address || "").trim();
-  return (
-    <>
-      <ReceptionPill
-        className="room-patient-file"
-        Icon={Folder}
-        title={ar ? "رقم الملف" : "Patient number"}
-      >
-        {visit.patientNumber || "—"}
-      </ReceptionPill>
-      <ReceptionPill
-        className="room-patient-age"
-        Icon={UserRound}
-        title={ar ? "السن" : "Age"}
-      >
-        {estimated ? "≈ " : ""}
-        {validDOB
-          ? receptionAge(
-              dob,
-              requestBookingDay(validTime ? at : new Date().toISOString()),
-              lang,
-            )
-          : "—"}
-      </ReceptionPill>
-      <ReceptionPill
-        className="room-patient-dob"
-        Icon={CalendarDays}
-        title={ar ? "تاريخ الميلاد" : "Date of birth"}
-      >
-        {validDOB ? (
-          <>
-            {estimated ? "≈ " : ""}
-            <time dateTime={dob}>
-              {new Intl.DateTimeFormat(displayLocale(lang), {
-                year: "numeric",
-                month: "2-digit",
-                day: "2-digit",
-                timeZone: "UTC",
-              }).format(birthDate)}
-            </time>
-          </>
-        ) : (
-          "—"
-        )}
-      </ReceptionPill>
-      <ReceptionPill
-        className="room-patient-gender"
-        Icon={UserRound}
-        title={ar ? "النوع" : "Gender"}
-      >
-        {gender === "male"
-          ? ar
-            ? "ذكر"
-            : "Male"
-          : gender === "female"
-            ? ar
-              ? "أنثى"
-              : "Female"
-            : "—"}
-      </ReceptionPill>
-      <ReceptionPill
-        className="room-patient-address"
-        Icon={MapPin}
-        title={ar ? "العنوان" : "Address"}
-      >
-        <bdi dir="auto">{address || "—"}</bdi>
-      </ReceptionPill>
-      <ReceptionPill
-        className="room-patient-time"
-        Icon={Clock3}
-        title={
-          direct
-            ? ar
-              ? "وقت التسجيل"
-              : "Registration time"
-            : ar
-              ? "وقت الحضور"
-              : "Arrival time"
-        }
-      >
-        {validTime ? (
-          <time dateTime={at}>
+  return [
+    <ReceptionPill
+      key="file"
+      className="room-patient-file"
+      Icon={Folder}
+      title={ar ? "رقم الملف" : "Patient number"}
+    >
+      {visit.patientNumber || "—"}
+    </ReceptionPill>,
+    <ReceptionPill
+      key="age"
+      className="room-patient-age"
+      Icon={UserRound}
+      title={ar ? "السن" : "Age"}
+    >
+      {estimated ? "≈ " : ""}
+      {validDOB
+        ? receptionAge(
+            dob,
+            requestBookingDay(validTime ? at : new Date().toISOString()),
+            lang,
+          )
+        : "—"}
+    </ReceptionPill>,
+    <ReceptionPill
+      key="dob"
+      className="room-patient-dob"
+      Icon={CalendarDays}
+      title={ar ? "تاريخ الميلاد" : "Date of birth"}
+    >
+      {validDOB ? (
+        <>
+          {estimated ? "≈ " : ""}
+          <time dateTime={dob}>
             {new Intl.DateTimeFormat(displayLocale(lang), {
-              timeStyle: "short",
-              timeZone: "Africa/Cairo",
-            }).format(timestamp)}
+              year: "numeric",
+              month: "2-digit",
+              day: "2-digit",
+              timeZone: "UTC",
+            }).format(birthDate)}
           </time>
-        ) : (
-          "—"
-        )}
-      </ReceptionPill>
-    </>
-  );
+        </>
+      ) : (
+        "—"
+      )}
+    </ReceptionPill>,
+    <ReceptionPill
+      key="gender"
+      className="room-patient-gender"
+      Icon={UserRound}
+      title={ar ? "النوع" : "Gender"}
+    >
+      {gender === "male"
+        ? ar
+          ? "ذكر"
+          : "Male"
+        : gender === "female"
+          ? ar
+            ? "أنثى"
+            : "Female"
+          : "—"}
+    </ReceptionPill>,
+    <ReceptionPill
+      key="address"
+      className="room-patient-address"
+      Icon={MapPin}
+      title={
+        address
+          ? `${ar ? "العنوان" : "Address"}: ${address}`
+          : ar
+            ? "العنوان"
+            : "Address"
+      }
+    >
+      <bdi dir="auto">{address || "—"}</bdi>
+    </ReceptionPill>,
+    <ReceptionPill
+      key="time"
+      className="room-patient-time"
+      Icon={Clock3}
+      title={
+        direct
+          ? ar
+            ? "وقت التسجيل"
+            : "Registration time"
+          : ar
+            ? "وقت الحضور"
+            : "Arrival time"
+      }
+    >
+      {validTime ? (
+        <time dateTime={at}>
+          {new Intl.DateTimeFormat(displayLocale(lang), {
+            timeStyle: "short",
+            timeZone: "Africa/Cairo",
+          }).format(timestamp)}
+        </time>
+      ) : (
+        "—"
+      )}
+    </ReceptionPill>,
+  ];
 }
 
 export function RoomPatientBadges({
@@ -134,7 +144,7 @@ export function RoomPatientBadges({
   const ar = lang === "ar",
     arrived = new Date(visit.arrivedAt),
     valid = Number.isFinite(arrived.getTime());
-  if (detailsOnly) return <RoomPatientDetails visit={visit} lang={lang} />;
+  if (detailsOnly) return <>{roomPatientDetailBadges(visit, lang)}</>;
   return (
     <>
       {visit.priority === "urgent" && (

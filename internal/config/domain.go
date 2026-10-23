@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/misktech/praxisrx/internal/holidays"
 	"github.com/misktech/praxisrx/internal/workday"
 )
 
@@ -59,14 +60,15 @@ type VisitType struct {
 	DoctorFollowup        bool     `json:"doctorFollowup,omitempty"`
 }
 type Schedule struct {
-	Workday      *workday.Definition  `json:"workday,omitempty"`
-	Opens        string               `json:"opens"`
-	Closes       string               `json:"closes"`
-	Days         []int                `json:"days"`
-	WeeklyHours  []DayHours           `json:"weeklyHours,omitempty"`
-	VisitTypes   []VisitType          `json:"visitTypes"`
-	DailyLimits  []DayVisitLimits     `json:"dailyLimits,omitempty"`
-	PortalLimits *PortalBookingLimits `json:"portalLimits,omitempty"`
+	HolidayCalendar *holidays.Calendar   `json:"holidayCalendar,omitempty"`
+	Workday         *workday.Definition  `json:"workday,omitempty"`
+	Opens           string               `json:"opens"`
+	Closes          string               `json:"closes"`
+	Days            []int                `json:"days"`
+	WeeklyHours     []DayHours           `json:"weeklyHours,omitempty"`
+	VisitTypes      []VisitType          `json:"visitTypes"`
+	DailyLimits     []DayVisitLimits     `json:"dailyLimits,omitempty"`
+	PortalLimits    *PortalBookingLimits `json:"portalLimits,omitempty"`
 }
 
 // PortalBookingLimits apply only to reservations created by guardians.
@@ -103,6 +105,11 @@ type VisitTypeLimits struct {
 // ValidateVisitCatalog checks the identity and prices needed by staff booking.
 // It intentionally does not make registration depend on scheduling configuration.
 func (s Schedule) ValidateVisitCatalog() error {
+	if s.HolidayCalendar != nil {
+		if err := s.HolidayCalendar.Validate(); err != nil {
+			return err
+		}
+	}
 	seen := map[string]bool{}
 	for _, v := range s.VisitTypes {
 		if strings.TrimSpace(v.ID) == "" || seen[v.ID] || strings.TrimSpace(v.NameAr) == "" || strings.TrimSpace(v.NameEn) == "" || v.PriceMinor < 0 || (v.UrgentPriceMinor != nil && *v.UrgentPriceMinor < 0) {

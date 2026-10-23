@@ -21,13 +21,13 @@ func SettingsApplications(key string, previous, incoming any) []string {
 	var fields map[string]string
 	switch key {
 	case "schedule":
-		fields = map[string]string{"opens": "hours", "closes": "hours", "days": "hours", "weeklyHours": "hours", "workday": "hours", "visitTypes": "visit-types", "dailyLimits": "daily-capacity", "portalLimits": "portal-capacity"}
+		fields = map[string]string{"opens": "hours", "closes": "hours", "days": "hours", "weeklyHours": "hours", "workday": "hours", "holidayCalendar": "hours", "visitTypes": "visit-types", "dailyLimits": "daily-capacity", "portalLimits": "portal-capacity"}
 	case "clinicalMasterData":
 		fields = map[string]string{"medications": "medications", "diagnoses": "diagnoses", "allergens": "allergens", "investigations": "investigations", "examinationFields": "examination", "medicalHistoryFields": "medical-history", "vaccinationHistoryFields": "vaccinations", "vaccinationAdministrationFields": "vaccinations", "vaccinationRecommendationFields": "vaccinations", "vaccinationSchedule": "vaccinations"}
 	case "registrationSources":
 		return []string{"registration-sources"}
 	default:
-		application := map[string]string{"clinic": "clinic", "vitals": "vitals", "growthStandards": "growth-standards", "security": "security", "refundPolicy": "refund-policy", "paymentChannels": "payment-channels", "stock": "expiry-alerts", "backup": "backups-local", "r2": "backups-cloud"}[key]
+		application := map[string]string{"notifications": "notifications", "clinic": "clinic", "vitals": "vitals", "growthStandards": "growth-standards", "security": "security", "refundPolicy": "refund-policy", "paymentChannels": "payment-channels", "stock": "expiry-alerts", "backup": "backups-local", "r2": "backups-cloud"}[key]
 		if application == "" {
 			return nil // Unknown keys are rejected by settings validation.
 		}
@@ -137,6 +137,8 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		}
 	}
 	switch action {
+	case "notification.policy.update":
+		add("notifications")
 	case "access_role.create", "access_role.update", "access_role.delete":
 		add("roles")
 	case "clinic.setup", "administrator.recover", "password.change", "policies.acknowledge", "reception.preferences":

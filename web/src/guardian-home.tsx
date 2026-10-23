@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import {
   ArrowLeft,
   ArrowRight,
@@ -181,11 +182,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                 <span className="guardian-start-icon">
                   <Users size={29} aria-hidden="true" />
                 </span>
-                <h3>
-                  {arabic
-                    ? "لم يُربط طفل بحسابك بعد"
-                    : "No children linked yet"}
-                </h3>
+                <h3>{emptyDataText(arabic)}</h3>
                 <p>
                   {arabic
                     ? "أرسل طلب إضافة الطفل. يتحقق فريق العيادة من الهوية وصلة القرابة أثناء الزيارة قبل إتاحة الحجز والسجل الطبي."
@@ -289,9 +286,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
             ) : (
               <div className="guardian-today-empty">
                 <CalendarDays size={32} aria-hidden="true" />
-                <h3>
-                  {arabic ? "لا توجد مواعيد اليوم" : "No appointments today"}
-                </h3>
+                <h3>{emptyDataText(arabic)}</h3>
                 <p>
                   {arabic
                     ? "يمكنك مراجعة حجوزاتك واختيار وقت متاح من صفحة المواعيد."
@@ -329,11 +324,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                 : "Unconfirmed requests; reception approval confirms the time"}
             </p>
           ) : (
-            <p>
-              {arabic
-                ? "لا توجد طلبات حجز معلقة"
-                : "No pending booking requests"}
-            </p>
+            <p>{emptyDataText(arabic)}</p>
           )}
           <button onClick={() => go("appointments")}>
             {arabic ? "مراجعة طلبات المواعيد" : "Review appointment requests"}

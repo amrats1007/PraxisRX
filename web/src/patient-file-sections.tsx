@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { useState } from "react";
 import {
   CalendarDays,
@@ -93,9 +94,7 @@ export function PatientDetails({ patient }: { patient: Row }) {
             </article>
           ))
         ) : (
-          <PatientFileEmpty>
-            {ar ? "لا توجد جهات اتصال إضافية" : "No additional contacts"}
-          </PatientFileEmpty>
+          <PatientFileEmpty>{emptyDataText(ar)}</PatientFileEmpty>
         )}
       </PatientFilePanel>
     </div>
@@ -191,9 +190,7 @@ export function PatientResultHistory({
         >
           <State resource={tests}>
             {tests.data?.length === 0 && (
-              <PatientFileEmpty>
-                {ar ? "لا توجد طلبات فحوص مسجلة" : "No recorded test orders"}
-              </PatientFileEmpty>
+              <PatientFileEmpty>{emptyDataText(ar)}</PatientFileEmpty>
             )}
             {(tests.data || []).map((test) => (
               <article className="file-test-result" key={test.id}>
@@ -231,11 +228,7 @@ export function PatientResultHistory({
         >
           <State resource={external}>
             {external.data?.length === 0 && (
-              <PatientFileEmpty>
-                {ar
-                  ? "لا توجد نتائج خارجية مسجلة"
-                  : "No recorded external results"}
-              </PatientFileEmpty>
+              <PatientFileEmpty>{emptyDataText(ar)}</PatientFileEmpty>
             )}
             {(external.data || []).map((result) => (
               <div className="file-external-result" key={result.id}>
@@ -252,9 +245,7 @@ export function PatientResultHistory({
       >
         <State resource={files}>
           {files.data?.length === 0 && (
-            <PatientFileEmpty>
-              {ar ? "لا توجد مرفقات محفوظة" : "No saved attachments"}
-            </PatientFileEmpty>
+            <PatientFileEmpty>{emptyDataText(ar)}</PatientFileEmpty>
           )}
           {(files.data || []).map((file) => (
             <button
@@ -431,9 +422,7 @@ export function PatientMessages({ patientId }: { patientId: string }) {
       >
         <State resource={threads}>
           {threads.data?.length === 0 && (
-            <PatientFileEmpty>
-              {ar ? "لا توجد محادثات محفوظة" : "No saved conversations"}
-            </PatientFileEmpty>
+            <PatientFileEmpty>{emptyDataText(ar)}</PatientFileEmpty>
           )}
           {(threads.data || []).map((thread) => (
             <button
@@ -457,11 +446,7 @@ export function PatientMessages({ patientId }: { patientId: string }) {
         {selected ? (
           <State resource={messages}>
             {messages.data?.length === 0 && (
-              <PatientFileEmpty>
-                {ar
-                  ? "لا توجد رسائل في هذه المحادثة"
-                  : "No messages in this conversation"}
-              </PatientFileEmpty>
+              <PatientFileEmpty>{emptyDataText(ar)}</PatientFileEmpty>
             )}
             {(messages.data || []).map((message) => (
               <article className="file-message" key={message.id}>

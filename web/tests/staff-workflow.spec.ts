@@ -452,8 +452,9 @@ test("doctor cannot finalize unsaved local work and drafts survive the administr
     "settings.manage",
   ]);
   await page
-    .getByRole("button", { name: "Continue visit", exact: true })
+    .getByRole("button", { name: "Clinical workspace", exact: true })
     .click();
+  await page.locator('.clinical-room-option[data-visit-id="visit-1"]').click();
   await page
     .locator(".clinical-workflow-tabs")
     .getByRole("button", { name: "Medical examination", exact: true })
@@ -485,6 +486,7 @@ test("doctor cannot finalize unsaved local work and drafts survive the administr
   await page
     .getByRole("button", { name: "Return to my workspace", exact: true })
     .click();
+  await page.locator('.clinical-room-option[data-visit-id="visit-1"]').click();
   await page
     .locator(".clinical-workflow-tabs")
     .getByRole("button", { name: "Medical examination", exact: true })
@@ -492,10 +494,7 @@ test("doctor cannot finalize unsaved local work and drafts survive the administr
   await expect(
     page.getByRole("textbox", { name: "General condition", exact: true }),
   ).toHaveValue("Unsaved doctor examination");
-  await page
-    .locator(".configured-examination-form")
-    .getByRole("button", { name: "Save", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect
     .poll(
       () =>
@@ -520,8 +519,9 @@ test("write-only doctor opens authorized documentation without clinical read req
     "clinical.create",
   ]);
   await page
-    .getByRole("button", { name: "Continue visit", exact: true })
+    .getByRole("button", { name: "Clinical workspace", exact: true })
     .click();
+  await page.locator('.clinical-room-option[data-visit-id="visit-1"]').click();
   const tabs = page.locator(".clinical-workflow-tabs");
   await tabs
     .getByRole("button", { name: "Medical examination", exact: true })
@@ -545,7 +545,7 @@ test("write-only doctor opens authorized documentation without clinical read req
   await note
     .getByRole("textbox", { name: "General condition", exact: true })
     .fill("Write-only authorized examination");
-  await note.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect
     .poll(
       () =>
@@ -615,8 +615,9 @@ test("live visit updates retain the selected clinical context and draft", async 
     "clinical.create",
   ]);
   await page
-    .getByRole("button", { name: "Continue visit", exact: true })
+    .getByRole("button", { name: "Clinical workspace", exact: true })
     .click();
+  await page.locator('.clinical-room-option[data-visit-id="visit-1"]').click();
   await page
     .locator(".clinical-workflow-tabs")
     .getByRole("button", { name: "Medical examination", exact: true })
@@ -636,8 +637,9 @@ test("live visit updates retain the selected clinical context and draft", async 
     .getByRole("button", { name: "Doctor workspace", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Continue visit", exact: true })
+    .getByRole("button", { name: "Clinical workspace", exact: true })
     .click();
+  await page.locator('.clinical-room-option[data-visit-id="visit-1"]').click();
   await page
     .locator(".clinical-workflow-tabs")
     .getByRole("button", { name: "Medical examination", exact: true })

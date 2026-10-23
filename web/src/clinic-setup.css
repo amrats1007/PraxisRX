@@ -82,10 +82,13 @@
 }
 .setup-section-heading {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 13px;
   padding-bottom: 18px;
   border-bottom: 1px solid var(--border);
+}
+.setup-section-heading > div {
+  min-width: 0;
 }
 .setup-section-heading h2 {
   color: var(--navy);

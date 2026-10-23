@@ -274,6 +274,7 @@ export function commandApplication(stage: string): string | null {
 }
 
 export function mutationApplication(path: string, body?: Row): string | null {
+  if (/\/notification-settings(?:[/?]|$)/.test(path)) return "notifications";
   if (/\/application-access\//.test(path)) return null;
   if (/\/reception\/(?:visits|appointments)\/[^/]+\/refunds$/.test(path))
     return "refunds";

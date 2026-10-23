@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/misktech/praxisrx/internal/core"
+	"github.com/misktech/praxisrx/internal/holidays"
 )
 
 // Restore the original unattended booking at the tail of its original day.
@@ -58,6 +59,26 @@ func (s *Service) restoreAppointment(w http.ResponseWriter, r *http.Request) {
 		if _, err = clinicDay(day); err != nil {
 			return nil, err
 		}
+		action, err := appointmentHolidayOrigin(ctx, tx, id)
+		if err != nil {
+			return nil, err
+		}
+		if startText, _ := before["startAt"].(string); startText != "" {
+			start, err := timeValue(startText)
+			if err != nil {
+				return nil, err
+			}
+			end, err := timeValue(before["endAt"].(string))
+			if err != nil {
+				return nil, err
+			}
+			err = s.requireHolidayInterval(ctx, tx, action, start, end)
+			if err != nil {
+				return nil, err
+			}
+		} else if err = s.requireHolidayDay(ctx, tx, action, day); err != nil {
+			return nil, err
+		}
 		if err = s.positionLegacyBookings(ctx, tx, day, id); err != nil {
 			return nil, err
 		}
@@ -76,6 +97,33 @@ func (s *Service) restoreAppointment(w http.ResponseWriter, r *http.Request) {
 		}
 		return after, nil
 	})
+}
+
+// A reservation's creator and durable request linkage survive source-label
+// edits. Restoring a guardian reservation creates an actual booking again;
+// it does not merely submit another guardian request.
+func appointmentHolidayOrigin(ctx context.Context, q queryer, id string) (holidays.Action, error) {
+	var followup bool
+	if err := q.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM appointment_followup_requests WHERE appointment_id=?)`, id).Scan(&followup); err != nil {
+		return "", err
+	}
+	if followup {
+		return holidays.FollowupBooking, nil
+	}
+	var guardian bool
+	err := q.QueryRowContext(ctx, `SELECT
+ EXISTS(SELECT 1 FROM booking_requests r
+  JOIN booking_request_history origin ON origin.request_id=r.id AND origin.version=1 AND origin.patient_id=r.patient_id AND origin.guardian_id=r.guardian_id
+  JOIN appointments a ON a.id=r.appointment_id AND a.patient_id=r.patient_id AND a.actor_id=r.guardian_id
+  WHERE r.appointment_id=? AND r.status='approved')
+ OR EXISTS(SELECT 1 FROM appointments a JOIN users u ON u.id=a.actor_id WHERE a.id=? AND u.portal='guardian')`, id, id).Scan(&guardian)
+	if err != nil {
+		return "", err
+	}
+	if guardian {
+		return holidays.BookingApproval, nil
+	}
+	return holidays.ReceptionBooking, nil
 }
 
 // Legacy timed bookings have no rank. Give active unattended bookings their

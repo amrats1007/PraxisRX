@@ -1,9 +1,11 @@
+import { emptyDataText } from "./i18n";
 import { useRef, useState, type FormEvent } from "react";
 import { DoorOpen, LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
 import { list, type Row } from "./api";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
 import { useApp } from "./ui";
 import "./vitals-settings.css";
+import { FormActionControls } from "./form-action-controls";
 import {
   useApplicationMutation,
   useApplicationMinimum,
@@ -29,6 +31,7 @@ const numericKeys = new Set([
 ]);
 const fieldType = (field: Row) =>
   field.key === "chiefComplaint" ? "textarea" : field.type || "number";
+const fixedMeasurementOrder = ["height", "weight", "bmi", "headCircumference"];
 
 export function VitalsSettings({
   value,
@@ -56,6 +59,11 @@ export function VitalsSettings({
     allowRoomEntryWithoutMeasurements,
     setAllowRoomEntryWithoutMeasurements,
   ] = useState(originalRoomEntryPolicy);
+  const [originalComplaintPolicy, setOriginalComplaintPolicy] = useState(
+    value.allowRoomEntryWithoutComplaint === true,
+  );
+  const [allowRoomEntryWithoutComplaint, setAllowRoomEntryWithoutComplaint] =
+    useState(originalComplaintPolicy);
   const [section, setSection] = useState<"measurements" | "complaint">(
     "measurements",
   );
@@ -91,6 +99,7 @@ export function VitalsSettings({
   const editable = !unavailable && (isNew ? canAdd : canEdit && !edit.locked);
   const dirty =
     allowRoomEntryWithoutMeasurements !== originalRoomEntryPolicy ||
+    allowRoomEntryWithoutComplaint !== originalComplaintPolicy ||
     JSON.stringify(rows.map((entry) => entry.field)) !==
       JSON.stringify(original.map((entry) => entry.field));
   const name = (field: Row) =>
@@ -141,6 +150,7 @@ export function VitalsSettings({
   const cancel = () => {
     setRows(original);
     setAllowRoomEntryWithoutMeasurements(originalRoomEntryPolicy);
+    setAllowRoomEntryWithoutComplaint(originalComplaintPolicy);
     setSelected(
       original.find(
         (entry) =>
@@ -196,6 +206,11 @@ export function VitalsSettings({
         value.allowRoomEntryWithoutMeasurements !== undefined
           ? { allowRoomEntryWithoutMeasurements }
           : {}),
+        ...(allowRoomEntryWithoutComplaint ||
+        originalComplaintPolicy ||
+        value.allowRoomEntryWithoutComplaint !== undefined
+          ? { allowRoomEntryWithoutComplaint }
+          : {}),
         fields: rows.map((entry) => entry.field),
       });
       const savedValue =
@@ -221,6 +236,11 @@ export function VitalsSettings({
         : allowRoomEntryWithoutMeasurements;
       setOriginalRoomEntryPolicy(savedPolicy);
       setAllowRoomEntryWithoutMeasurements(savedPolicy);
+      const savedComplaintPolicy = savedValue
+        ? savedValue.allowRoomEntryWithoutComplaint === true
+        : allowRoomEntryWithoutComplaint;
+      setOriginalComplaintPolicy(savedComplaintPolicy);
+      setAllowRoomEntryWithoutComplaint(savedComplaintPolicy);
       edit.end();
       notify(ar ? "تم حفظ القياسات" : "Measurements saved");
       changed();
@@ -241,6 +261,79 @@ export function VitalsSettings({
     ["date", ar ? "تاريخ" : "Date"],
     ["boolean", ar ? "نعم / لا" : "Yes / no"],
   ];
+  const fixedFieldDetails = (field: Row) => {
+    const defaultOption = list(field.options).find(
+      (option) => option.value === field.defaultValue,
+    );
+    const defaultValue =
+      typeof field.defaultValue === "boolean"
+        ? field.defaultValue
+          ? ar
+            ? "نعم"
+            : "Yes"
+          : ar
+            ? "لا"
+            : "No"
+        : defaultOption
+          ? name(defaultOption)
+          : String(field.defaultValue ?? "—");
+    const details = [
+      [ar ? "الاسم بالعربية" : "Arabic name", field.nameAr || "—", "rtl"],
+      [ar ? "الاسم بالإنجليزية" : "English name", field.nameEn || "—", "ltr"],
+      [
+        ar ? "نوع الحقل" : "Field type",
+        types.find(([key]) => key === fieldType(field))?.[1] ||
+          fieldType(field),
+      ],
+      [ar ? "رمز القياس" : "Measurement key", field.key || "—", "ltr"],
+      ...(field.unit ? [[ar ? "الوحدة" : "Unit", field.unit, "ltr"]] : []),
+      [
+        ar ? "حالة الإلزام" : "Requirement",
+        field.required
+          ? ar
+            ? "مطلوب"
+            : "Required"
+          : ar
+            ? "اختياري"
+            : "Optional",
+      ],
+      ...(field.defaultValue !== undefined && field.defaultValue !== null
+        ? [[ar ? "القيمة الافتراضية" : "Default value", defaultValue]]
+        : []),
+    ];
+    return (
+      <>
+        <dl className="vitals-system-details">
+          {details.map(([label, value, direction]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>
+                <bdi dir={direction as "rtl" | "ltr" | undefined}>{value}</bdi>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {list(field.options).length > 0 && (
+          <div className="vitals-system-options">
+            <h4>{ar ? "خيارات الحقل" : "Field options"}</h4>
+            <dl className="vitals-system-details">
+              {list(field.options).map((option) => (
+                <div key={option.value}>
+                  <dt>
+                    <bdi dir="rtl">{option.nameAr}</bdi> /{" "}
+                    <bdi dir="ltr">{option.nameEn}</bdi>
+                  </dt>
+                  <dd>
+                    <bdi dir="ltr">{option.value}</bdi>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+      </>
+    );
+  };
   const typeControl = (
     field: Row,
     change: (patch: Row) => void,
@@ -409,10 +502,56 @@ export function VitalsSettings({
           <ul>
             {rows
               .filter((entry) => entry.field.protected)
+              .sort(
+                (a, b) =>
+                  fixedMeasurementOrder.indexOf(a.field.key) -
+                  fixedMeasurementOrder.indexOf(b.field.key),
+              )
               .map((entry) => (
                 <li key={entry.id}>
-                  <strong>{name(entry.field)}</strong>
-                  <span dir="ltr">{entry.field.unit}</span>
+                  <h3>{name(entry.field)}</h3>
+                  {fixedFieldDetails(entry.field)}
+                  {entry.field.key === "height" && (
+                    <div className="vitals-system-linked-field">
+                      <h4>{ar ? "وضع قياس الطول" : "Height posture"}</h4>
+                      <dl className="vitals-system-details">
+                        <div>
+                          <dt>{ar ? "الخيارات" : "Options"}</dt>
+                          <dd>
+                            {ar ? "واقف / مستلقي" : "Standing / Recumbent"}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>{ar ? "الوضع الافتراضي" : "Default posture"}</dt>
+                          <dd>
+                            {entry.field.defaultPosture === "recumbent"
+                              ? ar
+                                ? "مستلقي"
+                                : "Recumbent"
+                              : ar
+                                ? "واقف"
+                                : "Standing"}
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+                  )}
+                  <div className="vitals-system-linked-fields">
+                    <h4>{ar ? "الحقول المرتبطة" : "Linked fields"}</h4>
+                    {list(entry.field.linkedFields).length ? (
+                      list(entry.field.linkedFields).map((field) => (
+                        <div
+                          className="vitals-system-linked-field"
+                          key={field.key}
+                        >
+                          <h5>{name(field)}</h5>
+                          {fixedFieldDetails(field)}
+                        </div>
+                      ))
+                    ) : (
+                      <p className="muted">{emptyDataText(ar)}</p>
+                    )}
+                  </div>
                 </li>
               ))}
           </ul>
@@ -433,7 +572,7 @@ export function VitalsSettings({
           aria-selected={section === "complaint"}
           onClick={() => setSection("complaint")}
         >
-          {ar ? "الشكوى الرئيسية" : "Chief complaint"}
+          {ar ? "الشكوى" : "Complaint"}
         </button>
         <button
           type="button"
@@ -471,8 +610,30 @@ export function VitalsSettings({
           </label>
           <p id="room-entry-measurements-description">
             {ar
-              ? "عند تفعيل الخيار يمكن إدخال المريض مع بقاء القياسات الناقصة لاستكمالها لاحقًا. تظل الشكوى الرئيسية مطلوبة."
-              : "When enabled, the patient can enter while missing measurements remain available to complete later. The chief complaint is still required."}
+              ? "عند تفعيل الخيار يمكن إدخال المريض مع بقاء القياسات الناقصة لاستكمالها لاحقًا."
+              : "When enabled, the patient can enter while missing measurements remain available to complete later."}
+          </p>
+          <label className="check">
+            <input
+              type="checkbox"
+              name="allowRoomEntryWithoutComplaint"
+              checked={allowRoomEntryWithoutComplaint}
+              disabled={unavailable || !canEdit || edit.locked}
+              aria-describedby="room-entry-complaint-description"
+              onChange={(event) =>
+                setAllowRoomEntryWithoutComplaint(event.target.checked)
+              }
+            />
+            <span>
+              {ar
+                ? "السماح بدخول غرفة الكشف بدون إدخال الشكوى"
+                : "Allow room entry without entering a complaint"}
+            </span>
+          </label>
+          <p id="room-entry-complaint-description">
+            {ar
+              ? "عند تفعيل الخيار يمكن إدخال المريض دون كتابة الشكوى، مع إمكانية إضافتها لاحقًا."
+              : "When enabled, the patient can enter without a complaint, which can be added later."}
           </p>
         </section>
         <div
@@ -877,11 +1038,7 @@ export function VitalsSettings({
                 )}
               </>
             ) : (
-              <p className="vitals-settings-empty">
-                {ar
-                  ? "أضف قياسًا لعرض تفاصيله"
-                  : "Add a measurement to view its details"}
-              </p>
+              <p className="vitals-settings-empty">{emptyDataText(ar)}</p>
             )}
           </section>
         </div>
@@ -891,6 +1048,7 @@ export function VitalsSettings({
           </p>
         )}
         <footer className="form-actions vitals-settings-actions">
+          <FormActionControls />
           {edit.locked && !dirty && canEdit ? (
             <FormEditButton
               lang={lang}

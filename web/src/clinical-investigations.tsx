@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { api, type Row } from "./api";
@@ -64,11 +65,7 @@ export function ClinicalInvestigations({
         )}
         <State resource={external}>
           {!external.data?.length && (
-            <p className="muted">
-              {ar
-                ? "لا توجد فحوصات خارجية مسجلة للمريض."
-                : "No external tests recorded for this patient."}
-            </p>
+            <p className="muted">{emptyDataText(ar)}</p>
           )}
           {(external.data || []).map((result) => (
             <ExternalResultCard key={result.id} id={result.id} clinical />
@@ -85,13 +82,7 @@ export function ClinicalInvestigations({
           resource={orders}
           moreLabel={ar ? "تحميل فحوصات أقدم" : "Load older tests"}
         >
-          {!orders.data?.length && (
-            <p className="muted">
-              {ar
-                ? "لا توجد فحوصات مطلوبة للمريض."
-                : "No ordered tests for this patient."}
-            </p>
-          )}
+          {!orders.data?.length && <p className="muted">{emptyDataText(ar)}</p>}
           {(orders.data || []).map((order) => (
             <div key={order.id} className="clinical-investigation-order">
               <p className="clinical-investigation-context muted">

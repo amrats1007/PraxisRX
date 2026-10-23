@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { bookingRequestFixture } from "./booking-request-fixture";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 test.use({ serviceWorkers: "block" });
+test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 test("guardian submits a request and sees unconfirmed wording", async ({
   page,
 }) => {

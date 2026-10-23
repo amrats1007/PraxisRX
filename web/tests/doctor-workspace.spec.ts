@@ -119,7 +119,27 @@ async function doctor(
             }
           : null,
       };
-    else if (path === "/staff/patients") data = [child];
+    else if (path === "/staff/reception/day") {
+      const dashboard: any = options.dashboard || {
+        queue: [],
+        room: options.visit
+          ? {
+              ...options.visit,
+              visitId: options.visit.id,
+              patientName: child.name,
+            }
+          : null,
+        counts: { waiting: 1, inRoom: options.visit ? 1 : 0 },
+      };
+      data = {
+        day: dashboard.day || "2026-10-23",
+        serverNow: dashboard.serverNow || new Date().toISOString(),
+        nextDayAt: dashboard.nextDayAt || "2026-12-31T21:00:00Z",
+        rows: dashboard.queue || [],
+        rooms: dashboard.rooms || (dashboard.room ? [dashboard.room] : []),
+        counts: dashboard.counts || dashboard,
+      };
+    } else if (path === "/staff/patients") data = [child];
     else if (path === "/staff/patients/child-1") data = child;
     else if (path === "/staff/application-access")
       data = openApplicationStates(permissions);
@@ -187,6 +207,8 @@ for (const lang of ["ar", "en"] as const) {
       lifecycle: "open",
       queueOrder: i + 1,
       visitType: "exam",
+      patientDob: "2020-05-17",
+      patientDobEstimated: true,
       arrivedAt: "2026-10-23T10:00:00Z",
     }));
     const booked = waiting.map((row, i) => ({
@@ -217,6 +239,11 @@ for (const lang of ["ar", "en"] as const) {
           visitId: `room-${i}`,
           patientId: `room-child-${i}`,
           patientName: `Room child ${i}`,
+          patientNumber: String(2000 + i),
+          patientDob: "2020-05-17",
+          patientGender: "female",
+          patientAddress: "Recorded patient address",
+          arrivedAt: "2026-10-23T10:00:00Z",
         })),
       },
     });
@@ -224,6 +251,25 @@ for (const lang of ["ar", "en"] as const) {
       waitingPanel = page.locator(".doctor-home-waiting"),
       bookings = page.locator(".doctor-home-bookings");
     await expect(bookings).toBeVisible();
+    await expect(room.locator(".reception-home-room-patient")).toHaveCount(2);
+    await expect(
+      room.locator(".reception-home-room-badges .room-patient-address"),
+    ).toHaveText(["Recorded patient address", "Recorded patient address"]);
+    await expect(waitingPanel.getByRole("table")).toBeVisible();
+    await expect(waitingPanel.locator("thead th")).toHaveText(
+      lang === "ar"
+        ? ["#", "اسم المريض", "السن", "نوع الزيارة", "منذ"]
+        : ["#", "Patient name", "Age", "Visit type", "Waiting"],
+    );
+    await expect(
+      waitingPanel.locator("tbody tr").first().locator("td").first(),
+    ).toHaveText("1");
+    await expect(
+      waitingPanel
+        .locator("tbody tr")
+        .first()
+        .locator(".reception-home-age-column"),
+    ).toContainText("6");
     await expect(waitingPanel.locator(".doctor-home-waiting-row")).toHaveCount(
       4,
     );
@@ -251,11 +297,16 @@ for (const lang of ["ar", "en"] as const) {
     const rb = (await room.boundingBox())!,
       wb = (await waitingPanel.boundingBox())!,
       bb = (await bookings.boundingBox())!,
-      grid = (await page.locator(".staff-home-primary-grid").boundingBox())!;
+      grid = (await page
+        .locator(".doctor-home > .reception-home-panels")
+        .boundingBox())!;
     expect(Math.abs(rb.width - grid.width)).toBeLessThan(2);
     expect(rb.y + rb.height).toBeLessThan(wb.y);
     expect(Math.abs(wb.y - bb.y)).toBeLessThan(2);
     expect(Math.abs(wb.width - bb.width)).toBeLessThan(2);
+    await expect(room.locator("button")).toHaveCount(0);
+    await expect(waitingPanel.locator("button")).toHaveCount(0);
+    await expect(bookings.locator("button")).toHaveCount(0);
     await page.screenshot({
       path: test.info().outputPath(`doctor-home-lists-${lang}-desktop.png`),
       fullPage: true,
@@ -696,7 +747,7 @@ const designVisit = {
 };
 
 for (const lang of ["ar", "en"] as const) {
-  test(`selected reception-style doctor home ${lang} keeps each room action with its visit`, async ({
+  test(`selected reception-style doctor home ${lang} matches reception without extra patient actions`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1586, height: 996 });
@@ -763,39 +814,24 @@ for (const lang of ["ar", "en"] as const) {
       path: test.info().outputPath(`doctor-home-selected-${lang}.png`),
       fullPage: true,
     });
-    const row = page
-      .locator(".doctor-home-room-row")
-      .filter({ hasText: roomVisits[1].patientName });
-    await row
-      .getByRole("button", {
-        name: lang === "ar" ? "تسجيل الخروج" : "Record room exit",
-        exact: true,
-      })
-      .click();
-    await expect(page.getByRole("dialog")).toContainText(
-      roomVisits[1].patientName,
-    );
+    await expect(
+      page.locator(".doctor-home > .reception-home-panels button"),
+    ).toHaveCount(0);
+    await expect(
+      page.locator(".doctor-home > .reception-home-panels"),
+    ).not.toContainText(roomVisits[1].chiefComplaint);
     await page
       .getByRole("button", {
-        name: lang === "ar" ? "إلغاء" : "Cancel",
+        name: lang === "ar" ? "الكشف على المرضى" : "Clinical workspace",
         exact: true,
       })
       .click();
-    await row
-      .getByRole("button", {
-        name: lang === "ar" ? "متابعة الزيارة" : "Continue visit",
-        exact: true,
-      })
-      .click();
-    await expect(page).toHaveURL(/\/staff\/clinical$/);
     const roomOption = page.locator(
       `.clinical-room-option[data-visit-id="${designVisit.id}"]`,
     );
-    await expect(roomOption).toHaveAttribute("aria-pressed", "true");
+    await expect(roomOption).toHaveAttribute("aria-pressed", "false");
     await roomOption.click();
-    await expect(
-      page.locator(`.clinical-room-option[data-visit-id="${designVisit.id}"]`),
-    ).toHaveAttribute("aria-pressed", "true");
+    await expect(roomOption).toHaveAttribute("aria-pressed", "true");
     expect(writes).toEqual([]);
     expect(errors).toEqual([]);
   });
@@ -890,7 +926,7 @@ for (const lang of ["ar", "en"] as const) {
 async function openDesignExamination(page: Page, lang: "ar" | "en") {
   await page
     .getByRole("button", {
-      name: lang === "ar" ? "متابعة الزيارة" : "Continue visit",
+      name: lang === "ar" ? "الكشف على المرضى" : "Clinical workspace",
       exact: true,
     })
     .click();

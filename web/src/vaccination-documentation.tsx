@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { useState } from "react";
 import { api, parse, type Row } from "./api";
 import { CommandForm, State, useApp, useResource } from "./ui";
@@ -167,14 +168,7 @@ function VaccinationEditor({
       medicines: [],
     };
   };
-  if (!fields.length)
-    return (
-      <p className="empty">
-        {ar
-          ? "لا توجد بنود مفعّلة لهذا النموذج. أضفها من إعدادات النظام ← التطعيمات."
-          : "No fields are enabled for this form. Add them in System settings → Vaccinations."}
-      </p>
-    );
+  if (!fields.length) return <p className="empty">{emptyDataText(ar)}</p>;
   return (
     <CommandForm
       reset={false}

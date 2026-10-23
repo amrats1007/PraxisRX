@@ -433,6 +433,28 @@ for (const lang of ["ar", "en"] as const) {
           await expect(
             bar.getByRole("button", { name: labels[lang].return, exact: true }),
           ).toHaveCount(0);
+          if (surface === "staff") {
+            const workspace = bar.locator(".system-header-workspace");
+            const marker = (await workspace
+              .locator(".system-header-marker")
+              .boundingBox())!;
+            const toggle = (await workspace
+              .getByRole("button", {
+                name: labels[lang].administration,
+                exact: true,
+              })
+              .boundingBox())!;
+            expect(
+              Math.min(marker.y + marker.height, toggle.y + toggle.height) -
+                Math.max(marker.y, toggle.y),
+            ).toBeGreaterThan(0);
+            const gap =
+              lang === "ar"
+                ? marker.x - (toggle.x + toggle.width)
+                : toggle.x - (marker.x + marker.width);
+            expect(gap).toBeGreaterThanOrEqual(0);
+            expect(gap).toBeLessThanOrEqual(16);
+          }
           if (surface === "admin")
             await expect(page.locator(".mobile-overlay")).toHaveCount(0);
           const capture =

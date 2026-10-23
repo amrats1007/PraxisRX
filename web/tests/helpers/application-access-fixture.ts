@@ -19,6 +19,7 @@ for (const id of [
   "allergens",
   "investigations",
   "policies",
+  "notifications",
   "payment-channels",
   "refund-policy",
   "expiry-alerts",

@@ -410,6 +410,11 @@ func Fail(w http.ResponseWriter, r *http.Request, err error) {
 	var detailed *DetailedError
 	if errors.As(err, &detailed) && status < 500 {
 		body["details"] = detailed.Details
+		if code == "clinic_holiday" {
+			if message := holidayErrorMessage(detailed.Details, lang); message != "" {
+				body["message"] = message
+			}
+		}
 	}
 	json.NewEncoder(w).Encode(map[string]any{"error": body})
 }

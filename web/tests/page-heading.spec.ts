@@ -1,8 +1,38 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { receptionFixture } from "./helpers/reception-fixture";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 test.use({ serviceWorkers: "block" });
+
+async function expectAlignedHeading(
+  heading: Locator,
+  selectors: { title: string; description: string; icon: string; copy: string },
+) {
+  const bounds = await heading.evaluate((element, selectors) => {
+    const rect = (selector: string) =>
+      element.querySelector(selector)!.getBoundingClientRect();
+    const title = rect(selectors.title);
+    const description = rect(selectors.description);
+    const icon = rect(selectors.icon);
+    const copy = rect(selectors.copy);
+    const rtl = getComputedStyle(element).direction === "rtl";
+    return {
+      startDifference: rtl
+        ? title.right - description.right
+        : title.left - description.left,
+      centerDifference: icon.y + icon.height / 2 - (copy.y + copy.height / 2),
+      separateColumn: rtl
+        ? description.right <= icon.left
+        : icon.right <= description.left,
+      titleBottom: title.bottom,
+      descriptionTop: description.top,
+    };
+  }, selectors);
+  expect(Math.abs(bounds.startDifference)).toBeLessThan(1);
+  expect(Math.abs(bounds.centerDifference)).toBeLessThan(1);
+  expect(bounds.separateColumn).toBe(true);
+  expect(bounds.titleBottom).toBeLessThanOrEqual(bounds.descriptionTop);
+}
 
 test("patient file without authorized sections keeps one page heading", async ({
   page,
@@ -108,6 +138,8 @@ const surfaces = [
       "/staff/admin/security",
       "/staff/admin/diagnoses",
       "/staff/admin/print-templates",
+      "/staff/admin/clinic?section=identity",
+      "/staff/admin/vitals",
     ],
   },
   {
@@ -178,6 +210,25 @@ for (const lang of ["ar", "en"] as const)
           await expect(
             heading.locator(".page-heading-icon svg"),
           ).toHaveAttribute("aria-hidden", "true");
+          await page.evaluate(() => document.fonts.ready.then(() => undefined));
+          for (const group of await page
+            .locator(".workspace-page-heading:has(.page-heading-description)")
+            .all())
+            await expectAlignedHeading(group, {
+              title: ".page-heading-title",
+              description: ".page-heading-description",
+              icon: ".page-heading-icon",
+              copy: ".page-heading-copy",
+            });
+          for (const card of await page
+            .locator(".home-app-launch .home-app-card")
+            .all())
+            await expectAlignedHeading(card, {
+              title: ".home-app-card-copy strong",
+              description: ".home-app-card-copy small",
+              icon: ":scope > svg:first-child",
+              copy: ".home-app-card-copy",
+            });
           expect(
             await heading.evaluate((element) => ({
               boxedAncestor: !!element.closest(

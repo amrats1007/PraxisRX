@@ -261,19 +261,7 @@ function App() {
         for (const scope of scopes) next[scope] = (next[scope] || 0) + 1;
         return next;
       }),
-    (context) => {
-      setClinicalContext(context);
-      if (
-        !administrative &&
-        staffWorkspaceRole(actor) === "doctor" &&
-        workflowContext == null &&
-        (context.newEntry || page === "clinical")
-      ) {
-        updateWorkflowContext(context);
-        setView({ surface: "work", page: "clinical" });
-        history.replaceState(history.state, "", "/staff/clinical");
-      }
-    },
+    setClinicalContext,
     signOutLocal,
     acceptAuth,
     () => {
@@ -407,17 +395,21 @@ function App() {
   }
   useEffect(() => {
     boot();
+  }, []);
+  useEffect(() => {
     const pop = (event: PopStateEvent) => {
       const next = readWorkspaceLocation();
       const selected =
-        historyContexts.current.get(event.state?.praxisrxEntry) || null;
+        staffWorkspaceRole(actor) === "doctor" && next.page === "clinical"
+          ? null
+          : historyContexts.current.get(event.state?.praxisrxEntry) || null;
       setWorkflowContext(selected);
-      if (next.page === "clinical" && selected) setClinicalContext(selected);
+      if (next.page === "clinical") setClinicalContext(selected);
       setView(next);
     };
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
-  }, []);
+  }, [actor]);
   const nav = workspaceNavigation(actor, location.surface);
   const active = page;
   const pageTitle = workspacePageTitle(active, lang, t);
@@ -440,7 +432,7 @@ function App() {
     !policyReviewRequired &&
     (profileOpen ||
       (actor?.portal === "staff" && active === "dashboard") ||
-      (doctor && active === "collections") ||
+      (doctor && ["collections", "clinical", "records"].includes(active)) ||
       (administrative && active !== "administration"));
   const surfaceTitle = workspaceTitle(actor, location.surface, lang);
   useEffect(() => {
@@ -482,12 +474,15 @@ function App() {
       !(reception && receptionAliases[destination]?.page === next.page)
     )
       return;
-    if (selected) {
-      setWorkflowContext(selected);
-      if (destination === "clinical") setClinicalContext(selected);
+    const nextContext =
+      selected ||
+      (doctor && destination === "clinical" ? null : workflowContext);
+    if (selected || (doctor && destination === "clinical")) {
+      setWorkflowContext(nextContext);
+      if (destination === "clinical") setClinicalContext(nextContext);
     }
     setView(next);
-    pushLocation(next, selected || workflowContext);
+    pushLocation(next, nextContext);
     setMobile(false);
   };
   const switchWorkspace = () => {
@@ -503,8 +498,14 @@ function App() {
         ? operationalLocation.current
         : { surface: "admin", page: "administration" },
     );
+    const resetClinicalSelection =
+      staffWorkspaceRole(actor) === "doctor" && next.page === "clinical";
+    if (resetClinicalSelection) {
+      setWorkflowContext(null);
+      setClinicalContext(null);
+    }
     setView(next);
-    pushLocation(next);
+    pushLocation(next, resetClinicalSelection ? null : workflowContext);
     setMobile(false);
     setProfileOpen(false);
   };
@@ -657,6 +658,45 @@ function App() {
           </>
         )
       }
+      workspaceSwitch={
+        actor &&
+        canUseAdministration(actor) &&
+        staffWorkspaceRole(actor) !== "admin" && (
+          <button
+            className="workspace-switch"
+            onClick={switchWorkspace}
+            title={
+              lang === "ar"
+                ? administrative
+                  ? "العودة إلى مساحة عملي"
+                  : "فتح مساحة الإدارة"
+                : administrative
+                  ? "Return to my workspace"
+                  : "Open administration workspace"
+            }
+            aria-label={
+              lang === "ar"
+                ? administrative
+                  ? "العودة إلى مساحة عملي"
+                  : "فتح مساحة الإدارة"
+                : administrative
+                  ? "Return to my workspace"
+                  : "Open administration workspace"
+            }
+          >
+            <ArrowLeftRight size={21} aria-hidden="true" />
+            <span>
+              {lang === "ar"
+                ? administrative
+                  ? "العودة إلى مساحة العمل"
+                  : "مساحة الإدارة"
+                : administrative
+                  ? "Return to my workspace"
+                  : "Administration"}
+            </span>
+          </button>
+        )
+      }
       menu={
         actor &&
         !profileOpen &&
@@ -695,42 +735,6 @@ function App() {
             <span>{t(online ? "online" : "offline")}</span>
           </div>
           {installControl}
-          {canUseAdministration(actor) &&
-            staffWorkspaceRole(actor) !== "admin" && (
-              <button
-                className="workspace-switch"
-                onClick={switchWorkspace}
-                title={
-                  lang === "ar"
-                    ? administrative
-                      ? "العودة إلى مساحة عملي"
-                      : "فتح مساحة الإدارة"
-                    : administrative
-                      ? "Return to my workspace"
-                      : "Open administration workspace"
-                }
-                aria-label={
-                  lang === "ar"
-                    ? administrative
-                      ? "العودة إلى مساحة عملي"
-                      : "فتح مساحة الإدارة"
-                    : administrative
-                      ? "Return to my workspace"
-                      : "Open administration workspace"
-                }
-              >
-                <ArrowLeftRight size={21} aria-hidden="true" />
-                <span>
-                  {lang === "ar"
-                    ? administrative
-                      ? "العودة إلى مساحة العمل"
-                      : "مساحة الإدارة"
-                    : administrative
-                      ? "Return to my workspace"
-                      : "Administration"}
-                </span>
-              </button>
-            )}
         </>
       )}
       {!actor && installControl}

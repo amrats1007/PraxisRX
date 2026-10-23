@@ -103,13 +103,13 @@
 .app-shell[data-doctor="true"] .card-title h2 {
   font-size: var(--font-size-section);
 }
-.app-shell[data-doctor="true"] table {
+.app-shell[data-doctor="true"] table:not(:where(.reception-home-panel table)) {
   font-size: var(--font-size-label);
 }
-.app-shell[data-doctor="true"] th {
+.app-shell[data-doctor="true"] th:not(:where(.reception-home-panel th)) {
   font-weight: 500;
 }
-.app-shell[data-doctor="true"] td {
+.app-shell[data-doctor="true"] td:not(:where(.reception-home-panel td)) {
   padding-block: 18px;
 }
 .app-shell[data-doctor="true"] .row-select {

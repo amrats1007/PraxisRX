@@ -9,31 +9,34 @@ import (
 	"github.com/misktech/praxisrx/internal/core"
 )
 
+type roomEntryIntakePolicy struct {
+	AllowWithoutMeasurements bool `json:"allowRoomEntryWithoutMeasurements"`
+	AllowWithoutComplaint    bool `json:"allowRoomEntryWithoutComplaint"`
+}
+
 // The current policy changes admission eligibility, never the visit's saved requirements.
-func roomEntryMeasurementsOptional(ctx context.Context, q queryer) (bool, error) {
+func loadRoomEntryIntakePolicy(ctx context.Context, q queryer) (roomEntryIntakePolicy, error) {
+	var policy roomEntryIntakePolicy
 	var raw string
 	if err := q.QueryRowContext(ctx, `SELECT value FROM settings WHERE key='vitals'`).Scan(&raw); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return false, nil
+			return policy, nil
 		}
-		return false, err
+		return policy, err
 	}
-	var settings struct {
-		Allow bool `json:"allowRoomEntryWithoutMeasurements"`
+	if json.Unmarshal([]byte(raw), &policy) != nil {
+		return policy, core.E("invalid_vitals", 409)
 	}
-	if json.Unmarshal([]byte(raw), &settings) != nil {
-		return false, core.E("invalid_vitals", 409)
-	}
-	return settings.Allow, nil
+	return policy, nil
 }
 
-func intakeRequirementsMet(keys []string, values map[string]Measurement, complaint string, measurementsOptional bool) bool {
+func intakeRequirementsMet(keys []string, values map[string]Measurement, complaint string, policy roomEntryIntakePolicy) bool {
 	for _, key := range keys {
 		if key == "chiefComplaint" {
-			if !req(complaint) {
+			if !req(complaint) && !policy.AllowWithoutComplaint {
 				return false
 			}
-		} else if _, ok := values[key]; !ok && !measurementsOptional {
+		} else if _, ok := values[key]; !ok && !policy.AllowWithoutMeasurements {
 			return false
 		}
 	}

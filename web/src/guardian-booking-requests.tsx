@@ -17,6 +17,11 @@ import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { PatientName } from "./patient-name";
 import { commandAttempt, type CommandAttempt } from "./reception-state";
 import { runReceptionAttempt } from "./reception-command";
+import {
+  HolidayDateField,
+  useHolidayAvailability,
+  requireHolidayAvailability,
+} from "./holiday-availability";
 import { receptionLabel, type BookingRequest } from "./reception-model";
 import {
   AppointmentSchedule,
@@ -211,6 +216,15 @@ export function GuardianBookingRequests({
         : null,
     ),
     types = list(clinic.visitTypes);
+  const holiday = useHolidayAvailability(
+    "guardianRequest",
+    selectedDay,
+    true,
+    true,
+  );
+  const holidayBlocked =
+    holiday.data?.days?.find((entry) => entry.date === selectedDay)?.allowed ===
+    false;
   const verified = children(linked.data).filter((child) =>
     field(child, "verified", true),
   );
@@ -256,6 +270,17 @@ export function GuardianBookingRequests({
     setError("");
     setNotice("");
     try {
+      if (!exact && next.status !== "confirmed") {
+        const selected = slots.data?.find((entry) => entry.startAt === slot);
+        await requireHolidayAvailability(
+          "guardianRequest",
+          selectedDay,
+          lang,
+          "guardian",
+          { startAt: slot, endAt: selected?.endAt, visitType, priority },
+        );
+        if (!canContinue() || attempt.current !== next) return;
+      }
       await runReceptionAttempt<BookingRequest>(next);
       if (!canContinue() || attempt.current !== next) return;
       attempt.current = undefined;
@@ -338,21 +363,17 @@ export function GuardianBookingRequests({
                   label={ar ? "تحميل أطفال إضافيين" : "Load more children"}
                 />
               </State>
-              <label className="field">
-                <span>{t("date")}</span>
-                <input
-                  type="date"
-                  lang="en"
-                  aria-label={t("date")}
-                  min={day()}
-                  value={selectedDay}
-                  onChange={(e) => {
-                    setDay(e.target.value);
-                    setSlot("");
-                  }}
-                  required
-                />
-              </label>
+              <HolidayDateField
+                action="guardianRequest"
+                timed
+                label={t("date")}
+                value={selectedDay}
+                onChange={(day) => {
+                  setDay(day);
+                  setSlot("");
+                }}
+                required
+              />
               <label className="field">
                 <span>{t("visitType")}</span>
                 <select
@@ -395,6 +416,7 @@ export function GuardianBookingRequests({
                       <button
                         type="button"
                         key={item.startAt}
+                        disabled={holidayBlocked}
                         className={slot === item.startAt ? "selected" : ""}
                         onClick={() => setSlot(item.startAt)}
                       >
@@ -438,6 +460,7 @@ export function GuardianBookingRequests({
                 className="primary"
                 type="submit"
                 disabled={
+                  holidayBlocked ||
                   !slot ||
                   slots.fetching ||
                   !verified.some((p) => p.id === patientId)

@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { RegistrationSourceName } from "./registration-sources";
 import {
   receptionLabel,
@@ -591,11 +592,7 @@ export function QueuePanel({
       {visits.length ? (
         table(visits)
       ) : (
-        <p className="reception-empty">
-          {lang === "ar"
-            ? "لا توجد زيارات مسجلة تطابق العرض"
-            : "No children match this view"}
-        </p>
+        <p className="reception-empty">{emptyDataText(lang === "ar")}</p>
       )}
     </>
   );

@@ -2,6 +2,7 @@ import { test, expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 import { defaultRegistrationSources } from "../src/registration-sources-model";
+import { allAllowedHolidayAvailability } from "./helpers/holiday-availability-fixture";
 
 test.use({ serviceWorkers: "block" });
 
@@ -117,6 +118,8 @@ async function requestsFixture(
         };
       }
     } else if (path === "/setup") data = { required: false, development: true };
+    else if (path === "/staff/holidays/availability")
+      data = allAllowedHolidayAvailability(url, "2026-10-21");
     else if (path.endsWith("/auth/me"))
       data = {
         actor: {

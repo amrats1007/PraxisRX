@@ -546,9 +546,13 @@ test("edit-level account manager can close saved data without reopening it", asy
     }),
   });
   await card.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(card.locator(".data-lock-state")).toHaveAttribute(
+    "data-closed",
+    "true",
+  );
   await expect(
     card.getByText("Closed for editing", { exact: true }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(
     card.getByRole("button", { name: "Reopen", exact: true }),
   ).toHaveCount(0);
@@ -716,8 +720,7 @@ test("closing a catalog section keeps record selection readable while blocking e
   });
   await page.goto("/staff/admin/medications");
   await page
-    .locator(".saved-setting-boundary > .data-lock-state")
-    .getByRole("button", { name: "Close", exact: true })
+    .getByRole("button", { name: "Close all medication settings", exact: true })
     .click();
   const card = page.locator(".medication-settings");
   await expect(
@@ -785,11 +788,9 @@ test("account managers without role catalog access create and edit a direct appl
   target.applicationAccess.roleName = "";
   target.applicationAccess.overrides = { patients: 1 };
   await page.goto("/staff/admin/team?section=new");
-  const create = page
-    .locator(".card")
-    .filter({
-      has: page.getByRole("heading", { name: "New account", exact: true }),
-    });
+  const create = page.locator(".card").filter({
+    has: page.getByRole("heading", { name: "New account", exact: true }),
+  });
   await expect(
     create.getByRole("combobox", { name: "Access role", exact: true }),
   ).toHaveCount(0);
@@ -841,14 +842,12 @@ test("an unreadable assigned role is retained during identity edits and targeted
     roleId: "reader",
     overrides: {},
   });
-  card = page
-    .locator(".card")
-    .filter({
-      has: page.getByRole("heading", {
-        name: "Account access: Nour",
-        exact: true,
-      }),
-    });
+  card = page.locator(".card").filter({
+    has: page.getByRole("heading", {
+      name: "Account access: Nour",
+      exact: true,
+    }),
+  });
   await card.getByRole("button", { name: "Edit", exact: true }).click();
   await card
     .getByRole("combobox", { name: "Patients", exact: true })

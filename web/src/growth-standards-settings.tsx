@@ -5,6 +5,7 @@ import { Card, useApp } from "./ui";
 import { useApplicationOperation } from "./application-access";
 import { useApplicationMutation } from "./application-access";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
+import { useFormActionControls } from "./form-action-controls";
 import {
   growthMetrics,
   growthTables,
@@ -59,6 +60,7 @@ export function GrowthStandardsSettings({
   reload: () => void;
 }) {
   const { actor, lang, online, accessRevision, changed, notify } = useApp();
+  const formActionControls = useFormActionControls();
   const ar = lang === "ar";
   const writable = useApplicationMutation();
   const canAdd = useApplicationOperation("settings.create");
@@ -297,13 +299,6 @@ export function GrowthStandardsSettings({
               ? "اختر إعدادات العرض وأدر المراجع الخاصة. تُستخدم القيم المحفوظة في تابة النمو."
               : "Choose display defaults and manage custom references. Saved settings are used in the Growth tab."}
           </p>
-          {maySave && edit.locked && (
-            <FormEditButton
-              lang={lang}
-              disabled={blocked || !(canEdit || canAdd || canDelete)}
-              onClick={edit.begin}
-            />
-          )}
         </div>
         <div className="form-grid growth-standards-defaults">
           <label className="field">
@@ -655,21 +650,31 @@ export function GrowthStandardsSettings({
             )}
           </div>
         )}
-        {maySave && editing && (
-          <div className="growth-standards-actions">
-            <button
-              type="submit"
-              className="primary"
-              disabled={blocked || !dirty}
-            >
-              <Save size={17} />
-              {ar ? "حفظ" : "Save"}
-            </button>
-            <button type="button" disabled={busy} onClick={cancel}>
-              {ar ? "إلغاء" : "Cancel"}
-            </button>
-          </div>
-        )}
+        <div className="form-actions growth-standards-actions">
+          {formActionControls}
+          {maySave && edit.locked && (
+            <FormEditButton
+              lang={lang}
+              disabled={blocked || !(canEdit || canAdd || canDelete)}
+              onClick={edit.begin}
+            />
+          )}
+          {maySave && editing && (
+            <>
+              <button
+                type="submit"
+                className="primary"
+                disabled={blocked || !dirty}
+              >
+                <Save size={17} />
+                {ar ? "حفظ" : "Save"}
+              </button>
+              <button type="button" disabled={busy} onClick={cancel}>
+                {ar ? "إلغاء" : "Cancel"}
+              </button>
+            </>
+          )}
+        </div>
       </form>
     </Card>
   );

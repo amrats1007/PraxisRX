@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { buildSync } from "esbuild";
+import { allAllowedHolidayAvailability } from "./helpers/holiday-availability-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 import {
   openReceptionFilters,
@@ -48,6 +49,15 @@ async function fixture(page: any, kind: string) {
         body: Buffer.from("%PDF-1.4 Synthetic report"),
       });
     let data: any = [];
+    if (path.endsWith("/holidays/availability"))
+      return route.fulfill({
+        json: {
+          data: allAllowedHolidayAvailability(
+            new URL(request.url()),
+            "2026-10-23",
+          ),
+        },
+      });
     if (path.endsWith("/application-access"))
       data = openApplicationStates(
         kind === "external" ? ["results.read"] : ["*"],

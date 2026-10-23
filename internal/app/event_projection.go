@@ -14,6 +14,16 @@ import (
 // patient-scoped refresh signal when clinical content becomes hidden. The event
 // never includes the protected record/order identifier or its contents.
 func (a *App) projectEvent(ctx context.Context, user core.Actor, actor string, event Event) (Event, bool, error) {
+	if event.Action == "notification.policy.update" {
+		// Configuration-change metadata refreshes every open portal. The policy
+		// body stays behind the notification administration application's read gate.
+		event.Resource = "notifications"
+		return event, user.ID != "" && (user.Portal == "staff" || user.Portal == "guardian"), nil
+	}
+	if event.Action == "holiday.calendar.changed" {
+		event.Resource = "availability"
+		return event, user.Portal == "guardian" || (user.Portal == "staff" && core.CanAny(user, core.ReadPermissionEntry(core.HolidayAvailabilityPermissions))), nil
+	}
 	if event.Action == "data.close" || event.Action == "data.open" {
 		var target core.DataResource
 		if json.Unmarshal([]byte(event.Resource), &target) != nil || user.Portal != "staff" || core.RequireApplicationLevel(user, target.ApplicationID, 1) != nil {

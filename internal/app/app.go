@@ -48,6 +48,7 @@ type App struct {
 	updateRead          func() (*platform.UpdateBarrier, error)
 	policyDefaultsMu    sync.Mutex
 	policyDefaultsReady bool
+	notificationMu      sync.Mutex
 }
 
 func New(ctx context.Context, c platform.Runtime, assets fs.FS) (*App, error) {
@@ -135,6 +136,7 @@ func NewWithConfigDir(ctx context.Context, c platform.Runtime, assets fs.FS, con
 	}
 	a.Auth = auth.New(e, auth.Options{Development: c.Development, BootstrapToken: token, Origins: []string{c.LANOrigin, c.StaffOrigin, c.GuardianOrigin}, BackupDirectory: c.BackupDir, SecretFingerprint: v.Fingerprint})
 	a.Auth.Register(a.mux)
+	a.registerNotificationSettings()
 	a.registerDataAccess()
 	operationsService := operations.New(e)
 	operationsService.SetGuardianPolicyCheck(a.Auth.GuardianPoliciesAcknowledgedTx)
@@ -174,6 +176,9 @@ func (a *App) ensureDefaultPolicies(ctx context.Context) error {
 		return platform.ErrUpdateMaintenance
 	}
 	if err := auth.EnsureDefaultPolicies(ctx, a.Engine.DB, a.Engine.Now); err != nil {
+		return err
+	}
+	if err := a.ensureNotificationPolicy(ctx); err != nil {
 		return err
 	}
 	// Failed or deferred attempts remain eligible for the next normal request.
@@ -376,6 +381,8 @@ func (a *App) registerOperations() {
 		a.mux.Handle("GET /api/v1/"+p+"/events", mw(permission, a.events))
 		a.mux.Handle("GET /api/v1/"+p+"/notifications", mw(permission, a.notifications))
 		a.mux.Handle("POST /api/v1/"+p+"/notifications/{id}/read", mw(permission, a.readNotification))
+		a.mux.Handle("POST /api/v1/"+p+"/notifications/read-all", mw(permission, a.readAllNotifications))
+		a.mux.Handle("POST /api/v1/"+p+"/notifications/{id}/present", mw(permission, a.presentNotification))
 	}
 }
 func (a *App) health(w http.ResponseWriter, r *http.Request) {
@@ -634,34 +641,10 @@ func (a *App) eventList(ctx context.Context, user core.Actor, after int64) ([]Ev
 	return out, cursor, nil
 }
 func (a *App) notifications(w http.ResponseWriter, r *http.Request) {
-	var max int64
-	a.Engine.DB.QueryRow("SELECT COALESCE(MAX(seq),0) FROM outbox").Scan(&max)
-	after := max - 200
-	if after < 0 {
-		after = 0
-	}
-	result, _, err := a.eventList(r.Context(), core.ActorFrom(r.Context()), after)
-	core.Handle(w, r, result, err)
+	a.notificationFeed(w, r)
 }
 func (a *App) readNotification(w http.ResponseWriter, r *http.Request) {
-	user := core.ActorFrom(r.Context())
-	var actor, action, resource string
-	id := r.PathValue("id")
-	if a.Engine.DB.QueryRow("SELECT actor_id,action,resource FROM outbox WHERE id=?", id).Scan(&actor, &action, &resource) != nil {
-		core.Fail(w, r, core.E("not_found", 404))
-		return
-	}
-	_, visible, err := a.projectEvent(r.Context(), user, actor, Event{ID: id, Action: action, Resource: resource})
-	if err != nil {
-		core.Fail(w, r, err)
-		return
-	}
-	if !visible {
-		core.Fail(w, r, core.E("not_found", 404))
-		return
-	}
-	_, err = a.Engine.Exec(r.Context(), "INSERT OR IGNORE INTO notification_reads(user_id,event_id,read_at) VALUES(?,?,?)", user.ID, id, core.Now())
-	core.Handle(w, r, map[string]bool{"read": true}, err)
+	a.acknowledgeNotification(w, r)
 }
 func (a *App) events(w http.ResponseWriter, r *http.Request) {
 	user := core.ActorFrom(r.Context())

@@ -38,9 +38,10 @@ for (const lang of ["ar", "en"] as const)
     );
     await page.reload();
     await expect.poll(() => pending.length).toBeGreaterThanOrEqual(2);
-    const indicators = page
-      .locator('[role="status"]:visible')
-      .filter({ hasText: lang === "ar" ? /^جارٍ التحميل…$/ : /^Loading…$/ });
+    const indicators = page.locator('[role="status"]:visible').filter({
+      hasText:
+        lang === "ar" ? /^جار تحميل البيانات\.\.\.$/ : /^Loading data\.\.\.$/,
+    });
     await expect(indicators).toHaveCount(1);
     await page.screenshot({
       path: test.info().outputPath(`single-loading-${lang}.png`),

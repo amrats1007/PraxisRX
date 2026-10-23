@@ -2,6 +2,7 @@ import { resourceAccess } from "./permissions";
 import {
   Archive,
   Banknote,
+  Bell,
   Building2,
   CalendarDays,
   ChartLine,
@@ -48,6 +49,7 @@ export type AdministrationApplication = {
   title: AdministrationText;
   description: AdministrationText;
   icon: LucideIcon;
+  homeTitle: AdministrationText;
   permissions: string[];
   allPermissions?: string[];
   sections: AdministrationSection[];
@@ -101,12 +103,17 @@ const app = (
   icon: LucideIcon,
   permissions = ["settings.manage"],
   sections: AdministrationSection[] = [],
+  homeTitle: AdministrationText = [
+    "إدارة منظمة لعيادتك",
+    "Organize your clinic",
+  ],
 ): AdministrationApplication => ({
   id,
   group,
   title,
   description,
   icon,
+  homeTitle,
   permissions,
   sections,
 });
@@ -146,6 +153,7 @@ export const administrationApplications: AdministrationApplication[] = [
         Globe,
       ),
     ],
+    ["هوية واضحة لعيادتك", "A clear identity for your clinic"],
   ),
   app(
     "hours",
@@ -173,7 +181,17 @@ export const administrationApplications: AdministrationApplication[] = [
         ],
         CalendarDays,
       ),
+      section(
+        "holidays",
+        ["إجازات العيادة", "Clinic holidays"],
+        [
+          "أيام الإجازة وقواعد التسجيل والحجز خلالها",
+          "Holiday dates and the registration and booking rules that apply",
+        ],
+        CalendarDays,
+      ),
     ],
+    ["نظّم يوم العيادة", "Plan your clinic day"],
   ),
   app(
     "visit-types",
@@ -214,6 +232,7 @@ export const administrationApplications: AdministrationApplication[] = [
     Users,
     ["users.manage"],
     accounts,
+    ["فريق بصلاحيات واضحة", "Access for your team"],
   ),
   app(
     "administrators",
@@ -223,6 +242,7 @@ export const administrationApplications: AdministrationApplication[] = [
     ShieldCheck,
     ["users.manage"],
     accounts,
+    ["وصول إداري منظم", "Organized administrator access"],
   ),
   app(
     "security",
@@ -321,6 +341,16 @@ export const administrationApplications: AdministrationApplication[] = [
     FlaskConical,
   ),
   app(
+    "notifications",
+    "workflow",
+    ["الإشعارات", "Notifications"],
+    [
+      "القنوات والمستلمون وقواعد الإشعارات",
+      "Notification channels, recipients and rules",
+    ],
+    Bell,
+  ),
+  app(
     "policies",
     "workflow",
     ["سياسات العيادة", "Clinic policies"],
@@ -342,6 +372,7 @@ export const administrationApplications: AdministrationApplication[] = [
         ],
       ),
     ],
+    ["قواعد واضحة للجميع", "Clear rules for everyone"],
   ),
   app(
     "payment-channels",

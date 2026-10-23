@@ -79,7 +79,12 @@ func validateClinical(kind string, raw string) error {
 		}
 		for _, value := range medicines {
 			m, ok := value.(map[string]any)
-			if !ok || !required(textField(m, "name")) || !positiveField(m, "amount") || !required(textField(m, "unit")) || !required(textField(m, "schedule")) {
+			if !ok || !required(textField(m, "name")) {
+				return invalid()
+			}
+			_, hasAmount := m["amount"]
+			labelOnly := !hasAmount && required(textField(m, "medicineId")) && required(textField(m, "doseId")) && required(textField(m, "doseNameAr")) && required(textField(m, "doseNameEn")) && textField(m, "unit") == "" && textField(m, "schedule") == "" && textField(m, "duration") == "" && textField(m, "instructions") == ""
+			if !labelOnly && (!positiveField(m, "amount") || !required(textField(m, "unit")) || !required(textField(m, "schedule"))) {
 				return invalid()
 			}
 		}

@@ -573,7 +573,10 @@ test("appointment, attendance, clinical finalization, separate room exit and cas
     .getByRole("button", { name: "مساحة الطبيب", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "متابعة الزيارة", exact: true })
+    .getByRole("button", { name: "الكشف على المرضى", exact: true })
+    .click();
+  await page
+    .locator(`.clinical-room-option[data-visit-id="${visit.id}"]`)
     .click();
   await page
     .locator(".tabs")

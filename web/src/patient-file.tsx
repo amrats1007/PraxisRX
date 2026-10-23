@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { useEffect, useState } from "react";
 import { FileText } from "lucide-react";
 import { ApplicationScope } from "./application-access";
@@ -67,9 +68,7 @@ export function PatientFile({ clinic }: { clinic: Row }) {
             }) ||
             null,
     ),
-    [selectedTab, setTab] = useState(
-      initial.tab || (c.clinicalRead ? "visits" : "details"),
-    ),
+    [selectedTab, setTab] = useState(initial.tab || "details"),
     [knownId, setKnownId] = useState("");
   const tabs = [
       {
@@ -125,7 +124,7 @@ export function PatientFile({ clinic }: { clinic: Row }) {
       visitId: "",
     };
     setSelection(value);
-    setTab(c.clinicalRead ? "visits" : tabs[0]?.id || "details");
+    setTab("details");
     updateWorkflowContext?.(value);
   };
   const openVisit = (visit: Row) => {
@@ -365,11 +364,7 @@ function PatientClinicalHistory({
       )}
       <State resource={{ ...records, hasMore: false }}>
         {records.data?.length === 0 && (
-          <p className="file-muted">
-            {ar
-              ? "لا توجد سجلات محفوظة لهذه الزيارة."
-              : "No saved records for this visit."}
-          </p>
+          <p className="file-muted">{emptyDataText(ar)}</p>
         )}
         {(records.data || []).map((record) => (
           <PatientRecordCard

@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import {
   ArrowLeft,
   CalendarDays,
@@ -271,18 +272,7 @@ function StaffWorkday({ clinic: _clinic }: { clinic: Row }) {
               ) : (
                 <div className="staff-home-empty">
                   <DoorOpen size={28} />
-                  <strong>
-                    {lang === "ar" ? "الغرفة متاحة" : "Room available"}
-                  </strong>
-                  <p>
-                    {waiting.length
-                      ? lang === "ar"
-                        ? "جهّز الطفل التالي من قائمة الانتظار."
-                        : "Prepare the next child from the waiting list."
-                      : lang === "ar"
-                        ? "تابع قائمة الانتظار وابدأ الكشف عند حضور المريض."
-                        : "Follow the waiting list and start the consultation when the patient arrives."}
-                  </p>
+                  <p>{emptyDataText(lang === "ar")}</p>
                   {(can("clinical.read") || can("clinical.write")) && (
                     <button onClick={() => open("clinical")}>
                       {lang === "ar"
@@ -325,11 +315,7 @@ function StaffWorkday({ clinic: _clinic }: { clinic: Row }) {
               ) : (
                 <div className="staff-home-empty">
                   <Users size={28} />
-                  <p>
-                    {lang === "ar"
-                      ? "لا يوجد طفل في الانتظار حالياً."
-                      : "No children are waiting right now."}
-                  </p>
+                  <p>{emptyDataText(lang === "ar")}</p>
                 </div>
               )}
               <More

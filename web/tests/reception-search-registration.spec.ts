@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { receptionFixture } from "./helpers/reception-fixture";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+import { fillRegistrationTime } from "./helpers/holiday-availability-fixture";
 
 test.use({ serviceWorkers: "block" });
 test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
@@ -310,9 +311,7 @@ for (const lang of ["ar", "en"] as const) {
     await fillNewPatientIdentity(dialog, f.ar);
     const arrivalTime = dialog.locator(".registration-arrival-time");
     await arrivalTime.locator("summary").click();
-    await arrivalTime
-      .locator('input[type="datetime-local"]')
-      .fill("2026-01-15T09:00");
+    await fillRegistrationTime(arrivalTime, "2026-01-15T09:00");
     const save = dialog.getByRole("button", {
       name: f.ar ? "حفظ" : "Save",
       exact: true,
@@ -338,9 +337,7 @@ for (const lang of ["ar", "en"] as const) {
       slotAt: "2026-01-15T07:00:00.000Z",
     });
 
-    await arrivalTime
-      .locator('input[type="datetime-local"]')
-      .fill("2026-01-15T09:30");
+    await fillRegistrationTime(arrivalTime, "2026-01-15T09:30");
     await save.click();
     await expect(dialog).toHaveCount(0);
     await expect(

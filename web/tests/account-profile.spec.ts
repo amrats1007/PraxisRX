@@ -68,6 +68,7 @@ async function account(
     if (path === "/setup") data = { required: false, development: true };
     else if (path === "/public/clinic")
       data = {
+        guardianPortalEnabled: true,
         clinic: {
           nameAr: "عيادة الخطوات الصغيرة",
           nameEn: "Little Steps Clinic",

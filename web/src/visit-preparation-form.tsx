@@ -57,6 +57,8 @@ export function PreparationForm({
   newAttemptDisabled = false,
   newAttemptDisabledReason,
   retryAction,
+  beforeSubmit,
+  actionControls,
 }: {
   draftKey: string;
   stage: ReceptionCommandStage;
@@ -91,6 +93,8 @@ export function PreparationForm({
   newAttemptDisabled?: boolean;
   newAttemptDisabledReason?: string;
   retryAction?: { label: ReactNode; className?: string };
+  beforeSubmit?: () => Promise<unknown>;
+  actionControls?: ReactNode;
 }) {
   const app = useApp(),
     { actor, receptionDrafts, receptionAccessPending, online, lang, changed } =
@@ -182,7 +186,7 @@ export function PreparationForm({
       busy ||
       submitting.current ||
       confirmation?.disabled ||
-      (!unresolved && newAttemptDisabled) ||
+      (!unresolved && attempt?.status !== "confirmed" && newAttemptDisabled) ||
       recovery ||
       !online ||
       (edit.locked && !unresolved)
@@ -208,6 +212,10 @@ export function PreparationForm({
               __version: draft.versions[section],
             }),
           );
+      if (!unresolved && pending.status !== "confirmed") {
+        await beforeSubmit?.();
+        if (!owns() || !writable.current) return;
+      }
       draft.attempts[stage] = pending;
       render((x) => x + 1);
       const result = await runReceptionAttempt<Row>(pending);
@@ -302,6 +310,9 @@ export function PreparationForm({
                 {adopt.id}
               </button>
             )}
+            {actionControls && (
+              <div className="form-actions">{actionControls}</div>
+            )}
           </div>
         ) : (
           <>
@@ -338,7 +349,49 @@ export function PreparationForm({
               </fieldset>
               {submitTarget && formId ? (
                 createPortal(
-                  edit.locked ? (
+                  <>
+                    {actionControls}
+                    {edit.locked ? (
+                      <FormEditButton
+                        lang={lang}
+                        className={submitClassName}
+                        onClick={edit.begin}
+                        disabled={
+                          busy ||
+                          !online ||
+                          !applicationWritable ||
+                          !!unresolved
+                        }
+                      />
+                    ) : (
+                      <button
+                        type="submit"
+                        form={formId}
+                        className={submitClassName}
+                        aria-label={submitLabel}
+                        title={
+                          newAttemptDisabled
+                            ? newAttemptDisabledReason
+                            : submitLabel
+                        }
+                        disabled={
+                          busy ||
+                          !online ||
+                          !applicationWritable ||
+                          !!unresolved ||
+                          newAttemptDisabled
+                        }
+                      >
+                        {label}
+                      </button>
+                    )}
+                  </>,
+                  submitTarget,
+                )
+              ) : (
+                <div className="form-actions">
+                  {actionControls}
+                  {edit.locked ? (
                     <FormEditButton
                       lang={lang}
                       className={submitClassName}
@@ -350,7 +403,6 @@ export function PreparationForm({
                   ) : (
                     <button
                       type="submit"
-                      form={formId}
                       className={submitClassName}
                       aria-label={submitLabel}
                       title={
@@ -368,36 +420,8 @@ export function PreparationForm({
                     >
                       {label}
                     </button>
-                  ),
-                  submitTarget,
-                )
-              ) : edit.locked ? (
-                <FormEditButton
-                  lang={lang}
-                  className={submitClassName}
-                  onClick={edit.begin}
-                  disabled={
-                    busy || !online || !applicationWritable || !!unresolved
-                  }
-                />
-              ) : (
-                <button
-                  type="submit"
-                  className={submitClassName}
-                  aria-label={submitLabel}
-                  title={
-                    newAttemptDisabled ? newAttemptDisabledReason : submitLabel
-                  }
-                  disabled={
-                    busy ||
-                    !online ||
-                    !applicationWritable ||
-                    !!unresolved ||
-                    newAttemptDisabled
-                  }
-                >
-                  {label}
-                </button>
+                  )}
+                </div>
               )}
             </form>
             {unresolved && !busy && (

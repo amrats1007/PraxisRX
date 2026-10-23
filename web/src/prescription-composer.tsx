@@ -214,8 +214,8 @@ function PrescriptionEditor({
           </p>
         )}
         <State resource={catalog}>{null}</State>
-        {current && <DataLockControl lock={lock} />}
         <CommandForm
+          actionControls={current && <DataLockControl lock={lock} />}
           formId={formId}
           actionsTarget={actionsTarget}
           editFirst={!!current}

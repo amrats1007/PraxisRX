@@ -1,7 +1,6 @@
+import { displayLocale } from "./i18n";
 import { useEffect, useMemo, useState } from "react";
 import {
-  ArrowLeft,
-  ArrowRight,
   CalendarClock,
   CalendarDays,
   ClipboardCheck,
@@ -10,55 +9,65 @@ import {
   Users,
 } from "lucide-react";
 import { field, list, type Row } from "./api";
-import { displayLocale } from "./i18n";
 import { DoctorApplications } from "./doctor-shell";
-import { PatientName } from "./patient-name";
 import { PageHeading } from "./page-heading";
-import { PatientNationalIdBadge } from "./patient-national-id-badge";
-import { RoomExitAction } from "./room-exit";
+import { HomeRoomPreview, HomeWaitingPreview } from "./home-visit-previews";
 import { HomeBookingPreview } from "./reception-home-bookings";
 import {
   useReceptionDayRefresh,
   useReceptionToday,
 } from "./reception-day-clock";
-import { receptionCapabilities } from "./reception-model";
-import { Badge, Card, date, State, useApp, useResource } from "./ui";
-import { hasPermission, workspaceNavigation } from "./workspace-model";
+import { receptionCapabilities, type ReceptionDay } from "./reception-model";
+import { State, useApp, useResource } from "./ui";
+import { hasPermission } from "./workspace-model";
 import "./doctor-home.css";
 import "./reception-home.css";
 import "./home-app-cards.css";
 
 export function DoctorHome({ clinic }: { clinic: Row }) {
-  const { actor, lang, navigate } = useApp();
+  const { actor, lang } = useApp();
   const ar = lang === "ar";
-  const Arrow = ar ? ArrowLeft : ArrowRight;
-  const numbers = new Intl.NumberFormat(displayLocale(lang));
   const can = (permission: string) => hasPermission(actor, permission);
-  const pages = new Set(
-    workspaceNavigation(actor, "work").map((item) => item.id),
-  );
+  const capabilities = receptionCapabilities(actor);
+  const useDay = capabilities.queueRead || capabilities.intake;
   const dashboard = useResource<Row>(
     can("patients.read") ? "/staff/dashboard" : null,
   );
+  const day = useResource<ReceptionDay>(
+    can("patients.read") && useDay
+      ? "/staff/reception/day?status=waiting&sort=queue&limit=4"
+      : null,
+    "page",
+  );
   const data = dashboard.data || {};
+  const snapshot = useDay && day.data?.counts ? day.data : undefined;
+  const timing = snapshot || data;
   const clock = useMemo(
     () =>
-      data.serverNow && data.nextDayAt
+      timing.serverNow && timing.nextDayAt
         ? {
-            serverNow: String(data.serverNow),
-            nextDayAt: String(data.nextDayAt),
+            serverNow: String(timing.serverNow),
+            nextDayAt: String(timing.nextDayAt),
           }
         : null,
-    [data.serverNow, data.nextDayAt],
+    [timing.serverNow, timing.nextDayAt],
   );
-  useReceptionDayRefresh(clock, dashboard.reload);
+  useReceptionDayRefresh(clock, () => {
+    dashboard.reload();
+    if (useDay) day.reload();
+  });
   const calendarDay = useReceptionToday(clock);
-  const bookingDay = data.day || calendarDay;
+  const bookingDay = timing.day || calendarDay;
   const counts = data.counts || data;
   const allVisits = list(data.queue);
   const queue = allVisits.filter((visit) => visit.lifecycle !== "closed");
-  const waiting = queue.filter((visit) => visit.status === "waiting");
-  const rooms: Row[] = (data.rooms || (data.room ? [data.room] : [])).filter(
+  const waiting = (snapshot?.rows || queue).filter(
+    (visit) => visit.status === "waiting",
+  );
+  const roomData = snapshot || data;
+  const rooms: Row[] = (
+    roomData.rooms || (roomData.room ? [roomData.room] : [])
+  ).filter(
     (room: Row) =>
       room.lifecycle !== "closed" &&
       !allVisits.some(
@@ -70,41 +79,16 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
     const timer = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(timer);
   }, []);
-  const relative = new Intl.RelativeTimeFormat(displayLocale(lang), {
-    numeric: "auto",
-  });
-  const elapsed = (value?: string) => {
-    const duration = now - Date.parse(value || "");
-    if (!Number.isFinite(duration) || duration < 0) return "—";
-    const minutes = Math.floor(duration / 60000);
-    return minutes
-      ? relative.format(-minutes, "minute")
-      : ar
-        ? "الآن"
-        : "Just now";
-  };
-  const visitType = (visit: Row) => {
-    const type = list(clinic.visitTypes).find(
-      (item) => item.id === visit.visitType,
-    );
+  const visitType = (id: string) => {
+    const type = list(clinic.visitTypes).find((item) => item.id === id);
     return (
       (ar ? type?.nameAr || type?.nameEn : type?.nameEn || type?.nameAr) ||
-      visit.visitType ||
+      id ||
       "—"
     );
   };
-  const openVisit = (visit: Row) =>
-    navigate?.("clinical", {
-      patientId: field(visit, "patientId"),
-      patientName: field(visit, "patientName"),
-      visitId: field(visit, "visitId", visit.id),
-    });
   const metrics = [
-    [
-      "appointmentsToday",
-      ar ? "حجز" : "Today's appointments",
-      CalendarClock,
-    ],
+    ["appointmentsToday", ar ? "حجز" : "Today's appointments", CalendarClock],
     ["waiting", ar ? "منتظر" : "Waiting", Users],
     ["inRoom", ar ? "بالغرفة" : "Patients in the room", DoorOpen],
     [
@@ -138,7 +122,16 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
         <DoctorApplications />
       </div>
       {can("patients.read") && (
-        <State resource={dashboard}>
+        <State
+          resource={{
+            loading: dashboard.loading || (useDay && day.loading),
+            error: dashboard.error || (useDay ? day.error : ""),
+            reload: () => {
+              dashboard.reload();
+              if (useDay) day.reload();
+            },
+          }}
+        >
           <div className="staff-home-stats">
             {metrics.map(([key, label, Icon]) => (
               <div key={key}>
@@ -148,152 +141,29 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
               </div>
             ))}
           </div>
-          <div className="staff-home-primary-grid">
-            <Card
-              className="doctor-home-room"
-              title={
-                <>
-                  <span className="doctor-home-panel-heading-copy">
-                    {ar ? "المرضى بالغرفة" : "Patients in the room"}
-                    <span className="reception-home-panel-count">
-                      {numbers.format(counts.inRoom ?? rooms.length)}
-                    </span>
-                  </span>
-                  <DoorOpen size={22} aria-hidden="true" />
-                </>
+          <div className="reception-home-panels">
+            <HomeRoomPreview
+              rooms={rooms.map((room) => ({
+                ...queue.find((visit) => visit.id === room.visitId),
+                ...room,
+              }))}
+              count={snapshot?.counts.inRoom ?? counts.inRoom ?? rooms.length}
+              workspace="doctor"
+            />
+            <HomeWaitingPreview
+              rows={waiting}
+              count={
+                snapshot?.counts.waiting ?? counts.waiting ?? waiting.length
               }
-            >
-              {rooms.length ? (
-                rooms.map((room) => {
-                  const visit = queue.find((item) => item.id === room.visitId);
-                  return (
-                    <div className="doctor-home-room-row" key={room.visitId}>
-                      <div className="doctor-home-person-copy">
-                        <h3>
-                          <PatientName>{room.patientName}</PatientName>
-                        </h3>
-                        <PatientNationalIdBadge patient={room} />
-                        {visit?.chiefComplaint && (
-                          <p
-                            className="doctor-home-complaint"
-                            title={visit.chiefComplaint}
-                          >
-                            {visit.chiefComplaint}
-                          </p>
-                        )}
-                      </div>
-                      <time
-                        className="doctor-home-duration"
-                        dateTime={room.enteredAt}
-                        title={date(room.enteredAt, lang)}
-                      >
-                        {elapsed(room.enteredAt)}
-                      </time>
-                      <div className="doctor-home-room-actions">
-                        {pages.has("clinical") && (
-                          <button
-                            className="primary"
-                            onClick={() => openVisit(room)}
-                          >
-                            {ar ? "متابعة الزيارة" : "Continue visit"}
-                          </button>
-                        )}
-                        {can("visits.manage") && visit && (
-                          <RoomExitAction
-                            visitId={room.visitId}
-                            version={visit.version}
-                            patientName={room.patientName}
-                          >
-                            {ar ? "تسجيل الخروج" : "Record room exit"}
-                            <Arrow size={16} aria-hidden="true" />
-                          </RoomExitAction>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
-              ) : (
-                <div className="staff-home-empty">
-                  <DoorOpen size={28} aria-hidden="true" />
-                  <strong>{ar ? "الغرفة متاحة" : "Room available"}</strong>
-                  <p>
-                    {waiting.length
-                      ? ar
-                        ? "جهّز الطفل التالي من قائمة الانتظار."
-                        : "Prepare the next child from the waiting list."
-                      : ar
-                        ? "تابع قائمة الانتظار وابدأ الكشف عند حضور المريض."
-                        : "Follow the waiting list and start the consultation when the patient arrives."}
-                  </p>
-                  {pages.has("clinical") && (
-                    <button onClick={() => navigate?.("clinical")}>
-                      {ar ? "الكشف على المرضى" : "Clinical workspace"}
-                    </button>
-                  )}
-                </div>
-              )}
-            </Card>
-            <Card
-              className="doctor-home-waiting"
-              title={
-                <>
-                  <span className="doctor-home-panel-heading-copy">
-                    {ar ? "قائمة الانتظار" : "Waiting list"}
-                    <span className="reception-home-panel-count">
-                      {numbers.format(counts.waiting ?? waiting.length)}
-                    </span>
-                  </span>
-                  <Users size={22} aria-hidden="true" />
-                </>
-              }
-            >
-              {waiting.length ? (
-                <div className="staff-home-list">
-                  {waiting.slice(0, 4).map((visit) => (
-                    <div className="doctor-home-waiting-row" key={visit.id}>
-                      <div className="doctor-home-person-copy">
-                        <strong>
-                          <PatientName>
-                            {visit.patientName || (ar ? "المريض" : "Patient")}
-                          </PatientName>
-                        </strong>
-                        <PatientNationalIdBadge patient={visit} />
-                        {visit.priority === "urgent" && <Badge>urgent</Badge>}
-                      </div>
-                      <span className="doctor-home-visit-type">
-                        {visitType(visit)}
-                      </span>
-                      <time
-                        className="doctor-home-duration"
-                        dateTime={visit.arrivedAt}
-                        title={date(visit.arrivedAt, lang)}
-                      >
-                        {elapsed(visit.arrivedAt)}
-                      </time>
-                      {pages.has("clinical") && (
-                        <button onClick={() => openVisit(visit)}>
-                          {ar ? "فتح الزيارة" : "Open visit"}
-                          <Arrow size={16} aria-hidden="true" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="staff-home-empty">
-                  <Users size={28} aria-hidden="true" />
-                  <p>
-                    {ar
-                      ? "لا يوجد طفل في الانتظار حالياً."
-                      : "No children are waiting right now."}
-                  </p>
-                </div>
-              )}
-            </Card>
-            {receptionCapabilities(actor).booking && (
+              day={bookingDay}
+              serverNow={timing.serverNow}
+              visitType={visitType}
+              workspace="doctor"
+            />
+            {capabilities.booking && (
               <HomeBookingPreview
                 day={bookingDay}
-                visitType={(id) => visitType({ visitType: id })}
+                visitType={visitType}
                 workspace="doctor"
               />
             )}

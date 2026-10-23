@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { useState } from "react";
 import { api, parse, type Row } from "./api";
 import { Card, CommandForm, Field, State, useApp, useResource } from "./ui";
@@ -98,10 +99,7 @@ export function TreatmentPlan({
           </CommandForm>
         ) : (
           <p className="preserve-lines">
-            {body.instructions ||
-              (ar
-                ? "لا توجد خطة علاج مسجلة لهذه الزيارة"
-                : "No treatment plan recorded for this visit")}
+            {body.instructions || emptyDataText(ar)}
           </p>
         )}
       </State>

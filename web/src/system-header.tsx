@@ -14,6 +14,7 @@ export function SystemHeader({
   homeLabel,
   onHome,
   marker,
+  workspaceSwitch,
   menu,
   children,
 }: {
@@ -26,6 +27,7 @@ export function SystemHeader({
   homeLabel?: string;
   onHome?: () => void;
   marker?: ReactNode;
+  workspaceSwitch?: ReactNode;
   menu?: ReactNode;
   children: ReactNode;
 }) {
@@ -80,18 +82,23 @@ export function SystemHeader({
             {brand}
           </a>
         )}
-        {marker &&
-          ((reception || doctor) && onHome ? (
-            <button
-              type="button"
-              className="system-header-marker system-header-workspace-home"
-              onClick={onHome}
-            >
-              {marker}
-            </button>
-          ) : (
-            <span className="system-header-marker">{marker}</span>
-          ))}
+        {(marker || workspaceSwitch) && (
+          <div className="system-header-workspace">
+            {marker &&
+              ((reception || doctor) && onHome ? (
+                <button
+                  type="button"
+                  className="system-header-marker system-header-workspace-home"
+                  onClick={onHome}
+                >
+                  {marker}
+                </button>
+              ) : (
+                <span className="system-header-marker">{marker}</span>
+              ))}
+            {workspaceSwitch}
+          </div>
+        )}
       </div>
       <div className="system-header-actions">{children}</div>
     </header>

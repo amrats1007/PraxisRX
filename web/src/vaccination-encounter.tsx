@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { useState } from "react";
 import { Syringe, CalendarDays } from "lucide-react";
 import { api, parse, type Row } from "./api";
@@ -492,11 +493,7 @@ function VaccinationEncounterEditor({
                   inputPrefix={mode === "history" ? "history-" : "next-"}
                 />
               ) : (
-                <p className="muted">
-                  {ar
-                    ? "لا توجد بنود مفعّلة لهذا القسم في إعدادات التطعيمات."
-                    : "No fields are enabled for this section in vaccination settings."}
-                </p>
+                <p className="muted">{emptyDataText(ar)}</p>
               )}
             </section>
           );

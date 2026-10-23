@@ -69,6 +69,12 @@ CREATE TABLE IF NOT EXISTS command_access(actor_id TEXT NOT NULL,command_key TEX
 CREATE TABLE IF NOT EXISTS audit(id TEXT PRIMARY KEY, actor_id TEXT NOT NULL, action TEXT NOT NULL, resource TEXT NOT NULL, created_at TEXT NOT NULL, request_id TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS outbox(seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, actor_id TEXT NOT NULL, action TEXT NOT NULL, resource TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS notification_reads(user_id TEXT NOT NULL REFERENCES users(id), event_id TEXT NOT NULL, read_at TEXT NOT NULL, PRIMARY KEY(user_id,event_id));
+CREATE TABLE IF NOT EXISTS notification_policy_versions(version INTEGER PRIMARY KEY,from_seq INTEGER NOT NULL,policy TEXT NOT NULL,created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS notification_policy_boundary ON notification_policy_versions(from_seq,version);
+CREATE TABLE IF NOT EXISTS notification_cursors(user_id TEXT PRIMARY KEY REFERENCES users(id),seq INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS notification_decisions(user_id TEXT NOT NULL REFERENCES users(id),event_id TEXT NOT NULL,seq INTEGER NOT NULL,policy_version INTEGER NOT NULL,bell INTEGER NOT NULL,popup INTEGER NOT NULL,sound INTEGER NOT NULL,decision TEXT NOT NULL,reason_ar TEXT NOT NULL,reason_en TEXT NOT NULL,legacy INTEGER NOT NULL DEFAULT 0,presentation_status TEXT NOT NULL DEFAULT 'normal',presented_at TEXT,PRIMARY KEY(user_id,event_id));
+CREATE INDEX IF NOT EXISTS notification_decisions_feed ON notification_decisions(user_id,seq DESC);
+CREATE INDEX IF NOT EXISTS notification_decisions_history ON notification_decisions(seq DESC,user_id);
 CREATE INDEX IF NOT EXISTS charge_patient ON charges(patient_id,created_at);
 CREATE INDEX IF NOT EXISTS charge_original ON charges(original_id);
 CREATE INDEX IF NOT EXISTS payment_patient ON payments(patient_id,created_at);

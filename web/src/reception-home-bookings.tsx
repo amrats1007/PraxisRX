@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { ArrowLeft, ArrowRight, CalendarClock } from "lucide-react";
 import type { Row } from "./api";
 import { displayLocale } from "./i18n";
@@ -122,11 +123,7 @@ export function HomeBookingPreview({
             </div>
           ) : (
             <div className="reception-home-empty">
-              <p>
-                {ar
-                  ? "لا توجد حجوزات في القائمة حاليًا."
-                  : "There are no bookings in the list right now."}
-              </p>
+              <p>{emptyDataText(ar)}</p>
             </div>
           ))}
       </State>

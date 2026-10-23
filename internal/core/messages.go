@@ -6,6 +6,7 @@ func init() {
 		codes  []string
 		ar, en string
 	}{
+		{[]string{"clinic_holiday"}, "هذا الإجراء غير مسموح في يوم إجازة العيادة", "This action is unavailable on a clinic holiday"},
 		{[]string{"guardian_portal_disabled"}, "بوابة ولي الأمر غير متاحة حاليًا", "Guardian portal is currently unavailable"},
 		{[]string{"application_access_required"}, "حدد التطبيقات ومستوى الصلاحية لكل تطبيق للحساب الجديد", "Choose the applications and each application's access level for this new account"},
 		{[]string{"delegation_forbidden"}, "لا يمكنك منح مستوى أعلى من صلاحياتك في التطبيق المحدد", "You cannot delegate a higher level than your access to the selected application"},

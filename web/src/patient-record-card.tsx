@@ -217,7 +217,6 @@ export function PatientRecordCard({
           </Badge>
         )}
       </div>
-      {lockTarget && <DataLockControl lock={lock} />}
       {record.kind === "external_test_result" && body.externalResultId ? (
         <PatientExternalResult id={body.externalResultId} />
       ) : (
@@ -240,7 +239,12 @@ export function PatientRecordCard({
           </button>
         ))}
       {!artifacts && <More resource={issued} />}
-      {footer && <div className="file-record-actions">{footer}</div>}
+      {(footer || lockTarget) && (
+        <div className="file-record-actions form-actions">
+          {lockTarget && <DataLockControl lock={lock} />}
+          {footer}
+        </div>
+      )}
     </Card>
   );
 }

@@ -210,6 +210,10 @@ export function ReceptionBadgeStrip({
       const total =
         sizes.reduce((sum, size) => sum + size, 0) +
         Math.max(0, sizes.length - 1) * gap;
+      root.style.setProperty(
+        "--reception-badge-content-width",
+        `${Math.ceil(total)}px`,
+      );
       const overflow = total > root.clientWidth + 1;
       const rootStyle = getComputedStyle(root);
       const available =

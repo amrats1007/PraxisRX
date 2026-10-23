@@ -1,24 +1,27 @@
 .app-shell[data-doctor="true"] .clinical-workspace {
   padding-top: 0;
 }
-.clinical-overview {
+.clinical-workspace {
   --clinical-room-row-height: calc(
     max(24px, var(--font-size-body) * var(--line-body)) +
-      max(22px, var(--font-size-small) * var(--line-label) + 4px) + 22px
+      max(22px, var(--font-size-small) * var(--line-label) + 4px) + 10px
   );
-  --clinical-room-items-height: calc(2 * var(--clinical-room-row-height) + 8px);
   --clinical-room-heading-height: max(
     28px,
     calc(var(--font-size-section) * var(--line-heading))
   );
-  --clinical-overview-height: calc(
-    var(--clinical-room-items-height) + var(--clinical-room-heading-height) +
-      42px
-  );
+}
+.app-shell[data-doctor="true"] .clinical-page-heading {
   display: grid;
-  grid-template-columns: minmax(250px, 27%) minmax(0, 1fr);
-  align-items: stretch;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  align-items: center;
   gap: 16px;
+  margin-bottom: 20px;
+}
+.app-shell[data-doctor="true"] .clinical-page-heading > .page-heading {
+  margin: 0;
+}
+.clinical-overview {
   margin-bottom: 18px;
   min-width: 0;
 }
@@ -54,10 +57,13 @@
 }
 .clinical-overview h2,
 .clinical-overview h3,
-.clinical-overview p {
+.clinical-overview p,
+.clinical-room-list h2,
+.clinical-room-list p {
   margin: 0;
 }
-.clinical-overview h2 {
+.clinical-overview h2,
+.clinical-room-list h2 {
   font-size: var(--font-size-section);
   line-height: var(--line-heading);
 }
@@ -68,7 +74,8 @@
   align-items: center;
   gap: 6px;
 }
-.clinical-overview svg {
+.clinical-overview svg,
+.clinical-room-list svg {
   flex-shrink: 0;
 }
 .clinical-room-list > header,
@@ -88,11 +95,19 @@
 }
 .clinical-room-list > header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   flex: 0 0 auto;
   min-height: var(--clinical-room-heading-height);
+  margin-bottom: 4px;
+}
+.clinical-room-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 .clinical-room-count {
+  flex-shrink: 0;
   border-radius: 50%;
   min-width: 28px;
   height: 28px;
@@ -104,26 +119,52 @@
 }
 .clinical-room-items {
   display: grid;
-  grid-auto-rows: minmax(var(--clinical-room-row-height), auto);
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  grid-template-rows: minmax(var(--clinical-room-row-height), auto);
   align-content: start;
   gap: 8px;
+}
+.clinical-room-items:empty {
+  display: none;
 }
 .clinical-room-list {
   container-type: inline-size;
   align-self: start;
   display: flex;
   flex-direction: column;
-  height: var(--clinical-overview-height);
+  padding: 6px;
   overflow: hidden;
 }
 .clinical-room-scroll {
+  container-type: inline-size;
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  overflow-y: hidden;
   overflow-x: hidden;
   scrollbar-width: none;
   scroll-behavior: smooth;
-  overscroll-behavior-y: contain;
+  overscroll-behavior-x: contain;
+}
+.clinical-room-patients {
+  --reception-badge-arrow-size: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  direction: ltr;
+  min-width: 0;
+}
+.clinical-room-patients[data-overflow="true"] {
+  grid-template-columns: var(--reception-badge-arrow-size) minmax(0, 1fr) var(
+      --reception-badge-arrow-size
+    );
+}
+.clinical-room-scroll {
+  direction: inherit;
+}
+[dir="rtl"] .clinical-room-scroll {
+  direction: rtl;
 }
 .clinical-room-scroll:has(> .clinical-overview-empty) {
   display: flex;
@@ -134,19 +175,31 @@
   place-items: center;
   flex: 1;
   text-align: center;
+  min-height: max(36px, calc(var(--font-size-body) * var(--line-body) + 12px));
+  padding-block: 6px;
+  font-size: var(--font-size-body);
+  font-weight: 500;
+  line-height: var(--line-body);
+}
+.clinical-room-list:has(.clinical-overview-empty) {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+}
+.clinical-room-list:has(.clinical-overview-empty) > header {
+  margin-bottom: 4px;
 }
 .clinical-room-option {
   width: 100%;
-  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 4px;
-  padding: 8px 10px;
+  padding: 0;
   min-height: 0;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--surface);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   text-align: start;
   min-width: 0;
   color: var(--navy);
@@ -154,15 +207,27 @@
 .clinical-room-item {
   position: relative;
   min-width: 0;
+  max-inline-size: min(640px, 100cqi);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  direction: inherit;
+  cursor: pointer;
 }
-.clinical-room-item:has(.clinical-finish-action) .clinical-room-option {
-  width: 100%;
+.clinical-room-option[aria-pressed] {
+  background: transparent;
+}
+.clinical-room-item:has(.clinical-finish-action) {
   padding-inline-end: 44px;
 }
 .clinical-finish-action {
   position: absolute;
   inset-inline-end: 7px;
-  top: 7px;
+  top: 3px;
   min-width: 29px;
   width: 29px;
   min-height: 29px;
@@ -179,10 +244,10 @@
   outline: 2px solid var(--teal);
   outline-offset: 2px;
 }
-.clinical-room-option[aria-pressed="true"] {
+.clinical-room-item:has(.clinical-room-option[aria-pressed="true"]) {
   border-color: var(--teal);
 }
-.clinical-room-option[data-priority="urgent"] {
+.clinical-room-item:has(.clinical-room-option[data-priority="urgent"]) {
   background: color-mix(in srgb, var(--danger) 4%, var(--surface));
   border-inline-start: 3px solid var(--danger);
 }
@@ -221,14 +286,9 @@
 .clinical-room-selected {
   color: var(--teal);
 }
-.clinical-room-item:has(.clinical-finish-action) .clinical-room-selected {
-  position: absolute;
-  inset-inline-end: 13px;
-  top: 42px;
-  grid-area: auto;
-}
 .clinical-room-duration {
-  display: inline-flex;
+  display: inline-grid;
+  grid-template-columns: auto auto;
   align-items: center;
   gap: 5px;
   padding: 4px 8px;
@@ -246,14 +306,10 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-@container (max-width: 340px) {
+@container (max-width: 280px) {
   .clinical-room-list > header {
     grid-template-columns: minmax(0, 1fr) auto;
     row-gap: 6px;
-  }
-  .clinical-room-count {
-    grid-column: 2;
-    grid-row: 1;
   }
   .clinical-room-duration {
     grid-column: 1 / -1;
@@ -271,16 +327,84 @@
   min-width: 0;
 }
 .clinical-room-badges {
-  flex-wrap: wrap;
+  display: block;
+}
+.clinical-room-badges .reception-badge-strip {
+  --reception-badge-arrow-size: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  column-gap: 4px;
+  min-width: 0;
+  width: var(--reception-badge-content-width, max-content);
+  max-width: 100%;
+  direction: ltr;
+}
+.clinical-room-badges .reception-badge-strip[data-overflow="true"] {
+  grid-template-columns: var(--reception-badge-arrow-size) minmax(0, 1fr) var(
+      --reception-badge-arrow-size
+    );
+}
+.clinical-room-badges .reception-row-secondary {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 4px;
+  min-width: 0;
+  overflow: hidden;
 }
-.clinical-room-badges::-webkit-scrollbar {
-  display: none;
+.clinical-room-badges .reception-badge-item {
+  display: inline-flex;
+  align-items: center;
+  width: max-content;
+  max-width: 100%;
+  min-width: 0;
+  flex-shrink: 0;
 }
-.clinical-room-badges > * {
-  flex: 0 0 auto;
+.clinical-room-badges .reception-badge-item[data-visible="false"] {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
-.clinical-overview .reception-pill {
+.clinical-room-badges .reception-badge-item > .reception-pill > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.clinical-room-list .reception-badge-arrow {
+  display: inline-grid;
+  place-items: center;
+  width: var(--reception-badge-arrow-size);
+  min-width: 0;
+  min-height: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--teal);
+}
+.clinical-room-list .reception-badge-arrow:enabled:hover {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+.clinical-room-list .reception-badge-arrow:disabled {
+  opacity: 0.35;
+}
+@media (pointer: coarse) {
+  .clinical-room-patients,
+  .clinical-room-badges .reception-badge-strip {
+    --reception-badge-arrow-size: 44px;
+  }
+  .clinical-room-list .reception-badge-arrow {
+    min-height: 44px;
+    height: 44px;
+  }
+}
+:is(.clinical-overview, .clinical-room-list) .reception-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -298,28 +422,29 @@
   border: 1px solid var(--border);
   vertical-align: middle;
 }
-.clinical-overview .reception-pill > span {
+:is(.clinical-overview, .clinical-room-list) .reception-pill > span {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.clinical-overview .reception-pill svg {
+:is(.clinical-overview, .clinical-room-list) .reception-pill svg {
   width: 14px;
   height: 14px;
 }
-.clinical-overview .clinical-room-badges > .reception-pill {
+.clinical-room-badges .reception-pill {
   min-height: 22px;
   padding: 1px 6px;
   font-size: var(--font-size-small);
   white-space: nowrap;
 }
-.clinical-overview .clinical-room-badges > .reception-pill > span {
+.clinical-room-badges .reception-pill > span {
   white-space: nowrap;
 }
-.clinical-overview .clinical-room-badges > .room-patient-address,
-.clinical-overview .clinical-room-badges > .room-patient-address > span {
-  white-space: normal;
+.clinical-room-badges .room-patient-address,
+.clinical-room-badges .room-patient-address > span {
+  white-space: nowrap;
 }
-.clinical-overview .reception-pill[data-tone="danger"] {
+:is(.clinical-overview, .clinical-room-list)
+  .reception-pill[data-tone="danger"] {
   color: var(--danger);
   background: color-mix(in srgb, var(--danger) 5%, var(--surface));
   border-color: color-mix(in srgb, var(--danger) 15%, var(--border));
@@ -695,31 +820,37 @@
   }
 }
 @media (min-width: 1200px) {
+  .clinical-room-list {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+  }
+  .clinical-room-list > header {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 2px;
+    min-height: 0;
+    margin: 0;
+  }
+  .clinical-room-duration {
+    grid-column: 1;
+    justify-self: start;
+  }
   .clinical-overview h3 {
     font-size: var(--font-size-section);
   }
-  .clinical-overview .clinical-room-name > strong {
+  .clinical-room-name > strong {
     font-size: var(--font-size-body);
   }
 }
 @media (max-width: 1199px) {
-  .clinical-overview {
-    --clinical-room-heading-height: max(
-      28px,
-      calc(2 * var(--font-size-section) * var(--line-heading))
-    );
-    grid-template-columns: minmax(230px, 30%) minmax(0, 1fr);
-  }
   .clinical-overview-history-grid {
     grid-template-columns: 1fr;
   }
 }
 @media (max-width: 849px) {
-  .clinical-overview {
-    --clinical-room-heading-height: max(
-      28px,
-      calc(var(--font-size-section) * var(--line-heading))
-    );
+  .app-shell[data-doctor="true"] .clinical-page-heading {
     grid-template-columns: minmax(0, 1fr);
   }
   .clinical-room-name {
@@ -744,7 +875,7 @@
   .clinical-overview-history-grid {
     grid-template-columns: 1fr;
   }
-  .clinical-overview .reception-pill {
+  :is(.clinical-overview, .clinical-room-list) .reception-pill {
     font-size: var(--font-size-small);
   }
   .clinical-overview .clinical-overview-link,

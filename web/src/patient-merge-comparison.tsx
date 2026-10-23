@@ -1,3 +1,4 @@
+import { emptyDataText } from "./i18n";
 import { CalendarDays, ClipboardList } from "lucide-react";
 import type { Row } from "./api";
 import { day, useApp } from "./ui";
@@ -119,7 +120,7 @@ export function MergeComparison({ preview }: { preview: Row }) {
               </h4>
               <div className="merge-obligation-items" tabIndex={0}>
                 {!preview.activeAppointments?.length && (
-                  <p>{ar ? "لا توجد مواعيد نشطة" : "No active appointments"}</p>
+                  <p>{emptyDataText(ar)}</p>
                 )}
                 {preview.activeAppointments?.map((a: Row) => (
                   <p key={a.id}>
@@ -140,9 +141,7 @@ export function MergeComparison({ preview }: { preview: Row }) {
                 {ar ? "الزيارات المفتوحة" : "Open visits"}
               </h4>
               <div className="merge-obligation-items" tabIndex={0}>
-                {!preview.openVisits?.length && (
-                  <p>{ar ? "لا توجد زيارات مفتوحة" : "No open visits"}</p>
-                )}
+                {!preview.openVisits?.length && <p>{emptyDataText(ar)}</p>}
                 {preview.openVisits?.map((v: Row) => (
                   <p key={v.id}>
                     {owner(v.patientId)} · {receptionLabel(v.status, lang)} ·{" "}
