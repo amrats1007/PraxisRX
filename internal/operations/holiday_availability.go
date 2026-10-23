@@ -2,6 +2,7 @@ package operations
 
 import (
 	"database/sql"
+	"errors"
 	"net/http"
 	"time"
 
@@ -80,6 +81,12 @@ func (s *Service) holidayAvailability(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c, err := schedule(ctx, tx)
+	// An absent schedule has no holiday rules. Only this read may use the
+	// empty calendar; booking commands still require their configured schedule.
+	var configurationError *core.Error
+	if errors.As(err, &configurationError) && configurationError.Code == "schedule_not_configured" {
+		err = nil
+	}
 	if err != nil {
 		core.Fail(w, r, err)
 		return

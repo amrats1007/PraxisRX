@@ -121,6 +121,78 @@ func TestHolidayAvailabilityRechecksCurrentStaffReadAuthority(t *testing.T) {
 	}
 }
 
+func TestHolidayAvailabilityBeforeScheduleConfiguration(t *testing.T) {
+	for _, tc := range []struct{ portal, action string }{
+		{"staff", "attendance"},
+		{"staff", "receptionBooking"},
+		{"guardian", "guardianRequest"},
+	} {
+		for _, mode := range []string{"day", "timed"} {
+			t.Run(tc.portal+"/"+tc.action+"/"+mode, func(t *testing.T) {
+				h := setup(t)
+				if _, err := h.db.Exec(`DELETE FROM settings WHERE key='schedule'`); err != nil {
+					t.Fatal(err)
+				}
+				code, out := h.call(tc.portal, "GET", "holidays/availability?from=2026-09-28&to=2026-11-08&action="+tc.action+"&mode="+mode, "", "")
+				if code != 200 {
+					t.Fatal("an unconfigured holiday calendar must remain readable", code, out)
+				}
+				data := out["data"].(map[string]any)
+				if data["dayBasis"] != "calendar" || data["workdayConfigured"] != false || data["today"] != "2026-10-06" || data["operatingDay"] != "2026-10-06" {
+					t.Fatal("unconfigured calendar must use the server's Cairo date", data)
+				}
+				days := data["days"].([]any)
+				if len(days) != 42 {
+					t.Fatalf("expected 42 calendar days, got %d", len(days))
+				}
+				for _, raw := range days {
+					day := raw.(map[string]any)
+					if day["holiday"] != false || day["allowed"] != true {
+						t.Fatal("no configured holidays should impose no holiday restriction", day)
+					}
+				}
+				var saved int
+				if err := h.db.QueryRow(`SELECT COUNT(*) FROM settings WHERE key='schedule'`).Scan(&saved); err != nil || saved != 0 {
+					t.Fatal("availability must not invent schedule settings", saved, err)
+				}
+			})
+		}
+	}
+}
+
+func TestHolidayAvailabilityMissingScheduleDoesNotEnableBooking(t *testing.T) {
+	h := setup(t)
+	if _, err := h.db.Exec(`DELETE FROM settings WHERE key='schedule'`); err != nil {
+		t.Fatal(err)
+	}
+	code, out := h.call("staff", "POST", "appointments", `{"patientId":"p","day":"2026-10-07","visitType":"consult","priority":"normal","source":"phone"}`, "unconfigured-booking")
+	if code != 409 || out["error"].(map[string]any)["code"] != "schedule_not_configured" {
+		t.Fatal("booking must still require its configured schedule", code, out)
+	}
+	var count int
+	if err := h.db.QueryRow(`SELECT COUNT(*) FROM appointments`).Scan(&count); err != nil || count != 0 {
+		t.Fatal("unconfigured booking created an appointment", count, err)
+	}
+}
+
+func TestHolidayAvailabilityDoesNotHideInvalidConfiguration(t *testing.T) {
+	for _, raw := range []string{
+		`{"holidayCalendar":{"dayBasis":"invalid"}}`,
+		`{"visitTypes":[{"id":"consult","priceMinor":-1}]}`,
+	} {
+		t.Run(raw, func(t *testing.T) {
+			h := setup(t)
+			if _, err := h.db.Exec(`UPDATE settings SET value=? WHERE key='schedule'`, raw); err != nil {
+				t.Fatal(err)
+			}
+			code, out := h.call("staff", "GET", "holidays/availability?from=2026-10-07&to=2026-10-07&action=attendance", "", "")
+			if code != 409 || out["error"].(map[string]any)["code"] != "invalid_schedule" {
+				t.Fatal("invalid settings must not be treated as an empty calendar", code, out)
+			}
+		})
+	}
+}
+
 func TestHolidayTimedCalendarKeepsPartlyAvailableCivilDatesSelectable(t *testing.T) {
 	h := setup(t)
 	setMutationHoliday(t, h, "2026-10-07")
