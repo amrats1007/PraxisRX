@@ -9,6 +9,14 @@
   "display": "standalone",
   "background_color": "#e6edf3",
   "theme_color": "#142f48",
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "/manifest.webmanifest",
+      "id": "/"
+    }
+  ],
+  "prefer_related_applications": false,
   "icons": [
     {
       "src": "/brand/praxisrx-app-icon-192.png",

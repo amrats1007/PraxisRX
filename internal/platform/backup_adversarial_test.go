@@ -76,8 +76,8 @@ func TestSnapshotDuringWritesRestoresConsistentReferencedFiles(t *testing.T) {
 				writerErrors <- err
 				return
 			}
-			// Use the production command boundary: domain transactions and the
-			// infrastructure VACUUM share the engine's serialized write lock.
+			// Use the production command boundary while VACUUM INTO reads a
+			// consistent WAL snapshot concurrently with committed commands.
 			_, err = e.Command(ctx, core.Actor{ID: "test:writer", Portal: "system"}, id, "fixture.write", id, map[string]any{"blob": blob}, func(tx *sql.Tx) (any, error) {
 				_, err := tx.Exec("INSERT INTO patients(id,name,created_at) VALUES(?,?,?)", id, id, core.Now())
 				if err == nil {

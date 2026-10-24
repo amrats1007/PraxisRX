@@ -27,6 +27,10 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(8)
+	// Keep the bounded pool warm after bursts; opening SQLite connections also
+	// rebuilds their schema/page caches. The default idle limit of two churned
+	// hundreds of connections during ten-client clinic traffic.
+	db.SetMaxIdleConns(8)
 	fail := func(err error) (*sql.DB, error) { db.Close(); return nil, err }
 	var version string
 	if err = db.QueryRowContext(ctx, "SELECT sqlite_version()").Scan(&version); err != nil {
@@ -59,6 +63,9 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	}
 	defer tx.Rollback()
 	if _, err = tx.ExecContext(ctx, Schema); err != nil {
+		return fail(err)
+	}
+	if err = applySetupAdministrator(ctx, tx); err != nil {
 		return fail(err)
 	}
 	if err = applyPatientBirthProvenance(ctx, tx); err != nil {
@@ -108,6 +115,9 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 		return fail(err)
 	}
 	if err = applyWorkday(ctx, tx); err != nil {
+		return fail(err)
+	}
+	if err = applyNotificationUnread(ctx, tx); err != nil {
 		return fail(err)
 	}
 	if _, err = tx.ExecContext(ctx, "INSERT OR IGNORE INTO schema_version(version,applied_at) VALUES(1,strftime('%Y-%m-%dT%H:%M:%fZ','now'))"); err != nil {

@@ -165,10 +165,10 @@ export const administrationApplications: AdministrationApplication[] = [
     [
       section(
         "workday",
-        ["تعريف يوم عمل العيادة", "Clinic workday definition"],
+        ["الإغلاق التلقائي للزيارات", "Automatic visit closure"],
         [
-          "بداية يوم التشغيل والإغلاق التلقائي للزيارات عند بداية اليوم التالي",
-          "Daily operating start and automatic visit closure at the next start",
+          "موعد إغلاق الزيارات وإتاحة تسجيل الحضور حتى موعد الإغلاق",
+          "Visit closure time and attendance until the cutoff",
         ],
         Clock,
       ),
@@ -183,9 +183,9 @@ export const administrationApplications: AdministrationApplication[] = [
       ),
       section(
         "holidays",
-        ["إجازات العيادة", "Clinic holidays"],
+        ["أجازات العيادة", "Clinic holidays"],
         [
-          "أيام الإجازة وقواعد التسجيل والحجز خلالها",
+          "أيام الأجازة وقواعد التسجيل والحجز خلالها",
           "Holiday dates and the registration and booking rules that apply",
         ],
         CalendarDays,

@@ -148,7 +148,7 @@ export function ClinicalPatientSummary({
     hasPermission(actor, "visits.intake") ||
     hasPermission(actor, "visits.intake.read");
   const intakeDefinitions = useResource<Row>(
-    intakeRead && visit?.id ? "/staff/reception/intake-settings" : null,
+    intakeRead && patientId ? "/staff/reception/intake-settings" : null,
   );
   const profile = useResource<Row>(
     clinicalRead
@@ -171,7 +171,9 @@ export function ClinicalPatientSummary({
     refreshedOrder &&
     refreshedOrder.version > order.version
   );
-  const observations = intakeRead ? summaryMeasurements(currentVisit) : [];
+  const observations = intakeRead
+    ? summaryMeasurements(currentVisit, list(intakeDefinitions.data?.fields))
+    : [];
   const recordedVisits = intakeRead
     ? summaryVisits(visitHistory.data || [], currentVisit)
     : [];

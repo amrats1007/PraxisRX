@@ -388,14 +388,18 @@ export function BookingRequestDialog({
       </p>
       <p>{snapshot.notes}</p>
       {snapshot.appointmentId && (
-        <p role="status">
+        <p className="callout" role="status">
           {ar ? "حالة الموعد الحالي: " : "Current appointment state: "}
           {receptionLabel(snapshot.appointmentStatus || "", lang)} ·{" "}
           <LinkedAppointmentSchedule appointment={snapshot} lang={lang} />
         </p>
       )}
       {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
+      {notice && (
+        <p className="callout" role="status">
+          {notice}
+        </p>
+      )}
       {reviewRequired && (
         <section className="callout">
           <p>

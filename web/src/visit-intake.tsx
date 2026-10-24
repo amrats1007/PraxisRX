@@ -1,4 +1,8 @@
 import { loadingDataText } from "./i18n";
+import {
+  orderedMeasurementFields,
+  orderedMeasurementEntries,
+} from "./measurement-order";
 import { useState, type ReactNode } from "react";
 import { useDataLock, DataLockControl } from "./data-lock";
 import { MessageSquareText, Ruler } from "lucide-react";
@@ -147,13 +151,13 @@ export function VisitIntake({
   const access = measurementAccess(can, !!correction);
   const canMutate =
     access.create || access.edit || (!measurementsOnly && access.delete);
-  const currentFields: Row[] = list(intake.fields)
+  const configuredFields: Row[] = list(intake.fields)
     .map((f): Row => ({ ...f, unit: observations[f.key]?.unit || f.unit }))
     .filter((f) => f.key !== "chiefComplaint");
   if (clinical)
     for (const [key, observation] of Object.entries<Row>(observations))
-      if (!currentFields.some((field) => field.key === key))
-        currentFields.push({
+      if (!configuredFields.some((field) => field.key === key))
+        configuredFields.push({
           key,
           nameAr: t(key),
           nameEn: t(key),
@@ -165,13 +169,16 @@ export function VisitIntake({
                 ? "boolean"
                 : "text",
         });
+  const currentFields = orderedMeasurementFields(configuredFields);
   const keepDefinitions =
     draft.versions["dirty:intake"] ||
     (draft.attempts["visit.intake"] &&
       draft.attempts["visit.intake"].status !== "confirmed");
-  const fields: Row[] = keepDefinitions
-    ? draft.sections.intake?.__definitions || currentFields
-    : currentFields;
+  const fields: Row[] = orderedMeasurementFields(
+    keepDefinitions
+      ? draft.sections.intake?.__definitions || currentFields
+      : currentFields,
+  );
   const editableFields = fields;
   const automaticMetadata = clinical || measurementsOnly;
   const definitionsChanged =
@@ -410,6 +417,8 @@ export function VisitIntake({
           <PreparationForm
             actionControls={canLock && <DataLockControl lock={lock} />}
             disabled={!lock.writable}
+            recordClosed={lock.state?.closed}
+            onCancel={() => renderValues((value) => value + 1)}
             editFirst={
               !!intake.chiefComplaint || Object.keys(observations).length > 0
             }
@@ -612,7 +621,18 @@ export function VisitIntake({
               <p>
                 {h.chiefComplaint} · {h.reason} · {h.createdAt} · {h.actorId}
               </p>
-              <pre>{JSON.stringify(h.observations, null, 2)}</pre>
+              <pre>
+                {JSON.stringify(
+                  Object.fromEntries(
+                    orderedMeasurementEntries(
+                      Object.entries(parse(h.observations) || {}),
+                      fields,
+                    ),
+                  ),
+                  null,
+                  2,
+                )}
+              </pre>
             </div>
           ))}
         </details>

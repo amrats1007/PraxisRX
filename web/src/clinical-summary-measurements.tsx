@@ -14,7 +14,7 @@ export function SummaryVisitMeasurements({
     <HistoricalMeasurements
       visit={{
         ...visit,
-        observations: Object.fromEntries(summaryMeasurements(visit)),
+        observations: Object.fromEntries(summaryMeasurements(visit, fields)),
       }}
       fields={fields}
       tab="measurements"

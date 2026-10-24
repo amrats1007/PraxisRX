@@ -49,6 +49,14 @@ func OpenVisitSQL(alias string) string {
 	return `NOT EXISTS(SELECT 1 FROM visit_lifecycle vl_open WHERE vl_open.visit_id=` + visitIDSQL(alias) + ` AND vl_open.lifecycle='closed')`
 }
 
+// OperationalVisitIDsSQL reads the small active set, including legacy/new
+// arrivals pending reconciliation. The insertion trigger and startup backfill
+// maintain pending IDs; reconciliation removes them only after lifecycle exists.
+// Keep OpenVisitSQL for individual/history reads that do not need this index.
+const OperationalVisitIDsSQL = `(SELECT visit_id FROM visit_lifecycle WHERE lifecycle='open'
+ UNION SELECT p.visit_id FROM workday_pending_visits p WHERE NOT EXISTS(
+ SELECT 1 FROM visit_lifecycle l WHERE l.visit_id=p.visit_id AND l.lifecycle='closed'))`
+
 // workday_day is deliberately distinct from registration's operating_day.
 func VisitLifecycleFields(alias string) string {
 	id := visitIDSQL(alias)
@@ -87,6 +95,11 @@ type savedWorkday struct {
 	Definition workday.Definition
 	Version    int64
 }
+
+// CROSS JOIN deliberately fixes the outer loop to the small pending set.
+// Without it SQLite can scan the entire visit archive on every read/command,
+// even when no arrivals are pending. No clock or lifecycle state is cached.
+const pendingWorkdayVisitsSQL = `SELECT v.id,v.arrived_at FROM workday_pending_visits p CROSS JOIN visits v WHERE v.id=p.visit_id AND NOT EXISTS(SELECT 1 FROM visit_lifecycle l WHERE l.visit_id=p.visit_id)`
 
 func readSavedWorkday(ctx context.Context, tx *sql.Tx) (savedWorkday, int64, *workday.Definition, int64, error) {
 	var w savedWorkday
@@ -185,7 +198,31 @@ func (e *Engine) reconcileWorkday(ctx context.Context, tx *sql.Tx, now time.Time
 				d, v = *pending, pendingVersion
 			}
 			var b workday.Bounds
-			if pending != nil && d.StartsAt != w.Definition.StartsAt {
+			if pending != nil && d.ClosesAt != "" {
+				// Keep the active saved deadline. The transition ends at the
+				// new date's cutoff; never reuse a date whose visits just closed.
+				b, err = workday.Transition(d, w.Day, boundary)
+				if err != nil {
+					return err
+				}
+				w, err = saveWorkday(ctx, tx, b, d, v, now)
+				if err != nil {
+					return err
+				}
+				if !now.Before(b.NextDayAt) {
+					if err = closeWorkday(ctx, tx, w, now); err != nil {
+						return err
+					}
+					b, err = workday.Current(d, now)
+					if err != nil {
+						return err
+					}
+					w, err = saveWorkday(ctx, tx, b, d, v, now)
+					if err != nil {
+						return err
+					}
+				}
+			} else if pending != nil && d.StartsAt != w.Definition.StartsAt {
 				day := boundary.In(workday.Location()).Format("2006-01-02")
 				nextDay := boundary.In(workday.Location()).AddDate(0, 0, 1).Format("2006-01-02")
 				next, err := workday.Civil(nextDay, d.StartsAt)
@@ -235,7 +272,7 @@ func (e *Engine) reconcileWorkday(ctx context.Context, tx *sql.Tx, now time.Time
 	}
 	// Attach newly registered and legacy visits by actual attendance. Calendar-day
 	// registration metadata predating this feature is deliberately ignored.
-	rows, err := tx.QueryContext(ctx, `SELECT v.id,v.arrived_at FROM workday_pending_visits p JOIN visits v ON v.id=p.visit_id WHERE NOT EXISTS(SELECT 1 FROM visit_lifecycle l WHERE l.visit_id=v.id)`)
+	rows, err := tx.QueryContext(ctx, pendingWorkdayVisitsSQL)
 	if err != nil {
 		return err
 	}

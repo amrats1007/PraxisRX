@@ -32,6 +32,7 @@ async function fixture(
   const target = {
     id: "target",
     name: "Nour",
+    nameEn: "",
     username: "nour",
     phone: "01011111111",
     portal: "staff",
@@ -208,6 +209,50 @@ async function editAccount(page: Page, ar = false) {
     .click();
   return card;
 }
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} administrator account shows both names outside clinic identity and saves them with the access version`, async ({
+    page,
+  }) => {
+    const { target, writes } = await fixture(page, { lang, legacy: true });
+    Object.assign(target, {
+      workspaceRole: "admin",
+      nameEn: "Clinic Administrator",
+    });
+    await page.goto("/staff/admin/administrators?section=accounts");
+    await expect(
+      page.getByRole("cell", { name: "Clinic Administrator", exact: true }),
+    ).toBeVisible();
+    const card = await editAccount(page, lang === "ar");
+    const english = card.getByLabel(
+      lang === "ar" ? "الاسم بالإنجليزية" : "Name in English",
+      { exact: true },
+    );
+    await expect(english).toHaveValue("Clinic Administrator");
+    await english.fill("Updated Administrator");
+    await card
+      .getByRole("button", {
+        name: lang === "ar" ? "حفظ" : "Save",
+        exact: true,
+      })
+      .click();
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0].body).toMatchObject({
+      name: "Nour",
+      nameEn: "Updated Administrator",
+      accessVersion: 3,
+      workspaceRole: "admin",
+    });
+    expect(writes[0].body).not.toHaveProperty("permissions");
+    await page.reload();
+    await expect(
+      page.getByRole("cell", { name: "Updated Administrator", exact: true }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: test.info().outputPath(`administrator-account-${lang}.png`),
+      fullPage: true,
+    });
+  });
 test("per-application cumulative levels inherit live role and retain explicit zero override", async ({
   page,
 }, testInfo) => {
@@ -300,7 +345,7 @@ test("record close blocks account edits and offers only reopen for closed data",
   ).toHaveCount(0);
   await expect(
     card.getByRole("button", { name: "Edit", exact: true }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
   await card.getByRole("button", { name: "Reopen", exact: true }).click();
   expect(writes[0].body).toMatchObject({
     applicationId: "team",
@@ -319,8 +364,8 @@ for (const group of ["team", "administrators"])
   }) => {
     const { writes } = await fixture(page);
     await page.goto(`/staff/admin/${group}?section=new`);
-    const card = page.locator(".card").filter({
-      has: page.getByRole("heading", { name: "New account", exact: true }),
+    const card = page.locator("form").filter({
+      has: page.getByRole("textbox", { name: "Username", exact: true }),
     });
     await card
       .getByRole("textbox", { name: "Name", exact: true })
@@ -445,11 +490,14 @@ test("closing a saved catalog item blocks its fields while its neighbor remains 
   await expect(
     card.getByRole("button", { name: "Reopen", exact: true }),
   ).toBeVisible();
-  await card.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(
+    card.getByRole("button", { name: "Edit", exact: true }),
+  ).toHaveCount(0);
   await expect(
     card.getByRole("textbox", { name: "Arabic name", exact: true }),
   ).toBeDisabled();
   await card.getByRole("button", { name: "Neighbor", exact: true }).click();
+  await card.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(
     card.getByRole("textbox", { name: "Arabic name", exact: true }),
   ).toBeEnabled();
@@ -588,7 +636,7 @@ test("saved settings section closes independently and reopens before editing", a
   await boundary.getByRole("button", { name: "Close", exact: true }).click();
   await expect(
     boundary.getByRole("button", { name: "Edit", exact: true }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
   await boundary.getByRole("button", { name: "Reopen", exact: true }).click();
   await expect(
     boundary.getByRole("button", { name: "Edit", exact: true }),
@@ -673,7 +721,7 @@ test("delegation rejection identifies the application and keeps the new-account 
   );
   await page.goto("/staff/admin/team?section=new");
   const card = page.locator(".card").filter({
-    has: page.getByRole("heading", { name: "New account", exact: true }),
+    has: page.getByRole("textbox", { name: "Username", exact: true }),
   });
   await card
     .getByRole("textbox", { name: "Name", exact: true })
@@ -789,7 +837,7 @@ test("account managers without role catalog access create and edit a direct appl
   target.applicationAccess.overrides = { patients: 1 };
   await page.goto("/staff/admin/team?section=new");
   const create = page.locator(".card").filter({
-    has: page.getByRole("heading", { name: "New account", exact: true }),
+    has: page.getByRole("textbox", { name: "Username", exact: true }),
   });
   await expect(
     create.getByRole("combobox", { name: "Access role", exact: true }),

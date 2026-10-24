@@ -55,9 +55,9 @@ test("columns retain retired and typed values with saved units, linked data, zer
     { key: "unused" },
   ];
   expect(comparisonColumns([visit], fields).map((f) => f.key)).toEqual([
+    "height",
     "weight",
     "custom",
-    "height",
     "retired",
   ]);
   expect(comparisonCell(visit, "weight", fields, "en")).toMatchObject({

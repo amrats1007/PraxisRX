@@ -216,6 +216,17 @@ function PrescriptionEditor({
         <State resource={catalog}>{null}</State>
         <CommandForm
           actionControls={current && <DataLockControl lock={lock} />}
+          recordClosed={lock.state?.closed}
+          onCancel={() => {
+            delete drafts.current[key];
+            const savedMedicines = (body.medicines || []).filter(
+              (m: Row) => m.medicineId || String(m.name || "").trim(),
+            );
+            medicineRef.current = savedMedicines;
+            setMedicines(savedMedicines);
+            setInstructions(body.instructions || "");
+            setTemplateId(body.templateId || "");
+          }}
           formId={formId}
           actionsTarget={actionsTarget}
           editFirst={!!current}

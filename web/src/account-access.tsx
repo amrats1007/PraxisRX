@@ -123,7 +123,7 @@ export function AccountAccess({
     if (accountGroup === "administrators" && account.workspaceRole !== "admin")
       return false;
     if (status && String(!!account.active) !== status) return false;
-    return `${account.name} ${account.username} ${account.phone || ""} ${workspaceLabel(account.workspaceRole, ar)} ${accountAccess(account).roleName || ""}`
+    return `${account.name} ${account.nameEn || ""} ${account.username} ${account.phone || ""} ${workspaceLabel(account.workspaceRole, ar)} ${accountAccess(account).roleName || ""}`
       .toLowerCase()
       .includes(search.toLowerCase());
   });
@@ -173,6 +173,14 @@ export function AccountAccess({
               onSelect={setSelected}
               columns={[
                 { key: "name", title: t("name") },
+                ...(accountGroup === "administrators"
+                  ? [
+                      {
+                        key: "nameEn",
+                        title: ar ? "الاسم بالإنجليزية" : "Name in English",
+                      },
+                    ]
+                  : []),
                 { key: "username", title: t("username") },
                 {
                   key: "workspaceRole",
@@ -401,6 +409,7 @@ function AccountDetails({
       <CommandForm
         key={`${selected.id}-${formKey}`}
         editFirst
+        recordClosed={lock.state?.closed}
         actionControls={<DataLockControl lock={lock} />}
         reset={false}
         disabled={
@@ -418,6 +427,7 @@ function AccountDetails({
             "POST",
             {
               name: values.name,
+              ...(group === "administrators" ? { nameEn: values.nameEn } : {}),
               username: values.username,
               phone: values.phone,
               active: values.active === "true",
@@ -436,6 +446,13 @@ function AccountDetails({
           defaultValue={selected.name}
           required
         />
+        {group === "administrators" && (
+          <Field
+            name="nameEn"
+            label={ar ? "الاسم بالإنجليزية" : "Name in English"}
+            defaultValue={selected.nameEn || ""}
+          />
+        )}
         <Field
           name="username"
           label={t("username")}

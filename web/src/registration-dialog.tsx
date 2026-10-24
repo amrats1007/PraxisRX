@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { westernDigits } from "./i18n";
+import { orderedMeasurementFields } from "./measurement-order";
 import { commandApplication, useApplicationGate } from "./application-access";
 import {
   CalendarDays,
@@ -463,8 +464,8 @@ function RegularRegistrationDialog({
       : null,
   );
   const intakeDefinitions = list(intakeSettings.data?.fields);
-  const measurementFields = intakeDefinitions.filter(
-    (f) => f.key !== "chiefComplaint",
+  const measurementFields = orderedMeasurementFields(
+    intakeDefinitions.filter((f) => f.key !== "chiefComplaint"),
   );
   const visitType =
       fields.visitType ||
@@ -2115,7 +2116,7 @@ function RegularRegistrationDialog({
       )}
 
       {uncertain && !busy && (
-        <div role="status">
+        <div className="callout" role="status">
           <p>
             {ar
               ? "لم تتأكد نتيجة الحفظ. أعد نفس الطلب قبل تغيير البيانات."
@@ -2561,7 +2562,7 @@ function RegularRegistrationDialog({
           </button>
         )}
       {review && (c.queueManage || (editingBooking && c.booking)) && (
-        <div role="status">
+        <div className="callout" role="status">
           <p>
             {bookingDescription(review)} ·{" "}
             {types.find((type) => type.id === review.visitType)?.[

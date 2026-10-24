@@ -54,7 +54,7 @@ const applicationIds = [
 const applicationChildren: Record<string, string[]> = {
   hours: [
     "Home",
-    "Clinic workday definition",
+    "Automatic visit closure",
     "Booking days and hours",
     "Clinic holidays",
   ],

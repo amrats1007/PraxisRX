@@ -31,13 +31,14 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
   const capabilities = receptionCapabilities(actor);
   const useDay = capabilities.queueRead || capabilities.intake;
   const dashboard = useResource<Row>(
-    can("patients.read") ? "/staff/dashboard" : null,
+    can("patients.read") ? "/staff/dashboard?view=workday" : null,
+    useDay ? "page" : "all",
   );
   const day = useResource<ReceptionDay>(
     can("patients.read") && useDay
-      ? "/staff/reception/day?status=waiting&sort=queue&limit=4"
+      ? "/staff/reception/day?status=waiting&sort=queue&limit=200"
       : null,
-    "page",
+    "all",
   );
   const data = dashboard.data || {};
   const snapshot = useDay && day.data?.counts ? day.data : undefined;

@@ -7,6 +7,71 @@ import (
 	"time"
 )
 
+func TestSingleCutoffBookedAttendanceUsesOriginalDateUntilSix(t *testing.T) {
+	for _, daily := range []bool{false, true} {
+		for _, tc := range []struct {
+			now, day string
+			want     int
+		}{
+			{"2026-10-26T23:59:59+03:00", "2026-10-26", 200},
+			{"2026-10-27T00:00:00+03:00", "2026-10-26", 200},
+			{"2026-10-27T05:59:59+03:00", "2026-10-26", 200},
+			{"2026-10-27T06:00:00+03:00", "2026-10-26", 409},
+			{"2026-10-27T06:00:00+03:00", "2026-10-27", 200},
+		} {
+			t.Run(fmt.Sprintf("daily=%t/%s/%s", daily, tc.now, tc.day), func(t *testing.T) {
+				h := setup(t)
+				if _, err := h.db.Exec(`UPDATE settings SET value=json_set(value,'$.workday',json('{"closesAt":"06:00","closesNextDay":true}')) WHERE key='schedule'`); err != nil {
+					t.Fatal(err)
+				}
+				setWorkdayClock(t, h, "2026-10-26T13:00:00+03:00")
+				var id string
+				if daily {
+					id = dailyBooking(t, h, tc.day, 0, "book")["id"].(string)
+				} else {
+					id = booking(t, h, "p", tc.day+"T13:00:00+03:00", "book")
+				}
+				setWorkdayClock(t, h, tc.now)
+				out := h.post("visits", fmt.Sprintf(`{"patientId":"p","appointmentId":%q,"appointmentVersion":1}`, id), "attend", tc.want)
+				if tc.want == 409 {
+					noAttendance(t, h)
+					return
+				}
+				var day string
+				if err := h.db.QueryRow(`SELECT operating_day FROM visit_registration WHERE visit_id=?`, out["data"].(map[string]any)["id"]).Scan(&day); err != nil || day != tc.day {
+					t.Fatal(day, err)
+				}
+			})
+		}
+	}
+}
+
+func TestSameDayCutoffCannotAdmitOldOrFutureBookingAfterClosure(t *testing.T) {
+	for _, tc := range []struct {
+		now, day string
+		want     int
+	}{
+		{"2026-10-26T21:59:59+03:00", "2026-10-26", 200},
+		{"2026-10-26T22:00:00+03:00", "2026-10-26", 409},
+		{"2026-10-26T22:00:00+03:00", "2026-10-27", 409},
+		{"2026-10-27T00:00:00+03:00", "2026-10-27", 200},
+	} {
+		t.Run(tc.now+"/"+tc.day, func(t *testing.T) {
+			h := setup(t)
+			if _, err := h.db.Exec(`UPDATE settings SET value=json_set(value,'$.workday',json('{"closesAt":"22:00","closesNextDay":false}')) WHERE key='schedule'`); err != nil {
+				t.Fatal(err)
+			}
+			setWorkdayClock(t, h, "2026-10-26T13:00:00+03:00")
+			id := dailyBooking(t, h, tc.day, 0, "book")["id"].(string)
+			setWorkdayClock(t, h, tc.now)
+			h.post("visits", fmt.Sprintf(`{"patientId":"p","appointmentId":%q}`, id), "attend", tc.want)
+			if tc.want == 409 {
+				noAttendance(t, h)
+			}
+		})
+	}
+}
+
 func TestBookedAttendanceRequiresCurrentWorkday(t *testing.T) {
 	for _, daily := range []bool{false, true} {
 		for _, tc := range []struct {

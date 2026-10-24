@@ -23,6 +23,15 @@ test("the app manifest provides correctly sized 192 and 512 pixel install icons"
   const response = await request.get("/manifest.webmanifest");
   expect(response.ok()).toBe(true);
   const manifest = await response.json();
+  expect(manifest.id).toBe("/");
+  expect(manifest.related_applications).toEqual([
+    {
+      platform: "webapp",
+      url: "/manifest.webmanifest",
+      id: new URL("/", response.url()).href,
+    },
+  ]);
+  expect(manifest.prefer_related_applications).toBe(false);
   for (const size of [192, 512]) {
     const icon = manifest.icons.find(
       (entry: { sizes: string; purpose?: string }) =>

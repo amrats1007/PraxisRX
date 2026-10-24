@@ -1,0 +1,8 @@
+/* Override field-specific alignment only while the hint is visible. Values keep
+   their existing alignment and direction, including LTR phone/number fields. */
+:is(input, textarea)[data-placeholder-direction="rtl"]:placeholder-shown {
+  text-align: right !important;
+}
+:is(input, textarea)[data-placeholder-direction="ltr"]:placeholder-shown {
+  text-align: left !important;
+}

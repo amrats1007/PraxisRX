@@ -155,12 +155,13 @@ test("after midnight the active workday booking stays selected and attendance re
   page,
 }) => {
   const f = await attendanceFixture(page, false, {
-    now: "2026-10-13T22:30:00Z",
-    workdayDay: "2026-10-13",
-    nextDayAt: "2026-10-14T09:00:00Z",
+    now: "2026-10-26T22:30:00Z", // 01:30 on 27 October in Cairo.
+    bookingDay: "2026-10-26",
+    workdayDay: "2026-10-26",
+    nextDayAt: "2026-10-27T03:00:00Z", // 06:00 Cairo cutoff.
   });
   await expect(page.getByLabel("Booking date", { exact: true })).toHaveValue(
-    "2026-10-13",
+    "2026-10-26",
   );
   const attendance = page
     .locator(".reception-booking-panel")
@@ -178,12 +179,13 @@ test("attendance confirmation expires at the workday boundary while the page rem
   page,
 }) => {
   const f = await attendanceFixture(page, false, {
-    now: "2026-10-14T08:59:00Z",
-    workdayDay: "2026-10-13",
-    nextDayAt: "2026-10-14T09:00:00Z",
+    now: "2026-10-27T02:59:00Z",
+    bookingDay: "2026-10-26",
+    workdayDay: "2026-10-26",
+    nextDayAt: "2026-10-27T03:00:00Z",
   });
-  await page.getByLabel("Booking date", { exact: true }).fill("2026-10-14");
-  await page.getByLabel("Booking date", { exact: true }).fill("2026-10-13");
+  await page.getByLabel("Booking date", { exact: true }).fill("2026-10-27");
+  await page.getByLabel("Booking date", { exact: true }).fill("2026-10-26");
   await page
     .locator(".reception-booking-panel")
     .getByRole("button", { name: "Record attendance", exact: true })
@@ -194,13 +196,32 @@ test("attendance confirmation expires at the workday boundary while the page rem
   await expect(confirm).toBeEnabled();
   f.setDay({
     ...f.day(),
-    day: "2026-10-14",
-    serverNow: "2026-10-14T09:00:00Z",
-    nextDayAt: "2026-10-15T09:00:00Z",
+    day: "2026-10-27",
+    serverNow: "2026-10-27T03:00:00Z",
+    nextDayAt: "2026-10-28T03:00:00Z",
   });
   await page.clock.runFor(60100);
   await expect(confirm).toBeDisabled();
   expect(f.writes).toHaveLength(0);
+});
+
+test("same-day cutoff never enables tomorrow's attendance before Cairo midnight", async ({
+  page,
+}) => {
+  const f = await attendanceFixture(page, false, {
+    now: "2026-10-26T20:59:00Z", // 23:59 Cairo, after the 22:00 same-day cutoff.
+    bookingDay: "2026-10-27",
+    workdayDay: "2026-10-27",
+    nextDayAt: "2026-10-27T19:00:00Z",
+  });
+  await page.getByLabel("Booking date", { exact: true }).fill("2026-10-27");
+  const attendance = page
+    .locator(".reception-booking-panel")
+    .getByRole("button", { name: "Record attendance", exact: true });
+  await expect(attendance).toBeDisabled();
+  expect(f.writes).toHaveLength(0);
+  await page.clock.runFor(60100);
+  await expect(attendance).toBeEnabled();
 });
 
 test("bookings stay outside the queue and enter waiting only after the row attendance icon is pressed", async ({

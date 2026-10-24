@@ -1,5 +1,6 @@
 import { loadingDataText } from "./i18n";
 import { useFormActionControls } from "./form-action-controls";
+import { FormEditingContext, useFormRecordState } from "./form-record-state";
 import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { PatientName, PatientNameIcon } from "./patient-name";
 import { createPortal } from "react-dom";
@@ -42,6 +43,7 @@ type Context = {
   lang: Lang;
   t: T;
   actor: Actor | null;
+  activeWorkspaceRole?: "doctor" | "assistant" | "admin";
   online: boolean;
   refresh: number;
   epochs: Record<string, number>;
@@ -74,6 +76,14 @@ function mergePages<T>(pages: T[]): T {
   };
   if (Array.isArray(first))
     return dedupe(pages.flatMap((page) => page as any)) as T;
+  if (first && Array.isArray(first.rows)) {
+    const last = pages[pages.length - 1] as any;
+    return {
+      ...first,
+      rows: dedupe(pages.flatMap((page) => (page as any).rows || [])),
+      hasMore: last.hasMore,
+    } as T;
+  }
   if (first && (Array.isArray(first.queue) || Array.isArray(first.patients))) {
     const last = pages[pages.length - 1] as any;
     return {
@@ -100,7 +110,7 @@ function mergePages<T>(pages: T[]): T {
 }
 export function useResource<T = any>(
   path: string | null,
-  mode: "append" | "page" = "append",
+  mode: "append" | "page" | "all" = "append",
 ) {
   const { refresh, epochs, accessRevision } = useApp();
   const [data, setData] = useState<T | null>(null);
@@ -201,6 +211,20 @@ export function useResource<T = any>(
         }),
       );
       const result = [first, ...subsequent];
+      if (mode === "all") {
+        while (active && result[result.length - 1].more) {
+          const url = new URL(path, "http://clinic");
+          url.searchParams.set("limit", String(first.limit));
+          url.searchParams.set(
+            "offset",
+            String(
+              Number(url.searchParams.get("offset") || 0) +
+                result.length * first.limit,
+            ),
+          );
+          result.push(await read(url.pathname + url.search));
+        }
+      }
       if (active) {
         setData(mergePages(result.map((page) => page.data)));
         setMore(result[result.length - 1].more);
@@ -536,6 +560,7 @@ export function CommandForm({
   actionsTarget,
   minimumLevel,
   actionControls,
+  recordClosed = false,
 }: {
   children: ReactNode;
   onSubmit: (v: Record<string, string>, form: HTMLFormElement) => Promise<any>;
@@ -555,23 +580,71 @@ export function CommandForm({
   actionsTarget?: HTMLElement | null;
   minimumLevel?: number;
   actionControls?: ReactNode;
+  recordClosed?: boolean;
 }) {
+  const record = useFormRecordState();
+  const saved = (reset === false ? record?.saved : undefined) ?? editFirst;
+  const application = useApplicationAccess();
+  const closed =
+    recordClosed || !!record?.closed || !!application.state?.closed;
   const inheritedActionControls = useFormActionControls();
   const generatedFormId = useId();
   formId ??= actionsTarget !== undefined ? generatedFormId : undefined;
   const hasActionControls = !!inheritedActionControls || !!actionControls;
   const { online, notify, t, changed, lang, actor, accessRevision } = useApp();
   const applicationWritable = useApplicationMinimum(
-    minimumLevel ?? (editFirst ? 3 : 2),
+    minimumLevel ?? (saved ? 3 : 2),
   );
   disabled = disabled || !applicationWritable;
   const edit = useFormEditMode(
-    editFirst,
-    JSON.stringify([actor?.id, accessRevision, editKey]),
+    saved,
+    JSON.stringify([actor?.id, accessRevision, editKey, closed]),
+    undefined,
+    false,
   );
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const baseline = useRef<
+    {
+      control: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+      value: string;
+      checked?: boolean;
+    }[]
+  >([]);
+  function begin() {
+    baseline.current = Array.from(formRef.current?.elements || [])
+      .filter(
+        (
+          element,
+        ): element is
+          HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement =>
+          element instanceof HTMLInputElement ||
+          element instanceof HTMLSelectElement ||
+          element instanceof HTMLTextAreaElement,
+      )
+      .map((control) => ({
+        control,
+        value: control.value,
+        checked:
+          control instanceof HTMLInputElement ? control.checked : undefined,
+      }));
+    edit.begin();
+  }
+  function cancel() {
+    if (busy || closed) return;
+    for (const { control, value, checked } of baseline.current) {
+      if (control instanceof HTMLInputElement && control.type === "file")
+        control.value = "";
+      else control.value = value;
+      if (control instanceof HTMLInputElement && checked !== undefined)
+        control.checked = checked;
+    }
+    if (formRef.current) onDraft?.(values(formRef.current));
+    onCancel?.();
+    record?.cancel();
+    edit.end();
+  }
   useEffect(() => {
     if (!draft || !formRef.current) return;
     for (const [name, value] of Object.entries(draft)) {
@@ -589,7 +662,8 @@ export function CommandForm({
   }, []);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (submitting.current || !online || disabled || edit.locked) return;
+    if (submitting.current || !online || disabled || closed || edit.locked)
+      return;
     const form = e.currentTarget;
     submitting.current = true;
     setBusy(true);
@@ -607,50 +681,53 @@ export function CommandForm({
     }
   }
   const actions = (
-    <div className="form-actions">
-      {inheritedActionControls}
-      {actionControls}
-      {submitHint && (
-        <div className="form-submit-hint">
-          <fieldset
-            style={{ display: "contents" }}
-            disabled={busy || !online || disabled || edit.locked}
+    <FormEditingContext.Provider value={!saved || !edit.locked}>
+      <div className="form-actions">
+        {inheritedActionControls}
+        {actionControls}
+        {submitHint && (
+          <div className="form-submit-hint">
+            <fieldset
+              style={{ display: "contents" }}
+              disabled={busy || !online || disabled || edit.locked}
+            >
+              {submitHint}
+            </fieldset>
+          </div>
+        )}
+        {closed ? null : saved && edit.locked ? (
+          <FormEditButton
+            lang={lang}
+            minimumLevel={minimumLevel}
+            onClick={begin}
+            disabled={busy || !online || disabled}
+          />
+        ) : (
+          <button
+            className="primary"
+            type="submit"
+            form={formId}
+            disabled={busy || !online || disabled}
           >
-            {submitHint}
-          </fieldset>
-        </div>
-      )}
-      {edit.locked ? (
-        <FormEditButton
-          lang={lang}
-          onClick={edit.begin}
-          disabled={busy || !online || disabled}
-        />
-      ) : (
-        <button
-          className="primary"
-          type="submit"
-          form={formId}
-          disabled={busy || !online || disabled}
-        >
-          {busy ? (
-            <LoaderCircle size={18} className="spin" />
-          ) : (
-            submitIcon || <CheckCircle2 size={17} />
-          )}{" "}
-          {submitLabel || t("save")}
-        </button>
-      )}
-      {onCancel && (
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={busy || !online || disabled}
-        >
-          {t("cancel")}
-        </button>
-      )}
-    </div>
+            {busy ? (
+              <LoaderCircle size={18} className="spin" />
+            ) : (
+              submitIcon || <CheckCircle2 size={17} />
+            )}{" "}
+            {submitLabel || t("save")}
+          </button>
+        )}
+        {saved && !closed && !edit.locked && (
+          <button
+            type="button"
+            onClick={cancel}
+            disabled={busy || !online || disabled}
+          >
+            {t("cancel")}
+          </button>
+        )}
+      </div>
+    </FormEditingContext.Provider>
   );
   return (
     <>
@@ -664,16 +741,16 @@ export function CommandForm({
         onSubmit={submit}
         className={`form-grid ${className}`}
       >
-        <fieldset disabled={busy || !online || disabled || edit.locked}>
+        <fieldset
+          disabled={busy || !online || disabled || closed || edit.locked}
+        >
           {children}
-          {!editFirst &&
+          {!saved &&
             !hasActionControls &&
             actionsTarget === undefined &&
             actions}
         </fieldset>
-        {(editFirst || hasActionControls) &&
-          actionsTarget === undefined &&
-          actions}
+        {(saved || hasActionControls) && actionsTarget === undefined && actions}
       </form>
       {actionsTarget && createPortal(actions, actionsTarget)}
     </>

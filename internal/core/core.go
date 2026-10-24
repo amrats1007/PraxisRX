@@ -136,6 +136,23 @@ func (e *Engine) Exec(ctx context.Context, query string, args ...any) (sql.Resul
 	defer e.mu.Unlock()
 	return e.DB.ExecContext(ctx, query, args...)
 }
+
+// WriteTransaction atomically batches infrastructure writes under the same
+// serialization lock as commands. Domain mutations must still use Command.
+// The callback must use tx, never nested Engine or DB writes.
+func (e *Engine) WriteTransaction(ctx context.Context, fn func(*sql.Tx) error) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	tx, err := e.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
 func (e *Engine) Command(ctx context.Context, a Actor, key, action, resource string, payload any, fn func(*sql.Tx) (any, error)) (any, error) {
 	// Retired business actions cannot execute or replay historical receipts.
 	if strings.HasPrefix(action, "task.") {

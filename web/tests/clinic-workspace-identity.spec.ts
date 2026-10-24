@@ -26,7 +26,14 @@ for (const lang of ["ar", "en"] as const) {
     );
     await page.route("**/api/v1/public/clinic", (route) =>
       route.fulfill({
-        json: { data: { clinic, visitTypes: [], policies: [] } },
+        json: {
+          data: {
+            clinic,
+            guardianPortalEnabled: true,
+            visitTypes: [],
+            policies: [],
+          },
+        },
       }),
     );
     for (const [role, portal, path] of [
@@ -80,9 +87,9 @@ for (const lang of ["ar", "en"] as const) {
         .click();
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: 900 });
-        expect(
-          await page.evaluate(() => document.documentElement.scrollWidth),
-        ).toBeLessThanOrEqual(width);
+        await expect
+          .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+          .toBeLessThanOrEqual(width);
         if (test.info().project.name === "chromium")
           await header.screenshot({
             path: test.info().outputPath(`clinic-${role}-${lang}-${width}.png`),

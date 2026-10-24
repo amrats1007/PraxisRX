@@ -193,6 +193,7 @@ for (const lang of ["ar", "en"] as const)
     test(`${lang} selected patient booking records ${method}, closes and preserves its method when reopened`, async ({
       page,
     }) => {
+      await page.clock.install({ time: new Date("2026-10-13T09:00:00Z") });
       const f = await fixture(page, lang);
       const paymentMode =
         method === "cash" || method === "later" ? method : "transfer";
@@ -262,7 +263,14 @@ for (const lang of ["ar", "en"] as const)
           exact: true,
         }),
       ).toHaveCount(0);
-      await row.locator(".reception-child").click();
+      await row.locator(".reception-action-menu > summary").click();
+      await page
+        .locator(".reception-action-menu-items")
+        .getByRole("button", {
+          name: f.ar ? "تعديل الزيارة" : "Edit visit",
+          exact: true,
+        })
+        .click();
       await expect(payment).toHaveValue(paymentMode);
       if (isTransfer)
         await expect(

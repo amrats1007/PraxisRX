@@ -20,8 +20,61 @@ type notificationVersion struct {
 }
 type notificationSource struct {
 	Event
-	Actor string
+	Actor        string
+	Applications sql.NullString
 }
+
+// Read immutable command scopes with each bounded batch. Current permissions
+// are still checked by projectEventWithApplications; no authorization is cached.
+func notificationApplicationSQL(user core.Actor) string {
+	if user.Portal != "staff" || user.ApplicationLevels == nil {
+		return "NULL"
+	}
+	return `(SELECT ca.applications FROM command_applications ca JOIN commands c ON c.actor_id=ca.actor_id AND c.command_key=ca.command_key WHERE c.actor_id=o.actor_id AND c.action=o.action AND c.resource=o.resource AND c.created_at=o.created_at LIMIT 1)`
+}
+
+func (a *App) projectNotification(ctx context.Context, user core.Actor, source notificationSource) (Event, bool, error) {
+	return a.projectEventWithApplications(ctx, user, source.Actor, source.Event, &source.Applications)
+}
+
+// These events are projected before managed application scopes in projectEvent.
+const notificationSpecialActionsSQL = `('notification.policy.update','holiday.calendar.changed','data.close','data.open','workday_rollover')`
+
+// For managed accounts, immutable nonempty command scopes completely determine
+// visibility of ordinary events. Aggregate identical scopes in SQL, then check
+// them against this request's current grants. Legacy/special events still use
+// the full projection below; guardian authorization is never aggregated.
+func (a *App) scopedUnreadCount(ctx context.Context, user core.Actor) (int, error) {
+	if user.Portal != "staff" || user.ApplicationLevels == nil {
+		return 0, nil
+	}
+	query := `SELECT application_scopes,COUNT(*) FROM notification_unread WHERE user_id=? AND event_action NOT IN ` + notificationSpecialActionsSQL + ` AND CASE WHEN json_valid(application_scopes) THEN json_array_length(application_scopes)>0 ELSE 0 END GROUP BY application_scopes`
+	rows, err := a.Engine.DB.QueryContext(ctx, query, user.ID)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	count := 0
+	for rows.Next() {
+		var raw string
+		var n int
+		if err := rows.Scan(&raw, &n); err != nil {
+			return 0, err
+		}
+		var apps []string
+		if err := json.Unmarshal([]byte(raw), &apps); err != nil {
+			return 0, err
+		}
+		for _, id := range apps {
+			if core.ApplicationLevel(user, id) >= 1 {
+				count += n
+				break
+			}
+		}
+	}
+	return count, rows.Err()
+}
+
 type notificationItem struct {
 	Event
 	TitleAr       string                 `json:"titleAr"`
@@ -90,14 +143,14 @@ func (a *App) processNotifications(ctx context.Context, user core.Actor) (int64,
 		return 0, err
 	}
 	for cursor < high {
-		rows, err := a.Engine.DB.QueryContext(ctx, `SELECT seq,id,actor_id,action,resource,created_at FROM outbox WHERE seq>? AND seq<=? ORDER BY seq LIMIT 300`, cursor, high)
+		rows, err := a.Engine.DB.QueryContext(ctx, `SELECT o.seq,o.id,o.actor_id,o.action,o.resource,o.created_at,`+notificationApplicationSQL(user)+` FROM outbox o WHERE o.seq>? AND o.seq<=? ORDER BY o.seq LIMIT 300`, cursor, high)
 		if err != nil {
 			return cursor, err
 		}
 		batch := []notificationSource{}
 		for rows.Next() {
 			var v notificationSource
-			if err = rows.Scan(&v.Seq, &v.ID, &v.Actor, &v.Action, &v.Resource, &v.CreatedAt); err != nil {
+			if err = rows.Scan(&v.Seq, &v.ID, &v.Actor, &v.Action, &v.Resource, &v.CreatedAt, &v.Applications); err != nil {
 				break
 			}
 			batch = append(batch, v)
@@ -112,6 +165,7 @@ func (a *App) processNotifications(ctx context.Context, user core.Actor) (int64,
 		if len(batch) == 0 {
 			break
 		}
+		decisions := make([][]any, 0, len(batch))
 		for _, source := range batch {
 			version := versions[0]
 			for _, v := range versions {
@@ -119,7 +173,7 @@ func (a *App) processNotifications(ctx context.Context, user core.Actor) (int64,
 					version = v
 				}
 			}
-			_, visible, e := a.projectEvent(ctx, user, source.Actor, source.Event)
+			_, visible, e := a.projectNotification(ctx, user, source)
 			if e != nil {
 				return cursor, e
 			}
@@ -146,14 +200,29 @@ func (a *App) processNotifications(ctx context.Context, user core.Actor) (int64,
 			if result.Muted {
 				presentationStatus = "muted"
 			}
-			if _, e = a.Engine.Exec(ctx, `INSERT OR IGNORE INTO notification_decisions(user_id,event_id,seq,policy_version,bell,popup,sound,decision,reason_ar,reason_en,legacy,presentation_status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, user.ID, source.ID, source.Seq, version.Version, result.Delivery.Bell, result.Delivery.Popup, result.Delivery.Sound, decision, result.ReasonAr, result.ReasonEn, legacy, presentationStatus); e != nil {
-				return cursor, e
-			}
-			cursor = source.Seq
+			decisions = append(decisions, []any{user.ID, source.ID, source.Seq, version.Version, result.Delivery.Bell, result.Delivery.Popup, result.Delivery.Sound, decision, result.ReasonAr, result.ReasonEn, legacy, presentationStatus})
 		}
-		if _, err = a.Engine.Exec(ctx, `UPDATE notification_cursors SET seq=MAX(seq,?) WHERE user_id=?`, cursor, user.ID); err != nil {
+		nextCursor := batch[len(batch)-1].Seq
+		// One durable commit per bounded batch, not one disk flush per event.
+		// Cursor and decisions roll back together after cancellation or failure.
+		err = a.Engine.WriteTransaction(ctx, func(tx *sql.Tx) error {
+			statement, err := tx.PrepareContext(ctx, `INSERT OR IGNORE INTO notification_decisions(user_id,event_id,seq,policy_version,bell,popup,sound,decision,reason_ar,reason_en,legacy,presentation_status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`)
+			if err != nil {
+				return err
+			}
+			defer statement.Close()
+			for _, values := range decisions {
+				if _, err := statement.ExecContext(ctx, values...); err != nil {
+					return err
+				}
+			}
+			_, err = tx.ExecContext(ctx, `UPDATE notification_cursors SET seq=MAX(seq,?) WHERE user_id=?`, nextCursor, user.ID)
+			return err
+		})
+		if err != nil {
 			return cursor, err
 		}
+		cursor = nextCursor
 	}
 	return cursor, nil
 }
@@ -165,17 +234,22 @@ type notificationStored struct {
 	Legacy        bool
 }
 
-func (a *App) notificationStoredRows(ctx context.Context, userID string, bellOnly bool, before int64) ([]notificationStored, error) {
-	query := `SELECT o.seq,o.id,o.actor_id,o.action,o.resource,o.created_at,d.bell,d.popup,d.sound,d.policy_version,d.legacy,EXISTS(SELECT 1 FROM notification_reads r WHERE r.user_id=d.user_id AND r.event_id=d.event_id) FROM notification_decisions d JOIN outbox o ON o.id=d.event_id WHERE d.user_id=? AND d.decision='delivered'`
-	args := []any{userID}
-	if bellOnly {
-		query += ` AND d.bell=1`
-	}
-	if before > 0 {
-		query += ` AND d.seq<?`
-		args = append(args, before)
-	}
-	rows, err := a.Engine.DB.QueryContext(ctx, query+` ORDER BY d.seq DESC LIMIT 300`, args...)
+func (a *App) notificationStoredRows(ctx context.Context, user core.Actor, bellOnly bool, before int64) ([]notificationStored, error) {
+	return a.notificationRows(ctx, user, bellOnly, false, before)
+}
+
+func (a *App) notificationRows(ctx context.Context, user core.Actor, bellOnly, unreadOnly bool, before int64) ([]notificationStored, error) {
+	query, args := notificationRowsQuery(user, bellOnly, unreadOnly, before)
+	return a.scanNotificationRows(ctx, query, args)
+}
+
+func (a *App) notificationUnscopedUnreadRows(ctx context.Context, user core.Actor, before int64) ([]notificationStored, error) {
+	query, args := notificationRowsQueryMode(user, true, true, before, true)
+	return a.scanNotificationRows(ctx, query, args)
+}
+
+func (a *App) scanNotificationRows(ctx context.Context, query string, args []any) ([]notificationStored, error) {
+	rows, err := a.Engine.DB.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -183,12 +257,47 @@ func (a *App) notificationStoredRows(ctx context.Context, userID string, bellOnl
 	out := []notificationStored{}
 	for rows.Next() {
 		var v notificationStored
-		if err = rows.Scan(&v.Seq, &v.ID, &v.Actor, &v.Action, &v.Resource, &v.CreatedAt, &v.Delivery.Bell, &v.Delivery.Popup, &v.Delivery.Sound, &v.PolicyVersion, &v.Legacy, &v.Read); err != nil {
+		if err = rows.Scan(&v.Seq, &v.ID, &v.Actor, &v.Action, &v.Resource, &v.CreatedAt, &v.Delivery.Bell, &v.Delivery.Popup, &v.Delivery.Sound, &v.PolicyVersion, &v.Legacy, &v.Read, &v.Applications); err != nil {
 			return nil, err
 		}
 		out = append(out, v)
 	}
 	return out, rows.Err()
+}
+
+func notificationRowsQuery(user core.Actor, bellOnly, unreadOnly bool, before int64) (string, []any) {
+	return notificationRowsQueryMode(user, bellOnly, unreadOnly, before, false)
+}
+
+func notificationRowsQueryMode(user core.Actor, bellOnly, unreadOnly bool, before int64, unscopedOnly bool) (string, []any) {
+	from := `notification_decisions d JOIN outbox o ON o.id=d.event_id`
+	sequence := "d.seq"
+	applications := notificationApplicationSQL(user)
+	if unreadOnly {
+		// Drive the query from unread entries, independently of years of read history.
+		from = `notification_unread unread CROSS JOIN notification_decisions d ON d.user_id=unread.user_id AND d.event_id=unread.event_id CROSS JOIN outbox o ON o.id=d.event_id`
+		sequence = "unread.seq"
+		if user.Portal == "staff" && user.ApplicationLevels != nil {
+			applications = "unread.application_scopes"
+		}
+	}
+	query := `SELECT o.seq,o.id,o.actor_id,o.action,o.resource,o.created_at,d.bell,d.popup,d.sound,d.policy_version,d.legacy,EXISTS(SELECT 1 FROM notification_reads r WHERE r.user_id=d.user_id AND r.event_id=d.event_id),` + applications + ` FROM ` + from + ` WHERE d.user_id=? AND d.decision='delivered'`
+	args := []any{user.ID}
+	if unscopedOnly && unreadOnly && user.Portal == "staff" && user.ApplicationLevels != nil {
+		query += ` AND (` + notifications.UnscopedUnreadPredicate + `)`
+	}
+	if bellOnly {
+		query += ` AND d.bell=1`
+	}
+	if unreadOnly {
+		query += ` AND unread.user_id=?`
+		args = append(args, user.ID)
+	}
+	if before > 0 {
+		query += ` AND ` + sequence + `<?`
+		args = append(args, before)
+	}
+	return query + ` ORDER BY ` + sequence + ` DESC LIMIT 300`, args
 }
 func (a *App) notificationFeed(w http.ResponseWriter, r *http.Request) {
 	channel := r.URL.Query().Get("channel")
@@ -218,9 +327,10 @@ func (a *App) notificationFeed(w http.ResponseWriter, r *http.Request) {
 	items := []notificationItem{}
 	unread := 0
 	hasMore := false
-	var scanBefore int64
+	scanBefore := before
+pageLoop:
 	for {
-		stored, e := a.notificationStoredRows(r.Context(), user.ID, channel == "bell", scanBefore)
+		stored, e := a.notificationStoredRows(r.Context(), user, channel == "bell", scanBefore)
 		if e != nil {
 			core.Fail(w, r, e)
 			return
@@ -230,7 +340,7 @@ func (a *App) notificationFeed(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, v := range stored {
 			scanBefore = v.Seq
-			projected, visible, e := a.projectEvent(r.Context(), user, v.Actor, v.Event)
+			projected, visible, e := a.projectNotification(r.Context(), user, v.notificationSource)
 			if e != nil {
 				core.Fail(w, r, e)
 				return
@@ -238,15 +348,9 @@ func (a *App) notificationFeed(w http.ResponseWriter, r *http.Request) {
 			if !visible {
 				continue
 			}
-			if v.Delivery.Bell && !v.Read {
-				unread++
-			}
-			if before > 0 && v.Seq >= before {
-				continue
-			}
 			if len(items) >= limit {
 				hasMore = true
-				continue
+				break pageLoop
 			}
 			label := notifications.EventFor(projected.Action)
 			items = append(items, notificationItem{Event: projected, TitleAr: label.TitleAr, TitleEn: label.TitleEn, Delivery: v.Delivery, PolicyVersion: v.PolicyVersion})
@@ -255,6 +359,35 @@ func (a *App) notificationFeed(w http.ResponseWriter, r *http.Request) {
 	if r.URL.RawQuery == "" {
 		core.Reply(w, 200, items)
 		return
+	}
+	// Re-authorize every unread bell item, preserving revocation/privacy rules.
+	// Already-read history needs no projection merely to count the badge.
+	unread, err = a.scopedUnreadCount(r.Context(), user)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	scanBefore = 0
+	for {
+		stored, e := a.notificationUnscopedUnreadRows(r.Context(), user, scanBefore)
+		if e != nil {
+			core.Fail(w, r, e)
+			return
+		}
+		if len(stored) == 0 {
+			break
+		}
+		for _, v := range stored {
+			scanBefore = v.Seq
+			_, visible, e := a.projectNotification(r.Context(), user, v.notificationSource)
+			if e != nil {
+				core.Fail(w, r, e)
+				return
+			}
+			if visible {
+				unread++
+			}
+		}
 	}
 	var next string
 	if hasMore && len(items) > 0 {
@@ -306,7 +439,7 @@ func (a *App) readAllNotifications(w http.ResponseWriter, r *http.Request) {
 	count := 0
 	var scanBefore int64
 	for {
-		stored, err := a.notificationStoredRows(r.Context(), user.ID, true, scanBefore)
+		stored, err := a.notificationRows(r.Context(), user, true, true, scanBefore)
 		if err != nil {
 			core.Fail(w, r, err)
 			return
@@ -314,12 +447,13 @@ func (a *App) readAllNotifications(w http.ResponseWriter, r *http.Request) {
 		if len(stored) == 0 {
 			break
 		}
+		visibleIDs := make([]string, 0, len(stored))
 		for _, v := range stored {
 			scanBefore = v.Seq
 			if !v.Delivery.Bell || v.Read {
 				continue
 			}
-			_, visible, e := a.projectEvent(r.Context(), user, v.Actor, v.Event)
+			_, visible, e := a.projectNotification(r.Context(), user, v.notificationSource)
 			if e != nil {
 				core.Fail(w, r, e)
 				return
@@ -327,14 +461,37 @@ func (a *App) readAllNotifications(w http.ResponseWriter, r *http.Request) {
 			if !visible {
 				continue
 			}
-			result, e := a.Engine.Exec(r.Context(), `INSERT OR IGNORE INTO notification_reads(user_id,event_id,read_at) VALUES(?,?,?)`, user.ID, v.ID, core.Time(a.Engine.Now()))
-			if e != nil {
-				core.Fail(w, r, e)
-				return
-			}
-			n, _ := result.RowsAffected()
-			count += int(n)
+			visibleIDs = append(visibleIDs, v.ID)
 		}
+		if len(visibleIDs) == 0 {
+			continue
+		}
+		batchCount := 0
+		err = a.Engine.WriteTransaction(r.Context(), func(tx *sql.Tx) error {
+			stmt, err := tx.PrepareContext(r.Context(), `INSERT OR IGNORE INTO notification_reads(user_id,event_id,read_at) VALUES(?,?,?)`)
+			if err != nil {
+				return err
+			}
+			defer stmt.Close()
+			readAt := core.Time(a.Engine.Now())
+			for _, id := range visibleIDs {
+				result, err := stmt.ExecContext(r.Context(), user.ID, id, readAt)
+				if err != nil {
+					return err
+				}
+				n, err := result.RowsAffected()
+				if err != nil {
+					return err
+				}
+				batchCount += int(n)
+			}
+			return nil
+		})
+		if err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+		count += batchCount
 	}
 	core.Reply(w, 200, map[string]any{"read": true, "count": count})
 }

@@ -129,6 +129,12 @@ async function fixture(
   }
   await page.goto("/staff/admin/vitals");
   await expect(page.locator(".vitals-settings")).toBeVisible();
+  await page
+    .getByRole("tab", {
+      name: lang === "ar" ? "القياسات" : "Measurements",
+      exact: true,
+    })
+    .click();
   return { writes, settings };
 }
 
@@ -434,6 +440,9 @@ for (const lang of ["ar", "en"] as const) {
     });
     await page.reload();
     await expect(editor).toBeVisible();
+    await editor
+      .getByRole("tab", { name: ar ? "القياسات" : "Measurements", exact: true })
+      .click();
     await editor
       .locator("aside .vitals-settings-option")
       .filter({ hasText: "Custom follow-up" })

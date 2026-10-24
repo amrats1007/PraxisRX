@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS schema_version(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, portal TEXT NOT NULL CHECK(portal IN ('staff','guardian')), username TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', address TEXT NOT NULL DEFAULT '', identity TEXT NOT NULL DEFAULT '', password_hash TEXT NOT NULL, permissions TEXT NOT NULL DEFAULT '[]', active INTEGER NOT NULL DEFAULT 1, must_change INTEGER NOT NULL DEFAULT 0, temp_expires TEXT, created_at TEXT NOT NULL, UNIQUE(portal,username));
+CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, portal TEXT NOT NULL CHECK(portal IN ('staff','guardian')), username TEXT NOT NULL, name TEXT NOT NULL, name_en TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', address TEXT NOT NULL DEFAULT '', identity TEXT NOT NULL DEFAULT '', password_hash TEXT NOT NULL, permissions TEXT NOT NULL DEFAULT '[]', active INTEGER NOT NULL DEFAULT 1, must_change INTEGER NOT NULL DEFAULT 0, temp_expires TEXT, created_at TEXT NOT NULL, UNIQUE(portal,username));
 CREATE TABLE IF NOT EXISTS staff_workspace_roles(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, workspace_role TEXT NOT NULL CHECK(workspace_role IN ('doctor','assistant','admin')));
 CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), csrf TEXT NOT NULL, expires_at TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS policies(id TEXT PRIMARY KEY, kind TEXT NOT NULL, language TEXT NOT NULL, title TEXT NOT NULL, content TEXT NOT NULL, version INTEGER NOT NULL, published INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, UNIQUE(kind,language,version));
@@ -15,6 +15,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS active_binding ON bindings(guardian_id,patient
 CREATE TABLE IF NOT EXISTS merges(id TEXT PRIMARY KEY, source_id TEXT NOT NULL REFERENCES patients(id), target_id TEXT NOT NULL REFERENCES patients(id), actor_id TEXT NOT NULL REFERENCES users(id), reason TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS appointments(id TEXT PRIMARY KEY, patient_id TEXT NOT NULL REFERENCES patients(id), start_at TEXT NOT NULL, end_at TEXT NOT NULL, visit_type TEXT NOT NULL, priority TEXT NOT NULL CHECK(priority IN ('normal','urgent')), source TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', price_minor INTEGER NOT NULL CHECK(price_minor>=0), status TEXT NOT NULL DEFAULT 'scheduled', cancelled_reason TEXT NOT NULL DEFAULT '', actor_id TEXT NOT NULL, arrived_at TEXT, version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS appointment_time ON appointments(start_at,end_at,status);
+CREATE INDEX IF NOT EXISTS appointment_start_second ON appointments(substr(start_at,1,19));
 CREATE INDEX IF NOT EXISTS appointment_patient ON appointments(patient_id,status,end_at);
 CREATE TABLE IF NOT EXISTS visits(id TEXT PRIMARY KEY, patient_id TEXT NOT NULL REFERENCES patients(id), appointment_id TEXT REFERENCES appointments(id), visit_type TEXT NOT NULL, priority TEXT NOT NULL CHECK(priority IN ('normal','urgent')), slot_at TEXT NOT NULL, arrived_at TEXT NOT NULL, queue_order INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'waiting', requirements TEXT NOT NULL, observations TEXT NOT NULL DEFAULT '{}', observation_history TEXT NOT NULL DEFAULT '[]', chief_complaint TEXT NOT NULL DEFAULT '', clinical_finalized_at TEXT, cancelled_at TEXT, cancellation_reason TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS visit_queue ON visits(status,queue_order,slot_at);
@@ -23,6 +24,9 @@ DROP INDEX IF EXISTS single_room;
 CREATE UNIQUE INDEX IF NOT EXISTS active_room_visit ON room_sessions(visit_id) WHERE exited_at IS NULL;
 CREATE INDEX IF NOT EXISTS room_visit ON room_sessions(visit_id);
 CREATE INDEX IF NOT EXISTS visit_patient ON visits(patient_id,arrived_at);
+CREATE INDEX IF NOT EXISTS visit_appointment ON visits(appointment_id);
+CREATE INDEX IF NOT EXISTS visit_patient_recent ON visits(patient_id,created_at DESC,id DESC);
+CREATE INDEX IF NOT EXISTS room_exit_time ON room_sessions(julianday(exited_at));
 CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY, patient_id TEXT NOT NULL REFERENCES patients(id), visit_id TEXT REFERENCES visits(id), kind TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'saved', restricted INTEGER NOT NULL DEFAULT 0, restriction_reason TEXT NOT NULL DEFAULT '', signed_by TEXT, signed_at TEXT, source_id TEXT REFERENCES records(id), version INTEGER NOT NULL DEFAULT 1, created_by TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS record_timeline ON records(patient_id,created_at);
 CREATE INDEX IF NOT EXISTS record_source_revision ON records(source_id,patient_id,kind,visit_id);

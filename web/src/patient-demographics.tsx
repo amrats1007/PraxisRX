@@ -39,6 +39,12 @@ export function PatientDemographics({
   actionsTarget?: HTMLElement | null;
 }) {
   const { t, lang } = useApp();
+  const [cancelEpoch, setCancelEpoch] = useState(0);
+  const [restoredDraft, setRestoredDraft] = useState<{
+    scope: string;
+    fields: Row;
+  } | null>(null);
+  const recordScope = `${patient?.id}:${patient?.version}`;
   const [temporary, setTemporary] = useState(
     hideIdentityStatus
       ? !!patient?.temporary
@@ -66,17 +72,45 @@ export function PatientDemographics({
     <CommandForm
       formId={formId}
       actionsTarget={actionsTarget}
-      onCancel={onCancel}
+      onCancel={() => {
+        const storedContacts = list(parse(patient?.contacts));
+        const restoredContacts =
+          registrationLayout && !storedContacts.length
+            ? [{ name: "", phone: "", relationship: "", address: "" }]
+            : structuredClone(storedContacts);
+        const restored = {
+          ...patient,
+          birthInputMode: "dob",
+          temporary: String(!!patient?.temporary),
+        };
+        setInput(restored);
+        setTemporary(!!patient?.temporary);
+        setContacts(restoredContacts);
+        setRestoredDraft({
+          scope: recordScope,
+          fields: { ...restored, contacts: restoredContacts },
+        });
+        duplicate.clear();
+        onDraft?.({ ...restored, contacts: restoredContacts });
+        setCancelEpoch((value) => value + 1);
+        onCancel?.();
+      }}
       className={registrationLayout ? "patient-demographics-registration" : ""}
       submitIcon={
         registrationLayout ? <Pencil size={17} aria-hidden="true" /> : undefined
       }
       editFirst={editFirst}
       editKey={patient?.id + ":" + patient?.version}
-      key={patient?.id}
+      key={`${patient?.id}:${cancelEpoch}`}
       reset={false}
       submitLabel={submitLabel || (lang === "ar" ? "حفظ الطفل" : "Save child")}
-      draft={draft ? { ...draft, gender: selectedGender } : undefined}
+      draft={
+        restoredDraft?.scope === recordScope
+          ? { ...restoredDraft.fields, gender: selectedGender }
+          : draft
+            ? { ...draft, gender: selectedGender }
+            : undefined
+      }
       onDraft={(values) => {
         duplicate.clear();
         const next = { ...input, ...values };

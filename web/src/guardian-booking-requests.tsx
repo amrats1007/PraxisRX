@@ -138,7 +138,7 @@ function GuardianBookingCancellation({
         />
       </label>
       {uncertain && (
-        <p role="status">
+        <p className="callout" role="status">
           {ar
             ? "نتيجة الإلغاء غير مؤكدة؛ أعد نفس الطلب"
             : "Cancellation outcome is uncertain; replay the same request"}
@@ -321,7 +321,11 @@ export function GuardianBookingRequests({
           : "Booking request awaiting clinic review; the time is unconfirmed"}
       </p>
       {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
+      {notice && (
+        <p className="callout" role="status">
+          {notice}
+        </p>
+      )}
       {uncertain && (
         <div className="callout">
           <p>

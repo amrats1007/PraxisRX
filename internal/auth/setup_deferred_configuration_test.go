@@ -59,8 +59,11 @@ func TestProductionClinicSetupDefersConfigurationUntilSettings(t *testing.T) {
 		field := value.(map[string]any)
 		required[field["key"].(string)] = field["required"] == true
 	}
-	if !required["chiefComplaint"] || !required["weight"] || !required["temperature"] {
-		t.Fatalf("omitting customization lost baseline intake requirements: %v", required)
+	if len(required) != 5 || !required["chiefComplaint"] || !required["weight"] {
+		t.Fatalf("omitting customization lost complaint or fixed measurements: %v", required)
+	}
+	if _, present := required["temperature"]; present {
+		t.Fatal("setup added a non-fixed temperature measurement")
 	}
 	public := f.request(authClient{}, "GET", "/api/v1/public/clinic", "", "")
 	wantStatus(t, public, 200)
@@ -94,19 +97,14 @@ func TestProductionClinicSetupDefersConfigurationUntilSettings(t *testing.T) {
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/schedule", "later-types-and-limits", `{"version":2,"value":`+configuredSchedule+`}`), 200)
 	// Protected system measurement definitions stay fixed; unrelated intake policy remains editable.
 	configured := settings["vitals"].(map[string]any)
-	for _, item := range configured["fields"].([]any) {
-		field := item.(map[string]any)
-		if field["key"] == "temperature" {
-			field["required"] = false
-		}
-	}
+	configured["allowRoomEntryWithoutMeasurements"] = true
 	configuredVitals := core.JSON(configured)
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/vitals", "later-vitals", `{"version":1,"value":`+configuredVitals+`}`), 200)
 	settingsResponse = f.request(admin, "GET", "/api/v1/staff/settings", "", "")
 	wantStatus(t, settingsResponse, 200)
 	settings = data(t, settingsResponse)
 	savedSchedule := settings["schedule"].(map[string]any)
-	if settings["clinic"].(map[string]any)["phone"] != "01000000001" || len(savedSchedule["visitTypes"].([]any)) != 1 || len(savedSchedule["dailyLimits"].([]any)) != 1 || savedSchedule["portalLimits"].(map[string]any)["daily"] != float64(5) || settings["vitals"].(map[string]any)["fields"].([]any)[2].(map[string]any)["required"] != false {
+	if settings["clinic"].(map[string]any)["phone"] != "01000000001" || len(savedSchedule["visitTypes"].([]any)) != 1 || len(savedSchedule["dailyLimits"].([]any)) != 1 || savedSchedule["portalLimits"].(map[string]any)["daily"] != float64(5) || settings["vitals"].(map[string]any)["allowRoomEntryWithoutMeasurements"] != true {
 		t.Fatalf("later settings lost deferred configuration: %v", settings)
 	}
 	wantStatus(t, f.request(admin, "GET", "/api/v1/staff/appointments/slots?day=2026-10-14&visitType=consult", "", ""), 200)

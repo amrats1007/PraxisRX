@@ -106,7 +106,8 @@ export function HomeWaitingPreview({
     const count = Math.floor(duration / 60000);
     return count ? minutes.format(count) : ar ? "الآن" : "Just now";
   };
-  const waiting = rows.filter((row) => row.status === "waiting").slice(0, 4);
+  const allWaiting = rows.filter((row) => row.status === "waiting");
+  const waiting = workspace === "doctor" ? allWaiting : allWaiting.slice(0, 4);
   const titleId = `${workspace}-home-waiting-title`;
   return (
     <section

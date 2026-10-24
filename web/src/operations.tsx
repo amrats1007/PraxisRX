@@ -1,4 +1,5 @@
 import { emptyDataText } from "./i18n";
+import { orderedMeasurementEntries } from "./measurement-order";
 import { hasOperation, resourceAccess } from "./permissions";
 import { useEffect, useState } from "react";
 import { VisitIntake } from "./visit-intake";
@@ -47,7 +48,8 @@ import {
   CircleDot,
 } from "lucide-react";
 import { api, field, list, children, parse, type Row } from "./api";
-import { hasPermission, staffWorkspaceRole } from "./workspace-model";
+import { hasPermission } from "./workspace-model";
+import { useActiveWorkspaceRole } from "./active-workspace";
 import { receptionIntakeDrafts } from "./reception-state";
 import { receptionPatientReference } from "./reception-model";
 import { AppointmentSchedule } from "./appointment-schedule";
@@ -486,7 +488,8 @@ export function Dashboard() {
 }
 export function Patients({ clinic }: { clinic: Row }) {
   const { t, lang, actor, navigate, workflowContext } = useApp();
-  const doctor = staffWorkspaceRole(actor) === "doctor";
+  const role = useActiveWorkspaceRole();
+  const doctor = role === "doctor";
   const can = (permission: string) => hasPermission(actor, permission);
   const [search, setSearch] = useState("");
   const [patientPage, setPatientPage] = useState(1);
@@ -1075,7 +1078,8 @@ function LegacyAppointments({
   const [sourceChoice, setSourceChoice] = useState("");
   const bookingSource = sourceChoice || sourceSettings.value.defaultBooking;
   const can = (permission: string) => hasPermission(actor, permission);
-  const doctor = !guardian && staffWorkspaceRole(actor) === "doctor";
+  const role = useActiveWorkspaceRole();
+  const doctor = !guardian && role === "doctor";
   const [selectedDay, setDay] = useState(day());
   const [patientId, setPatient] = useState(workflowContext?.patientId || "");
   const [visitType, setType] = useState("");
@@ -1675,12 +1679,15 @@ export function Queue({ clinic }: { clinic: Row }) {
     drafts: clinicalDrafts,
     receptionDrafts,
   } = useApp();
+  const role = useActiveWorkspaceRole();
   const drafts =
-    actor?.portal === "staff" && staffWorkspaceRole(actor) === "assistant"
+    actor?.portal === "staff" && role === "assistant"
       ? receptionIntakeDrafts(receptionDrafts)
       : clinicalDrafts;
   const can = (permission: string) => hasPermission(actor, permission);
-  const r = useResource<Row>(can("patients.read") ? "/staff/dashboard" : null);
+  const r = useResource<Row>(
+    can("patients.read") ? "/staff/dashboard?view=workday" : null,
+  );
   const patients = useResource<Row[]>(
     can("patients.read") ? "/staff/patients?search=" : null,
   );
@@ -1885,28 +1892,29 @@ export function Queue({ clinic }: { clinic: Row }) {
                   {lang === "ar" ? "آخر بيانات محفوظة" : "Latest saved data"}
                 </summary>
                 <p>{visit.chiefComplaint || "—"}</p>
-                {Object.entries(parse(visit.observations) || {}).map(
-                  ([key, observation]) => (
-                    <p key={key}>
-                      {t(key)}:{" "}
-                      {formattedMeasurementValue(
-                        {},
-                        (observation as Row)?.value,
-                        lang,
-                      )}{" "}
-                      {(observation as Row)?.unit}
-                      {measurementLinkedDetails(
-                        vitalFields.find((item) => item.key === key) || { key },
-                        observation as Row,
-                        lang,
-                      ).map((detail, index) => (
-                        <span className="measurement-linked-value" key={index}>
-                          {detail}
-                        </span>
-                      ))}
-                    </p>
-                  ),
-                )}
+                {orderedMeasurementEntries(
+                  Object.entries(parse(visit.observations) || {}),
+                  vitalFields,
+                ).map(([key, observation]) => (
+                  <p key={key}>
+                    {t(key)}:{" "}
+                    {formattedMeasurementValue(
+                      {},
+                      (observation as Row)?.value,
+                      lang,
+                    )}{" "}
+                    {(observation as Row)?.unit}
+                    {measurementLinkedDetails(
+                      vitalFields.find((item) => item.key === key) || { key },
+                      observation as Row,
+                      lang,
+                    ).map((detail, index) => (
+                      <span className="measurement-linked-value" key={index}>
+                        {detail}
+                      </span>
+                    ))}
+                  </p>
+                ))}
               </details>
               <button
                 onClick={() => {

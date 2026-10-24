@@ -84,7 +84,7 @@ export function GrowthStandardsSettings({
   const [uncertain, setUncertain] = useState(false);
   const submitting = useRef(false);
   const edit = useFormEditMode(
-    true,
+    snapshot.version > 0,
     `${actor?.id}|${accessRevision}|${snapshot.version}`,
   );
   const dirty = JSON.stringify(draft) !== JSON.stringify(snapshot.value);
@@ -651,15 +651,15 @@ export function GrowthStandardsSettings({
           </div>
         )}
         <div className="form-actions growth-standards-actions">
-          {formActionControls}
-          {maySave && edit.locked && (
+          {edit.saved && edit.locked && formActionControls}
+          {maySave && !edit.closed && edit.locked && (
             <FormEditButton
               lang={lang}
               disabled={blocked || !(canEdit || canAdd || canDelete)}
               onClick={edit.begin}
             />
           )}
-          {maySave && editing && (
+          {maySave && !edit.closed && editing && (
             <>
               <button
                 type="submit"
@@ -669,9 +669,11 @@ export function GrowthStandardsSettings({
                 <Save size={17} />
                 {ar ? "حفظ" : "Save"}
               </button>
-              <button type="button" disabled={busy} onClick={cancel}>
-                {ar ? "إلغاء" : "Cancel"}
-              </button>
+              {edit.saved && (
+                <button type="button" disabled={busy} onClick={cancel}>
+                  {ar ? "إلغاء" : "Cancel"}
+                </button>
+              )}
             </>
           )}
         </div>

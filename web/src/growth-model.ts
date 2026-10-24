@@ -20,20 +20,20 @@ export const growthMetrics: Record<
   GrowthMetric,
   { ar: string; en: string; unit: string; step: number }
 > = {
-  weight: { ar: "الوزن", en: "Weight", unit: "kg", step: 0.01 },
   height: {
     ar: "الطول / القامة",
     en: "Length / height",
     unit: "cm",
     step: 0.1,
   },
+  weight: { ar: "الوزن", en: "Weight", unit: "kg", step: 0.01 },
+  bmi: { ar: "مؤشر كتلة الجسم", en: "BMI", unit: "kg/m²", step: 0.01 },
   headCircumference: {
     ar: "محيط الرأس",
     en: "Head circumference",
     unit: "cm",
     step: 0.1,
   },
-  bmi: { ar: "مؤشر كتلة الجسم", en: "BMI", unit: "kg/m²", step: 0.01 },
 };
 export const growthPercentiles = [3, 10, 50, 90, 97];
 const zValues: Record<number, number> = {

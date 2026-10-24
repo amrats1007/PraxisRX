@@ -456,7 +456,7 @@ export function HistoricalMeasurements({
         </div>
       )}
       <dl>
-        {historyMeasurements(visit, tab).map(([key, observation]) => {
+        {historyMeasurements(visit, tab, fields).map(([key, observation]) => {
           const field: Row = {
             ...fields.find((item) => item.key === key),
             ...observation,

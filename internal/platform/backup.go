@@ -239,7 +239,11 @@ func (b *Backup) snapshot(ctx context.Context, exporting bool) (id string, err e
 	id = u.String()
 	scratch := filepath.Join(b.dataDir, ".snapshot-"+id+".db")
 	defer os.Remove(scratch)
-	if _, err = b.e.Exec(ctx, "VACUUM INTO ?", scratch); err != nil {
+	// INTO reads one consistent WAL snapshot without modifying the source DB.
+	// Do not hold the application writer mutex while copying years of data:
+	// concurrent commands can commit, and the final backup receipt still uses
+	// Command below. Only a completed snapshot is encrypted and published.
+	if _, err = b.e.DB.ExecContext(ctx, "VACUUM INTO ?", scratch); err != nil {
 		return "", err
 	}
 	snapshotDB, err := sql.Open("sqlite", scratch+"?_pragma=foreign_keys(1)")

@@ -176,6 +176,7 @@ function RoleDetails({
       <CommandForm
         key={formKey}
         editFirst={!!role}
+        recordClosed={lock.state?.closed}
         actionControls={role && <DataLockControl lock={lock} />}
         reset={false}
         disabled={

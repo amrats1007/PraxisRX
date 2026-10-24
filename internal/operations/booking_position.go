@@ -13,6 +13,12 @@ const maxBookingOrder int64 = 100000
 const bookingPositionFields = `bp.booking_day AS booking_day,bp.booking_order AS booking_order` + appointmentPaymentFields
 const bookingPositionJoin = ` LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id`
 
+// Position dates take precedence over original timestamps. Both arms use a
+// date index, keeping today's reads independent of the appointment archive.
+const bookingDayAppointmentIDsSQL = `(SELECT appointment_id FROM appointment_booking_positions WHERE booking_day=?
+ UNION SELECT legacy.id FROM appointments legacy WHERE substr(legacy.start_at,1,19)>=substr(?,1,19) AND substr(legacy.start_at,1,19)<substr(?,1,19)
+ AND NOT EXISTS(SELECT 1 FROM appointment_booking_positions bp_legacy WHERE bp_legacy.appointment_id=legacy.id))`
+
 func nextBookingOrder(ctx context.Context, q queryer, day, exclude string) (int64, error) {
 	var next int64
 	err := q.QueryRowContext(ctx, `SELECT COALESCE(MAX(booking_order),0)+1 FROM appointment_booking_positions WHERE booking_day=? AND active=1 AND appointment_id<>?`, day, exclude).Scan(&next)

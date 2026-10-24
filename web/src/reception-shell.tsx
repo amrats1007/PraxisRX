@@ -2,6 +2,7 @@ import { loadingDataText } from "./i18n";
 import type { ReactNode } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useApp } from "./ui";
+import { useActiveWorkspaceRole } from "./active-workspace";
 import {
   readWorkspaceLocation,
   workspaceNavigation,
@@ -10,6 +11,7 @@ import {
 import "./reception.css";
 export function ReceptionApplications({ exclude }: { exclude?: string } = {}) {
   const { actor, lang, t, navigate, receptionAccessPending } = useApp();
+  const role = useActiveWorkspaceRole();
   const location = readWorkspaceLocation();
   const ar = lang === "ar";
   const Arrow = ar ? ArrowLeft : ArrowRight;
@@ -43,7 +45,7 @@ export function ReceptionApplications({ exclude }: { exclude?: string } = {}) {
         lang === "ar" ? "تطبيقات الاستقبال" : "Reception applications"
       }
     >
-      {workspaceNavigation(actor, "work")
+      {workspaceNavigation(actor, "work", role)
         .filter((item) => item.id !== "dashboard" && item.id !== exclude)
         .map((item) => {
           const title = workspacePageTitle(item.id, lang, t);

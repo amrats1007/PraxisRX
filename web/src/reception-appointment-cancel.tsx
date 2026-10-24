@@ -154,14 +154,14 @@ export function ReceptionAppointmentCancel({
           </label>
         </form>
         {uncertain && (
-          <p role="status">
+          <p className="callout" role="status">
             {ar
               ? "لم تتأكد نتيجة الإلغاء. إعادة المحاولة تستخدم نفس الطلب للتحقق من نتيجته."
               : "The cancellation outcome is unconfirmed. Retry checks the same request."}
           </p>
         )}
         {pending && (
-          <p role="status">
+          <p className="callout" role="status">
             {ar
               ? "طلب الإلغاء جارٍ. المتابعة تنتظر نتيجة نفس الطلب."
               : "Cancellation is in progress. Continue waits for the same request."}

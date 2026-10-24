@@ -21,7 +21,7 @@ func TestClinicWorkdaySettingsHTTPPreservesBookingAndEnforcesVersion(t *testing.
 	}
 	booking := core.JSON(schedule)
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/schedule", "booking", core.JSON(map[string]any{"version": 0, "value": schedule})), 200)
-	schedule["workday"] = map[string]any{"startsAt": "12:00", "endsAt": "22:00", "endsNextDay": false}
+	schedule["workday"] = map[string]any{"closesAt": "06:00", "closesNextDay": true}
 	body := core.JSON(map[string]any{"version": 1, "value": schedule})
 	wantStatus(t, f.request(reader, "PUT", "/api/v1/staff/settings/schedule", "reader-workday", body), 403)
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/schedule", "activate-workday", body), 200)
@@ -38,7 +38,7 @@ func TestClinicWorkdaySettingsHTTPPreservesBookingAndEnforcesVersion(t *testing.
 		t.Fatal("workday save changed booking settings", saved)
 	}
 	current := settings["_workday"].(map[string]any)
-	if current["day"] != "2026-10-22" || current["nextDayAt"] != "2026-10-23T09:00:00Z" {
+	if current["day"] != "2026-10-23" || current["nextDayAt"] != "2026-10-24T03:00:00Z" {
 		t.Fatal("settings lost authoritative operating-day snapshot", current)
 	}
 	// A booking form that predates workday support cannot silently disable it.

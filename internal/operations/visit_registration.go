@@ -328,21 +328,14 @@ func (s *Service) preparation(w http.ResponseWriter, r *http.Request) {
 			core.Fail(w, r, err)
 			return
 		}
-		// Only the actual measurement definition needed to render intake is exposed.
-		// Decode into a closed projection so unrelated settings cannot escape.
-		var definitions struct {
-			Fields []intakeField `json:"fields"`
-		}
-		var raw string
-		if err = tx.QueryRowContext(ctx, "SELECT value FROM settings WHERE key='vitals'").Scan(&raw); err != nil && err != sql.ErrNoRows {
+		// Keep preparation and registration on the same closed projection,
+		// including unsaved system definitions when configuration is absent.
+		definitions, err := intakeFields(ctx, tx)
+		if err != nil {
 			core.Fail(w, r, err)
 			return
 		}
-		if raw != "" && json.Unmarshal([]byte(raw), &definitions) != nil {
-			core.Fail(w, r, core.E("invalid_vitals", 409))
-			return
-		}
-		out["intake"] = map[string]any{"version": v["version"], "chiefComplaint": v["chiefComplaint"], "observations": v["observations"], "observationHistory": v["observationHistory"], "requirements": v["requirements"], "fields": definitions.Fields, "clinicalCorrectionRequired": roomEntries > 0}
+		out["intake"] = map[string]any{"version": v["version"], "chiefComplaint": v["chiefComplaint"], "observations": v["observations"], "observationHistory": v["observationHistory"], "requirements": v["requirements"], "fields": definitions, "clinicalCorrectionRequired": roomEntries > 0}
 	}
 	if row.Readiness.Payment != nil {
 		out["payment"] = row.Readiness.Payment

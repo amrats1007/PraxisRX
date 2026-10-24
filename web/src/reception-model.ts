@@ -363,13 +363,14 @@ export type BookingRequest = {
   createdAt?: string;
   updatedAt?: string;
 };
+const bookingDayFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Africa/Cairo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
 export function requestBookingDay(value: string) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Cairo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date(value));
+  const parts = bookingDayFormatter.formatToParts(new Date(value));
   const find = (key: string) =>
     parts.find((part) => part.type === key)?.value || "";
   return `${find("year")}-${find("month")}-${find("day")}`;

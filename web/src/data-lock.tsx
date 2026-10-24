@@ -1,7 +1,8 @@
 import { loadingDataText } from "./i18n";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { FormEditingContext } from "./form-record-state";
 import { api } from "./api";
-import { useApp, useResource, date } from "./ui";
+import { useApp, useResource } from "./ui";
 export type DataResource = {
   applicationId: string;
   resourceType: string;
@@ -84,13 +85,17 @@ export function useDataLock(target: DataResource | null) {
 export function DataLockControl({
   lock,
   scopeLabel,
+  editing = false,
 }: {
   lock: ReturnType<typeof useDataLock>;
   scopeLabel?: string;
+  editing?: boolean;
 }) {
   const { lang, online, notify } = useApp();
   const ar = lang === "ar";
+  const formEditing = useContext(FormEditingContext);
   const state = lock.state;
+  if (!state?.closed && (editing || formEditing)) return null;
   if (lock.error)
     return (
       <div className="data-lock-state callout" role="status">
@@ -114,11 +119,6 @@ export function DataLockControl({
       aria-label={scopeLabel || (ar ? "حالة البيانات" : "Data state")}
     >
       {scopeLabel && <span className="data-lock-label">{scopeLabel}</span>}
-      {state.closedAt && (
-        <small>
-          {state.closedBy} · {date(state.closedAt, lang)}
-        </small>
-      )}
       {(state.closed ? state.canOpen : state.canClose) && (
         <button
           type="button"

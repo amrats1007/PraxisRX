@@ -53,7 +53,7 @@ export function useLive(
       )
         return;
       try {
-        const dashboard = await backgroundRead("/staff/dashboard");
+        const dashboard = await backgroundRead("/staff/dashboard?view=workday");
         if (
           !stopped &&
           callbacks.current.clinicalEnabled &&

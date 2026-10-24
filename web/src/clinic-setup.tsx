@@ -79,10 +79,7 @@ export function Setup({
     ["setup-identity", ar ? "هوية العيادة" : "Clinic identity"],
     ["setup-contact", ar ? "العنوان والتواصل" : "Address & contacts"],
     ["setup-hours", ar ? "مواعيد العمل" : "Working hours"],
-    [
-      "setup-services",
-      ar ? "خدمات العيادة (اختياري)" : "Clinic services (optional)",
-    ],
+    ["setup-services", ar ? "خدمات العيادة" : "Clinic services"],
     ["setup-admin", ar ? "حساب المدير" : "Administrator account"],
   ];
   return (
@@ -248,8 +245,8 @@ export function Setup({
             title={sections[4][1]}
             help={
               ar
-                ? "بيانات الطبيب وحساب الدخول الرئيسي لإدارة العيادة."
-                : "The physician details and main account used to manage the clinic."
+                ? "بيانات المدير وحساب الدخول الرئيسي بصلاحيات كاملة لجميع مساحات العمل."
+                : "Administrator details and the primary account with full access to all staff workspaces."
             }
             icon={<ShieldCheck size={22} />}
           >

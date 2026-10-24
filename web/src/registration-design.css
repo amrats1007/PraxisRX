@@ -457,12 +457,6 @@
   background: var(--surface);
 }
 
-#reception-registration-dialog.registration-design:dir(rtl)
-  .registration-contact-fields
-  input[type="tel"]:placeholder-shown {
-  text-align: right;
-}
-
 #reception-registration-dialog.registration-design
   button.registration-contact-remove {
   flex-shrink: 0;

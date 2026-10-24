@@ -93,6 +93,9 @@ export function useReceptionToday(
 export function useReceptionWorkday(
   clock: Pick<ReceptionDay, "day" | "serverNow" | "nextDayAt"> | null,
 ) {
+  // With a same-day cutoff the next operational interval can start this
+  // evening; attendance for that future date still waits for Cairo midnight.
+  const calendarToday = useReceptionToday(clock);
   const snapshot = useRef({ clock, receivedAt: performance.now() });
   if (snapshot.current.clock !== clock)
     snapshot.current = { clock, receivedAt: performance.now() };
@@ -123,5 +126,5 @@ export function useReceptionWorkday(
     Date.parse(clock.nextDayAt) -
     Date.parse(clock.serverNow) -
     (performance.now() - snapshot.current.receivedAt);
-  return remaining > 0 ? clock.day : null;
+  return remaining > 0 && clock.day <= calendarToday ? clock.day : null;
 }

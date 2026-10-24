@@ -95,8 +95,8 @@ func (s *Service) holidayDayAt(ctx context.Context, q queryer, c config.Schedule
 	if found != "" {
 		return found, boundary, nil
 	}
-	var nextRaw, definition string
-	err = q.QueryRowContext(ctx, `SELECT w.next_day_at,w.definition FROM clinic_workday_state s JOIN clinic_workdays w ON w.id=s.active_id WHERE s.singleton=1`).Scan(&nextRaw, &definition)
+	var savedDay, nextRaw, definition string
+	err = q.QueryRowContext(ctx, `SELECT w.day,w.next_day_at,w.definition FROM clinic_workday_state s JOIN clinic_workdays w ON w.id=s.active_id WHERE s.singleton=1`).Scan(&savedDay, &nextRaw, &definition)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return "", time.Time{}, err
 	}
@@ -109,7 +109,15 @@ func (s *Service) holidayDayAt(ctx context.Context, q queryer, c config.Schedule
 		if e != nil {
 			return "", time.Time{}, e
 		}
-		if !at.Before(next) && saved.StartsAt != c.Workday.StartsAt {
+		if !at.Before(next) && saved != *c.Workday && c.Workday.ClosesAt != "" {
+			transition, e := workday.Transition(*c.Workday, savedDay, next)
+			if e != nil {
+				return "", time.Time{}, e
+			}
+			if at.Before(transition.NextDayAt) {
+				return transition.Day, transition.NextDayAt, nil
+			}
+		} else if !at.Before(next) && saved.StartsAt != c.Workday.StartsAt {
 			transitionDay := next.In(workday.Location()).Format("2006-01-02")
 			transitionEnd, e := workday.Civil(next.In(workday.Location()).AddDate(0, 0, 1).Format("2006-01-02"), c.Workday.StartsAt)
 			if e != nil {

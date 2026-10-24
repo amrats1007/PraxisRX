@@ -1,0 +1,74 @@
+/* Shared notice surface. Keep each message's layout, actions and live region. */
+@media screen {
+  :is(
+      .callout,
+      p[role="alert"],
+      div[role="alert"],
+      p.error,
+      .registration-patient-status,
+      .registration-saved-state,
+      .reception-dialog-note,
+      .reception-request-notice,
+      .measurement-comparison-notice,
+      .medical-history-settings-notice,
+      .patient-duplicate-notice,
+      .merge-notice,
+      .holiday-status,
+      .notice,
+      .offline-banner,
+      .toast,
+      .notification-popup,
+      .notification-audio-help,
+      .notification-settings-local-preview
+    ):not(:empty):not(.patient-duplicate-notice *) {
+    min-inline-size: 0;
+    padding: var(--system-message-padding, 14px 18px);
+    border: 0;
+    border-inline-start: 3px solid var(--system-message-accent, var(--teal));
+    border-radius: 9px;
+    background: var(--system-message-background, var(--teal-soft));
+    color: var(--system-message-color, var(--text));
+    font-size: var(--font-size-small);
+    line-height: var(--line-body);
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+
+  :is(
+    .error,
+    .registration-feedback,
+    .vitals-settings-error,
+    .growth-standards-error,
+    .notification-inline-error,
+    .merge-alert,
+    .patient-duplicate-notice,
+    .offline-banner
+  ) {
+    --system-message-accent: var(--danger);
+    --system-message-background: var(--danger-soft);
+    --system-message-color: var(--danger);
+  }
+
+  /* The duplicate notice already pads its disclosure and record list. */
+  .patient-duplicate-notice {
+    --system-message-padding: 0;
+  }
+
+  .state.error {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .state.error > span {
+    flex: 1 1 16rem;
+    min-inline-size: 0;
+  }
+  .state.error > svg {
+    flex-shrink: 0;
+  }
+  :is(p[role="alert"], p.callout) > button {
+    max-inline-size: 100%;
+    margin-inline-start: 8px;
+    white-space: normal;
+    vertical-align: middle;
+  }
+}

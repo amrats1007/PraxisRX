@@ -3,6 +3,7 @@ import {
   CalendarPlus,
   CalendarDays,
   ClipboardList,
+  ClipboardPlus,
   ContactRound,
   GitMerge,
   House,
@@ -35,6 +36,7 @@ export type WorkspaceLocation = {
   surface: WorkspaceSurface;
   page: string;
   section?: string;
+  workspace?: "doctor" | "assistant";
 };
 export type WorkspaceItem = {
   id: string;
@@ -67,7 +69,8 @@ const administrativePermissions = [
   "stock.manage",
 ];
 export function canUseAdministration(actor: Actor | null) {
-  if (actor?.applicationLevels) return visibleAdministrationApplications(actor).length > 0;
+  if (actor?.applicationLevels)
+    return visibleAdministrationApplications(actor).length > 0;
   return (
     actor?.portal === "staff" &&
     administrativePermissions.some((p) => resourceAccess(actor, p))
@@ -76,7 +79,7 @@ export function canUseAdministration(actor: Actor | null) {
 const clinical: WorkspaceItem[] = [
   {
     id: "clinical",
-    icon: Stethoscope,
+    icon: ClipboardPlus,
     permissions: ["clinical.read", "clinical.write"],
   },
 ];
@@ -122,9 +125,30 @@ function granted(actor: Actor | null, items: WorkspaceItem[]) {
       item.permissions.some((p) => resourceAccess(actor, p)),
   );
 }
+export function administratorWorkspaces(
+  actor: Actor | null,
+): ("doctor" | "assistant")[] {
+  if (actor?.portal !== "staff" || staffWorkspaceRole(actor) !== "admin")
+    return [];
+  const result: ("doctor" | "assistant")[] = [];
+  if (granted(actor, clinical).length) result.push("doctor");
+  if (receptionNavigation(actor).length > 1) result.push("assistant");
+  return result;
+}
+export function activeWorkspaceRole(
+  actor: Actor | null,
+  location: WorkspaceLocation,
+): StaffWorkspaceRole {
+  return location.surface === "work" &&
+    location.workspace &&
+    administratorWorkspaces(actor).includes(location.workspace)
+    ? location.workspace
+    : staffWorkspaceRole(actor);
+}
 export function workspaceNavigation(
   actor: Actor | null,
   surface: WorkspaceSurface,
+  workRole = staffWorkspaceRole(actor),
 ): WorkspaceItem[] {
   if (actor?.portal === "guardian") return guardian;
   if (surface === "admin")
@@ -137,9 +161,8 @@ export function workspaceNavigation(
           })),
         ]
       : [];
-  if (staffWorkspaceRole(actor) === "admin") return [];
-  if (staffWorkspaceRole(actor) === "assistant")
-    return receptionNavigation(actor);
+  if (workRole === "admin") return [];
+  if (workRole === "assistant") return receptionNavigation(actor);
   return [
     { id: "dashboard", icon: House },
     ...granted(actor, clinical),
@@ -153,35 +176,52 @@ export function workspaceNavigation(
 }
 export function readWorkspaceLocation(): WorkspaceLocation {
   const path = window.location.pathname.split("/").filter(Boolean);
-  const section =
-    new URLSearchParams(window.location.search).get("section") || undefined;
+  const query = new URLSearchParams(window.location.search);
+  const section = query.get("section") || undefined;
+  const workspace =
+    query.get("workspace") === "doctor"
+      ? "doctor"
+      : query.get("workspace") === "reception"
+        ? "assistant"
+        : undefined;
   if (path[0] === "guardian")
     return { surface: "guardian", page: path[1] || "home" };
   if (path[1] === "admin")
     return { surface: "admin", page: path[2] || "administration", section };
   if (["settings", "reports"].includes(path[1]))
     return { surface: "admin", page: path[1], section };
-  return { surface: "work", page: path[1] || "dashboard", section };
+  return {
+    surface: "work",
+    page: path[1] || "dashboard",
+    section,
+    ...(workspace ? { workspace } : {}),
+  };
 }
 export function resolveWorkspaceLocation(
   actor: Actor,
   location: WorkspaceLocation,
 ): WorkspaceLocation {
+  const workspace =
+    location.surface === "work" &&
+    location.workspace &&
+    administratorWorkspaces(actor).includes(location.workspace)
+      ? location.workspace
+      : undefined;
+  const workRole = workspace || staffWorkspaceRole(actor);
   const surface: WorkspaceSurface =
     actor.portal === "guardian"
       ? "guardian"
-      : staffWorkspaceRole(actor) === "admin"
+      : staffWorkspaceRole(actor) === "admin" && !workspace
         ? "admin"
         : location.surface === "admin" && canUseAdministration(actor)
           ? "admin"
           : "work";
-  const nav = workspaceNavigation(actor, surface);
+  const nav = workspaceNavigation(actor, surface, workRole);
   const legacy =
     surface === "admin"
       ? legacyAdministrationApplication(location.page, location.section)
       : undefined;
-  const reception =
-    surface === "work" && staffWorkspaceRole(actor) === "assistant";
+  const reception = surface === "work" && workRole === "assistant";
   const caps = receptionCapabilities(actor);
   const alias = reception ? receptionAliases[location.page] : undefined;
   const requested =
@@ -227,6 +267,7 @@ export function resolveWorkspaceLocation(
   return {
     surface,
     page,
+    ...(surface === "work" && workspace ? { workspace } : {}),
     ...(resolvedSection ? { section: resolvedSection } : {}),
   };
 }
@@ -239,21 +280,26 @@ export function workspacePath(location: WorkspaceLocation) {
         : "/staff/";
   const path =
     location.page === "administration" ? "/staff/admin" : base + location.page;
-  return (
-    path +
-    (location.section ? "?section=" + encodeURIComponent(location.section) : "")
-  );
+  const query = new URLSearchParams();
+  if (location.section) query.set("section", location.section);
+  if (location.surface === "work" && location.workspace)
+    query.set(
+      "workspace",
+      location.workspace === "doctor" ? "doctor" : "reception",
+    );
+  return path + (query.size ? "?" + query.toString() : "");
 }
 export function workspaceTitle(
   actor: Actor | null,
   surface: WorkspaceSurface,
   lang: "ar" | "en",
+  workRole = staffWorkspaceRole(actor),
 ) {
   if (surface === "guardian")
     return lang === "ar" ? "مساحة العائلة" : "Family workspace";
   if (surface === "admin")
     return lang === "ar" ? "مساحة الإدارة" : "Administration workspace";
-  return staffWorkspaceRole(actor) === "doctor"
+  return workRole === "doctor"
     ? lang === "ar"
       ? "مساحة الطبيب"
       : "Doctor workspace"
@@ -273,7 +319,7 @@ export function workspacePageTitle(
   const titles: Record<string, [string, string]> = {
     dashboard: ["الرئيسية", "Home"],
     home: ["الرئيسية", "Home"],
-    administration: ["الإدارة", "Administration"],
+    administration: ["مساحة الإدارة", "Administration"],
     clinical: ["الكشف على المرضى", "Clinical workspace"],
     collections: ["التحصيل والزيارات", "Collections and visits"],
   };

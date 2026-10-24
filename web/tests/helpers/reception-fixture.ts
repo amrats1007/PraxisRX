@@ -63,6 +63,8 @@ export async function receptionFixture(
     path = "/staff/reception",
     role = "assistant",
     portal = "staff",
+    prepareDay,
+    paginateDay = false,
   }: {
     permissions: string[];
     lang?: string;
@@ -70,6 +72,8 @@ export async function receptionFixture(
     path?: string;
     role?: string;
     portal?: string;
+    prepareDay?: (day: any) => any;
+    paginateDay?: boolean;
   },
 ) {
   await page.addInitScript(
@@ -192,8 +196,17 @@ export async function receptionFixture(
         },
         csrf: "fixture",
       };
-    else if (path.endsWith("/reception/day")) data = day;
-    else if (path.endsWith("/reception/intake-settings"))
+    else if (path.endsWith("/reception/day")) {
+      const offset = Number(url.searchParams.get("offset") || 0);
+      const limit = Number(url.searchParams.get("limit") || 200);
+      data = paginateDay
+        ? {
+            ...day,
+            rows: day.rows.slice(offset, offset + limit),
+            hasMore: offset + limit < day.rows.length,
+          }
+        : day;
+    } else if (path.endsWith("/reception/intake-settings"))
       data = defaultIntakeSettings;
     else if (path.endsWith("/staff/growth-standards"))
       data = {
@@ -261,12 +274,15 @@ export async function receptionFixture(
         "X-Has-More": String(
           path.endsWith("/appointments")
             ? appointmentHasMore
-            : path.endsWith("/reception/day") && day.hasMore,
+            : path.endsWith("/reception/day") && data.hasMore,
         ),
-        "X-Page-Limit": "200",
+        "X-Page-Limit": paginateDay
+          ? url.searchParams.get("limit") || "200"
+          : "200",
       },
     });
   });
+  if (prepareDay) day = prepareDay(day);
   await page.goto(path);
   await expect(page.locator("main")).toBeVisible();
   return {

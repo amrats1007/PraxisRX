@@ -23,13 +23,13 @@ const schedule = {
   portalLimits: { daily: 5, total: 20 },
   retainedExtension: { value: "keep" },
 };
-const definition = { startsAt: "12:00", endsAt: "22:00", endsNextDay: false };
+const definition = { closesAt: "06:00", closesNextDay: true };
 const currentWorkday = {
   id: "workday",
   day: "2026-10-22",
-  startsAt: "2026-10-22T09:00:00Z",
-  endsAt: "2026-10-22T19:00:00Z",
-  nextDayAt: "2026-10-23T09:00:00Z",
+  startsAt: "2026-10-22T03:00:00Z",
+  endsAt: "2026-10-23T03:00:00Z",
+  nextDayAt: "2026-10-23T03:00:00Z",
 };
 
 async function settingsFixture(
@@ -40,6 +40,7 @@ async function settingsFixture(
     permissions?: string[];
     closed?: boolean;
     conflict?: boolean;
+    legacy?: boolean;
     path?: string;
   } = {},
 ) {
@@ -57,12 +58,25 @@ async function settingsFixture(
     clinic: { nameAr: "عيادة اختبار", nameEn: "Synthetic clinic" },
     schedule: {
       ...structuredClone(schedule),
-      ...(options.configured ? { workday: { ...definition } } : {}),
+      ...(options.configured
+        ? {
+            workday: options.legacy
+              ? { startsAt: "12:00", endsAt: "22:00", endsNextDay: false }
+              : { ...definition },
+          }
+        : {}),
     },
     _versions: { schedule: 11 },
     ...(options.configured ? { _workday: currentWorkday } : {}),
   };
   const writes: { body: any; headers: Record<string, string> }[] = [];
+  const lockState = {
+    closed: false,
+    version: 0,
+    canClose: true,
+    canOpen: true,
+  };
+  const lockWrites: any[] = [];
   let reads = 0;
   await page.routeWebSocket("**/api/v1/staff/events", () => {});
   await page.route("**/api/v1/**", async (route) => {
@@ -88,9 +102,15 @@ async function settingsFixture(
         },
         csrf: "fixture",
       };
-    else if (path.endsWith("/data-access"))
-      data = { closed: false, version: 0, canClose: false, canOpen: false };
-    else if (path.endsWith("/application-access"))
+    else if (path.endsWith("/data-access")) {
+      if (request.method() === "POST") {
+        const command = request.postDataJSON();
+        lockWrites.push(command);
+        lockState.closed = command.closed;
+        lockState.version++;
+      }
+      data = lockState;
+    } else if (path.endsWith("/application-access"))
       data = openApplicationStates(permissions).map((item) =>
         item.id === "hours" ? { ...item, closed: !!options.closed } : item,
       );
@@ -103,7 +123,7 @@ async function settingsFixture(
     ) {
       writes.push({ body: request.postDataJSON(), headers: request.headers() });
       if (options.conflict) {
-        settings.schedule.workday = { ...definition, startsAt: "13:00" };
+        settings.schedule.workday = { ...definition, closesAt: "07:00" };
         settings._versions.schedule = 12;
         return route.fulfill({
           status: 409,
@@ -126,7 +146,7 @@ async function settingsFixture(
     await route.fulfill({ json: { data } });
   });
   await page.goto(options.path || "/staff/admin/hours?section=workday");
-  return { settings, writes, reads: () => reads };
+  return { settings, writes, lockWrites, reads: () => reads };
 }
 
 for (const lang of ["ar", "en"] as const) {
@@ -135,22 +155,31 @@ for (const lang of ["ar", "en"] as const) {
   }) => {
     const ar = lang === "ar",
       f = await settingsFixture(page, { lang });
-    const starts = page.getByLabel(ar ? "بداية يوم العمل" : "Workday start", {
-      exact: true,
-    });
-    await expect(starts).toBeDisabled();
+    const starts = page.getByLabel(
+      ar ? "موعد إغلاق الزيارات" : "Visit closure time",
+      {
+        exact: true,
+      },
+    );
+    await expect(starts).toBeEnabled();
+    await expect(
+      page
+        .locator(".clinic-workday-settings .form-actions")
+        .getByRole("button"),
+    ).toHaveCount(1);
+    await expect(
+      page.getByRole("button", { name: ar ? "حفظ" : "Save", exact: true }),
+    ).toBeVisible();
     await expect(page.locator(".clinic-workday-settings")).toContainText(
       ar ? "سيغلق التفعيل" : "Activation will close",
     );
+    await expect(
+      page.locator('.clinic-workday-settings input[type="time"]'),
+    ).toHaveCount(1);
+    await starts.fill("06:00");
     await page
-      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
-      .click();
-    await starts.fill("12:00");
-    await page
-      .getByLabel(ar ? "نهاية ساعات العمل" : "Working hours end", {
-        exact: true,
-      })
-      .fill("22:00");
+      .getByLabel(ar ? "يوم الإغلاق" : "Closure day", { exact: true })
+      .selectOption("next");
     await page
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
       .click();
@@ -160,11 +189,50 @@ for (const lang of ["ar", "en"] as const) {
       value: { ...schedule, workday: definition },
     });
     expect(f.writes[0].headers["x-csrf-token"]).toBe("fixture");
+    const actions = page.locator(".clinic-workday-settings .form-actions");
+    const edit = actions.getByRole("button", {
+      name: ar ? "تعديل" : "Edit",
+      exact: true,
+    });
+    const close = actions.getByRole("button", {
+      name: ar ? "إغلاق" : "Close",
+      exact: true,
+    });
+    const cancel = actions.getByRole("button", {
+      name: ar ? "إلغاء" : "Cancel",
+      exact: true,
+    });
+    await expect(edit).toBeEnabled();
+    await expect(close).toBeVisible();
+    await expect(cancel).toHaveCount(0);
+    await edit.click();
+    await expect(close).toHaveCount(0);
+    await expect(cancel).toBeVisible();
+    await starts.fill("08:00");
+    await cancel.click();
+    await expect(starts).toHaveValue("06:00");
+    await expect(starts).toBeDisabled();
+    await close.click();
+    const open = actions.getByRole("button", {
+      name: ar ? "فتح" : "Reopen",
+      exact: true,
+    });
+    await expect(open).toBeEnabled();
+    await expect(edit).toHaveCount(0);
+    await expect(actions.getByRole("button")).toHaveCount(1);
+    await open.click();
+    await expect(edit).toBeEnabled();
+    await expect(starts).toBeDisabled();
+    expect(f.writes).toHaveLength(1);
+    expect(f.lockWrites.map((command) => command.closed)).toEqual([
+      true,
+      false,
+    ]);
     expect(f.writes[0].headers["idempotency-key"]).toBeTruthy();
     await expect(starts).toBeDisabled();
     await expect.poll(f.reads).toBeGreaterThan(1);
     await page.reload();
-    await expect(starts).toHaveValue("12:00");
+    await expect(starts).toHaveValue("06:00");
     expect(
       (
         await page
@@ -172,6 +240,10 @@ for (const lang of ["ar", "en"] as const) {
           .allTextContents()
       ).join(" "),
     ).not.toMatch(/[٠-٩]/);
+    await page.screenshot({
+      path: test.info().outputPath(`workday-${lang}-desktop.png`),
+      fullPage: true,
+    });
     await page.setViewportSize({ width: 390, height: 844 });
     expect(
       await page.evaluate(
@@ -194,11 +266,11 @@ test("hours administration exposes separate workday and booking hours sections",
   ).toHaveCount(3);
   await page
     .locator(".administration-sections-grid")
-    .getByRole("button", { name: /Clinic workday definition/ })
+    .getByRole("button", { name: /Automatic visit closure/ })
     .click();
   await expect(page).toHaveURL(/\/hours\?section=workday$/);
   await expect(
-    page.getByRole("button", { name: "Back to administration", exact: true }),
+    page.getByRole("button", { name: "Back to home", exact: true }),
   ).toBeVisible();
   await page
     .locator(".administration-app-navigation")
@@ -207,9 +279,9 @@ test("hours administration exposes separate workday and booking hours sections",
   await expect(
     page.getByLabel("Sunday opening time", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByLabel("Workday start", { exact: true })).toHaveCount(
-    0,
-  );
+  await expect(
+    page.getByLabel("Visit closure time", { exact: true }),
+  ).toHaveCount(0);
 });
 
 for (const configured of [false, true])
@@ -220,13 +292,14 @@ for (const configured of [false, true])
       configured,
       permissions: [configured ? "settings.manage" : "settings.create"],
     });
-    await page.getByRole("button", { name: "Edit", exact: true }).click();
-    await page.getByLabel("Workday start", { exact: true }).fill("13:00");
+    if (configured)
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByLabel("Visit closure time", { exact: true }).fill("07:00");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(() => f.writes.length).toBe(1);
     expect(f.writes[0].body.value).toEqual({
       ...schedule,
-      workday: { ...definition, startsAt: "13:00" },
+      workday: { ...definition, closesAt: "07:00" },
     });
   });
 
@@ -246,56 +319,70 @@ test("booking hours edits preserve the central workday definition", async ({
   expect(f.writes[0].body.value.visitTypes).toEqual(schedule.visitTypes);
 });
 
-test("a saved pending start still explains the transition from the actual current workday", async ({
+test("legacy workday keeps its actual noon closure until explicitly saved", async ({
+  page,
+}) => {
+  const f = await settingsFixture(page, { configured: true, legacy: true });
+  await expect(
+    page.locator('.clinic-workday-settings input[type="time"]'),
+  ).toHaveCount(1);
+  await expect(
+    page.getByLabel("Visit closure time", { exact: true }),
+  ).toHaveValue("12:00");
+  await expect(page.getByLabel("Closure day", { exact: true })).toHaveValue(
+    "next",
+  );
+  expect(f.writes).toHaveLength(0);
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => f.writes.length).toBe(1);
+  expect(f.writes[0].body.value.workday).toEqual({
+    closesAt: "12:00",
+    closesNextDay: true,
+  });
+});
+
+test("a saved pending cutoff explains the actual current deadline", async ({
   page,
 }) => {
   const f = await settingsFixture(page, { configured: true });
-  f.settings.schedule.workday = { ...definition, startsAt: "13:00" };
+  f.settings.schedule.workday = { ...definition, closesAt: "07:00" };
   await page.reload();
-  await expect(page.getByLabel("Workday start", { exact: true })).toHaveValue(
-    "13:00",
-  );
+  await expect(
+    page.getByLabel("Visit closure time", { exact: true }),
+  ).toHaveValue("07:00");
   await expect(page.locator(".clinic-workday-settings")).toContainText(
-    "transition workday",
+    "saved closure",
   );
   expect(f.writes).toEqual([]);
 });
 
-test("workday cancellation and invalid end times never save", async ({
+test("cutoff cancellation never saves and same-day closure uses one clock", async ({
   page,
 }) => {
   const f = await settingsFixture(page, { configured: true });
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.getByLabel("Workday start", { exact: true }).fill("14:00");
+  await page.getByLabel("Visit closure time", { exact: true }).fill("07:00");
   await expect(page.locator(".clinic-workday-settings")).toContainText(
-    "transition",
+    "saved closure",
   );
   await expect(page.locator(".clinic-workday-settings")).toContainText(
     "23/10/2026",
   );
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(page).toHaveURL(/\/hours$/);
+  await expect(page).toHaveURL(/\/hours\?section=workday$/);
   expect(f.writes).toEqual([]);
-  await page
-    .locator(".administration-sections-grid")
-    .getByRole("button", { name: /Clinic workday definition/ })
-    .click();
-  await expect(page.getByLabel("Workday start", { exact: true })).toHaveValue(
-    "12:00",
-  );
+  await expect(
+    page.getByLabel("Visit closure time", { exact: true }),
+  ).toHaveValue("06:00");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.getByLabel("Working hours end", { exact: true }).fill("11:00");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.locator(".toast.error")).toContainText("end");
-  expect(f.writes).toEqual([]);
-  await page.getByLabel("End day", { exact: true }).selectOption("next");
-  await page.getByLabel("Working hours end", { exact: true }).fill("12:00");
+  await page.getByLabel("Closure day", { exact: true }).selectOption("same");
+  await page.getByLabel("Visit closure time", { exact: true }).fill("22:00");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => f.writes.length).toBe(1);
   expect(f.writes[0].body.value.workday).toEqual({
-    startsAt: "12:00",
-    endsAt: "12:00",
-    endsNextDay: true,
+    closesAt: "22:00",
+    closesNextDay: false,
   });
 });
 
@@ -320,11 +407,16 @@ for (const options of [
   test(`${options.name} keeps workday changes disabled`, async ({ page }) => {
     const f = await settingsFixture(page, options);
     await expect(
-      page.getByLabel("Workday start", { exact: true }),
+      page.getByLabel("Visit closure time", { exact: true }),
     ).toBeDisabled();
-    await expect(
-      page.getByRole("button", { name: "Edit", exact: true }),
-    ).toBeDisabled();
+    if (options.configured && !options.closed)
+      await expect(
+        page.getByRole("button", { name: "Edit", exact: true }),
+      ).toBeDisabled();
+    else
+      await expect(
+        page.getByRole("button", { name: "Edit", exact: true }),
+      ).toHaveCount(0);
     await page
       .locator("main form")
       .evaluate((form) =>
@@ -340,21 +432,21 @@ test("a stale workday save reports a conflict and rereads the current definition
 }) => {
   const f = await settingsFixture(page, { configured: true, conflict: true });
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.getByLabel("Workday start", { exact: true }).fill("14:00");
+  await page.getByLabel("Visit closure time", { exact: true }).fill("08:00");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".toast.error")).toContainText("Settings changed");
-  await expect(page.getByLabel("Workday start", { exact: true })).toHaveValue(
-    "13:00",
-  );
   await expect(
-    page.getByLabel("Workday start", { exact: true }),
+    page.getByLabel("Visit closure time", { exact: true }),
+  ).toHaveValue("07:00");
+  await expect(
+    page.getByLabel("Visit closure time", { exact: true }),
   ).toBeDisabled();
   expect(f.writes[0].body.version).toBe(11);
   expect(f.writes).toHaveLength(1);
 });
 
 for (const lang of ["ar", "en"] as const)
-  test(`${lang} reception uses the operating queue day while bookings retain Cairo calendar today`, async ({
+  test(`${lang} reception defaults to the operating booking date and retains the Cairo calendar age`, async ({
     page,
   }) => {
     await serveRegistrationBuild(page);
@@ -384,7 +476,7 @@ for (const lang of ["ar", "en"] as const)
       page.getByLabel(lang === "ar" ? "تاريخ الحجز" : "Booking date", {
         exact: true,
       }),
-    ).toHaveValue("2026-10-23");
+    ).toHaveValue("2026-10-22");
     await expect(page.locator(".reception-queue-panel header")).toBeVisible();
     await expect(
       page.locator(".reception-queue-panel header input[type=date]"),
@@ -569,6 +661,12 @@ for (const lang of ["ar", "en"] as const)
     });
     await search.fill("Synthetic");
     await page.getByRole("option").first().click();
+    await page
+      .getByRole("tab", {
+        name: ar ? "الزيارات السريرية" : "Clinical visits",
+        exact: true,
+      })
+      .click();
     await expect(page.locator(".file-visit-options")).toContainText(
       ar ? "زيارة مغلقة" : "Closed visit",
     );
@@ -594,7 +692,8 @@ for (const lang of ["ar", "en"] as const)
         { exact: true },
       );
     await expect(description).toHaveValue("Prior diagnosis");
-    await form
+    await page
+      .locator(".encounter-card")
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
     await description.fill("Corrected historical diagnosis");
@@ -612,7 +711,8 @@ for (const lang of ["ar", "en"] as const)
     socket?.close({ code: 1012, reason: "Synthetic reconnect" });
     await expect.poll(() => connections).toBeGreaterThan(beforeReconnect);
     await expect(description).toHaveValue("Corrected historical diagnosis");
-    await form
+    await page
+      .locator(".encounter-card")
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
       .click();
     await expect.poll(() => writes.length).toBe(1);

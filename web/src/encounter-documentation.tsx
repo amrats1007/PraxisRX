@@ -8,6 +8,8 @@ import { EncounterRecordBody } from "./encounter-record-body";
 import "./encounter-documentation.css";
 import { ConfiguredExamination } from "./configured-examination";
 import { useDataLock, DataLockControl } from "./data-lock";
+import { FormActionControlsProvider } from "./form-action-controls";
+import { FormRecordStateProvider } from "./form-record-state";
 import "./examination-settings.css";
 
 export type EncounterKind = "medical_examination" | "diagnosis";
@@ -35,7 +37,7 @@ export function EncounterDocumentation({
   source?: Row;
   showTitle?: boolean;
 }) {
-  const { lang, actor } = useApp(),
+  const { lang, actor, drafts } = useApp(),
     ar = lang === "ar";
   const mayRead = hasPermission(actor, "clinical.read"),
     mayWrite = hasPermission(actor, "clinical.write"),
@@ -46,6 +48,7 @@ export function EncounterDocumentation({
       : null,
   );
   const [saved, setSaved] = useState<Row | null>(null);
+  const [editorEpoch, setEditorEpoch] = useState(0);
   const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
     null,
   );
@@ -84,43 +87,56 @@ export function EncounterDocumentation({
         )
       }
     >
-      <State resource={records}>
-        <fieldset className="data-lock-fields" disabled={!lock.writable}>
-          {(current ? mayWrite : mayCreate) &&
-          kind === "medical_examination" &&
-          !Array.isArray(parse(current?.body)?.findings) ? (
-            <ConfiguredExamination
-              actionsTarget={actionsTarget}
-              disabled={!lock.writable}
-              key={`${current?.id || "new"}:${current?.version || 0}`}
-              patientId={patientId}
-              visitId={visitId}
-              current={current}
-              draftKey={key}
-              onSaved={setSaved}
-            />
-          ) : (current ? mayWrite : mayCreate) ? (
-            <EncounterEditor
-              actionsTarget={actionsTarget}
-              disabled={!lock.writable}
-              key={`${current?.id || "new"}:${current?.version || 0}`}
-              kind={kind}
-              patientId={patientId}
-              visitId={visitId}
-              current={current}
-              draftKey={key}
-              onSaved={setSaved}
-            />
-          ) : current ? (
-            <EncounterRecordBody record={current} />
-          ) : (
-            <p className="empty">{emptyDataText(ar)}</p>
-          )}
-        </fieldset>
-        <div className="record-action-row" ref={setActionsTarget}>
-          {current && <DataLockControl lock={lock} />}
-        </div>
-      </State>
+      <FormRecordStateProvider
+        value={{
+          saved: !!current,
+          closed: !!lock.state?.closed,
+          cancel: () => {
+            delete drafts.current[key];
+            setEditorEpoch((value) => value + 1);
+          },
+        }}
+      >
+        <FormActionControlsProvider
+          value={current && <DataLockControl lock={lock} />}
+        >
+          <State resource={records}>
+            <fieldset className="data-lock-fields" disabled={!lock.writable}>
+              {(current ? mayWrite : mayCreate) &&
+              kind === "medical_examination" &&
+              !Array.isArray(parse(current?.body)?.findings) ? (
+                <ConfiguredExamination
+                  actionsTarget={actionsTarget}
+                  disabled={!lock.writable}
+                  key={`${current?.id || "new"}:${current?.version || 0}:${editorEpoch}`}
+                  patientId={patientId}
+                  visitId={visitId}
+                  current={current}
+                  draftKey={key}
+                  onSaved={setSaved}
+                />
+              ) : (current ? mayWrite : mayCreate) ? (
+                <EncounterEditor
+                  actionsTarget={actionsTarget}
+                  disabled={!lock.writable}
+                  key={`${current?.id || "new"}:${current?.version || 0}:${editorEpoch}`}
+                  kind={kind}
+                  patientId={patientId}
+                  visitId={visitId}
+                  current={current}
+                  draftKey={key}
+                  onSaved={setSaved}
+                />
+              ) : current ? (
+                <EncounterRecordBody record={current} />
+              ) : (
+                <p className="empty">{emptyDataText(ar)}</p>
+              )}
+            </fieldset>
+            <div className="record-action-row" ref={setActionsTarget} />
+          </State>
+        </FormActionControlsProvider>
+      </FormRecordStateProvider>
     </Card>
   );
 }

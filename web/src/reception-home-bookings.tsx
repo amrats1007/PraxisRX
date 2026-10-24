@@ -22,16 +22,17 @@ export function HomeBookingPreview({
   const titleId = `${workspace}-home-bookings-title`;
   const bookings = useResource<Row[]>(
     !receptionAccessPending
-      ? `/staff/appointments?day=${day}&status=scheduled&sort=queue&limit=4`
+      ? `/staff/appointments?day=${day}&status=scheduled&sort=queue&limit=${workspace === "doctor" ? 200 : 4}`
       : null,
-    "page",
+    workspace === "doctor" ? "all" : "page",
   );
   const counts = useResource<{ scheduled: number }>(
     !receptionAccessPending
       ? `/staff/appointments?day=${day}&countsOnly=true`
       : null,
   );
-  const rows = bookings.data?.slice(0, 4) || [];
+  const rows =
+    (workspace === "doctor" ? bookings.data : bookings.data?.slice(0, 4)) || [];
   const time = (value: string) =>
     value && Number.isFinite(Date.parse(value))
       ? new Intl.DateTimeFormat(displayLocale(lang), {

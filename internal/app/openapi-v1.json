@@ -7501,6 +7501,16 @@
         ],
         "parameters": [
           {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "description": "workday returns operational counts, queue and rooms without lifetime patient or financial totals; omission retains the full dashboard",
+            "schema": {
+              "type": "string",
+              "enum": ["workday"]
+            }
+          },
+          {
             "name": "Accept-Language",
             "in": "header",
             "required": false,
@@ -26642,6 +26652,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "nameEn": {
+            "type": "string",
+            "maxLength": 1000
           },
           "username": {
             "type": "string"

@@ -117,7 +117,7 @@ for (const lang of ["ar", "en"] as const) {
     await fillInitialSetup(page);
     const section = page.locator("#setup-services");
     await expect(section).toContainText(
-      lang === "ar" ? "خدمات العيادة (اختياري)" : "Clinic services (optional)",
+      lang === "ar" ? "خدمات العيادة" : "Clinic services",
     );
     const add = section.getByRole("button", {
       name: lang === "ar" ? "إضافة خدمة" : "Add service",

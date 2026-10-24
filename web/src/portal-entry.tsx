@@ -5,6 +5,7 @@ import {
   CalendarDays,
   ClipboardList,
   FileHeart,
+  Hospital,
   MessageCircle,
   ShieldCheck,
   Stethoscope,
@@ -124,7 +125,7 @@ export function PortalEntry({
                   onError={() => setLogoFailed(true)}
                 />
               ) : (
-                <Stethoscope size={34} aria-hidden="true" />
+                <Hospital size={34} aria-hidden="true" />
               )}
             </span>
             <div>

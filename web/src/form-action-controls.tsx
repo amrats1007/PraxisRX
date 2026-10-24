@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
+import { useFormRecordState } from "./form-record-state";
 
 const FormActionControlsContext = createContext<ReactNode>(null);
 
@@ -7,6 +8,14 @@ const FormActionControlsContext = createContext<ReactNode>(null);
 export const FormActionControlsProvider = FormActionControlsContext.Provider;
 export const useFormActionControls = () =>
   useContext(FormActionControlsContext);
-export function FormActionControls() {
-  return useFormActionControls();
+export function FormActionControls({
+  editing = false,
+  saved = true,
+}: {
+  editing?: boolean;
+  saved?: boolean;
+}) {
+  const controls = useFormActionControls();
+  const record = useFormRecordState();
+  return record?.closed || (saved && !editing) ? controls : null;
 }

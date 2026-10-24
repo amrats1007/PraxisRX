@@ -1,4 +1,6 @@
 import { emptyDataText } from "./i18n";
+import { orderedMeasurementEntries } from "./measurement-order";
+import { useActiveWorkspaceRole } from "./active-workspace";
 import { PatientRecordBody } from "./patient-record-card";
 import { ApplicationScope, useApplicationGate } from "./application-access";
 import { PatientName } from "./patient-name";
@@ -13,6 +15,7 @@ import {
   CalendarDays,
   ClipboardCheck,
   ClipboardList,
+  ClipboardPlus,
   FilePenLine,
   FileText,
   Pill,
@@ -50,7 +53,6 @@ import { api, download, field, list, children, parse, type Row } from "./api";
 import {
   hasPermission,
   readWorkspaceLocation,
-  staffWorkspaceRole,
   workspacePageTitle,
 } from "./workspace-model";
 import {
@@ -136,7 +138,8 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
   const can = (permission: string) =>
     actor?.permissions.some((p) => p === "*" || p === permission);
   const mayReadClinical = guardian || can("clinical.read");
-  const doctor = !guardian && staffWorkspaceRole(actor) === "doctor";
+  const role = useActiveWorkspaceRole();
+  const doctor = !guardian && role === "doctor";
   const mayWriteClinical =
     !guardian && (can("clinical.create") || can("clinical.write"));
   const mayReadTests =
@@ -297,6 +300,14 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
     (!selectedActiveVisit || roomVisit.version > selectedActiveVisit.version)
       ? roomVisit
       : selectedActiveVisit;
+  const measurementDefinitions = useResource<Row>(
+    !guardian &&
+      !doctor &&
+      activeVisit?.id &&
+      (mayReadClinical || can("visits.intake.read") || can("visits.intake"))
+      ? "/staff/reception/intake-settings"
+      : null,
+  );
   const selectRoomVisit = (visit: Row) => {
     setPatient(visit.patientId);
     setVisit(visit.id);
@@ -424,29 +435,31 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
             <PageHeading
               title={workspacePageTitle(readWorkspaceLocation().page, lang, t)}
               description={workspacePageDescription("clinical", lang)}
-              Icon={Stethoscope}
+              Icon={ClipboardPlus}
             />
+          </div>
+        )}
+        {doctor && (
+          <div className="clinical-patient-panels">
             <ClinicalRoomList
               resource={roomVisits}
               selectedVisitId={visitId}
               onSelect={selectRoomVisit}
               hasUnsaved={(v) => hasUnsavedVisitDrafts(v.patientId, v.id)}
             />
-          </div>
-        )}
-        {doctor && (
-          <div className="clinical-overview">
-            {patientId ? (
-              <ClinicalPatientSummary
-                key={patientId + "|" + visitId}
-                patientId={patientId}
-                visit={activeVisit}
-                visitHistory={visitHistory}
-                tests={tests}
-              />
-            ) : (
-              <EmptyClinicalPatientSummary />
-            )}
+            <div className="clinical-overview">
+              {patientId ? (
+                <ClinicalPatientSummary
+                  key={patientId + "|" + visitId}
+                  patientId={patientId}
+                  visit={activeVisit}
+                  visitHistory={visitHistory}
+                  tests={tests}
+                />
+              ) : (
+                <EmptyClinicalPatientSummary />
+              )}
+            </div>
           </div>
         )}
         {doctor && activeVisit?.lifecycle === "closed" && (
@@ -582,15 +595,16 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
                 parse(activeVisit.observations)) && (
                 <p>
                   {activeVisit.chiefComplaint}
-                  {Object.entries(parse(activeVisit.observations) || {}).map(
-                    ([key, observation]) => (
-                      <span key={key}>
-                        {" "}
-                        · {t(key)}: {(observation as Row)?.value}{" "}
-                        {(observation as Row)?.unit}
-                      </span>
-                    ),
-                  )}
+                  {orderedMeasurementEntries(
+                    Object.entries(parse(activeVisit.observations) || {}),
+                    measurementDefinitions.data?.fields || [],
+                  ).map(([key, observation]) => (
+                    <span key={key}>
+                      {" "}
+                      · {t(key)}: {(observation as Row)?.value}{" "}
+                      {(observation as Row)?.unit}
+                    </span>
+                  ))}
                 </p>
               )}
           </div>
@@ -934,7 +948,8 @@ function RecordComposer({
   onSaved?: (record: Row) => void;
 }) {
   const { t, lang, drafts, actor } = useApp();
-  const doctorNote = kind === "note" && staffWorkspaceRole(actor) === "doctor";
+  const role = useActiveWorkspaceRole();
+  const doctorNote = kind === "note" && role === "doctor";
   const clinic = useResource<Row>(
     kind === "followup" ? "/public/clinic" : null,
   );
@@ -1017,6 +1032,14 @@ function RecordComposer({
       }
       onDraft={(fields) => {
         drafts.current[draftKey] = { fields, medicines };
+      }}
+      onCancel={() => {
+        delete drafts.current[draftKey];
+        setMedicines(
+          original.medicines || [
+            { name: "", amount: "", unit: "", schedule: "", duration: "" },
+          ],
+        );
       }}
       onSubmit={async (v, form) => {
         let body: Row = {
@@ -1461,7 +1484,8 @@ function Tests({
   const { t, lang, actor } = useApp();
   const can = (p: string) =>
     !!actor?.permissions.some((x) => x === "*" || x === p);
-  if (!guardian && staffWorkspaceRole(actor) === "doctor")
+  const role = useActiveWorkspaceRole();
+  if (!guardian && role === "doctor")
     return (
       <ClinicalInvestigations
         key={patientId + "|" + visitId}

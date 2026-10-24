@@ -157,17 +157,20 @@ func (s *Service) validateReceptionFilters(ctx context.Context, a core.Actor, f 
 
 // Projection deliberately selects operational fields only. No complaint, measurements,
 // financial amounts, or fabricated readiness are loaded by this reader.
-const receptionCandidates = `WITH RECURSIVE family(root_id,id) AS (
- SELECT id,id FROM patients WHERE canonical_id IS NULL UNION SELECT f.root_id,p.id FROM patients p JOIN family f ON p.canonical_id=f.id
-), candidates AS (
- SELECT 'appointment:'||a.id AS id,'expected' AS kind,a.patient_id,f.root_id AS canonical_patient_id,p.name AS patient_name,p.dob,p.dob_estimated,a.id AS appointment_id,'' AS visit_id,a.version,'expected' AS status,a.start_at AS slot_at,'' AS arrived_at,? AS operating_day,NULL AS queue_order,a.visit_type,a.priority,a.source,a.notes,0 AS occupied,'' AS registration_origin,COALESCE(bp.booking_day,'') AS booking_day,bp.booking_order,'' AS cancellation_reason
- FROM appointments a JOIN patients p ON p.id=a.patient_id LEFT JOIN family f ON f.id=p.id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id
+const receptionCanonicalPatient = `CASE WHEN p.canonical_id IS NULL THEN p.id ELSE (
+ WITH RECURSIVE chain(id,canonical_id) AS (SELECT p.id,p.canonical_id
+ UNION SELECT parent.id,parent.canonical_id FROM patients parent JOIN chain ON parent.id=chain.canonical_id)
+ SELECT id FROM chain WHERE canonical_id IS NULL LIMIT 1) END`
+
+const receptionCandidates = `WITH candidates AS (
+ SELECT 'appointment:'||a.id AS id,'expected' AS kind,a.patient_id,` + receptionCanonicalPatient + ` AS canonical_patient_id,p.name AS patient_name,p.dob,p.dob_estimated,a.id AS appointment_id,'' AS visit_id,a.version,'expected' AS status,a.start_at AS slot_at,'' AS arrived_at,? AS operating_day,NULL AS queue_order,a.visit_type,a.priority,a.source,a.notes,0 AS occupied,'' AS registration_origin,COALESCE(bp.booking_day,'') AS booking_day,bp.booking_order,'' AS cancellation_reason
+ FROM appointments a JOIN patients p ON p.id=a.patient_id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id
  WHERE a.status<>'cancelled' AND NOT EXISTS(SELECT 1 FROM visits v WHERE v.appointment_id=a.id)
- AND (bp.booking_day=? OR (bp.appointment_id IS NULL AND substr(a.start_at,1,19)>=substr(?,1,19) AND substr(a.start_at,1,19)<substr(?,1,19)))
+ AND a.id IN ` + bookingDayAppointmentIDsSQL + `
  UNION ALL
- SELECT CASE WHEN v.appointment_id IS NULL THEN 'visit:'||v.id ELSE 'appointment:'||v.appointment_id END,'visit',v.patient_id,f.root_id,p.name,p.dob,p.dob_estimated,COALESCE(v.appointment_id,''),v.id,v.version,v.status,v.slot_at,v.arrived_at,COALESCE((SELECT wd.day FROM visit_lifecycle vl JOIN clinic_workdays wd ON wd.id=vl.workday_id WHERE vl.visit_id=v.id),reg.operating_day,''),v.queue_order,v.visit_type,v.priority,COALESCE(reg.source,a.source,'walk-in'),COALESCE(reg.notes,a.notes,''),EXISTS(SELECT 1 FROM room_sessions rs WHERE rs.visit_id=v.id AND rs.exited_at IS NULL),COALESCE(origin.origin,''),COALESCE(bp.booking_day,''),bp.booking_order,CASE WHEN v.status='cancelled' THEN v.cancellation_reason ELSE '' END
- FROM visits v JOIN patients p ON p.id=v.patient_id LEFT JOIN family f ON f.id=p.id LEFT JOIN appointments a ON a.id=v.appointment_id LEFT JOIN visit_registration reg ON reg.visit_id=v.id LEFT JOIN visit_registration_origins origin ON origin.visit_id=v.id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=v.appointment_id
- WHERE NOT EXISTS(SELECT 1 FROM visit_lifecycle vl WHERE vl.visit_id=v.id AND vl.lifecycle='closed') AND (v.status IN ('waiting','in_room') OR (
+ SELECT CASE WHEN v.appointment_id IS NULL THEN 'visit:'||v.id ELSE 'appointment:'||v.appointment_id END,'visit',v.patient_id,` + receptionCanonicalPatient + `,p.name,p.dob,p.dob_estimated,COALESCE(v.appointment_id,''),v.id,v.version,v.status,v.slot_at,v.arrived_at,COALESCE((SELECT wd.day FROM visit_lifecycle vl JOIN clinic_workdays wd ON wd.id=vl.workday_id WHERE vl.visit_id=v.id),reg.operating_day,''),v.queue_order,v.visit_type,v.priority,COALESCE(reg.source,a.source,'walk-in'),COALESCE(reg.notes,a.notes,''),EXISTS(SELECT 1 FROM room_sessions rs WHERE rs.visit_id=v.id AND rs.exited_at IS NULL),COALESCE(origin.origin,''),COALESCE(bp.booking_day,''),bp.booking_order,CASE WHEN v.status='cancelled' THEN v.cancellation_reason ELSE '' END
+ FROM visits v JOIN patients p ON p.id=v.patient_id LEFT JOIN appointments a ON a.id=v.appointment_id LEFT JOIN visit_registration reg ON reg.visit_id=v.id LEFT JOIN visit_registration_origins origin ON origin.visit_id=v.id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=v.appointment_id
+ WHERE v.id IN ` + core.OperationalVisitIDsSQL + ` AND NOT EXISTS(SELECT 1 FROM visit_lifecycle vl WHERE vl.visit_id=v.id AND vl.lifecycle='closed') AND (v.status IN ('waiting','in_room') OR (
  v.status='post_consultation' AND (
  reg.operating_day=? OR (
  reg.visit_id IS NULL AND substr(v.arrived_at,1,19)>=substr(?,1,19) AND substr(v.arrived_at,1,19)<substr(?,1,19)

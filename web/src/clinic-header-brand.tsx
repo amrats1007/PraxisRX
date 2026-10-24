@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Stethoscope } from "lucide-react";
+import { Hospital } from "lucide-react";
 import type { Row } from "./api";
 import type { Lang } from "./i18n";
 
@@ -30,7 +30,7 @@ export function ClinicHeaderBrand({
             onError={() => setFailedLogo(clinic.logo)}
           />
         ) : (
-          <Stethoscope size={26} />
+          <Hospital size={26} />
         )}
       </span>
       <b className="clinic-header-name" lang={lang}>

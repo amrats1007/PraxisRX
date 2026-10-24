@@ -26,7 +26,7 @@ export function BookingReview({ clinic }: { clinic: Row }) {
   );
   if (!canReadRequests || actor?.mustChangePassword)
     return (
-      <p role="status">
+      <p className="callout" role="status">
         {ar
           ? "يلزم إذن مراجعة طلبات الحجز"
           : "Booking-request review access is required"}
@@ -70,7 +70,11 @@ export function BookingReview({ clinic }: { clinic: Row }) {
           {ar ? "تحديث الطلبات" : "Refresh requests"}
         </button>
       </div>
-      {notice && <p role="status">{notice}</p>}
+      {notice && (
+        <p className="callout" role="status">
+          {notice}
+        </p>
+      )}
       <p className="callout">
         {ar
           ? "الطلب المنتظر لا يحجز الوقت أو السعة. يتأكد الموعد عند موافقة الاستقبال فقط."

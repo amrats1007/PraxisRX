@@ -20,6 +20,7 @@ func applyWorkday(ctx context.Context, tx *sql.Tx) error {
   lifecycle TEXT NOT NULL CHECK(lifecycle IN ('open','closed')),closed_at TEXT,close_reason TEXT,
   CHECK((lifecycle='open' AND closed_at IS NULL) OR (lifecycle='closed' AND closed_at IS NOT NULL)));
  CREATE INDEX IF NOT EXISTS visit_lifecycle_workday ON visit_lifecycle(workday_id,lifecycle);
+ CREATE INDEX IF NOT EXISTS visit_lifecycle_open ON visit_lifecycle(visit_id) WHERE lifecycle='open';
  CREATE TABLE IF NOT EXISTS workday_pending_visits(visit_id TEXT PRIMARY KEY REFERENCES visits(id) ON DELETE CASCADE);
  CREATE TRIGGER IF NOT EXISTS workday_track_visit AFTER INSERT ON visits BEGIN
   INSERT OR IGNORE INTO workday_pending_visits(visit_id) VALUES(NEW.id);

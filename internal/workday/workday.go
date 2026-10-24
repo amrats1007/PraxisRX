@@ -8,9 +8,12 @@ import (
 )
 
 type Definition struct {
-	StartsAt    string `json:"startsAt"`
-	EndsAt      string `json:"endsAt"`
-	EndsNextDay bool   `json:"endsNextDay"`
+	ClosesAt      string `json:"closesAt,omitempty"`
+	ClosesNextDay bool   `json:"closesNextDay,omitempty"`
+	// Legacy definitions remain readable; their cutoff was the next start.
+	StartsAt    string `json:"startsAt,omitempty"`
+	EndsAt      string `json:"endsAt,omitempty"`
+	EndsNextDay bool   `json:"endsNextDay,omitempty"`
 }
 
 type Bounds struct {
@@ -19,6 +22,10 @@ type Bounds struct {
 }
 
 func (d Definition) Validate() error {
+	if d.ClosesAt != "" {
+		_, err := minute(d.ClosesAt)
+		return err
+	}
 	start, err := minute(d.StartsAt)
 	if err != nil {
 		return err
@@ -91,6 +98,21 @@ func ForDay(d Definition, day string) (Bounds, error) {
 	if err != nil {
 		return Bounds{}, err
 	}
+	if d.ClosesAt != "" {
+		closeDate := date
+		if d.ClosesNextDay {
+			closeDate = closeDate.AddDate(0, 0, 1)
+		}
+		start, err := Civil(closeDate.AddDate(0, 0, -1).Format("2006-01-02"), d.ClosesAt)
+		if err != nil {
+			return Bounds{}, err
+		}
+		boundary, err := Civil(closeDate.Format("2006-01-02"), d.ClosesAt)
+		if err != nil {
+			return Bounds{}, err
+		}
+		return Bounds{Day: day, StartsAt: start, EndsAt: boundary, NextDayAt: boundary}, nil
+	}
 	next := date.AddDate(0, 0, 1).Format("2006-01-02")
 	start, err := Civil(day, d.StartsAt)
 	if err != nil {
@@ -114,8 +136,39 @@ func ForDay(d Definition, day string) (Bounds, error) {
 	return Bounds{day, start, end, boundary}, nil
 }
 
+// Transition preserves the previous saved deadline without assigning new
+// arrivals or future holiday projections to an already closed booking date.
+func Transition(d Definition, previousDay string, startsAt time.Time) (Bounds, error) {
+	date, err := time.Parse("2006-01-02", previousDay)
+	if err != nil {
+		return Bounds{}, err
+	}
+	for {
+		date = date.AddDate(0, 0, 1)
+		b, err := ForDay(d, date.Format("2006-01-02"))
+		if err != nil {
+			return Bounds{}, err
+		}
+		if b.NextDayAt.After(startsAt) {
+			b.StartsAt = startsAt
+			return b, nil
+		}
+	}
+}
+
 func Current(d Definition, now time.Time) (Bounds, error) {
-	day := now.In(Location()).Format("2006-01-02")
+	local := now.In(Location())
+	day := local.Format("2006-01-02")
+	if d.ClosesAt != "" && !d.ClosesNextDay {
+		b, err := ForDay(d, day)
+		if err != nil {
+			return b, err
+		}
+		if !now.Before(b.NextDayAt) {
+			return ForDay(d, local.AddDate(0, 0, 1).Format("2006-01-02"))
+		}
+		return b, nil
+	}
 	b, err := ForDay(d, day)
 	if err != nil {
 		return b, err

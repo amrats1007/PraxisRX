@@ -5,6 +5,7 @@ import { list, type Row } from "./api";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
 import { useApp } from "./ui";
 import "./vitals-settings.css";
+import { fixedMeasurementOrder } from "./measurement-order";
 import { FormActionControls } from "./form-action-controls";
 import {
   useApplicationMutation,
@@ -31,7 +32,6 @@ const numericKeys = new Set([
 ]);
 const fieldType = (field: Row) =>
   field.key === "chiefComplaint" ? "textarea" : field.type || "number";
-const fixedMeasurementOrder = ["height", "weight", "bmi", "headCircumference"];
 
 export function VitalsSettings({
   value,
@@ -65,7 +65,7 @@ export function VitalsSettings({
   const [allowRoomEntryWithoutComplaint, setAllowRoomEntryWithoutComplaint] =
     useState(originalComplaintPolicy);
   const [section, setSection] = useState<"measurements" | "complaint">(
-    "measurements",
+    "complaint",
   );
   const [selectedId, setSelected] = useState(
     original.find(
@@ -98,6 +98,7 @@ export function VitalsSettings({
   const isNew = !!selected && !originalEntry;
   const editable = !unavailable && (isNew ? canAdd : canEdit && !edit.locked);
   const dirty =
+    !edit.saved ||
     allowRoomEntryWithoutMeasurements !== originalRoomEntryPolicy ||
     allowRoomEntryWithoutComplaint !== originalComplaintPolicy ||
     JSON.stringify(rows.map((entry) => entry.field)) !==
@@ -1048,8 +1049,11 @@ export function VitalsSettings({
           </p>
         )}
         <footer className="form-actions vitals-settings-actions">
-          <FormActionControls />
-          {edit.locked && !dirty && canEdit ? (
+          <FormActionControls
+            editing={!edit.locked || dirty}
+            saved={edit.saved}
+          />
+          {edit.closed ? null : edit.locked && !dirty && canEdit ? (
             <FormEditButton
               lang={lang}
               disabled={unavailable}
@@ -1074,9 +1078,11 @@ export function VitalsSettings({
                   )}
                   {ar ? "حفظ" : "Save"}
                 </button>
-                <button type="button" onClick={cancel} disabled={busy}>
-                  {ar ? "إلغاء" : "Cancel"}
-                </button>
+                {edit.saved && (
+                  <button type="button" onClick={cancel} disabled={busy}>
+                    {ar ? "إلغاء" : "Cancel"}
+                  </button>
+                )}
               </>
             )
           )}

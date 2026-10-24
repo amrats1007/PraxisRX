@@ -721,9 +721,9 @@ for (const options of [{ level: 1 }, { closed: true }, { dataClosed: true }])
   }) => {
     const f = await fixture(page, options),
       editor = page.locator(".notification-settings");
-    await expect(
-      editor.getByRole("button", { name: "Edit", exact: true }),
-    ).toBeDisabled();
+    const edit = editor.getByRole("button", { name: "Edit", exact: true });
+    if (options.closed || options.dataClosed) await expect(edit).toHaveCount(0);
+    else await expect(edit).toBeDisabled();
     await editor
       .getByRole("tab", { name: "Notification history", exact: true })
       .click();

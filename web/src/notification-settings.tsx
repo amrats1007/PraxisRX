@@ -187,11 +187,15 @@ function NotificationSettingsEditor({
   );
   const dirty = JSON.stringify(draft) !== JSON.stringify(snapshot.policy);
   const mayEdit = useApplicationOperation("settings.manage", "notifications");
-  const lock = useDataLock({
-    applicationId: "notifications",
-    resourceType: "setting",
-    resourceId: "notifications",
-  });
+  const lock = useDataLock(
+    snapshot.version > 0
+      ? {
+          applicationId: "notifications",
+          resourceType: "setting",
+          resourceId: "notifications",
+        }
+      : null,
+  );
   const stale = conflict || incoming.version > snapshot.version;
   const blocked =
     !mayEdit || !lock.writable || refreshing || !!readError || stale;
@@ -376,10 +380,13 @@ function NotificationSettingsEditor({
         className="notification-settings-panel"
       >
         <CommandForm
-          editFirst
+          editFirst={snapshot.version > 0}
+          recordClosed={lock.state?.closed}
           reset={false}
           editKey={`notifications:${snapshot.version}:${accessRevision}:${editEpoch}`}
-          actionControls={<DataLockControl lock={lock} />}
+          actionControls={
+            snapshot.version > 0 && <DataLockControl lock={lock} />
+          }
           disabled={blocked}
           onCancel={() => {
             setDraft(structuredClone(snapshot.policy));

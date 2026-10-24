@@ -1,4 +1,5 @@
 import { emptyDataText } from "./i18n";
+import { useActiveWorkspaceRole } from "./active-workspace";
 import { useEffect, useState } from "react";
 import { FileText } from "lucide-react";
 import { ApplicationScope } from "./application-access";
@@ -27,6 +28,7 @@ import "./patient-file.css";
 import "./reception-apps.css";
 import "./patient-file-design.css";
 export function PatientFile({ clinic }: { clinic: Row }) {
+  const role = useActiveWorkspaceRole();
   const {
       actor,
       lang,
@@ -151,7 +153,7 @@ export function PatientFile({ clinic }: { clinic: Row }) {
   if (!tabs.length || actor?.mustChangePassword)
     return (
       <>
-        <p role="status">
+        <p className="callout" role="status">
           {ar
             ? "لا توجد أقسام ملف مخوّلة لهذا الحساب"
             : "No patient file sections are authorized for this account"}
@@ -278,7 +280,7 @@ export function PatientFile({ clinic }: { clinic: Row }) {
                   clinic={clinic}
                   onVisit={openVisit}
                   onOpen={
-                    workspaceNavigation(actor, "work").some(
+                    workspaceNavigation(actor, "work", role).some(
                       (item) => item.id === "clinical",
                     )
                       ? (visit) => {

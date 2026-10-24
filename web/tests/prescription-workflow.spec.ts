@@ -1392,6 +1392,23 @@ test("paper settings upload the reference and save a preprinted medicine layout 
     page.getByRole("button", { name: "نشر الإصدار المختبر", exact: true }),
   ).toHaveCount(0);
   expect(f.writes.some((w) => /\/test$|\/publish$/.test(w.path))).toBe(false);
+  await editor.getByRole("button", { name: "تعديل", exact: true }).click();
+  await editor
+    .getByLabel("المسافة بين الأدوية (مم)", { exact: true })
+    .fill("11");
+  await editor.getByRole("button", { name: "إلغاء", exact: true }).click();
+  await expect(
+    editor.getByLabel("المسافة بين الأدوية (مم)", { exact: true }),
+  ).toHaveValue("4");
+  await editor.getByRole("button", { name: "تعديل", exact: true }).click();
+  await editor.getByRole("button", { name: "حفظ", exact: true }).click();
+  await expect
+    .poll(() => f.writes.filter((w) => w.path.endsWith("/draft")).length)
+    .toBe(1);
+  expect(
+    f.writes.find((w) => w.path.endsWith("/draft"))!.body.body.prescriptionStyle
+      .medicineSpacing,
+  ).toBe(4);
   await page.screenshot({
     path: test.info().outputPath("paper-settings.png"),
     fullPage: true,

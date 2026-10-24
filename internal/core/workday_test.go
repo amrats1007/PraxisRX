@@ -39,6 +39,127 @@ func workdayTime(raw string) time.Time {
 	return v
 }
 
+func TestSingleCutoffClosesAllStatusesAtSixAndRetainsHistory(t *testing.T) {
+	e, db := engine(t)
+	now := workdayTime("2026-10-26T13:00:00+03:00")
+	e.Now = func() time.Time { return now }
+	if _, err := db.Exec(`INSERT INTO settings(key,value,updated_at) VALUES('schedule','{"workday":{"closesAt":"06:00","closesNextDay":true}}','now')`); err != nil {
+		t.Fatal(err)
+	}
+	for _, status := range []string{"waiting", "in_room", "post_consultation", "cancelled"} {
+		seedWorkdayVisit(t, db, status, status, core.Time(now))
+	}
+	if _, err := db.Exec(`INSERT INTO room_sessions(id,visit_id,entered_at,entered_by) VALUES('six-room','in_room',?,'doctor')`, core.Time(now)); err != nil {
+		t.Fatal(err)
+	}
+	for _, at := range []string{"2026-10-26T23:59:59+03:00", "2026-10-27T00:00:00+03:00", "2026-10-27T05:59:59+03:00"} {
+		now = workdayTime(at)
+		if err := e.SyncWorkday(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		var n int
+		if err := db.QueryRow(`SELECT count(*) FROM visit_lifecycle WHERE lifecycle='open'`).Scan(&n); err != nil || n != 4 {
+			t.Fatal(at, n, err)
+		}
+	}
+	now = workdayTime("2026-10-27T06:00:00+03:00")
+	for i := 0; i < 2; i++ {
+		if err := e.SyncWorkday(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, status := range []string{"waiting", "in_room", "post_consultation", "cancelled"} {
+		var actual, closed string
+		var version int
+		if err := db.QueryRow(`SELECT v.status,l.closed_at,v.version FROM visits v JOIN visit_lifecycle l ON l.visit_id=v.id WHERE v.id=? AND l.lifecycle='closed'`, status).Scan(&actual, &closed, &version); err != nil || actual != status || closed != "2026-10-27T03:00:00Z" || version != 2 {
+			t.Fatal(actual, closed, version, err)
+		}
+	}
+	var exited string
+	if err := db.QueryRow(`SELECT exited_at FROM room_sessions WHERE id='six-room'`).Scan(&exited); err != nil || exited != "2026-10-27T03:00:00Z" {
+		t.Fatal(exited, err)
+	}
+	var n int
+	if err := db.QueryRow(`SELECT count(*) FROM outbox WHERE action='workday_rollover'`).Scan(&n); err != nil || n != 1 {
+		t.Fatal(n, err)
+	}
+}
+
+func TestSingleCutoffReplacesLegacyDefinitionAfterSavedBoundary(t *testing.T) {
+	e, db := engine(t)
+	now := workdayTime("2026-10-26T13:00:00+03:00")
+	e.Now = func() time.Time { return now }
+	setWorkday(t, db, "12:00", "22:00", false)
+	seedWorkdayVisit(t, db, "legacy", "waiting", core.Time(now))
+	if err := e.SyncWorkday(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`UPDATE settings SET value='{"workday":{"closesAt":"06:00","closesNextDay":true}}',version=version+1 WHERE key='schedule'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.SyncWorkday(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	w, _ := core.ReadWorkday(t.Context(), db, now)
+	if w.NextDayAt != "2026-10-27T09:00:00Z" {
+		t.Fatal(w)
+	}
+	now = workdayTime("2026-10-27T12:00:00+03:00")
+	if err := e.SyncWorkday(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	w, _ = core.ReadWorkday(t.Context(), db, now)
+	if w.Day != "2026-10-27" || w.StartsAt != "2026-10-27T09:00:00Z" || w.NextDayAt != "2026-10-28T03:00:00Z" {
+		t.Fatal(w)
+	}
+	seedWorkdayVisit(t, db, "transition", "waiting", core.Time(now))
+	if err := e.SyncWorkday(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	now = workdayTime("2026-10-30T13:00:00+02:00")
+	if err := e.SyncWorkday(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var closed string
+	if err := db.QueryRow(`SELECT closed_at FROM visit_lifecycle WHERE visit_id='transition'`).Scan(&closed); err != nil || closed != "2026-10-28T03:00:00Z" {
+		t.Fatal(closed, err)
+	}
+	w, _ = core.ReadWorkday(t.Context(), db, now)
+	if w.Day != "2026-10-30" || w.NextDayAt != "2026-10-31T04:00:00Z" {
+		t.Fatal(w)
+	}
+}
+
+func TestChangedCutoffNeverReusesTheClosedBookingDate(t *testing.T) {
+	for _, tc := range []struct{ before, after, boundary, wantDay, wantClose string }{
+		{`{"closesAt":"06:00","closesNextDay":true}`, `{"closesAt":"07:00","closesNextDay":true}`, "2026-10-27T06:00:00+03:00", "2026-10-27", "2026-10-28T04:00:00Z"},
+		{`{"closesAt":"22:00","closesNextDay":false}`, `{"closesAt":"06:00","closesNextDay":true}`, "2026-10-26T22:00:00+03:00", "2026-10-27", "2026-10-28T03:00:00Z"},
+	} {
+		t.Run(tc.boundary, func(t *testing.T) {
+			e, db := engine(t)
+			now := workdayTime("2026-10-26T13:00:00+03:00")
+			e.Now = func() time.Time { return now }
+			if _, err := db.Exec(`INSERT INTO settings(key,value,updated_at) VALUES('schedule',?,'now')`, `{"workday":`+tc.before+`}`); err != nil {
+				t.Fatal(err)
+			}
+			if err := e.SyncWorkday(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.Exec(`UPDATE settings SET value=?,version=version+1 WHERE key='schedule'`, `{"workday":`+tc.after+`}`); err != nil {
+				t.Fatal(err)
+			}
+			now = workdayTime(tc.boundary)
+			if err := e.SyncWorkday(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			w, err := core.ReadWorkday(t.Context(), db, now)
+			if err != nil || w.Day != tc.wantDay || w.NextDayAt != tc.wantClose {
+				t.Fatal(w, err)
+			}
+		})
+	}
+}
+
 func TestWorkdayNoDefinitionPreservesLegacyVisits(t *testing.T) {
 	e, db := engine(t)
 	seedWorkdayVisit(t, db, "old", "in_room", "2026-01-01T12:00:00Z")

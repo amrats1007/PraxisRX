@@ -231,6 +231,7 @@ function PersonalDetails({
       )}
       <CommandForm
         className="account-personal-form"
+        editFirst
         reset={false}
         disabled={!writable}
         submitLabel={ar ? "حفظ التعديلات" : "Save changes"}

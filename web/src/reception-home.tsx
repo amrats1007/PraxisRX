@@ -19,17 +19,19 @@ import { HomeRoomPreview, HomeWaitingPreview } from "./home-visit-previews";
 import { ReceptionHomeBookings } from "./reception-home-bookings";
 import { State, useApp, useResource } from "./ui";
 import { workspaceNavigation } from "./workspace-model";
+import { useActiveWorkspaceRole } from "./active-workspace";
 import { ReceptionApplications } from "./reception-shell";
 import "./reception-home.css";
 import "./home-app-cards.css";
 
 export function ReceptionHome({ clinic }: { clinic: Row }) {
   const { actor, lang, receptionAccessPending } = useApp();
+  const role = useActiveWorkspaceRole();
   const ar = lang === "ar";
   const numbers = new Intl.NumberFormat(displayLocale(lang));
   const capabilities = receptionCapabilities(actor);
   const canReadDay = capabilities.queueRead || capabilities.intake;
-  const applications = workspaceNavigation(actor, "work").filter(
+  const applications = workspaceNavigation(actor, "work", role).filter(
     (item) => item.id !== "dashboard",
   );
   const day = useResource<ReceptionDay>(

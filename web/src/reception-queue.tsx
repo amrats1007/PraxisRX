@@ -1,5 +1,5 @@
 import { emptyDataText } from "./i18n";
-import { RegistrationSourceName } from "./registration-sources";
+import { useRegistrationSources } from "./registration-sources";
 import {
   receptionLabel,
   receptionAge,
@@ -108,6 +108,7 @@ export function QueuePanel({
   presentation?: ReceptionPresentation;
 }) {
   const { actor, lang, t, receptionAccessPending } = useApp();
+  const sourceSettings = useRegistrationSources();
   const capabilities = receptionCapabilities(actor);
   const actionPermissions = receptionVisitActionPermissions(actor);
   const reorder = useReceptionListReorder({
@@ -311,7 +312,7 @@ export function QueuePanel({
       identity(row)
     ) : column === "source" ? (
       <ReceptionFact Icon={Building2}>
-        {<RegistrationSourceName value={row.source} />}
+        {sourceSettings.label(row.source)}
       </ReceptionFact>
     ) : column === "visitType" ? (
       <ReceptionFact Icon={Stethoscope}>

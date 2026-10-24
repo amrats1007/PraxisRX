@@ -52,33 +52,42 @@ import {
 } from "./reception-model";
 const separatorWidth = 16;
 
-function headerMinimumWidths(panel: HTMLElement | null) {
-  const header = panel?.querySelector("header");
-  if (!panel || panel.hidden || !header) return { singleRow: 0, twoRows: 0 };
-  const probe = header.cloneNode(true) as HTMLElement;
-  probe.dataset.headerProbe = "true";
-  probe.setAttribute("aria-hidden", "true");
-  probe.inert = true;
-  panel.append(probe);
-  const style = getComputedStyle(panel);
-  const borders =
-    parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
-  const headerStyle = getComputedStyle(probe);
-  const width = (selector: string) =>
-    probe.querySelector(selector)?.getBoundingClientRect().width || 0;
-  const twoRows =
-    Math.max(
-      width("h2") +
-        width(".reception-panel-header-actions") +
-        parseFloat(headerStyle.columnGap),
-      width(".reception-queue-counts, .reception-booking-header-controls"),
-    ) +
-    parseFloat(headerStyle.paddingLeft) +
-    parseFloat(headerStyle.paddingRight) +
-    borders;
-  const singleRow = probe.getBoundingClientRect().width + borders;
-  probe.remove();
-  return { singleRow: Math.ceil(singleRow), twoRows: Math.ceil(twoRows) };
+function headerMinimumWidths(panels: (HTMLElement | null)[]) {
+  // Insert all probes before reading geometry to share the forced layout.
+  const probes = panels.map((panel) => {
+    const header = panel?.querySelector("header");
+    if (!panel || panel.hidden || !header) return null;
+    const probe = header.cloneNode(true) as HTMLElement;
+    probe.dataset.headerProbe = "true";
+    probe.setAttribute("aria-hidden", "true");
+    probe.inert = true;
+    panel.append(probe);
+    return { panel, probe };
+  });
+  const widths = probes.map((entry) => {
+    if (!entry) return { singleRow: 0, twoRows: 0 };
+    const { panel, probe } = entry;
+    const style = getComputedStyle(panel);
+    const borders =
+      parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+    const headerStyle = getComputedStyle(probe);
+    const width = (selector: string) =>
+      probe.querySelector(selector)?.getBoundingClientRect().width || 0;
+    const twoRows =
+      Math.max(
+        width("h2") +
+          width(".reception-panel-header-actions") +
+          parseFloat(headerStyle.columnGap),
+        width(".reception-queue-counts, .reception-booking-header-controls"),
+      ) +
+      parseFloat(headerStyle.paddingLeft) +
+      parseFloat(headerStyle.paddingRight) +
+      borders;
+    const singleRow = probe.getBoundingClientRect().width + borders;
+    return { singleRow: Math.ceil(singleRow), twoRows: Math.ceil(twoRows) };
+  });
+  for (const entry of probes) entry?.probe.remove();
+  return widths;
 }
 
 export function ReceptionDesk({
@@ -209,6 +218,7 @@ export function ReceptionDesk({
   const authorizedFilters = safeQueueFilters(filters);
   const query = new URLSearchParams({
     ...authorizedFilters,
+    limit: "50",
     attendedOnly: "true",
     ...(filters.source ? { source: filters.source.trim() } : {}),
   }); // Financial/preparation keys are never defaults or speculative reads.
@@ -269,10 +279,11 @@ export function ReceptionDesk({
     if (!element) return;
     const queue = element.querySelector<HTMLElement>(".reception-queue-panel"),
       booking = element.querySelector<HTMLElement>(".reception-booking-panel");
+    let intrinsicWidths: ReturnType<typeof headerMinimumWidths> | undefined;
     const measure = () => {
       const available = element.getBoundingClientRect().width;
-      const queueWidths = headerMinimumWidths(queue);
-      const bookingWidths = headerMinimumWidths(booking);
+      intrinsicWidths ??= headerMinimumWidths([queue, booking]);
+      const [queueWidths, bookingWidths] = intrinsicWidths;
       // The divider uses whole percentages; leave enough room after rounding.
       const compactHeaders =
         available > 0 &&
@@ -302,10 +313,33 @@ export function ReceptionDesk({
           : next,
       );
     };
+    let frame = 0;
+    const scheduleMeasure = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        measure();
+      });
+    };
     measure();
-    const resize = new ResizeObserver(measure);
+    const observedWidths = new WeakMap<Element, number>();
+    const resize = new ResizeObserver((entries) => {
+      let widthChanged = false;
+      for (const entry of entries) {
+        if (observedWidths.get(entry.target) !== entry.contentRect.width) {
+          observedWidths.set(entry.target, entry.contentRect.width);
+          widthChanged = true;
+        }
+      }
+      // Row loading and badge paging change panel height, not header minima.
+      if (widthChanged) scheduleMeasure();
+    });
     resize.observe(element);
-    const content = new MutationObserver(measure);
+    const invalidateWidths = () => {
+      intrinsicWidths = undefined;
+      scheduleMeasure();
+    };
+    const content = new MutationObserver(invalidateWidths);
     for (const panel of [queue, booking]) {
       const header = panel?.querySelector("header");
       if (!header) continue;
@@ -316,13 +350,16 @@ export function ReceptionDesk({
       });
       for (const child of header.children) resize.observe(child);
     }
-    document.fonts.addEventListener("loadingdone", measure);
+    document.fonts.addEventListener("loadingdone", invalidateWidths);
+    window.addEventListener("resize", invalidateWidths);
     return () => {
       resize.disconnect();
       content.disconnect();
-      document.fonts.removeEventListener("loadingdone", measure);
+      if (frame) cancelAnimationFrame(frame);
+      document.fonts.removeEventListener("loadingdone", invalidateWidths);
+      window.removeEventListener("resize", invalidateWidths);
     };
-  }, [preferencesLoading, lang, prefs.layout, canDay, c.booking]);
+  }, [preferencesLoading, lang, prefs.layout, canDay, c.booking, mobileTab]);
   const minimumShare = panelWidths.available
     ? Math.max(
         1,

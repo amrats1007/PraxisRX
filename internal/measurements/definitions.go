@@ -175,6 +175,26 @@ func NormalizeUpdate(previousRaw, incomingRaw json.RawMessage) (json.RawMessage,
 		if json.Unmarshal(previousRaw, &previous) != nil {
 			return nil, errInvalid
 		}
+	} else {
+		// First-save system identities come from the unsaved catalog. Custom
+		// identities and linked keys still have to be generated below.
+		for _, canonical := range DefaultSettings().Fields {
+			seed := canonical
+			seed.Protected = false
+			previous.Fields = append(previous.Fields, seed)
+			if !canonical.Protected {
+				continue
+			}
+			for i, field := range next.Fields {
+				if field.Key == canonical.Key {
+					canonical.Required = field.Required
+					canonical.LinkedFields = field.LinkedFields
+					canonical.DefaultPosture = field.DefaultPosture
+					next.Fields[i] = canonical
+					break
+				}
+			}
+		}
 	}
 	old := map[string]Definition{}
 	seen := map[string]bool{}

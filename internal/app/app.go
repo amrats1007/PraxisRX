@@ -319,6 +319,10 @@ func (a *App) static(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if name == "manifest.webmanifest" {
+		a.pwaManifest(w, r)
+		return
+	}
 	if info, err := fs.Stat(a.assets, name); err == nil && !info.IsDir() {
 		if strings.HasPrefix(name, "assets/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")

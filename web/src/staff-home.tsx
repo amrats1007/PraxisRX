@@ -14,17 +14,14 @@ import { RoomExitAction } from "./room-exit";
 import { DoctorApplications } from "./doctor-shell";
 import { DoctorHome } from "./doctor-home";
 import { Badge, Card, date, More, State, useApp, useResource } from "./ui";
-import {
-  hasPermission,
-  staffWorkspaceRole,
-  workspaceNavigation,
-} from "./workspace-model";
+import { hasPermission, workspaceNavigation } from "./workspace-model";
 import "./staff-home.css";
 import "./doctor-home.css";
+import { useActiveWorkspaceRole } from "./active-workspace";
 
 export function StaffHome(props: { clinic: Row }) {
-  const { actor } = useApp();
-  return staffWorkspaceRole(actor) === "doctor" ? (
+  const role = useActiveWorkspaceRole();
+  return role === "doctor" ? (
     <DoctorHome {...props} />
   ) : (
     <StaffWorkday {...props} />
@@ -33,14 +30,15 @@ export function StaffHome(props: { clinic: Row }) {
 
 function StaffWorkday({ clinic: _clinic }: { clinic: Row }) {
   const { actor, lang, t, navigate } = useApp();
+  const role = useActiveWorkspaceRole();
   const can = (permission: string) => hasPermission(actor, permission);
-  const doctor = staffWorkspaceRole(actor) === "doctor";
+  const doctor = role === "doctor";
   const IntroHeading = doctor ? "h1" : "h2";
   const availablePages = new Set(
-    workspaceNavigation(actor, "work").map((item) => item.id),
+    workspaceNavigation(actor, "work", role).map((item) => item.id),
   );
   const dashboard = useResource<Row>(
-    can("patients.read") ? "/staff/dashboard" : null,
+    can("patients.read") ? "/staff/dashboard?view=workday" : null,
   );
   const data = dashboard.data || {};
   const counts = data.counts || data;

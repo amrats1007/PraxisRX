@@ -1,4 +1,5 @@
 import { parse, type Row } from "./api";
+import { orderedMeasurementEntries } from "./measurement-order";
 import { examinationAnswer, examinationLabel } from "./examination-values";
 import {
   formattedMeasurementValue,
@@ -34,8 +35,15 @@ export function clinicalVisitTime(visit?: Row) {
   return visit?.arrivedAt || visit?.slotAt || visit?.createdAt || "";
 }
 
-export function historyMeasurements(visit: Row, tab: string): [string, Row][] {
-  return Object.entries<Row>(parse(visit.observations) || {}).filter(
+export function historyMeasurements(
+  visit: Row,
+  tab: string,
+  fields: Row[] = [],
+): [string, Row][] {
+  return orderedMeasurementEntries(
+    Object.entries<Row>(parse(visit.observations) || {}),
+    fields,
+  ).filter(
     ([key, value]) =>
       value &&
       value.value !== "" &&
@@ -164,7 +172,11 @@ export function clinicalHistorySummary(
   if (entry.visit && (tab === "visitIntake" || tab === "growth")) {
     if (tab === "visitIntake" && entry.visit.chiefComplaint)
       text.push(entry.visit.chiefComplaint);
-    for (const [key, measurement] of historyMeasurements(entry.visit, tab)) {
+    for (const [key, measurement] of historyMeasurements(
+      entry.visit,
+      tab,
+      fields,
+    )) {
       const field: Row = {
         ...fields.find((item) => item.key === key),
         ...measurement,

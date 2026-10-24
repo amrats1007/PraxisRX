@@ -168,6 +168,61 @@ export function ReceptionVisitNotes({
   );
 }
 
+type BadgeMeasurement = {
+  prepare: () => void;
+  readWidths: () => void;
+  applyWidths: () => void;
+  readLayout: () => void;
+  commit: () => void;
+};
+
+type BadgeLayout = {
+  sizes: number[];
+  gap: number;
+  available: number;
+  overflow: boolean;
+};
+
+function fitBadgePage(layout: BadgeLayout, requestedStart: number) {
+  const { sizes, gap, available, overflow } = layout;
+  const start = overflow
+    ? Math.min(requestedStart, Math.max(0, sizes.length - 1))
+    : 0;
+  let end = start,
+    used = 0;
+  while (end < sizes.length) {
+    const next = sizes[end] + (end > start ? gap : 0);
+    if (end > start && used + next > available + 1) break;
+    used += next;
+    end++;
+  }
+  const nextStart = end;
+  if (end < sizes.length && used + gap < available) end++;
+  return { start, end, nextStart, overflow };
+}
+
+// Every visible row shares one layout pass per phase. Interleaving writes and
+// geometry reads independently in 200 rows forced hundreds of page layouts.
+const pendingBadgeMeasurements = new Set<BadgeMeasurement>();
+let badgeMeasurementFrame = 0;
+function scheduleBadgeMeasurement(measurement: BadgeMeasurement) {
+  pendingBadgeMeasurements.add(measurement);
+  if (badgeMeasurementFrame) return;
+  badgeMeasurementFrame = requestAnimationFrame(() => {
+    badgeMeasurementFrame = 0;
+    const batch = [...pendingBadgeMeasurements];
+    pendingBadgeMeasurements.clear();
+    for (const phase of [
+      "prepare",
+      "readWidths",
+      "applyWidths",
+      "readLayout",
+      "commit",
+    ] as const)
+      for (const item of batch) item[phase]();
+  });
+}
+
 export function ReceptionBadgeStrip({
   children,
   lang,
@@ -180,100 +235,154 @@ export function ReceptionBadgeStrip({
     viewport = useRef<HTMLDivElement>(null);
   const badges = Children.toArray(children),
     rtl = lang === "ar";
-  const widths = useRef<number[]>([]);
+  const measuredLayout = useRef<BadgeLayout>({
+    sizes: [],
+    gap: 0,
+    available: 0,
+    overflow: false,
+  });
   const [page, setPage] = useState({
     start: 0,
     end: badges.length,
     nextStart: badges.length,
     overflow: false,
   });
+  const latestPage = useRef(page);
+  latestPage.current = page;
+  const invalidateMeasurement = useRef<() => void>(() => {});
   useLayoutEffect(() => {
     const root = shell.current!,
       row = viewport.current!;
     let active = true;
-    const measure = () => {
-      if (!active || !root.clientWidth) return;
-      const items = Array.from(row.children) as HTMLElement[];
-      // Measure full badges before filling the page and previewing the next one.
-      // Hidden badges stay measurable, but do not take space or enter the accessibility tree.
-      for (const item of items) {
-        item.style.width = "max-content";
-        item.style.maxWidth = "none";
-      }
-      const sizes = items.map((item) => item.getBoundingClientRect().width);
-      for (const item of items) {
-        item.style.removeProperty("width");
-        item.style.removeProperty("max-width");
-      }
-      widths.current = sizes;
-      const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
-      const total =
-        sizes.reduce((sum, size) => sum + size, 0) +
-        Math.max(0, sizes.length - 1) * gap;
-      root.style.setProperty(
-        "--reception-badge-content-width",
-        `${Math.ceil(total)}px`,
-      );
-      const overflow = total > root.clientWidth + 1;
-      const rootStyle = getComputedStyle(root);
-      const available =
-        root.clientWidth -
-        (overflow
-          ? 2 *
-            ((parseFloat(
-              rootStyle.getPropertyValue("--reception-badge-arrow-size"),
-            ) || 24) +
-              (parseFloat(rootStyle.columnGap) || 0))
-          : 0);
-      const start = overflow
-        ? Math.min(page.start, Math.max(0, sizes.length - 1))
-        : 0;
-      let end = start,
-        used = 0;
-      while (end < sizes.length) {
-        const next = sizes[end] + (end > start ? gap : 0);
-        if (end > start && used + next > available + 1) break;
-        used += next;
-        end++;
-      }
-      // The next page starts with the clipped badge so its beginning is not skipped.
-      const nextStart = end;
-      if (end < sizes.length && used + gap < available) end++;
-      setPage((current) =>
-        current.start === start &&
-        current.end === end &&
-        current.nextStart === nextStart &&
-        current.overflow === overflow
-          ? current
-          : { start, end, nextStart, overflow },
-      );
+    let visible = false;
+    let items: HTMLElement[] = [],
+      sizes: number[] = [],
+      gap = 0,
+      total = 0;
+    let nextPage = latestPage.current;
+    let measurable = false;
+    const measurement: BadgeMeasurement = {
+      prepare() {
+        if (!active) return;
+        items = Array.from(row.children) as HTMLElement[];
+        // Measure full badges before filling the page and previewing the next one.
+        // Hidden badges stay measurable, but do not take space or enter the accessibility tree.
+        for (const item of items) {
+          item.style.width = "max-content";
+          item.style.maxWidth = "none";
+        }
+      },
+      readWidths() {
+        if (!active) return;
+        measurable = root.clientWidth > 0;
+        sizes = items.map((item) => item.getBoundingClientRect().width);
+        gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+        total =
+          sizes.reduce((sum, size) => sum + size, 0) +
+          Math.max(0, sizes.length - 1) * gap;
+      },
+      applyWidths() {
+        if (!active) return;
+        for (const item of items) {
+          item.style.removeProperty("width");
+          item.style.removeProperty("max-width");
+        }
+        const width = `${Math.ceil(total)}px`;
+        if (
+          root.style.getPropertyValue("--reception-badge-content-width") !==
+          width
+        )
+          root.style.setProperty("--reception-badge-content-width", width);
+      },
+      readLayout() {
+        if (!active || !measurable) return;
+        const overflow = total > root.clientWidth + 1;
+        const rootStyle = getComputedStyle(root);
+        const available =
+          root.clientWidth -
+          (overflow
+            ? 2 *
+              ((parseFloat(
+                rootStyle.getPropertyValue("--reception-badge-arrow-size"),
+              ) || 24) +
+                (parseFloat(rootStyle.columnGap) || 0))
+            : 0);
+        measuredLayout.current = { sizes, gap, available, overflow };
+        nextPage = fitBadgePage(
+          measuredLayout.current,
+          latestPage.current.start,
+        );
+      },
+      commit() {
+        if (!active || !measurable) return;
+        setPage((current) =>
+          current.start === nextPage.start &&
+          current.end === nextPage.end &&
+          current.nextStart === nextPage.nextStart &&
+          current.overflow === nextPage.overflow
+            ? current
+            : nextPage,
+        );
+      },
     };
-    measure();
+    const measure = () => {
+      if (active && visible) scheduleBadgeMeasurement(measurement);
+    };
+    invalidateMeasurement.current = measure;
+    // Prepare nearby rows before scrolling reaches them. Offscreen badge strips
+    // do not need geometry work on every live refresh of a large queue.
+    const visibility = new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.isIntersecting;
+        if (visible) measure();
+        else pendingBadgeMeasurements.delete(measurement);
+      },
+      { rootMargin: "200px 0px" },
+    );
+    visibility.observe(root);
     const observer = new ResizeObserver(measure);
     observer.observe(root);
     observer.observe(row);
+    // Fresh JSX on a live refresh need not invalidate identical badge content.
+    // Observe actual text/structure/class changes, excluding our width styles
+    // and paging accessibility attributes so measuring cannot reschedule itself.
+    const content = new MutationObserver(measure);
+    content.observe(row, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["class"],
+    });
     document.fonts.ready.then(measure);
     document.fonts.addEventListener("loadingdone", measure);
     return () => {
       active = false;
+      invalidateMeasurement.current = () => {};
+      pendingBadgeMeasurements.delete(measurement);
       observer.disconnect();
+      content.disconnect();
+      visibility.disconnect();
       document.fonts.removeEventListener("loadingdone", measure);
     };
-  }, [children, lang, page.start]);
+  }, [lang]);
+  useLayoutEffect(() => {
+    invalidateMeasurement.current();
+  }, [page.start]);
   const advance = () =>
-    setPage((current) => ({ ...current, start: current.nextStart }));
+    // Apply the cached geometry in the click itself. Waiting for the next frame
+    // left the forward button briefly enabled after reaching the final page.
+    setPage((current) =>
+      fitBadgePage(measuredLayout.current, current.nextStart),
+    );
   const back = () => {
-    const row = viewport.current!;
-    const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+    const { sizes, gap, available } = measuredLayout.current;
     let start = page.start - 1,
-      used = widths.current[start] || 0;
-    while (
-      start > 0 &&
-      used + gap + widths.current[start - 1] <= row.clientWidth + 1
-    ) {
-      used += gap + widths.current[--start];
+      used = sizes[start] || 0;
+    while (start > 0 && used + gap + sizes[start - 1] <= available + 1) {
+      used += gap + sizes[--start];
     }
-    setPage((current) => ({ ...current, start: Math.max(0, start) }));
+    setPage(fitBadgePage(measuredLayout.current, Math.max(0, start)));
   };
   const arrow = (left: boolean) => {
     const next = left === rtl;

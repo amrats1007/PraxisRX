@@ -17,7 +17,7 @@ func intakeFields(ctx context.Context, q queryer) ([]intakeField, error) {
 	var raw string
 	if err := q.QueryRowContext(ctx, "SELECT value FROM settings WHERE key='vitals'").Scan(&raw); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, core.E("vitals_not_configured", 409)
+			return measurements.DefaultSettings().Fields, nil
 		}
 		return nil, err
 	}

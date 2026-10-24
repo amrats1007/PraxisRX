@@ -900,6 +900,13 @@ for (const lang of ["ar", "en"] as const)
       await strip.evaluate((node) =>
         (node as HTMLElement).style.removeProperty("max-width"),
       );
+      // Restore the normal width and let its ResizeObserver/paint complete
+      // before collecting the first page; otherwise WebKit can collect the
+      // narrow page and then click after the wider page has already replaced it.
+      await page.evaluate(async () => {
+        for (let frame = 0; frame < 4; frame++)
+          await new Promise(requestAnimationFrame);
+      });
       const before = await row.boundingBox();
       const seen = new Set<string>();
       const collectPatientBadges = async () => {
@@ -1755,8 +1762,8 @@ for (const lang of ["ar", "en"] as const)
   }) => {
     const f = await listFixture(page, { lang }),
       labels = f.ar
-        ? ["منتظر", "بالغرفة", "تم الكشف"]
-        : ["Waiting", "In room", "Consulted"];
+        ? ["منتظر", "بالغرفة", "تم الكشف", "ملغى"]
+        : ["Waiting", "In room", "Consulted", "Cancelled"];
     await page.route("**/api/v1/staff/reception/day?**", (route) =>
       route.fulfill({
         json: {
@@ -1768,6 +1775,7 @@ for (const lang of ["ar", "en"] as const)
               waiting: 19,
               inRoom: 2,
               postConsultation: 7,
+              cancelled: 3,
               previous: 91,
             },
             hasMore: true,
@@ -1789,8 +1797,8 @@ for (const lang of ["ar", "en"] as const)
       for (const layout of ["split", "stacked"] as const) {
         await arrangement(page, layout, f.ar);
         await expect(queue.locator("tbody tr")).toHaveCount(1);
-        await expect(badges).toHaveCount(3);
-        for (const [index, count] of [19, 2, 7].entries()) {
+        await expect(badges).toHaveCount(4);
+        for (const [index, count] of [19, 2, 7, 3].entries()) {
           await expect(badges.nth(index)).toContainText(labels[index]);
           await expect(badges.nth(index).locator("b")).toHaveText(
             String(count),
@@ -1805,23 +1813,37 @@ for (const lang of ["ar", "en"] as const)
               return { x, y, width, height };
             }),
           );
-        expect(
-          Math.abs(c.x + c.width / 2 - h.x - h.width / 2),
-        ).toBeLessThanOrEqual(2);
+        // Headers use unequal title/action columns and allow wrapped counts on
+        // narrow screens. All four totals must remain contained and readable.
         expect(c.x).toBeGreaterThanOrEqual(h.x);
         expect(c.x + c.width).toBeLessThanOrEqual(h.x + h.width);
-        for (let index = 1; index < boxes.length; index++) {
-          const before = boxes[index - 1],
-            current = boxes[index];
-          expect(
-            Math.abs(
-              current.y + current.height / 2 - before.y - before.height / 2,
-            ),
-          ).toBeLessThanOrEqual(2);
-          expect(
-            Math.min(current.x + current.width, before.x + before.width) -
-              Math.max(current.x, before.x),
-          ).toBeLessThanOrEqual(1);
+        for (const current of boxes) {
+          expect(current.x).toBeGreaterThanOrEqual(c.x - 1);
+          expect(current.x + current.width).toBeLessThanOrEqual(
+            c.x + c.width + 1,
+          );
+          expect(current.y).toBeGreaterThanOrEqual(c.y - 1);
+          expect(current.y + current.height).toBeLessThanOrEqual(
+            c.y + c.height + 1,
+          );
+        }
+        for (let index = 0; index < boxes.length; index++) {
+          for (const other of boxes.slice(index + 1)) {
+            const current = boxes[index];
+            const overlapX =
+              Math.min(current.x + current.width, other.x + other.width) -
+              Math.max(current.x, other.x);
+            const overlapY =
+              Math.min(current.y + current.height, other.y + other.height) -
+              Math.max(current.y, other.y);
+            expect(Math.min(overlapX, overlapY)).toBeLessThanOrEqual(1);
+            if (overlapY > 1)
+              expect(
+                Math.abs(
+                  current.y + current.height / 2 - other.y - other.height / 2,
+                ),
+              ).toBeLessThanOrEqual(2);
+          }
         }
         await noOverflow(page);
         await header.screenshot({

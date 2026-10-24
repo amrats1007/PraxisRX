@@ -494,8 +494,8 @@ export function ExaminationSettings({
           )}
         </div>
         <div className="form-actions">
-          <FormActionControls />
-          {edit.locked ? (
+          <FormActionControls editing={!edit.locked} saved={edit.saved} />
+          {edit.closed ? null : edit.locked ? (
             <FormEditButton
               lang={lang}
               onClick={edit.begin}
@@ -507,18 +507,20 @@ export function ExaminationSettings({
                 <Save size={17} />
                 {ar ? "حفظ" : "Save"}
               </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  setFields(original);
-                  setSelected(original[0]?.id);
-                  setError("");
-                  edit.end();
-                }}
-              >
-                {ar ? "إلغاء" : "Cancel"}
-              </button>
+              {edit.saved && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setFields(original);
+                    setSelected(original[0]?.id);
+                    setError("");
+                    edit.end();
+                  }}
+                >
+                  {ar ? "إلغاء" : "Cancel"}
+                </button>
+              )}
             </>
           )}
         </div>

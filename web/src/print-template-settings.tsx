@@ -100,6 +100,9 @@ export function PrintLayouts() {
                   editFirst={!!selected}
                   editKey={`${selected?.id}:${selected?.version}`}
                   reset={false}
+                  onCancel={() => {
+                    if (selected) choose(selected);
+                  }}
                   disabled={
                     uploading ||
                     !hasOperation(

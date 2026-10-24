@@ -13,8 +13,18 @@ import (
 // Managed accounts receive collection refreshes for their applications. An
 // outbox's original source ID never turns a shared route grant into a read.
 func (a *App) managedApplicationEvent(ctx context.Context, user core.Actor, actor string, event Event) (Event, bool, error) {
+	return a.managedApplicationEventWithApplications(ctx, user, actor, event, nil)
+}
+
+func (a *App) managedApplicationEventWithApplications(ctx context.Context, user core.Actor, actor string, event Event, saved *sql.NullString) (Event, bool, error) {
 	var applications []string
-	if a.Engine != nil {
+	if saved != nil {
+		if saved.Valid {
+			if err := json.Unmarshal([]byte(saved.String), &applications); err != nil {
+				return event, false, err
+			}
+		}
+	} else if a.Engine != nil {
 		var raw string
 		err := a.Engine.DB.QueryRowContext(ctx, `SELECT ca.applications FROM command_applications ca JOIN commands c ON c.actor_id=ca.actor_id AND c.command_key=ca.command_key WHERE c.actor_id=? AND c.action=? AND c.resource=? AND c.created_at=? LIMIT 1`, actor, event.Action, event.Resource, event.CreatedAt).Scan(&raw)
 		if err == nil {

@@ -367,6 +367,9 @@ html[data-theme="dark"] .administration-brand .brand-name > span {
   min-width: 0;
 }
 .administration-app-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   background: none;
   border: 0;
   border-radius: 0;
@@ -374,6 +377,9 @@ html[data-theme="dark"] .administration-brand .brand-name > span {
   padding: 11px 6px 13px;
   color: var(--muted);
   font-size: var(--font-size-body);
+}
+.administration-app-tabs button svg {
+  flex-shrink: 0;
 }
 .administration-app-tabs button.active {
   color: var(--workspace-accent);
@@ -391,12 +397,6 @@ html[data-theme="dark"] .administration-brand .brand-name > span {
   flex-shrink: 0;
   color: var(--workspace-accent);
   margin: 15px 30px;
-}
-.administration-application > .administration-section-heading {
-  margin-bottom: 21px;
-}
-.administration-section-heading h2 {
-  font-size: var(--font-size-section);
 }
 .administration-app-content .card {
   box-shadow: none;
@@ -497,9 +497,6 @@ html[data-theme="dark"] .administration-brand .brand-name > span {
   }
   .administration-tool {
     padding: 6px 10px;
-  }
-  .administration-section-heading h2 {
-    font-size: var(--font-size-section);
   }
 }
 .permission-group {

@@ -3,7 +3,8 @@ import { ApplicationScope, useApplicationMutation } from "./application-access";
 import { FamilyMessageComposer } from "./family-message-composer";
 import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { PatientName } from "./patient-name";
-import { hasPermission, staffWorkspaceRole } from "./workspace-model";
+import { hasPermission } from "./workspace-model";
+import { useActiveWorkspaceRole } from "./active-workspace";
 import { api, download, field, list, children, type Row } from "./api";
 import {
   Action,
@@ -63,7 +64,8 @@ export function Chat({ guardian = false }: { guardian?: boolean }) {
       : null,
   );
   const [create, setCreate] = useState(false);
-  const doctor = !guardian && staffWorkspaceRole(actor) === "doctor";
+  const role = useActiveWorkspaceRole();
+  const doctor = !guardian && role === "doctor";
   const newConversation = (guardian || hasPermission(actor, "chat.create")) &&
     (!guardian || children(patients.data).length > 0) && (
       <button

@@ -49,6 +49,41 @@ func TestHolidayWorkdayGuardUsesSavedBoundariesAndCalendarChoice(t *testing.T) {
 	}
 }
 
+func TestHolidayProjectionUsesSingleCutoffTransition(t *testing.T) {
+	for _, tc := range []struct{ before, after, at, day, close string }{
+		{`{"startsAt":"12:00","endsAt":"22:00","endsNextDay":false}`, `{"closesAt":"06:00","closesNextDay":true}`, "2026-10-27T12:00:00+03:00", "2026-10-27", "2026-10-28T03:00:00Z"},
+		{`{"closesAt":"06:00","closesNextDay":true}`, `{"closesAt":"07:00","closesNextDay":true}`, "2026-10-27T06:00:00+03:00", "2026-10-27", "2026-10-28T04:00:00Z"},
+		{`{"closesAt":"22:00","closesNextDay":false}`, `{"closesAt":"06:00","closesNextDay":true}`, "2026-10-26T22:00:00+03:00", "2026-10-27", "2026-10-28T03:00:00Z"},
+	} {
+		t.Run(tc.at, func(t *testing.T) {
+			h := setup(t)
+			setWorkdayClock(t, h, "2026-10-26T13:00:00+03:00")
+			if _, err := h.db.Exec(`UPDATE settings SET value=json_set(value,'$.workday',json(?),'$.holidayCalendar',json('{"dayBasis":"workday","entries":[{"id":"holiday","name":"Holiday","enabled":true,"kind":"date","startDate":"2026-10-27"}]}')),version=version+1 WHERE key='schedule'`, tc.before); err != nil {
+				t.Fatal(err)
+			}
+			if err := h.e.SyncWorkday(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := h.db.Exec(`UPDATE settings SET value=json_set(value,'$.workday',json(?)),version=version+1 WHERE key='schedule'`, tc.after); err != nil {
+				t.Fatal(err)
+			}
+			c, err := schedule(t.Context(), h.db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			at, _ := time.Parse(time.RFC3339, tc.at)
+			s := New(h.e)
+			day, next, err := s.holidayDayAt(t.Context(), h.db, c, at)
+			if err != nil || day != tc.day || core.Time(next) != tc.close {
+				t.Fatal(day, next, err)
+			}
+			if err = s.requireHolidayInterval(t.Context(), h.db, holidays.ReceptionBooking, at, at.Add(time.Minute)); err == nil {
+				t.Fatal("transition holiday was ignored")
+			}
+		})
+	}
+}
+
 func TestHolidayAvailabilityRedactsGuardianMetadataAndBoundsRange(t *testing.T) {
 	h := setup(t)
 	setMutationHoliday(t, h, "2026-10-07", "guardianRequest")

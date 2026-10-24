@@ -174,6 +174,9 @@ for (const lang of ["ar", "en"] as const) {
     const ar = lang === "ar";
     const fixture = await accessFixture(page, { lang });
     const editor = page.locator(".vitals-settings");
+    await editor
+      .getByRole("tab", { name: ar ? "القياسات" : "Measurements", exact: true })
+      .click();
     await expect(page.locator(".application-access-toolbar")).toHaveCount(0);
     await editor
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
@@ -202,6 +205,9 @@ for (const lang of ["ar", "en"] as const) {
     await expect(editor.locator('[name="nameEn"]')).toBeDisabled();
     await expect(page.locator(".application-access-toolbar")).toHaveCount(0);
     await fixture.setClosed(false);
+    await editor
+      .getByRole("tab", { name: ar ? "القياسات" : "Measurements", exact: true })
+      .click();
     await expect(
       editor.getByRole("button", {
         name: ar ? "إضافة قياس" : "Add measurement",
@@ -225,6 +231,7 @@ test("closed applications remain viewable without application controls", async (
     ],
   });
   await expect(page.locator(".application-access-toolbar")).toHaveCount(0);
+  await page.getByRole("tab", { name: "Measurements", exact: true }).click();
   await expect(
     page.getByRole("button", { name: /^(Open|Close)$/ }),
   ).toHaveCount(0);
@@ -243,6 +250,7 @@ test("a read-only grant loads definitions without enabling editing, creation, de
 }) => {
   await accessFixture(page, { permissions: ["settings.read"] });
   const editor = page.locator(".vitals-settings");
+  await editor.getByRole("tab", { name: "Measurements", exact: true }).click();
   await expect(page.locator(".application-access-toolbar")).toHaveCount(0);
   await expect(editor.locator('[name="nameEn"]')).toHaveValue("Weight");
   await expect(editor.locator('[name="nameEn"]')).toBeDisabled();

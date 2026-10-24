@@ -135,7 +135,7 @@ export function notificationTitle(
   // Older responses have no catalog labels. New server responses are authoritative.
   const specific: Record<string, [string, string]> = {
     "holiday.calendar.changed": [
-      "تحديث إجازات العيادة",
+      "تحديث أجازات العيادة",
       "Clinic holidays updated",
     ],
     "application.close": ["غلق تطبيق", "Application closed"],

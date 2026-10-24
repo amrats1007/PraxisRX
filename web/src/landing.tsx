@@ -6,6 +6,7 @@ import {
   BriefcaseMedical,
   CalendarDays,
   HeartPulse,
+  Hospital,
   MapPin,
   MessageCircle,
   ShieldCheck,
@@ -40,7 +41,7 @@ function ClinicMark({
           onError={() => setFailed(true)}
         />
       ) : (
-        <Stethoscope size={34} aria-hidden="true" />
+        <Hospital size={34} aria-hidden="true" />
       )}
     </div>
   );

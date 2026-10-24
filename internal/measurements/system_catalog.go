@@ -21,12 +21,24 @@ func ProtectedDefinitions() []Definition {
 	}
 }
 
+// DefaultSettings is the clinic's built-in intake configuration. Returning a
+// value does not persist settings or imply that an administrator has saved it.
+func DefaultSettings() Settings {
+	fixed := ProtectedDefinitions()
+	fixed[0].Required = true
+	return Settings{Fields: []Definition{
+		{Key: "chiefComplaint", NameAr: "الشكوى الرئيسية", NameEn: "Chief complaint", Required: true},
+		fixed[0],
+		fixed[1], fixed[2], fixed[3],
+	}}
+}
+
 // EnsureSystemDefinitions upgrades a settings value without introducing new
 // required inputs or losing custom definitions/links. Call in a transaction.
 func EnsureSystemDefinitions(raw json.RawMessage) (json.RawMessage, error) {
 	var settings Settings
 	if len(raw) == 0 || string(raw) == "null" {
-		settings.Fields = []Definition{{Key: "chiefComplaint", NameAr: "الشكوى الرئيسية", NameEn: "Chief complaint", Required: true}}
+		settings = DefaultSettings()
 	} else if err := json.Unmarshal(raw, &settings); err != nil {
 		return nil, err
 	}

@@ -284,7 +284,7 @@ for (const lang of ["ar", "en"] as const) {
         name: ar ? "إلغاء" : "Cancel",
         exact: true,
       }),
-    ).toBeVisible();
+    ).toHaveCount(0);
     const head = dialog.getByLabel(
       (ar ? "محيط الرأس" : "Head circumference") + " · cm",
       { exact: true },
@@ -380,7 +380,7 @@ for (const lang of ["ar", "en"] as const) {
           name: ar ? "إلغاء" : "Cancel",
           exact: true,
         }),
-      ).toBeVisible();
+      ).toHaveCount(0);
       expect(
         await dialog.evaluate(
           (element) => element.scrollWidth - element.clientWidth,
@@ -397,6 +397,12 @@ for (const lang of ["ar", "en"] as const) {
     await footer
       .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
       .click();
+    await expect(head).toHaveValue("49");
+    await expect(head).toBeDisabled();
+    await expect(
+      footer.getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true }),
+    ).toBeVisible();
+    await dialog.locator(".modal-close").click();
     await expect(dialog).toHaveCount(0);
     expect(writes).toHaveLength(1);
   });

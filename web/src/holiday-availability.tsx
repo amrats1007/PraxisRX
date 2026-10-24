@@ -45,7 +45,7 @@ function actionName(action: HolidayAction, ar: boolean) {
 }
 function denial(action: HolidayAction, day: string, ar: boolean) {
   return ar
-    ? `يوم ${day} إجازة؛ ${actionName(action, ar)} غير مسموح.`
+    ? `يوم ${day} أجازة؛ ${actionName(action, ar)} غير مسموح.`
     : `${day} is a clinic holiday; ${actionName(action, ar)} is unavailable.`;
 }
 
@@ -189,7 +189,7 @@ export function HolidayNotice({
     <p className="holiday-status" role="status">
       {entry.allowed
         ? ar
-          ? `يوم ${target} إجازة؛ ${actionName(action, ar)} مسموح.`
+          ? `يوم ${target} أجازة؛ ${actionName(action, ar)} مسموح.`
           : `${target} is a clinic holiday; ${actionName(action, ar)} is allowed.`
         : denial(action, target, ar)}
       {warningOnly &&
@@ -461,7 +461,7 @@ export function HolidayDateField({
               );
               const caption =
                 day +
-                (entry?.holiday ? (ar ? "، إجازة" : ", holiday") : "") +
+                (entry?.holiday ? (ar ? "، أجازة" : ", holiday") : "") +
                 (blocked ? (ar ? "، غير متاح" : ", unavailable") : "");
               return (
                 <button
@@ -485,7 +485,7 @@ export function HolidayDateField({
           </div>
           <small>
             {ar
-              ? "الأيام المعلّمة إجازات؛ الإتاحة حسب الإجراء الحالي."
+              ? "الأيام المعلّمة أجازات؛ الإتاحة حسب الإجراء الحالي."
               : "Marked days are holidays; availability depends on this action."}
           </small>
         </section>
@@ -506,10 +506,10 @@ export function HolidayDateField({
           message ||
           (selection.holiday ? (
             <span>
-              {ar ? "التاريخ المحدد إجازة." : "The selected day is a holiday."}{" "}
+              {ar ? "التاريخ المحدد أجازة." : "The selected day is a holiday."}{" "}
               {warningOnly
                 ? ar
-                  ? "يمكن حفظ توثيق المتابعة؛ الحجز المرتبط بها يخضع لقواعد الإجازة."
+                  ? "يمكن حفظ توثيق المتابعة؛ الحجز المرتبط بها يخضع لقواعد الأجازة."
                   : "Follow-up documentation can be saved; linked booking follows the holiday rules."
                 : existing
                   ? ar

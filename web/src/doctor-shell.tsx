@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useApp } from "./ui";
+import { useActiveWorkspaceRole } from "./active-workspace";
 import {
   readWorkspaceLocation,
   workspaceNavigation,
@@ -12,6 +13,7 @@ import "./clinical-overview.css";
 
 export function DoctorApplications() {
   const { actor, lang, t, navigate } = useApp();
+  const role = useActiveWorkspaceRole();
   const { page } = readWorkspaceLocation();
   const ar = lang === "ar";
   const Arrow = ar ? ArrowLeft : ArrowRight;
@@ -31,7 +33,7 @@ export function DoctorApplications() {
       className="doctor-app-cards home-app-cards"
       aria-label={ar ? "تطبيقات الطبيب" : "Doctor applications"}
     >
-      {workspaceNavigation(actor, "work")
+      {workspaceNavigation(actor, "work", role)
         .filter((item) => item.id !== "dashboard")
         .map((item) => {
           const title = workspacePageTitle(item.id, lang, t);

@@ -14,6 +14,10 @@ import (
 // patient-scoped refresh signal when clinical content becomes hidden. The event
 // never includes the protected record/order identifier or its contents.
 func (a *App) projectEvent(ctx context.Context, user core.Actor, actor string, event Event) (Event, bool, error) {
+	return a.projectEventWithApplications(ctx, user, actor, event, nil)
+}
+
+func (a *App) projectEventWithApplications(ctx context.Context, user core.Actor, actor string, event Event, applications *sql.NullString) (Event, bool, error) {
 	if event.Action == "notification.policy.update" {
 		// Configuration-change metadata refreshes every open portal. The policy
 		// body stays behind the notification administration application's read gate.
@@ -37,7 +41,7 @@ func (a *App) projectEvent(ctx context.Context, user core.Actor, actor string, e
 		return event, workdayEventAllowed(user), nil
 	}
 	if user.Portal == "staff" && user.ApplicationLevels != nil {
-		return a.managedApplicationEvent(ctx, user, actor, event)
+		return a.managedApplicationEventWithApplications(ctx, user, actor, event, applications)
 	}
 	if strings.HasPrefix(event.Action, "booking_request.") {
 		return a.bookingRequestEvent(ctx, user, actor, event)

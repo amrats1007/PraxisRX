@@ -9,6 +9,10 @@ import { useApplicationMutation } from "./application-access";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
 import { ExaminationSettings } from "./examination-settings";
 import { vaccinationAgeUnits } from "./vaccination-model";
+import {
+  FormRecordStateProvider,
+  useFormRecordState,
+} from "./form-record-state";
 import "./vaccination.css";
 
 export function VaccinationSettings({ values }: { values: Row }) {
@@ -16,6 +20,15 @@ export function VaccinationSettings({ values }: { values: Row }) {
     ar = lang === "ar";
   const [tab, setTab] = useState("administration");
   const version = values._versions?.clinicalMasterData || 0;
+  const parentRecord = useFormRecordState();
+  const tabKey =
+    tab === "schedule"
+      ? "vaccinationSchedule"
+      : tab === "administration"
+        ? "vaccinationAdministrationFields"
+        : "vaccinationRecommendationFields";
+  const saved =
+    version > 0 && values.clinicalMasterData?.[tabKey] !== undefined;
   return (
     <div className="vaccination-settings">
       <p className="muted">
@@ -46,20 +59,28 @@ export function VaccinationSettings({ values }: { values: Row }) {
           </button>
         ))}
       </div>
-      {tab === "schedule" ? (
-        <VaccinationScheduleSettings
-          key={"schedule:" + version}
-          values={values}
-        />
-      ) : (
-        <ExaminationSettings
-          key={tab + ":" + version}
-          values={values}
-          vaccinationMode={
-            tab === "administration" ? "administration" : "recommendation"
-          }
-        />
-      )}
+      <FormRecordStateProvider
+        value={{
+          saved,
+          closed: parentRecord?.closed || false,
+          cancel: parentRecord?.cancel || (() => {}),
+        }}
+      >
+        {tab === "schedule" ? (
+          <VaccinationScheduleSettings
+            key={"schedule:" + version}
+            values={values}
+          />
+        ) : (
+          <ExaminationSettings
+            key={tab + ":" + version}
+            values={values}
+            vaccinationMode={
+              tab === "administration" ? "administration" : "recommendation"
+            }
+          />
+        )}
+      </FormRecordStateProvider>
     </div>
   );
 }
@@ -444,8 +465,8 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
           </div>
         </div>
         <div className="form-actions">
-          <FormActionControls />
-          {edit.locked ? (
+          <FormActionControls editing={!edit.locked} saved={edit.saved} />
+          {edit.closed ? null : edit.locked ? (
             <FormEditButton
               lang={lang}
               onClick={edit.begin}
@@ -457,18 +478,20 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                 <Save size={17} />
                 {ar ? "حفظ" : "Save"}
               </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  setSchedule(original);
-                  setSelected(original.rows?.[0]?.id);
-                  setError("");
-                  edit.end();
-                }}
-              >
-                {ar ? "إلغاء" : "Cancel"}
-              </button>
+              {edit.saved && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setSchedule(original);
+                    setSelected(original.rows?.[0]?.id);
+                    setError("");
+                    edit.end();
+                  }}
+                >
+                  {ar ? "إلغاء" : "Cancel"}
+                </button>
+              )}
             </>
           )}
         </div>

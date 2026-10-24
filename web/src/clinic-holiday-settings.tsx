@@ -88,9 +88,9 @@ const actions: {
   },
   {
     key: "reschedule",
-    label: ["نقل حجز إلى يوم إجازة", "Rescheduling onto a holiday"],
+    label: ["نقل حجز إلى يوم أجازة", "Rescheduling onto a holiday"],
     allow: [
-      "السماح بنقل حجز إلى يوم إجازة",
+      "السماح بنقل حجز إلى يوم أجازة",
       "Allow rescheduling onto a holiday",
     ],
   },
@@ -239,11 +239,11 @@ export function ClinicHolidaySettings({
     <>
       <Card
         className="clinic-holiday-settings"
-        title={ar ? "إجازات العيادة" : "Clinic holidays"}
+        title={ar ? "أجازات العيادة" : "Clinic holidays"}
       >
         <p className="muted">
           {ar
-            ? "حدّد أيام الإجازة وما يمكن تنفيذه خلالها. السماح هنا يرفع قيد الإجازة فقط؛ تبقى الصلاحيات وساعات الحجز والسعة وبقية شروط الإجراء سارية."
+            ? "حدّد أيام الأجازة وما يمكن تنفيذه خلالها. السماح هنا يرفع قيد الأجازة فقط؛ تبقى الصلاحيات وساعات الحجز والسعة وبقية شروط الإجراء سارية."
             : "Choose holiday dates and the actions available on them. Permission here removes only the holiday restriction; user permissions, booking hours, capacity and other requirements still apply."}
         </p>
         {(stale || readError) && (
@@ -267,7 +267,6 @@ export function ClinicHolidaySettings({
           disabled={!canSave || refreshing || !!readError || stale}
           onCancel={() => {
             setDraft(structuredClone(snapshot.calendar));
-            navigate?.("hours");
           }}
           onSubmit={async () => {
             const calendar = {
@@ -290,7 +289,7 @@ export function ClinicHolidaySettings({
             )
               throw new Error(
                 ar
-                  ? "أدخل اسم كل إجازة وتاريخًا أو فترة صحيحة، ويومًا واحدًا على الأقل للإجازة الأسبوعية."
+                  ? "أدخل اسم كل أجازة وتاريخًا أو فترة صحيحة، ويومًا واحدًا على الأقل للأجازة الأسبوعية."
                   : "Enter each holiday name and valid date or range, with at least one weekday for weekly holidays.",
               );
             try {
@@ -324,11 +323,11 @@ export function ClinicHolidaySettings({
             <fieldset disabled={!canChangeGeneral}>
               <label className="field">
                 <span>
-                  {ar ? "أساس احتساب يوم الإجازة" : "Holiday day basis"}
+                  {ar ? "أساس احتساب يوم الأجازة" : "Holiday day basis"}
                 </span>
                 <select
                   aria-label={
-                    ar ? "أساس احتساب يوم الإجازة" : "Holiday day basis"
+                    ar ? "أساس احتساب يوم الأجازة" : "Holiday day basis"
                   }
                   value={draft.dayBasis || "workday"}
                   onChange={(event) =>
@@ -353,7 +352,7 @@ export function ClinicHolidaySettings({
                 {draft.dayBasis !== "calendar"
                   ? snapshot.schedule.workday
                     ? ar
-                      ? "تعتمد الإجازة يوم التشغيل المحفوظ للعيادة، حتى لو امتد بعد منتصف الليل."
+                      ? "تعتمد الأجازة يوم التشغيل المحفوظ للعيادة، حتى لو امتد بعد منتصف الليل."
                       : "Holidays follow the clinic's saved operating day, including its extension after midnight."
                     : ar
                       ? "لم يُفعّل تعريف يوم العمل؛ يستخدم النظام اليوم التقويمي بتوقيت القاهرة حتى تفعيله."
@@ -397,7 +396,7 @@ export function ClinicHolidaySettings({
           </section>
           <section className="holiday-settings-section wide">
             <div className="holiday-section-heading">
-              <h3>{ar ? "الإجازات المسجلة" : "Registered holidays"}</h3>
+              <h3>{ar ? "الأجازات المسجلة" : "Registered holidays"}</h3>
               <span className="muted">{draft.entries.length}</span>
             </div>
             {!draft.entries.length && (
@@ -414,7 +413,7 @@ export function ClinicHolidaySettings({
                     <div className="holiday-entry-heading">
                       <strong>
                         <CalendarDays size={18} aria-hidden="true" />
-                        {entry.name || (ar ? "إجازة جديدة" : "New holiday")}
+                        {entry.name || (ar ? "أجازة جديدة" : "New holiday")}
                       </strong>
                       <button
                         type="button"
@@ -430,15 +429,15 @@ export function ClinicHolidaySettings({
                         }
                       >
                         <Trash2 size={16} aria-hidden="true" />
-                        {ar ? "حذف الإجازة" : "Delete holiday"}
+                        {ar ? "حذف الأجازة" : "Delete holiday"}
                       </button>
                     </div>
                     <fieldset disabled={!editable}>
                       <div className="holiday-entry-fields">
                         <label className="field">
-                          <span>{ar ? "اسم الإجازة" : "Holiday name"}</span>
+                          <span>{ar ? "اسم الأجازة" : "Holiday name"}</span>
                           <input
-                            aria-label={ar ? "اسم الإجازة" : "Holiday name"}
+                            aria-label={ar ? "اسم الأجازة" : "Holiday name"}
                             value={entry.name}
                             maxLength={200}
                             required
@@ -448,9 +447,9 @@ export function ClinicHolidaySettings({
                           />
                         </label>
                         <label className="field">
-                          <span>{ar ? "نوع الإجازة" : "Holiday type"}</span>
+                          <span>{ar ? "نوع الأجازة" : "Holiday type"}</span>
                           <select
-                            aria-label={ar ? "نوع الإجازة" : "Holiday type"}
+                            aria-label={ar ? "نوع الأجازة" : "Holiday type"}
                             value={entry.kind}
                             onChange={(event) => {
                               const kind = event.target
@@ -487,7 +486,7 @@ export function ClinicHolidaySettings({
                             </option>
                             <option value="weekly">
                               {ar
-                                ? "إجازة أسبوعية متكررة"
+                                ? "أجازة أسبوعية متكررة"
                                 : "Recurring weekly holiday"}
                             </option>
                           </select>
@@ -498,7 +497,7 @@ export function ClinicHolidaySettings({
                               {ar
                                 ? entry.kind === "range"
                                   ? "من تاريخ"
-                                  : "تاريخ الإجازة"
+                                  : "تاريخ الأجازة"
                                 : entry.kind === "range"
                                   ? "Start date"
                                   : "Holiday date"}
@@ -510,7 +509,7 @@ export function ClinicHolidaySettings({
                                 ar
                                   ? entry.kind === "range"
                                     ? "من تاريخ"
-                                    : "تاريخ الإجازة"
+                                    : "تاريخ الأجازة"
                                   : entry.kind === "range"
                                     ? "Start date"
                                     : "Holiday date"
@@ -617,7 +616,7 @@ export function ClinicHolidaySettings({
                           />
                           <span>
                             {ar
-                              ? "تخصيص قواعد هذه الإجازة"
+                              ? "تخصيص قواعد هذه الأجازة"
                               : "Customize this holiday's rules"}
                           </span>
                         </label>
@@ -625,7 +624,7 @@ export function ClinicHolidaySettings({
                       {entry.annual && (
                         <p className="muted">
                           {ar
-                            ? "التكرار للتاريخ الميلادي المدخل. إجازة 29 فبراير المنفردة لا تطابق يومًا آخر في سنة غير كبيسة."
+                            ? "التكرار للتاريخ الميلادي المدخل. أجازة 29 فبراير المنفردة لا تطابق يومًا آخر في سنة غير كبيسة."
                             : "Repeats the entered Gregorian date. A single February 29 holiday does not match another date in a non-leap year."}
                         </p>
                       )}
@@ -634,7 +633,7 @@ export function ClinicHolidaySettings({
                           <Preset
                             ar={ar}
                             value={entryPresets[entry.id] || "manual"}
-                            label={ar ? "قالب الإجازة" : "Holiday preset"}
+                            label={ar ? "قالب الأجازة" : "Holiday preset"}
                             onChange={(value) => {
                               setEntryPresets({
                                 ...entryPresets,
@@ -723,7 +722,7 @@ export function ClinicHolidaySettings({
               }
             >
               <Plus size={18} aria-hidden="true" />
-              {ar ? "إضافة إجازة" : "Add holiday"}
+              {ar ? "إضافة أجازة" : "Add holiday"}
             </button>
           </section>
         </CommandForm>
@@ -784,10 +783,10 @@ function HolidayPreview() {
               <strong>
                 {preview.holiday
                   ? ar
-                    ? "هذا اليوم إجازة"
+                    ? "هذا اليوم أجازة"
                     : "This day is a holiday"
                   : ar
-                    ? "هذا اليوم ليس إجازة"
+                    ? "هذا اليوم ليس أجازة"
                     : "This day is not a holiday"}
               </strong>
               <bdi dir="ltr">{preview.date}</bdi>
@@ -837,7 +836,7 @@ function HolidayPreview() {
             {(preview.holidayNames?.length || 0) > 1 && (
               <p className="callout">
                 {ar
-                  ? "تتداخل أكثر من إجازة في هذا اليوم. يُسمح بالإجراء فقط إذا سمحت به كل الإجازات المطابقة؛ أي منع يظل ساريًا."
+                  ? "تتداخل أكثر من أجازة في هذا اليوم. يُسمح بالإجراء فقط إذا سمحت به كل الأجازات المطابقة؛ أي منع يظل ساريًا."
                   : "More than one holiday overlaps this day. An action is allowed only when every matching holiday allows it; any block still applies."}
               </p>
             )}
@@ -874,7 +873,7 @@ function HolidayPreview() {
       </State>
       <p className="callout">
         {ar
-          ? "إضافة إجازة لا تلغي الحجوزات القائمة ولا تحذفها أو ترد أموالها تلقائيًا. يراجع النظام قواعد الإجازة عند تنفيذ الحضور أو التأكيد أو تعديل الموعد. توثيق المتابعة الطبية يظل متاحًا."
+          ? "إضافة أجازة لا تلغي الحجوزات القائمة ولا تحذفها أو ترد أموالها تلقائيًا. يراجع النظام قواعد الأجازة عند تنفيذ الحضور أو التأكيد أو تعديل الموعد. توثيق المتابعة الطبية يظل متاحًا."
           : "Adding a holiday does not cancel or delete existing bookings or refund them automatically. Holiday rules are checked when attendance, approval or rescheduling is performed. Medical follow-up documentation remains available."}
       </p>
     </Card>

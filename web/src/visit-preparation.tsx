@@ -112,12 +112,7 @@ export function VisitPreparation({
   };
   const footer = (
     <div className="reception-dialog-footer reception-preparation-footer">
-      {(measurementsOnly ||
-        entryOnly ||
-        cancelOnly ||
-        paymentOnly ||
-        exitOnly ||
-        editOnly) && (
+      {(entryOnly || cancelOnly || exitOnly) && (
         <button type="button" onClick={onClose}>
           {ar ? "إلغاء" : "Cancel"}
         </button>
@@ -309,7 +304,7 @@ export function VisitPreparation({
             </div>
           )}
         {focus === "cancel" && current.status !== "waiting" && (
-          <p role="status">
+          <p className="callout" role="status">
             {ar
               ? "إلغاء الزيارة متاح للمرضى في الانتظار فقط."
               : "Only waiting visits can be cancelled."}

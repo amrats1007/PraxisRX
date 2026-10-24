@@ -503,6 +503,30 @@ function ProfileForm({
         editKey={key + ":" + savedProfile?.id + ":" + savedProfile?.version}
         draft={prior?.fields}
         reset={false}
+        onCancel={() => {
+          delete drafts.current[key];
+          assignAllergy(savedBody.allergyAssessment || "unknown");
+          assignCondition(savedBody.conditionAssessment || "unknown");
+          assignAllergies(
+            savedBody.allergies?.length
+              ? structuredClone(savedBody.allergies)
+              : [emptyHistoryRow(true)],
+          );
+          assignConditions(
+            savedBody.chronicConditions?.length
+              ? structuredClone(savedBody.chronicConditions)
+              : [emptyHistoryRow(false)],
+          );
+          setAnswers(historyAnswers(savedBody));
+          setFields(
+            savedBody.historyFields ||
+              definitions.filter((field) => field.enabled),
+          );
+          setConfigurationVersion(
+            savedBody.historySettingsVersion ?? settingsVersion,
+          );
+          setRetainedEntries(savedBody.retainedHistoryEntries || []);
+        }}
         onDraft={(fields) => {
           markDirty();
           drafts.current[key] = {
@@ -869,6 +893,7 @@ export function VaccineRevision({ record }: { record: Row }) {
       editFirst
       editKey={record.id + ":" + record.version}
       reset={false}
+      onCancel={() => setDoseStatus(b.doseStatus || "known")}
       onSubmit={(v) => {
         const body: Row = {
           ...b,

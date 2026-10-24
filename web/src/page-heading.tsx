@@ -1,22 +1,32 @@
-import { createContext, type ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import { createContext, useContext, type ReactNode } from "react";
+import { ArrowLeft, ArrowRight, type LucideIcon } from "lucide-react";
 
 export const PageHeadingTitleContext = createContext<string | undefined>(
   undefined,
 );
 
+type HeadingPresentation = {
+  banner?: boolean;
+  home?: { label: string; rtl: boolean; onClick: () => void };
+};
+const PageHeadingPresentationContext = createContext<HeadingPresentation>({});
+
 export function PageHeadingScope({
   title,
   children,
+  banner,
+  home,
 }: {
   title?: ReactNode;
   children: ReactNode;
-}) {
+} & HeadingPresentation) {
   return (
     <PageHeadingTitleContext.Provider
       value={typeof title === "string" ? title : undefined}
     >
-      {children}
+      <PageHeadingPresentationContext.Provider value={{ banner, home }}>
+        {children}
+      </PageHeadingPresentationContext.Provider>
     </PageHeadingTitleContext.Provider>
   );
 }
@@ -41,8 +51,15 @@ export function PageHeading({
   actions?: ReactNode;
 }) {
   const Heading = level === 2 ? "h2" : "h1";
+  const presentation = useContext(PageHeadingPresentationContext);
+  const banner = level === 1 && presentation.banner;
+  const home = banner ? presentation.home : undefined;
+  const Back = home?.rtl ? ArrowRight : ArrowLeft;
   return (
-    <header className={`page-heading workspace-page-heading ${className}`}>
+    <header
+      className={`page-heading workspace-page-heading ${className}`}
+      data-banner={banner || undefined}
+    >
       <div className="page-heading-main">
         {Icon && (
           <span className="page-heading-icon">
@@ -59,7 +76,21 @@ export function PageHeading({
           )}
         </div>
       </div>
-      {actions && <div className="page-heading-actions">{actions}</div>}
+      {(actions || home) && (
+        <div className="page-heading-actions">
+          {actions}
+          {home && (
+            <button
+              type="button"
+              className="page-heading-home"
+              onClick={home.onClick}
+            >
+              <Back size={20} aria-hidden="true" />
+              {home.label}
+            </button>
+          )}
+        </div>
+      )}
     </header>
   );
 }

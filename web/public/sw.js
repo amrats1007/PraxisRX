@@ -1,4 +1,4 @@
-const CACHE = "praxisrx-shell-v6";
+const CACHE = "praxisrx-shell-v7";
 const SHELL = [
   "/",
   "/index.html",

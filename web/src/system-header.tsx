@@ -15,6 +15,7 @@ export function SystemHeader({
   onHome,
   marker,
   workspaceSwitch,
+  center,
   menu,
   children,
 }: {
@@ -28,6 +29,7 @@ export function SystemHeader({
   onHome?: () => void;
   marker?: ReactNode;
   workspaceSwitch?: ReactNode;
+  center?: ReactNode;
   menu?: ReactNode;
   children: ReactNode;
 }) {
@@ -61,6 +63,7 @@ export function SystemHeader({
         (surface === "admin" ? " administration-header" : "")
       }
       data-header-surface={surface}
+      data-has-center={center ? "true" : undefined}
       data-reception={reception || undefined}
       data-doctor={doctor || undefined}
     >
@@ -100,6 +103,7 @@ export function SystemHeader({
           </div>
         )}
       </div>
+      {center && <div className="system-header-center">{center}</div>}
       <div className="system-header-actions">{children}</div>
     </header>
   );

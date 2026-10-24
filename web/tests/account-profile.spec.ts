@@ -150,8 +150,10 @@ async function account(
     await route.fulfill({ json: { data } });
   });
   await page.goto(portal === "staff" ? "/staff/dashboard" : "/guardian/home");
-  await expect(page.locator(".account-button")).toBeVisible();
-  if (!forced) await page.locator(".account-button").click();
+  if (!forced) {
+    await expect(page.locator(".account-button")).toBeVisible();
+    await page.locator(".account-button").click();
+  }
   return {
     profile,
     writes,
@@ -181,6 +183,13 @@ for (const lang of ["ar", "en"] as const)
       "readonly",
       "",
     );
+    await expect(personal.locator('[name="name"]')).toBeDisabled();
+    await personal
+      .getByRole("button", {
+        name: lang === "ar" ? "تعديل" : "Edit",
+        exact: true,
+      })
+      .click();
     await personal.locator('[name="name"]').fill("Updated account name");
     await personal.locator('[name="phone"]').fill("01000000009");
     await root
@@ -209,6 +218,12 @@ for (const lang of ["ar", "en"] as const)
       csrf: "session-csrf",
     });
     expect(Object.keys(f.writes[0].body).sort()).toEqual(["name", "phone"]);
+    await personal
+      .getByRole("button", {
+        name: lang === "ar" ? "تعديل" : "Edit",
+        exact: true,
+      })
+      .click();
     await personal.locator('[name="name"]').fill("Discard this draft");
     await personal
       .getByRole("button", {
@@ -233,6 +248,7 @@ test("guardian account profile preserves its existing address", async ({
 }) => {
   const f = await account(page, { portal: "guardian" });
   const form = page.locator(".account-personal-form");
+  await form.getByRole("button", { name: "Edit", exact: true }).click();
   await form.locator('[name="name"]').fill("Updated guardian");
   await form.locator('[type="submit"]').click();
   await expect(page.locator(".system-account-name")).toHaveText(
@@ -289,6 +305,10 @@ for (const portal of ["staff", "guardian"] as const)
       .getByRole("tab", { name: "Personal details", exact: true })
       .click();
     await page
+      .locator(".account-personal-form")
+      .getByRole("button", { name: "Edit", exact: true })
+      .click();
+    await page
       .locator('.account-personal-form [name="phone"]')
       .fill("01000000008");
     await page.locator('.account-personal-form [type="submit"]').click();
@@ -321,6 +341,7 @@ test("background read failure and retry retain unsaved personal details", async 
 }) => {
   const f = await account(page);
   const form = page.locator(".account-personal-form");
+  await form.getByRole("button", { name: "Edit", exact: true }).click();
   await form.locator('[name="name"]').fill("Unsaved name");
   await form.locator('[name="phone"]').fill("01000000007");
   f.setFailure(true);
@@ -383,7 +404,9 @@ test("closed team keeps self-profile read-only while security remains usable", a
 }) => {
   const f = await account(page, { closed: true });
   await expect(
-    page.locator('.account-personal-form [type="submit"]'),
+    page
+      .locator(".account-personal-form")
+      .getByRole("button", { name: "Edit", exact: true }),
   ).toBeDisabled();
   await page
     .getByRole("tab", { name: "Security and password", exact: true })

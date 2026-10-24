@@ -27,10 +27,6 @@ export function MedicationSettings({ values }: { values: Row }) {
     [error, setError] = useState("");
   const saving = useRef(false),
     version = values._versions?.clinicalMasterData || 0;
-  const edit = useFormEditMode(
-    canEdit && (version > 0 || original.length > 0),
-    JSON.stringify([actor?.id, accessRevision, version]),
-  );
   const savedMedicine = original.find((m) => m.id === selected);
   const dataLock = useDataLock(
     savedMedicine
@@ -42,7 +38,21 @@ export function MedicationSettings({ values }: { values: Row }) {
         }
       : null,
   );
-  const disabled = busy || edit.locked || !online || !applicationWritable,
+  const edit = useFormEditMode(
+    canEdit && (version > 0 || original.length > 0),
+    JSON.stringify([
+      actor?.id,
+      accessRevision,
+      version,
+      !!dataLock.state?.closed,
+    ]),
+  );
+  const disabled =
+      busy ||
+      edit.locked ||
+      !online ||
+      !applicationWritable ||
+      !dataLock.writable,
     medicine = medicines.find((m) => m.id === selected);
   const mayEditMedicine = canEdit || !original.some((m) => m.id === selected);
   const update = (key: string, value: any) =>
@@ -294,9 +304,11 @@ export function MedicationSettings({ values }: { values: Row }) {
           )}
         </div>
         <div className="form-actions">
-          <FormActionControls />
-          {savedMedicine && <DataLockControl lock={dataLock} />}
-          {edit.locked ? (
+          <FormActionControls editing={!edit.locked} saved={edit.saved} />
+          {savedMedicine && (
+            <DataLockControl lock={dataLock} editing={!edit.locked} />
+          )}
+          {edit.closed || dataLock.state?.closed ? null : edit.locked ? (
             <FormEditButton
               lang={lang}
               disabled={busy || !online}
@@ -308,18 +320,20 @@ export function MedicationSettings({ values }: { values: Row }) {
                 <Save size={17} />
                 {ar ? "حفظ" : "Save"}
               </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  setMedicines(original);
-                  setSelected(original[0]?.id);
-                  setError("");
-                  edit.end();
-                }}
-              >
-                {ar ? "إلغاء" : "Cancel"}
-              </button>
+              {edit.saved && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setMedicines(original);
+                    setSelected(original[0]?.id);
+                    setError("");
+                    edit.end();
+                  }}
+                >
+                  {ar ? "إلغاء" : "Cancel"}
+                </button>
+              )}
             </>
           )}
         </div>

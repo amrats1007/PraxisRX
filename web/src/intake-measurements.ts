@@ -1,4 +1,5 @@
 import type { Row } from "./api";
+import { entriesInDefinitionOrder } from "./measurement-order";
 
 export const measurementRanges: Record<
   string,
@@ -85,7 +86,10 @@ export function measurementLinkedDetails(
   lang: string,
   includeLabels = true,
 ) {
-  return Object.entries(observation.linkedValues || {}).map(([key, value]) => {
+  return entriesInDefinitionOrder(
+    Object.entries(observation.linkedValues || {}),
+    linkedMeasurementFields(field),
+  ).map(([key, value]) => {
     const linked = linkedMeasurementFields(field).find(
       (item) => item.key === key,
     ) || { key };

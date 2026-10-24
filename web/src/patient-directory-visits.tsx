@@ -1,4 +1,5 @@
 import { RegistrationSourceName } from "./registration-sources";
+import { orderedMeasurementEntries } from "./measurement-order";
 import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
 import { parse, type Row } from "./api";
 import { Empty, State, date, useApp, useResource } from "./ui";
@@ -172,69 +173,70 @@ export function PatientDirectoryVisits({
                 temperature: ["درجة الحرارة", "Temperature"],
               };
               const measurements: VisitDetail[] = showMeasurements
-                ? Object.entries(parse(visit.observations) || {}).flatMap(
-                    ([key, raw]) => {
-                      const observation: Row =
-                        typeof raw === "object" && raw !== null
-                          ? raw
-                          : { value: raw };
-                      if (!hasVisitDetail(observation.value)) return [];
-                      const definition = (definitions.data?.fields || []).find(
-                        (field: Row) => field.key === key,
-                      ) || {
-                        key,
-                        nameAr: labels[key]?.[0] || key,
-                        nameEn: labels[key]?.[1] || key,
-                      };
-                      const posture =
-                        key === "height" && observation.posture
-                          ? observation.posture === "recumbent"
-                            ? lang === "ar"
-                              ? "مستلقي"
-                              : "Recumbent"
-                            : lang === "ar"
-                              ? "واقف"
-                              : "Standing"
-                          : "";
-                      return [
-                        [
-                          measurementLabel(definition, lang),
-                          <>
-                            <bdi>
-                              {[
-                                formattedMeasurementValue(
-                                  definition,
-                                  observation.value,
-                                  lang,
-                                ),
-                                observation.unit,
-                              ]
-                                .filter(Boolean)
-                                .join(" ")}
-                            </bdi>
+                ? orderedMeasurementEntries(
+                    Object.entries(parse(visit.observations) || {}),
+                    definitions.data?.fields || [],
+                  ).flatMap(([key, raw]) => {
+                    const observation: Row =
+                      typeof raw === "object" && raw !== null
+                        ? raw
+                        : { value: raw };
+                    if (!hasVisitDetail(observation.value)) return [];
+                    const definition = (definitions.data?.fields || []).find(
+                      (field: Row) => field.key === key,
+                    ) || {
+                      key,
+                      nameAr: labels[key]?.[0] || key,
+                      nameEn: labels[key]?.[1] || key,
+                    };
+                    const posture =
+                      key === "height" && observation.posture
+                        ? observation.posture === "recumbent"
+                          ? lang === "ar"
+                            ? "مستلقي"
+                            : "Recumbent"
+                          : lang === "ar"
+                            ? "واقف"
+                            : "Standing"
+                        : "";
+                    return [
+                      [
+                        measurementLabel(definition, lang),
+                        <>
+                          <bdi>
                             {[
-                              posture,
-                              ...measurementLinkedDetails(
+                              formattedMeasurementValue(
                                 definition,
-                                observation,
+                                observation.value,
                                 lang,
                               ),
+                              observation.unit,
                             ]
                               .filter(Boolean)
-                              .map((detail, index) => (
-                                <span
-                                  className="patient-directory-measurement-detail"
-                                  key={index}
-                                >
-                                  {" . "}
-                                  {detail}
-                                </span>
-                              ))}
-                          </>,
-                        ],
-                      ];
-                    },
-                  )
+                              .join(" ")}
+                          </bdi>
+                          {[
+                            posture,
+                            ...measurementLinkedDetails(
+                              definition,
+                              observation,
+                              lang,
+                            ),
+                          ]
+                            .filter(Boolean)
+                            .map((detail, index) => (
+                              <span
+                                className="patient-directory-measurement-detail"
+                                key={index}
+                              >
+                                {" . "}
+                                {detail}
+                              </span>
+                            ))}
+                        </>,
+                      ],
+                    ];
+                  })
                 : [];
               return (
                 <Fragment key={visit.id}>

@@ -61,8 +61,54 @@ html {
   flex-basis: 180px;
 }
 
+.system-header[data-has-center="true"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: "identity center actions";
+}
+
+.system-header[data-has-center="true"] .system-header-identity {
+  grid-area: identity;
+}
+
+.system-header .system-header-center {
+  grid-area: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  min-width: 0;
+  max-width: 100%;
+  gap: 4px 12px;
+}
+
+.system-header[data-has-center="true"] .system-header-actions {
+  grid-area: actions;
+  margin-inline-start: 0;
+}
+
+@media (max-width: 1100px) {
+  .system-header[data-has-center="true"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "identity actions" "center center";
+  }
+}
+
+@media (max-width: 700px) {
+  .system-header[data-has-center="true"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "identity" "center" "actions";
+  }
+
+  .system-header[data-has-center="true"] .system-header-actions {
+    justify-content: center;
+  }
+}
+
 .system-header .system-header-workspace {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   min-width: 0;
@@ -172,7 +218,8 @@ html {
   min-height: 44px;
 }
 
-.system-header .system-header-actions .connection {
+.system-header .system-header-actions .connection,
+.system-header .system-header-center .connection {
   display: flex;
   flex: 0 0 auto;
   margin-inline: 0;

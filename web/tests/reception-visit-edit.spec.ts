@@ -103,12 +103,19 @@ for (const lang of ["ar", "en"] as const)
       };
       let dialog = await open();
       const controls = dialog.locator("input,select,textarea");
-      await expect(controls).toHaveCount(5);
+      await expect(controls).toHaveCount(6);
       expect(
         await controls.evaluateAll((elements) =>
           elements.map((el) => el.getAttribute("name")),
         ),
-      ).toEqual(["visitType", "priority", "source", "paymentMode", "notes"]);
+      ).toEqual([
+        "visitType",
+        "priority",
+        "source",
+        "paymentMode",
+        "notes",
+        "doctorNote",
+      ]);
       for (const control of await controls.all())
         await expect(control).toBeDisabled();
       await expect(
@@ -126,13 +133,32 @@ for (const lang of ["ar", "en"] as const)
       await dialog.screenshot({
         path: test.info().outputPath(`visit-view-${lang}-${width}.png`),
       });
-      await dialog
-        .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
-        .click();
+      await expect(
+        dialog.getByRole("button", {
+          name: ar ? "إلغاء" : "Cancel",
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      await dialog.locator(".modal-close").click();
       await expect(dialog).toHaveCount(0);
       expect(writes).toHaveLength(0);
 
       dialog = await open();
+      await dialog
+        .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+        .click();
+      await dialog.locator("[name=paymentMode]").selectOption("transfer");
+      await dialog.locator("[name=transferType]").selectOption("wallet");
+      await dialog.locator("[name=notes]").fill("Cancelled visit draft");
+      await dialog
+        .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
+        .click();
+      await expect(dialog.locator("[name=notes]")).toHaveValue(
+        "Saved visit notes",
+      );
+      await expect(dialog.locator("[name=paymentMode]")).toHaveValue("later");
+      await expect(dialog.locator("[name=transferType]")).toHaveCount(0);
+      expect(writes).toHaveLength(0);
       await dialog
         .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
         .click();
@@ -177,6 +203,7 @@ for (const lang of ["ar", "en"] as const)
           priority: "urgent",
           source: "phone",
           notes: "Updated visit notes",
+          doctorNote: "",
           paymentMode: "transfer",
           transferType: "wallet",
           reason: ar ? "تعديل بيانات الزيارة" : "Visit details updated",

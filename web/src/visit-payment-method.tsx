@@ -43,6 +43,7 @@ export function VisitPaymentMethod({
       path={"/staff/visits/" + visit.visitId + "/payment-choice"}
       label={ar ? "حفظ" : "Save"}
       onSaved={onSaved}
+      onCancel={() => render((value) => value + 1)}
       body={(v) => ({
         version: v.__version,
         paymentMode: v.paymentMode,

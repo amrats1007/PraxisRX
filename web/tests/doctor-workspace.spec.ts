@@ -5,6 +5,21 @@ import { receptionFixture } from "./helpers/reception-fixture";
 
 test.use({ serviceWorkers: "block" });
 
+test("doctor workspace requests operational dashboard without lifetime aggregates", async ({
+  page,
+}) => {
+  const dashboards: URL[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/api/v1/staff/dashboard") dashboards.push(url);
+  });
+  await doctor(page);
+  await expect.poll(() => dashboards.length).toBeGreaterThan(0);
+  expect(
+    dashboards.every((url) => url.searchParams.get("view") === "workday"),
+  ).toBe(true);
+});
+
 function doctorHome(page: Page, lang: "ar" | "en" = "en") {
   return page.locator("header.system-header").getByRole("button", {
     name: lang === "ar" ? "مساحة الطبيب" : "Doctor workspace",
@@ -22,6 +37,7 @@ async function doctor(
     dashboard?: Record<string, unknown>;
     bookings?: Record<string, unknown>[];
     bookingCount?: number;
+    pageSize?: number;
   } = {},
 ) {
   const lang = options.lang || "en";
@@ -63,12 +79,23 @@ async function doctor(
   const writes: { path: string; body: any }[] = [];
   const reads: string[] = [];
   const bookingQueries: string[] = [];
+  const queueQueries: string[] = [];
   await page.routeWebSocket("**/api/v1/staff/events", () => {});
   await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url()),
       path = url.pathname.replace("/api/v1", "");
     if (route.request().method() === "GET") reads.push(path);
     let data: any = [];
+    let hasMore = false;
+    const pageLimit = Math.min(
+      Number(url.searchParams.get("limit") || 200),
+      options.pageSize || 500,
+    );
+    const offset = Number(url.searchParams.get("offset") || 0);
+    const pageRows = (rows: any[]) => {
+      hasMore = offset + pageLimit < rows.length;
+      return rows.slice(offset, offset + pageLimit);
+    };
     if (route.request().method() !== "GET") {
       const body = route.request().postDataJSON();
       writes.push({ path, body });
@@ -101,7 +128,7 @@ async function doctor(
         },
         csrf: "fixture",
       };
-    else if (path === "/staff/dashboard")
+    else if (path === "/staff/dashboard") {
       data = options.dashboard || {
         counts: {
           waiting: 1,
@@ -119,7 +146,10 @@ async function doctor(
             }
           : null,
       };
-    else if (path === "/staff/reception/day") {
+      if (options.pageSize)
+        data = { ...data, queue: pageRows(data.queue || []) };
+    } else if (path === "/staff/reception/day") {
+      queueQueries.push(url.search);
       const dashboard: any = options.dashboard || {
         queue: [],
         room: options.visit
@@ -135,7 +165,7 @@ async function doctor(
         day: dashboard.day || "2026-10-23",
         serverNow: dashboard.serverNow || new Date().toISOString(),
         nextDayAt: dashboard.nextDayAt || "2026-12-31T21:00:00Z",
-        rows: dashboard.queue || [],
+        rows: pageRows(dashboard.queue || []),
         rooms: dashboard.rooms || (dashboard.room ? [dashboard.room] : []),
         counts: dashboard.counts || dashboard,
       };
@@ -171,7 +201,7 @@ async function doctor(
                 options.bookingCount ??
                 (options.bookings || [appointment]).length,
             }
-          : options.bookings || [appointment];
+          : pageRows(options.bookings || [appointment]);
     } else if (path === "/staff/chat")
       data = [{ id: "t1", patientId: child.id, title: "Child follow-up" }];
     else if (path === "/staff/chat/t1/messages")
@@ -183,7 +213,13 @@ async function doctor(
           createdAt: "2026-10-17T06:30:00Z",
         },
       ];
-    await route.fulfill({ json: { data } });
+    await route.fulfill({
+      json: { data },
+      headers: {
+        "X-Has-More": String(hasMore),
+        "X-Page-Limit": String(pageLimit),
+      },
+    });
   });
   await page.goto("/staff/dashboard");
   await expect(
@@ -191,11 +227,11 @@ async function doctor(
       name: lang === "ar" ? "تطبيقات الطبيب" : "Doctor applications",
     }),
   ).toBeVisible();
-  return { writes, child, reads, bookingQueries };
+  return { writes, child, reads, bookingQueries, queueQueries };
 }
 
 for (const lang of ["ar", "en"] as const) {
-  test(`doctor home ${lang} shows four waiting visits and bookings with totals below the full-width room`, async ({
+  test(`doctor home ${lang} shows every waiting visit and booking across server pages`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 1100 });
@@ -211,8 +247,8 @@ for (const lang of ["ar", "en"] as const) {
       patientDobEstimated: true,
       arrivedAt: "2026-10-23T10:00:00Z",
     }));
-    const booked = waiting.map((row, i) => ({
-      ...row,
+    const booked = Array.from({ length: 9 }, (_, i) => ({
+      ...waiting[i % waiting.length],
       id: `booking-${i}`,
       patientName: `Booked child ${i + 1}`,
       status: "scheduled",
@@ -224,6 +260,17 @@ for (const lang of ["ar", "en"] as const) {
       lang,
       bookings: booked,
       bookingCount: 9,
+      pageSize: 2,
+      ...(lang === "en"
+        ? {
+            permissions: [
+              "patients.read",
+              "clinical.read",
+              "clinical.write",
+              "appointments.read",
+            ],
+          }
+        : {}),
       dashboard: {
         day: "2026-10-23",
         serverNow: "2026-10-23T22:30:00Z",
@@ -271,14 +318,14 @@ for (const lang of ["ar", "en"] as const) {
         .locator(".reception-home-age-column"),
     ).toContainText("6");
     await expect(waitingPanel.locator(".doctor-home-waiting-row")).toHaveCount(
-      4,
+      6,
     );
     await expect(waitingPanel.locator(".patient-name-text")).toHaveText(
-      waiting.slice(0, 4).map((row) => row.patientName),
+      waiting.map((row) => row.patientName),
     );
-    await expect(bookings.locator("tbody tr")).toHaveCount(4);
+    await expect(bookings.locator("tbody tr")).toHaveCount(9);
     await expect(bookings.locator("tbody .patient-name-text")).toHaveText(
-      booked.slice(0, 4).map((row) => row.patientName),
+      booked.map((row) => row.patientName),
     );
     await expect(room.locator(".reception-home-panel-count")).toHaveText("2");
     await expect(
@@ -291,7 +338,7 @@ for (const lang of ["ar", "en"] as const) {
       f.bookingQueries.some(
         (query) =>
           new URLSearchParams(query).get("day") === "2026-10-23" &&
-          new URLSearchParams(query).get("limit") === "4",
+          new URLSearchParams(query).get("offset") === "8",
       ),
     ).toBe(true);
     const rb = (await room.boundingBox())!,
@@ -340,9 +387,11 @@ test("doctor home application cards share reception card layout and appearance",
       .evaluate((card) => {
         const style = getComputedStyle(card),
           icon = card.querySelector(":scope > svg:first-child")!,
+          copy = card.querySelector(".home-app-card-copy")!,
           title = card.querySelector("strong")!,
           description = card.querySelector("small")!;
         const i = icon.getBoundingClientRect(),
+          c = copy.getBoundingClientRect(),
           t = title.getBoundingClientRect(),
           d = description.getBoundingClientRect();
         return {
@@ -356,15 +405,15 @@ test("doctor home application cards share reception card layout and appearance",
           iconWidth: i.width,
           iconHeight: i.height,
           titleSize: getComputedStyle(title).fontSize,
-          inlineTitle: Math.abs(t.y + t.height / 2 - (i.y + i.height / 2)) < 2,
-          descriptionBelow: d.y >= Math.max(i.bottom, t.bottom),
-          descriptionSpansIcon: d.x <= i.x && d.right >= i.right,
+          centeredCopy: Math.abs(c.y + c.height / 2 - (i.y + i.height / 2)) < 2,
+          descriptionBelowTitle: d.y >= t.bottom,
+          copyBesideIcon: c.right <= i.x || c.x >= i.right,
         };
       });
   const actual = await properties(".doctor-home .doctor-app-card");
-  expect(actual.inlineTitle).toBe(true);
-  expect(actual.descriptionBelow).toBe(true);
-  expect(actual.descriptionSpansIcon).toBe(true);
+  expect(actual.centeredCopy).toBe(true);
+  expect(actual.descriptionBelowTitle).toBe(true);
+  expect(actual.copyBesideIcon).toBe(true);
   await receptionFixture(page, {
     permissions: ["*"],
     lang: "ar",
@@ -609,7 +658,9 @@ for (const lang of ["ar", "en"] as const)
       for (const app of await nav.getByRole("button").all()) {
         await app.click();
         if (new URL(page.url()).pathname === "/staff/clinical") {
-          await expect(page.locator(".page-heading")).toHaveCount(0);
+          await expect(
+            page.locator(".page-heading[data-banner='true']"),
+          ).toHaveCount(1);
           await expect(page.locator(".clinical-overview")).toBeVisible();
           await expect(page.locator(".clinical-room-list")).toBeVisible();
           await expect(
@@ -691,7 +742,10 @@ test("a doctor can reselect a room patient and retain an unsaved examination aft
   });
   await history.fill("Unsaved note retained");
   await expect(nav).toHaveCount(0);
-  await doctorHome(page).click();
+  await page
+    .locator(".page-heading")
+    .getByRole("button", { name: "Back to home", exact: true })
+    .click();
   await nav
     .getByRole("button", { name: "Clinical workspace", exact: true })
     .click();
@@ -705,14 +759,14 @@ test("a doctor can reselect a room patient and retain an unsaved examination aft
 });
 for (const removed of ["patients", "appointments"])
   test("removed doctor " + removed + " link returns home", async ({ page }) => {
-    const { reads, writes } = await doctor(page);
+    const { writes } = await doctor(page);
     await page.goto("/staff/" + removed);
     await expect(page).toHaveURL(/\/staff\/dashboard$/);
     await expect(page.locator(".doctor-app-cards button")).toHaveCount(2);
     await expect(
       page.locator(".doctor-patients,.doctor-appointments"),
     ).toHaveCount(0);
-    expect(reads.some((path) => path === "/staff/appointments")).toBe(false);
+    await expect(page.locator(".doctor-home-bookings tbody tr")).toHaveCount(1);
     expect(writes).toHaveLength(0);
   });
 

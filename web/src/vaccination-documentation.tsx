@@ -174,6 +174,15 @@ function VaccinationEditor({
       reset={false}
       editFirst={!!current}
       editKey={`${draftKey}:${current?.version}`}
+      onCancel={() => {
+        delete drafts.current[draftKey];
+        setAnswers(
+          (configured
+            ? body.answers
+            : Object.fromEntries(fields.map((f) => [f.id, body[f.id]]))) || {},
+        );
+        setScheduleDose(body.scheduleDoseId || "");
+      }}
       onSubmit={async (v) => {
         const clean: Row = {};
         for (const field of fields) {

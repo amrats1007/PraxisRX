@@ -133,12 +133,14 @@ const surfaces = [
     portal: "staff",
     paths: [
       "/staff/admin",
+      "/staff/admin/clinic",
       "/staff/admin/team?section=new",
       "/staff/admin/hours?section=workday",
       "/staff/admin/security",
       "/staff/admin/diagnoses",
       "/staff/admin/print-templates",
       "/staff/admin/clinic?section=identity",
+      "/staff/admin/clinic?section=services",
       "/staff/admin/vitals",
     ],
   },
@@ -159,7 +161,7 @@ const surfaces = [
 
 for (const lang of ["ar", "en"] as const)
   for (const surface of surfaces)
-    test(`${lang} ${surface.portal} ${surface.role} page titles have icons outside content boxes on desktop and phone`, async ({
+    test(`${lang} ${surface.portal} ${surface.role} page headings preserve content and workspace presentation on desktop and phone`, async ({
       page,
     }) => {
       test.setTimeout(90000);
@@ -229,20 +231,58 @@ for (const lang of ["ar", "en"] as const)
               icon: ":scope > svg:first-child",
               copy: ".home-app-card-copy",
             });
-          expect(
-            await heading.evaluate((element) => ({
-              boxedAncestor: !!element.closest(
-                ".card, .reception-app-page, .administration-app-content, .account-content",
-              ),
-              background: getComputedStyle(element).backgroundColor,
-              border: getComputedStyle(element).borderTopWidth,
-            })),
-            path,
-          ).toEqual({
-            boxedAncestor: false,
-            background: "rgba(0, 0, 0, 0)",
-            border: "0px",
+          const operational =
+            surface.portal === "staff" && surface.role !== "admin";
+          const administrationApplication =
+            surface.portal === "staff" &&
+            surface.role === "admin" &&
+            path !== "/staff/admin";
+          const banner = operational || administrationApplication;
+          const presentation = await heading.evaluate((element) => ({
+            boxedAncestor: !!element.closest(
+              ".card, .reception-app-page, .administration-app-content, .account-content",
+            ),
+            background: getComputedStyle(element).backgroundColor,
+            border: getComputedStyle(element).borderTopWidth,
+            radius: getComputedStyle(element).borderRadius,
+            gradient: getComputedStyle(element).backgroundImage,
+            fillsParent:
+              element.getBoundingClientRect().width >=
+              element.parentElement!.clientWidth -
+                parseFloat(
+                  getComputedStyle(element.parentElement!).paddingLeft,
+                ) -
+                parseFloat(
+                  getComputedStyle(element.parentElement!).paddingRight,
+                ) -
+                2,
+          }));
+          expect(presentation.boxedAncestor, path).toBe(false);
+          if (banner) {
+            expect(presentation.background, path).not.toBe("rgba(0, 0, 0, 0)");
+            expect(presentation.border, path).toBe("3px");
+            expect(presentation.radius, path).toBe("18px");
+            expect(presentation.gradient, path).toContain("linear-gradient");
+            expect(presentation.fillsParent, path).toBe(true);
+          } else {
+            expect(presentation.background, path).toBe("rgba(0, 0, 0, 0)");
+            expect(presentation.border, path).toBe("0px");
+          }
+          const home = heading.getByRole("button", {
+            name: lang === "ar" ? "العودة إلى الرئيسية" : "Back to home",
+            exact: true,
           });
+          await expect(home).toHaveCount(
+            banner && path !== "/staff/dashboard" ? 1 : 0,
+          );
+          if (banner && path !== "/staff/dashboard" && width === 1440) {
+            const buttonBox = (await home.boundingBox())!;
+            const titleBox = (await title.boundingBox())!;
+            if (lang === "ar")
+              expect(buttonBox.x + buttonBox.width).toBeLessThan(titleBox.x);
+            else
+              expect(buttonBox.x).toBeGreaterThan(titleBox.x + titleBox.width);
+          }
           expect(
             await page.evaluate(
               () => document.documentElement.scrollWidth <= innerWidth,
@@ -270,18 +310,110 @@ for (const lang of ["ar", "en"] as const)
             });
           }
           if (path.includes("section=")) {
-            const sectionHeading = page.locator(
-              ".administration-section-heading",
-            );
             await expect(
-              sectionHeading.locator(".page-heading-icon svg"),
-            ).toBeVisible();
-            expect(
-              await sectionHeading.evaluate(
-                (element) => !!element.closest(".administration-app-content"),
-              ),
-            ).toBe(false);
+              page.locator(".administration-section-heading"),
+            ).toHaveCount(0);
+            const tabs = page.locator(".administration-app-tabs button");
+            await expect(tabs.first().locator("svg")).toHaveCount(0);
+            for (const tab of (await tabs.all()).slice(1)) {
+              await expect(tab.locator("svg")).toBeVisible();
+              await expect(tab.locator("svg")).toHaveAttribute(
+                "aria-hidden",
+                "true",
+              );
+            }
+            if (lang === "ar" && path.endsWith("section=services"))
+              await page.screenshot({
+                path: test
+                  .info()
+                  .outputPath(`administration-services-${width}.png`),
+              });
+          }
+          if (
+            lang === "ar" &&
+            [
+              "/staff/reception",
+              "/staff/clinical",
+              "/staff/admin/clinic",
+            ].includes(path)
+          ) {
+            await page.screenshot({
+              path: test
+                .info()
+                .outputPath(`workspace-banner-${surface.role}-${width}.png`),
+            });
+          }
+          if (administrationApplication) {
+            await home.click();
+            await expect(page).toHaveURL(/\/staff\/admin$/);
+            await expect(page.locator("main h1")).toHaveText(
+              lang === "ar" ? "مساحة الإدارة" : "Administration",
+            );
+          }
+          if (operational && path !== "/staff/dashboard") {
+            await home.click();
+            await expect(page).toHaveURL(/\/staff\/dashboard$/);
+            await expect(page.locator("main h1")).toHaveText(
+              surface.role === "doctor"
+                ? lang === "ar"
+                  ? "مساحة الطبيب"
+                  : "Doctor workspace"
+                : lang === "ar"
+                  ? "مساحة الاستقبال"
+                  : "Reception workspace",
+            );
           }
         }
       }
     });
+
+for (const role of ["assistant", "doctor", "admin"] as const)
+  test(`Arabic ${role} heading and home navigation remain readable in dark mode`, async ({
+    page,
+  }) => {
+    await serveRegistrationBuild(page);
+    const path =
+      role === "admin"
+        ? "/staff/admin/clinic"
+        : role === "assistant"
+          ? "/staff/reception"
+          : "/staff/clinical";
+    await receptionFixture(page, {
+      permissions: ["*"],
+      role,
+      lang: "ar",
+      theme: "dark",
+      path,
+    });
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto(path);
+      const heading = page.locator("main .workspace-page-heading:has(h1)");
+      const home = heading.getByRole("button", {
+        name: "العودة إلى الرئيسية",
+        exact: true,
+      });
+      await expect(home).toBeVisible();
+      const colors = await heading.evaluate((element) => ({
+        surface: getComputedStyle(element).backgroundColor,
+        text: getComputedStyle(element.querySelector("h1")!).color,
+        button: getComputedStyle(element.querySelector("button")!).color,
+      }));
+      expect(colors.text).not.toBe(colors.surface);
+      expect(colors.button).not.toBe(colors.surface);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await page.screenshot({
+        path: test
+          .info()
+          .outputPath(`workspace-banner-${role}-dark-${width}.png`),
+      });
+      await home.click();
+      await expect(page).toHaveURL(
+        role === "admin" ? /\/staff\/admin$/ : /\/staff\/dashboard$/,
+      );
+    }
+  });

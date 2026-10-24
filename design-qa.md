@@ -886,3 +886,27 @@ final result: passed
 - Manual readonly synthetic preview verified the locked form, Edit, inline Add in both sections and removing each newly inserted row without disturbing the original allergy. At 390 px, actions are adjacent 40 px buttons and the document stays within the viewport. At 768 px, each action group is 70 px wide and stays within its row. Browser console errors: none. No save to real clinic data was performed.
 
 final result: passed
+
+---
+
+# Approved administration application heading banners, 2026-10-24
+
+- The user's annotated approval authorizes the earlier preview. Source: `C:/Users/amrat/.codex/generated_images/01a16b1d-0f8c-7dd2-9641-f93a6c537eb0/exec-07e1cde8-00e4-4fe8-985e-31c7182b34c6.png`.
+- Parent application headings reuse the reception/doctor banner frame and shared home-button appearance. Arabic button: `العودة إلى الرئيسية`; the existing handler returns to the administration directory. Existing titles, descriptions, icons, fonts, navigation and content are preserved. Breadcrumbs and tabs remain outside; administration home and suppressed child headings keep their prior behavior.
+- Opened the approved reference and rendered implementation together. The radius, teal upper edge, thin border, subtle gradient and opposite button placement match the approved frame. Existing product typography/density is retained across the different reference/implementation widths. Checked 1440 x 1000 and 390 x 1000 light/dark screenshots; on phone the button occupies a separate row with no horizontal overflow.
+- Actual production-build captures use synthetic fixtures. Stable screenshots: `.local/verification/administration-heading-banners/clinic-desktop.png`, `clinic-phone.png`, `clinic-desktop-dark.png`, `clinic-phone-dark.png`.
+- Production build, scoped formatting and Git whitespace checks passed. All 24 selected unique Chromium/WebKit heading/navigation cases have passing results across the initial 21-pass run and targeted 2-case/1-case reruns. Full failure accounting and evidence: `docs/superpowers/verification/2026-10-24-administration-heading-banners.md`.
+- Current Vite module/stylesheet return HTTP 200; the served module includes the new banner opt-in and home-button class. A live in-app browser check reached staff login and was closed without editing accounts or clinic data. No installer or clinic-device acceptance is claimed.
+
+final result: passed
+
+---
+
+# Shared system notice style, 2026-10-24
+
+- Reference: `C:/Users/amrat/AppData/Local/Temp/codex-clipboard-b7c5fcb4-b722-4fdf-8277-135df32ff301.png`. Registration saved-patient and measurement-settings retry messages now use the same soft surface, 3 px reading-start edge, 9 px corners and small navy body text. Existing error classes retain danger colors.
+- A shared stylesheet covers comparable system notices and alerts. Previously plain status notices opt into `callout`. Roles, message copy, retry/save behavior and existing layout remain intact; loading, prices, measurement data and chat bubbles keep their presentation.
+- Production app review with synthetic data captured 36 combinations of the three source states at 1440/768/390 px, Arabic/English and light/dark. Measured zero page/message horizontal overflow; both retry buttons issued another settings request. Opened desktop and phone captures, including dark Arabic and English LTR, and inspected against the reference.
+- Evidence: `.local/system-messages/visual/` and `measurements.json`. Build, formatting and whitespace checks passed. Current Vite source and CSS return HTTP 200. Detailed evidence, two passing Chromium/WebKit patient-file retry cases and explicit accounting of obsolete registration test failures: `docs/superpowers/verification/2026-10-24-system-message-surfaces.md`.
+
+Visual result: passed. Legacy registration workflow fixtures require separate maintenance; no claim of a fully passing legacy suite is made.

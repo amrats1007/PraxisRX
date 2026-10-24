@@ -1,5 +1,6 @@
 import { parse, type Row } from "./api";
 import { clinicalVisitTime } from "./clinical-tab-history-model";
+import { orderedMeasurementFields } from "./measurement-order";
 import {
   formattedMeasurementValue,
   hasMeasurementValue,
@@ -53,7 +54,10 @@ export function comparisonColumns(visits: Row[], fields: Row[]): Row[] {
     ))
       if (observation && hasMeasurementValue(observation.value)) keys.add(key);
   const result = fields.filter((field) => keys.delete(field.key));
-  return [...result, ...[...keys].sort().map((key) => ({ key }))];
+  return orderedMeasurementFields([
+    ...result,
+    ...[...keys].sort().map((key) => ({ key })),
+  ]);
 }
 export function comparisonLabel(field: Row, lang: string): string {
   return (

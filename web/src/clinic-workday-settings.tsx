@@ -5,16 +5,24 @@ import { displayLocale } from "./i18n";
 import { Card, CommandForm, Field, useApp } from "./ui";
 
 type WorkdayDefinition = {
-  startsAt: string;
-  endsAt: string;
-  endsNextDay: boolean;
+  closesAt: string;
+  closesNextDay: boolean;
 };
 
+type StoredDefinition = Partial<WorkdayDefinition> & { startsAt?: string };
+
 const initialDefinition: WorkdayDefinition = {
-  startsAt: "12:00",
-  endsAt: "22:00",
-  endsNextDay: false,
+  closesAt: "06:00",
+  closesNextDay: true,
 };
+
+// Legacy visits close at the next start, rather than at the old hours end.
+function cutoffDefinition(stored?: StoredDefinition): WorkdayDefinition {
+  if (!stored) return { ...initialDefinition };
+  return stored.closesAt !== undefined
+    ? { closesAt: stored.closesAt, closesNextDay: !!stored.closesNextDay }
+    : { closesAt: stored.startsAt || "", closesNextDay: true };
+}
 
 export function ClinicWorkdaySettings({
   values,
@@ -27,58 +35,52 @@ export function ClinicWorkdaySettings({
   readError: string;
   reload: () => void;
 }) {
-  const { actor, lang, navigate } = useApp();
+  const { actor, lang } = useApp();
   const ar = lang === "ar";
   const [confirmed, setConfirmed] = useState(values);
   const schedule = confirmed.schedule || {};
-  const stored = schedule.workday as WorkdayDefinition | undefined;
-  const [draft, setDraft] = useState<WorkdayDefinition>(() => ({
-    ...(stored || initialDefinition),
-  }));
+  const stored = schedule.workday as StoredDefinition | undefined;
+  const [draft, setDraft] = useState<WorkdayDefinition>(() =>
+    cutoffDefinition(stored),
+  );
   const [uncertain, setUncertain] = useState(false);
   const maySave = hasOperation(
     actor,
     stored ? "settings.manage" : "settings.create",
   );
   const snapshot = confirmed._workday as Row | undefined;
-  const changed = !!stored && JSON.stringify(draft) !== JSON.stringify(stored);
-  const editedStart = !!stored && draft.startsAt !== stored.startsAt;
-  const pendingStart =
+  const changed =
     !!stored &&
+    JSON.stringify(draft) !== JSON.stringify(cutoffDefinition(stored));
+  const pendingCutoff =
     !!snapshot &&
-    draft.startsAt !== cairoClock(snapshot.startsAt) &&
-    draft.startsAt !== cairoClock(snapshot.nextDayAt);
-  const startChanged =
-    snapshot && editedStart
-      ? draft.startsAt !== cairoClock(snapshot.nextDayAt)
-      : editedStart || pendingStart;
+    (draft.closesAt !== cairoClock(snapshot.nextDayAt) ||
+      draft.closesNextDay !== cairoDay(snapshot.nextDayAt) > snapshot.day);
   const boundary = snapshot?.nextDayAt
     ? cairoDateTime(snapshot.nextDayAt, lang)
     : "";
   return (
     <Card
       className="clinic-workday-settings"
-      title={ar ? "تعريف يوم عمل العيادة" : "Clinic workday definition"}
+      title={ar ? "الإغلاق التلقائي للزيارات" : "Automatic visit closure"}
     >
       <p className="muted">
         {ar
-          ? "تعريف مركزي للعيادة يستخدمه الطبيب والاستقبال تلقائيًا بتوقيت القاهرة. تُغلق الزيارات عند بداية يوم التشغيل التالي، وتبقى قابلة للتعديل من سجل زيارات المريض."
-          : "One clinic definition applies automatically to doctors and reception in Cairo time. Visits close at the next workday start and remain editable from the patient's visit history."}
+          ? "موعد واحد بتوقيت القاهرة لإغلاق جميع الزيارات المفتوحة في حالات منتظر، وبالغرفة، وتم الكشف، وملغى. يظل تسجيل حضور حجوزات يوم الزيارة متاحًا حتى هذا الموعد، وتبقى الزيارات المغلقة محفوظة وقابلة للتعديل من سجل زيارات المريض."
+          : "One Cairo-time cutoff closes all open waiting, in-room, examined and cancelled visits. Attendance for the booking date remains available until this cutoff. Closed visits remain saved and editable from the patient's visit history."}
       </p>
       {!stored && (
         <p className="callout">
           {ar
-            ? "لم يُفعّل يوم العمل بعد. سيغلق التفعيل الزيارات السابقة لبداية يوم التشغيل الجاري، مع حفظ بياناتها وآخر حالاتها. الأوقات أدناه مثال قابل للتعديل؛ الحفظ يفعّل التعريف."
-            : "The workday is not activated yet. Activation will close visits from before the current workday start, retaining their data and last status. The times below are an editable example; saving activates the definition."}
+            ? "لم يُفعّل موعد الإغلاق بعد. سيغلق التفعيل الزيارات التي تجاوزت موعد إغلاقها، مع حفظ بياناتها وآخر حالاتها. الموعد أدناه مثال قابل للتعديل؛ الحفظ يفعّل التعريف."
+            : "The cutoff is not activated yet. Activation will close visits past their deadline, retaining their data and last status. The time below is an editable example; saving activates the definition."}
         </p>
       )}
       {snapshot && (
         <p className="callout">
-          {ar ? "يوم التشغيل الجاري: " : "Current workday: "}
-          {cairoDateTime(snapshot.startsAt, lang)}
-          {ar ? "؛ نهاية ساعات العمل: " : "; working hours end: "}
-          {cairoDateTime(snapshot.endsAt, lang)}
-          {ar ? "؛ إغلاق زياراته تلقائيًا: " : "; automatic visit closure: "}
+          {ar ? "تاريخ يوم الزيارات الجاري: " : "Current visit date: "}
+          <bdi dir="ltr">{snapshot.day}</bdi>
+          {ar ? "؛ موعد إغلاق زياراته المحفوظ: " : "; saved closure: "}
           {boundary}.
         </p>
       )}
@@ -88,18 +90,18 @@ export function ClinicWorkdaySettings({
         </p>
       )}
       <CommandForm
-        editFirst
+        editFirst={!!stored}
         editKey={`workday:${confirmed._versions?.schedule ?? 0}`}
         reset={false}
         disabled={!maySave || refreshing || !!readError || uncertain}
-        onCancel={() => navigate?.("hours")}
+        onCancel={() => setDraft(cutoffDefinition(stored))}
         onSubmit={async () => {
           if (!maySave) return;
           if (!validDefinition(draft))
             throw Error(
               ar
-                ? "يجب أن تكون نهاية ساعات العمل بعد البداية وبحد أقصى بداية اليوم التالي."
-                : "Working hours must end after the start and no later than the next day's start.",
+                ? "أدخل موعد إغلاق صحيحًا."
+                : "Enter a valid visit closure time.",
             );
           try {
             await api("/staff/settings/schedule", "PUT", {
@@ -115,7 +117,7 @@ export function ClinicWorkdaySettings({
           try {
             const saved = await api<Row>("/staff/settings");
             setConfirmed(saved);
-            setDraft({ ...saved.schedule.workday });
+            setDraft(cutoffDefinition(saved.schedule.workday));
             setUncertain(false);
             reload();
           } catch (error) {
@@ -125,27 +127,19 @@ export function ClinicWorkdaySettings({
         }}
       >
         <Field
-          name="startsAt"
+          name="closesAt"
           type="time"
-          label={ar ? "بداية يوم العمل" : "Workday start"}
-          defaultValue={draft.startsAt}
-          onValue={(startsAt) => setDraft({ ...draft, startsAt })}
+          label={ar ? "موعد إغلاق الزيارات" : "Visit closure time"}
+          defaultValue={draft.closesAt}
+          onValue={(closesAt) => setDraft({ ...draft, closesAt })}
           required
         />
         <Field
-          name="endsAt"
-          type="time"
-          label={ar ? "نهاية ساعات العمل" : "Working hours end"}
-          defaultValue={draft.endsAt}
-          onValue={(endsAt) => setDraft({ ...draft, endsAt })}
-          required
-        />
-        <Field
-          name="endDay"
-          label={ar ? "يوم النهاية" : "End day"}
-          defaultValue={draft.endsNextDay ? "next" : "same"}
+          name="closureDay"
+          label={ar ? "يوم الإغلاق" : "Closure day"}
+          defaultValue={draft.closesNextDay ? "next" : "same"}
           onValue={(value) =>
-            setDraft({ ...draft, endsNextDay: value === "next" })
+            setDraft({ ...draft, closesNextDay: value === "next" })
           }
           options={[
             { value: "same", label: ar ? "نفس اليوم" : "Same day" },
@@ -155,33 +149,25 @@ export function ClinicWorkdaySettings({
         <div className="wide" aria-live="polite">
           <p>
             {ar
-              ? "المعاينة: يبدأ يوم العمل الساعة "
-              : "Preview: the workday starts at "}
-            <bdi dir="ltr">{draft.startsAt}</bdi>
-            {ar ? "؛ تنتهي ساعات العمل الساعة " : "; working hours end at "}
-            <bdi dir="ltr">{draft.endsAt}</bdi>
-            {draft.endsNextDay
+              ? "المعاينة: تُغلق زيارات تاريخ الحجز تلقائيًا الساعة "
+              : "Preview: visits for the booking date close automatically at "}
+            <bdi dir="ltr">{draft.closesAt}</bdi>
+            {draft.closesNextDay
               ? ar
                 ? " في اليوم التالي"
                 : " the next day"
               : ar
                 ? " في نفس اليوم"
                 : " the same day"}
-            {ar ? "؛ تُغلق زياراته عند " : "; its visits close at "}
-            <bdi dir="ltr">{draft.startsAt}</bdi>
             {ar
-              ? " في اليوم التالي، وليس عند نهاية ساعات العمل."
-              : " the next day, at the next workday start."}
+              ? ". يمكن تسجيل حضور حجوزات ذلك التاريخ حتى هذا الموعد؛ وعنده تُغلق الزيارات المفتوحة."
+              : ". Attendance for that booking date is available until this instant, when its open visits close."}
           </p>
-          {(changed || pendingStart) && (
+          {(changed || pendingCutoff) && (
             <p className="callout">
-              {startChanged
-                ? ar
-                  ? `يبقى اليوم الجاري حتى موعد إغلاقه المحفوظ${boundary ? ": " + boundary : ""}. يبدأ عنده يوم انتقالي وينتهي الساعة ${draft.startsAt} في التاريخ التالي؛ وقد يكون أقصر أو أطول من المعتاد. يحتفظ اليوم الانتقالي بساعات العمل السابقة حتى حده الجديد؛ ثم يسري التعريف الجديد كاملًا.`
-                  : `The current workday keeps its saved closure${boundary ? ": " + boundary : ""}. A transition workday starts then and ends at ${draft.startsAt} on the following calendar date; it may be shorter or longer than usual. It keeps the previous working hours, capped at its new boundary. The full new definition applies after that.`
-                : ar
-                  ? `تظل حدود اليوم الجاري ثابتة. تُطبق نهاية ساعات العمل الجديدة على أيام التشغيل اللاحقة${boundary ? " التي تبدأ عند " + boundary : ""}.`
-                  : `The current workday boundaries stay fixed. The new working hours end applies to subsequent workdays${boundary ? " starting at " + boundary : ""}.`}
+              {ar
+                ? `يبقى اليوم الجاري حتى موعد إغلاقه المحفوظ${boundary ? ": " + boundary : ""}. يُطبق الموعد الجديد بعده، وقد يكون يوم الانتقال أقصر أو أطول من المعتاد.`
+                : `The current day keeps its saved closure${boundary ? ": " + boundary : ""}. The new cutoff applies after it; the transition day may be shorter or longer than usual.`}
             </p>
           )}
         </div>
@@ -192,10 +178,7 @@ export function ClinicWorkdaySettings({
 
 function validDefinition(value: WorkdayDefinition) {
   const validTime = (time: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
-  if (!validTime(value.startsAt) || !validTime(value.endsAt)) return false;
-  return value.endsNextDay
-    ? value.endsAt <= value.startsAt
-    : value.endsAt > value.startsAt;
+  return validTime(value.closesAt);
 }
 
 function cairoDateTime(value: string, lang: string) {
@@ -220,4 +203,13 @@ function cairoClock(value: string) {
     minute: "2-digit",
     hourCycle: "h23",
   }).format(time);
+}
+
+function cairoDay(value: string) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(value));
 }

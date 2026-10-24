@@ -381,6 +381,19 @@ function VaccinationEncounterEditor({
         reset={false}
         editFirst={!!history}
         editKey={key + ":" + history?.version + ":" + next?.id}
+        onCancel={() => {
+          delete drafts.current[key];
+          setAnswers({
+            history: savedAnswers("history"),
+            recommendation: savedAnswers("recommendation"),
+          });
+          setSchedules({
+            history: body("history").scheduleDoseId || "",
+            recommendation: body("recommendation").scheduleDoseId || "",
+          });
+          setDirty(false);
+          setConflict(false);
+        }}
         disabled={
           conflict ||
           !hasPermission(

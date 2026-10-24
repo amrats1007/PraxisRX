@@ -6,6 +6,8 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 import { DataLockControl, useDataLock } from "./data-lock";
 import { FormActionControlsProvider } from "./form-action-controls";
+import { FormRecordStateProvider } from "./form-record-state";
+import { hasSavedSetting } from "./saved-setting";
 import { AccountAccess } from "./account-access";
 import { VitalsSettings } from "./vitals-settings";
 import { GrowthStandardsSettings } from "./growth-standards-settings";
@@ -103,8 +105,6 @@ const clinicSectionFields: Record<string, string[]> = {
     "specialtyEn",
     "sloganAr",
     "sloganEn",
-    "physicianNameAr",
-    "physicianNameEn",
     "logo",
   ],
   contact: [
@@ -238,6 +238,7 @@ export function Settings({
       <SavedSettingBoundary
         values={r.data}
         applicationId={applicationId}
+        applicationSection={applicationSection}
         settingKey={
           selectedTab === "workflow"
             ? applicationId === "security"
@@ -400,18 +401,37 @@ export function Settings({
 function SavedSettingBoundary({
   values,
   applicationId,
+  applicationSection,
   settingKey,
   children,
 }: {
   values: Row | null;
   applicationId?: string;
+  applicationSection?: string;
   settingKey: string;
   children: ReactNode;
 }) {
   const { lang } = useApp();
-  const saved = !!applicationId && (values?._versions?.[settingKey] || 0) > 0;
+  const saved = hasSavedSetting(
+    values,
+    settingKey,
+    applicationId,
+    applicationSection,
+  );
+  const [resetKey, setResetKey] = useState(0);
+  const standalone = [
+    "users",
+    "printing",
+    "backup",
+    "notifications",
+    "policies",
+  ].includes(settingKey);
+  const storedDocument =
+    !!applicationId &&
+    !standalone &&
+    (values?._versions?.[settingKey] || 0) > 0;
   const lock = useDataLock(
-    saved
+    storedDocument
       ? {
           applicationId: applicationId!,
           resourceType: "setting",
@@ -419,27 +439,42 @@ function SavedSettingBoundary({
         }
       : null,
   );
-  if (!saved) return <>{children}</>;
+  if (standalone) return <>{children}</>;
   return (
     <div className="saved-setting-boundary">
-      <FormActionControlsProvider
-        value={
-          <DataLockControl
-            lock={lock}
-            scopeLabel={
-              applicationId === "medications"
-                ? lang === "ar"
-                  ? "كل إعدادات الأدوية"
-                  : "all medication settings"
-                : undefined
-            }
-          />
-        }
+      <FormRecordStateProvider
+        value={{
+          saved,
+          closed: !!lock.state?.closed,
+          cancel: () => setResetKey((value) => value + 1),
+        }}
       >
-        <ApplicationMutationBoundary writable={lock.writable}>
-          <fieldset className="saved-setting-fields">{children}</fieldset>
-        </ApplicationMutationBoundary>
-      </FormActionControlsProvider>
+        <FormActionControlsProvider
+          value={
+            (saved || lock.state?.closed) && (
+              <DataLockControl
+                lock={lock}
+                scopeLabel={
+                  applicationId === "medications"
+                    ? lang === "ar"
+                      ? "كل إعدادات الأدوية"
+                      : "all medication settings"
+                    : undefined
+                }
+              />
+            )
+          }
+        >
+          <ApplicationMutationBoundary writable={lock.writable}>
+            <fieldset
+              className="saved-setting-fields"
+              key={`${applicationId}:${applicationSection}:${resetKey}`}
+            >
+              {children}
+            </fieldset>
+          </ApplicationMutationBoundary>
+        </FormActionControlsProvider>
+      </FormRecordStateProvider>
     </div>
   );
 }
@@ -714,9 +749,6 @@ function SettingEditor({
           (values._versions?.[key] ?? 0)
         }
         reset={false}
-        onCancel={
-          applicationId === "clinic" ? () => navigate?.("clinic") : undefined
-        }
         onSubmit={async (v) => {
           let value: Row | Row[] = {};
           if (key === "clinic") {
@@ -867,16 +899,6 @@ function SettingEditor({
                   defaultValue={current.nameEn}
                 />
                 <ClinicSloganFields current={current} />
-                <Field
-                  name="physicianNameAr"
-                  label={t("physicianNameAr")}
-                  defaultValue={current.physicianNameAr}
-                />
-                <Field
-                  name="physicianNameEn"
-                  label={t("physicianNameEn")}
-                  defaultValue={current.physicianNameEn}
-                />
                 <ClinicSpecialtyFields current={current} required />
                 <LogoPicker
                   file={logoFile}

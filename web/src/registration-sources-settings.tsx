@@ -92,10 +92,11 @@ export function RegistrationSourcesSettings({
         </p>
       )}
       <CommandForm
-        editFirst={canEdit || canAdd}
+        editFirst={snapshot.version > 0}
         editKey={`registrationSources:${snapshot.version}`}
         reset={false}
         disabled={!canSave || refreshing || !!readError || stale}
+        onCancel={() => setDraft(structuredClone(snapshot.value))}
         onSubmit={async () => {
           const value = {
             ...draft,

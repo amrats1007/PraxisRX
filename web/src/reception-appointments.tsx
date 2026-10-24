@@ -1,8 +1,5 @@
 import { emptyDataText } from "./i18n";
-import {
-  RegistrationSourceName,
-  useRegistrationSources,
-} from "./registration-sources";
+import { useRegistrationSources } from "./registration-sources";
 import { useEffect, useState, type ReactNode } from "react";
 import { ApiError, type Row } from "./api";
 import { useApp, useResource, State } from "./ui";
@@ -183,6 +180,7 @@ export function AppointmentsPanel({
     (onFiltersChange || setLocalFilters)({ ...filters, [key]: value });
   const query = new URLSearchParams({
     day,
+    limit: "50",
     ...Object.fromEntries(
       Object.entries(filters)
         .filter(
@@ -368,22 +366,9 @@ export function AppointmentsPanel({
   const heading = (row: Row) => (
     <div className="reception-child-heading">
       {reorderFor(row).grip(row.id)}
-      {row.status === "cancelled" ? (
-        <span
-          className="reception-child"
-          title={row.patientName || t("patient")}
-        >
-          <PatientName>{row.patientName || t("patient")}</PatientName>
-        </span>
-      ) : (
-        <button
-          className="reception-child"
-          title={row.patientName || t("patient")}
-          onClick={() => select(row)}
-        >
-          <PatientName>{row.patientName || t("patient")}</PatientName>
-        </button>
-      )}
+      <span className="reception-child" title={row.patientName || t("patient")}>
+        <PatientName>{row.patientName || t("patient")}</PatientName>
+      </span>
     </div>
   );
   const identity = (row: Row) => (
@@ -501,7 +486,7 @@ export function AppointmentsPanel({
       </ReceptionFact>
     ) : column === "source" ? (
       <ReceptionFact Icon={Building2}>
-        {<RegistrationSourceName value={row.source} />}
+        {sourceSettings.label(row.source)}
       </ReceptionFact>
     ) : (
       row[column] || "—"
@@ -542,7 +527,7 @@ export function AppointmentsPanel({
               newAttemptDisabledReason={
                 attendanceHolidayBlocked
                   ? ar
-                    ? "تسجيل الحضور غير مسموح خلال إجازة العيادة الحالية."
+                    ? "تسجيل الحضور غير مسموح خلال أجازة العيادة الحالية."
                     : "Attendance is unavailable during the current clinic holiday."
                   : attendanceDayMessage
               }
@@ -710,142 +695,144 @@ export function AppointmentsPanel({
           reload: r.reload,
         }}
       >
-        <div className="reception-table-scroll">
-          <table
-            className={`reception-queue-table reception-appointments-table reception-list-table ${density}`}
-            data-presentation={presentation}
-          >
-            <thead>
-              <tr>
-                {ledgerColumns.map((column) => (
-                  <th key={column} data-column={column}>
-                    {labels[column][ar ? 0 : 1]}
-                  </th>
-                ))}
-                <th data-column="actions">{ar ? "الإجراءات" : "Actions"}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(r.data || []).map((row) => (
-                <tr
-                  key={row.id}
-                  {...reorderFor(row).rowProps(row.id)}
-                  data-priority={row.priority}
-                >
-                  {presentation === "compact" ? (
-                    <td
-                      className="reception-record-cell"
-                      colSpan={visible.length + 1}
-                    >
-                      <div className="reception-record reception-record--booking">
-                        {rank(row)}
-                        <div className="reception-record-content">
-                          <div className="reception-row-primary">
-                            {heading(row)}
-                            {visible.includes("status") && value(row, "status")}
-                            {visible.includes("slot") && (
-                              <span className="reception-record-slot">
-                                {value(row, "slot")}
-                              </span>
-                            )}
-                          </div>
-                          <ReceptionBadgeStrip lang={lang}>
-                            {fileBadge(row)}
-                            {identity(row)}
-                            {genderBadge(row)}
-                            {phoneBadge(row)}
-                            {paymentBadge(row)}
-                            {visible
-                              .filter(
-                                (column) =>
-                                  ![
-                                    "name",
-                                    "status",
-                                    "slot",
-                                    "identity",
-                                    "age",
-                                    "gender",
-                                    "phone",
-                                    "payment",
-                                  ].includes(column),
-                              )
-                              .map((column) => (
-                                <span
-                                  className={`reception-record-${column}`}
-                                  key={column}
-                                >
-                                  {value(row, column)}
-                                </span>
-                              ))}
-                          </ReceptionBadgeStrip>
-                          <ReceptionVisitNotes
-                            priority={row.priority}
-                            notes={row.notes}
-                            lang={lang}
-                            cancellationReason={
-                              row.status === "cancelled"
-                                ? row.cancelledReason
-                                : undefined
-                            }
-                          />
-                        </div>
-                        {actions(row)}
-                      </div>
-                    </td>
-                  ) : (
-                    <>
-                      {ledgerColumns.map((column) => (
-                        <td
-                          key={column}
-                          data-column={column}
-                          data-label={labels[column][ar ? 0 : 1]}
-                          className={
-                            column === "name"
-                              ? "reception-patient-cell"
-                              : ["slot", "arrival"].includes(column)
-                                ? "reception-time-cell"
-                                : column === "status"
-                                  ? "reception-state-cell"
-                                  : "reception-fact-cell"
-                          }
-                        >
-                          {column === "name" ? (
-                            <>
-                              <div className="reception-ledger-patient">
-                                {rank(row)}
-                                <div>{value(row, column)}</div>
-                              </div>
-                              <ReceptionVisitNotes
-                                priority={row.priority}
-                                notes={row.notes}
-                                lang={lang}
-                                cancellationReason={
-                                  row.status === "cancelled"
-                                    ? row.cancelledReason
-                                    : undefined
-                                }
-                              />
-                            </>
-                          ) : (
-                            value(row, column)
-                          )}
-                        </td>
-                      ))}
-                      <td
-                        data-column="actions"
-                        className="reception-actions-cell"
-                        data-label={ar ? "الإجراءات" : "Actions"}
-                      >
-                        {actions(row)}
-                      </td>
-                    </>
-                  )}
+        {r.data?.length ? (
+          <div className="reception-table-scroll">
+            <table
+              className={`reception-queue-table reception-appointments-table reception-list-table ${density}`}
+              data-presentation={presentation}
+            >
+              <thead>
+                <tr>
+                  {ledgerColumns.map((column) => (
+                    <th key={column} data-column={column}>
+                      {labels[column][ar ? 0 : 1]}
+                    </th>
+                  ))}
+                  <th data-column="actions">{ar ? "الإجراءات" : "Actions"}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!r.data?.length && (
+              </thead>
+              <tbody>
+                {(r.data || []).map((row) => (
+                  <tr
+                    key={row.id}
+                    {...reorderFor(row).rowProps(row.id)}
+                    data-priority={row.priority}
+                  >
+                    {presentation === "compact" ? (
+                      <td
+                        className="reception-record-cell"
+                        colSpan={visible.length + 1}
+                      >
+                        <div className="reception-record reception-record--booking">
+                          {rank(row)}
+                          <div className="reception-record-content">
+                            <div className="reception-row-primary">
+                              {heading(row)}
+                              {visible.includes("status") &&
+                                value(row, "status")}
+                              {visible.includes("slot") && (
+                                <span className="reception-record-slot">
+                                  {value(row, "slot")}
+                                </span>
+                              )}
+                            </div>
+                            <ReceptionBadgeStrip lang={lang}>
+                              {fileBadge(row)}
+                              {identity(row)}
+                              {genderBadge(row)}
+                              {phoneBadge(row)}
+                              {paymentBadge(row)}
+                              {visible
+                                .filter(
+                                  (column) =>
+                                    ![
+                                      "name",
+                                      "status",
+                                      "slot",
+                                      "identity",
+                                      "age",
+                                      "gender",
+                                      "phone",
+                                      "payment",
+                                    ].includes(column),
+                                )
+                                .map((column) => (
+                                  <span
+                                    className={`reception-record-${column}`}
+                                    key={column}
+                                  >
+                                    {value(row, column)}
+                                  </span>
+                                ))}
+                            </ReceptionBadgeStrip>
+                            <ReceptionVisitNotes
+                              priority={row.priority}
+                              notes={row.notes}
+                              lang={lang}
+                              cancellationReason={
+                                row.status === "cancelled"
+                                  ? row.cancelledReason
+                                  : undefined
+                              }
+                            />
+                          </div>
+                          {actions(row)}
+                        </div>
+                      </td>
+                    ) : (
+                      <>
+                        {ledgerColumns.map((column) => (
+                          <td
+                            key={column}
+                            data-column={column}
+                            data-label={labels[column][ar ? 0 : 1]}
+                            className={
+                              column === "name"
+                                ? "reception-patient-cell"
+                                : ["slot", "arrival"].includes(column)
+                                  ? "reception-time-cell"
+                                  : column === "status"
+                                    ? "reception-state-cell"
+                                    : "reception-fact-cell"
+                            }
+                          >
+                            {column === "name" ? (
+                              <>
+                                <div className="reception-ledger-patient">
+                                  {rank(row)}
+                                  <div>{value(row, column)}</div>
+                                </div>
+                                <ReceptionVisitNotes
+                                  priority={row.priority}
+                                  notes={row.notes}
+                                  lang={lang}
+                                  cancellationReason={
+                                    row.status === "cancelled"
+                                      ? row.cancelledReason
+                                      : undefined
+                                  }
+                                />
+                              </>
+                            ) : (
+                              value(row, column)
+                            )}
+                          </td>
+                        ))}
+                        <td
+                          data-column="actions"
+                          className="reception-actions-cell"
+                          data-label={ar ? "الإجراءات" : "Actions"}
+                        >
+                          {actions(row)}
+                        </td>
+                      </>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
           <p className="reception-empty">{emptyDataText(ar)}</p>
         )}
       </State>

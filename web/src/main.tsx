@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useLive, Notifications } from "./live";
 import { createRoot } from "react-dom/client";
+import { observePlaceholderAlignment } from "./placeholder-alignment";
 import {
   Check,
   ChevronLeft,
@@ -88,6 +89,8 @@ import {
 } from "./reception-state";
 import { GuardianHome } from "./guardian-home";
 import {
+  activeWorkspaceRole,
+  administratorWorkspaces,
   canUseAdministration,
   hasPermission,
   readWorkspaceLocation,
@@ -98,6 +101,7 @@ import {
   workspacePath,
   workspaceTitle,
   type WorkspaceLocation,
+  type StaffWorkspaceRole,
 } from "./workspace-model";
 import "./style.css";
 import "./landing.css";
@@ -107,6 +111,9 @@ import "./design-system.css";
 import "./patient-directory.css";
 import "./system-theme.css";
 import "./page-heading.css";
+import "./system-messages.css";
+import "./placeholder-alignment.css";
+import { useActiveWorkspaceRole } from "./active-workspace";
 function App() {
   const [lang, setLang] = useState<Lang>(() =>
     localStorage.getItem("praxisrx-language") === "en" ? "en" : "ar",
@@ -203,16 +210,13 @@ function App() {
   const portal =
     path[0] === "staff" ? "staff" : path[0] === "guardian" ? "guardian" : null;
   const location = actor ? resolveWorkspaceLocation(actor, view) : view;
+  const workRole = activeWorkspaceRole(actor, location);
   const page = location.page;
   const administrative = location.surface === "admin";
   const reception =
-    actor?.portal === "staff" &&
-    staffWorkspaceRole(actor) === "assistant" &&
-    !administrative;
+    actor?.portal === "staff" && workRole === "assistant" && !administrative;
   const doctor =
-    actor?.portal === "staff" &&
-    staffWorkspaceRole(actor) === "doctor" &&
-    !administrative;
+    actor?.portal === "staff" && workRole === "doctor" && !administrative;
   const chatScope = actor ? actor.id + ":" + accessRevision : "";
   const canOpenChat =
     actor &&
@@ -274,10 +278,7 @@ function App() {
     acceptAuth,
     () => {
       setAccessRevision((value) => value + 1);
-      if (
-        actor?.portal === "staff" &&
-        staffWorkspaceRole(actor) === "assistant"
-      ) {
+      if (actor?.portal === "staff" && workRole === "assistant") {
         setReceptionAccessPending(true);
         return;
       }
@@ -286,7 +287,7 @@ function App() {
       setWorkflowContext(null);
       historyContexts.current.clear();
     },
-    !administrative && staffWorkspaceRole(actor) === "doctor",
+    doctor,
   );
   useEffect(() => {
     const unauthorized = (event: Event) => {
@@ -409,9 +410,13 @@ function App() {
   }, []);
   useEffect(() => {
     const pop = (event: PopStateEvent) => {
-      const next = readWorkspaceLocation();
+      const requested = readWorkspaceLocation();
+      const next = actor
+        ? resolveWorkspaceLocation(actor, requested)
+        : requested;
       const selected =
-        staffWorkspaceRole(actor) === "doctor" && next.page === "clinical"
+        activeWorkspaceRole(actor, next) === "doctor" &&
+        next.page === "clinical"
           ? null
           : historyContexts.current.get(event.state?.praxisrxEntry) || null;
       setWorkflowContext(selected);
@@ -421,7 +426,7 @@ function App() {
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
   }, [actor]);
-  const nav = workspaceNavigation(actor, location.surface);
+  const nav = workspaceNavigation(actor, location.surface, workRole);
   const active = page;
   const pageTitle = workspacePageTitle(active, lang, t);
   const policyReviewRequired =
@@ -445,7 +450,7 @@ function App() {
       (actor?.portal === "staff" && active === "dashboard") ||
       (doctor && ["collections", "clinical", "records"].includes(active)) ||
       (administrative && active !== "administration"));
-  const surfaceTitle = workspaceTitle(actor, location.surface, lang);
+  const surfaceTitle = workspaceTitle(actor, location.surface, lang, workRole);
   useEffect(() => {
     if (location.surface === "admin")
       window.scrollTo({ top: 0, left: 0, behavior: "instant" });
@@ -460,7 +465,8 @@ function App() {
     if (
       view.surface !== location.surface ||
       view.page !== location.page ||
-      view.section !== location.section
+      view.section !== location.section ||
+      view.workspace !== location.workspace
     )
       setView(location);
     if (location.surface === "work") operationalLocation.current = location;
@@ -471,12 +477,14 @@ function App() {
     location.surface,
     location.page,
     location.section,
+    location.workspace,
   ]);
   const navigate = (id: string, selected?: Row) => {
     if (!actor) return;
     const [destination, query = ""] = id.split("?");
     const next = resolveWorkspaceLocation(actor, {
       surface: location.surface,
+      workspace: location.workspace,
       page: destination,
       section: new URLSearchParams(query).get("section") || undefined,
     });
@@ -496,21 +504,34 @@ function App() {
     pushLocation(next, nextContext);
     setMobile(false);
   };
-  const switchWorkspace = () => {
+  const switchWorkspace = (target?: StaffWorkspaceRole) => {
+    if (!actor) return;
+    const administrator = staffWorkspaceRole(actor) === "admin";
     if (
-      !actor ||
-      !canUseAdministration(actor) ||
-      staffWorkspaceRole(actor) === "admin"
+      administrator &&
+      target !== "admin" &&
+      (!target || !administratorWorkspaces(actor).includes(target))
     )
       return;
+    if (!administrator && !canUseAdministration(actor)) return;
     const next = resolveWorkspaceLocation(
       actor,
-      administrative
-        ? operationalLocation.current
-        : { surface: "admin", page: "administration" },
+      administrator
+        ? target === "admin"
+          ? { surface: "admin", page: "administration" }
+          : {
+              surface: "work",
+              page: "dashboard",
+              workspace: target as "doctor" | "assistant",
+            }
+        : administrative
+          ? operationalLocation.current
+          : { surface: "admin", page: "administration" },
     );
     const resetClinicalSelection =
-      staffWorkspaceRole(actor) === "doctor" && next.page === "clinical";
+      administrator ||
+      (activeWorkspaceRole(actor, next) === "doctor" &&
+        next.page === "clinical");
     if (resetClinicalSelection) {
       setWorkflowContext(null);
       setClinicalContext(null);
@@ -533,6 +554,7 @@ function App() {
     lang,
     t,
     actor,
+    activeWorkspaceRole: workRole,
     online,
     refresh,
     epochs,
@@ -624,7 +646,7 @@ function App() {
     ? ShieldCheck
     : actor?.portal === "guardian"
       ? HeartPulse
-      : staffWorkspaceRole(actor) === "doctor"
+      : workRole === "doctor"
         ? Stethoscope
         : UsersRound;
   const header = (
@@ -655,6 +677,7 @@ function App() {
                     : reception
                       ? resolveWorkspaceLocation(actor, {
                           surface: "work",
+                          workspace: location.workspace,
                           page: "dashboard",
                         }).page
                       : "dashboard",
@@ -670,42 +693,110 @@ function App() {
         )
       }
       workspaceSwitch={
-        actor &&
-        canUseAdministration(actor) &&
-        staffWorkspaceRole(actor) !== "admin" && (
-          <button
-            className="workspace-switch"
-            onClick={switchWorkspace}
-            title={
-              lang === "ar"
-                ? administrative
-                  ? "العودة إلى مساحة عملي"
-                  : "فتح مساحة الإدارة"
-                : administrative
-                  ? "Return to my workspace"
-                  : "Open administration workspace"
-            }
-            aria-label={
-              lang === "ar"
-                ? administrative
-                  ? "العودة إلى مساحة عملي"
-                  : "فتح مساحة الإدارة"
-                : administrative
-                  ? "Return to my workspace"
-                  : "Open administration workspace"
-            }
-          >
-            <ArrowLeftRight size={21} aria-hidden="true" />
-            <span>
-              {lang === "ar"
-                ? administrative
-                  ? "العودة إلى مساحة العمل"
-                  : "مساحة الإدارة"
-                : administrative
-                  ? "Return to my workspace"
-                  : "Administration"}
-            </span>
-          </button>
+        actor && staffWorkspaceRole(actor) === "admin" ? (
+          <>
+            {(
+              [
+                "admin",
+                ...administratorWorkspaces(actor),
+              ] as StaffWorkspaceRole[]
+            )
+              .filter(
+                (target) => target !== (administrative ? "admin" : workRole),
+              )
+              .map((target) => {
+                const label =
+                  lang === "ar"
+                    ? "فتح " +
+                      workspaceTitle(
+                        actor,
+                        target === "admin" ? "admin" : "work",
+                        lang,
+                        target,
+                      )
+                    : `Open ${target === "admin" ? "administration" : target === "doctor" ? "doctor" : "reception"} workspace`;
+                return (
+                  <button
+                    key={target}
+                    className="workspace-switch"
+                    onClick={() => switchWorkspace(target)}
+                    title={label}
+                    aria-label={label}
+                  >
+                    <ArrowLeftRight size={21} aria-hidden="true" />
+                    <span>
+                      {workspaceTitle(
+                        actor,
+                        target === "admin" ? "admin" : "work",
+                        lang,
+                        target,
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+          </>
+        ) : (
+          actor &&
+          canUseAdministration(actor) &&
+          staffWorkspaceRole(actor) !== "admin" && (
+            <button
+              className="workspace-switch"
+              onClick={() => switchWorkspace()}
+              title={
+                lang === "ar"
+                  ? administrative
+                    ? "العودة إلى مساحة عملي"
+                    : "فتح مساحة الإدارة"
+                  : administrative
+                    ? "Return to my workspace"
+                    : "Open administration workspace"
+              }
+              aria-label={
+                lang === "ar"
+                  ? administrative
+                    ? "العودة إلى مساحة عملي"
+                    : "فتح مساحة الإدارة"
+                  : administrative
+                    ? "Return to my workspace"
+                    : "Open administration workspace"
+              }
+            >
+              <ArrowLeftRight size={21} aria-hidden="true" />
+              <span>
+                {lang === "ar"
+                  ? administrative
+                    ? "العودة إلى مساحة العمل"
+                    : "مساحة الإدارة"
+                  : administrative
+                    ? "Return to my workspace"
+                    : "Administration"}
+              </span>
+            </button>
+          )
+        )
+      }
+      center={
+        actor && (
+          <>
+            <div className={"connection " + (!online ? "disconnected" : "")}>
+              {online ? <Wifi size={15} /> : <WifiOff size={15} />}
+              <span
+                className={live ? "live-indicator" : "live-reconnecting"}
+                title={
+                  lang === "ar"
+                    ? live
+                      ? "التحديث المباشر متصل"
+                      : "إعادة اتصال التحديث المباشر"
+                    : live
+                      ? "Live updates connected"
+                      : "Reconnecting live updates"
+                }
+              />
+              <span>{t(online ? "online" : "offline")}</span>
+            </div>
+            {installControl}
+          </>
         )
       }
       menu={
@@ -727,27 +818,6 @@ function App() {
         )
       }
     >
-      {actor && (
-        <>
-          <div className={"connection " + (!online ? "disconnected" : "")}>
-            {online ? <Wifi size={15} /> : <WifiOff size={15} />}
-            <span
-              className={live ? "live-indicator" : "live-reconnecting"}
-              title={
-                lang === "ar"
-                  ? live
-                    ? "التحديث المباشر متصل"
-                    : "إعادة اتصال التحديث المباشر"
-                  : live
-                    ? "Live updates connected"
-                    : "Reconnecting live updates"
-              }
-            />
-            <span>{t(online ? "online" : "offline")}</span>
-          </div>
-          {installControl}
-        </>
-      )}
       {!actor && installControl}
       {controls}
       {actor && (
@@ -916,7 +986,28 @@ function App() {
                 )}
                 <div className="workspace">
                   <main className="workspace-main">
-                    <PageHeadingScope title={displayedPageTitle}>
+                    <PageHeadingScope
+                      title={displayedPageTitle}
+                      banner={
+                        (reception || doctor) && !actor.mustChangePassword
+                      }
+                      home={
+                        (reception || doctor) &&
+                        (active !== "dashboard" || profileOpen)
+                          ? {
+                              label:
+                                lang === "ar"
+                                  ? "العودة إلى الرئيسية"
+                                  : "Back to home",
+                              rtl: lang === "ar",
+                              onClick: () => {
+                                setProfileOpen(false);
+                                navigate("dashboard");
+                              },
+                            }
+                          : undefined
+                      }
+                    >
                       {!ownsPageHeading && (
                         <PageHeading
                           title={displayedPageTitle}
@@ -1065,6 +1156,7 @@ function Content({
   section?: string;
 }) {
   const { actor } = useApp();
+  const role = useActiveWorkspaceRole();
   if (administrative && page !== "administration")
     return (
       <AdministrationApplication id={page} section={section} clinic={clinic} />
@@ -1086,7 +1178,7 @@ function Content({
         </ApplicationBoundary>
       );
     case "dashboard":
-      return staffWorkspaceRole(actor) === "assistant" ? (
+      return role === "assistant" ? (
         <ReceptionHome clinic={clinic} />
       ) : (
         <StaffHome clinic={clinic} />
@@ -1302,4 +1394,6 @@ function Attribution({
     </footer>
   );
 }
+const stopPlaceholderAlignment = observePlaceholderAlignment();
+if (import.meta.hot) import.meta.hot.dispose(stopPlaceholderAlignment);
 createRoot(document.getElementById("root")!).render(<App />);

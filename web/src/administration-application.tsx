@@ -95,21 +95,23 @@ export function AdministrationApplication({
               </>
             )}
           </div>
-          <PageHeading
-            className="administration-app-title"
-            title={application.title[index]}
-            description={application.description[index]}
-            Icon={application.icon}
-            actions={
-              <button
-                className="administration-back"
-                onClick={() => navigate?.("administration")}
-              >
-                <Back size={19} aria-hidden="true" />
-                {ar ? "العودة إلى الإدارة" : "Back to administration"}
-              </button>
-            }
-          />
+          <PageHeadingScope banner>
+            <PageHeading
+              className="administration-app-title"
+              title={application.title[index]}
+              description={application.description[index]}
+              Icon={application.icon}
+              actions={
+                <button
+                  className="administration-back page-heading-home"
+                  onClick={() => navigate?.("administration")}
+                >
+                  <Back size={19} aria-hidden="true" />
+                  {ar ? "العودة إلى الرئيسية" : "Back to home"}
+                </button>
+              }
+            />
+          </PageHeadingScope>
           {application.sections.length > 0 && (
             <nav
               className="administration-app-tabs administration-app-navigation"
@@ -122,16 +124,20 @@ export function AdministrationApplication({
               >
                 {ar ? "الرئيسية" : "Home"}
               </button>
-              {sections.map((item) => (
-                <button
-                  key={item.id}
-                  className={selected?.id === item.id ? "active" : ""}
-                  aria-current={selected?.id === item.id ? "page" : undefined}
-                  onClick={() => navigate?.(`${id}?section=${item.id}`)}
-                >
-                  {item.title[index]}
-                </button>
-              ))}
+              {sections.map((item) => {
+                const Icon = item.icon || application.icon;
+                return (
+                  <button
+                    key={item.id}
+                    className={selected?.id === item.id ? "active" : ""}
+                    aria-current={selected?.id === item.id ? "page" : undefined}
+                    onClick={() => navigate?.(`${id}?section=${item.id}`)}
+                  >
+                    <Icon size={18} aria-hidden="true" />
+                    <span>{item.title[index]}</span>
+                  </button>
+                );
+              })}
             </nav>
           )}
         </div>
@@ -175,27 +181,16 @@ export function AdministrationApplication({
             </section>
           </>
         ) : (
-          <>
-            {selected && (
-              <PageHeading
-                className="administration-section-heading"
-                level={2}
-                title={selected.title[index]}
-                description={selected.description[index]}
-                Icon={selected.icon || application.icon}
-              />
-            )}
-            <section
-              className="administration-app-content"
-              key={`${id}|${selected?.id || ""}`}
+          <section
+            className="administration-app-content"
+            key={`${id}|${selected?.id || ""}`}
+          >
+            <PageHeadingScope
+              title={selected?.title[index] || application.title[index]}
             >
-              <PageHeadingScope
-                title={selected?.title[index] || application.title[index]}
-              >
-                {view()}
-              </PageHeadingScope>
-            </section>
-          </>
+              {view()}
+            </PageHeadingScope>
+          </section>
         )}
       </div>
     </ApplicationScope>

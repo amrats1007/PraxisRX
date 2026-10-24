@@ -27,5 +27,5 @@ func holidayErrorMessage(details any, lang int) string {
 	if lang == 1 {
 		return "Cannot " + label[1] + " on " + day + ": the clinic is on holiday."
 	}
-	return "لا يُسمح بـ" + label[0] + " بتاريخ " + day + " لأنه يوم إجازة للعيادة."
+	return "لا يُسمح بـ" + label[0] + " بتاريخ " + day + " لأنه يوم أجازة للعيادة."
 }

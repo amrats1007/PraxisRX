@@ -568,6 +568,7 @@
   margin: 0;
   padding: 0;
   border: 0;
+  border-radius: 0;
   background: transparent;
   color: var(--navy);
   font-size: var(--font-size-label);
@@ -762,6 +763,10 @@
   justify-content: flex-end;
   flex-wrap: nowrap;
   gap: 5px;
+}
+
+.reception-desk .reception-appointment-attendance .form-actions {
+  padding-block-start: 0;
 }
 
 .reception-desk .reception-list-table .reception-visit-icon-actions {

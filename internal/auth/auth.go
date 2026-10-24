@@ -349,7 +349,7 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	a := core.Actor{ID: core.ID(), Name: b.DoctorName, Portal: "staff", Permissions: append([]string{}, Permissions...)}
+	a := core.Actor{ID: core.ID(), Name: strings.TrimSpace(b.DoctorName), Portal: "staff", WorkspaceRole: "admin", Permissions: append([]string{}, Permissions...)}
 	_, err = s.e.Command(r.Context(), a, core.Key(r), "clinic.setup", "", map[string]any{"username": b.Username, "clinic": b.Clinic, "schedule": b.Schedule}, func(tx *sql.Tx) (any, error) {
 		var n int
 		if err := tx.QueryRow("SELECT COUNT(*) FROM users WHERE portal='staff'").Scan(&n); err != nil {
@@ -366,10 +366,13 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 				return nil, core.E("configuration_required", 400)
 			}
 		}
-		if _, err := tx.Exec("INSERT INTO users(id,portal,username,name,password_hash,permissions,created_at) VALUES(?,?,?,?,?,?,?)", a.ID, a.Portal, strings.ToLower(b.Username), a.Name, hash, core.JSON(a.Permissions), core.Time(s.e.Now())); err != nil {
+		if _, err := tx.Exec("INSERT INTO users(id,portal,username,name,name_en,password_hash,permissions,created_at) VALUES(?,?,?,?,?,?,?,?)", a.ID, a.Portal, strings.ToLower(b.Username), a.Name, strings.TrimSpace(b.Clinic.PhysicianNameEn), hash, core.JSON(a.Permissions), core.Time(s.e.Now())); err != nil {
 			return nil, err
 		}
-		defaults := map[string]any{"clinic": b.Clinic, "schedule": b.Schedule, "vitals": map[string]any{"fields": []map[string]any{{"key": "chiefComplaint", "nameAr": "الشكوى الرئيسية", "nameEn": "Chief complaint", "required": true}, {"key": "weight", "nameAr": "الوزن", "nameEn": "Weight", "unit": "kg", "required": true}, {"key": "temperature", "nameAr": "درجة الحرارة", "nameEn": "Temperature", "unit": "°C", "required": true}, {"key": "height", "nameAr": "الطول", "nameEn": "Height", "unit": "cm", "required": false}}}, "paymentChannels": []any{}, "refundPolicy": map[string]any{"requiresApproval": true}, "security": map[string]any{"remoteStaffEnabled": false, "remoteGuardianEnabled": false}, "backup": map[string]any{"intervalMinutes": 15, "cloudR2Enabled": false}}
+		if err := saveWorkspaceRole(tx, a.ID, a.WorkspaceRole); err != nil {
+			return nil, err
+		}
+		defaults := map[string]any{"clinic": b.Clinic, "schedule": b.Schedule, "vitals": measurements.DefaultSettings(), "paymentChannels": []any{}, "refundPolicy": map[string]any{"requiresApproval": true}, "security": map[string]any{"remoteStaffEnabled": false, "remoteGuardianEnabled": false}, "backup": map[string]any{"intervalMinutes": 15, "cloudR2Enabled": false}}
 		clinicWithIDs, clinicErr := config.ClinicCollectionIDs(json.RawMessage(core.JSON(b.Clinic)))
 		if clinicErr != nil {
 			return nil, core.E("invalid_configuration", 400)
@@ -708,10 +711,14 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	result := map[string]any{}
 	versions := map[string]int64{}
+	vitalsExists := false
 	for rows.Next() {
 		var key, raw string
 		var version int64
 		rows.Scan(&key, &raw, &version)
+		if key == "vitals" {
+			vitalsExists = true
+		}
 		if key == "clinic" {
 			normalized, normalizeErr := config.ClinicCollectionIDs(json.RawMessage(raw))
 			if normalizeErr != nil {
@@ -733,6 +740,12 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 		if projected, allowed := scopedSetting(core.ActorFrom(r.Context()), key, v); allowed {
 			result[key] = projected
 			versions[key] = version
+		}
+	}
+	if !vitalsExists {
+		if projected, allowed := scopedSetting(core.ActorFrom(r.Context()), "vitals", core.DecodeJSON([]byte(core.JSON(measurements.DefaultSettings())))); allowed {
+			result["vitals"] = projected
+			versions["vitals"] = 0
 		}
 	}
 	result["_versions"] = versions

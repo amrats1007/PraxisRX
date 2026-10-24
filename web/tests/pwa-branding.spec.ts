@@ -14,7 +14,7 @@ async function pwaFixture() {
       '<link rel="stylesheet" href="/assets/offline-shell.css">',
   );
   const oldWorker = `
-    const CACHE = "praxisrx-shell-v5";
+    const CACHE = "praxisrx-shell-v6";
     self.addEventListener("install", event => event.waitUntil(
       caches.open(CACHE).then(cache => cache.addAll([
         "/index.html", "/assets/offline-shell.js", "/assets/offline-shell.css"
@@ -44,7 +44,7 @@ async function pwaFixture() {
     else if (path === "/sw.js" || path === "/app/sw.js") {
       type = "text/javascript";
       body = readFileSync(resolve("public/sw.js"));
-    } else if (path === "/app/sw-v5.js") {
+    } else if (path === "/app/sw-v6.js") {
       type = "text/javascript";
       body = oldWorker;
     } else if (path === "/assets/offline-shell.js") {
@@ -231,7 +231,7 @@ test("install metadata refreshes stale branding and survives offline use", async
   }
 });
 
-test("v6 activation retains a working shell without v5 bundles or HTTP cache", async ({
+test("v7 activation retains a working shell without v6 bundles or HTTP cache", async ({
   page: control,
   context,
 }) => {
@@ -241,7 +241,7 @@ test("v6 activation retains a working shell without v5 bundles or HTTP cache", a
     // keeping the old worker alive after its last application client closes.
     await control.goto(fixture.origin + "/control.html");
     await control.evaluate(async () => {
-      await navigator.serviceWorker.register("/app/sw-v5.js", {
+      await navigator.serviceWorker.register("/app/sw-v6.js", {
         scope: "/app/",
       });
     });
@@ -250,14 +250,14 @@ test("v6 activation retains a working shell without v5 bundles or HTTP cache", a
         control.evaluate(async () =>
           (
             await navigator.serviceWorker.getRegistration("/app/")
-          )?.active?.scriptURL.endsWith("/app/sw-v5.js"),
+          )?.active?.scriptURL.endsWith("/app/sw-v6.js"),
         ),
       )
       .toBe(true);
     const oldClient = await context.newPage();
     await oldClient.goto(fixture.origin + "/app/");
     await oldClient.waitForFunction(() =>
-      navigator.serviceWorker.controller?.scriptURL.endsWith("/app/sw-v5.js"),
+      navigator.serviceWorker.controller?.scriptURL.endsWith("/app/sw-v6.js"),
     );
     await control.evaluate(async () => {
       await navigator.serviceWorker.register("/app/sw.js", { scope: "/app/" });
@@ -283,7 +283,7 @@ test("v6 activation retains a working shell without v5 bundles or HTTP cache", a
       .toBe(true);
     await expect
       .poll(() => control.evaluate(() => caches.keys()))
-      .toEqual(["praxisrx-shell-v6"]);
+      .toEqual(["praxisrx-shell-v7"]);
     expect(
       fixture.requested.filter((path) => path.startsWith("/api/")),
     ).toEqual([]);
@@ -299,7 +299,7 @@ test("v6 activation retains a working shell without v5 bundles or HTTP cache", a
       "rgb(8, 119, 120)",
     );
     const cachedPaths = await offline.evaluate(async () =>
-      (await (await caches.open("praxisrx-shell-v6")).keys()).map(
+      (await (await caches.open("praxisrx-shell-v7")).keys()).map(
         (entry) => new URL(entry.url).pathname,
       ),
     );

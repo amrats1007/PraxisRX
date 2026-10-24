@@ -258,7 +258,11 @@ export function FamilyMessageComposer({ thread }: { thread: Row }) {
             : "Send reviewed message"}
       </button>
       {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
+      {notice && (
+        <p className="callout" role="status">
+          {notice}
+        </p>
+      )}
     </form>
   );
 }

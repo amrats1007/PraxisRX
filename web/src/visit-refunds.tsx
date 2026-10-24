@@ -231,14 +231,14 @@ function VisitRefundRequest({
           )}
       </State>
       {unresolved && (
-        <p role="status">
+        <p className="callout" role="status">
           {ar ? "مبلغ الطلب السابق: " : "Original requested amount: "}
           {money(Number(attempt?.body.amountMinor) || 0, lang)}
         </p>
       )}
       {done && !recovery ? (
         <>
-          <p role="status">
+          <p className="callout" role="status">
             {ar
               ? "تم تقديم طلب الاسترداد للمراجعة."
               : "Refund request submitted for review."}

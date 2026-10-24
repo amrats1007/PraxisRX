@@ -141,7 +141,9 @@ export function ReceptionRefundDialog({
       </State>
       {done && !recovery ? (
         <>
-          <p role="status">{ar ? "تم تسجيل الاسترداد." : "Refund recorded."}</p>
+          <p className="callout" role="status">
+            {ar ? "تم تسجيل الاسترداد." : "Refund recorded."}
+          </p>
           {ready && available > 0 && (
             <button type="button" onClick={startAnother}>
               {ar ? "استرداد آخر" : "Another refund"}

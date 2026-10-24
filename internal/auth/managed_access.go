@@ -161,7 +161,7 @@ func (s *Service) managedUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback()
-	rows, err := tx.QueryContext(r.Context(), "SELECT u.id,u.portal,u.username,u.name,u.phone,u.address,u.identity,u.permissions,u.active,u.must_change,COALESCE(w.workspace_role,'') FROM users u LEFT JOIN staff_workspace_roles w ON w.user_id=u.id ORDER BY u.name")
+	rows, err := tx.QueryContext(r.Context(), "SELECT u.id,u.portal,u.username,u.name,u.name_en,u.phone,u.address,u.identity,u.permissions,u.active,u.must_change,COALESCE(w.workspace_role,'') FROM users u LEFT JOIN staff_workspace_roles w ON w.user_id=u.id ORDER BY u.name")
 	if err != nil {
 		core.Fail(w, r, err)
 		return
@@ -169,9 +169,9 @@ func (s *Service) managedUsers(w http.ResponseWriter, r *http.Request) {
 	result := []map[string]any{}
 	a := core.ActorFrom(r.Context())
 	for rows.Next() {
-		var id, portal, username, name, phone, address, identity, raw, role string
+		var id, portal, username, name, nameEn, phone, address, identity, raw, role string
 		var active, must int
-		if err = rows.Scan(&id, &portal, &username, &name, &phone, &address, &identity, &raw, &active, &must, &role); err != nil {
+		if err = rows.Scan(&id, &portal, &username, &name, &nameEn, &phone, &address, &identity, &raw, &active, &must, &role); err != nil {
 			break
 		}
 		if a.ApplicationLevels != nil && core.RequireApplicationLevel(a, accountApplication(portal, role), 1) != nil {
@@ -179,7 +179,7 @@ func (s *Service) managedUsers(w http.ResponseWriter, r *http.Request) {
 		}
 		var p []string
 		json.Unmarshal([]byte(raw), &p)
-		result = append(result, map[string]any{"id": id, "portal": portal, "username": username, "name": name, "phone": phone, "address": address, "identity": identity, "permissions": p, "active": active == 1, "mustChangePassword": must == 1, "workspaceRole": role})
+		result = append(result, map[string]any{"id": id, "portal": portal, "username": username, "name": name, "nameEn": nameEn, "phone": phone, "address": address, "identity": identity, "permissions": p, "active": active == 1, "mustChangePassword": must == 1, "workspaceRole": role})
 	}
 	if err == nil {
 		err = rows.Err()
@@ -220,6 +220,7 @@ func (s *Service) access(w http.ResponseWriter, r *http.Request) {
 		WorkspaceRole     *string                 `json:"workspaceRole,omitempty"`
 		Username          *string                 `json:"username,omitempty"`
 		Name              *string                 `json:"name,omitempty"`
+		NameEn            *string                 `json:"nameEn,omitempty"`
 		Phone             *string                 `json:"phone,omitempty"`
 		Address           *string                 `json:"address,omitempty"`
 		Identity          *string                 `json:"identity,omitempty"`
@@ -247,6 +248,13 @@ func (s *Service) access(w http.ResponseWriter, r *http.Request) {
 	if b.Name != nil {
 		*b.Name = strings.TrimSpace(*b.Name)
 		if *b.Name == "" {
+			core.Fail(w, r, core.E("invalid_input", 400))
+			return
+		}
+	}
+	if b.NameEn != nil {
+		*b.NameEn = strings.TrimSpace(*b.NameEn)
+		if len(*b.NameEn) > 1000 {
 			core.Fail(w, r, core.E("invalid_input", 400))
 			return
 		}
@@ -307,7 +315,7 @@ func (s *Service) access(w http.ResponseWriter, r *http.Request) {
 		if b.ApplicationAccess != nil {
 			expected = &b.ApplicationAccess.Version
 		}
-		if (current.Managed || b.ApplicationAccess != nil || b.Name != nil || b.Username != nil || b.Phone != nil || b.Identity != nil || b.Address != nil) && expected == nil {
+		if (current.Managed || b.ApplicationAccess != nil || b.Name != nil || b.NameEn != nil || b.Username != nil || b.Phone != nil || b.Identity != nil || b.Address != nil) && expected == nil {
 			return nil, core.E("conflict", 409)
 		}
 		if expected != nil && *expected != version {
@@ -356,7 +364,7 @@ func (s *Service) access(w http.ResponseWriter, r *http.Request) {
 		if b.Active != nil {
 			nextActive = *b.Active
 		}
-		if _, err = tx.Exec("UPDATE users SET permissions=?,active=?,username=COALESCE(?,username),name=COALESCE(?,name),phone=COALESCE(?,phone),address=COALESCE(?,address),identity=COALESCE(?,identity) WHERE id=?", core.JSON(permissions), nextActive, b.Username, b.Name, b.Phone, b.Address, b.Identity, id); err != nil {
+		if _, err = tx.Exec("UPDATE users SET permissions=?,active=?,username=COALESCE(?,username),name=COALESCE(?,name),name_en=COALESCE(?,name_en),phone=COALESCE(?,phone),address=COALESCE(?,address),identity=COALESCE(?,identity) WHERE id=?", core.JSON(permissions), nextActive, b.Username, b.Name, b.NameEn, b.Phone, b.Address, b.Identity, id); err != nil {
 			return nil, err
 		}
 		if b.WorkspaceRole != nil {

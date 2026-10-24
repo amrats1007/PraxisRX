@@ -68,6 +68,36 @@ async function fixture(
 }
 
 for (const lang of ["ar", "en"] as const)
+  for (const width of [1440, 390])
+    test(`${lang} booking patient names stay passive while explicit edit remains available at ${width}px`, async ({
+      page,
+    }) => {
+      const f = await fixture(page, { lang });
+      await page.setViewportSize({ width, height: 1200 });
+      const row = f.panel.locator("tbody tr").first();
+      const name = row.locator(".reception-child");
+      await expect(name).toBeVisible();
+      await name.click();
+      await expect(page.locator("#reception-registration-dialog")).toHaveCount(
+        0,
+      );
+      await expect(row.locator("button.reception-child")).toHaveCount(0);
+      expect(f.mutations).toHaveLength(0);
+      await row.locator(".reception-action-menu > summary").click();
+      await page
+        .locator(".reception-action-menu-items")
+        .getByRole("button", {
+          name: lang === "ar" ? "تعديل الزيارة" : "Edit visit",
+          exact: true,
+        })
+        .click();
+      await expect(
+        page.locator("#reception-registration-dialog"),
+      ).toBeVisible();
+      expect(f.mutations).toHaveLength(0);
+    });
+
+for (const lang of ["ar", "en"] as const)
   for (const [context, attendance] of [
     ["linked visit", { visitId: "attended-visit" }],
     ["booking arrival", { arrivedAt: "2026-10-13T08:55:00Z" }],

@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { api, type Row } from "./api";
 import { useApp } from "./ui";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
+import { FormEditingContext } from "./form-record-state";
 import Modal from "./modal";
 import {
   ApplicationScope,
@@ -59,6 +60,8 @@ export function PreparationForm({
   retryAction,
   beforeSubmit,
   actionControls,
+  recordClosed = false,
+  onCancel,
 }: {
   draftKey: string;
   stage: ReceptionCommandStage;
@@ -95,6 +98,8 @@ export function PreparationForm({
   retryAction?: { label: ReactNode; className?: string };
   beforeSubmit?: () => Promise<unknown>;
   actionControls?: ReactNode;
+  recordClosed?: boolean;
+  onCancel?: () => void;
 }) {
   const app = useApp(),
     { actor, receptionDrafts, receptionAccessPending, online, lang, changed } =
@@ -103,7 +108,14 @@ export function PreparationForm({
   const applicationId = commandApplication(stage);
   const edit = useFormEditMode(
     editFirst,
-    JSON.stringify([actor?.id, app.accessRevision, draftKey, section, version]),
+    JSON.stringify([
+      actor?.id,
+      app.accessRevision,
+      draftKey,
+      section,
+      version,
+      recordClosed,
+    ]),
     applicationId,
   );
   const applicationAccess = useApplicationMutation(applicationId);
@@ -164,6 +176,29 @@ export function PreparationForm({
       version !== undefined &&
       draft.versions[section] !== version;
   const form = useRef<HTMLFormElement>(null);
+  const [cancelEpoch, setCancelEpoch] = useState(0);
+  const cancelEdit = () => {
+    if (busy || unresolved || recordClosed) return;
+    draft.sections[section] = { ...initial };
+    delete draft.versions["dirty:" + section];
+    setError("");
+    edit.end();
+    render((value) => value + 1);
+    setCancelEpoch((value) => value + 1);
+    onCancel?.();
+  };
+  const cancelAction = editFirst &&
+    !edit.locked &&
+    !unresolved &&
+    !recordClosed && (
+      <button
+        type="button"
+        disabled={busy || !online || !applicationWritable}
+        onClick={cancelEdit}
+      >
+        {ar ? "إلغاء" : "Cancel"}
+      </button>
+    );
   useEffect(() => {
     if (!allowed || !form.current) return;
     for (const [name, value] of Object.entries(fields)) {
@@ -345,13 +380,15 @@ export function PreparationForm({
                   edit.locked
                 }
               >
-                {children}
+                <Fragment key={cancelEpoch}>{children}</Fragment>
               </fieldset>
               {submitTarget && formId ? (
                 createPortal(
-                  <>
+                  <FormEditingContext.Provider
+                    value={!editFirst || !edit.locked}
+                  >
                     {actionControls}
-                    {edit.locked ? (
+                    {recordClosed ? null : edit.locked ? (
                       <FormEditButton
                         lang={lang}
                         className={submitClassName}
@@ -385,42 +422,51 @@ export function PreparationForm({
                         {label}
                       </button>
                     )}
-                  </>,
+                    {cancelAction}
+                  </FormEditingContext.Provider>,
                   submitTarget,
                 )
               ) : (
                 <div className="form-actions">
-                  {actionControls}
-                  {edit.locked ? (
-                    <FormEditButton
-                      lang={lang}
-                      className={submitClassName}
-                      onClick={edit.begin}
-                      disabled={
-                        busy || !online || !applicationWritable || !!unresolved
-                      }
-                    />
-                  ) : (
-                    <button
-                      type="submit"
-                      className={submitClassName}
-                      aria-label={submitLabel}
-                      title={
-                        newAttemptDisabled
-                          ? newAttemptDisabledReason
-                          : submitLabel
-                      }
-                      disabled={
-                        busy ||
-                        !online ||
-                        !applicationWritable ||
-                        !!unresolved ||
-                        newAttemptDisabled
-                      }
-                    >
-                      {label}
-                    </button>
-                  )}
+                  <FormEditingContext.Provider
+                    value={!editFirst || !edit.locked}
+                  >
+                    {actionControls}
+                    {recordClosed ? null : edit.locked ? (
+                      <FormEditButton
+                        lang={lang}
+                        className={submitClassName}
+                        onClick={edit.begin}
+                        disabled={
+                          busy ||
+                          !online ||
+                          !applicationWritable ||
+                          !!unresolved
+                        }
+                      />
+                    ) : (
+                      <button
+                        type="submit"
+                        className={submitClassName}
+                        aria-label={submitLabel}
+                        title={
+                          newAttemptDisabled
+                            ? newAttemptDisabledReason
+                            : submitLabel
+                        }
+                        disabled={
+                          busy ||
+                          !online ||
+                          !applicationWritable ||
+                          !!unresolved ||
+                          newAttemptDisabled
+                        }
+                      >
+                        {label}
+                      </button>
+                    )}
+                    {cancelAction}
+                  </FormEditingContext.Provider>
                 </div>
               )}
             </form>

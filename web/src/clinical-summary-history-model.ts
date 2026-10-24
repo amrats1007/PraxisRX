@@ -1,6 +1,7 @@
 import { parse, type Row } from "./api";
 import { hasMeasurementValue } from "./intake-measurements";
 import { clinicalVisitTime } from "./clinical-tab-history-model";
+import { orderedMeasurementEntries } from "./measurement-order";
 
 export function currentSummaryRecords(rows: Row[], kind: string) {
   const matching = rows.filter((row) => row.kind === kind);
@@ -14,8 +15,14 @@ export function currentSummaryRecords(rows: Row[], kind: string) {
     );
 }
 
-export function summaryMeasurements(visit?: Row): [string, Row][] {
-  return Object.entries(parse(visit?.observations) || {})
+export function summaryMeasurements(
+  visit?: Row,
+  fields: Row[] = [],
+): [string, Row][] {
+  return orderedMeasurementEntries(
+    Object.entries(parse(visit?.observations) || {}),
+    fields,
+  )
     .map(
       ([key, value]) =>
         [

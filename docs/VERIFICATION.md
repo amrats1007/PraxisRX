@@ -1,5 +1,7 @@
 # Current 1.0.0 and historical verification
 
+Performance work and its measured acceptance limits are recorded separately in [Clinic performance verification, 2026-10-24](superpowers/verification/2026-10-24-clinic-performance.md). That source-level audit does not rebuild or certify the installers listed below.
+
 Latest verification date: 2026-10-14, Africa/Cairo. The installer supports authenticated offline host updates from a newer setup file. All real product, server, client and package versions remain **1.0.0** until the owner explicitly requests a new release. The canonical output is `bin/installers`. Windows 10/11, x86/x64, optional BitLocker and flexible data/backup storage remain the installer policy. The following section is current; earlier corrections are retained below as historical evidence. Local software/build verification is separate from installation on another PC and physical clinic-host acceptance.
 
 ## Current main integration and rebuilt installers, 2026-10-14
