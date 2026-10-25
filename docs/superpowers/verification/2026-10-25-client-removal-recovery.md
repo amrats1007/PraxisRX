@@ -1,5 +1,7 @@
 # Clinic client removal recovery — 2026-10-25
 
+The subsequent [volume-root follow-up](2026-10-25-client-removal-volume-root.md) supersedes the recovery bundle below after the clinic retry exposed an additional root-directory permission condition.
+
 ## Confirmed cause
 
 The screenshot reference `ERR-A6E86C7257D5` exactly equals the first six bytes of SHA-256 for `retirement parent permits unrelated mutation`. It originates in the clinic client's final receipt-retirement parent validator. Final retirement is reached only after owned effects and network restoration have completed.
