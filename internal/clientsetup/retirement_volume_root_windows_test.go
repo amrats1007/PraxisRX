@@ -51,6 +51,13 @@ func TestRetirementVolumeRootClinicModifyGrant(t *testing.T) {
 	if err := verifyRetirementParentDescriptor(`C:\`, `C:\ProgramData`, installerSID, sd, false); err == nil {
 		t.Fatal("unverified drive root received the volume-root allowance")
 	}
+	noDACL, err := windows.SecurityDescriptorFromString("O:SYG:SYD:NO_ACCESS_CONTROL")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := verifyRetirementParentDescriptor(`C:\`, `C:\ProgramData`, installerSID, noDACL, true); err == nil {
+		t.Fatal("a volume root without a DACL received removal authority")
+	}
 }
 
 func TestRetirementVolumeRootHandleRequiresActualVolumeRoot(t *testing.T) {
