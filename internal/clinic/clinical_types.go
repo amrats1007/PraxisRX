@@ -31,11 +31,7 @@ func validateProfile(p map[string]any) error {
 			if !ok || !required(textField(item, "name")) {
 				return core.E("invalid_profile", 400)
 			}
-			if pair[1] == "allergies" {
-				if !required(textField(item, "reaction")) {
-					return core.E("allergy_reaction_required", 400)
-				}
-			} else {
+			if pair[1] == "chronicConditions" {
 				switch textField(item, "status") {
 				case "active", "resolved", "suspected", "unknown":
 				default:
@@ -178,6 +174,7 @@ func (s *Service) registerTypedClinical(mux *http.ServeMux, mw core.Middleware) 
 			SourceID  string         `json:"sourceId"`
 			Version   int64          `json:"version"`
 			Reason    string         `json:"reason"`
+			Section   *string        `json:"section"`
 		}
 		if e := core.Decode(r, &in); e != nil {
 			core.Fail(w, r, e)
@@ -204,6 +201,9 @@ func (s *Service) registerTypedClinical(mux *http.ServeMux, mw core.Middleware) 
 				}
 			}
 			b := map[string]any{"profile": in.Profile}
+			if in.Section != nil {
+				b["historySection"] = *in.Section
+			}
 			if in.SourceID != "" {
 				b["amendment"] = map[string]any{"sourceId": in.SourceID, "reason": in.Reason}
 			}

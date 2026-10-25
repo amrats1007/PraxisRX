@@ -46,6 +46,9 @@ func SettingsApplications(key string, previous, incoming any) []string {
 		for _, application := range fields {
 			changed[application] = true
 		}
+		if key == "clinicalMasterData" {
+			changed["allergy-conditions"] = true
+		}
 		return applicationNames(changed)
 	}
 	keys := map[string]bool{}
@@ -61,6 +64,14 @@ func SettingsApplications(key string, previous, incoming any) []string {
 		if beforePresent == afterPresent && reflect.DeepEqual(before, after) {
 			continue
 		}
+		if key == "clinicalMasterData" && field == "medicalHistoryFields" {
+			for _, id := range []string{"medical-history", "allergy-conditions"} {
+				if !reflect.DeepEqual(MedicalHistoryApplicationFields(EffectiveMedicalHistoryFields(before), id), MedicalHistoryApplicationFields(EffectiveMedicalHistoryFields(after), id)) {
+					changed[id] = true
+				}
+			}
+			continue
+		}
 		if application := fields[field]; application != "" {
 			changed[application] = true
 		} else {
@@ -68,6 +79,9 @@ func SettingsApplications(key string, previous, incoming any) []string {
 			// has an explicit owner. Current strict validators reject such fields.
 			for _, application := range fields {
 				changed[application] = true
+			}
+			if key == "clinicalMasterData" {
+				changed["allergy-conditions"] = true
 			}
 		}
 	}
@@ -137,6 +151,8 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		}
 	}
 	switch action {
+	case "certificate.renew":
+		add("system-health")
 	case "notification.policy.update":
 		add("notifications")
 	case "access_role.create", "access_role.update", "access_role.delete":

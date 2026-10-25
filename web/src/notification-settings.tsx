@@ -1,3 +1,4 @@
+import { ResourceLoadingText } from "./resource-loading-boundary";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Bell, Eye, History, Settings2, Users, Volume2, X } from "lucide-react";
 import { api, ApiError } from "./api";
@@ -1115,7 +1116,9 @@ function AccountPicker({
           </select>
         </Control>
       </div>
-      {resource.loading && <p role="status">{loadingDataText(ar)}</p>}
+      {resource.loading && (
+        <ResourceLoadingText>{loadingDataText(ar)}</ResourceLoadingText>
+      )}
       {resource.error && (
         <p role="alert">
           {resource.error}{" "}
@@ -1299,7 +1302,7 @@ function RecipientRules({
       return item
         ? `${item.name} · ${item.username}`
         : !currentLookup || lookup.loading
-          ? loadingDataText(ar)
+          ? "—"
           : ar
             ? "حساب غير متاح"
             : "Unavailable account";
@@ -1434,7 +1437,7 @@ function RecipientRules({
         {ar ? "الاستثناءات الحالية في المسودة" : "Current draft exceptions"}
       </h3>
       {(!currentLookup || lookup.loading) && accountIds.length > 0 && (
-        <p role="status">{loadingDataText(ar)}</p>
+        <ResourceLoadingText>{loadingDataText(ar)}</ResourceLoadingText>
       )}
       {currentLookup && lookup.error && <p role="alert">{lookup.error}</p>}
       {!draft.rules.some((rule) => rule.recipient !== "everyone") && (
@@ -1545,7 +1548,7 @@ function PolicyPreview({
       >
         {ar ? "تقييم المسودة" : "Evaluate draft"}
       </button>
-      {busy && <p role="status">{loadingDataText(ar)}</p>}
+      {busy && <ResourceLoadingText>{loadingDataText(ar)}</ResourceLoadingText>}
       {error && <p role="alert">{error}</p>}
       {result && evaluated === key && (
         <div className="notification-settings-rule" aria-live="polite">
@@ -1752,7 +1755,9 @@ function DecisionHistory({
           {resource.error}
         </p>
       )}
-      {resource.loading && <p role="status">{loadingDataText(ar)}</p>}
+      {resource.loading && (
+        <ResourceLoadingText>{loadingDataText(ar)}</ResourceLoadingText>
+      )}
       {resource.data && !resource.data.items.length && (
         <p data-empty-state="true">
           {emptyDataText(

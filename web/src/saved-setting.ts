@@ -23,13 +23,17 @@ export function hasSavedSetting(
       "vaccinationRecommendationFields",
       "vaccinationHistoryFields",
     ].some((field) => value?.[field] !== undefined);
+  if (["medical-history", "allergy-conditions"].includes(applicationId)) {
+    const fields = value?.medicalHistoryFields;
+    // An empty owned partition is a saved configuration that disables it.
+    return Array.isArray(fields);
+  }
   const fields: Record<string, string> = {
     "visit-types": "visitTypes",
     "daily-capacity": "dailyLimits",
     "portal-capacity": "portalLimits",
     medications: "medications",
     examination: "examinationFields",
-    "medical-history": "medicalHistoryFields",
     diagnoses: "diagnoses",
     allergens: "allergens",
     investigations: "investigations",

@@ -21,7 +21,7 @@ func ValidMedicalHistoryFields(fields []ExaminationField) bool {
 	sections := map[string]bool{}
 	for i, field := range checked {
 		switch field.ID {
-		case "allergies", "chronicConditions", "allergyAssessment", "conditionAssessment", "historyFields", "historyAnswers", "historyArchive", "historySettingsVersion", "retainedHistoryEntries":
+		case "allergies", "chronicConditions", "allergyAssessment", "conditionAssessment", "historyFields", "historyAnswers", "historyArchive", "historySettingsVersion", "retainedHistoryEntries", "historySections", "historySection":
 			return false
 		}
 		if field.Type == "allergies" || field.Type == "chronic_conditions" {

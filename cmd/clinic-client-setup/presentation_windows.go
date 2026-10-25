@@ -6,6 +6,8 @@ import (
 	_ "embed"
 	"fmt"
 	"runtime"
+	"strings"
+	"sync"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -73,13 +75,12 @@ func newClientPresentation(dpi int) (_ *clientPresentation, err error) {
 		{&p.small, "Noto Sans Arabic", 13, 400}, {&p.heading, "Noto Sans Arabic SemiBold", 18, 600},
 		{&p.latin, "Inter", 16, 400}, {&p.latinSmall, "Inter", 13, 400},
 		{&p.latinLabel, "Inter SemiBold", 14, 600}, {&p.latinHeading, "Inter SemiBold", 18, 600},
-		{&p.title, "Noto Sans Arabic SemiBold", 22, 600}, {&p.brand, "Inter SemiBold", 24, 600},
-		{&p.latinTitle, "Inter SemiBold", 22, 600},
+		{&p.title, "Noto Sans Arabic SemiBold", 24, 600}, {&p.brand, "Inter SemiBold", 24, 600},
+		{&p.latinTitle, "Inter SemiBold", 24, 600},
 	} {
-		height := int32(-p.px(font.size))
-		*font.dest, _, _ = clientGDI.NewProc("CreateFontW").Call(uintptr(height), 0, 0, 0, uintptr(font.weight), 0, 0, 0, 1, 0, 0, 5, 0, uintptr(unsafe.Pointer(wide(font.face))))
-		if *font.dest == 0 {
-			return nil, fmt.Errorf("create client setup font")
+		*font.dest, err = p.createFont(font.face, font.size, font.weight)
+		if err != nil {
+			return nil, err
 		}
 	}
 	if err = p.setPresentation("ar", false); err != nil {
@@ -88,7 +89,33 @@ func newClientPresentation(dpi int) (_ *clientPresentation, err error) {
 	return p, nil
 }
 
+// CreateFont succeeds even when Windows silently substitutes a face. Confirm
+// the embedded family before any controls use its measured Arabic metrics.
+func (p *clientPresentation) createFont(face string, size, weight int) (uintptr, error) {
+	height := int32(-p.px(size))
+	h, _, _ := clientGDI.NewProc("CreateFontW").Call(uintptr(height), 0, 0, 0, uintptr(weight), 0, 0, 0, 1, 0, 0, 5, 0, uintptr(unsafe.Pointer(wide(face))))
+	if h == 0 {
+		return 0, fmt.Errorf("create client setup font %s", face)
+	}
+	dc, _, _ := clientGDI.NewProc("CreateCompatibleDC").Call(0)
+	if dc == 0 {
+		clientGDI.NewProc("DeleteObject").Call(h)
+		return 0, fmt.Errorf("verify client setup font %s", face)
+	}
+	old, _, _ := clientGDI.NewProc("SelectObject").Call(dc, h)
+	var name [100]uint16
+	clientGDI.NewProc("GetTextFaceW").Call(dc, uintptr(len(name)), uintptr(unsafe.Pointer(&name[0])))
+	clientGDI.NewProc("SelectObject").Call(dc, old)
+	clientGDI.NewProc("DeleteDC").Call(dc)
+	if !strings.EqualFold(windows.UTF16ToString(name[:]), face) {
+		clientGDI.NewProc("DeleteObject").Call(h)
+		return 0, fmt.Errorf("embedded client setup font %s was substituted", face)
+	}
+	return h, nil
+}
+
 func (p *clientPresentation) close() {
+	p.detachNativeControls()
 	for _, h := range []uintptr{p.body, p.label, p.small, p.heading, p.latin, p.latinSmall, p.title, p.brand, p.latinHeading, p.latinLabel, p.latinTitle, p.background, p.surface, p.soft, p.disabled, p.header} {
 		if h != 0 {
 			clientGDI.NewProc("DeleteObject").Call(h)
@@ -103,7 +130,7 @@ func (p *clientPresentation) color(msg uint32, dc, detail uintptr) (uintptr, boo
 	if msg == 0x2b && detail != 0 {
 		return 1, p.drawControl(detail)
 	}
-	if msg != 0x133 && msg != 0x138 && msg != 0x135 {
+	if msg != 0x133 && msg != 0x138 && msg != 0x135 && msg != 0x134 {
 		return 0, false
 	}
 	color, brush, fill := p.colors.Text, p.surface, p.colors.Surface
@@ -133,7 +160,13 @@ type clientDrawItem struct {
 func (p *clientPresentation) drawControl(address uintptr) bool {
 	var d clientDrawItem
 	clientMoveMemory.Call(uintptr(unsafe.Pointer(&d)), address, unsafe.Sizeof(d))
-	if d.DC == 0 || (d.ControlType != 4 && d.ControlType != 5) {
+	if d.DC == 0 {
+		return false
+	}
+	if d.ControlType == 3 && d.ControlID == 10 {
+		return p.drawComboItem(&d)
+	}
+	if d.ControlType != 4 && d.ControlType != 5 {
 		return false
 	}
 	fill, border, text := uintptr(p.colors.Surface), uintptr(p.colors.Border), uintptr(p.colors.Text)
@@ -255,6 +288,13 @@ func (w *wizard) control(parent uintptr, class, text string, style uintptr, x, y
 	if class == "EDIT" {
 		font = p.latinSmall
 	}
+	if class == "COMBOBOX" && id == 10 {
+		style = (style &^ 0x43) | 3 | 0x10 | 0x200 // DROPDOWNLIST, OWNERDRAWFIXED, HASSTRINGS.
+		font = p.body
+		if p.lang == "en" {
+			font = p.latin
+		}
+	}
 	if id == 100 {
 		font = p.heading
 	}
@@ -284,11 +324,12 @@ func (w *wizard) control(parent uintptr, class, text string, style uintptr, x, y
 		p.controlError = fmt.Errorf("create client setup control")
 	}
 	w.controls = append(w.controls, h)
-	if id == 9 {
-		empty := wide("")
-		windows.NewLazySystemDLL("uxtheme.dll").NewProc("SetWindowTheme").Call(h, uintptr(unsafe.Pointer(empty)), uintptr(unsafe.Pointer(empty)))
-	}
 	send.Call(h, 0x30, font, 1)
+	if id == 9 || (class == "COMBOBOX" && id == 10) {
+		if err := p.styleNativeControl(h); err != nil && p.controlError == nil {
+			p.controlError = err
+		}
+	}
 	if id == 99 || id == 107 {
 		// EDIT initially rounds its formatting box using the Windows system
 		// font. Recalculate after selecting our taller Arabic font, otherwise
@@ -306,8 +347,279 @@ func (w *wizard) control(parent uintptr, class, text string, style uintptr, x, y
 		user.NewProc("GetClientRect").Call(h, uintptr(unsafe.Pointer(&rect)))
 		padding := max(0, (rect.Bottom-metrics.Height)/2)
 		rect.Left, rect.Right = int32(p.px(4)), rect.Right-int32(p.px(4))
-		rect.Top, rect.Bottom = padding, rect.Bottom-padding
+		if id == 107 && height > 48 {
+			// Automatic mode has a real multiline summary. Preserve its full
+			// formatting height rather than centering one line in the field.
+			rect.Top = 0
+		} else {
+			rect.Top, rect.Bottom = padding, rect.Bottom-padding
+		}
 		send.Call(h, 0xb3, 0, uintptr(unsafe.Pointer(&rect)))
 	}
 	return h
+}
+
+const clientNativeSubclassID = 0x50585219
+
+var clientNativeControls = struct {
+	sync.Mutex
+	owners   map[uintptr]*clientPresentation
+	callback uintptr
+}{owners: make(map[uintptr]*clientPresentation)}
+
+func init() { clientNativeControls.callback = windows.NewCallback(clientNativeControlProc) }
+
+var clientComctl = windows.NewLazySystemDLL("comctl32.dll")
+
+func (p *clientPresentation) styleNativeControl(h uintptr) error {
+	if h == 0 {
+		return fmt.Errorf("style client setup native control")
+	}
+	if ok, _, _ := clientComctl.NewProc("SetWindowSubclass").Call(h, clientNativeControls.callback, clientNativeSubclassID, 0); ok == 0 {
+		return fmt.Errorf("style client setup native control")
+	}
+	clientNativeControls.Lock()
+	clientNativeControls.owners[h] = p
+	clientNativeControls.Unlock()
+	return nil
+}
+
+func (p *clientPresentation) detachNativeControls() {
+	clientNativeControls.Lock()
+	defer clientNativeControls.Unlock()
+	for h, owner := range clientNativeControls.owners {
+		if owner == p {
+			clientComctl.NewProc("RemoveWindowSubclass").Call(h, clientNativeControls.callback, clientNativeSubclassID)
+			delete(clientNativeControls.owners, h)
+		}
+	}
+}
+
+func clientNativeControlProc(h uintptr, msg uint32, wp, lp, subclass, reference uintptr) uintptr {
+	clientNativeControls.Lock()
+	p := clientNativeControls.owners[h]
+	if msg == 0x82 {
+		delete(clientNativeControls.owners, h)
+	}
+	clientNativeControls.Unlock()
+	if msg == 0x82 {
+		clientComctl.NewProc("RemoveWindowSubclass").Call(h, clientNativeControls.callback, subclass)
+	}
+	if p != nil {
+		switch msg {
+		case 0xf:
+			var paint struct {
+				DC                 uintptr
+				Erase              int32
+				Rect               clientRect
+				Restore, IncUpdate int32
+				Reserved           [32]byte
+			}
+			dc, _, _ := user.NewProc("BeginPaint").Call(h, uintptr(unsafe.Pointer(&paint)))
+			p.paintNativeControl(h, dc)
+			user.NewProc("EndPaint").Call(h, uintptr(unsafe.Pointer(&paint)))
+			return 0
+		case 0x317:
+			if lp&4 != 0 {
+				p.paintNativeControl(h, wp)
+			}
+			return 0
+		case 0x318:
+			p.paintNativeControl(h, wp)
+			return 0
+		case 0x14:
+			return 1
+		}
+	}
+	// Preserve native selection, mouse capture, Space/arrow handling and UIA.
+	result, _, _ := clientComctl.NewProc("DefSubclassProc").Call(h, uintptr(msg), wp, lp)
+	if p != nil && msg != 0x82 {
+		id, _, _ := user.NewProc("GetDlgCtrlID").Call(h)
+		checkbox := id == 9
+		repaint := false
+		switch msg {
+		case 7, 8, 10, 12, 0x30, 0xf1, 0xf5, 0x14e, 0x100, 0x101, 0x128, 0x201, 0x202:
+			repaint = true
+		case 0xf3, 0x1f, 0x200, 0x215, 0x2a1, 0x2a3:
+			repaint = checkbox
+		}
+		if repaint {
+			user.NewProc("InvalidateRect").Call(h, 0, 0)
+			if checkbox {
+				user.NewProc("UpdateWindow").Call(h)
+			}
+		}
+	}
+	return result
+}
+
+func clientComboCaption(h, index uintptr) string {
+	if index == ^uintptr(0) {
+		index, _, _ = send.Call(h, 0x147, 0, 0)
+	}
+	if int32(index) < 0 {
+		return ""
+	}
+	n, _, _ := send.Call(h, 0x149, index, 0)
+	if n > 32767 {
+		return ""
+	}
+	buffer := make([]uint16, n+1)
+	send.Call(h, 0x148, index, uintptr(unsafe.Pointer(&buffer[0])))
+	return windows.UTF16ToString(buffer)
+}
+
+func clientKeyboardFocus(h uintptr) bool {
+	focus, _, _ := user.NewProc("GetFocus").Call()
+	state, _, _ := send.Call(h, 0x129, 0, 0)
+	return focus == h && state&1 == 0
+}
+
+func (p *clientPresentation) paintNativeControl(h, dc uintptr) {
+	if dc == 0 {
+		return
+	}
+	saved, _, _ := clientGDI.NewProc("SaveDC").Call(dc)
+	if saved == 0 {
+		return
+	}
+	defer clientGDI.NewProc("RestoreDC").Call(dc, saved)
+	var r clientRect
+	user.NewProc("GetClientRect").Call(h, uintptr(unsafe.Pointer(&r)))
+	user.NewProc("FillRect").Call(dc, uintptr(unsafe.Pointer(&r)), p.surface)
+	id, _, _ := user.NewProc("GetDlgCtrlID").Call(h)
+	if id == 9 {
+		p.paintCheckbox(h, dc, r)
+		return
+	}
+	border, color, fill := p.colors.ControlBorder, p.colors.Text, p.colors.Surface
+	if enabled, _, _ := user.NewProc("IsWindowEnabled").Call(h); enabled == 0 {
+		color, fill = p.colors.Muted, p.colors.Disabled
+	}
+	if clientKeyboardFocus(h) {
+		border = p.colors.Teal
+	}
+	p.rounded(dc, r, 10, fill, border)
+	caption := r
+	caption.Left += p.px32(12)
+	caption.Right -= p.px32(40)
+	flags := uint32(0x24 | 0x8000)
+	font := p.latin
+	if p.lang == "ar" {
+		flags |= 0x20002
+		font = p.body
+	}
+	p.drawText(dc, clientComboCaption(h, ^uintptr(0)), caption, font, color, flags)
+	x, y := r.Right-p.px32(19), (r.Top+r.Bottom)/2
+	p.polyline(dc, []clientPoint{{x - p.px32(4), y - p.px32(2)}, {x, y + p.px32(2)}, {x + p.px32(4), y - p.px32(2)}}, p.colors.Muted)
+}
+
+type clientPoint struct{ X, Y int32 }
+
+func (p *clientPresentation) polyline(dc uintptr, points []clientPoint, color uint32) {
+	if len(points) == 0 {
+		return
+	}
+	pen, _, _ := clientGDI.NewProc("CreatePen").Call(0, uintptr(max(1, p.px(2))), uintptr(color))
+	if pen == 0 {
+		return
+	}
+	old, _, _ := clientGDI.NewProc("SelectObject").Call(dc, pen)
+	clientGDI.NewProc("Polyline").Call(dc, uintptr(unsafe.Pointer(&points[0])), uintptr(len(points)))
+	clientGDI.NewProc("SelectObject").Call(dc, old)
+	clientGDI.NewProc("DeleteObject").Call(pen)
+	runtime.KeepAlive(points)
+}
+
+func (p *clientPresentation) paintCheckbox(h, dc uintptr, r clientRect) {
+	ink, text := p.colors.Teal, p.colors.Text
+	if enabled, _, _ := user.NewProc("IsWindowEnabled").Call(h); enabled == 0 {
+		ink, text = p.colors.Muted, p.colors.Muted
+	}
+	on, _, _ := send.Call(h, 0xf0, 0, 0)
+	diameter := p.px32(18)
+	box := clientRect{Left: p.px32(6), Top: (r.Bottom - diameter) / 2}
+	box.Right, box.Bottom = box.Left+diameter, box.Top+diameter
+	caption := clientRect{box.Right + p.px32(10), 0, r.Right - p.px32(6), r.Bottom}
+	flags := uint32(0x10)
+	if p.lang == "ar" {
+		box.Left, box.Right = r.Right-p.px32(6)-diameter, r.Right-p.px32(6)
+		caption.Left, caption.Right = p.px32(6), box.Left-p.px32(10)
+		flags |= 0x20002
+	}
+	fill := p.colors.Surface
+	if on == 1 {
+		fill = ink
+	}
+	p.rounded(dc, box, 4, fill, ink)
+	if on == 1 {
+		p.polyline(dc, []clientPoint{{box.Left + p.px32(4), box.Top + p.px32(9)}, {box.Left + p.px32(7), box.Top + p.px32(12)}, {box.Left + p.px32(14), box.Top + p.px32(5)}}, p.colors.PrimaryText)
+	}
+	var buffer [512]uint16
+	getText.Call(h, uintptr(unsafe.Pointer(&buffer[0])), uintptr(len(buffer)))
+	label := windows.UTF16ToString(buffer[:])
+	height := p.textHeight(dc, label, caption.Right-caption.Left, p.labelFont())
+	caption.Top = max(0, (r.Bottom-height)/2)
+	p.drawText(dc, label, caption, p.labelFont(), text, flags)
+	if clientKeyboardFocus(h) {
+		r.Left += p.px32(2)
+		r.Top += p.px32(2)
+		r.Right -= p.px32(2)
+		r.Bottom -= p.px32(2)
+		user.NewProc("DrawFocusRect").Call(dc, uintptr(unsafe.Pointer(&r)))
+	}
+}
+
+func (p *clientPresentation) drawComboItem(d *clientDrawItem) bool {
+	if d.ItemState&0x1000 != 0 {
+		p.paintNativeControl(d.Window, d.DC)
+		return true
+	}
+	r := clientRect(d.Rect)
+	brush := p.surface
+	if d.ItemState&1 != 0 {
+		brush = p.soft
+	}
+	user.NewProc("FillRect").Call(d.DC, uintptr(unsafe.Pointer(&r)), brush)
+	r.Left += p.px32(12)
+	r.Right -= p.px32(12)
+	flags, font := uint32(0x24|0x8000), p.latin
+	if p.lang == "ar" {
+		flags |= 0x20002
+		font = p.body
+	}
+	p.drawText(d.DC, clientComboCaption(d.Window, uintptr(d.ItemID)), r, font, p.colors.Text, flags)
+	return true
+}
+
+// The caller locks its OS thread for the complete native window/message loop.
+// PMv2 is scoped to that thread; older Windows versions retain their context.
+func clientThreadDPIAwareness() func() {
+	proc := user.NewProc("SetThreadDpiAwarenessContext")
+	if proc.Find() != nil {
+		return func() {}
+	}
+	previous, _, _ := proc.Call(^uintptr(3)) // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 (-4).
+	if previous == 0 {
+		return func() {}
+	}
+	return func() { proc.Call(previous) }
+}
+
+func clientWindowDPI(hwnd uintptr) int {
+	if hwnd != 0 {
+		proc := user.NewProc("GetDpiForWindow")
+		if proc.Find() == nil {
+			if dpi, _, _ := proc.Call(hwnd); dpi != 0 {
+				return int(dpi)
+			}
+		}
+	}
+	proc := user.NewProc("GetDpiForSystem")
+	if proc.Find() == nil {
+		if dpi, _, _ := proc.Call(); dpi != 0 {
+			return int(dpi)
+		}
+	}
+	return 96
 }

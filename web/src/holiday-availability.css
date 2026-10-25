@@ -12,6 +12,9 @@
   gap: 0.4rem;
   align-items: stretch;
 }
+.holiday-date-control:dir(rtl) {
+  flex-direction: row-reverse;
+}
 .holiday-date-control input {
   min-width: 0;
   width: 100%;
@@ -21,11 +24,14 @@
   padding: 0.5rem 0.65rem;
 }
 .holiday-calendar {
-  position: absolute;
-  inset-inline-start: 0;
-  top: 100%;
+  position: fixed;
+  inset: auto;
+  margin: 0;
   z-index: 35;
   width: min(22rem, calc(100vw - 2rem));
+  box-sizing: border-box;
+  max-height: calc(100dvh - 1rem);
+  overflow-y: auto;
   padding: 0.85rem;
   border: 1px solid var(--border, #bccbd3);
   background: var(--panel, var(--surface, #fff));
@@ -48,10 +54,12 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 0.2rem;
 }
-.holiday-calendar-grid small {
+.holiday-calendar-weekday {
   text-align: center;
   padding-block: 0.3rem;
   font-size: 0.7rem;
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 .holiday-calendar-grid button {
   display: block;
@@ -99,11 +107,4 @@
 }
 .holiday-error {
   color: var(--text, #15384a);
-}
-@media (max-width: 480px) {
-  .holiday-calendar {
-    position: relative;
-    margin-top: 0.5rem;
-    top: auto;
-  }
 }

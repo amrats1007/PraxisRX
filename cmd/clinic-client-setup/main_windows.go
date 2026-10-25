@@ -25,13 +25,8 @@ var createWindow = user.NewProc("CreateWindowExW")
 var send = user.NewProc("SendMessageW")
 var setText = user.NewProc("SetWindowTextW")
 var getText = user.NewProc("GetWindowTextW")
-var messageBox = user.NewProc("MessageBoxW")
 
 func wide(s string) *uint16 { p, _ := windows.UTF16PtrFromString(s); return p }
-func message(hwnd uintptr, s string, flags uintptr) uintptr {
-	v, _, _ := messageBox.Call(hwnd, uintptr(unsafe.Pointer(wide(s))), uintptr(unsafe.Pointer(wide("PraxisRX — أجهزة العيادة / Clinic client"))), flags)
-	return v
-}
 func elevate(args []string) error {
 	exe, e := os.Executable()
 	if e != nil {
@@ -75,9 +70,19 @@ func parse(args []string) (options, error) {
 	}
 	return o, e
 }
-func run(args []string) error {
+func run(args []string) (result error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
+	restoreDPI := clientThreadDPIAwareness()
+	defer restoreDPI()
+	defer func() {
+		if result != nil && !errors.Is(result, errClientCancelled) {
+			_, _ = showClientDialog(0, nil, clientDialogRequest{Title: clientText("ar", "errorHeading"), Body: clientText("ar", "failed"), Details: clientDiagnosticWithLog("ar", result), Action: clientText("ar", "ok"), Kind: "error"})
+		}
+		if errors.Is(result, errClientCancelled) {
+			result = nil
+		}
+	}()
 	o, e := parse(args)
 	if e != nil {
 		return e
@@ -98,9 +103,6 @@ func run(args []string) error {
 	}
 	w := &wizard{o: o, c: c, n: n, exe: exe, edits: map[int]uintptr{}}
 	if o.staged {
-		if e = n.VerifyStagedTool(context.Background(), exe); e != nil {
-			return e
-		}
 		if e = waitParent(o.parentPID, filepath.Join(n.App, "PraxisRX-Client-Setup.exe")); e != nil {
 			return e
 		}
@@ -109,8 +111,8 @@ func run(args []string) error {
 	}
 	if o.remove {
 		err := w.remove(0)
-		if err != nil {
-			message(0, err.Error(), 0x10)
+		if err == nil && !w.stagedRemoval {
+			_, err = showClientDialog(0, nil, clientDialogRequest{Title: clientText("ar", "infoHeading"), Body: clientText("ar", "removeComplete"), Action: clientText("ar", "ok"), Kind: "info"})
 		}
 		return err
 	}
@@ -118,19 +120,29 @@ func run(args []string) error {
 }
 
 type wizard struct {
-	presentation *clientPresentation
-	o            options
-	c            clientsetup.Controller
-	n            *clientsetup.Native
-	exe          string
-	window       uintptr
-	controls     []uintptr
-	edits        map[int]uintptr
-	status       uintptr
-	manual       uintptr
-	kit          clientkit.Manifest
-	root         []byte
-	adapters     []setup.NetworkAdapter
+	presentation                      *clientPresentation
+	o                                 options
+	c                                 clientsetup.Controller
+	n                                 *clientsetup.Native
+	exe                               string
+	window                            uintptr
+	controls                          []uintptr
+	edits                             map[int]uintptr
+	status                            uintptr
+	manual                            uintptr
+	kit                               clientkit.Manifest
+	root                              []byte
+	adapters                          []setup.NetworkAdapter
+	adapter                           uintptr
+	selectedGUID                      string
+	comboGUIDs                        []string
+	drafts                            map[string]map[int]string
+	networkInitialized                bool
+	receipt                           *clientsetup.Receipt
+	actions                           clientActionModel
+	kitErr, networkErr, inspectionErr error
+	statusKey                         string
+	busy, stagedRemoval               bool
 }
 
 func (w *wizard) load() error {
@@ -158,88 +170,97 @@ func readClientKitFile(directory, name string) ([]byte, error) {
 }
 
 func (w *wizard) remove(hwnd uintptr) error {
-	unlock, lockErr := w.n.Lock()
-	if lockErr != nil {
-		return lockErr
+	var verify func() error
+	if w.o.staged {
+		verify = func() error { return w.n.VerifyStagedTool(context.Background(), w.exe) }
+	}
+	unlock, err := clientAcquireRemovalLock(w.n.Lock, verify)
+	if err != nil {
+		return err
 	}
 	defer unlock()
-	r, e := w.c.Inspect(context.Background())
-	if e != nil {
-		return e
+	r, err := w.c.Inspect(context.Background())
+	if err != nil {
+		return err
 	}
 	if r == nil {
-		message(hwnd, "لا يوجد تثبيت عميل مسجل.\nNo registered client installation.", 0)
-		return nil
+		return errors.New(clientText(w.language(), "noInstallation"))
 	}
-	text := "إزالة المكونات المملوكة فقط / Remove owned components only:\n" + setup.DisplayOrigin(r.Manifest.Origin) + "\n"
-	for _, v := range r.Effects {
-		if v.Owned && v.State != "removed" {
-			text += v.Name + "\n"
+	var details []string
+	details = append(details, setup.DisplayOrigin(r.Manifest.Origin))
+	for _, effect := range r.Effects {
+		if effect.Owned && effect.State != "removed" {
+			details = append(details, clientEffectLabel(w.language(), effect.Name))
 		}
 	}
-	text += "\nلن تُحذف بيانات المتصفح. / Browser data is retained."
-	if !w.o.staged && message(hwnd, text, 0x24) != 6 {
-		return nil
+	if !w.o.staged {
+		if err := w.confirm(hwnd, "removeConfirm", strings.Join(details, "\r\n"), true); err != nil {
+			return err
+		}
 	}
 	if w.n.IsInstalledTool(w.exe) {
-		return w.stageRemoval()
-	}
-	if e = w.c.Remove(context.Background()); e == nil {
-		e = w.n.FinishRemoval(context.Background())
-	}
-	if e == nil {
-		if r.Cleanup != nil {
-			message(hwnd, "تمت إزالة العميل. سيتم حذف أداة الإزالة المؤقتة عند إعادة تشغيل Windows.\nClient removed. The protected temporary removal tool is scheduled for deletion when Windows restarts.\n"+r.Cleanup.Path, 0)
-		} else {
-			message(hwnd, "تمت الإزالة / Removal complete", 0)
+		if err = w.stageRemoval(); err == nil {
+			w.stagedRemoval = true
 		}
+		return err
 	}
-	return e
+	if err = w.c.Remove(context.Background()); err != nil {
+		return err
+	}
+	if err = w.n.FinishRemoval(context.Background()); err != nil {
+		return err
+	}
+	if r.Cleanup != nil {
+		_, err = showClientDialog(hwnd, w.presentation, clientDialogRequest{Title: clientText(w.language(), "infoHeading"), Body: clientText(w.language(), "cleanupNotice"), Details: r.Cleanup.Path, Action: clientText(w.language(), "ok"), Kind: "info"})
+	}
+	return err
 }
+
 func (w *wizard) install() error {
-	unlock, lockErr := w.n.Lock()
-	if lockErr != nil {
-		return lockErr
+	unlock, err := w.n.Lock()
+	if err != nil {
+		return err
 	}
 	defer unlock()
-	if e := w.load(); e != nil {
-		return e
+	r, err := w.c.Inspect(context.Background())
+	if err != nil {
+		return err
 	}
-	if message(w.window, "قارن البصمة مع معلومات جهاز العيادة قبل المتابعة. استبدال الحزمة والشهادة معاً لا يثبت الهوية.\nCompare this fingerprint with the clinic host information before trusting it.\n\n"+setup.DisplayOrigin(w.kit.Origin)+"\nSHA256: "+w.kit.RootSHA256, 0x24) != 6 {
-		return nil
+	if err = w.load(); err != nil {
+		return err
 	}
+	if !clientActionsFor(r, w.kit).InstallEnabled {
+		return errors.New(clientText(w.language(), "foreignKit"))
+	}
+	if err = w.confirm(w.window, "trustConfirm", setup.DisplayOrigin(w.kit.Origin)+"\r\nSHA-256: "+w.kit.RootSHA256, false); err != nil {
+		return err
+	}
+	// Repair retains the authenticated receipt's exact network plan. Passing nil
+	// lets the controller resume it without accepting a different UI draft.
 	var plan *setup.NetworkPlan
-	checked, _, _ := send.Call(w.manual, 0xF0, 0, 0)
-	if checked == 1 {
-		prefix, e := strconv.Atoi(w.text(12))
-		if e != nil {
-			return e
-		}
-		plan = &setup.NetworkPlan{AdapterGUID: w.text(10), IPv4: w.text(11), PrefixLength: prefix, Gateway: w.text(13)}
-		if value := strings.TrimSpace(w.text(14)); value != "" {
-			for _, v := range strings.Split(value, ",") {
-				plan.DNS = append(plan.DNS, strings.TrimSpace(v))
-			}
-		}
-		if e = clientsetup.ValidateClientAddress(w.kit, *plan); e != nil {
-			return e
-		}
-		if message(w.window, "تأكد أن عنوان العميل فريد؛ عدم استجابة جهاز لا يثبت أن العنوان غير مستخدم.\nConfirm the client IP is reserved and unique; an offline device cannot answer a duplicate check.", 0x24) != 6 {
-			return nil
+	plan, err = w.requestedPlan(r)
+	if err != nil {
+		return err
+	}
+	if plan != nil {
+		if err = w.confirm(w.window, "staticConfirm", "IPv4: "+plan.IPv4+"/"+strconv.Itoa(plan.PrefixLength), false); err != nil {
+			return err
 		}
 	}
-	exe, e := os.ReadFile(w.exe)
-	if e != nil {
-		return e
+	exe, err := os.ReadFile(w.exe)
+	if err != nil {
+		return err
 	}
-
-	if err := w.c.Install(context.Background(), w.kit, w.root, exe, plan); err != nil {
+	if err = w.c.Install(context.Background(), w.kit, w.root, exe, plan); err != nil {
 		return err
 	}
 	if w.o.adopt {
-		r, err := w.c.Inspect(context.Background())
+		r, err = w.c.Inspect(context.Background())
 		if err != nil {
 			return err
+		}
+		if r == nil {
+			return errors.New(clientText(w.language(), "noInstallation"))
 		}
 		var names []string
 		for _, effect := range r.Effects {
@@ -247,29 +268,46 @@ func (w *wizard) install() error {
 				names = append(names, effect.Name)
 			}
 		}
-		if len(names) > 0 && message(w.window, "اعتماد المكونات الموجودة للإزالة لاحقاً / Adopt these exact existing components for later removal?\n"+strings.Join(names, "\n"), 0x24) == 6 {
+		if len(names) > 0 {
+			labels := make([]string, len(names))
+			for i, name := range names {
+				labels[i] = clientEffectLabel(w.language(), name)
+			}
+			if err = w.confirm(w.window, "adoptConfirm", strings.Join(labels, "\r\n"), false); err != nil {
+				if errors.Is(err, errClientCancelled) {
+					return nil
+				} // Declines optional ownership after installation.
+				return err
+			}
 			return w.c.Adopt(context.Background(), names)
 		}
 	}
 	return nil
 }
 func (w *wizard) text(id int) string {
+	if id == 10 {
+		return w.selectedGUID
+	}
 	return w.controlText(w.edits[id])
 }
 func (w *wizard) controlText(h uintptr) string {
 	if h == 0 {
 		return ""
 	}
-	b := make([]uint16, 2048)
+	length, _, _ := user.NewProc("GetWindowTextLengthW").Call(h)
+	b := make([]uint16, int(length)+1)
 	getText.Call(h, uintptr(unsafe.Pointer(&b[0])), uintptr(len(b)))
 	return windows.UTF16ToString(b)
 }
 func (w *wizard) show() error {
-	if e := w.load(); e != nil {
-		message(0, e.Error(), 0x10)
-		return e
+	if err := w.refreshState(); err != nil {
+		return err
+	}
+	if w.kitErr != nil && w.receipt == nil {
+		return w.kitErr
 	}
 	w.adaptors()
+	w.initializeNetworkState()
 	var work struct{ Left, Top, Right, Bottom int32 }
 	if ok, _, _ := user.NewProc("SystemParametersInfoW").Call(0x30, 0, uintptr(unsafe.Pointer(&work)), 0); ok == 0 {
 		return errors.New("read client setup work area")
@@ -293,7 +331,7 @@ func (w *wizard) show() error {
 	if err != nil {
 		return err
 	}
-	defer w.presentation.close()
+	defer func() { w.presentation.close() }()
 	px := w.presentation.px
 	instanceValue, _, e := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetModuleHandleW").Call(0)
 	instance := windows.Handle(instanceValue)
@@ -309,41 +347,52 @@ func (w *wizard) show() error {
 			return result
 		}
 		switch msg {
+		case 0x02e0: // WM_DPICHANGED
+			if w.window == 0 {
+				return 0
+			}
+			if err := w.changeDPI(hwnd, int(wp&0xffff), lp); err != nil {
+				w.showError(err)
+			}
+			return 0
 		case 0x111:
-			if id := int(wp & 0xffff); id >= 10 && id <= 14 && (wp>>16 == 0x100 || wp>>16 == 0x200) {
+			id, notification := int(wp&0xffff), wp>>16
+			if id == 10 && notification == 1 {
+				w.selectAdapter()
+				return 0
+			}
+			if id >= 11 && id <= 14 && (notification == 0x100 || notification == 0x200) {
 				frame, _, _ := user.NewProc("GetDlgItem").Call(hwnd, uintptr(id+200))
 				if frame != 0 {
 					user.NewProc("InvalidateRect").Call(frame, 0, 1)
 				}
 			}
-			var e error
-			switch int(wp & 0xffff) {
-			case 1:
-				setText.Call(w.status, uintptr(unsafe.Pointer(wide(clientText(w.presentation.lang, "applying")))))
-				e = w.install()
-				if e == nil {
-					setText.Call(w.status, uintptr(unsafe.Pointer(wide(clientText(w.presentation.lang, "complete")))))
-				}
-			case 2:
-				e = w.remove(hwnd)
+			if notification != 0 {
+				return 0
+			}
+			var err error
+			switch id {
+			case 1, 2:
+				w.attempt(id == 2)
 			case 3:
 				lang := "en"
 				if w.presentation.lang == "en" {
 					lang = "ar"
 				}
-				e = w.presentation.setPresentation(lang, w.presentation.dark)
-				if e == nil {
+				err = w.presentation.setPresentation(lang, w.presentation.dark)
+				if err == nil {
 					w.rebuildPresentation()
 				}
 			case 4:
-				e = w.presentation.setPresentation(w.presentation.lang, !w.presentation.dark)
-				user.NewProc("RedrawWindow").Call(hwnd, 0, 0, 0x0185)
+				err = w.presentation.setPresentation(w.presentation.lang, !w.presentation.dark)
+				if err == nil {
+					w.rebuildPresentation()
+				}
 			case 9:
 				w.syncManualFields()
 			}
-			if e != nil {
-				setText.Call(w.status, uintptr(unsafe.Pointer(wide(e.Error()))))
-				message(hwnd, e.Error(), 0x10)
+			if err != nil {
+				w.showError(err)
 			}
 			return 0
 		case 2:
@@ -379,6 +428,11 @@ func (w *wizard) show() error {
 		}
 	}()
 	w.createControls(h)
+	if actual := clientWindowDPI(h); actual != requested {
+		if err = w.changeDPI(h, actual, 0); err != nil {
+			return err
+		}
+	}
 	if w.presentation.controlError != nil {
 		return w.presentation.controlError
 	}
@@ -396,6 +450,9 @@ func (w *wizard) show() error {
 		if int32(v) <= 0 {
 			break
 		}
+		if w.handleMainKey(m.Message, m.WParam) {
+			continue
+		}
 		if handled, _, _ := user.NewProc("IsDialogMessageW").Call(h, uintptr(unsafe.Pointer(&m))); handled != 0 {
 			continue
 		}
@@ -409,49 +466,53 @@ func (w *wizard) createControls(h uintptr) {
 }
 
 func (w *wizard) createControlsWithValues(h uintptr, retained map[int]string) {
-	prefix := w.kit.PrefixLength
-	if w.o.prefix != 0 {
-		prefix = w.o.prefix
-	}
-	values := map[int]string{10: w.o.adapter, 11: w.o.ip, 12: strconv.Itoa(prefix), 13: w.o.gateway, 14: w.o.dns}
+	w.initializeNetworkState()
+	values := w.currentDraft()
 	for id, value := range retained {
 		values[id] = value
 	}
-	var adapters []string
-	for _, a := range w.adapters {
-		adapters = append(adapters, a.Name+" : "+a.GUID)
-	}
 	values[101], values[102] = setup.DisplayOrigin(w.kit.Origin), clientFingerprintText(w.kit.RootSHA256)
-	values[107] = clientAdapterText(adapters, w.presentation.lang)
-	for _, field := range clientFieldsFor(w.presentation.lang) {
+	values[107] = w.networkSummary()
+	if w.o.manual {
+		values[107] = clientText(w.language(), "manualHelp")
+	}
+	w.presentation.manual = w.o.manual
+	for _, field := range clientFieldsForState(w.presentation.lang, w.o.manual, w.actions) {
 		value := values[field.ID]
 		if field.Key != "" {
 			value = clientText(w.presentation.lang, field.Key)
 		}
-		control := w.control(h, field.Class, value, field.Style, field.X, field.Y, field.W, field.H, field.ID)
+		height := field.H
+		if field.ID == 10 {
+			height = 200
+		}
+		control := w.control(h, field.Class, value, field.Style, field.X, field.Y, field.W, height, field.ID)
 		switch field.ID {
 		case 9:
 			w.manual = control
 		case 99:
 			w.status = control
-		case 10, 11, 12, 13, 14:
+		case 10:
+			w.adapter = control
+			w.populateAdapters()
+		case 11, 12, 13, 14:
 			w.edits[field.ID] = control
 		}
 	}
 	if w.o.manual {
 		send.Call(w.manual, 0xF1, 1, 0)
 	}
-	w.syncManualFields()
+	if w.statusKey == "" {
+		w.statusKey = w.readyStatus()
+	}
+	w.setStatus(w.statusKey)
+	w.applyEnabledState()
 }
 
 func (w *wizard) adaptors() {
-	a, e := setup.DiscoverNetworkAdapters(context.Background())
-	if e == nil {
+	a, err := setup.DiscoverNetworkAdapters(context.Background())
+	w.networkErr = err
+	if err == nil {
 		w.adapters = a
 	}
-	if len(a) == 1 && w.o.adapter == "" {
-		w.o.adapter = a[0].GUID
-	}
 }
-
-var _ = fmt.Sprint

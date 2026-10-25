@@ -10,6 +10,10 @@ import (
 // recomputed against the already-mutated state on idempotent retry.
 func commandApplicationLevels(ctx context.Context, tx *sql.Tx, a Actor, action, resource string, payload any, scopes []string, required PermissionRequirements) (map[string]int, error) {
 	levels := map[string]int{}
+	if action == "certificate.renew" {
+		levels["system-health"] = 3
+		return levels, nil
+	}
 	if action == "backup.export.snapshot" {
 		levels["backup-export"] = 1
 		return levels, nil
@@ -140,7 +144,13 @@ func settingsApplicationValue(key, id string, value any) any {
 		return value
 	}
 	result := map[string]any{}
+	if key == "clinicalMasterData" && (id == "medical-history" || id == "allergy-conditions") {
+		result["medicalHistoryFields"] = MedicalHistoryApplicationFields(EffectiveMedicalHistoryFields(applicationMap(value)["medicalHistoryFields"]), id)
+	}
 	for field, v := range applicationMap(value) {
+		if key == "clinicalMasterData" && field == "medicalHistoryFields" {
+			continue
+		}
 		if fields[field] == id {
 			result[field] = v
 		}

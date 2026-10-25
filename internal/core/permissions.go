@@ -322,6 +322,8 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 		return PermissionRequirements{permission}, nil
 	}
 	switch action {
+	case "certificate.renew":
+		return one("settings.manage")
 	case "access_role.create":
 		return one("users.create")
 	case "access_role.update":
@@ -448,8 +450,8 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 		return one("clinical.write")
 	case "profile.create":
 		if text("sourceId") != "" {
-			var sourceVisit string
-			err := tx.QueryRowContext(ctx, `SELECT COALESCE(visit_id,'') FROM records WHERE id=? AND patient_id=? AND kind='longitudinal_history'`, text("sourceId"), text("patientId")).Scan(&sourceVisit)
+			var sourceVisit, sourceBody string
+			err := tx.QueryRowContext(ctx, `SELECT COALESCE(visit_id,''),body FROM records WHERE id=? AND patient_id=? AND kind='longitudinal_history'`, text("sourceId"), text("patientId")).Scan(&sourceVisit, &sourceBody)
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil, E("invalid_source", 400)
 			}
@@ -457,6 +459,16 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 				return nil, err
 			}
 			if sourceVisit == text("visitId") {
+				section := text("section")
+				if section == "allergies" || section == "chronic_conditions" || section == "history" {
+					profile := applicationMap(applicationMap(DecodeJSON([]byte(sourceBody)))["profile"])
+					flags := applicationMap(profile["historySections"])
+					// Completing an untouched section creates content. Only an explicit
+					// stored false qualifies; client flags and legacy absence do not.
+					if complete, tracked := flags[section].(bool); tracked && !complete {
+						return one("clinical.create|clinical.write")
+					}
+				}
 				return one("clinical.write")
 			}
 		}

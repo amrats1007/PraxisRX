@@ -1,5 +1,9 @@
 # Installer source freshness — 2026-10-25
 
+The later [installer consistency correction](2026-10-25-installer-consistency-correction.md) supersedes these artifact hashes and records the installed-compatible frontend scope.
+
+This is a historical verification snapshot. The latest artifact hashes and UI verification are in [clinic client installer design verification](2026-10-25-clinic-client-installer-ui.md). The subsequent [ClientSetup permission-repair correction](2026-10-25-clientsetup-permission-repair.md) supersedes the installer/client hashes below while retaining the matching installed server payloads.
+
 Result: all four canonical delivered host/client EXEs match the current working-tree source, including the pending client-package guidance change. The product version remains 1.0.0.
 
 ## Evidence

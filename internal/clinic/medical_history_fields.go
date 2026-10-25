@@ -12,6 +12,52 @@ import (
 
 var legacyHistoryKeys = []string{"birthHistory", "medicalHistory", "surgicalHistory", "familyHistory"}
 
+var medicalHistorySections = []string{"allergies", "chronic_conditions", "history"}
+
+// Snapshots from before section saves were introduced represent complete forms.
+// Normalization replaces client flags before validation reads this metadata.
+func completedHistorySections(profile map[string]any) map[string]bool {
+	complete := map[string]bool{}
+	flags, tracked := profile["historySections"].(map[string]any)
+	for _, section := range medicalHistorySections {
+		if !tracked {
+			complete[section] = true
+		} else {
+			complete[section], _ = flags[section].(bool)
+		}
+	}
+	return complete
+}
+
+func mergeMedicalHistorySection(submitted, previous map[string]any, section string) map[string]any {
+	merged := map[string]any{}
+	for key, value := range previous {
+		merged[key] = value
+	}
+	for _, pair := range [][2]string{{"allergyAssessment", "allergies"}, {"conditionAssessment", "chronicConditions"}} {
+		if _, present := merged[pair[0]]; !present {
+			merged[pair[0]] = "unknown"
+		}
+		if _, present := merged[pair[1]]; !present {
+			merged[pair[1]] = []any{}
+		}
+	}
+	keys := []string{"historyAnswers", "retainedHistoryEntries"}
+	keys = append(keys, legacyHistoryKeys...)
+	if section == "allergies" {
+		keys = []string{"allergyAssessment", "allergies"}
+	} else if section == "chronic_conditions" {
+		keys = []string{"conditionAssessment", "chronicConditions"}
+	}
+	for _, key := range keys {
+		delete(merged, key)
+		if value, present := submitted[key]; present {
+			merged[key] = value
+		}
+	}
+	return merged
+}
+
 func historyFields(value any) ([]config.ExaminationField, bool) {
 	var fields []config.ExaminationField
 	raw, err := json.Marshal(value)
@@ -52,6 +98,7 @@ func profileHistoryAnswers(profile map[string]any) map[string]any {
 }
 
 func validateHistoryProfile(profile map[string]any) error {
+	complete := completedHistorySections(profile)
 	if raw, present := profile["retainedHistoryEntries"]; present {
 		entries, ok := raw.([]any)
 		if !ok || len(entries) > 1000 {
@@ -98,12 +145,15 @@ func validateHistoryProfile(profile map[string]any) error {
 			if field.Type == "chronic_conditions" {
 				assessment = "conditionAssessment"
 			}
-			if field.Required && textField(profile, assessment) == "unknown" {
+			if field.Required && complete[field.Type] && textField(profile, assessment) == "unknown" {
 				return core.E("clinical_fields_required", 400)
 			}
 			continue
 		}
 		known[field.ID] = true
+		if !complete["history"] {
+			field.Required = false
+		}
 		if !validExaminationAnswer(field, answers[field.ID]) {
 			return core.E("clinical_fields_required", 400)
 		}
@@ -126,6 +176,14 @@ func normalizeMedicalHistory(ctx context.Context, tx *sql.Tx, raw json.RawMessag
 	profile, ok := body["profile"].(map[string]any)
 	if !ok {
 		return nil, core.E("invalid_profile", 400)
+	}
+	section := ""
+	if marker, present := body["historySection"]; present {
+		section, ok = marker.(string)
+		if !ok || (section != "allergies" && section != "chronic_conditions" && section != "history") {
+			return nil, core.E("invalid_profile", 400)
+		}
+		delete(body, "historySection")
 	}
 	var setting string
 	var version int64
@@ -168,6 +226,19 @@ func normalizeMedicalHistory(ctx context.Context, tx *sql.Tx, raw json.RawMessag
 			return nil, core.E("invalid_profile", 409)
 		}
 	}
+	complete := map[string]bool{"allergies": true, "chronic_conditions": true, "history": true}
+	if section != "" {
+		complete = map[string]bool{"allergies": false, "chronic_conditions": false, "history": false}
+		if source != "" {
+			complete = completedHistorySections(previous)
+		}
+		complete[section] = true
+		profile = mergeMedicalHistorySection(profile, previous, section)
+		body["profile"] = profile
+	}
+	// The normalizer is the only owner of completion metadata. Full-form writes
+	// retain their original all-sections validation even if clients claim otherwise.
+	profile["historySections"] = complete
 	for _, section := range []struct{ kind, assessment, rows string }{{"allergies", "allergyAssessment", "allergies"}, {"chronic_conditions", "conditionAssessment", "chronicConditions"}} {
 		if !sections[section.kind] && source != "" {
 			profile[section.assessment] = previous[section.assessment]
@@ -178,10 +249,12 @@ func normalizeMedicalHistory(ctx context.Context, tx *sql.Tx, raw json.RawMessag
 	if _, present := profile["historyAnswers"]; present && requested == nil {
 		return nil, core.E("invalid_profile", 400)
 	}
-	for id := range requested {
-		field, exists := byID[id]
-		if !exists || field.Type == "allergies" || field.Type == "chronic_conditions" {
-			return nil, core.E("invalid_profile", 400)
+	if section == "" || section == "history" {
+		for id := range requested {
+			field, exists := byID[id]
+			if !exists || field.Type == "allergies" || field.Type == "chronic_conditions" {
+				return nil, core.E("invalid_profile", 400)
+			}
 		}
 	}
 	values := profileHistoryAnswers(profile)

@@ -28,7 +28,7 @@ type networkFormLayout struct {
 	adapter, trust                      networkFormBox
 	labels, inputs                      map[int]networkFormBox
 	description, summary, address, hint networkFormBox
-	height, comboHeight                 int
+	height, comboHeight, bodyTop        int
 }
 
 func networkTextHeight(t *wizardTheme, text string, width int, font uintptr) (int, error) {
@@ -88,11 +88,15 @@ func measureNetworkForm(t *wizardTheme, adapters []setup.NetworkAdapter) (networ
 	}
 	const left, width = 28, networkDialogWidth - 56
 	label := measure(uiText(t.Language, "networkAdapter"), width-28, t.LabelTextFont())
-	details := measure(uiText(t.Language, "networkDetails"), width, t.SmallTextFont())
+	header, headerErr := setupHeadingLayoutFor(t, networkDialogWidth, uiText(t.Language, "networkHeading"), uiText(t.Language, "networkDetails"), false)
+	if headerErr != nil {
+		return l, headerErr
+	}
+	l.bodyTop = header.bodyTop
 	if measureErr != nil {
 		return l, fmt.Errorf("measure clinic network headings: %w", measureErr)
 	}
-	y := max(104, 67+details+8)
+	y := header.bodyTop + 8
 	l.adapter = networkFormBox{left, y, width, 0}
 	y += 8
 	l.labels[4110] = networkFormBox{left + 14, y, width - 28, label}
@@ -153,7 +157,7 @@ func measureNetworkForm(t *wizardTheme, adapters []setup.NetworkAdapter) (networ
 	l.trust = networkFormBox{left, y, width, max(48, trustHeight+16)}
 	l.inputs[networkPrivateControl] = networkFormBox{left + 8, y + 8, width - 16, l.trust.height - 16}
 	y = l.trust.bottom() + 10
-	hintHeight := measure(uiText(t.Language, "networkHint"), width, t.SmallTextFont())
+	hintHeight := max(measure(uiText(t.Language, "networkHint"), width, t.SmallTextFont()), measure(uiText(t.Language, "networkPublicConsentRequired"), width, t.SmallTextFont()))
 	if measureErr != nil {
 		return l, fmt.Errorf("measure clinic network guidance: %w", measureErr)
 	}
@@ -224,9 +228,21 @@ func networkFormControlProc(h uintptr, msg uint32, wparam, lparam, subclass, ref
 	// mouse capture, dropdown navigation, check state, Space and accessibility.
 	result, _, _ := themeDefSubclassProc.Call(h, uintptr(msg), wparam, lparam)
 	if f != nil && msg != 0x82 {
+		checkbox := h == f.controls[networkPrivateControl]
+		repaint := false
 		switch msg {
 		case 7, 8, 10, 12, 0x30, 0xf1, 0xf5, 0x14e, 0x100, 0x101, 0x128, 0x201, 0x202:
+			repaint = true
+		case 0xf3, 0x1f, 0x200, 0x215, 0x2a1, 0x2a3:
+			repaint = checkbox
+		}
+		if repaint {
 			themeInvalidateRect.Call(h, 0, 0)
+			if checkbox {
+				// BUTTON can draw state directly through its DC. Finish the
+				// themed repaint before returning to the native input loop.
+				themeUpdateWindow.Call(h)
+			}
 		}
 	}
 	return result

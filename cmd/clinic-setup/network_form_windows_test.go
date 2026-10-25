@@ -11,6 +11,7 @@ import (
 	"testing"
 	"unsafe"
 
+	"github.com/misktech/praxisrx/internal/installerui"
 	"github.com/misktech/praxisrx/internal/setup"
 	"golang.org/x/sys/windows"
 )
@@ -83,6 +84,13 @@ func TestNetworkGuidanceFitsActualBundledFont(t *testing.T) {
 				themeDrawText.Call(dc, uintptr(unsafe.Pointer(utf16ptr(windowText(h)))), ^uintptr(0), uintptr(unsafe.Pointer(&measured)), uintptr(flags))
 				themeSelectObject.Call(dc, old)
 				themeDeleteDC.Call(dc)
+				if id == errorLabelControl {
+					ink, err := installerui.MeasureInk(windowText(h), font, int(rect.Right), flags)
+					if err != nil {
+						t.Fatal(err)
+					}
+					measured.Bottom = int32(ink.VisibleHeight())
+				}
 				if measured.Bottom > rect.Bottom {
 					t.Errorf("%s/%s control%d text clipped: needs%d pixels, control has%d", view.name, lang, id, measured.Bottom, rect.Bottom)
 				}

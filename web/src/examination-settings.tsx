@@ -34,13 +34,28 @@ import {
   type VaccinationMode,
 } from "./vaccination-model";
 
+// Replace this application's positions without moving or dropping its siblings.
+function mergeHistoryFieldDefinitions(
+  original: Row[],
+  next: Row[],
+  owns: (field: Row) => boolean,
+) {
+  const remaining = [...next];
+  const merged = original.flatMap((field) =>
+    owns(field) ? (remaining.length ? [remaining.shift()!] : []) : [field],
+  );
+  return [...merged, ...remaining];
+}
+
 export function ExaminationSettings({
   values,
   medicalHistory = false,
+  historyScope = "history",
   vaccinationMode,
 }: {
   values: Row;
   medicalHistory?: boolean;
+  historyScope?: "history" | "assessments";
   vaccinationMode?: VaccinationMode;
 }) {
   const { lang, actor, accessRevision, online, notify, changed } = useApp(),
@@ -54,7 +69,7 @@ export function ExaminationSettings({
   const canAdd = useApplicationOperation("settings.create"),
     canEdit = useApplicationOperation("settings.manage"),
     canDelete = useApplicationOperation("settings.delete");
-  const original: Row[] =
+  const allOriginal: Row[] =
     values.clinicalMasterData?.[catalogKey] ??
     (vaccinationMode
       ? configuredVaccinationFields(
@@ -64,6 +79,11 @@ export function ExaminationSettings({
       : medicalHistory
         ? defaultMedicalHistoryFields
         : []);
+  const ownsHistoryField = (field: Row) =>
+    historySection(field) === (historyScope === "assessments");
+  const original = medicalHistory
+    ? allOriginal.filter(ownsHistoryField)
+    : allOriginal;
   const fieldListTitle = vaccinationMode
     ? ar
       ? vaccinationMode !== "recommendation"
@@ -73,13 +93,25 @@ export function ExaminationSettings({
         ? "Vaccination recording fields"
         : "Next vaccination fields"
     : medicalHistory
-      ? ar
-        ? "بنود التاريخ المرضى"
-        : "Medical history fields"
+      ? historyScope === "assessments"
+        ? ar
+          ? "الحساسية والأمراض المزمنة"
+          : "Allergies & chronic conditions"
+        : ar
+          ? "بنود التاريخ المرضى"
+          : "Medical history fields"
       : ar
         ? "بنود الفحص"
         : "Examination fields";
-  const types = medicalHistory ? medicalHistoryTypes : examinationTypes;
+  const types = medicalHistory
+    ? Object.fromEntries(
+        Object.entries(medicalHistoryTypes).filter(
+          ([type]) =>
+            ["allergies", "chronic_conditions"].includes(type) ===
+            (historyScope === "assessments"),
+        ),
+      )
+    : examinationTypes;
   const [fields, setFields] = useState<Row[]>(original),
     [selected, setSelected] = useState(original[0]?.id),
     [busy, setBusy] = useState(false),
@@ -115,7 +147,12 @@ export function ExaminationSettings({
       id: crypto.randomUUID(),
       nameAr: "",
       nameEn: "",
-      type: "text",
+      type:
+        medicalHistory && historyScope === "assessments"
+          ? Object.keys(types).find(
+              (type) => !fields.some((f) => f.type === type),
+            ) || "allergies"
+          : "text",
       required: false,
       enabled: true,
       options: [],
@@ -151,7 +188,16 @@ export function ExaminationSettings({
     try {
       await api("/staff/settings/clinicalMasterData", "PUT", {
         version,
-        value: { ...values.clinicalMasterData, [catalogKey]: fields },
+        value: {
+          ...values.clinicalMasterData,
+          [catalogKey]: medicalHistory
+            ? mergeHistoryFieldDefinitions(
+                allOriginal,
+                fields,
+                ownsHistoryField,
+              )
+            : fields,
+        },
       });
       edit.end();
       notify(
@@ -160,9 +206,13 @@ export function ExaminationSettings({
             ? "تم حفظ بنود التطعيم"
             : "Vaccination fields saved"
           : medicalHistory
-            ? ar
-              ? "تم حفظ بنود التاريخ المرضى"
-              : "Medical history fields saved"
+            ? historyScope === "assessments"
+              ? ar
+                ? "تم حفظ الحساسية والأمراض المزمنة"
+                : "Allergy and chronic-condition fields saved"
+              : ar
+                ? "تم حفظ بنود التاريخ المرضى"
+                : "Medical history fields saved"
             : ar
               ? "تم حفظ بنود الفحص"
               : "Examination fields saved",
@@ -262,7 +312,14 @@ export function ExaminationSettings({
             ))}
             <button
               type="button"
-              disabled={busy || !online || !canAdd}
+              disabled={
+                busy ||
+                !online ||
+                !canAdd ||
+                (medicalHistory &&
+                  historyScope === "assessments" &&
+                  fields.length >= 2)
+              }
               onClick={add}
             >
               <Plus size={17} />

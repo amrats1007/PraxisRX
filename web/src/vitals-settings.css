@@ -439,23 +439,6 @@ html[dir="rtl"] .vitals-settings-details input:not([type="checkbox"]) {
   width: 20px;
   height: 20px;
 }
-.vitals-system-card-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.vitals-system-card-badges > span {
-  padding: 2px 7px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
-  font-size: var(--font-size-small);
-  color: var(--muted);
-}
-.vitals-system-card-badges > [data-required="true"] {
-  color: var(--teal);
-  background: var(--teal-soft);
-}
 .vitals-system-card .vitals-system-card-details {
   width: 100%;
   min-height: 34px;

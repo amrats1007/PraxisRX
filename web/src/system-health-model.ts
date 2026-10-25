@@ -1,5 +1,15 @@
 export type HealthStatus = "ok" | "warning" | "critical" | "unknown";
 export type HealthText = [string, string];
+export type HealthCertificate = {
+  valid?: boolean;
+  notAfter?: string;
+  daysRemaining?: number;
+  renewalRequired?: boolean;
+  revision?: string;
+  renewalAllowed?: boolean;
+  renewalUnavailableCode?: string;
+  code?: string;
+};
 export type HealthVolume = {
   kind: "data" | "backup";
   path?: string;
@@ -58,13 +68,7 @@ export type SystemHealthSnapshot = {
     lastCloudSuccess?: string;
     cloudError?: string;
   };
-  certificate?: {
-    valid?: boolean;
-    notAfter?: string;
-    daysRemaining?: number;
-    renewalRequired?: boolean;
-    code?: string;
-  };
+  certificate?: HealthCertificate;
   security?: {
     remoteStaffEnabled?: boolean;
     remoteGuardianEnabled?: boolean;

@@ -122,7 +122,11 @@ func captureClientTestForm(t *testing.T, h uintptr, p *clientPresentation, path 
 		XPels, YPels           int32
 		Used, Important        uint32
 	}
-	info := bitmapHeader{Size: 40, Width: int32(p.px(850)), Height: -int32(p.px(712)), Planes: 1, BitCount: 32}
+	var bounds clientRect
+	if ok, _, _ := user.NewProc("GetClientRect").Call(h, uintptr(unsafe.Pointer(&bounds))); ok == 0 || bounds.Right <= 0 || bounds.Bottom <= 0 {
+		t.Fatal("preview client bounds")
+	}
+	info := bitmapHeader{Size: 40, Width: bounds.Right, Height: -bounds.Bottom, Planes: 1, BitCount: 32}
 	var bits unsafe.Pointer
 	bitmap, _, _ := clientGDI.NewProc("CreateDIBSection").Call(dc, uintptr(unsafe.Pointer(&info)), 0, uintptr(unsafe.Pointer(&bits)), 0, 0)
 	if bitmap == 0 {

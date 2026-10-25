@@ -57,7 +57,7 @@ func localizedUninstallItem(language, value string) string {
 		value = "manual/unmarked PraxisRX hosts mappings"
 	}
 	if normalizedUILanguage(language) != "ar" {
-		return value
+		return displayedInstallerDiagnostic(language, value, setup.Result{})
 	}
 	exact := map[string]string{
 		"network:restore original clinic adapter settings":                                                                         "استعادة إعدادات شبكة العيادة الأصلية",
@@ -82,7 +82,7 @@ func localizedUninstallItem(language, value string) string {
 			return item.translated + suffix
 		}
 	}
-	return value
+	return displayedInstallerDiagnostic(language, value, setup.Result{})
 }
 
 func uninstallManualItem(value string) bool {

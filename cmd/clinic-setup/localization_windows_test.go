@@ -27,7 +27,7 @@ func TestInstallerCatalogResolvesEveryVisibleStateInBothLanguages(t *testing.T) 
 			if strings.TrimSpace(text) == "" || text == key {
 				t.Errorf("missing %s translation for %s", lang, key)
 			}
-			if lang == "en" && key != "languageToggle" && containsArabic(text) {
+			if lang == "en" && containsArabic(text) {
 				t.Errorf("Arabic text in English %s", key)
 			}
 		}
@@ -37,8 +37,8 @@ func TestInstallerCatalogResolvesEveryVisibleStateInBothLanguages(t *testing.T) 
 			t.Fatal("visible and drawn brands must retain the canonical Latin name in both languages")
 		}
 	}
-	if !strings.Contains(uiText("ar", "languageToggle"), "English") || !strings.Contains(uiText("en", "languageToggle"), "العربية") {
-		t.Fatal("language action does not identify its target language")
+	if !strings.Contains(uiText("ar", "languageToggle"), "الإنجليزية") || !strings.Contains(uiText("en", "languageToggle"), "Arabic") {
+		t.Fatal("language action must identify its target using the current display language")
 	}
 }
 

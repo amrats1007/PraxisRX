@@ -113,7 +113,19 @@ func scopedSetting(a core.Actor, key string, value any) (any, bool) {
 	fields, shared := value.(map[string]any)
 	if shared && (key == "schedule" || key == "clinicalMasterData") {
 		out := map[string]any{}
+		if key == "clinicalMasterData" && (core.ApplicationLevel(a, "medical-history") >= 1 || core.ApplicationLevel(a, "allergy-conditions") >= 1) {
+			projected := []any{}
+			for _, item := range core.EffectiveMedicalHistoryFields(fields["medicalHistoryFields"]) {
+				if core.ApplicationLevel(a, core.MedicalHistoryFieldApplication(item)) >= 1 {
+					projected = append(projected, item)
+				}
+			}
+			out["medicalHistoryFields"] = projected
+		}
 		for field, v := range fields {
+			if key == "clinicalMasterData" && field == "medicalHistoryFields" {
+				continue
+			}
 			apps := core.SettingsApplications(key, nil, map[string]any{field: v})
 			if len(apps) != 1 {
 				continue

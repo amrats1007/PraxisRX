@@ -164,6 +164,9 @@ func (e *Engine) Command(ctx context.Context, a Actor, key, action, resource str
 	if a.ID == "" {
 		return nil, E("unauthorized", 401)
 	}
+	if action == "certificate.renew" && a.Portal != "staff" {
+		return nil, E("forbidden", 403)
+	}
 	release, err := e.commandApplicationBarrier(ctx, action, resource)
 	if err != nil {
 		return nil, err
@@ -389,12 +392,16 @@ func Reply(w http.ResponseWriter, status int, v any) {
 }
 
 var messages = map[string][2]string{
-	"data_closed":                 {"البيانات مغلقة للتعديل؛ يجب فتحها قبل تغييرها", "This resource is closed for editing. Reopen it before changing it."},
-	"invalid_application_level":   {"راجع التطبيق ومستوى الصلاحية المحدد", "Check the application and selected access level."},
-	"workday_definition_required": {"تعريف يوم عمل العيادة مفعّل؛ احتفظ به عند حفظ ساعات العمل", "The clinic workday is active. Keep its definition when saving working hours."},
-	"visit_closed":                {"الزيارة مغلقة؛ حدّث الصفحة وافتحها من سجل زيارات المريض لتعديل بيانات الكشف", "This visit is closed. Refresh and open it from the patient's visit history to edit clinical data."},
-	"application_closed":          {"التطبيق مغلق؛ الإضافة والتعديل غير متاحين حتى إعادة فتحه", "This application is closed. Reopen it before changing data."},
-	"forbidden":                   {"ليس لديك تصريح لتنفيذ هذا الإجراء", "You do not have permission for this action"}, "unauthorized": {"يرجى تسجيل الدخول", "Please sign in"}, "invalid_input": {"راجع البيانات المطلوبة والمحاولة مرة أخرى", "Check the required information and try again"}, "conflict": {"تم تغيير البيانات؛ حدّث الصفحة وحاول مجدداً", "The data changed; refresh and try again"}, "internal": {"تعذر إتمام الطلب؛ اتصل بالمسؤول", "The request could not be completed; contact the administrator"},
+	"certificate_changed":             {"تم تغيير شهادة الاتصال؛ حدّث حالة النظام وراجع الشهادة قبل التجديد مجددًا", "The certificate changed. Refresh system health and review it before renewing again."},
+	"certificate_renewal_unavailable": {"تجديد الشهادة غير متاح في وضع التشغيل الحالي؛ استخدم صيانة جهاز المضيف", "Certificate renewal is unavailable in this runtime. Use host maintenance."},
+	"certificate_authority_invalid":   {"تعذر التحقق من شهادة ثقة العيادة أو ملفات الاتصال؛ راجع ساعة المضيف وإعدادات الشهادة", "The clinic trust authority or TLS material could not be verified. Check the host clock and certificate setup."},
+	"certificate_renewal_failed":      {"تعذر إكمال تجديد الشهادة؛ حدّث حالة النظام وتحقق من صلاحيتها قبل إعادة المحاولة", "Certificate renewal could not be completed. Refresh system health and check validity before retrying."},
+	"data_closed":                     {"البيانات مغلقة للتعديل؛ يجب فتحها قبل تغييرها", "This resource is closed for editing. Reopen it before changing it."},
+	"invalid_application_level":       {"راجع التطبيق ومستوى الصلاحية المحدد", "Check the application and selected access level."},
+	"workday_definition_required":     {"تعريف يوم عمل العيادة مفعّل؛ احتفظ به عند حفظ ساعات العمل", "The clinic workday is active. Keep its definition when saving working hours."},
+	"visit_closed":                    {"الزيارة مغلقة؛ حدّث الصفحة وافتحها من سجل زيارات المريض لتعديل بيانات الكشف", "This visit is closed. Refresh and open it from the patient's visit history to edit clinical data."},
+	"application_closed":              {"التطبيق مغلق؛ الإضافة والتعديل غير متاحين حتى إعادة فتحه", "This application is closed. Reopen it before changing data."},
+	"forbidden":                       {"ليس لديك تصريح لتنفيذ هذا الإجراء", "You do not have permission for this action"}, "unauthorized": {"يرجى تسجيل الدخول", "Please sign in"}, "invalid_input": {"راجع البيانات المطلوبة والمحاولة مرة أخرى", "Check the required information and try again"}, "conflict": {"تم تغيير البيانات؛ حدّث الصفحة وحاول مجدداً", "The data changed; refresh and try again"}, "internal": {"تعذر إتمام الطلب؛ اتصل بالمسؤول", "The request could not be completed; contact the administrator"},
 	"idempotency_required": {"معرّف الطلب مطلوب", "A command identifier is required"}, "idempotency_conflict": {"معرّف الطلب مستخدم لطلب مختلف", "This command identifier was used for a different request"}, "not_found": {"العنصر غير متاح", "The item is unavailable"},
 }
 

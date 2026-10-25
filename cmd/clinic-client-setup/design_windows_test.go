@@ -12,6 +12,7 @@ import (
 	"testing"
 	"unsafe"
 
+	"github.com/misktech/praxisrx/internal/setup"
 	"golang.org/x/sys/windows"
 )
 
@@ -79,7 +80,10 @@ func TestClientPresentationSwitchKeepsManualValuesAndStatus(t *testing.T) {
 				t.Fatal("subclass client preview")
 			}
 			w := &wizard{presentation: p, window: h, edits: map[int]uintptr{}}
+			w.adapters = []setup.NetworkAdapter{{GUID: "3a7d22b6-12ae-4b63-9542-2f1e3bd81234", Name: "Wi-Fi 6", Description: "Clinic wireless adapter", Status: "Up", Snapshot: setup.NetworkSnapshot{DHCPEnabled: true, DNSAutomatic: true, IPv4: []setup.NetworkAddress{{Address: "192.168.1.25", PrefixLength: 24}}, DNSServers: []string{"192.168.1.1"}}}}
+			w.kit.Version = 1
 			w.kit.Origin = "https://PraxisRX:8443"
+			w.kit.HostIPv4 = "192.168.1.20"
 			w.kit.RootSHA256 = strings.Repeat("0123456789abcdef", 4)
 			w.kit.PrefixLength = 24
 			w.createControls(h)
@@ -98,9 +102,9 @@ func TestClientPresentationSwitchKeepsManualValuesAndStatus(t *testing.T) {
 			if p.controlError != nil {
 				t.Fatal(p.controlError)
 			}
-			for _, edit := range w.edits {
-				if enabled, _, _ := user.NewProc("IsWindowEnabled").Call(edit); enabled != 0 {
-					t.Fatal("manual network input enabled in normal mode")
+			for _, id := range []int{2, 11, 12, 13, 14} {
+				if control, _, _ := user.NewProc("GetDlgItem").Call(h, uintptr(id)); control != 0 {
+					t.Fatalf("fresh automatic mode exposes irrelevant control %d", id)
 				}
 			}
 			capture := func(name string) {
@@ -115,7 +119,8 @@ func TestClientPresentationSwitchKeepsManualValuesAndStatus(t *testing.T) {
 			capture("client-ar-light-auto")
 			send.Call(w.manual, 0xF1, 1, 0)
 			w.syncManualFields()
-			values := map[int]string{10: "{3A7D22B6-12AE-4B63-9542-2F1E3BD81234}", 11: "192.168.1.25", 12: "invalid prefix", 13: "192.168.1.1", 14: "192.168.1.1, 1.1.1.1"}
+			selectedGUID := w.text(10)
+			values := map[int]string{11: "192.168.1.25", 12: "invalid prefix", 13: "192.168.1.1", 14: "192.168.1.1, 1.1.1.1"}
 			for id, value := range values {
 				setText.Call(w.edits[id], uintptr(unsafe.Pointer(wide(value))))
 			}
@@ -133,8 +138,8 @@ func TestClientPresentationSwitchKeepsManualValuesAndStatus(t *testing.T) {
 				if p.controlError != nil {
 					t.Fatal(p.controlError)
 				}
-				if len(w.controls) != 19 {
-					t.Fatalf("rebuilding leaks or loses controls: %d", len(w.controls))
+				if w.text(10) != selectedGUID || len(w.edits) != 4 {
+					t.Fatalf("rebuilding loses adapter identity/manual inputs: %s %d", w.text(10), len(w.edits))
 				}
 				if checked, _, _ := send.Call(w.manual, 0xF0, 0, 0); checked != 1 {
 					t.Fatal("manual selection lost")

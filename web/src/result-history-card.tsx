@@ -20,6 +20,7 @@ export function ResultHistoryCard({
   external = false,
   defaultOpen = false,
   compact = true,
+  clinical = false,
 }: {
   title: string;
   status: string;
@@ -28,14 +29,30 @@ export function ResultHistoryCard({
   external?: boolean;
   defaultOpen?: boolean;
   compact?: boolean;
+  clinical?: boolean;
 }) {
   if (!compact)
     return (
-      <article className="card">
-        <h4>{title}</h4>
-        <p>
-          {status} · {meta}
-        </p>
+      <article className={clinical ? "card clinical-external-result" : "card"}>
+        {clinical ? (
+          <header className="clinical-external-result-heading">
+            <span className="clinical-investigations-icon">
+              <FileText size={21} aria-hidden="true" />
+            </span>
+            <div>
+              <h4>{title}</h4>
+              {meta && <p>{meta}</p>}
+            </div>
+            <span className="clinical-investigation-status">{status}</span>
+          </header>
+        ) : (
+          <>
+            <h4>{title}</h4>
+            <p>
+              {status} · {meta}
+            </p>
+          </>
+        )}
         {children}
       </article>
     );

@@ -3,7 +3,7 @@ import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 
 test.use({ serviceWorkers: "block" });
-async function fixture(page: Page, lang: string) {
+async function fixture(page: Page, lang: string, app = "medical-history") {
   await serveRegistrationBuild(page);
   const permissions = ["settings.manage", "settings.create", "settings.delete"];
   await page.addInitScript(
@@ -36,6 +36,22 @@ async function fixture(page: Page, lang: string) {
           nameAr: "الحالة العامة",
           nameEn: "General condition",
           type: "text",
+          enabled: true,
+          required: false,
+        },
+        {
+          id: "allergy",
+          nameAr: "الحساسية",
+          nameEn: "Allergies",
+          type: "allergies",
+          enabled: true,
+          required: false,
+        },
+        {
+          id: "condition",
+          nameAr: "الأمراض المزمنة",
+          nameEn: "Chronic conditions",
+          type: "chronic_conditions",
           enabled: true,
           required: false,
         },
@@ -85,7 +101,7 @@ async function fixture(page: Page, lang: string) {
     }
     return route.fulfill({ json: { data } });
   });
-  await page.goto("/staff/admin/medical-history");
+  await page.goto("/staff/admin/" + app);
   return { writes, settings };
 }
 for (const lang of ["ar", "en"]) {
@@ -97,6 +113,12 @@ for (const lang of ["ar", "en"]) {
       card = page.locator(".medical-history-settings"),
       editor = card.locator(".examination-definition");
     await expect(card.locator(":scope > .card-title")).toHaveCount(0);
+    await expect(card.locator(".examination-field-card")).toHaveCount(1);
+    await expect(
+      editor
+        .getByLabel(ar ? "نوع الإدخال" : "Input type")
+        .locator('option[value="allergies"]'),
+    ).toHaveCount(0);
     await expect(
       editor.getByLabel(ar ? "اسم البند بالعربية" : "Arabic field label"),
     ).toBeDisabled();
@@ -167,6 +189,14 @@ for (const lang of ["ar", "en"]) {
     expect(f.writes[0].value.diagnoses).toEqual(
       f.settings.clinicalMasterData.diagnoses,
     );
+    expect(
+      f.writes[0].value.medicalHistoryFields.filter((field: any) =>
+        ["allergies", "chronic_conditions"].includes(field.type),
+      ),
+    ).toEqual([
+      expect.objectContaining({ id: "allergy", required: false }),
+      expect.objectContaining({ id: "condition", required: false }),
+    ]);
     expect(f.writes[0].value.medicalHistoryFields[0]).toMatchObject({
       nameAr: "تاريخ الولادة",
       nameEn: "Birth history",
@@ -205,18 +235,22 @@ for (const width of [390, 768, 1440])
 test("medical history settings manage allergy and chronic sections independently", async ({
   page,
 }) => {
-  const f = await fixture(page, "en"),
+  const f = await fixture(page, "en", "allergy-conditions"),
     card = page.locator(".medical-history-settings"),
     editor = card.locator(".examination-definition");
   await card.getByRole("button", { name: "Edit", exact: true }).click();
-  for (const [type, arabic, english] of [
-    ["allergies", "الحساسية", "Allergies"],
-    ["chronic_conditions", "الأمراض المزمنة", "Chronic conditions"],
-  ]) {
-    await card.getByRole("button", { name: "Add field", exact: true }).click();
-    await editor.getByLabel("Arabic field label").fill(arabic);
-    await editor.getByLabel("English field label").fill(english);
-    await editor.getByLabel("Input type").selectOption(type);
+  await expect(card.locator(".examination-field-card")).toHaveCount(2);
+  await expect(editor.getByLabel("Input type").locator("option")).toHaveCount(
+    2,
+  );
+  await expect(
+    card.getByRole("button", { name: "Add field", exact: true }),
+  ).toBeDisabled();
+  for (const english of ["Allergies", "Chronic conditions"]) {
+    await card
+      .locator(".examination-field-select")
+      .filter({ hasText: english })
+      .click();
     await editor
       .getByRole("checkbox", { name: "Required", exact: true })
       .check();
@@ -242,4 +276,47 @@ test("medical history settings manage allergy and chronic sections independently
       }),
     ]),
   );
+  expect(
+    f.writes[0].value.medicalHistoryFields.find(
+      (field: any) => field.id === "general",
+    ),
+  ).toEqual({
+    id: "general",
+    nameAr: "الحالة العامة",
+    nameEn: "General condition",
+    type: "text",
+    enabled: true,
+    required: false,
+  });
+});
+
+test("Arabic allergy administration opens separately and deletion preserves general history", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 1000 });
+  const f = await fixture(page, "ar", "allergy-conditions"),
+    card = page.locator(".medical-history-settings");
+  await expect(
+    page.locator(
+      '.administration-application[data-application-id="allergy-conditions"]',
+    ),
+  ).toContainText("الحساسية والأمراض المزمنة");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: test.info().outputPath("allergy-conditions-390.png"),
+    fullPage: true,
+  });
+  await card.getByRole("button", { name: "تعديل", exact: true }).click();
+  await card.getByRole("button", { name: "حذف", exact: true }).click();
+  await card.getByRole("button", { name: "حفظ", exact: true }).click();
+  await expect(
+    card.getByRole("button", { name: "تعديل", exact: true }),
+  ).toBeEnabled();
+  expect(
+    f.writes[0].value.medicalHistoryFields.map((field: any) => field.id),
+  ).toEqual(["general", "condition"]);
 });

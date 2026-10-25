@@ -180,7 +180,9 @@ export function ReceptionAppointmentCancel({
               disabled={busy || !online || (!unresolved && !reason.trim())}
             >
               {busy
-                ? t("loading")
+                ? ar
+                  ? "جارٍ الحفظ…"
+                  : "Saving…"
                 : pending
                   ? ar
                     ? "متابعة الإلغاء"

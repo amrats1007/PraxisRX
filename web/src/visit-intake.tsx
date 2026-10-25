@@ -137,10 +137,7 @@ export function VisitIntake({
   const intake = r.data?.intake;
   if (!intake)
     return (
-      <p
-        role={r.error ? "alert" : clinical ? "status" : undefined}
-        aria-label={!r.error && clinical ? loadingDataText(ar) : undefined}
-      >
+      <p role={r.error ? "alert" : undefined} aria-busy={!r.error || undefined}>
         {r.error || (
           <ResourceLoadingText>{loadingDataText(ar)}</ResourceLoadingText>
         )}

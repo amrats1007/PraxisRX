@@ -5,6 +5,8 @@ package main
 import (
 	"runtime"
 	"unsafe"
+
+	"github.com/misktech/praxisrx/internal/installerui"
 )
 
 func (t *wizardTheme) textWidth(dc uintptr, text string, font uintptr, rtl bool) int32 {
@@ -83,6 +85,13 @@ func (w *wizard) drawVersionedTitle(dc uintptr, title string, bounds themeRect, 
 	versionFlags := uint32(themeDrawTextSingle | themeDrawTextVCenter)
 	if w.lang == "ar" {
 		versionFlags |= themeDrawTextRTL | themeDrawTextRight
+	}
+	if titleInk, e := installerui.MeasureInk(title, t.TitleTextFont(), int(bounds.Right-bounds.Left), flags); e == nil {
+		if versionInk, e := installerui.MeasureInk(versionText, t.SmallTextFont(), int(versionWidth), versionFlags); e == nil {
+			y := int(bounds.Top) + titleInk.Top + (titleInk.VisibleHeight()-versionInk.VisibleHeight())/2
+			r := installerui.TextRect(int(versionRect.Left), y, int(versionWidth), versionInk)
+			versionRect = themeRect(r)
+		}
 	}
 	t.DrawText(dc, versionText, versionRect, t.SmallTextFont(), t.Colors.Muted, versionFlags)
 }

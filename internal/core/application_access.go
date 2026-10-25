@@ -35,12 +35,14 @@ func Applications() []Application {
 		{"administrators", "حسابات الإدارة", "Administrator accounts", "users.manage", "users.delete"},
 		{"roles", "إدارة الأدوار", "Access roles", "users.manage", "users.delete"},
 		settings("security", "أمان الجلسات والوصول", "Session and access security"),
+		{"system-health", "حالة النظام والتخزين", "System and storage health", "settings.manage", ""},
 		settings("notifications", "الإشعارات", "Notifications"),
 		settings("vitals", "الشكوى والقياسات والعلامات الحيوية", "Complaint, measurements and vital signs"),
 		settings("growth-standards", "مراجع ومعايير النمو", "Growth references and standards"),
 		settings("medications", "دليل الأدوية", "Medication catalog"),
 		settings("examination", "الفحص الطبى", "Medical examination"),
 		settings("medical-history", "التاريخ المرضى", "Medical history"),
+		settings("allergy-conditions", "الحساسية والأمراض المزمنة", "Allergies & chronic conditions"),
 		settings("vaccinations", "التطعيمات", "Vaccinations"),
 		settings("diagnoses", "دليل التشخيصات", "Diagnosis catalog"),
 		settings("allergens", "مسببات الحساسية", "Allergen catalog"),
@@ -234,7 +236,7 @@ func legacyApplicationScopes(ctx context.Context, a Actor, action, resource stri
 		case "schedule":
 			return []string{"hours", "visit-types", "daily-capacity", "portal-capacity"}, nil
 		case "clinicalMasterData":
-			return []string{"medications", "diagnoses", "allergens", "investigations", "examination", "medical-history", "vaccinations"}, nil
+			return []string{"medications", "diagnoses", "allergens", "investigations", "examination", "medical-history", "allergy-conditions", "vaccinations"}, nil
 		}
 	}
 	return CommandApplications(ctx, nil, a, action, resource, payload)

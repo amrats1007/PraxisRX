@@ -200,9 +200,10 @@ export function ExternalResultCard({
         <ResultHistoryCard
           title={x.name}
           compact={compact}
+          clinical={clinical}
           external
           status={
-            compact
+            compact || clinical
               ? resultStatusLabel(x.status, ar)
               : ar
                 ? (
@@ -215,20 +216,30 @@ export function ExternalResultCard({
           }
           meta={[x.testDate, x.source, x.provider].filter(Boolean).join(" · ")}
         >
-          <p>
+          <p className={clinical ? "clinical-result-origin" : undefined}>
             {ar ? "هوية المصدر الأصلية" : "Original source identity"}:{" "}
             {receptionPatientReference(x)} {x.sourceId && " · " + x.sourceId}
           </p>
-          <pre className="preserve-lines">
+          <pre
+            className={
+              clinical
+                ? "preserve-lines clinical-result-text"
+                : "preserve-lines"
+            }
+          >
             {typeof x.result?.text === "string"
               ? x.result.text
               : JSON.stringify(x.result, null, 2)}
           </pre>
-          <p>
-            {ar
-              ? "المستند المرفوع هو تقرير النتيجة"
-              : "The uploaded document is the result report"}
-          </p>
+          {(!clinical || x.attachmentIds.length > 0) && (
+            <p
+              className={clinical ? "clinical-result-document-hint" : undefined}
+            >
+              {ar
+                ? "المستند المرفوع هو تقرير النتيجة"
+                : "The uploaded document is the result report"}
+            </p>
+          )}
           {(guardian ||
             can("results.read") ||
             can("results.create") ||
@@ -253,7 +264,11 @@ export function ExternalResultCard({
               </button>
             ))}
           {!guardian && can("results.capture") && x.status !== "superseded" && (
-            <button onClick={() => setCorrect((v) => !v)}>
+            <button
+              className={clinical ? "clinical-result-correct" : undefined}
+              aria-expanded={correct || correctionRecovery}
+              onClick={() => setCorrect((v) => !v)}
+            >
               {clinical &&
               !String(x.result?.text || "").trim() &&
               !Object.keys(x.result || {}).some((key) => key !== "text")
@@ -337,7 +352,7 @@ export function ExternalResultCard({
             (can("results.capture") || can("results.create")) &&
             (x.status === "captured" || uploadRecovery) && (
               <ResultUpload
-                compact={compact}
+                compact={compact || clinical}
                 patientId={x.patientId}
                 visitId={x.visitId}
                 externalResultId={x.id}

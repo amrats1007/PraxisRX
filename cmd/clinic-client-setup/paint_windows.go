@@ -7,12 +7,16 @@ import (
 	"embed"
 	"fmt"
 	"image"
+	"image/draw"
 	"image/png"
+	"math"
 	"runtime"
+	"strings"
+	"sync"
 	"unsafe"
 
+	"github.com/misktech/praxisrx/internal/installerui"
 	"github.com/misktech/praxisrx/internal/platform"
-	"golang.org/x/image/draw"
 	"golang.org/x/sys/windows"
 )
 
@@ -118,6 +122,42 @@ func (p *clientPresentation) textWidth(dc uintptr, text string, font uintptr) in
 	return bounds.Right - bounds.Left
 }
 
+// Return physical text height with the same wrapping and bundled face used by
+// drawing. Arabic ascenders/descenders exceed the requested em height.
+func (p *clientPresentation) textHeight(dc uintptr, text string, width int32, font uintptr) int32 {
+	bounds := clientRect{Right: width}
+	old, _, _ := clientGDI.NewProc("SelectObject").Call(dc, font)
+	flags := uint32(0x400 | 0x800 | 0x10)
+	if p.lang == "ar" {
+		flags |= 0x20002
+	}
+	encoded := wide(text)
+	user.NewProc("DrawTextW").Call(dc, uintptr(unsafe.Pointer(encoded)), ^uintptr(0), uintptr(unsafe.Pointer(&bounds)), uintptr(flags))
+	runtime.KeepAlive(encoded)
+	clientGDI.NewProc("SelectObject").Call(dc, old)
+	return bounds.Bottom - bounds.Top
+}
+
+func (p *clientPresentation) networkLabelRect(dc uintptr, text string, x, y, width, fieldY int) clientRect {
+	r := p.box(x, y, width, 0)
+	height := p.textHeight(dc, text, r.Right-r.Left, p.labelFont())
+	// Keep the entire measured line above the native field, including the
+	// Arabic baseline. The card/field positions stay fixed at every DPI.
+	r.Top = min(r.Top, p.px32(fieldY)-height)
+	r.Bottom = r.Top + height
+	return r
+}
+
+func (p *clientPresentation) measuredLineRect(dc uintptr, text string, bounds clientRect, font uintptr) clientRect {
+	height := p.textHeight(dc, text, bounds.Right-bounds.Left, font)
+	if height > bounds.Bottom-bounds.Top {
+		center := (bounds.Top + bounds.Bottom) / 2
+		bounds.Top = center - height/2
+		bounds.Bottom = bounds.Top + height
+	}
+	return bounds
+}
+
 func (p *clientPresentation) handlePaint(hwnd uintptr, msg uint32, dc uintptr) (uintptr, bool) {
 	if msg == 0x14 || msg == 0x318 {
 		p.paint(dc)
@@ -172,9 +212,14 @@ func (p *clientPresentation) paint(dc uintptr) {
 	if p.lang == "ar" {
 		flags |= 0x20002
 	}
-	p.drawText(dc, clientText(p.lang, "tagline"), p.box(450, 51, 376, 25), p.smallFont(), p.colors.HeaderMuted, flags)
+	p.drawText(dc, clientText(p.lang, "tagline"), p.box(450, 49, 376, 30), p.smallFont(), p.colors.HeaderMuted, flags)
 	title := clientText(p.lang, "title")
-	titleBounds := p.box(290, 103, 536, 38)
+	titleBounds := p.box(290, 94, 536, 52)
+	titleInk, titleErr := installerui.MeasureInk(title, p.titleFont(), int(titleBounds.Right-titleBounds.Left), flags)
+	if titleErr == nil {
+		r := installerui.TextRect(int(titleBounds.Left), p.px(112), int(titleBounds.Right-titleBounds.Left), titleInk)
+		titleBounds = clientRect(r)
+	}
 	width := p.textWidth(dc, title, p.titleFont()) + int32(p.px(2))
 	versionBounds := titleBounds
 	if p.lang == "ar" {
@@ -185,8 +230,18 @@ func (p *clientPresentation) paint(dc uintptr) {
 		versionBounds.Left = titleBounds.Right + int32(p.px(12))
 	}
 	p.drawText(dc, title, titleBounds, p.titleFont(), p.colors.Navy, flags)
+	if versionInk, err := installerui.MeasureInk(platform.ProductVersion, p.latinSmall, int(versionBounds.Right-versionBounds.Left), flags&^0x20000); err == nil && titleErr == nil {
+		r := installerui.TextRect(int(versionBounds.Left), p.px(112)+(titleInk.VisibleHeight()-versionInk.VisibleHeight())/2, int(versionBounds.Right-versionBounds.Left), versionInk)
+		versionBounds = clientRect(r)
+	}
 	p.drawText(dc, platform.ProductVersion, versionBounds, p.latinSmall, p.colors.Muted, flags&^0x20000)
-	p.drawText(dc, clientText(p.lang, "subtitle"), p.box(24, 142, 802, 25), p.smallFont(), p.colors.Muted, flags)
+	subtitle := clientText(p.lang, "subtitle")
+	subtitleBounds := p.measuredLineRect(dc, subtitle, p.box(24, 142, 802, 25), p.smallFont())
+	if ink, err := installerui.MeasureInk(subtitle, p.smallFont(), int(subtitleBounds.Right-subtitleBounds.Left), flags); err == nil && titleErr == nil {
+		r := installerui.TextRect(int(subtitleBounds.Left), p.px(112)+titleInk.VisibleHeight()+p.px(4), int(subtitleBounds.Right-subtitleBounds.Left), ink)
+		subtitleBounds = clientRect(r)
+	}
+	p.drawText(dc, subtitle, subtitleBounds, p.smallFont(), p.colors.Muted, flags)
 	p.rounded(dc, p.box(24, 104, 166, 36), 8, p.colors.Soft, p.colors.Soft)
 	p.drawText(dc, clientText(p.lang, "badge"), p.box(24, 104, 166, 36), p.labelFont(), p.colors.Teal, 0x25)
 	for _, card := range []clientRect{p.box(24, 180, 802, 126), p.box(24, 322, 802, 284)} {
@@ -197,14 +252,30 @@ func (p *clientPresentation) paint(dc uintptr) {
 		p.rounded(dc, shadow, 12, shadowColor, shadowColor)
 		p.rounded(dc, card, 12, p.colors.Surface, p.colors.Border)
 	}
-	p.drawText(dc, clientText(p.lang, "host"), p.box(442, 194, 360, 30), p.headingFont(), p.colors.Navy, flags)
-	p.drawText(dc, clientText(p.lang, "fingerprint"), p.box(48, 194, 368, 30), p.labelFont(), p.colors.Muted, flags)
-	p.drawText(dc, clientText(p.lang, "network"), p.box(48, 334, 754, 28), p.headingFont(), p.colors.Navy, flags)
-	for _, label := range []struct {
-		key     string
-		x, y, w int
-	}{{"adapter", 442, 400, 360}, {"ip", 48, 400, 232}, {"prefix", 296, 400, 120}, {"gateway", 442, 482, 360}, {"dns", 48, 482, 368}} {
-		p.drawText(dc, clientText(p.lang, label.key), p.box(label.x, label.y, label.w, 26), p.labelFont(), p.colors.Muted, flags)
+	for _, heading := range []struct {
+		key    string
+		bounds clientRect
+		font   uintptr
+		color  uint32
+	}{
+		{"host", p.box(442, 194, 360, 30), p.headingFont(), p.colors.Navy},
+		{"fingerprint", p.box(48, 194, 368, 30), p.labelFont(), p.colors.Muted},
+		{"network", p.box(48, 334, 754, 28), p.headingFont(), p.colors.Navy},
+	} {
+		text := clientText(p.lang, heading.key)
+		p.drawText(dc, text, p.measuredLineRect(dc, text, heading.bounds, heading.font), heading.font, heading.color, flags)
+	}
+	if p.manual {
+		for _, label := range []struct {
+			key     string
+			x, y, w int
+		}{{"adapter", 442, 400, 360}, {"ip", 48, 400, 232}, {"prefix", 296, 400, 120}, {"gateway", 442, 482, 360}, {"dns", 48, 482, 368}} {
+			text := clientText(p.lang, label.key)
+			p.drawText(dc, text, p.networkLabelRect(dc, text, label.x, label.y, label.w, label.y+28), p.labelFont(), p.colors.Muted, flags)
+		}
+	} else {
+		text := clientText(p.lang, "adapter")
+		p.drawText(dc, text, p.networkLabelRect(dc, text, 48, 400, 754, 432), p.labelFont(), p.colors.Muted, flags)
 	}
 	p.rounded(dc, p.box(24, 616, 802, 40), 10, p.colors.Soft, p.colors.Border)
 }
@@ -217,17 +288,20 @@ func (p *clientPresentation) drawBrand(dc uintptr) {
 	if p.lang == "ar" {
 		x = p.px(826) - groupWidth
 	}
-	r := clientRect{int32(x), int32(p.px(8)), int32(x + p.px(44)), int32(p.px(52))}
-	shadow := r
-	shadow.Top += int32(p.px(1))
-	shadow.Bottom += int32(p.px(1))
-	p.rounded(dc, shadow, 14, clientBlend(p.colors.Surface, p.colors.Navy, 20), p.colors.Border)
-	p.rounded(dc, r, 14, p.colors.Surface, p.colors.Border)
+	frame, err := clientBrandFramePixels(p.dark, p.px(44))
+	if err == nil {
+		err = p.drawPixels(dc, frame, x, p.px(8), p.px(44))
+	}
+	if err != nil && p.controlError == nil {
+		p.controlError = err
+	}
 	name := "light"
 	if p.dark {
 		name = "dark"
 	}
-	p.drawAsset(dc, "brand/praxisrx-symbol-"+name+".png", x+p.px(2), p.px(10), p.px(40), 0, false)
+	markSize := p.px(40)
+	inset := (p.px(44) - markSize) / 2
+	p.drawAsset(dc, "brand/praxisrx-symbol-"+name+".png", x+inset, p.px(8)+inset, markSize, 0, false)
 	base := clientRect{int32(x + p.px(48)), int32(p.px(8)), int32(x+p.px(48)) + baseWidth, int32(p.px(52))}
 	accent := base
 	accent.Left = base.Right
@@ -245,37 +319,95 @@ type clientAssetKey struct {
 	tint  bool
 }
 
-var clientAssetPixels = map[clientAssetKey][]byte{}
+var clientAssetPixels = struct {
+	sync.Mutex
+	pixels map[clientAssetKey][]byte
+}{pixels: make(map[clientAssetKey][]byte)}
 
-func (p *clientPresentation) drawAsset(dc uintptr, name string, x, y, size int, color uint32, tint bool) {
+func clientAssetRaster(name string, size int, color uint32, tint bool) ([]byte, error) {
 	key := clientAssetKey{name, size, color, tint}
-	pixels, ok := clientAssetPixels[key]
+	clientAssetPixels.Lock()
+	defer clientAssetPixels.Unlock()
+	pixels, ok := clientAssetPixels.pixels[key]
 	if !ok {
 		data, err := clientDesignAssets.ReadFile("assets/" + name)
 		if err != nil {
-			p.controlError = err
-			return
+			return nil, err
 		}
 		source, err := png.Decode(bytes.NewReader(data))
 		if err != nil {
-			p.controlError = err
-			return
+			return nil, err
 		}
-		scaled := image.NewRGBA(image.Rect(0, 0, size, size))
-		draw.ApproxBiLinear.Scale(scaled, scaled.Bounds(), source, source.Bounds(), draw.Src, nil)
-		pixels = make([]byte, size*size*4)
-		for offset := 0; offset < len(pixels); offset += 4 {
-			alpha := uint32(scaled.Pix[offset+3])
-			for channel := 0; channel < 3; channel++ {
-				foreground := uint32(scaled.Pix[offset+channel])
-				if tint {
-					foreground = ((color >> uint(channel*8)) & 255) * alpha / 255
+		expected := 1254
+		if strings.HasPrefix(name, "icons/") {
+			expected = 128
+		}
+		if source.Bounds().Dx() != expected || source.Bounds().Dy() != expected {
+			return nil, fmt.Errorf("unexpected client setup asset dimensions: %s", name)
+		}
+		pixels, err = clientFilteredPixels(source, size, color, tint)
+		if err != nil {
+			return nil, err
+		}
+		clientAssetPixels.pixels[key] = pixels
+	}
+	return pixels, nil
+}
+
+// Match the canonical host symbol/icon area filter, averaging premultiplied
+// channels instead of sampling sparse pixels from the 1254px/128px masters.
+func clientFilteredPixels(source image.Image, size int, color uint32, tint bool) ([]byte, error) {
+	bounds := source.Bounds()
+	width := bounds.Dx()
+	if width < 1 || bounds.Dy() != width || size < 1 || size > width {
+		return nil, fmt.Errorf("unsupported client artwork size %d", size)
+	}
+	rgba := image.NewRGBA(image.Rect(0, 0, width, width))
+	draw.Draw(rgba, rgba.Bounds(), source, bounds.Min, draw.Src)
+	pixels := make([]byte, size*size*4)
+	area := int64(width * width)
+	for y := 0; y < size; y++ {
+		for x := 0; x < size; x++ {
+			left, right, top, bottom := x*width, (x+1)*width, y*width, (y+1)*width
+			var sums [4]int64
+			for sy := top / size; sy < (bottom+size-1)/size; sy++ {
+				wy := min(bottom, (sy+1)*size) - max(top, sy*size)
+				for sx := left / size; sx < (right+size-1)/size; sx++ {
+					wx := min(right, (sx+1)*size) - max(left, sx*size)
+					i, weight := sy*rgba.Stride+sx*4, int64(wx*wy)
+					for channel := range sums {
+						sums[channel] += int64(rgba.Pix[i+channel]) * weight
+					}
 				}
-				pixels[offset+2-channel] = byte(foreground)
 			}
-			pixels[offset+3] = byte(alpha)
+			i := (y*size + x) * 4
+			alpha := uint32((sums[3] + area/2) / area)
+			for channel := 0; channel < 3; channel++ {
+				v := uint32((sums[channel] + area/2) / area)
+				if tint {
+					v = (((color>>uint(channel*8))&255)*alpha + 127) / 255
+				}
+				pixels[i+2-channel] = byte(v)
+			}
+			pixels[i+3] = byte(alpha)
 		}
-		clientAssetPixels[key] = pixels
+	}
+	return pixels, nil
+}
+
+func (p *clientPresentation) drawAsset(dc uintptr, name string, x, y, size int, color uint32, tint bool) {
+	pixels, err := clientAssetRaster(name, size, color, tint)
+	if err == nil {
+		err = p.drawPixels(dc, pixels, x, y, size)
+	}
+	if err != nil && p.controlError == nil {
+		p.controlError = err
+	}
+}
+
+func (p *clientPresentation) drawPixels(dc uintptr, pixels []byte, x, y, size int) error {
+	if size < 1 || len(pixels) != size*size*4 {
+		return fmt.Errorf("invalid client artwork pixels")
 	}
 	type bitmapHeader struct {
 		Size                   uint32
@@ -288,22 +420,120 @@ func (p *clientPresentation) drawAsset(dc uintptr, name string, x, y, size int, 
 	header := bitmapHeader{Size: 40, Width: int32(size), Height: -int32(size), Planes: 1, BitCount: 32}
 	sourceDC, _, _ := clientGDI.NewProc("CreateCompatibleDC").Call(dc)
 	if sourceDC == 0 {
-		p.controlError = fmt.Errorf("create client artwork DC")
-		return
+		return fmt.Errorf("create client artwork DC")
 	}
 	defer clientGDI.NewProc("DeleteDC").Call(sourceDC)
 	var bits unsafe.Pointer
 	bitmap, _, _ := clientGDI.NewProc("CreateDIBSection").Call(sourceDC, uintptr(unsafe.Pointer(&header)), 0, uintptr(unsafe.Pointer(&bits)), 0, 0)
-	if bitmap == 0 {
-		p.controlError = fmt.Errorf("create client artwork bitmap")
-		return
+	if bitmap == 0 || bits == nil {
+		if bitmap != 0 {
+			clientGDI.NewProc("DeleteObject").Call(bitmap)
+		}
+		return fmt.Errorf("create client artwork bitmap")
 	}
 	defer clientGDI.NewProc("DeleteObject").Call(bitmap)
 	copy(unsafe.Slice((*byte)(bits), len(pixels)), pixels)
 	old, _, _ := clientGDI.NewProc("SelectObject").Call(sourceDC, bitmap)
+	if old == 0 || old == ^uintptr(0) {
+		return fmt.Errorf("select client artwork bitmap")
+	}
 	defer clientGDI.NewProc("SelectObject").Call(sourceDC, old)
 	if ok, _, _ := windows.NewLazySystemDLL("msimg32.dll").NewProc("AlphaBlend").Call(dc, uintptr(x), uintptr(y), uintptr(size), uintptr(size), sourceDC, 0, 0, uintptr(size), uintptr(size), 0x01ff0000); ok == 0 {
-		p.controlError = fmt.Errorf("draw client artwork")
+		return fmt.Errorf("draw client artwork")
 	}
 	runtime.KeepAlive(pixels)
+	return nil
+}
+
+type clientBrandFrameKey struct {
+	dark bool
+	size int
+}
+
+var clientBrandFrameCache = struct {
+	sync.Mutex
+	pixels map[clientBrandFrameKey][]byte
+}{pixels: make(map[clientBrandFrameKey][]byte)}
+
+// Match the original web badge's 145-degree gradient, 14px corners and inset
+// lighting. Rasterize once per theme/DPI; AlphaBlend preserves smooth corners
+// without GDI's flat fills or a separate lower shadow strip. All pixels stay
+// inside the reserved 44px box, keeping native name/version spacing intact.
+func clientBrandFramePixels(dark bool, size int) ([]byte, error) {
+	if size < 1 || size > 1254 {
+		return nil, fmt.Errorf("unsupported client brand frame size %d", size)
+	}
+	key := clientBrandFrameKey{dark: dark, size: size}
+	clientBrandFrameCache.Lock()
+	defer clientBrandFrameCache.Unlock()
+	if pixels, ok := clientBrandFrameCache.pixels[key]; ok {
+		return pixels, nil
+	}
+	start, end, border := uint32(0x00ff_fdfa), uint32(0x00f3_eee5), uint32(0x00df_d7c6)
+	highlight, shade := uint32(0x00ff_ffff), uint32(0x004e_3317)
+	highlightOpacity, shadeOpacity := .85, 20.0/255
+	if dark {
+		start, end, border = 0x005b_462d, 0x003d_2b17, 0x0075_6045
+		highlight, shade = 0x00e5_d5b6, 0x0021_1406
+		highlightOpacity, shadeOpacity = 46.0/255, 102.0/255
+	}
+	pixels := make([]byte, size*size*4)
+	const samples = 4
+	const sampleCount = samples * samples
+	scale := 44.0 / float64(size)
+	for y := 0; y < size; y++ {
+		for x := 0; x < size; x++ {
+			var sum [4]float64
+			for sy := 0; sy < samples; sy++ {
+				for sx := 0; sx < samples; sx++ {
+					fx := (float64(x) + (float64(sx)+.5)/samples) * scale
+					fy := (float64(y) + (float64(sy)+.5)/samples) * scale
+					distance, nx, ny := clientBrandFrameDistance(fx, fy)
+					if distance > 0 {
+						continue
+					}
+					color := border
+					if distance <= -1 {
+						// CSS angles start upwards: 145deg runs toward the lower right.
+						gradient := (fx*.573576436 + fy*.819152044) / (44 * (.573576436 + .819152044))
+						color = clientBlend(start, end, uint32(math.Round(gradient*255)))
+						depth := -distance - 1
+						light := math.Max(0, -nx-ny) * highlightOpacity * math.Exp(-depth*depth/(2*.7*.7))
+						shadow := math.Max(0, nx*.65+ny) * shadeOpacity * math.Exp(-depth*depth/(2*1.7*1.7))
+						color = clientBlend(color, highlight, uint32(math.Round(math.Min(light, 1)*255)))
+						color = clientBlend(color, shade, uint32(math.Round(math.Min(shadow, 1)*255)))
+					}
+					for channel := 0; channel < 3; channel++ {
+						sum[channel] += float64((color >> (channel * 8)) & 255)
+					}
+					sum[3] += 255
+				}
+			}
+			index := (y*size + x) * 4
+			pixels[index] = byte(math.Round(sum[2] / sampleCount))
+			pixels[index+1] = byte(math.Round(sum[1] / sampleCount))
+			pixels[index+2] = byte(math.Round(sum[0] / sampleCount))
+			pixels[index+3] = byte(math.Round(sum[3] / sampleCount))
+		}
+	}
+	clientBrandFrameCache.pixels[key] = pixels
+	return pixels, nil
+}
+
+// Signed distance and outward normal for the web badge's rounded square. The
+// normal lets the same bevel follow each curved corner without visible seams.
+func clientBrandFrameDistance(x, y float64) (distance, nx, ny float64) {
+	x, y = x-22, y-22
+	qx, qy := math.Abs(x)-8, math.Abs(y)-8
+	ox, oy := math.Max(qx, 0), math.Max(qy, 0)
+	length := math.Hypot(ox, oy)
+	distance = length + math.Min(math.Max(qx, qy), 0) - 14
+	if length > 0 {
+		nx, ny = math.Copysign(ox/length, x), math.Copysign(oy/length, y)
+	} else if qx > qy {
+		nx = math.Copysign(1, x)
+	} else {
+		ny = math.Copysign(1, y)
+	}
+	return distance, nx, ny
 }

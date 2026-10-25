@@ -30,6 +30,16 @@
   align-items: start;
   gap: 18px;
 }
+.health-sections {
+  display: block;
+  column-count: 2;
+  column-gap: 18px;
+  margin-block-end: -18px;
+}
+.system-health .health-sections > .card {
+  break-inside: avoid;
+  margin-block-end: 18px;
+}
 .health-summary {
   border-block-start: 4px solid var(--health-color, var(--border));
 }
@@ -293,6 +303,9 @@
 @media (max-width: 760px) {
   .health-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .health-sections {
+    column-count: 1;
   }
   .health-summary-metrics {
     grid-template-columns: minmax(0, 1fr);

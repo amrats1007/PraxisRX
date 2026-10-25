@@ -1,15 +1,81 @@
-.clinical-investigations,
-.clinical-investigations > section {
+.clinical-investigations {
   display: grid;
-  gap: 14px;
+  gap: 24px;
   min-width: 0;
+}
+.clinical-investigations .card {
+  margin-block: 0;
+  box-shadow: none;
+}
+.clinical-investigations .clinical-investigation-request {
+  padding: 22px;
+  border-color: color-mix(in srgb, var(--teal) 50%, var(--border));
+  border-block-start: 3px solid var(--teal);
+}
+.clinical-investigation-request > .card-title {
+  margin-bottom: 8px;
+}
+.clinical-investigation-request > .card-title h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--font-size-section);
+}
+.clinical-investigation-request > .card-title svg {
+  color: var(--teal);
+}
+.clinical-investigation-request-hint {
+  margin: 0 0 20px;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
+}
+.clinical-investigations .form-grid {
+  margin-block: 16px 0;
+}
+.clinical-investigations .form-grid > fieldset {
+  gap: 16px;
+}
+.clinical-investigations textarea {
+  min-height: 90px;
+}
+.clinical-investigations .form-actions {
+  border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  padding-top: 14px;
+}
+.clinical-investigation-section {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 28%, var(--surface));
 }
 .clinical-investigations-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 16px;
+}
+.clinical-investigations-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.clinical-investigations-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  height: 42px;
+  border: 1px solid color-mix(in srgb, var(--teal) 20%, transparent);
+  border-radius: 10px;
+  background: var(--teal-soft);
+  color: var(--teal);
 }
 .clinical-investigations-heading h3 {
   margin: 0;
@@ -18,18 +84,235 @@
 .clinical-investigations-heading button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 7px;
+  background: var(--surface);
 }
-.clinical-investigation-context {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  margin: 0 0 6px;
+.clinical-investigations-heading p {
+  margin: 5px 0 0;
+  color: var(--muted);
   font-size: var(--font-size-small);
+  line-height: var(--line-body);
+}
+.clinical-investigation-results {
+  display: grid;
+  align-items: start;
+  gap: 16px;
+  min-width: 0;
+}
+.clinical-investigation-results > :only-child {
+  grid-column: 1 / -1;
+}
+.clinical-investigation-order
+  .clinical-test-result-form[data-edit-locked="true"]
+  > fieldset {
+  display: none;
+}
+.clinical-investigations-empty {
+  --empty-state-min-height: 150px;
+  border: 1px dashed color-mix(in srgb, var(--border) 80%, transparent);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.clinical-investigations-empty > svg {
+  color: var(--teal);
+  opacity: 0.75;
 }
 .clinical-investigation-order {
   min-width: 0;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
 }
-.clinical-investigations .card {
-  margin-block: 0;
+.clinical-investigation-context {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 16px 18px 0;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+.clinical-investigation-context time {
+  margin-inline-start: auto;
+}
+.clinical-investigation-visit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: var(--bg);
+}
+.clinical-investigation-visit[data-current="true"] {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.clinical-investigation-order > .card {
+  padding: 18px;
+  border: 0;
+  border-radius: inherit;
+}
+.clinical-investigation-order > .card > .card-title {
+  align-items: start;
+  margin-bottom: 12px;
+}
+.clinical-investigation-order .card-title h2 {
+  margin: 0;
+  font-size: var(--font-size-section);
+}
+.clinical-investigation-order .badge,
+.clinical-investigation-status {
+  flex-shrink: 0;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  line-height: var(--line-label);
+}
+.clinical-investigation-order[data-status="resulted"] .badge {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.clinical-investigations .clinical-result-text {
+  margin: 12px 0 16px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--teal) 20%, var(--border));
+  border-inline-start: 3px solid var(--teal);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--teal-soft) 30%, var(--surface));
+  font: inherit;
+  line-height: var(--line-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.clinical-investigations .clinical-result-text:empty {
+  display: none;
+}
+.clinical-investigations .clinical-external-result {
+  padding: 18px;
+  border-radius: 10px;
+}
+.clinical-external-result-heading {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.clinical-external-result-heading > div {
+  flex: 1;
+  min-width: 120px;
+}
+.clinical-external-result-heading h4 {
+  margin: 0;
+  font-size: var(--font-size-section);
+}
+.clinical-external-result-heading p,
+.clinical-result-origin,
+.clinical-result-document-hint {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
+}
+.clinical-external-result-heading p {
+  margin: 5px 0 0;
+}
+.clinical-result-origin {
+  margin-block: 0 12px;
+}
+.clinical-external-result > button {
+  margin-block: 4px;
+  margin-inline-end: 8px;
+}
+.clinical-investigations .clinical-external-capture {
+  padding: 18px;
+  border: 1px solid color-mix(in srgb, var(--teal) 45%, var(--border));
+}
+.clinical-external-result .result-upload {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.clinical-external-result .result-upload fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-width: 0;
+}
+.clinical-external-result .result-upload-picker {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  justify-items: start;
+  min-height: 90px;
+  text-align: start;
+}
+.clinical-external-result .result-upload-file-control input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.clinical-external-result .result-upload-file-name {
+  grid-column: 2 / -1;
+}
+.clinical-investigation-results > .pagination {
+  grid-column: 1 / -1;
+}
+@media (min-width: 1200px) {
+  .clinical-investigation-results {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 699px) {
+  .clinical-investigations {
+    gap: 18px;
+  }
+  .clinical-investigations .clinical-investigation-request,
+  .clinical-investigation-section {
+    padding: 14px;
+  }
+  .clinical-investigations-heading > button {
+    width: 100%;
+  }
+  .clinical-investigations-icon {
+    flex-basis: 36px;
+    height: 36px;
+  }
+  .clinical-investigation-context {
+    padding: 14px 14px 0;
+  }
+  .clinical-investigation-order > .card,
+  .clinical-investigations .clinical-external-result,
+  .clinical-investigations .clinical-external-capture {
+    padding: 14px;
+  }
+  .clinical-investigations .form-grid > fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .clinical-investigation-order > .card > .card-title {
+    flex-wrap: wrap;
+  }
+  .clinical-external-result-heading .clinical-investigation-status {
+    margin-inline-start: 48px;
+  }
+  .clinical-external-result .result-upload fieldset,
+  .clinical-external-result .result-upload-picker {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    text-align: center;
+  }
+  .clinical-external-result .result-upload-file-name {
+    grid-column: 1;
+  }
 }

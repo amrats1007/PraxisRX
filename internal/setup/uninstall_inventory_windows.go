@@ -57,7 +57,7 @@ func uninstallOwnedObject(p Plan, e platform.UninstallEntry) bool {
 		if e.Directory {
 			return r == "." || r == "keys" || r == "tls" || match(`\.tls-renew-[0-9]+(?:\.old)?`, r)
 		}
-		if r == "bootstrap.token" || match(`keys/(?:runtime\.key|backup\.key|recovery\.pkg|recovery\.tag)|tls/(?:root-ca\.crt|server\.crt|server\.key|state\.json)|\.tls-renew-[0-9]+(?:\.old)?/(?:root-ca\.crt|server\.crt|server\.key|state\.json)`, r) {
+		if r == "bootstrap.token" || match(`keys/(?:runtime\.key|backup\.key|recovery\.pkg|recovery\.tag)|tls/(?:root-ca\.crt|server\.crt|server\.key|state\.json|renewal\.json|\.tls-renew-[0-9a-f]{32}\.(?:crt|state)\.pending)|\.tls-renew-[0-9]+(?:\.old)?/(?:root-ca\.crt|server\.crt|server\.key|state\.json)`, r) {
 			return true
 		}
 		return false

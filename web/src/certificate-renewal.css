@@ -1,0 +1,99 @@
+.certificate-renewal:empty {
+  display: none;
+}
+.certificate-renewal-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.certificate-renewal-result,
+.certificate-renewal-assurance,
+.certificate-renewal-error {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  padding: 13px;
+  border-radius: 10px;
+}
+.certificate-renewal-result,
+.certificate-renewal-assurance {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.certificate-renewal-result {
+  margin-block-start: 14px;
+}
+.certificate-renewal-result p,
+.certificate-renewal-assurance p,
+.certificate-renewal-error p {
+  margin: 0;
+}
+.certificate-renewal-result svg,
+.certificate-renewal-assurance svg,
+.certificate-renewal-error svg {
+  flex: 0 0 auto;
+  margin-block-start: 2px;
+}
+.certificate-renewal-result span {
+  display: block;
+  margin-block-start: 5px;
+  color: var(--text);
+  font-size: 0.85rem;
+}
+.certificate-renewal-dialog {
+  width: min(560px, calc(100% - 32px));
+}
+.certificate-renewal-dialog .modal-content > p {
+  line-height: 1.8;
+}
+.certificate-renewal-expiry {
+  margin-block: 18px;
+  padding-block: 12px;
+  border-block: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.certificate-renewal-expiry dt {
+  color: var(--muted);
+}
+.certificate-renewal-expiry dd {
+  margin: 0;
+  font-weight: 600;
+}
+.certificate-renewal-error,
+.certificate-renewal-offline {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+.certificate-renewal-offline {
+  padding: 12px;
+  border-radius: 8px;
+}
+.certificate-renewal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 20px;
+  border-block-start: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.certificate-renewal-footer button {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+}
+@media (max-width: 480px) {
+  .certificate-renewal-footer {
+    padding: 14px;
+  }
+  .certificate-renewal-footer button {
+    flex: 1 1 auto;
+  }
+  .certificate-renewal-footer .primary {
+    flex-basis: 100%;
+  }
+}

@@ -51,6 +51,10 @@ type uninstallModeGeometry struct {
 
 func uninstallModeGeometryFor(t *wizardTheme, width int, context string) uninstallModeGeometry {
 	content := width - 56
+	header, err := setupHeadingLayoutFor(t, width, uiText(t.Language, "uninstallModeHeading"), uiText(t.Language, "uninstallModeDetails"), false)
+	if err != nil {
+		return uninstallModeGeometry{}
+	}
 	contextHeight := measureUninstallText(t, context, content, t.TextFont())
 	textWidth := content - 64
 	cardHeight := 0
@@ -59,12 +63,13 @@ func uninstallModeGeometryFor(t *wizardTheme, width int, context string) uninsta
 		desc := measureUninstallText(t, uiText(t.Language, keys[1]), textWidth, t.TextFont())
 		cardHeight = max(cardHeight, 24+title+4+desc)
 	}
-	y := 104 + contextHeight + 12
-	g := uninstallModeGeometry{context: themeRect{28, 104, int32(width - 28), int32(104 + contextHeight)}, retain: themeRect{28, int32(y), int32(width - 28), int32(y + cardHeight)}}
+	contextTop := header.bodyTop + 8
+	y := contextTop + contextHeight + 12
+	g := uninstallModeGeometry{context: themeRect{28, int32(contextTop), int32(width - 28), int32(contextTop + contextHeight)}, retain: themeRect{28, int32(y), int32(width - 28), int32(y + cardHeight)}}
 	y += cardHeight + 12
 	g.full = themeRect{28, int32(y), int32(width - 28), int32(y + cardHeight)}
-	g.bodyHeight = int(g.full.Bottom) + 8 - 96
-	g.height = g.bodyHeight + 178
+	g.bodyHeight = int(g.full.Bottom) + 8 - header.bodyTop
+	g.height = g.bodyHeight + header.bodyTop + 82
 	dc, _, _ := themeCreateCompatibleDC.Call(0)
 	if dc != 0 {
 		caption := t.textWidth(dc, uiText(t.Language, "uninstallNext"), t.TextFont(), t.Language == "ar")

@@ -4,6 +4,71 @@ import { readFile, readdir } from "node:fs/promises";
 
 test.use({ serviceWorkers: "block" });
 
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} visit result capture lists only orders from earlier visits`, async ({
+    page,
+  }) => {
+    const f = await resultsFixture(page);
+    f.orders.push(
+      {
+        ...f.orders[0],
+        id: "older-order",
+        visitId: "older-visit",
+        name: "Older visit glucose",
+      },
+      {
+        ...f.orders[0],
+        id: "current-order",
+        visitId: "visit-a",
+        name: "Current pending test",
+      },
+      {
+        ...f.orders[0],
+        id: "current-result",
+        visitId: "visit-a",
+        name: "Current saved test",
+        status: "resulted",
+        result: JSON.stringify({ text: "Current result text" }),
+      },
+    );
+    await page.evaluate((language) => {
+      (window as any).preparationLanguage(language);
+      (window as any).preparationRefresh();
+    }, lang);
+    const doctor = page.getByRole("tab", {
+      name: lang === "ar" ? /فحوصات الطبيب/ : /Doctor-ordered tests/,
+    });
+    await expect(doctor.locator(".visit-results-count")).toHaveText("2");
+    for (const name of ["Previous CBC", "Older visit glucose"])
+      await expect(
+        page.getByRole("heading", { name, exact: true }),
+      ).toBeVisible();
+    for (const name of [
+      "Current pending test",
+      "Current saved test",
+      "Unlinked glucose",
+    ])
+      await expect(
+        page.getByRole("heading", { name, exact: true }),
+      ).toHaveCount(0);
+    f.orders.splice(
+      0,
+      f.orders.length,
+      ...f.orders.filter((order) => order.visitId === "visit-a"),
+    );
+    await page.evaluate(() => (window as any).preparationRefresh());
+    await expect(doctor.locator(".visit-results-count")).toHaveText("0");
+    await expect(
+      page.getByText(
+        lang === "ar"
+          ? "لا توجد فحوصات مطلوبة من زيارات سابقة."
+          : "No test orders from previous visits.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    expect(f.writes).toEqual([]);
+  });
+
 test("switching result tabs and folding an order preserves unsaved text and the selected report", async ({
   page,
 }) => {
@@ -104,6 +169,7 @@ async function resultsFixture(
       instructions: "",
     });
     Object.assign(orders[1], {
+      visitId: "earlier-visit",
       name: "تحليل بول كامل",
       status: "resulted",
       createdAt: "2026-10-18T08:00:00Z",
@@ -203,6 +269,7 @@ async function resultsFixture(
     .click();
   await page.getByRole("button", { name: "Test results", exact: true }).click();
   return {
+    orders,
     reads,
     writes,
     failNextUpload: () => {
@@ -358,7 +425,7 @@ test("results readers can inspect patient history without capture or upload cont
   expect(writes).toEqual([]);
 });
 
-test("upload recovery keeps an unlinked order unlinked and rejects another order's document", async ({
+test("upload recovery retains the previous visit order and rejects another order's document", async ({
   page,
 }) => {
   const { writes } = await resultsFixture(page);
@@ -368,29 +435,28 @@ test("upload recovery keeps an unlinked order unlinked and rejects another order
         data: [
           {
             id: "wrong-document",
-            patientId: "source-child",
+            patientId: "merged-child",
             uploadedBy: "synthetic",
             testOrderId: "another-order",
           },
           {
             id: "original-document",
-            patientId: "source-child",
+            patientId: "merged-child",
             uploadedBy: "synthetic",
-            testOrderId: "unlinked-order",
+            testOrderId: "old-order",
           },
         ],
       },
     }),
   );
   const card = page.getByRole("article").filter({
-    has: page.getByRole("heading", { name: "Unlinked glucose", exact: true }),
+    has: page.getByRole("heading", { name: "Previous CBC", exact: true }),
   });
   await expect(card).toBeVisible();
-  await card.locator("summary").first().click();
   await page.evaluate(() => {
-    (window as any).preparationDrafts.current[
-      "test-upload:unlinked-order"
-    ].versions["reviewRequired:result.upload"] = true;
+    (window as any).preparationDrafts.current["test-upload:old-order"].versions[
+      "reviewRequired:result.upload"
+    ] = true;
     (window as any).preparationRefresh();
   });
   const id = card.getByRole("textbox", {

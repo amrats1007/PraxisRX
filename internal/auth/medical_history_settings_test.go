@@ -16,6 +16,8 @@ func TestMedicalHistorySettingsTypesAndSections(t *testing.T) {
 		`{"medicalHistoryFields":[{"id":"a","nameAr":"أ","nameEn":"A","type":"allergies"},{"id":"b","nameAr":"ب","nameEn":"B","type":"allergies"}]}`,
 		`{"medicalHistoryFields":[{"id":"a","nameAr":"أ","nameEn":"A","type":"radio","options":[]}]}`,
 		`{"medicalHistoryFields":[{"id":"allergies","nameAr":"أ","nameEn":"A","type":"text"}]}`,
+		`{"medicalHistoryFields":[{"id":"historySections","nameAr":"أ","nameEn":"A","type":"text"}]}`,
+		`{"medicalHistoryFields":[{"id":"historySection","nameAr":"أ","nameEn":"A","type":"text"}]}`,
 	} {
 		if validateSetting("clinicalMasterData", json.RawMessage(raw)) {
 			t.Fatal("invalid history configuration accepted", raw)

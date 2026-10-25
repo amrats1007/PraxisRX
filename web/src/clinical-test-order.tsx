@@ -54,6 +54,7 @@ export function ClinicalTestOrder({
       )}
       {capture && (
         <CommandForm
+          className="clinical-test-result-form"
           editFirst={!!result}
           editKey={test.id + ":" + test.version}
           disabled={stale}

@@ -35,6 +35,46 @@ func TestEncounterDiagnosisUsesConfiguredSnapshotAndKeepsHistory(t *testing.T) {
 	h.expect("staff", "records", `{"patientId":"p","visitId":"v","kind":"diagnosis","body":{"diagnosisType":"guess","diagnosisId":"missing","description":"Invalid choice"}}`, "invalid-diagnosis", 400)
 }
 
+func TestEncounterDiagnosisDescriptionIsOptionalOnSaveAndUpdate(t *testing.T) {
+	h := setup(t)
+	if _, err := h.db.Exec(`INSERT INTO settings(key,value,updated_at) VALUES('clinicalMasterData','{"diagnoses":[{"id":"d1","nameAr":"تشخيص اختبار","nameEn":"Test diagnosis","enabled":true}]}','2026-10-25')`); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ key, description string }{
+		{"omitted", ""},
+		{"empty", `,"description":""`},
+		{"whitespace", `,"description":"   "`},
+	} {
+		t.Logf("description case: %s", tc.key)
+		id := h.create("records", `{"patientId":"p","visitId":"v","kind":"diagnosis","body":{"diagnosisType":"provisional","diagnosisId":"d1"`+tc.description+`}}`, "optional-description-"+tc.key)
+		var raw string
+		if err := h.db.QueryRow("SELECT body FROM records WHERE id=?", id).Scan(&raw); err != nil {
+			t.Fatal(err)
+		}
+		var body map[string]any
+		if err := json.Unmarshal([]byte(raw), &body); err != nil || body["description"] != "" || body["diagnosisNameEn"] != "Test diagnosis" {
+			t.Fatalf("diagnosis without description was not normalized: %s (%v)", raw, err)
+		}
+		withDescription := h.update("records/"+id, `{"version":1,"reason":"Add optional details","body":{"diagnosisType":"final","diagnosisId":"d1","description":"Optional details"}}`, "add-description-"+tc.key)
+		cleared := h.update("records/"+withDescription, `{"version":1,"reason":"Clear optional details","body":{"diagnosisType":"final","diagnosisId":"d1","description":""}}`, "clear-description-"+tc.key)
+		if err := h.db.QueryRow("SELECT body FROM records WHERE id=?", cleared).Scan(&raw); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal([]byte(raw), &body); err != nil || body["description"] != "" {
+			t.Fatalf("optional diagnosis description was not cleared: %s (%v)", raw, err)
+		}
+	}
+	for _, tc := range []struct{ key, body string }{
+		{"missing-type", `{"diagnosisId":"d1"}`},
+		{"missing-id", `{"diagnosisType":"final"}`},
+		{"invalid-description", `{"diagnosisType":"final","diagnosisId":"d1","description":123}`},
+	} {
+		if code, _ := h.call("staff", "POST", "records", `{"patientId":"p","visitId":"v","kind":"diagnosis","body":`+tc.body+`}`, "invalid-"+tc.key); code != 400 {
+			t.Fatalf("invalid diagnosis accepted: status %d, body %s", code, tc.body)
+		}
+	}
+}
+
 func TestEncounterExaminationRequiresManualItemsAndSaves(t *testing.T) {
 	h := setup(t)
 	h.expect("staff", "records", `{"patientId":"p","visitId":"v","kind":"medical_examination","body":{"findings":[]}}`, "empty-examination", 400)

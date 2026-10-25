@@ -63,6 +63,7 @@ import { Chat, GuardianChildren, Profile, Reports } from "./communication";
 import { Settings } from "./settings";
 import { SystemBrand } from "./system-brand";
 import { SystemHeader } from "./system-header";
+import { WorkspaceSwitcher } from "./workspace-switcher";
 import {
   getPWAInstallState,
   subscribePWAInstallState,
@@ -701,8 +702,11 @@ function App() {
       }
       workspaceSwitch={
         actor && staffWorkspaceRole(actor) === "admin" ? (
-          <>
-            {(
+          <WorkspaceSwitcher
+            key={administrative ? "admin" : workRole}
+            lang={lang}
+            onSelect={switchWorkspace}
+            options={(
               [
                 "admin",
                 ...administratorWorkspaces(actor),
@@ -711,8 +715,15 @@ function App() {
               .filter(
                 (target) => target !== (administrative ? "admin" : workRole),
               )
-              .map((target) => {
-                const label =
+              .map((target) => ({
+                target,
+                title: workspaceTitle(
+                  actor,
+                  target === "admin" ? "admin" : "work",
+                  lang,
+                  target,
+                ),
+                label:
                   lang === "ar"
                     ? "فتح " +
                       workspaceTitle(
@@ -721,28 +732,9 @@ function App() {
                         lang,
                         target,
                       )
-                    : `Open ${target === "admin" ? "administration" : target === "doctor" ? "doctor" : "reception"} workspace`;
-                return (
-                  <button
-                    key={target}
-                    className="workspace-switch"
-                    onClick={() => switchWorkspace(target)}
-                    title={label}
-                    aria-label={label}
-                  >
-                    <ArrowLeftRight size={21} aria-hidden="true" />
-                    <span>
-                      {workspaceTitle(
-                        actor,
-                        target === "admin" ? "admin" : "work",
-                        lang,
-                        target,
-                      )}
-                    </span>
-                  </button>
-                );
-              })}
-          </>
+                    : `Open ${target === "admin" ? "administration" : target === "doctor" ? "doctor" : "reception"} workspace`,
+              }))}
+          />
         ) : (
           actor &&
           canUseAdministration(actor) &&

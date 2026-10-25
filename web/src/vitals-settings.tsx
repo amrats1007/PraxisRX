@@ -366,31 +366,31 @@ export function VitalsSettings({
   const fixedMeasurementDetails = (field: Row) => (
     <>
       {fixedFieldDetails(field)}
-      {field.key === "height" && (
-        <div className="vitals-system-linked-field">
-          <h4>{ar ? "وضع قياس الطول" : "Height posture"}</h4>
-          <dl className="vitals-system-details">
-            <div>
-              <dt>{ar ? "الخيارات" : "Options"}</dt>
-              <dd>{ar ? "واقف / مستلقي" : "Standing / Recumbent"}</dd>
-            </div>
-            <div>
-              <dt>{ar ? "الوضع الافتراضي" : "Default posture"}</dt>
-              <dd>
-                {field.defaultPosture === "recumbent"
-                  ? ar
-                    ? "مستلقي"
-                    : "Recumbent"
-                  : ar
-                    ? "واقف"
-                    : "Standing"}
-              </dd>
-            </div>
-          </dl>
-        </div>
-      )}
       <div className="vitals-system-linked-fields">
         <h4>{ar ? "الحقول المرتبطة" : "Linked fields"}</h4>
+        {field.key === "height" && (
+          <div className="vitals-system-linked-field">
+            <h5>{ar ? "وضع قياس الطول" : "Height posture"}</h5>
+            <dl className="vitals-system-details">
+              <div>
+                <dt>{ar ? "الخيارات" : "Options"}</dt>
+                <dd>{ar ? "واقف / مستلقي" : "Standing / Recumbent"}</dd>
+              </div>
+              <div>
+                <dt>{ar ? "الوضع الافتراضي" : "Default posture"}</dt>
+                <dd>
+                  {field.defaultPosture === "recumbent"
+                    ? ar
+                      ? "مستلقي"
+                      : "Recumbent"
+                    : ar
+                      ? "واقف"
+                      : "Standing"}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        )}
         {list(field.linkedFields).length ? (
           list(field.linkedFields).map((field) => (
             <div className="vitals-system-linked-field" key={field.key}>
@@ -398,11 +398,11 @@ export function VitalsSettings({
               {fixedFieldDetails(field)}
             </div>
           ))
-        ) : (
+        ) : field.key !== "height" ? (
           <p data-empty-state="true" className="muted">
             {emptyDataText(ar, "clinicalMeasurementLinkedFields")}
           </p>
-        )}
+        ) : null}
       </div>
     </>
   );
@@ -627,22 +627,6 @@ export function VitalsSettings({
                         )}
                       </div>
                     </header>
-                    <div className="vitals-system-card-badges">
-                      {entry.field.unit && (
-                        <span>
-                          <bdi dir="ltr">{entry.field.unit}</bdi>
-                        </span>
-                      )}
-                      <span data-required={entry.field.required === true}>
-                        {entry.field.required
-                          ? ar
-                            ? "مطلوب"
-                            : "Required"
-                          : ar
-                            ? "اختياري"
-                            : "Optional"}
-                      </span>
-                    </div>
                     <button
                       type="button"
                       className="vitals-system-card-details"

@@ -400,7 +400,7 @@ func showError(hwnd uintptr, text string) {
 			ownerWizard = activeWizard
 		}
 	}
-	detail := localizedPublicStatus(lang, text, result)
+	detail := displayedInstallerDiagnostic(lang, text, result)
 	if ownerWizard != nil {
 		detail = ownerWizard.errorDetail(text)
 	}
@@ -884,13 +884,13 @@ func (w *wizard) statusText() string {
 		return uiText(w.lang, "previewRunning")
 	}
 	if w.statusRaw != "" {
-		return localizedPublicStatus(w.lang, w.statusRaw, w.result)
+		return displayedInstallerDiagnostic(w.lang, w.statusRaw, w.result)
 	}
 	return uiText(w.lang, "readyStatus")
 }
 
 func (w *wizard) errorDetail(text string) string {
-	detail := localizedPublicStatus(w.lang, text, w.result)
+	detail := displayedInstallerDiagnostic(w.lang, text, w.result)
 	if w.failed && w.result.RecoveryPassphrase != "" {
 		detail += "\r\n\r\n" + uiText(w.lang, "savePhraseNotice")
 	}
@@ -1019,8 +1019,24 @@ func (w *wizard) paint(dc uintptr) {
 	if w.updateSummary != nil {
 		titleKey = "updateTitle"
 	}
-	w.drawVersionedTitle(dc, uiText(w.lang, titleKey), rect(24, 104, 852, 34), flags)
-	label("setupIntro", 24, 140, 852, 27, t.SmallTextFont(), c.Muted)
+	introKey := "setupIntro"
+	if w.updateSummary != nil {
+		introKey = "updateWizardIntro"
+	}
+	title, intro := uiText(w.lang, titleKey), uiText(w.lang, introKey)
+	titleRect, introRect, measureErr := setupMainHeadingRects(t, title, intro, int(t.px(852)))
+	if measureErr == nil {
+		x := rect(24, 0, 852, 0).Left
+		titleRect.Left += x
+		titleRect.Right += x
+		introRect.Left += x
+		introRect.Right += x
+		w.drawVersionedTitle(dc, title, titleRect, flags)
+		t.DrawText(dc, intro, introRect, t.SmallTextFont(), c.Muted, flags)
+	} else {
+		w.drawVersionedTitle(dc, title, rect(24, 104, 852, 34), flags)
+		label("setupIntro", 24, 140, 852, 27, t.SmallTextFont(), c.Muted)
+	}
 	for _, card := range []themeRect{rect(24, 184, 852, 90), rect(464, 292, 412, 250), rect(24, 292, 420, 250)} {
 		t.DrawCard(dc, card)
 	}

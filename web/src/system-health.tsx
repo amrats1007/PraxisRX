@@ -20,6 +20,7 @@ import {
 } from "./administration-model";
 import { Card, Empty, useApp, useResource } from "./ui";
 import { displayLocale } from "./i18n";
+import { CertificateRenewal } from "./certificate-renewal";
 import {
   backupStatus,
   certificateStatus,
@@ -33,6 +34,7 @@ import {
   volumeStatus,
   type HealthStatus,
   type HealthText,
+  type HealthCertificate,
   type SystemHealthSnapshot,
 } from "./system-health-model";
 import "./system-health.css";
@@ -94,7 +96,28 @@ function HealthSnapshot() {
     text = (value: HealthText) => value[ar ? 0 : 1];
   const unknown = text(["غير متاح", "Unavailable"]);
   const resource = useResource<SystemHealthSnapshot>("/staff/health");
-  const snapshot = resource.data;
+  const [renewedCertificate, setRenewedCertificate] =
+    useState<HealthCertificate | null>(null);
+  const snapshot =
+    resource.data && renewedCertificate
+      ? {
+          ...resource.data,
+          certificate: { ...resource.data.certificate, ...renewedCertificate },
+        }
+      : resource.data;
+  useEffect(() => {
+    if (
+      renewedCertificate &&
+      resource.data &&
+      !resource.fetching &&
+      !resource.error
+    )
+      // Completion also calls reload in the same batch. fetching is fenced by
+      // useResource's requestKey/reload generation, so an older in-flight read
+      // cannot release this overlay. Any successful newer read is authoritative,
+      // including a certificate another administrator renewed in the meantime.
+      setRenewedCertificate(null);
+  }, [resource.data, resource.fetching, resource.error, renewedCertificate]);
   const [automatic, setAutomatic] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
   useEffect(() => {
@@ -403,7 +426,7 @@ function HealthSnapshot() {
               "Capacity covers the whole volume; both locations may share a volume. Warning below 5 GiB or 10% available; critical below 1 GiB or 5%.",
             ])}
           </p>
-          <div className="health-grid">
+          <div className="health-grid health-sections">
             <Card
               title={
                 <>
@@ -597,6 +620,15 @@ function HealthSnapshot() {
                   "The validity period does not confirm clinic devices trust the certificate or that external connections work.",
                 ])}
               </p>
+              <CertificateRenewal
+                certificate={certificate}
+                refreshing={resource.fetching}
+                onRefresh={resource.reload}
+                onCompleted={(completed) => {
+                  setRenewedCertificate(completed);
+                  resource.reload();
+                }}
+              />
             </Card>
             <Card
               title={

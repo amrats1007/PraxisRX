@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/google/uuid"
 	"github.com/misktech/praxisrx/internal/platform"
 	"github.com/misktech/praxisrx/internal/setup"
@@ -14,6 +15,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"unsafe"
 )
@@ -46,8 +48,9 @@ func verifyStandaloneParent(path string) error {
 	if lookupErr != nil {
 		return lookupErr
 	}
-	trusted := func(sid string) bool {
-		return sid == "S-1-5-18" || sid == "S-1-5-32-544" || sid == trustedInstaller.String()
+	programData, e := windows.KnownFolderPath(windows.FOLDERID_ProgramData, 0)
+	if e != nil {
+		return e
 	}
 	if e := setup.RejectReparse(path); e != nil {
 		return e
@@ -57,39 +60,111 @@ func verifyStandaloneParent(path string) error {
 		if e != nil {
 			return e
 		}
-		owner, _, e := sd.Owner()
-		if e != nil {
-			return e
-		}
-		if !trusted(owner.String()) {
-			return errors.New("retirement parent has untrusted ownership")
-		}
-		acl, _, e := sd.DACL()
-		if e != nil || acl == nil {
-			return errors.New("retirement parent lacks DACL")
-		}
-		for i := uint32(0); i < uint32(acl.AceCount); i++ {
-			var ace *windows.ACCESS_ALLOWED_ACE
-			if e = windows.GetAce(acl, i, &ace); e != nil {
+		volumeRoot := false
+		if filepath.Dir(parent) == parent {
+			name, e := windows.UTF16PtrFromString(parent)
+			if e != nil {
 				return e
 			}
-			if ace.Header.AceFlags&windows.INHERIT_ONLY_ACE != 0 || ace.Header.AceType == windows.ACCESS_DENIED_ACE_TYPE {
-				continue
+			h, e := windows.CreateFile(name, windows.READ_CONTROL|windows.FILE_READ_ATTRIBUTES, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_BACKUP_SEMANTICS|windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+			if e != nil {
+				return e
 			}
-			if ace.Header.AceType != windows.ACCESS_ALLOWED_ACE_TYPE {
-				return errors.New("unsupported retirement parent ACE")
+			defer windows.CloseHandle(h)
+			sd, e = windows.GetSecurityInfo(h, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION)
+			if e != nil {
+				return e
 			}
-			sid := (*windows.SID)(unsafe.Pointer(&ace.SidStart)).String()
-			if trusted(sid) {
-				continue
-			}
-			const dangerous = windows.GENERIC_ALL | windows.GENERIC_WRITE | windows.DELETE | windows.WRITE_DAC | windows.WRITE_OWNER | 0x40 | windows.FILE_WRITE_ATTRIBUTES
-			if ace.Mask&dangerous != 0 {
-				return errors.New("retirement parent permits unrelated mutation")
-			}
+			// A DOS drive root may be a SUBST alias for an ordinary directory.
+			// Unavailable proof cannot enable the volume-root allowance.
+			volumeRoot, _ = retirementVolumeRootHandle(h)
+		}
+		if e := verifyRetirementParentDescriptor(parent, programData, trustedInstaller.String(), sd, volumeRoot); e != nil {
+			return e
 		}
 		if filepath.Dir(parent) == parent {
 			break
+		}
+	}
+	return nil
+}
+
+func retirementVolumeRootHandle(h windows.Handle) (bool, error) {
+	var info windows.ByHandleFileInformation
+	if err := windows.GetFileInformationByHandle(h, &info); err != nil {
+		return false, err
+	}
+	if info.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY == 0 || info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+		return false, nil
+	}
+	buffer := make([]uint16, 32768)
+	const volumeNameGUID = 1
+	n, err := windows.GetFinalPathNameByHandle(h, &buffer[0], uint32(len(buffer)), volumeNameGUID)
+	if err != nil {
+		return false, err
+	}
+	if n >= uint32(len(buffer)) {
+		return false, errors.New("retirement volume identity exceeds limit")
+	}
+	resolved := windows.UTF16ToString(buffer[:n])
+	const prefix = `\\?\Volume{`
+	if len(resolved) != len(prefix)+36+2 || !strings.HasPrefix(resolved, prefix) || !strings.HasSuffix(resolved, `}\`) {
+		return false, nil
+	}
+	id, err := uuid.Parse(resolved[len(prefix) : len(prefix)+36])
+	return err == nil && id != uuid.Nil, nil
+}
+
+func verifyRetirementParentDescriptor(parent, programData, installerSID string, sd *windows.SECURITY_DESCRIPTOR, volumeRoot bool) error {
+	trusted := func(sid string) bool {
+		return sid == "S-1-5-18" || sid == "S-1-5-32-544" || sid == installerSID
+	}
+	owner, _, e := sd.Owner()
+	if e != nil {
+		return e
+	}
+	if !trusted(owner.String()) {
+		return errors.New("retirement parent has untrusted ownership")
+	}
+	acl, _, e := sd.DACL()
+	if e != nil || acl == nil {
+		return errors.New("retirement parent lacks DACL")
+	}
+	for i := uint32(0); i < uint32(acl.AceCount); i++ {
+		var ace *windows.ACCESS_ALLOWED_ACE
+		if e = windows.GetAce(acl, i, &ace); e != nil {
+			return e
+		}
+		if ace.Header.AceFlags&windows.INHERIT_ONLY_ACE != 0 || ace.Header.AceType == windows.ACCESS_DENIED_ACE_TYPE {
+			continue
+		}
+		if ace.Header.AceType != windows.ACCESS_ALLOWED_ACE_TYPE {
+			return errors.New("unsupported retirement parent ACE")
+		}
+		sid := (*windows.SID)(unsafe.Pointer(&ace.SidStart)).String()
+		if trusted(sid) {
+			continue
+		}
+		// Windows normally grants Users creation and attribute rights on
+		// ProgramData. These do not grant deletion/replacement of its existing,
+		// protected children. Permit only that known shared parent and SID;
+		// marker/receipt DACLs, CREATE_NEW and identity checks remain strict.
+		const sharedDataRights = windows.FILE_GENERIC_READ | windows.FILE_GENERIC_EXECUTE |
+			windows.FILE_WRITE_DATA | windows.FILE_APPEND_DATA | windows.FILE_WRITE_EA | windows.FILE_WRITE_ATTRIBUTES
+		if strings.EqualFold(filepath.Clean(parent), filepath.Clean(programData)) && sid == "S-1-5-32-545" && ace.Mask & ^windows.ACCESS_MASK(sharedDataRights) == 0 {
+			continue
+		}
+		// The real volume root cannot be renamed. Its DELETE/attribute grant
+		// does not authorize replacing the protected ProgramData child. Still
+		// reject delete-child, security changes, generic and unknown rights.
+		const volumeRootRights = windows.FILE_GENERIC_READ | windows.FILE_GENERIC_WRITE | windows.FILE_GENERIC_EXECUTE | windows.DELETE
+		dataVolume := filepath.VolumeName(programData)
+		if volumeRoot && len(dataVolume) == 2 && strings.EqualFold(parent, dataVolume+`\`) && sid == "S-1-5-11" && ace.Mask & ^windows.ACCESS_MASK(volumeRootRights) == 0 {
+			continue
+		}
+		const dangerous = windows.GENERIC_ALL | windows.GENERIC_WRITE | windows.DELETE | windows.WRITE_DAC | windows.WRITE_OWNER | 0x40 | windows.FILE_WRITE_ATTRIBUTES
+		if ace.Mask&dangerous != 0 {
+			return fmt.Errorf("retirement parent permits unrelated mutation\nPath: \"%s\"\nSID=%s mask=0x%X flags=0x%X", parent, sid, ace.Mask, ace.Header.AceFlags)
 		}
 	}
 	return nil

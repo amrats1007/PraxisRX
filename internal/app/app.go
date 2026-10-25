@@ -50,6 +50,8 @@ type App struct {
 	policyDefaultsMu    sync.Mutex
 	policyDefaultsReady bool
 	notificationMu      sync.Mutex
+	certificateMu       sync.Mutex
+	certificateProvider *platform.TLSCertificateProvider
 }
 
 func New(ctx context.Context, c platform.Runtime, assets fs.FS) (*App, error) {
@@ -372,6 +374,7 @@ func (a *App) Background(ctx context.Context) {
 func (a *App) registerOperations() {
 	mw := a.Auth.Middleware
 	a.mux.Handle("GET /api/v1/staff/health", mw("settings.manage", a.health))
+	a.mux.Handle("POST /api/v1/staff/health/certificate/renew", mw("settings.manage", a.renewCertificate))
 	a.mux.Handle("POST /api/v1/staff/branding/logo", mw("settings.manage", a.logo))
 	a.mux.Handle("GET /api/v1/staff/clinical-master-data", mw("clinical.read|clinical.write|results.capture|printing.manage", a.masters))
 	a.mux.Handle("GET /api/v1/staff/backups", mw("backup.manage", a.backups))

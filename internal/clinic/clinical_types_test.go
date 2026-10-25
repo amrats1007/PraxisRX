@@ -51,6 +51,40 @@ func TestLongitudinalProfileUnknownNoneAndAllergyRevisionsAreExplicit(t *testing
 		t.Fatal(out)
 	}
 }
+func TestClinicalProfileRejectsIncompleteAllergyAndChronicConditionRows(t *testing.T) {
+	h := setup(t)
+	for _, tc := range []struct{ name, profile string }{
+		{"allergen-empty", `{"allergyAssessment":"recorded","allergies":[{"name":"","reaction":"Rash"}],"conditionAssessment":"unknown","chronicConditions":[]}`},
+		{"allergen-whitespace", `{"allergyAssessment":"recorded","allergies":[{"name":"   ","reaction":"Rash"}],"conditionAssessment":"unknown","chronicConditions":[]}`},
+		{"condition-empty", `{"allergyAssessment":"unknown","allergies":[],"conditionAssessment":"recorded","chronicConditions":[{"name":"","status":"unknown"}]}`},
+		{"condition-whitespace", `{"allergyAssessment":"unknown","allergies":[],"conditionAssessment":"recorded","chronicConditions":[{"name":"   ","status":"unknown"}]}`},
+		{"allergy-trailing-empty", `{"allergyAssessment":"recorded","allergies":[{"name":"Recorded allergen","reaction":"Rash"},{"name":"","reaction":""}],"conditionAssessment":"unknown","chronicConditions":[]}`},
+		{"condition-trailing-empty", `{"allergyAssessment":"unknown","allergies":[],"conditionAssessment":"recorded","chronicConditions":[{"name":"Recorded condition","status":"unknown"},{"name":"","status":"unknown"}]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			code, _ := h.call("staff", "POST", "clinical-profiles", `{"patientId":"p","profile":`+tc.profile+`}`, tc.name)
+			if code != 400 {
+				t.Fatalf("incomplete history row accepted: status %d", code)
+			}
+		})
+	}
+}
+
+func TestAllergyReactionIsOptionalOnCreateAndUpdate(t *testing.T) {
+	for _, reaction := range []string{"", `,"reaction":""`, `,"reaction":"   "`} {
+		t.Run(reaction, func(t *testing.T) {
+			h := setup(t)
+			id := h.create("clinical-profiles", `{"patientId":"p","visitId":"v","section":"allergies","profile":{"allergyAssessment":"recorded","allergies":[{"name":"Milk"`+reaction+`}]}}`, "allergy-without-reaction")
+			child := h.update("records/"+id, `{"version":1,"body":{"historySection":"allergies","profile":{"allergyAssessment":"recorded","allergies":[{"name":"Penicillin"`+reaction+`}]}}}`, "updated-allergy-without-reaction")
+			body, _ := readHistorySectionRecord(t, h, child)
+			rows := body["profile"].(map[string]any)["allergies"].([]any)
+			if len(rows) != 1 || rows[0].(map[string]any)["name"] != "Penicillin" {
+				t.Fatal("allergy without a reaction was not retained", rows)
+			}
+		})
+	}
+}
+
 func TestPrescriptionAndFollowupValidateManualFieldsOnSave(t *testing.T) {
 	h := setup(t)
 	h.expect("staff", "records", `{"patientId":"p","visitId":"v","kind":"prescription","body":{"medicines":[{"name":"Doctor-entered medicine","dose":"guess"}]}}`, "bad", 409)

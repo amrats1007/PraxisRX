@@ -293,8 +293,13 @@ func issueTLS(v *Vault, caBlobKey, lanOrigin string, extraSANs []string, replace
 		}
 		allowed := map[string]bool{"root-ca.crt": true, "server.crt": true, "server.key": true, "state.json": true}
 		for _, entry := range entries {
-			if !allowed[entry.Name()] || entry.IsDir() {
+			if (!allowed[entry.Name()] && !tlsRenewalPendingPattern.MatchString(entry.Name())) || entry.IsDir() {
 				return TLSMaterial{}, fmt.Errorf("TLS directory contains unmanaged files")
+			}
+			if tlsRenewalPendingPattern.MatchString(entry.Name()) {
+				if _, _, e = readTLSManagedFile(filepath.Join(dir, entry.Name())); e != nil {
+					return TLSMaterial{}, e
+				}
 			}
 		}
 		stage, e := os.MkdirTemp(v.StateDir(), ".tls-renew-")
@@ -393,7 +398,5 @@ func TLSStatus(path string) map[string]any {
 	if err != nil {
 		return map[string]any{"valid": false, "code": "certificate_invalid"}
 	}
-	now := time.Now()
-	days := int(cert.NotAfter.Sub(now).Hours() / 24)
-	return map[string]any{"valid": !now.Before(cert.NotBefore) && now.Before(cert.NotAfter), "notAfter": cert.NotAfter.UTC().Format(time.RFC3339), "daysRemaining": days, "renewalRequired": days <= 30}
+	return tlsLeafStatus(cert)
 }

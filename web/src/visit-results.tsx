@@ -19,6 +19,7 @@ import {
 } from "./external-result-form";
 import { Attachments } from "./communication";
 import { ResultHistoryCard, resultStatusLabel } from "./result-history-card";
+import { previousVisitTestOrders } from "./test-order-history";
 import "./visit-results.css";
 export function VisitResults({
   patientId,
@@ -41,8 +42,8 @@ export function VisitResults({
       can("results.create") ||
       can("results.capture") ||
       can("clinical.read");
-  // The visit is the context for new external results, not a history filter.
-  // Existing orders and files must keep their original patient/visit anchors.
+  // Read patient history, then exclude current/unlinked orders from visit result entry.
+  // Existing orders and files keep their original patient/visit anchors.
   const query = "?patientId=" + encodeURIComponent(patientId);
   const tests = useResource<Row[]>(
       can("results.read") ||
@@ -60,6 +61,7 @@ export function VisitResults({
     [create, setCreate] = useState(false),
     [tab, setTab] = useState<"doctor" | "external">("doctor"),
     tabsId = useId();
+  const doctorOrders = previousVisitTestOrders(tests.data || [], visitId);
   if (!allowed) return null;
   return (
     <section className="visit-results">
@@ -72,7 +74,11 @@ export function VisitResults({
           {(["doctor", "external"] as const).map((key, index) => {
             const Icon = key === "doctor" ? FlaskConical : FileText;
             const count =
-              key === "doctor" ? tests.data?.length : external.data?.length;
+              key === "doctor"
+                ? tests.data
+                  ? doctorOrders.length
+                  : undefined
+                : external.data?.length;
             return (
               <button
                 key={key}
@@ -140,18 +146,25 @@ export function VisitResults({
           {compact && (
             <p>
               {ar
-                ? "اختر الفحص لإدخال نتيجته أو رفع التقرير الخاص به."
-                : "Choose a test to enter its result or upload its report."}
+                ? "اختر فحصًا مطلوبًا من زيارة سابقة لإدخال نتيجته أو رفع تقريره."
+                : "Choose a test from a previous visit to enter its result or upload its report."}
             </p>
           )}
         </div>
         <State resource={tests}>
-          {!tests.data?.length && (
+          {!doctorOrders.length && (
             <p data-empty-state="true" className="visit-results-empty">
-              {emptyDataText(ar, "clinicalPatientTestOrders")}
+              {emptyDataText(
+                ar,
+                visitId
+                  ? tests.hasMore
+                    ? "clinicalLoadedHistory"
+                    : "clinicalPriorVisitTestOrders"
+                  : "clinicalPatientTestOrders",
+              )}
             </p>
           )}
-          {(tests.data || []).map((test, index) => (
+          {doctorOrders.map((test, index) => (
             <ResultHistoryCard
               key={test.id}
               title={test.name}

@@ -1,6 +1,6 @@
 import { loadingDataText } from "./i18n";
 import { ResourceLoadingText } from "./resource-loading-boundary";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { api, ApiError } from "./api";
 import { useApp, useResource } from "./ui";
@@ -234,7 +234,8 @@ export function HolidayDateField({
     ar = lang === "ar";
   const id = useId(),
     input = useRef<HTMLInputElement>(null),
-    container = useRef<HTMLDivElement>(null);
+    container = useRef<HTMLDivElement>(null),
+    calendar = useRef<HTMLElement>(null);
   const [local, setLocal] = useState(defaultValue),
     [open, setOpen] = useState(false),
     [month, setMonth] = useState("");
@@ -280,6 +281,39 @@ export function HolidayDateField({
   useEffect(() => {
     input.current?.setCustomValidity(message);
   }, [message]);
+  useLayoutEffect(() => {
+    const panel = calendar.current;
+    const control = input.current?.parentElement;
+    if (!open || !panel || !control) return;
+    // Keep the calendar in the top layer so rounded cards and scrolling dialogs
+    // cannot clip its final week. Anchor it to the field within the viewport.
+    panel.showPopover();
+    const position = () => {
+      const margin = 8;
+      const gap = 6;
+      const anchor = control.getBoundingClientRect();
+      panel.style.maxHeight = `${Math.max(0, window.innerHeight - margin * 2)}px`;
+      const bounds = panel.getBoundingClientRect();
+      const left = ar ? anchor.right - bounds.width : anchor.left;
+      const top =
+        anchor.bottom + gap + bounds.height <= window.innerHeight - margin
+          ? anchor.bottom + gap
+          : anchor.top - gap - bounds.height;
+      panel.style.left = `${Math.max(margin, Math.min(left, window.innerWidth - bounds.width - margin))}px`;
+      panel.style.top = `${Math.max(margin, Math.min(top, window.innerHeight - bounds.height - margin))}px`;
+    };
+    position();
+    window.addEventListener("resize", position);
+    document.addEventListener("scroll", position, true);
+    const observer = new ResizeObserver(position);
+    observer.observe(panel);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", position);
+      document.removeEventListener("scroll", position, true);
+      if (panel.matches(":popover-open")) panel.hidePopover();
+    };
+  }, [open, ar]);
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {
@@ -327,6 +361,7 @@ export function HolidayDateField({
     <div
       ref={container}
       className="field holiday-date-field"
+      dir={ar ? "rtl" : "ltr"}
       onKeyDownCapture={(event) => {
         if (open && event.key === "Escape") {
           event.preventDefault();
@@ -388,8 +423,10 @@ export function HolidayDateField({
       </div>
       {open && (
         <section
+          ref={calendar}
           id={`${id}-calendar`}
           className="holiday-calendar"
+          popover="manual"
           aria-label={ar ? "اختيار التاريخ" : "Choose date"}
           onKeyDown={(event) => {
             const delta =
@@ -428,7 +465,7 @@ export function HolidayDateField({
               aria-label={ar ? "الشهر السابق" : "Previous month"}
               onClick={() => move(-1)}
             >
-              <ChevronLeft size={18} />
+              {ar ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
             </button>
             <strong aria-live="polite">
               {format.format(new Date(`${anchor.slice(0, 7)}-01T12:00:00Z`))}
@@ -438,17 +475,21 @@ export function HolidayDateField({
               aria-label={ar ? "الشهر التالي" : "Next month"}
               onClick={() => move(1)}
             >
-              <ChevronRight size={18} />
+              {ar ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}
             </button>
           </div>
           <div className="holiday-calendar-grid">
             {Array.from({ length: 7 }, (_, index) => (
-              <small key={index} aria-hidden="true">
+              <span
+                key={index}
+                className="holiday-calendar-weekday"
+                aria-hidden="true"
+              >
                 {new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", {
                   weekday: "short",
                   timeZone: "UTC",
                 }).format(new Date(Date.UTC(2024, 0, index + 1)))}
-              </small>
+              </span>
             ))}
             {days.map((day) => {
               const entry = availability.data?.days?.find(
@@ -494,8 +535,8 @@ export function HolidayDateField({
       <div
         id={`${id}-status`}
         className="holiday-status"
-        role="status"
-        aria-label={availability.loading ? loadingDataText(ar) : undefined}
+        role={availability.loading ? undefined : "status"}
+        aria-busy={availability.loading || undefined}
       >
         {availability.error ? (
           <span className="holiday-error">

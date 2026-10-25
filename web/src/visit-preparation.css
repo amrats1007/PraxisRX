@@ -191,6 +191,17 @@
   gap: 14px;
 }
 
+.reception-visit-edit-notes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.reception-visit-edit-notes {
+  min-width: 0;
+}
+
 .reception-booking-edit-schedule {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -264,6 +275,15 @@
     #reception-preparation-dialog,
     #reception-registration-dialog
   ).reception-visit-edit-dialog
+  .reception-visit-edit-notes-grid
+  textarea {
+  min-height: 128px;
+}
+
+:is(
+    #reception-preparation-dialog,
+    #reception-registration-dialog
+  ).reception-visit-edit-dialog
   :is(input, select, textarea):disabled {
   opacity: 1;
   color: var(--text);
@@ -316,6 +336,7 @@
   }
 
   .reception-visit-edit-fields,
+  .reception-visit-edit-notes-grid,
   .reception-booking-edit-schedule,
   :is(
       #reception-preparation-dialog,

@@ -1,8 +1,4 @@
-import {
-  emptyDataText,
-  loadingDataText,
-  type EmptyMessageContext,
-} from "./i18n";
+import { emptyDataText, type EmptyMessageContext } from "./i18n";
 import { useFormActionControls } from "./form-action-controls";
 import { FormEditingContext, useFormRecordState } from "./form-record-state";
 import { PatientNationalIdBadge } from "./patient-national-id-badge";
@@ -32,7 +28,6 @@ import { displayLocale, type Lang, type T } from "./i18n";
 import { resourceScope } from "./event-scopes";
 import {
   ResourceLoadingText,
-  useLoadingTextVisibility,
   useResourceLoading,
 } from "./resource-loading-boundary";
 import { useLoadingPresentation } from "./use-loading-presentation";
@@ -352,16 +347,14 @@ export function More({
   label?: string;
 }) {
   const { lang, online } = useApp();
-  const showLoadingText = useLoadingTextVisibility();
   return resource.hasMore ? (
     <div className="pagination">
       <button
         disabled={resource.loadingMore || resource.fetching || !online}
+        aria-busy={resource.loadingMore || undefined}
         onClick={resource.loadMore}
       >
-        {resource.loadingMore && showLoadingText
-          ? loadingDataText(lang === "ar")
-          : label || (lang === "ar" ? "تحميل المزيد" : "Load more")}
+        {label || (lang === "ar" ? "تحميل المزيد" : "Load more")}
       </button>
     </div>
   ) : null;
@@ -394,7 +387,7 @@ export function State({
   if (resource.loading)
     return (
       <div
-        className="state"
+        className={showLoading ? "state data-loading-fallback" : "state"}
         role={showLoading ? "status" : undefined}
         aria-label={showLoading ? t("loading") : undefined}
         aria-busy="true"
@@ -402,7 +395,7 @@ export function State({
         {showLoading && (
           <>
             <LoaderCircle className="spin" />
-            <ResourceLoadingText>{t("loading")}</ResourceLoadingText>
+            <ResourceLoadingText presenter>{t("loading")}</ResourceLoadingText>
           </>
         )}
       </div>
@@ -630,6 +623,8 @@ export function CommandForm({
   minimumLevel,
   actionControls,
   recordClosed = false,
+  autoComplete,
+  ariaLabel,
 }: {
   children: ReactNode;
   onSubmit: (v: Record<string, string>, form: HTMLFormElement) => Promise<any>;
@@ -650,6 +645,8 @@ export function CommandForm({
   minimumLevel?: number;
   actionControls?: ReactNode;
   recordClosed?: boolean;
+  autoComplete?: "on" | "off";
+  ariaLabel?: string;
 }) {
   const record = useFormRecordState();
   const saved = (reset === false ? record?.saved : undefined) ?? editFirst;
@@ -803,6 +800,9 @@ export function CommandForm({
       <form
         id={formId}
         ref={formRef}
+        autoComplete={autoComplete}
+        aria-label={ariaLabel}
+        data-edit-locked={saved && edit.locked ? "true" : undefined}
         onChange={(event) => {
           if (!edit.locked && !busy && online && !disabled)
             onDraft?.(values(event.currentTarget));

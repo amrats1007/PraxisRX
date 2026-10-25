@@ -70,11 +70,13 @@ for (const application of [
   "daily-capacity",
   "portal-capacity",
   "security",
+  "system-health",
   "vitals",
   "growth-standards",
   "medications",
   "examination",
   "medical-history",
+  "allergy-conditions",
   "vaccinations",
   "diagnoses",
   "allergens",
@@ -102,7 +104,6 @@ for (const application of [
   "report-finance",
   "report-clinical",
   "report-stock",
-  "system-health",
   "reports",
 ])
   applicationMutationPermissions[application] = [];

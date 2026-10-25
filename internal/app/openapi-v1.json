@@ -8071,6 +8071,100 @@
         }
       }
     },
+    "/api/v1/staff/health/certificate/renew": {
+      "post": {
+        "operationId": "POST_api_v1_staff_health_certificate_renew",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Renew the active clinic TLS certificate",
+        "description": "Requires System health edit access (managed level 3 or legacy settings.manage), open application and certificate data, and a managed production TLS listener. Preserves clinic CA, private key and SANs; activates only after the audited command commits. Retries with the same key replay the completed result.",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "expectedRevision"
+                ],
+                "properties": {
+                  "expectedRevision": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "Revision returned by the current certificate health snapshot."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Completed certificate status, including active revision, notAfter, daysRemaining, valid and renewalRequired."
+          },
+          "400": {
+            "description": "Invalid input or missing command identifier."
+          },
+          "401": {
+            "description": "Staff session required."
+          },
+          "403": {
+            "description": "CSRF, current session or edit authority denied."
+          },
+          "409": {
+            "description": "Certificate changed, authority invalid, runtime unavailable or command-key conflict."
+          },
+          "423": {
+            "description": "System health application or certificate data closed."
+          },
+          "500": {
+            "description": "Renewal or audit could not complete; private diagnostics are withheld."
+          },
+          "503": {
+            "description": "Production storage, backup or update maintenance admission unavailable."
+          }
+        }
+      }
+    },
     "/api/v1/staff/health": {
       "get": {
         "operationId": "GET_api_v1_staff_health",

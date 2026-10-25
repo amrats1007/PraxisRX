@@ -121,7 +121,7 @@ func newHostNetworkDialog(w *wizard, adapters []setup.NetworkAdapter, current *s
 		}
 	}
 	view := &wizard{theme: presentation, lang: w.lang, dark: w.dark, window: w.window}
-	bodyHeight := layout.height - 178
+	bodyHeight := layout.height - (layout.bodyTop + 82)
 	d, err := newSetupDialog(view, w.window, uiText(w.lang, "networkTitle"), "", preview, setupDialogCopy{headingKey: "networkHeading", detailsKey: "networkDetails", dismissKey: "networkCancel", actionKey: "networkApply", minimumBodyHeight: bodyHeight, maximumBodyHeight: bodyHeight, dismissWidth: 90, width: networkDialogWidth})
 	if err != nil {
 		if ownTheme {
@@ -143,7 +143,7 @@ func newHostNetworkDialog(w *wizard, adapters []setup.NetworkAdapter, current *s
 	d.paintBody, d.drawBodyItem, d.colorBodyControl = form.paint, form.drawItem, form.colorControl
 	create := func(id int, class, text string, style uint32, x, y, width, height int) error {
 		ex := uintptr(0)
-		if w.lang == "ar" && class != "EDIT" && class != "COMBOBOX" && id != networkAddressControl {
+		if w.lang == "ar" && class != "EDIT" && class != "COMBOBOX" && id != networkAddressControl && id != networkDescriptionControl {
 			ex = 0x2000
 			if class == "STATIC" {
 				style |= 2
@@ -208,7 +208,11 @@ func newHostNetworkDialog(w *wizard, adapters []setup.NetworkAdapter, current *s
 		procSendMessage.Call(controls[networkIPControl+i], 0xd3, 3, 0) // explicit left/right EM_SETMARGINS
 	}
 	b = layout.inputs[networkPrivateControl]
-	if err = create(networkPrivateControl, "BUTTON", uiText(w.lang, "networkPrivate"), windowsTabstop|0x3|0x2000, b.x, b.y, b.width, b.height); err != nil {
+	privateStyle := uint32(windowsTabstop | 0x3 | 0x2000)
+	if w.lang == "ar" {
+		privateStyle |= 0x20 // BS_RIGHTBUTTON matches the themed RTL glyph.
+	}
+	if err = create(networkPrivateControl, "BUTTON", uiText(w.lang, "networkPrivate"), privateStyle, b.x, b.y, b.width, b.height); err != nil {
 		return nil, nil, err
 	}
 	if err = form.styleNativeControl(controls[networkPrivateControl]); err != nil {
@@ -216,12 +220,6 @@ func newHostNetworkDialog(w *wizard, adapters []setup.NetworkAdapter, current *s
 	}
 	if err = static(4130, "networkHint", layout.hint); err != nil {
 		return nil, nil, err
-	}
-	// The generic dialog's single-line subheading uses a fixed box. This form
-	// measures and reserves its Arabic/English caption instead of clipping it.
-	head, _, _ := user32.NewProc("GetDlgItem").Call(d.window, errorLabelControl)
-	if h, measureErr := networkTextHeight(d.theme, uiText(w.lang, "networkDetails"), d.width-56, d.theme.SmallTextFont()); measureErr == nil {
-		procMoveWindow.Call(head, uintptr(d.theme.px(28)), uintptr(d.theme.px(67)), uintptr(d.theme.px(d.width-56)), uintptr(d.theme.px(h)), 0)
 	}
 	selected := 0
 	for index, a := range adapters {
@@ -232,6 +230,11 @@ func newHostNetworkDialog(w *wizard, adapters []setup.NetworkAdapter, current *s
 		}
 	}
 	procSendMessage.Call(controls[networkAdapterControl], 0x14e, uintptr(selected), 0)
+	refreshReadiness := func(index int) {
+		consent := checked(controls[networkPrivateControl])
+		enable(d.actionButton, !hostNetworkNeedsPrivateConsent(adapters[index], consent))
+		setText(controls[4130], hostNetworkGuidance(w.lang, adapters[index], consent))
+	}
 	fill := func(index int) {
 		a := adapters[index]
 		p := hostNetworkDefaults(a)
@@ -252,6 +255,7 @@ func newHostNetworkDialog(w *wizard, adapters []setup.NetworkAdapter, current *s
 		}
 		setText(controls[networkAddressControl], address)
 		setText(controls[networkPrivateControl], hostNetworkTrustText(w.lang, a))
+		refreshReadiness(index)
 	}
 	fill(selected)
 	d.onCommand = func(value uintptr) bool {
@@ -263,12 +267,16 @@ func newHostNetworkDialog(w *wizard, adapters []setup.NetworkAdapter, current *s
 			}
 			return true
 		}
+		if int(value&0xffff) == networkPrivateControl && value>>16 == 0 {
+			refreshReadiness(selected)
+			return true
+		}
 		return false
 	}
 	var result setup.NetworkPlan
 	d.canAction = func() bool {
 		result, err = hostNetworkInput(adapters[selected], windowText(controls[networkIPControl]), windowText(controls[networkMaskControl]), windowText(controls[networkGatewayControl]), windowText(controls[networkDNSControl]), checked(controls[networkPrivateControl]))
-		if err == nil && adapters[selected].Snapshot.Category == "Public" && !result.MakePrivate {
+		if err == nil && hostNetworkNeedsPrivateConsent(adapters[selected], result.MakePrivate) {
 			err = errors.New("selected clinic network is Public; choose the explicit trusted Private option or use a Private/Domain clinic network")
 		}
 		if err != nil {

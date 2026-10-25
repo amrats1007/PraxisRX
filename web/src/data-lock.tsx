@@ -128,7 +128,7 @@ export function DataLockControl({
     );
   if (!state || typeof state.closed !== "boolean")
     return (
-      <p className="muted" role="status" aria-label={loadingDataText(ar)}>
+      <p className="muted" aria-busy="true">
         <ResourceLoadingText>{loadingDataText(ar)}</ResourceLoadingText>
       </p>
     );

@@ -305,10 +305,20 @@ export const administrationApplications: AdministrationApplication[] = [
     "clinical",
     ["التاريخ المرضى", "Medical history"],
     [
-      "الحساسية والأمراض المزمنة وبنود التاريخ",
-      "Allergies, chronic conditions and history fields",
+      "بنود التاريخ العام والعائلي والجراحي",
+      "General, family and surgical history fields",
     ],
     FileText,
+  ),
+  app(
+    "allergy-conditions",
+    "clinical",
+    ["الحساسية والأمراض المزمنة", "Allergies & chronic conditions"],
+    [
+      "إعداد قسمَي الحساسية والأمراض المزمنة",
+      "Configure allergy and chronic-condition assessments",
+    ],
+    ShieldCheck,
   ),
   app(
     "vaccinations",

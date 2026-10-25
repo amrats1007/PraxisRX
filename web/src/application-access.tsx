@@ -42,7 +42,6 @@ const readOnlyApplications = new Set([
   "report-clinical",
   "report-stock",
   "reports",
-  "system-health",
   "backup-export",
 ]);
 

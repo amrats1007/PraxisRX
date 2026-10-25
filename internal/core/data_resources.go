@@ -71,6 +71,15 @@ func ValidateDataResource(ctx context.Context, q AccessQueryer, r DataResource) 
 	if r.ID == "" || r.ApplicationID == "" || (r.Key != "" && r.Type != "setting-item" && r.Type != "intake-item") {
 		return E("invalid_data_resource", 400)
 	}
+	if r.Type == "certificate" {
+		if r.ApplicationID != "system-health" {
+			return E("forbidden", 403)
+		}
+		if r.ID != "server" {
+			return E("invalid_data_resource", 400)
+		}
+		return nil
+	}
 	if r.Type == "setting" || r.Type == "setting-item" {
 		var raw string
 		if err := q.QueryRowContext(ctx, "SELECT value FROM settings WHERE key=?", r.ID).Scan(&raw); err != nil {
@@ -92,7 +101,7 @@ func ValidateDataResource(ctx context.Context, q AccessQueryer, r DataResource) 
 		}
 		value := DecodeJSON([]byte(raw))
 		endedAtItem := false
-		for _, part := range parts {
+		for index, part := range parts {
 			token, err := url.PathUnescape(part)
 			if err != nil || token == "" {
 				return E("invalid_data_resource", 400)
@@ -110,6 +119,9 @@ func ValidateDataResource(ctx context.Context, q AccessQueryer, r DataResource) 
 				found := false
 				for _, item := range node {
 					if dataItemID(item) == token {
+						if r.ID == "clinicalMasterData" && field == "medicalHistoryFields" && index == 1 && MedicalHistoryFieldApplication(item) != r.ApplicationID {
+							return E("forbidden", 403)
+						}
 						value = item
 						found = true
 						break
@@ -224,6 +236,9 @@ func settingResourceOwner(key, app string) bool {
 	return false
 }
 func settingFieldOwner(key, field, app string) bool {
+	if key == "clinicalMasterData" && field == "medicalHistoryFields" {
+		return app == "medical-history" || app == "allergy-conditions"
+	}
 	for _, owner := range SettingsApplications(key, map[string]any{}, map[string]any{field: true}) {
 		if owner == app {
 			return true
@@ -316,6 +331,8 @@ func CommandDataResources(ctx context.Context, tx *sql.Tx, actor Actor, action, 
 		return nil
 	}
 	switch {
+	case action == "certificate.renew":
+		add("system-health", "certificate", "server")
 	case action == "notification.policy.update":
 		add("notifications", "setting", "notifications")
 	case action == "data.close" || action == "data.open" || action == "application.open" || action == "application.close":
@@ -536,8 +553,8 @@ func CommandDataResources(ctx context.Context, tx *sql.Tx, actor Actor, action, 
 
 func changedSettingItems(key string, previous, next any) []DataResource {
 	out := []DataResource{}
-	var walk func(any, any, []string)
-	walk = func(old, new any, path []string) {
+	var walk func(any, any, []string, string)
+	walk = func(old, new any, path []string, historyOwner string) {
 		if reflect.DeepEqual(old, new) {
 			return
 		}
@@ -560,22 +577,30 @@ func changedSettingItems(key string, previous, next any) []DataResource {
 					continue
 				}
 				child := append(append([]string{}, path...), url.PathEscape(id))
+				owner := historyOwner
+				if key == "clinicalMasterData" && len(path) == 1 && path[0] == "medicalHistoryFields" {
+					owner = MedicalHistoryFieldApplication(v)
+				}
 				if len(child) > 1 {
-					for _, app := range SettingsApplications(key, map[string]any{}, map[string]any{child[0]: true}) {
+					apps := SettingsApplications(key, map[string]any{}, map[string]any{child[0]: true})
+					if owner != "" {
+						apps = []string{owner}
+					}
+					for _, app := range apps {
 						out = append(out, DataResource{ApplicationID: app, Type: "setting-item", ID: key, Key: strings.Join(child, "/")})
 					}
 				}
-				walk(v, replacement, child)
+				walk(v, replacement, child, owner)
 			}
 			return
 		}
 		if obj, ok := old.(map[string]any); ok {
 			incoming, _ := new.(map[string]any)
 			for name, v := range obj {
-				walk(v, incoming[name], append(append([]string{}, path...), url.PathEscape(name)))
+				walk(v, incoming[name], append(append([]string{}, path...), url.PathEscape(name)), historyOwner)
 			}
 		}
 	}
-	walk(previous, next, nil)
+	walk(previous, next, nil, "")
 	return out
 }

@@ -96,11 +96,21 @@ func TestUninstallNativeControlsFitNarrowDPIAndReleaseResources(t *testing.T) {
 				}
 				d := input.dialog
 				placeUninstallTestDialog(t, d)
-				for _, h := range input.controls {
+				bounds := func(h uintptr) themeRect {
 					var r themeRect
 					snapshotGetWindowRect.Call(h, uintptr(unsafe.Pointer(&r)))
 					snapshotMapWindowPoints.Call(0, d.window, uintptr(unsafe.Pointer(&r)), 2)
-					if r.Left < d.theme.px(28) || r.Right > d.theme.px(d.width-28) || r.Top < d.theme.px(96) || r.Bottom > d.theme.px(d.height-78) {
+					return r
+				}
+				subtitle, _, _ := user32.NewProc("GetDlgItem").Call(d.window, errorLabelControl)
+				headerBottom := bounds(subtitle).Bottom
+				footerTop := min(bounds(d.actionButton).Top, bounds(d.dismiss).Top)
+				for _, h := range input.controls {
+					r := bounds(h)
+					// Compare against the measured header/body and actual footer,
+					// including wrapped/stacked actions; the former 96px body origin
+					// no longer describes a compact title/subtitle presentation.
+					if r.Left < d.theme.px(28) || r.Right > d.theme.px(d.width-28) || r.Top < d.theme.px(d.bodyTop) || r.Top < headerBottom+d.theme.px(12) || r.Bottom > footerTop-d.theme.px(12) || r.Right <= r.Left || r.Bottom <= r.Top {
 						t.Fatalf("control clipped at %s/%d: %+v", lang, dpi, r)
 					}
 				}

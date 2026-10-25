@@ -70,6 +70,12 @@ for (const workspace of ["reception", "doctor"] as const)
           try {
             await header
               .getByRole("button", {
+                name: ar ? "تبديل المساحة" : "Switch workspace",
+                exact: true,
+              })
+              .click();
+            await header
+              .getByRole("button", {
                 name:
                   workspace === "reception"
                     ? ar
@@ -121,6 +127,12 @@ for (const workspace of ["reception", "doctor"] as const)
             await page.unroute("**/api/v1/staff/reception/day?**", delay);
             await page.unroute("**/api/v1/staff/dashboard?**", delay);
           }
+          await header
+            .getByRole("button", {
+              name: ar ? "تبديل المساحة" : "Switch workspace",
+              exact: true,
+            })
+            .click();
           await header
             .getByRole("button", {
               name: ar ? "فتح مساحة الإدارة" : "Open administration workspace",
@@ -182,6 +194,10 @@ for (const response of ["error", "overnight"] as const)
       else await route.fallback();
     });
     try {
+      await page
+        .locator("header")
+        .getByRole("button", { name: "تبديل المساحة", exact: true })
+        .click();
       await page
         .locator("header.system-header")
         .getByRole("button", {

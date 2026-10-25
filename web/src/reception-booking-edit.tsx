@@ -105,24 +105,33 @@ export function ReceptionBookingEditFields({
           onTransferTypeChange={(transferType) => onChange({ transferType })}
         />
       </section>
-      <label className="field wide">
-        <span>{ar ? "ملاحظات" : "Notes"}</span>
-        <textarea
-          aria-label={ar ? "ملاحظات" : "Notes"}
-          rows={3}
-          value={values.notes || ""}
-          onChange={(event) => onChange({ notes: event.target.value })}
-        />
-      </label>
-      <label className="field wide">
-        <span>{ar ? "ملاحظة للطبيب" : "Note to doctor"}</span>
-        <textarea
-          aria-label={ar ? "ملاحظة للطبيب" : "Note to doctor"}
-          rows={2}
-          value={values.doctorNote || ""}
-          onChange={(event) => onChange({ doctorNote: event.target.value })}
-        />
-      </label>
+      <section
+        className="reception-visit-edit-section reception-visit-edit-notes-grid wide"
+        aria-label={ar ? "ملاحظات الزيارة" : "Visit notes"}
+      >
+        <div className="reception-visit-edit-notes">
+          <label className="field">
+            <span>{ar ? "ملاحظات" : "Notes"}</span>
+            <textarea
+              aria-label={ar ? "ملاحظات" : "Notes"}
+              rows={3}
+              value={values.notes || ""}
+              onChange={(event) => onChange({ notes: event.target.value })}
+            />
+          </label>
+        </div>
+        <div className="reception-visit-edit-notes">
+          <label className="field">
+            <span>{ar ? "ملاحظة للطبيب" : "Note to doctor"}</span>
+            <textarea
+              aria-label={ar ? "ملاحظة للطبيب" : "Note to doctor"}
+              rows={2}
+              value={values.doctorNote || ""}
+              onChange={(event) => onChange({ doctorNote: event.target.value })}
+            />
+          </label>
+        </div>
+      </section>
     </div>
   );
 }

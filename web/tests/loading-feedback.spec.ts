@@ -4,9 +4,9 @@ import { readFileSync } from "node:fs";
 
 const code = buildSync({
   stdin: {
-    contents: `import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {AppContext,useResource,State} from './src/ui';import {api} from './src/api';import Modal from './src/modal';import {DataLoadingIndicator} from './src/data-loading-indicator';
-function Content(){const [path,setPath]=useState('/probe/one'),[message,setMessage]=useState(''),[error,setError]=useState('');const resource=useResource(path);return <><button onClick={()=>api('/probe/foreground','POST',{}).then(()=>setMessage('Save complete'))}>Save</button><button onClick={()=>api('/probe/background','GET',undefined,undefined,undefined,{background:true}).catch(e=>setError(e.message))}>Background read</button><button onClick={resource.reload}>Refresh record</button><button onClick={()=>setPath('/probe/two')}>Other record</button><State resource={resource}><output>{Array.isArray(resource.data)?resource.data.map(row=>row.name).join(', '):resource.data?.name}</output></State><textarea aria-label="Notes" defaultValue="Keep draft"/><p>{message}</p><p role="alert">{error}</p></>}
-function Fixture(){const [open,setOpen]=useState(true);const context={online:true,lang:'en',t:key=>key==='loading'?'Loading data...':key,actor:{id:'staff',portal:'staff',permissions:['*']},refresh:0,epochs:{},accessRevision:0};return <AppContext.Provider value={context}><DataLoadingIndicator/>{open&&<Modal title="Loading verification" closeLabel="Close" onClose={()=>setOpen(false)}><Content/></Modal>}</AppContext.Provider>};createRoot(document.getElementById('root')).render(<Fixture/>);`,
+    contents: `import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {AppContext,useResource,State} from './src/ui';import {api} from './src/api';import Modal from './src/modal';import {DataLoadingIndicator} from './src/data-loading-indicator';import {ResourceLoadingText} from './src/resource-loading-boundary';
+function Content(){const [manual,setManual]=useState(false);const [path,setPath]=useState('/probe/one'),[message,setMessage]=useState(''),[error,setError]=useState('');const resource=useResource(path);return <><button onClick={()=>setManual(value=>!value)}>Manual wait</button>{manual&&<><ResourceLoadingText>Loading data...</ResourceLoadingText><ResourceLoadingText>Loading data...</ResourceLoadingText></>}<button onClick={()=>api('/probe/foreground','POST',{}).then(()=>setMessage('Save complete'))}>Save</button><button onClick={()=>api('/probe/background','GET',undefined,undefined,undefined,{background:true}).catch(e=>setError(e.message))}>Background read</button><button onClick={resource.reload}>Refresh record</button><button onClick={()=>setPath('/probe/two')}>Other record</button><State resource={resource}><output>{Array.isArray(resource.data)?resource.data.map(row=>row.name).join(', '):resource.data?.name}</output></State><textarea aria-label="Notes" defaultValue="Keep draft"/><p>{message}</p><p role="alert">{error}</p></>}
+function Fixture(){const standalone=location.hash==='#standalone';const [open,setOpen]=useState(true);const context={online:true,lang:'en',t:key=>key==='loading'?'Loading data...':key,actor:{id:'staff',portal:'staff',permissions:['*']},refresh:0,epochs:{},accessRevision:0};return <AppContext.Provider value={context}>{!standalone&&<DataLoadingIndicator/>}{standalone?<Content/>:open&&<Modal title="Loading verification" closeLabel="Close" onClose={()=>setOpen(false)}><Content/></Modal>}</AppContext.Provider>};createRoot(document.getElementById('root')).render(<Fixture/>);`,
     resolveDir: process.cwd(),
     loader: "tsx",
   },
@@ -23,7 +23,7 @@ const styles = ["modal.css", "data-loading.css"]
   )
   .join("\n");
 
-async function fixture(page: Page, paginated = false) {
+async function fixture(page: Page, paginated = false, standalone = false) {
   await page.clock.install({ time: new Date("2026-10-13T09:00:00Z") });
   await page.route("https://loading.praxisrx.invalid/**", (route) =>
     route.fulfill({
@@ -47,7 +47,9 @@ async function fixture(page: Page, paginated = false) {
       headers: { "X-Has-More": String(paginated), "X-Page-Limit": "1" },
     });
   });
-  await page.goto("https://loading.praxisrx.invalid/");
+  await page.goto(
+    "https://loading.praxisrx.invalid/" + (standalone ? "#standalone" : ""),
+  );
   await page.addScriptTag({ content: code });
   await expect(page.locator("output")).toHaveText("Original record");
   await expect(
@@ -85,6 +87,44 @@ async function hold(page: Page, path: string) {
   };
 }
 
+for (const standalone of [false, true])
+  test(`local loading labels share one bottom presenter ${standalone ? "without" : "inside"} the app dialog`, async ({
+    page,
+  }) => {
+    await fixture(page, false, standalone);
+    await page
+      .getByRole("button", { name: "Manual wait", exact: true })
+      .click();
+    await page.clock.runFor(300);
+    const indicator = page.locator(
+      standalone ? ".resource-data-loading" : ".dialog-data-loading",
+    );
+    await expect(indicator).toHaveCount(1);
+    await expect(
+      page.getByText("Loading data...", { exact: true }),
+    ).toHaveCount(1);
+    expect((await indicator.boundingBox())!.y).toBeGreaterThan(720 * 0.75);
+    await page
+      .getByRole("button", { name: "Manual wait", exact: true })
+      .click();
+    await expect(
+      page.getByText("Loading data...", { exact: true }),
+    ).toHaveCount(0);
+    if (standalone) {
+      const next = await hold(page, "/probe/two");
+      await page
+        .getByRole("button", { name: "Other record", exact: true })
+        .click();
+      await next.started();
+      await page.clock.runFor(300);
+      const fallback = page.locator(".state.data-loading-fallback");
+      await expect(fallback).toBeVisible();
+      expect((await fallback.boundingBox())!.y).toBeGreaterThan(720 * 0.75);
+      await next.finish();
+      await expect(fallback).toHaveCount(0);
+    }
+  });
+
 test("fast foreground requests finish without a loading flash", async ({
   page,
 }) => {
@@ -102,6 +142,41 @@ test("fast foreground requests finish without a loading flash", async ({
     page.locator(".dialog-data-loading, .global-data-loading"),
   ).toHaveCount(0);
 });
+
+for (const width of [390, 1280])
+  test(`loading stays at the viewport bottom inside and outside a dialog at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await fixture(page);
+    const command = await hold(page, "/probe/foreground");
+    const notes = page.getByLabel("Notes");
+    await notes.fill("Keep this draft");
+    const before = await notes.boundingBox();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await command.started();
+    await page.clock.runFor(300);
+    const dialogIndicator = page.locator(".dialog-data-loading");
+    await expect(dialogIndicator).toBeVisible();
+    const bounds = (await dialogIndicator.boundingBox())!;
+    expect(bounds.y).toBeGreaterThan(844 * 0.75);
+    expect(844 - bounds.y - bounds.height).toBeGreaterThanOrEqual(8);
+    expect(844 - bounds.y - bounds.height).toBeLessThanOrEqual(24);
+    expect(await notes.boundingBox()).toEqual(before);
+    await expect(
+      page.getByText("Loading data...", { exact: true }),
+    ).toHaveCount(1);
+    await page.screenshot({
+      path: test.info().outputPath("dialog-loading-bottom.png"),
+    });
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await page.clock.runFor(300);
+    const pageIndicator = page.locator(".global-data-loading");
+    await expect(pageIndicator).toBeVisible();
+    expect((await pageIndicator.boundingBox())!.y).toBe(bounds.y);
+    await command.finish();
+    await expect(pageIndicator).toHaveCount(0);
+  });
 
 test("slow commands retain feedback without moving modal fields or waiting for background reads", async ({
   page,

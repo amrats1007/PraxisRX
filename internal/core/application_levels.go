@@ -33,7 +33,6 @@ func ApplicationCatalog() []ApplicationCatalogEntry {
 		ApplicationCatalogEntry{"report-finance", "التقارير المالية", "Financial reports", true},
 		ApplicationCatalogEntry{"report-clinical", "التقارير السريرية", "Clinical reports", true},
 		ApplicationCatalogEntry{"report-stock", "تقارير المخزون", "Inventory reports", true},
-		ApplicationCatalogEntry{"system-health", "حالة النظام والتخزين", "System and storage health", true},
 		ApplicationCatalogEntry{"backup-export", "تصدير النسخ المشفرة", "Encrypted backup export", true})
 }
 
@@ -78,7 +77,7 @@ func grantsForApplication(id string) applicationGrants {
 	case "report-visits", "report-queue", "report-finance", "report-clinical", "report-stock":
 		return applicationGrants{read: "reports.read"}
 	case "system-health":
-		return applicationGrants{read: "settings.read"}
+		return applicationGrants{read: "settings.read", edit: "settings.manage"}
 	case "backup-export":
 		return applicationGrants{read: "backup.read"}
 	default:

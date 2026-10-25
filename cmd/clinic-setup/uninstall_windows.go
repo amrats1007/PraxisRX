@@ -173,6 +173,7 @@ func selectUninstallMode(summary setup.UninstallSummary, options setup.Uninstall
 	return options, true, nil
 }
 func showUninstallInformation(p uninstallPresentation, title, detail string) {
+	detail = displayedInstallerDiagnostic(p.language, detail, setup.Result{})
 	dialog, err := newSetupDialog(uninstallDialogTheme(p), p.owner, title, detail, false, setupDialogCopy{headingKey: "uninstallFailureHeading", detailsKey: "uninstallResultDetails", dismissKey: "completionDismiss", language: p.language, dark: p.dark})
 	if err == nil {
 		if dialog.runModal() == nil {
@@ -187,6 +188,7 @@ func showUninstallInformation(p uninstallPresentation, title, detail string) {
 }
 func showUninstallResult(r setup.UninstallResult, err error, p uninstallPresentation) {
 	heading, detail := localizedUninstallResult(p.language, r, err)
+	detail = displayedInstallerDiagnostic(p.language, detail, setup.Result{})
 	dialog, uiErr := newSetupDialog(uninstallDialogTheme(p), p.owner, uiText(p.language, "uninstallTitle"), detail, false, setupDialogCopy{headingKey: heading, detailsKey: "uninstallResultDetails", dismissKey: "completionDismiss", language: p.language, dark: p.dark, minimumBodyHeight: 244})
 	if uiErr == nil {
 		if dialog.runModal() == nil {

@@ -1,0 +1,39 @@
+.workspace-switcher {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+}
+.workspace-switch-panel {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(260px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgb(16 43 63 / 18%);
+}
+.system-header .workspace-switch-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 0;
+  color: var(--text);
+  background: transparent;
+  text-align: start;
+}
+.system-header .workspace-switch-option:hover,
+.system-header .workspace-switch-option:focus-visible {
+  color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 10%, var(--surface));
+}
+.workspace-switch-option > svg {
+  color: var(--teal);
+}

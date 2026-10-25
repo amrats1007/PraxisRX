@@ -163,6 +163,10 @@ export const clinicalEmptyMessages = {
     "لم تُطلب فحوصات لهذا المريض.",
     "No tests have been ordered for this patient.",
   ],
+  clinicalPriorVisitTestOrders: [
+    "لا توجد فحوصات مطلوبة من زيارات سابقة.",
+    "No test orders from previous visits.",
+  ],
   clinicalPatientExternalResults: [
     "لم تُسجل نتائج فحوصات خارجية لهذا المريض.",
     "No external test results have been recorded for this patient.",

@@ -156,7 +156,7 @@ func startupRepairChoice(summary startupRepairSummary, presentation startupRepai
 	for {
 		copy := setupDialogCopy{dismissKey: "repairCancel", actionKey: "repairAction", language: presentation.language, dark: presentation.dark, allowLanguageSwitch: true}
 		copy.headingKey, copy.detailsKey = "repairOfferHeading", "repairOfferDetails"
-		detail := uiText(presentation.language, "existingReadError") + "\r\n" + localizedStartupAuthorityCause(presentation.language, cause) + "\r\n\r\n" + uiText(presentation.language, "repairOfferNotice")
+		detail := uiText(presentation.language, "existingReadError") + "\r\n" + displayedInstallerDiagnostic(presentation.language, cause, setup.Result{}) + "\r\n\r\n" + uiText(presentation.language, "repairOfferNotice")
 		if confirmation {
 			copy.headingKey, copy.detailsKey, copy.actionKey = "repairConfirmHeading", "repairConfirmDetails", "repairConfirmAction"
 			copy.minimumBodyHeight = 244
@@ -229,7 +229,7 @@ func runStartupRepairProgress(dialog *setupErrorDialog, start func() <-chan erro
 }
 
 func showStartupRepairFailure(presentation startupRepairPresentation, detail string) {
-	detail = localizedPublicStatus(presentation.language, detail, setup.Result{})
+	detail = displayedInstallerDiagnostic(presentation.language, detail, setup.Result{})
 	title := uiText(presentation.language, "errorTitle")
 	dialog, err := newSetupDialog(nil, 0, title, detail, false, setupDialogCopy{
 		headingKey: "errorHeading", detailsKey: "errorDetails", dismissKey: "errorDismiss", language: presentation.language, dark: presentation.dark,

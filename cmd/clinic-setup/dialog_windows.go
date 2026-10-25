@@ -10,6 +10,9 @@ import (
 	"sync/atomic"
 	"unsafe"
 
+	"github.com/misktech/praxisrx/internal/installerui"
+	"github.com/misktech/praxisrx/internal/setup"
+
 	"golang.org/x/sys/windows"
 )
 
@@ -47,7 +50,7 @@ type setupErrorDialog struct {
 	previousFocus                                       uintptr
 	technicalButton                                     uintptr
 	technicalText                                       string
-	width, height, bodyHeight                           int
+	width, height, bodyHeight, bodyTop                  int
 	x, y                                                int
 	actionButton, languageButton                        uintptr
 	choice                                              setupDialogChoice
@@ -90,6 +93,15 @@ type setupDialogCopy struct {
 }
 
 func newSetupErrorDialog(w *wizard, owner uintptr, title, detail string, preview bool) (_ *setupErrorDialog, err error) {
+	language := "ar"
+	var result setup.Result
+	if w != nil {
+		language, result = normalizedUILanguage(w.lang), w.result
+		if w.theme != nil {
+			language = w.theme.Language
+		}
+	}
+	detail = displayedInstallerDiagnostic(language, detail, result)
 	return newSetupDialog(w, owner, title, detail, preview, setupDialogCopy{
 		headingKey: "errorHeading", detailsKey: "errorDetails", dismissKey: "errorDismiss",
 	})
@@ -151,6 +163,11 @@ func newSetupDialog(w *wizard, owner uintptr, title, detail string, preview bool
 	if d.width < 360 {
 		return nil, errors.New("no usable work area for setup error")
 	}
+	header, err := setupHeadingLayoutFor(d.theme, d.width, uiText(d.theme.Language, copy.headingKey), uiText(d.theme.Language, copy.detailsKey), copy.allowLanguageSwitch)
+	if err != nil {
+		return nil, err
+	}
+	d.bodyTop = header.bodyTop
 	// Measure using the same bundled font and native wrapping as the body.
 	dismissWidth := copy.dismissWidth
 	if dismissWidth <= 0 {
@@ -193,10 +210,10 @@ func newSetupDialog(w *wizard, owner uintptr, title, detail string, preview bool
 	if d.bodyHeight > bodyLimit {
 		d.bodyHeight = bodyLimit
 	}
-	d.height = d.bodyHeight + 178 + extraButtonRow
+	d.height = d.bodyHeight + d.bodyTop + 82 + extraButtonRow
 	if !preview && int(d.theme.px(d.height+32)) > int(work.Bottom-work.Top) {
 		d.height = int(work.Bottom-work.Top)*96/d.theme.DPI - 32
-		d.bodyHeight = d.height - 178 - extraButtonRow
+		d.bodyHeight = d.height - d.bodyTop - 82 - extraButtonRow
 		if d.bodyHeight < 24 {
 			return nil, errors.New("no usable work area for setup error text")
 		}
@@ -259,28 +276,30 @@ func newSetupDialog(w *wizard, owner uintptr, title, detail string, preview bool
 	}
 	editStyle := uint32(windowsTabstop | 0x0004 | 0x0040 | 0x0800) // multiline/autovscroll/readonly
 	textStyle := uint32(0x0080 | 0x0200)                           // SS_NOPREFIX | SS_EDITCONTROL
-	headingX := 28
-	headingWidth := d.width - 106
 	if d.theme.Language == "ar" {
 		editStyle |= 2
 		textStyle |= 2
-		headingX = 78
 	}
-	if copy.allowLanguageSwitch {
-		headingWidth = d.width - 156
-		if d.theme.Language == "ar" {
-			headingX = 128
-		}
-	}
-	heading, err := create(errorHeadingControl, "STATIC", uiText(d.theme.Language, copy.headingKey), textStyle, headingX, 22, headingWidth, 36)
+	heading, err := create(errorHeadingControl, "STATIC", uiText(d.theme.Language, copy.headingKey), textStyle, header.headingX, header.headingY, header.headingWidth, header.headingHeight)
 	if err != nil {
 		return nil, err
 	}
 	procSendMessage.Call(heading, 0x0030, d.theme.HeadingTextFont(), 0)
-	if _, err = create(errorLabelControl, "STATIC", uiText(d.theme.Language, copy.detailsKey), textStyle, 28, 67, d.width-56, 27); err != nil {
+	label, err := create(errorLabelControl, "STATIC", uiText(d.theme.Language, copy.detailsKey), textStyle, header.headingX, header.detailsY, header.headingWidth, header.detailsHeight)
+	if err != nil {
 		return nil, err
 	}
-	d.detail, err = create(errorDetailControl, "EDIT", "", editStyle, 40, 102, bodyWidth, d.bodyHeight-20)
+	headerFlags := uint32(themeDrawTextWordWrap | themeDrawTextNoPrefix)
+	if d.theme.Language == "ar" {
+		headerFlags |= themeDrawTextRight | themeDrawTextRTL
+	}
+	if err = installerui.StyleInkLabel(heading, d.theme.HeadingTextFont(), header.headingInk, d.theme.Colors.Text, d.theme.Colors.Surface, headerFlags); err != nil {
+		return nil, err
+	}
+	if err = installerui.StyleInkLabel(label, d.theme.SmallTextFont(), header.detailsInk, d.theme.Colors.Text, d.theme.Colors.Surface, headerFlags); err != nil {
+		return nil, err
+	}
+	d.detail, err = create(errorDetailControl, "EDIT", "", editStyle, 40, d.bodyTop+6, bodyWidth, d.bodyHeight-20)
 	if err != nil {
 		return nil, err
 	}
@@ -295,7 +314,7 @@ func newSetupDialog(w *wizard, owner uintptr, title, detail string, preview bool
 	if d.theme.Language == "ar" {
 		scrollX = 28
 	}
-	d.scroll, err = create(errorScrollControl, "SCROLLBAR", "", 1, scrollX, 102, 10, d.bodyHeight-20)
+	d.scroll, err = create(errorScrollControl, "SCROLLBAR", "", 1, scrollX, d.bodyTop+6, 10, d.bodyHeight-20)
 	if err != nil {
 		return nil, err
 	}
@@ -669,7 +688,7 @@ func (d *setupErrorDialog) paint(dc uintptr) {
 	t.rounded(dc, rect, 12, t.Colors.Surface, t.Colors.Border, 1)
 	if !d.customBody {
 		focused := KeyboardFocusVisible(d.detail)
-		t.DrawInputBorder(dc, themeRect{t.px(26), t.px(96), t.px(d.width - 26), t.px(96 + d.bodyHeight)}, focused, false)
+		t.DrawInputBorder(dc, themeRect{t.px(26), t.px(d.bodyTop), t.px(d.width - 26), t.px(d.bodyTop + d.bodyHeight)}, focused, false)
 	}
 	if d.paintBody != nil {
 		d.paintBody(dc)
@@ -699,7 +718,14 @@ func (d *setupErrorDialog) drawButton(item *drawItemInfo) bool {
 	if primary {
 		fill, border, text = t.Colors.Teal, t.Colors.Teal, t.Colors.PrimaryText
 	}
-	if item.ItemState&0x0041 != 0 {
+	disabled := item.ItemState&0x0004 != 0
+	if disabled {
+		fill, border, text = t.Colors.Disabled, t.Colors.Border, t.Colors.Muted
+		if primary {
+			fill = themeBlend(t.Colors.Background, t.Colors.Teal, 128)
+			border = fill
+		}
+	} else if item.ItemState&0x0041 != 0 {
 		fill, border = t.Colors.Soft, t.Colors.Teal
 		if primary {
 			fill, border = themeBlend(t.Colors.Teal, 0, 24), themeBlend(t.Colors.Teal, 0, 24)
@@ -711,7 +737,7 @@ func (d *setupErrorDialog) drawButton(item *drawItemInfo) bool {
 		caption = "×"
 	}
 	t.DrawText(item.HDC, caption, item.Rect, t.LabelTextFont(), text, themeDrawTextCenter|themeDrawTextVCenter|themeDrawTextSingle)
-	if item.ItemState&0x0010 != 0 && item.ItemState&0x0200 == 0 && KeyboardFocusVisible(item.Window) {
+	if !disabled && item.ItemState&0x0010 != 0 && item.ItemState&0x0200 == 0 && KeyboardFocusVisible(item.Window) {
 		color := t.Colors.Teal
 		if primary {
 			color = t.Colors.PrimaryText

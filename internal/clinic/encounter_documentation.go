@@ -26,8 +26,10 @@ func validEncounter(kind string, body map[string]any) bool {
 			}
 		}
 	case "diagnosis":
-		kind := textField(body, "diagnosisType")
-		return (kind == "provisional" || kind == "final") && required(textField(body, "diagnosisId")) && required(textField(body, "description"))
+		diagnosisType := textField(body, "diagnosisType")
+		description, provided := body["description"]
+		_, textDescription := description.(string)
+		return (diagnosisType == "provisional" || diagnosisType == "final") && required(textField(body, "diagnosisId")) && (!provided || textDescription)
 	}
 	return true
 }

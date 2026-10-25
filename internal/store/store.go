@@ -102,6 +102,9 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	if err = applyVaccinationSettingsAccessUpgrade(ctx, tx); err != nil {
 		return fail(err)
 	}
+	if err = applyHistorySettingsAccessUpgrade(ctx, tx); err != nil {
+		return fail(err)
+	}
 	if err = applyClinicCollectionIDs(ctx, tx); err != nil {
 		return fail(err)
 	}

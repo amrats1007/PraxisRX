@@ -393,7 +393,6 @@ function EncounterEditor({
               label={ar ? "الوصف التفصيلي" : "Detailed description"}
               type="textarea"
               defaultValue={fields.description}
-              required
             />
           </>
         )}

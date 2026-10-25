@@ -12,7 +12,7 @@ export function DataLoadingIndicator({
   const { t } = useApp();
   const visible = useLoadingPresentation(embedded ? "dialog" : "page");
   if (!visible) return null;
-  const indicator = (
+  return (
     <div
       className={embedded ? "dialog-data-loading" : "global-data-loading"}
       role="status"
@@ -21,14 +21,9 @@ export function DataLoadingIndicator({
       aria-atomic="true"
     >
       <LoaderCircle className="spin" size={18} aria-hidden="true" />
-      <ResourceLoadingText>
+      <ResourceLoadingText presenter>
         <span>{t("loading")}</span>
       </ResourceLoadingText>
     </div>
-  );
-  return embedded ? (
-    <div className="dialog-data-loading-slot">{indicator}</div>
-  ) : (
-    indicator
   );
 }

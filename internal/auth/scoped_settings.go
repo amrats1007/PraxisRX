@@ -31,6 +31,14 @@ func (s *Service) mergeManagedSetting(r *http.Request, a core.Actor, key string,
 		return nil, core.E("invalid_configuration", 409)
 	}
 	for field, value := range patch {
+		if key == "clinicalMasterData" && field == "medicalHistoryFields" {
+			merged, err := mergeManagedHistoryFields(a, current[field], value)
+			if err != nil {
+				return nil, err
+			}
+			current[field] = merged
+			continue
+		}
 		apps := core.SettingsApplications(key, nil, map[string]any{field: core.DecodeJSON(value)})
 		if len(apps) != 1 {
 			return nil, core.E("invalid_configuration", 400)
@@ -44,6 +52,50 @@ func (s *Service) mergeManagedSetting(r *http.Request, a core.Actor, key string,
 		current[field] = value
 	}
 	return json.RawMessage(core.JSON(current)), nil
+}
+
+func mergeManagedHistoryFields(a core.Actor, previous, incoming json.RawMessage) (json.RawMessage, error) {
+	old := core.EffectiveMedicalHistoryFields(core.DecodeJSON(previous))
+	next, ok := core.DecodeJSON(incoming).([]any)
+	if !ok {
+		return nil, core.E("invalid_configuration", 400)
+	}
+	for _, item := range next {
+		owner := core.MedicalHistoryFieldApplication(item)
+		for _, saved := range old {
+			oldField, _ := saved.(map[string]any)
+			newField, _ := item.(map[string]any)
+			if oldField["id"] == newField["id"] && core.MedicalHistoryFieldApplication(saved) != owner && core.ApplicationLevel(a, core.MedicalHistoryFieldApplication(saved)) < 1 {
+				return nil, core.E("forbidden", 403)
+			}
+		}
+	}
+	partitions := map[string][]any{}
+	for _, owner := range []string{"allergy-conditions", "medical-history"} {
+		before, after := core.MedicalHistoryApplicationFields(old, owner), core.MedicalHistoryApplicationFields(next, owner)
+		if core.ApplicationLevel(a, owner) < 1 {
+			if len(after) > 0 && !reflect.DeepEqual(before, after) {
+				return nil, core.WithDetails(core.E("forbidden", 403), map[string]any{"applicationId": owner})
+			}
+			partitions[owner] = before
+		} else {
+			partitions[owner] = after
+		}
+	}
+	// Keep sibling positions stable, including for create-only actors: moving
+	// an unchanged sibling would otherwise introduce a fictitious edit effect.
+	merged := []any{}
+	for _, saved := range old {
+		owner := core.MedicalHistoryFieldApplication(saved)
+		if items := partitions[owner]; len(items) > 0 {
+			merged = append(merged, items[0])
+			partitions[owner] = items[1:]
+		}
+	}
+	for _, owner := range []string{"allergy-conditions", "medical-history"} {
+		merged = append(merged, partitions[owner]...)
+	}
+	return json.RawMessage(core.JSON(merged)), nil
 }
 
 func projectSettingResult(a core.Actor, key string, result any) any {

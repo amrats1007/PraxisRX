@@ -78,6 +78,7 @@ export default function Modal({
         }
       }}
     >
+      <DataLoadingIndicator embedded />
       <div className="modal-heading">
         {subtitle ? (
           <div className="modal-title-meta">
@@ -102,7 +103,6 @@ export default function Modal({
         </button>
       </div>
       <div className="modal-content" tabIndex={0}>
-        <DataLoadingIndicator embedded />
         {children}
       </div>
       {footer}

@@ -42,7 +42,7 @@ func (a *App) health(w http.ResponseWriter, r *http.Request) {
 		"version": Version, "development": a.Config.Development,
 		"checkedAt": now.Format(time.RFC3339Nano),
 		"database":  database, "storage": storage,
-		"certificate": platform.TLSStatus(a.Config.CertificateFile), "backup": backup,
+		"certificate": a.certificateStatus(r), "backup": backup,
 		"sessionsConnected": a.active.Load(), "security": security,
 		"lanListener":                      a.Config.Listen,
 		"remoteStaffListenerConfigured":    a.Config.RemoteStaffListen != "",

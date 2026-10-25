@@ -257,21 +257,26 @@ export function VisitPreparation({
                 </h3>
                 <RegistrationPaymentChoice draftKey={key} />
               </section>
-              <div className="reception-visit-edit-notes wide">
-                <Field
-                  name="notes"
-                  label={ar ? "ملاحظات" : "Notes"}
-                  type="textarea"
-                />
-              </div>
-              <div className="reception-visit-edit-notes wide">
-                <Field
-                  name="doctorNote"
-                  label={ar ? "ملاحظة للطبيب" : "Note to doctor"}
-                  type="textarea"
-                  defaultValue={current.doctorNote || ""}
-                />
-              </div>
+              <section
+                className="reception-visit-edit-section reception-visit-edit-notes-grid wide"
+                aria-label={ar ? "ملاحظات الزيارة" : "Visit notes"}
+              >
+                <div className="reception-visit-edit-notes">
+                  <Field
+                    name="notes"
+                    label={ar ? "ملاحظات" : "Notes"}
+                    type="textarea"
+                  />
+                </div>
+                <div className="reception-visit-edit-notes">
+                  <Field
+                    name="doctorNote"
+                    label={ar ? "ملاحظة للطبيب" : "Note to doctor"}
+                    type="textarea"
+                    defaultValue={current.doctorNote || ""}
+                  />
+                </div>
+              </section>
             </PreparationForm>
           </div>
         )}

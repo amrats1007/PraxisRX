@@ -343,6 +343,7 @@ test("ordered result upload uses its exact order and shared retry attempt", asyn
           {
             id: "order-a",
             patientId: "source-child",
+            visitId: "previous-visit",
             name: "Ordered CBC",
             status: "ordered",
             version: 2,
@@ -466,7 +467,7 @@ for (const [stage, key, id] of recoveryCases) {
     const order = {
       id: "order-a",
       patientId: "source-child",
-      visitId: "visit-a",
+      visitId: "previous-visit",
       name: "Ordered CBC",
       status: "resulted",
       version: 3,

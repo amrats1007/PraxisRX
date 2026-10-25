@@ -1,5 +1,7 @@
 .global-data-loading,
-.dialog-data-loading {
+.dialog-data-loading,
+.resource-data-loading,
+.state.data-loading-fallback {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -15,35 +17,27 @@
   pointer-events: none;
   font-size: 0.875rem;
 }
-.global-data-loading {
+.global-data-loading,
+.dialog-data-loading,
+.resource-data-loading,
+.state.data-loading-fallback {
   position: fixed;
-  left: 50%;
+  left: 50vw;
   inset-block-end: max(20px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 10000;
 }
-.dialog-data-loading-slot {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  height: 0;
-  pointer-events: none;
-}
-.dialog-data-loading {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  margin: 0;
-}
 .global-data-loading svg,
-.dialog-data-loading svg {
+.dialog-data-loading svg,
+.resource-data-loading svg {
   color: var(--primary, #087778);
   flex-shrink: 0;
 }
 @media (prefers-reduced-motion: reduce) {
   .global-data-loading .spin,
-  .dialog-data-loading .spin {
+  .dialog-data-loading .spin,
+  .resource-data-loading .spin,
+  .data-loading-fallback .spin {
     animation: none;
   }
 }

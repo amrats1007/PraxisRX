@@ -242,7 +242,9 @@ func TestErrorDialogPreservesDisabledOwnerAndReleasesNativeControlOwners(t *test
 func TestErrorDialogLongDiagnosticUsesRealReadonlyScrollableEdit(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	w := errorDialogTestOwner(t, "ar", true)
+	// English prose belongs to an English presentation; preserve the long native
+	// edit/scroll/selection test independently of diagnostic translation.
+	w := errorDialogTestOwner(t, "en", true)
 	diagnostic := strings.Repeat("Detailed failure text with a preserved path C:\\PraxisRX-Preview\\data\r\n", 90)
 	d, err := newSetupErrorDialog(w, w.window, uiText(w.lang, "errorTitle"), diagnostic, true)
 	if err != nil {
