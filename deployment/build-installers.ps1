@@ -54,6 +54,7 @@ try {
     # host installer includes the same independent, public-only client payload.
     $clientDirectory=Join-Path $outputPath 'client-tools'
     [void][IO.Directory]::CreateDirectory($clientDirectory)
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'client-tools-README.txt') -Destination (Join-Path $clientDirectory 'README.txt') -Force
     $clientPayloadDirectory=Join-Path $projectRoot 'cmd\clinic-setup\.local'
     [void][IO.Directory]::CreateDirectory($clientPayloadDirectory)
     $clientPayloadPath=Join-Path $clientPayloadDirectory 'client-payload.zip'

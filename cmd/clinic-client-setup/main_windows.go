@@ -134,7 +134,7 @@ type wizard struct {
 }
 
 func (w *wizard) load() error {
-	b, e := os.ReadFile(filepath.Join(w.o.kit, "manifest.json"))
+	b, e := readClientKitFile(w.o.kit, clientkit.ManifestName)
 	if e != nil {
 		return e
 	}
@@ -142,12 +142,21 @@ func (w *wizard) load() error {
 	if e != nil {
 		return e
 	}
-	w.root, e = os.ReadFile(filepath.Join(w.o.kit, "root-ca.crt"))
+	w.root, e = readClientKitFile(w.o.kit, clientkit.RootCertificateName)
 	if e != nil {
 		return e
 	}
 	return w.kit.Validate(w.root)
 }
+
+func readClientKitFile(directory, name string) ([]byte, error) {
+	b, err := os.ReadFile(filepath.Join(directory, name))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("حزمة تجهيز أجهزة العيادة غير مكتملة؛ الملف %s غير موجود.\n\nعلى جهاز السيرفر، افتح ClientSetup داخل مجلد تثبيت PraxisRX وانسخ PraxisRX-Client-Package.zip إلى هذا الجهاز. اختر «استخراج الكل»، ثم شغّل أداة التجهيز من المجلد المستخرج مع manifest.json وroot-ca.crt.\n\nIncomplete clinic client package. Copy ClientSetup\\PraxisRX-Client-Package.zip from the installed clinic host, extract all files, then run setup from the extracted folder with manifest.json and root-ca.crt.\n\n%w", name, err)
+	}
+	return b, err
+}
+
 func (w *wizard) remove(hwnd uintptr) error {
 	unlock, lockErr := w.n.Lock()
 	if lockErr != nil {
