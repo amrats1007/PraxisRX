@@ -1,1 +1,0 @@
-{"data":{"value":{"diagnoses":[{"id":"d1","nameAr":"تشخيص اختبار","nameEn":"Test diagnosis","code":"TEST","enabled":true}],"examinationFields":[{"id":"examination","nameAr":"نتيجة الفحص","nameEn":"Examination finding","type":"textarea","required":true,"enabled":true}]}}}

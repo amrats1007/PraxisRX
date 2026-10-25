@@ -1,1 +1,0 @@
-{"data":{"actor":{"id":"doctor","name":"Synthetic doctor","portal":"staff","workspaceRole":"doctor","permissions":["patients.read","clinical.read","clinical.write","clinical.sign"],"mustChangePassword":false},"csrf":"fixture"}}

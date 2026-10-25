@@ -1,1 +1,0 @@
-{"data":[{"id":"order-result","patientId":"p1","visitId":"old-visit","name":"CBC","status":"resulted","result":"{\"text\":\"Synthetic secretary-entered CBC result\"}","version":2,"createdAt":"2026-10-10T08:00:00Z"},{"id":"order-missing","patientId":"p1","visitId":"old-visit","name":"CRP","status":"ordered","result":null,"version":4,"createdAt":"2026-10-10T08:00:00Z"}]}
