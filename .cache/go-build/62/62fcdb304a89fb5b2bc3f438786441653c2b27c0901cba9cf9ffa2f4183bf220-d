@@ -1,7 +1,0 @@
-./command_authority.go
-./pagination.go
-./queue.go
-./registry.go
-./scheduling.go
-./service.go
-./visits.go

@@ -1,5 +1,7 @@
 # Installer source freshness — 2026-10-25
 
+The current four-installer delivery is recorded in [four installers refreshed from current source — 2026-10-26](2026-10-26-installers-all-current-source.md). It includes the complete current source; the three optional standalone ZIP bundles were removed at the user's request.
+
 The later [installer consistency correction](2026-10-25-installer-consistency-correction.md) supersedes these artifact hashes and records the installed-compatible frontend scope.
 
 This is a historical verification snapshot. The latest artifact hashes and UI verification are in [clinic client installer design verification](2026-10-25-clinic-client-installer-ui.md). The subsequent [ClientSetup permission-repair correction](2026-10-25-clientsetup-permission-repair.md) supersedes the installer/client hashes below while retaining the matching installed server payloads.

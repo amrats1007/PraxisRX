@@ -1,6 +1,0 @@
-./accounts.go
-./auth.go
-./policies.go
-./recovery.go
-./settings_validation.go
-./transaction_authority.go

@@ -1,4 +1,0 @@
-./core.go
-./messages.go
-./pagination.go
-./storage_errors.go
