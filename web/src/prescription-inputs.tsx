@@ -59,20 +59,26 @@ export function MedicineDosePicker({
                 <strong>{label(m)}</strong>
               </button>
             ))}
-            {!all.length && <p className="muted">{emptyDataText(ar)}</p>}
+            {!all.length && (
+              <p data-empty-state="true" className="muted">
+                {emptyDataText(ar, "clinicalMedicationCatalogue")}
+              </p>
+            )}
           </div>
         </section>
         <section className="prescription-list">
           <h3>{ar ? "الجرعات" : "Doses"}</h3>
           <div className="prescription-options">
             {!chosen ? (
-              <p className="muted">
+              <p data-empty-state="true" className="muted">
                 {ar
                   ? "اختر دواء لعرض جرعاته"
                   : "Select a medicine to see its doses"}
               </p>
             ) : !doses.length ? (
-              <p className="muted">{emptyDataText(ar)}</p>
+              <p data-empty-state="true" className="muted">
+                {emptyDataText(ar, "clinicalMedicineDoses")}
+              </p>
             ) : (
               doses.map((d) => (
                 <button

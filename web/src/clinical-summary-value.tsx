@@ -7,6 +7,7 @@ import {
 } from "react";
 import Modal from "./modal";
 import { useApp } from "./ui";
+import { isEmptyDataText } from "./i18n";
 
 /** Keep overview content to one line; the saved text is never shortened. */
 export function ClinicalSummaryValue({
@@ -56,6 +57,9 @@ export function ClinicalSummaryValue({
       <p
         ref={preview}
         className="clinical-summary-preview"
+        data-empty-state={
+          !children && isEmptyDataText(text) ? "compact" : undefined
+        }
         dir={children ? undefined : "auto"}
       >
         {children || text}
@@ -91,7 +95,11 @@ export function ClinicalSummaryValue({
           onClose={() => setOpened(false)}
         >
           {details || (
-            <p className="clinical-summary-full-text" dir="auto">
+            <p
+              className="clinical-summary-full-text"
+              dir="auto"
+              data-empty-state={isEmptyDataText(text) || undefined}
+            >
               {text}
             </p>
           )}

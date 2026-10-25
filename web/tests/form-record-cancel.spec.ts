@@ -13,7 +13,7 @@ import {DataLockControl} from './src/data-lock';import {FormActionControlsProvid
 const patient={id:'p',version:1,name:'Child',temporary:true,gender:'male',phone:'01000000001',contacts:JSON.stringify([{name:'Saved guardian',phone:'01000000002',relationship:'Parent',address:'Home'}])};
 const values={_versions:{clinicalMasterData:3},clinicalMasterData:{vaccinationAdministrationFields:[{id:'vaccineName',nameAr:'التطعيم',nameEn:'Vaccine',type:'text',enabled:true}]}};
 function Fixture(){const kind=document.body.dataset.kind;const[draft,setDraft]=useState(),[writes,setWrites]=useState([]);const recovered=useRef({...patient,name:'Recovered draft',phone:'01099999999',contacts:JSON.parse(patient.contacts)});const lock={state:{closed:kind==='closed',canClose:true,canOpen:true},busy:false,fetching:false,error:'',reload:()=>{},setClosed:async()=>{}};return <AppContext.Provider value={{lang:'en',t:k=>dictionary.en[k]||k,actor:{id:'editor',portal:'staff',permissions:['settings.create','settings.manage']},online:true,accessRevision:0,epochs:{},changed:()=>{},notify:()=>{}}}>
-{kind.startsWith('patient')?<><output aria-label="Writes">{JSON.stringify(writes)}</output><PatientDemographics patient={patient} registrationLayout={kind==='patient'} draft={kind==='patient-recovered'?recovered.current:draft} onDraft={kind==='patient-recovered'?fields=>{recovered.current=fields}:setDraft} onSubmit={async value=>setWrites(v=>[...v,value])}/></>:kind==='legacy'?<VaccineRevision record={{id:'legacy',version:1,kind:'vaccination_history',body:{vaccineName:'Saved vaccine',administeredDate:'2026-10-20',doseStatus:'known',doseAmount:0.5,doseUnit:'ml'}}}/>:<FormRecordStateProvider value={{saved:hasSavedSetting(values,'clinicalMasterData','vaccinations'),closed:kind==='closed',cancel:()=>{}}}><FormActionControlsProvider value={<DataLockControl lock={lock}/>}><VaccinationSettings values={values}/></FormActionControlsProvider></FormRecordStateProvider>}
+{kind.startsWith('patient')?<><output aria-label="Writes">{JSON.stringify(writes)}</output><PatientDemographics patient={patient} registrationLayout={kind==='patient'} draft={kind==='patient-recovered'?recovered.current:draft} onDraft={kind==='patient-recovered'?fields=>{recovered.current=fields}:setDraft} onSubmit={async value=>setWrites(v=>[...v,value])}/></>:kind==='legacy'?<VaccineRevision record={{id:'legacy',version:1,kind:'vaccination_history',body:{vaccineName:'Saved vaccine',administeredDate:'2026-10-20',doseStatus:'known',doseAmount:0.5,doseUnit:'ml'}}}/>:<FormRecordStateProvider value={{saved:hasSavedSetting(values,'clinicalMasterData','vaccinations'),closed:kind==='closed',cancel:()=>{}}}><FormActionControlsProvider value={<DataLockControl lock={lock}/>}><VaccinationSettings values={values} section={document.body.dataset.section}/></FormActionControlsProvider></FormRecordStateProvider>}
 </AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
   bundle: true,
@@ -24,13 +24,17 @@ function Fixture(){const kind=document.body.dataset.kind;const[draft,setDraft]=u
   write: false,
 }).outputFiles[0].text;
 
-async function fixture(page: import("@playwright/test").Page, kind: string) {
+async function fixture(
+  page: import("@playwright/test").Page,
+  kind: string,
+  section = "administration",
+) {
   await page.route("https://record-cancel.praxisrx.invalid/**", (route) =>
     route.request().url().includes("/api/")
       ? route.fulfill({ json: { data: [] } })
       : route.fulfill({
           contentType: "text/html",
-          body: `<body data-kind="${kind}"><div id="root"></div></body>`,
+          body: `<body data-kind="${kind}" data-section="${section}"><div id="root"></div></body>`,
         }),
   );
   await page.goto("https://record-cancel.praxisrx.invalid/");
@@ -56,7 +60,7 @@ test("cancel restores patient contact rows before the next save", async ({
     page.locator(".registration-contact-card input").first(),
   ).toHaveValue("Saved guardian");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.getByRole("button", { name: "Save child", exact: true }).click();
+  await page.getByRole("button", { name: "Save patient", exact: true }).click();
   await expect(page.getByLabel("Writes", { exact: true })).toContainText(
     '"name":"Saved guardian"',
   );
@@ -65,7 +69,7 @@ test("cancel restores patient contact rows before the next save", async ({
   );
 });
 
-test("vaccination field tabs track their saved data independently of the schedule", async ({
+test("vaccination sections track their saved data independently of the schedule", async ({
   page,
 }) => {
   await fixture(page, "vaccinations");
@@ -75,18 +79,14 @@ test("vaccination field tabs track their saved data independently of the schedul
   await expect(
     page.getByRole("button", { name: "Save", exact: true }),
   ).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Next vaccination fields", exact: true })
-    .click();
+  await fixture(page, "vaccinations", "recommendation");
   await expect(
     page.getByRole("button", { name: "Edit", exact: true }),
   ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Save", exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Vaccination schedule", exact: true })
-    .click();
+  await fixture(page, "vaccinations", "schedule");
   await expect(
     page.getByRole("button", { name: "Edit", exact: true }),
   ).toHaveCount(0);
@@ -102,18 +102,16 @@ test("cancel discards recovered uncontrolled patient fields", async ({
   await expect(page.locator('[name="name"]')).toHaveValue("Recovered draft");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(page.locator('[name="name"]')).toHaveValue("Child");
+  await expect(page.locator('[name="name"]')).toHaveValue("Patient");
   await expect(page.locator('[name="phone"]')).toHaveValue("01000000001");
   await expect(page.locator('[name="name"]')).toBeDisabled();
 });
 
-test("closed vaccination settings keep Reopen on an unsaved sibling tab", async ({
+test("closed vaccination settings keep Reopen on an unsaved sibling section", async ({
   page,
 }) => {
   await fixture(page, "closed");
-  await page
-    .getByRole("button", { name: "Next vaccination fields", exact: true })
-    .click();
+  await fixture(page, "closed", "recommendation");
   await expect(
     page.getByRole("button", { name: "Reopen", exact: true }),
   ).toBeVisible();

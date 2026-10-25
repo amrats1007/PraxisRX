@@ -40,6 +40,12 @@ html[lang="en"] {
   font-family: var(--font-latin);
   line-height: var(--line-body);
 }
+@media screen {
+  html {
+    /* Keep the page width stable as asynchronous content starts scrolling. */
+    scrollbar-gutter: stable;
+  }
+}
 html[data-theme="dark"] {
   --bg: #0b1724;
   --surface: #172b3d;

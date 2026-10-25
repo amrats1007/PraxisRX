@@ -17,6 +17,7 @@ export function EncounterRecordBody({ record }: { record: Row }) {
     </div>
   ) : record.kind === "medical_examination" ? (
     <Rows
+      emptyContext="clinicalExaminationFindings"
       rows={Array.isArray(body.findings) ? body.findings : []}
       columns={[
         { key: "item", title: ar ? "البند" : "Item" },

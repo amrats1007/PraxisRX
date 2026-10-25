@@ -315,7 +315,7 @@ for (const lang of ["ar", "en"] as const) {
           ).toBeVisible();
           await expect(
             dialog.getByRole("button", {
-              name: lang === "ar" ? "طفل جديد" : "New child",
+              name: lang === "ar" ? "مريض جديد" : "New patient",
               exact: true,
             }),
           ).toHaveCount(0);

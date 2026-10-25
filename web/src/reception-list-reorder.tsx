@@ -79,7 +79,7 @@ function failureMessage(failure: unknown, ar: boolean, bookingOrder: boolean) {
     ],
     visit_not_waiting: [
       "أحد المريضين لم يعد في الانتظار. راجع القائمة الحالية.",
-      "One child is no longer waiting. Review the current list.",
+      "One patient is no longer waiting. Review the current list.",
     ],
   };
   return failure instanceof ApiError && messages[failure.code]

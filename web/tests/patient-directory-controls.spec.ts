@@ -14,13 +14,20 @@ async function directory(
   width = 1440,
   permissions = ["*"],
   visitOrigin: "direct" | "booking" = "direct",
-  options: { patientCount?: number; doctorNote?: string } = {},
+  options: {
+    patientCount?: number;
+    doctorNote?: string;
+    role?: "assistant" | "doctor";
+    theme?: "light" | "dark";
+  } = {},
 ) {
   await page.setViewportSize({ width, height: 1000 });
   await receptionFixture(page, {
     lang,
     permissions,
     path: "/staff/patients",
+    role: options.role,
+    theme: options.theme,
   });
   let patient = {
     id: "directory-patient",
@@ -341,19 +348,14 @@ for (const lang of ["ar", "en"] as const)
         }),
       ).toHaveValue("Family address");
       const footer = edit.locator(".reception-dialog-footer");
-      await expect(footer.getByRole("button")).toHaveCount(2);
+      await expect(footer.getByRole("button")).toHaveCount(1);
       await edit.screenshot({
         path: test
           .info()
           .outputPath(`patient-edit-initial-${lang}-${width}.png`),
       });
       await edit.locator('[name="name"]').fill("Unsaved patient name");
-      await footer
-        .getByRole("button", {
-          name: lang === "ar" ? "إلغاء" : "Cancel",
-          exact: true,
-        })
-        .click();
+      await page.keyboard.press("Escape");
       await expect(edit).toHaveCount(0);
       expect(f.writes).toHaveLength(0);
       await profile
@@ -768,7 +770,8 @@ test("directory add patient uses the desk patient-only registration dialog", asy
         `Field ${i} ${key} matches patient creation`,
       ).toBeLessThanOrEqual(1);
   }
-  await edit.getByRole("button", { name: "إلغاء", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(edit).toHaveCount(0);
   expect(writes).toHaveLength(1);
 });
 
@@ -905,7 +908,146 @@ test("registry readers can review previous visits without an edit action", async
   );
 });
 
-test("doctor patient navigation retains the dedicated patient-file workspace", async ({
+for (const lang of ["ar", "en"] as const)
+  for (const width of [390, 1440])
+    test(`${lang} doctor and reception patients match in layout and workflow at ${width}px`, async ({
+      browser,
+    }, testInfo) => {
+      // This comparison runs both complete workspace journeys sequentially.
+      test.setTimeout(90000);
+      const views: Record<string, unknown[][]> = {};
+      for (const role of ["assistant", "doctor"] as const) {
+        const context = await browser.newContext();
+        const page = await context.newPage();
+        await serveRegistrationBuild(page);
+        await page.clock.setFixedTime(new Date("2026-10-25T09:00:00Z"));
+        const f = await directory(page, lang, width, ["*"], "booking", {
+          role,
+          theme: lang === "ar" ? "light" : "dark",
+        });
+        await page.addStyleTag({
+          content:
+            "* { transition: none !important; animation: none !important; }",
+        });
+        const root = page.locator(".reception-app-page");
+        const capture = () =>
+          root.evaluate((root) => {
+            const origin = root.getBoundingClientRect();
+            return [root, ...root.querySelectorAll("*")].map((el) => {
+              const style = getComputedStyle(el);
+              const rect = el.getBoundingClientRect();
+              return {
+                tag: el.tagName,
+                class: el.getAttribute("class"),
+                text: el.children.length ? "" : el.textContent,
+                box: [
+                  rect.x - origin.x,
+                  rect.y - origin.y,
+                  rect.width,
+                  rect.height,
+                ].map((value) => Math.round(value * 10) / 10),
+                style: [
+                  "display",
+                  "font-size",
+                  "font-weight",
+                  "line-height",
+                  "color",
+                  "background-color",
+                  "padding",
+                  "margin",
+                  "gap",
+                  "border-radius",
+                  "grid-template-columns",
+                  "text-align",
+                ].map((property) => style.getPropertyValue(property)),
+              };
+            });
+          });
+        const snapshots: unknown[][] = [];
+        await page.evaluate(() => document.fonts.ready);
+        await page
+          .getByRole("button", {
+            name: lang === "ar" ? "إضافة مريض" : "Add patient",
+            exact: true,
+          })
+          .click();
+        await expect(page.getByRole("dialog")).toHaveClass(
+          /registration-design--patient-only/,
+        );
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        snapshots.push(await capture());
+        await page
+          .getByRole("button", { name: "Directory patient", exact: true })
+          .click();
+        const profile = page.locator(".patient-profile");
+        await expect(profile).toContainText("Patient mother");
+        await expect(
+          profile.locator(".card-title, .row-actions, details"),
+        ).toHaveCount(0);
+        await expect(profile.locator(".patient-contacts th")).toHaveCount(4);
+        snapshots.push(await capture());
+        await page.screenshot({
+          path: testInfo.outputPath(`${role}-${lang}-${width}.png`),
+          fullPage: true,
+        });
+        await profile
+          .getByRole("button", {
+            name: lang === "ar" ? "تعديل" : "Edit",
+            exact: true,
+          })
+          .click();
+        const dialog = page.getByRole("dialog");
+        await expect(dialog.locator('[name="nationalId"]')).toHaveValue(
+          "32305010112347",
+        );
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+        await profile
+          .getByRole("button", {
+            name: lang === "ar" ? "الزيارات السابقة" : "Previous visits",
+            exact: true,
+          })
+          .click();
+        await expect(profile).toContainText("Previous complaint");
+        snapshots.push(await capture());
+        expect(
+          f.apiReads.some((path) =>
+            /\/patients\/directory-patient\/(history|duplicates)|\/staff\/(guardians|bindings)/.test(
+              path,
+            ),
+          ),
+        ).toBe(false);
+        expect(f.writes).toHaveLength(0);
+        views[role] = snapshots;
+        await context.close();
+      }
+      const differences: unknown[] = [];
+      for (let state = 0; state < views.assistant.length; state++) {
+        const expected = views.assistant[state],
+          actual = views.doctor[state];
+        if (expected.length !== actual.length)
+          differences.push({
+            state,
+            expectedCount: expected.length,
+            actualCount: actual.length,
+          });
+        for (let element = 0; element < expected.length; element++)
+          if (
+            JSON.stringify(expected[element]) !==
+            JSON.stringify(actual[element])
+          )
+            differences.push({
+              state,
+              element,
+              expected: expected[element],
+              actual: actual[element],
+            });
+      }
+      expect(differences.slice(0, 3)).toEqual([]);
+    });
+
+test("doctor patients navigation retains the separate patient-file application", async ({
   page,
 }) => {
   await receptionFixture(page, {
@@ -914,8 +1056,12 @@ test("doctor patient navigation retains the dedicated patient-file workspace", a
     role: "doctor",
     path: "/staff/patients",
   });
-  await expect(page).toHaveURL(/\/staff\/dashboard$/);
-  await expect(page.locator(".doctor-patients")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/staff\/patients$/);
+  await expect(page.locator(".doctor-patients")).toBeVisible();
+  await page
+    .locator("header.system-header")
+    .getByRole("button", { name: "مساحة الطبيب", exact: true })
+    .click();
   await page
     .getByRole("navigation", { name: "تطبيقات الطبيب", exact: true })
     .getByRole("button", { name: "ملفات المرضى", exact: true })

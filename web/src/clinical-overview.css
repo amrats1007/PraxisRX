@@ -8,7 +8,13 @@
   );
   --clinical-room-heading-height: max(
     28px,
-    calc(var(--font-size-section) * var(--line-heading))
+    calc(var(--font-size-section) * var(--line-heading)),
+    calc(var(--font-size-small) * var(--line-label) + 10px)
+  );
+  --clinical-summary-value-height: max(
+    24px,
+    calc(var(--font-size-small) * var(--line-body)),
+    calc(var(--font-size-action) * var(--line-label) + 8px)
   );
 }
 .app-shell[data-doctor="true"] .clinical-page-heading {
@@ -134,9 +140,8 @@
 }
 .clinical-room-items {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: max-content;
-  grid-template-rows: minmax(var(--clinical-room-row-height), auto);
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: minmax(var(--clinical-room-row-height), auto);
   align-content: start;
   gap: 8px;
 }
@@ -148,6 +153,8 @@
   align-self: start;
   display: flex;
   flex-direction: column;
+  height: var(--clinical-summary-panel-height, auto);
+  min-height: 0;
   padding: 6px;
   overflow: hidden;
 }
@@ -155,25 +162,18 @@
   container-type: inline-size;
   flex: 1;
   min-height: 0;
-  overflow-y: hidden;
+  overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: none;
   scroll-behavior: smooth;
-  overscroll-behavior-x: contain;
+  overscroll-behavior-y: contain;
 }
 .clinical-room-patients {
-  --reception-badge-arrow-size: 24px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: center;
-  gap: 4px;
-  direction: ltr;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
   min-width: 0;
-}
-.clinical-room-patients[data-overflow="true"] {
-  grid-template-columns: var(--reception-badge-arrow-size) minmax(0, 1fr) var(
-      --reception-badge-arrow-size
-    );
 }
 .clinical-room-scroll {
   direction: inherit;
@@ -222,7 +222,7 @@
 .clinical-room-item {
   position: relative;
   min-width: 0;
-  max-inline-size: min(640px, 100cqi);
+  max-inline-size: 100%;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -236,8 +236,8 @@
 .clinical-room-option[aria-pressed] {
   background: transparent;
 }
-.clinical-room-item:has(.clinical-finish-action) {
-  padding-inline-end: 44px;
+.clinical-room-item:has(.clinical-finish-action) .clinical-room-option {
+  padding-inline-end: 36px;
 }
 .clinical-finish-action {
   position: absolute;
@@ -321,18 +321,6 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-@container (max-width: 280px) {
-  .clinical-room-list > header {
-    grid-template-columns: minmax(0, 1fr) auto;
-    row-gap: 6px;
-  }
-  .clinical-room-duration {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    justify-self: stretch;
-    justify-content: center;
-  }
-}
 .clinical-room-badges,
 .clinical-overview-badges {
   display: flex;
@@ -340,84 +328,6 @@
   align-items: center;
   gap: 5px;
   min-width: 0;
-}
-.clinical-room-badges {
-  display: block;
-}
-.clinical-room-badges .reception-badge-strip {
-  --reception-badge-arrow-size: 24px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: center;
-  column-gap: 4px;
-  min-width: 0;
-  width: var(--reception-badge-content-width, max-content);
-  max-width: 100%;
-  direction: ltr;
-}
-.clinical-room-badges .reception-badge-strip[data-overflow="true"] {
-  grid-template-columns: var(--reception-badge-arrow-size) minmax(0, 1fr) var(
-      --reception-badge-arrow-size
-    );
-}
-.clinical-room-badges .reception-row-secondary {
-  position: relative;
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  overflow: hidden;
-}
-.clinical-room-badges .reception-badge-item {
-  display: inline-flex;
-  align-items: center;
-  width: max-content;
-  max-width: 100%;
-  min-width: 0;
-  flex-shrink: 0;
-}
-.clinical-room-badges .reception-badge-item[data-visible="false"] {
-  position: absolute;
-  inset-inline-start: 0;
-  top: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-.clinical-room-badges .reception-badge-item > .reception-pill > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.clinical-room-list .reception-badge-arrow {
-  display: inline-grid;
-  place-items: center;
-  width: var(--reception-badge-arrow-size);
-  min-width: 0;
-  min-height: 24px;
-  height: 24px;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--teal);
-}
-.clinical-room-list .reception-badge-arrow:enabled:hover {
-  border-color: var(--teal);
-  background: var(--teal-soft);
-}
-.clinical-room-list .reception-badge-arrow:disabled {
-  opacity: 0.35;
-}
-@media (pointer: coarse) {
-  .clinical-room-patients,
-  .clinical-room-badges .reception-badge-strip {
-    --reception-badge-arrow-size: 44px;
-  }
-  .clinical-room-list .reception-badge-arrow {
-    min-height: 44px;
-    height: 44px;
-  }
 }
 :is(.clinical-overview, .clinical-room-list) .reception-pill {
   display: inline-flex;
@@ -449,14 +359,10 @@
   min-height: 22px;
   padding: 1px 6px;
   font-size: var(--font-size-small);
-  white-space: nowrap;
+  white-space: normal;
 }
 .clinical-room-badges .reception-pill > span {
-  white-space: nowrap;
-}
-.clinical-room-badges .room-patient-address,
-.clinical-room-badges .room-patient-address > span {
-  white-space: nowrap;
+  white-space: normal;
 }
 :is(.clinical-overview, .clinical-room-list)
   .reception-pill[data-tone="danger"] {
@@ -485,6 +391,7 @@
   font-size: var(--font-size-small);
   line-height: var(--line-body);
   min-width: 0;
+  min-height: calc(var(--clinical-summary-value-height) + 10px);
 }
 .clinical-doctor-note > strong,
 .clinical-allergies > strong,
@@ -580,6 +487,15 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.clinical-patient-summary .state {
+  min-width: 0;
+  min-height: var(--clinical-summary-value-height);
+  margin: 0;
+  padding: 0;
+  gap: 6px;
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
 }
 .clinical-allergies[data-recorded="true"] {
   border-inline-start: 2px solid var(--danger);
@@ -764,6 +680,7 @@
   padding: 4px 8px;
   border: 1px solid var(--border);
   border-radius: 9px;
+  min-height: calc(var(--clinical-summary-value-height) + 10px);
 }
 .clinical-overview-vaccines {
   padding-inline-start: 8px;
@@ -835,23 +752,6 @@
   }
 }
 @media (min-width: 1200px) {
-  .clinical-room-list {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    align-items: center;
-    gap: 10px;
-  }
-  .clinical-room-list > header {
-    grid-template-columns: minmax(0, 1fr);
-    align-content: center;
-    gap: 2px;
-    min-height: 0;
-    margin: 0;
-  }
-  .clinical-room-duration {
-    grid-column: 1;
-    justify-self: start;
-  }
   .clinical-overview h3 {
     font-size: var(--font-size-section);
   }
@@ -884,6 +784,13 @@
   }
 }
 @media (max-width: 599px) {
+  .clinical-workspace {
+    --clinical-summary-value-height: max(
+      40px,
+      calc(var(--font-size-small) * var(--line-body)),
+      calc(var(--font-size-action) * var(--line-label) + 8px)
+    );
+  }
   .clinical-history-summary-row {
     grid-template-columns: minmax(0, 1fr);
   }

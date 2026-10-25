@@ -122,8 +122,8 @@ export function workspacePageDescription(page: string, lang: "ar" | "en") {
       "Find a patient and review the file sections available to your account.",
     ],
     clinical: [
-      "راجع ملف الطفل ووثّق الرعاية وتابع زيارته.",
-      "Review the child’s history, document care and follow up.",
+      "راجع ملف المريض ووثّق الرعاية وتابع زيارته.",
+      "Review the patient’s history, document care and follow up.",
     ],
     chat: [
       "محادثات داخل العيادة مرتبطة بالمرضى.",

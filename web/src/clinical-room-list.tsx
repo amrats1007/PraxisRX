@@ -1,95 +1,35 @@
 import { emptyDataText } from "./i18n";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Timer, Users } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Stethoscope, Timer, Users } from "lucide-react";
 import { field, type Row } from "./api";
 import { PatientNameIcon } from "./patient-name";
 import { roomPatientDetailBadges } from "./room-patient-badges";
-import { ReceptionBadgeStrip } from "./reception-record";
+import { ReceptionPill } from "./reception-record";
 import { More, State, useApp, useResource } from "./ui";
 import { FinishConsultation } from "./finish-consultation";
 import { roomDuration } from "./room-duration";
 
 export function ClinicalRoomList({
   resource,
+  visitTypes,
   selectedVisitId,
   onSelect,
   hasUnsaved,
 }: {
   resource: ReturnType<typeof useResource<Row[]>>;
+  visitTypes: Row[];
   selectedVisitId: string;
   onSelect: (visit: Row) => void;
   hasUnsaved?: (visit: Row) => boolean;
 }) {
   const { lang } = useApp(),
     ar = lang === "ar";
+  // Keep the server's visit order, shared with the home room preview.
   const visits = (resource.data || []).filter(
     (visit) => visit.status === "in_room" && visit.lifecycle !== "closed",
   );
   const selectedVisit = visits.find((visit) => visit.id === selectedVisitId);
   const [now, setNow] = useState(Date.now);
-  const listId = useId();
-  const viewport = useRef<HTMLDivElement>(null);
-  const [navigation, setNavigation] = useState({ left: false, right: false });
-  const measureNavigation = () => {
-    const node = viewport.current;
-    if (!node) return;
-    const limit = node.scrollWidth - node.clientWidth;
-    const offset = Math.abs(node.scrollLeft);
-    const start = offset > 1;
-    const end = offset < limit - 1;
-    const left = ar ? end : start;
-    const right = ar ? start : end;
-    setNavigation((previous) =>
-      previous.left === left && previous.right === right
-        ? previous
-        : { left, right },
-    );
-  };
-  useLayoutEffect(() => {
-    const node = viewport.current;
-    if (!node) return;
-    measureNavigation();
-    const observer = new ResizeObserver(measureNavigation);
-    observer.observe(node);
-    if (node.firstElementChild) observer.observe(node.firstElementChild);
-    node
-      .querySelectorAll(".clinical-room-item")
-      .forEach((card) => observer.observe(card));
-    return () => observer.disconnect();
-  }, [resource.data, resource.hasMore, lang]);
-  const move = (left: boolean) => {
-    const node = viewport.current;
-    if (!node) return;
-    node.scrollBy({
-      left: (left ? -1 : 1) * Math.max(1, node.clientWidth - 24),
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "instant"
-        : "smooth",
-    });
-  };
-  const patientArrow = (left: boolean) => {
-    const label = ar
-      ? left
-        ? "إظهار المرضى جهة اليسار"
-        : "إظهار المرضى جهة اليمين"
-      : left
-        ? "Show patients to the left"
-        : "Show patients to the right";
-    const Icon = left ? ChevronLeft : ChevronRight;
-    return (
-      <button
-        type="button"
-        className="reception-badge-arrow"
-        aria-label={label}
-        title={label}
-        aria-controls={listId}
-        disabled={left ? !navigation.left : !navigation.right}
-        onClick={() => move(left)}
-      >
-        <Icon size={14} aria-hidden="true" />
-      </button>
-    );
-  };
   const hasPatients = visits.length > 0;
   useEffect(() => {
     if (!hasPatients) return;
@@ -142,16 +82,9 @@ export function ClinicalRoomList({
           </span>
         )}
       </header>
-      <div
-        className="clinical-room-patients"
-        data-overflow={navigation.left || navigation.right}
-      >
-        {(navigation.left || navigation.right) && patientArrow(true)}
+      <div className="clinical-room-patients">
         <div
-          ref={viewport}
-          id={listId}
           className="clinical-room-scroll"
-          onScroll={measureNavigation}
           tabIndex={0}
           role="region"
           aria-label={ar ? "قائمة المرضى بالغرفة" : "Room patient list"}
@@ -160,6 +93,14 @@ export function ClinicalRoomList({
             <div className="clinical-room-items">
               {visits.map((visit) => {
                 const selected = selectedVisitId === visit.id;
+                const visitType = visitTypes.find(
+                  (type) => type.id === visit.visitType,
+                );
+                const visitTypeName =
+                  (ar ? visitType?.nameAr : visitType?.nameEn) ||
+                  (ar ? visitType?.nameEn : visitType?.nameAr) ||
+                  visit.visitType ||
+                  "—";
                 return (
                   <div
                     className="clinical-room-item"
@@ -193,9 +134,14 @@ export function ClinicalRoomList({
                       </span>
                     </button>
                     <div className="clinical-room-badges">
-                      <ReceptionBadgeStrip lang={lang}>
-                        {roomPatientDetailBadges(visit, lang)}
-                      </ReceptionBadgeStrip>
+                      {roomPatientDetailBadges(visit, lang)}
+                      <ReceptionPill
+                        className="room-patient-visit-type"
+                        Icon={Stethoscope}
+                        title={ar ? "نوع الزيارة" : "Visit type"}
+                      >
+                        <bdi dir="auto">{visitTypeName}</bdi>
+                      </ReceptionPill>
                     </div>
                     <FinishConsultation
                       visit={visit}
@@ -206,7 +152,9 @@ export function ClinicalRoomList({
               })}
             </div>
             {!visits.length && (
-              <p className="clinical-overview-empty">{emptyDataText(ar)}</p>
+              <p data-empty-state="true" className="clinical-overview-empty">
+                {emptyDataText(ar, "clinicalPatientsInRoom")}
+              </p>
             )}
             <More
               resource={resource}
@@ -214,7 +162,6 @@ export function ClinicalRoomList({
             />
           </State>
         </div>
-        {(navigation.left || navigation.right) && patientArrow(false)}
       </div>
     </section>
   );

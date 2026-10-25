@@ -63,7 +63,7 @@ export function PortalEntry({
     ? [
         {
           icon: CalendarDays,
-          title: arabic ? "مواعيد طفلك" : "Your child’s appointments",
+          title: arabic ? "مواعيد المريض" : "The patient’s appointments",
           body: arabic
             ? "اختر وقتًا متاحًا وتابع حجوزاتك."
             : "Choose an available time and follow your bookings.",
@@ -79,8 +79,8 @@ export function PortalEntry({
           icon: MessageCircle,
           title: arabic ? "تواصل مع الفريق" : "Reach the clinic team",
           body: arabic
-            ? "محادثات آمنة حول رعاية طفلك."
-            : "Secure conversations about your child’s care.",
+            ? "محادثات آمنة حول رعاية المريض."
+            : "Secure conversations about the patient’s care.",
         },
       ]
     : [
@@ -137,8 +137,8 @@ export function PortalEntry({
           <h1 id="portal-entry-title">
             {guardian
               ? arabic
-                ? "رعاية طفلك، أقرب إليك"
-                : "Your child’s care, closer to you"
+                ? "رعاية المريض، أقرب إليك"
+                : "The patient’s care, closer to you"
               : arabic
                 ? "ابدأ يومك في العيادة"
                 : "Start your clinic day"}
@@ -146,11 +146,11 @@ export function PortalEntry({
           <p className="portal-entry-description">
             {guardian
               ? arabic
-                ? "من الموعد إلى المتابعة، كل ما يخص رعاية طفلك في حسابك."
-                : "From appointments to follow-up, your child’s care is together in your account."
+                ? "من الموعد إلى المتابعة، كل ما يخص رعاية المريض في حسابك."
+                : "From appointments to follow-up, the patient’s care is together in your account."
               : arabic
-                ? "ادخل إلى مساحة عملك لمتابعة رعاية الأطفال والتنسيق مع فريق العيادة."
-                : "Open your workspace to follow children’s care and coordinate with the clinic team."}
+                ? "ادخل إلى مساحة عملك لمتابعة رعاية المرضى والتنسيق مع فريق العيادة."
+                : "Open your workspace to follow patients’ care and coordinate with the clinic team."}
           </p>
           <div className="portal-feature-list">
             {features.map((feature) => (

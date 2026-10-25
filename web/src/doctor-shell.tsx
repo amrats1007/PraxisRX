@@ -19,6 +19,10 @@ export function DoctorApplications() {
   const Arrow = ar ? ArrowLeft : ArrowRight;
   const descriptions: Record<string, [string, string]> = {
     clinical: ["إجراء الكشف وتسجيل الزيارة", "Examine and document the visit"],
+    patients: [
+      "بحث وتسجيل وإدارة بيانات المرضى",
+      "Find, register and manage patients",
+    ],
     collections: [
       "ملخص الزيارات والمدفوعات والاستردادات",
       "Visits, payments and refunds at a glance",

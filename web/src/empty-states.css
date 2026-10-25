@@ -1,0 +1,77 @@
+/* Explicit empty-data presentation; populated, loading and error content keep
+   their own layout. Apply on screen only so saved and printed records retain
+   their original geometry. */
+@media screen {
+  :root [data-empty-state] {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    margin-block: 0;
+    align-self: stretch;
+    justify-self: stretch;
+    flex: 1 1 auto;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  :root [data-empty-state]:not(:where(td, th)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    justify-items: center;
+    min-block-size: var(--empty-state-min-height, 96px);
+    padding: 12px;
+    gap: 10px;
+  }
+
+  :root [data-empty-state="true"] {
+    grid-column: 1 / -1;
+  }
+
+  :root :is(td, th)[data-empty-state] {
+    vertical-align: middle;
+    block-size: 96px;
+  }
+
+  :root [data-empty-state="compact"],
+  :root [data-empty-state] [data-empty-state] {
+    min-block-size: 0;
+    padding: 0;
+    flex: 0 1 auto;
+  }
+
+  :root [data-empty-state] > :is(p, h3) {
+    margin-block: 0;
+    text-align: center;
+  }
+
+  :root
+    :where(div, section, fieldset):has(> [data-empty-state="true"]:only-child) {
+    display: grid;
+    align-content: stretch;
+  }
+
+  :root .card:has(> [data-empty-state="true"]:only-child),
+  :root
+    .card:has(
+      > .card-title:first-child + [data-empty-state="true"]:last-child
+    ) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  :root .card:has(> [data-empty-state="true"]) > .card-title {
+    flex: 0 0 auto;
+  }
+
+  .merge-family-empty {
+    --empty-state-min-height: 200px;
+  }
+
+  .merge-visits-empty {
+    --empty-state-min-height: 140px;
+  }
+
+  .clinical-records-empty {
+    --empty-state-min-height: 180px;
+  }
+}

@@ -833,7 +833,23 @@ export function AppointmentsPanel({
             </table>
           </div>
         ) : (
-          <p className="reception-empty">{emptyDataText(ar)}</p>
+          <p data-empty-state="true" className="reception-empty">
+            {emptyDataText(
+              ar,
+              Object.entries(filters).some(
+                ([key, value]) =>
+                  !["status", "sort", "day", "payment", "preparation"].includes(
+                    key,
+                  ) &&
+                  !!value.trim() &&
+                  value !== "all",
+              )
+                ? "receptionBookingMatches"
+                : filters.status === "cancelled"
+                  ? "receptionCancelledBookings"
+                  : "receptionScheduledBookings",
+            )}
+          </p>
         )}
       </State>
       {!r.error && (

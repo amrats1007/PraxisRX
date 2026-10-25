@@ -506,7 +506,14 @@ function VaccinationEncounterEditor({
                   inputPrefix={mode === "history" ? "history-" : "next-"}
                 />
               ) : (
-                <p className="muted">{emptyDataText(ar)}</p>
+                <p data-empty-state="true" className="muted">
+                  {emptyDataText(
+                    ar,
+                    mode === "recommendation"
+                      ? "clinicalVaccinationRecommendationFieldsUnavailable"
+                      : "clinicalVaccinationAdministrationFieldsUnavailable",
+                  )}
+                </p>
               )}
             </section>
           );

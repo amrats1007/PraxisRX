@@ -131,7 +131,7 @@ export function ClinicalFollowupSummary({
           (value, index, values) => value && values.indexOf(value) === index,
         )
         .join(" · ")
-    : emptyDataText(ar);
+    : emptyDataText(ar, "clinicalNextVaccination");
   const orderText = (order: Row) => {
     const result = parse(order.result);
     return [
@@ -211,7 +211,12 @@ export function ClinicalFollowupSummary({
             text={
               previousTests.length
                 ? previousTests.map(orderText).join(" | ")
-                : emptyDataText(ar)
+                : emptyDataText(
+                    ar,
+                    previous
+                      ? "clinicalPreviousVisitTests"
+                      : "clinicalNoPreviousVisitTests",
+                  )
             }
             details={
               previousTests.length

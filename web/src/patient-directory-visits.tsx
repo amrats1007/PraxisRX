@@ -332,7 +332,7 @@ export function PatientDirectoryVisits({
             })}
           </div>
         ) : (
-          <Empty />
+          <Empty context="patientVisits" />
         )}
       </State>
       {!visits.error && (

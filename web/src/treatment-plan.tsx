@@ -98,8 +98,12 @@ export function TreatmentPlan({
             />
           </CommandForm>
         ) : (
-          <p className="preserve-lines">
-            {body.instructions || emptyDataText(ar)}
+          <p
+            className="preserve-lines"
+            data-empty-state={!body.instructions || undefined}
+          >
+            {body.instructions ||
+              emptyDataText(ar, "clinicalVisitTreatmentPlan")}
           </p>
         )}
       </State>

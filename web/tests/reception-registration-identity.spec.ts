@@ -4,7 +4,7 @@ import { registrationDesignFixture } from "./helpers/registration-design-fixture
 test.use({ serviceWorkers: "block" });
 
 for (const width of [1280, 390]) {
-  test(`duplicate review expands without moving save actions and preserves national ID confirmation at ${width}px`, async ({
+  test(`shared-phone review expands without moving save actions and keeps distinct national IDs at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -33,7 +33,7 @@ for (const width of [1280, 390]) {
                     {
                       id: "existing-child",
                       patientNumber: "2046",
-                      nationalId: "32305010112347",
+                      nationalId: "32305010122347",
                       name: "سجل محتمل مطابق",
                       dob: "2023-05-01",
                       gender: "female",
@@ -133,7 +133,7 @@ for (const width of [1280, 390]) {
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     const record = notice.locator(".patient-duplicate-record").first();
     await expect(record.locator(".patient-national-id-badge")).toContainText(
-      "32305010112347",
+      "32305010122347",
     );
     await expect(
       record.getByText("سجل محتمل مطابق", { exact: true }),
@@ -337,14 +337,10 @@ test("visit fee follows visit type and priority including an explicitly free urg
     }),
   );
   await page.reload();
-  await page
-    .getByRole("button", { name: "تسجيل/حجز زيارة", exact: true })
-    .click();
+  const search = page.locator(".reception-patient-search");
+  await search.getByRole("combobox").fill("Nour");
+  await search.getByRole("option").filter({ hasText: "نور للاختبار" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog
-    .getByRole("combobox", { name: "البحث عن المريض", exact: true })
-    .fill("Nour");
-  await dialog.getByRole("listbox").getByRole("option").first().click();
   const fee = dialog.getByRole("status", { name: "سعر الكشف", exact: true });
   await expect(fee).toContainText("250");
   await dialog.getByLabel("الأولوية", { exact: true }).selectOption("urgent");

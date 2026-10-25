@@ -229,7 +229,11 @@ export function ReceptionRefundDialog({
           </PreparationForm>
         </fieldset>
       ) : (
-        ready && <p>{emptyDataText(ar)}</p>
+        ready && (
+          <p data-empty-state="true">
+            {emptyDataText(ar, "receptionRefundablePayments")}
+          </p>
+        )
       )}
       {!!current?.refunds?.length && (
         <section className="reception-refund-history">

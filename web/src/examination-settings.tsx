@@ -490,7 +490,20 @@ export function ExaminationSettings({
               </section>
             </div>
           ) : (
-            <p className="empty">{emptyDataText(ar)}</p>
+            <p data-empty-state="true" className="empty">
+              {emptyDataText(
+                ar,
+                fields.length
+                  ? "clinicalSettingsFieldSelection"
+                  : vaccinationMode
+                    ? vaccinationMode === "recommendation"
+                      ? "clinicalVaccinationRecommendationSettings"
+                      : "clinicalVaccinationAdministrationSettings"
+                    : medicalHistory
+                      ? "clinicalHistorySettings"
+                      : "clinicalExaminationSettings",
+              )}
+            </p>
           )}
         </div>
         <div className="form-actions">

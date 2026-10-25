@@ -62,6 +62,12 @@ const applicationChildren: Record<string, string[]> = {
   team: ["Home", "Accounts & access", "New account"],
   administrators: ["Home", "Accounts & access", "New account"],
   policies: ["Home", "Policy versions", "New policy version"],
+  vaccinations: [
+    "Home",
+    "Vaccination recording fields",
+    "Next vaccination fields",
+    "Vaccination schedule",
+  ],
 };
 
 const clinic = {

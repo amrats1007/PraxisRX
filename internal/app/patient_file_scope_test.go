@@ -32,6 +32,30 @@ func TestPatientFileResultReaderReadsExactExternalFileWithoutOwnGeneralFileGrant
 	execFixture(t, a, "UPDATE records SET kind='note' WHERE id=(SELECT record_id FROM external_results WHERE id=?)", ext)
 	fileStatus(t, fileJSON(t, a, reviewer, "GET", "/api/v1/staff/attachments/"+externalFile, "", ""), 404)
 }
+
+func TestPatientFileAttachmentsFilterSelectedVisitBeforePagination(t *testing.T) {
+	a, doctor, _ := fileFixture(t)
+	for _, id := range []string{"visit-one", "visit-two"} {
+		execFixture(t, a, `INSERT INTO visits(id,patient_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,created_at) VALUES(?,'child','consult','normal','2030-01-14T06:00:00Z','2030-01-14T06:00:00Z',1,'{}','2030-01-14T06:00:00Z')`, id)
+	}
+	execFixture(t, a, `UPDATE test_orders SET visit_id='visit-one' WHERE id='order'`)
+	out := filePNG(t, a, doctor, "visit-linked-file", map[string]string{"testOrderId": "order"})
+	fileStatus(t, out, 200)
+	linked := fileData(t, out)["id"].(string)
+	out = filePNG(t, a, doctor, "visit-general-file", map[string]string{"patientId": "child"})
+	fileStatus(t, out, 200)
+	general := fileData(t, out)["id"].(string)
+	out = fileJSON(t, a, doctor, "GET", "/api/v1/staff/attachments?patientId=child&visitId=visit-one&limit=1", "", "")
+	fileStatus(t, out, 200)
+	if !strings.Contains(out.Body.String(), linked) || strings.Contains(out.Body.String(), general) || out.Header().Get("X-Has-More") != "false" {
+		t.Fatal("selected visit includes unrelated attachments or incorrect page", out.Body.String(), out.Header())
+	}
+	out = fileJSON(t, a, doctor, "GET", "/api/v1/staff/attachments?patientId=child&visitId=visit-two", "", "")
+	fileStatus(t, out, 200)
+	if strings.Contains(out.Body.String(), linked) || strings.Contains(out.Body.String(), general) {
+		t.Fatal("attachments leaked into another visit", out.Body.String())
+	}
+}
 func TestPatientFileAttachmentPaginationFiltersBeforeLimitAndPreservesOriginalAnchors(t *testing.T) {
 	a, doctor, _ := fileFixture(t)
 	reader := fileActor(t, a, "scope-owner", "staff", []string{"attachments.upload"})

@@ -190,6 +190,14 @@ for (const lang of ["ar", "en"] as const)
         exact: true,
       })
       .click();
+    await personal.locator('[name="phone"]').focus();
+    await page.keyboard.press("Tab");
+    const username = personal.locator('[name="username"]');
+    await expect(username).toBeFocused();
+    await username.locator("..").screenshot({
+      path: test.info().outputPath(`username-focus-${lang}.png`),
+      animations: "disabled",
+    });
     await personal.locator('[name="name"]').fill("Updated account name");
     await personal.locator('[name="phone"]').fill("01000000009");
     await root
@@ -234,13 +242,15 @@ for (const lang of ["ar", "en"] as const)
     await expect(personal.locator('[name="name"]')).toHaveValue(
       "Updated account name",
     );
-    await root
-      .getByRole("button", {
+    await expect(
+      root.getByRole("button", {
         name: lang === "ar" ? "العودة إلى مساحة العمل" : "Back to workspace",
         exact: true,
-      })
-      .click();
+      }),
+    ).toHaveCount(0);
+    await page.locator(".system-header-workspace-home").click();
     await expect(root).toHaveCount(0);
+    await expect(page).toHaveURL(/\/staff\/dashboard$/);
   });
 
 test("guardian account profile preserves its existing address", async ({

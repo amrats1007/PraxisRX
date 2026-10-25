@@ -113,6 +113,7 @@ import "./system-theme.css";
 import "./page-heading.css";
 import "./system-messages.css";
 import "./placeholder-alignment.css";
+import "./empty-states.css";
 import { useActiveWorkspaceRole } from "./active-workspace";
 function App() {
   const [lang, setLang] = useState<Lang>(() =>
@@ -415,8 +416,9 @@ function App() {
         ? resolveWorkspaceLocation(actor, requested)
         : requested;
       const selected =
-        activeWorkspaceRole(actor, next) === "doctor" &&
-        next.page === "clinical"
+        ["patient-file", "patient-merge"].includes(next.page) ||
+        (activeWorkspaceRole(actor, next) === "doctor" &&
+          next.page === "clinical")
           ? null
           : historyContexts.current.get(event.state?.praxisrxEntry) || null;
       setWorkflowContext(selected);
@@ -493,10 +495,12 @@ function App() {
       !(reception && receptionAliases[destination]?.page === next.page)
     )
       return;
+    const resetPatientSelection =
+      ["patient-file", "patient-merge"].includes(next.page) ||
+      (doctor && destination === "clinical");
     const nextContext =
-      selected ||
-      (doctor && destination === "clinical" ? null : workflowContext);
-    if (selected || (doctor && destination === "clinical")) {
+      selected || (resetPatientSelection ? null : workflowContext);
+    if (selected || resetPatientSelection) {
       setWorkflowContext(nextContext);
       if (destination === "clinical") setClinicalContext(nextContext);
     }
@@ -528,16 +532,17 @@ function App() {
           ? operationalLocation.current
           : { surface: "admin", page: "administration" },
     );
-    const resetClinicalSelection =
+    const resetPatientSelection =
       administrator ||
+      ["patient-file", "patient-merge"].includes(next.page) ||
       (activeWorkspaceRole(actor, next) === "doctor" &&
         next.page === "clinical");
-    if (resetClinicalSelection) {
+    if (resetPatientSelection) {
       setWorkflowContext(null);
       setClinicalContext(null);
     }
     setView(next);
-    pushLocation(next, resetClinicalSelection ? null : workflowContext);
+    pushLocation(next, resetPatientSelection ? null : workflowContext);
     setMobile(false);
     setProfileOpen(false);
   };
@@ -668,7 +673,8 @@ function App() {
       }
       onHome={
         actor
-          ? () =>
+          ? () => {
+              setProfileOpen(false);
               navigate(
                 administrative
                   ? "administration"
@@ -681,7 +687,8 @@ function App() {
                           page: "dashboard",
                         }).page
                       : "dashboard",
-              )
+              );
+            }
           : undefined
       }
       marker={
@@ -776,29 +783,6 @@ function App() {
           )
         )
       }
-      center={
-        actor && (
-          <>
-            <div className={"connection " + (!online ? "disconnected" : "")}>
-              {online ? <Wifi size={15} /> : <WifiOff size={15} />}
-              <span
-                className={live ? "live-indicator" : "live-reconnecting"}
-                title={
-                  lang === "ar"
-                    ? live
-                      ? "التحديث المباشر متصل"
-                      : "إعادة اتصال التحديث المباشر"
-                    : live
-                      ? "Live updates connected"
-                      : "Reconnecting live updates"
-                }
-              />
-              <span>{t(online ? "online" : "offline")}</span>
-            </div>
-            {installControl}
-          </>
-        )
-      }
       menu={
         actor &&
         !profileOpen &&
@@ -818,7 +802,25 @@ function App() {
         )
       }
     >
-      {!actor && installControl}
+      {actor && (
+        <div className={"connection " + (!online ? "disconnected" : "")}>
+          {online ? <Wifi size={15} /> : <WifiOff size={15} />}
+          <span
+            className={live ? "live-indicator" : "live-reconnecting"}
+            title={
+              lang === "ar"
+                ? live
+                  ? "التحديث المباشر متصل"
+                  : "إعادة اتصال التحديث المباشر"
+                : live
+                  ? "Live updates connected"
+                  : "Reconnecting live updates"
+            }
+          />
+          <span>{t(online ? "online" : "offline")}</span>
+        </div>
+      )}
+      {installControl}
       {controls}
       {actor && (
         <>
@@ -905,6 +907,7 @@ function App() {
               {header}
               <div
                 className="app-shell"
+                data-application={profileOpen ? "account" : active}
                 data-workspace={location.surface}
                 data-reception={reception || undefined}
                 data-doctor={doctor || undefined}
@@ -989,10 +992,15 @@ function App() {
                     <PageHeadingScope
                       title={displayedPageTitle}
                       banner={
-                        (reception || doctor) && !actor.mustChangePassword
+                        (reception ||
+                          doctor ||
+                          (profileOpen && actor.portal === "staff")) &&
+                        !actor.mustChangePassword
                       }
                       home={
-                        (reception || doctor) &&
+                        (reception ||
+                          doctor ||
+                          (profileOpen && actor.portal === "staff")) &&
                         (active !== "dashboard" || profileOpen)
                           ? {
                               label:
@@ -1002,7 +1010,11 @@ function App() {
                               rtl: lang === "ar",
                               onClick: () => {
                                 setProfileOpen(false);
-                                navigate("dashboard");
+                                navigate(
+                                  administrative
+                                    ? "administration"
+                                    : "dashboard",
+                                );
                               },
                             }
                           : undefined
@@ -1017,6 +1029,7 @@ function App() {
                             !policyReviewRequired &&
                             !administrative &&
                             !reception &&
+                            active !== "patients" &&
                             active !== "patient-file" &&
                             active !== "clinical"
                               ? new Intl.DateTimeFormat(displayLocale(lang), {
@@ -1053,7 +1066,6 @@ function App() {
                         <AccountProfile
                           key={actor.id}
                           workspace={surfaceTitle}
-                          onBack={() => setProfileOpen(false)}
                           onUpdated={(saved) =>
                             setActor((current) =>
                               current && current.id === saved.id
@@ -1066,7 +1078,7 @@ function App() {
                       ) : actor.portal === "guardian" &&
                         !policiesAcknowledged ? (
                         <PolicyAcknowledgement onDone={acceptAuth} />
-                      ) : reception ? (
+                      ) : reception || (doctor && active === "patients") ? (
                         <ReceptionShell>
                           <Content
                             key={actor.id + "|" + accessRevision}
@@ -1216,10 +1228,10 @@ function Content({
     case "clinical":
     case "records":
       return guardian ? (
-        <Clinical guardian />
+        <Clinical guardian clinic={clinic} />
       ) : (
         <ApplicationScope id="clinical">
-          <Clinical />
+          <Clinical clinic={clinic} />
         </ApplicationScope>
       );
     case "results":

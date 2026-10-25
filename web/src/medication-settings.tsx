@@ -300,7 +300,14 @@ export function MedicationSettings({ values }: { values: Row }) {
               </div>
             </fieldset>
           ) : (
-            <p className="empty">{emptyDataText(ar)}</p>
+            <p data-empty-state="true" className="empty">
+              {emptyDataText(
+                ar,
+                medicines.length
+                  ? "clinicalMedicationSelection"
+                  : "clinicalMedicationSettings",
+              )}
+            </p>
           )}
         </div>
         <div className="form-actions">

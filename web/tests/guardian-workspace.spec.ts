@@ -64,7 +64,7 @@ for (const lang of ["ar", "en"] as const) {
       .getByRole("button", {
         name:
           lang === "ar"
-            ? "السجل الطبي للطفل Synthetic Child"
+            ? "السجل الطبي للمريض Synthetic Child"
             : "Medical records for Synthetic Child",
         exact: true,
       })
@@ -393,17 +393,18 @@ test("new guardian sees an actionable child verification state", async ({
   await portal(page, { empty: true });
   const home = page.locator(".guardian-home");
   await expect(
-    home
-      .locator(".guardian-start")
-      .getByRole("heading", { name: "No data...", exact: true }),
+    home.locator(".guardian-start").getByRole("heading", {
+      name: "No patients are linked to your account yet.",
+      exact: true,
+    }),
   ).toBeVisible();
   await home
-    .getByRole("button", { name: "Request child registration", exact: true })
+    .getByRole("button", { name: "Request patient registration", exact: true })
     .click();
   await expect(page).toHaveURL(/\/guardian\/children$/);
   await expect(
     page.getByRole("heading", {
-      name: "Request child registration",
+      name: "Request patient registration",
       exact: true,
     }),
   ).toBeVisible();
@@ -415,7 +416,7 @@ test("guardian home offers continued child results without claiming a complete c
   await portal(page, { more: true });
   const home = page.locator(".guardian-home");
   await home
-    .getByRole("button", { name: "Load more children", exact: true })
+    .getByRole("button", { name: "Load more patients", exact: true })
     .click();
   await expect(
     home.getByRole("heading", { name: "Second Child", exact: true }),
@@ -448,7 +449,7 @@ test("Arabic guardian home keeps child actions accessible within a narrow viewpo
   const home = page.locator(".guardian-home");
   await expect(
     home.getByRole("button", {
-      name: "السجل الطبي للطفل Synthetic Child",
+      name: "السجل الطبي للمريض Synthetic Child",
       exact: true,
     }),
   ).toBeVisible();

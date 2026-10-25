@@ -30,12 +30,14 @@ export function EncounterDocumentation({
   visitId,
   source,
   showTitle = true,
+  sectionHeading = false,
 }: {
   kind: EncounterKind;
   patientId: string;
   visitId?: string;
   source?: Row;
   showTitle?: boolean;
+  sectionHeading?: boolean;
 }) {
   const { lang, actor, drafts } = useApp(),
     ar = lang === "ar";
@@ -79,7 +81,8 @@ export function EncounterDocumentation({
     <Card
       className="encounter-card"
       title={
-        showTitle && (
+        showTitle &&
+        !sectionHeading && (
           <>
             <Icon size={23} aria-hidden="true" />
             {title}
@@ -87,6 +90,12 @@ export function EncounterDocumentation({
         )
       }
     >
+      {showTitle && sectionHeading && (
+        <h3 className="clinical-intake-section-title">
+          <Icon size={18} aria-hidden="true" />
+          {title}
+        </h3>
+      )}
       <FormRecordStateProvider
         value={{
           saved: !!current,
@@ -130,7 +139,14 @@ export function EncounterDocumentation({
               ) : current ? (
                 <EncounterRecordBody record={current} />
               ) : (
-                <p className="empty">{emptyDataText(ar)}</p>
+                <p data-empty-state="true" className="empty">
+                  {emptyDataText(
+                    ar,
+                    kind === "diagnosis"
+                      ? "clinicalCurrentDiagnosis"
+                      : "clinicalCurrentExamination",
+                  )}
+                </p>
               )}
             </fieldset>
             <div className="record-action-row" ref={setActionsTarget} />
@@ -368,7 +384,9 @@ function EncounterEditor({
               }))}
             />
             {!choices.length && !catalog.loading && !catalog.error && (
-              <p className="wide muted">{emptyDataText(ar)}</p>
+              <p data-empty-state="true" className="wide muted">
+                {emptyDataText(ar, "clinicalDiagnosisCatalogue")}
+              </p>
             )}
             <Field
               name="description"

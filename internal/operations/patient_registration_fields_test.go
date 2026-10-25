@@ -71,8 +71,48 @@ func TestNationalIDFindsDuplicateWithDifferentNameAndPhone(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := h.post("patients", `{"name":"Different synthetic name","nationalId":"32305010112347","phone":"01099999999"}`, "national-duplicate", 409)
-	if out["error"].(map[string]any)["code"] != "possible_duplicate" {
+	if out["error"].(map[string]any)["code"] != "duplicate_national_id" {
 		t.Fatal(out)
+	}
+}
+
+func TestNationalIDCannotBeReusedByConfirmationOrUpdate(t *testing.T) {
+	for _, extra := range []string{``, `,"duplicateConfirmed":true`, `,"duplicateReason":"different patient"`} {
+		t.Run("create"+extra, func(t *testing.T) {
+			h := setup(t)
+			if _, err := h.db.Exec(`UPDATE patients SET national_id='32305010112347' WHERE id='p'`); err != nil {
+				t.Fatal(err)
+			}
+			out := h.post("patients", `{"name":"Another child","nationalId":"٣٢٣٠٥٠١٠١١٢٣٤٧","phone":"01099999999"`+extra+`}`, "national-hard-duplicate", 409)
+			if out["error"].(map[string]any)["code"] != "duplicate_national_id" {
+				t.Fatal(out)
+			}
+			var count int
+			h.db.QueryRow(`SELECT COUNT(*) FROM patients WHERE national_id='32305010112347'`).Scan(&count)
+			if count != 1 {
+				t.Fatal("duplicate national ID persisted", count)
+			}
+		})
+	}
+	h := setup(t)
+	if _, err := h.db.Exec(`UPDATE patients SET national_id='32305010112347' WHERE id='p'`); err != nil {
+		t.Fatal(err)
+	}
+	code, out := h.call("staff", "PUT", "patients/q", `{"version":1,"name":"Other child","dob":"2023-01-01","gender":"female","phone":"01099999999","nationalId":"32305010112347","duplicateConfirmed":true}`, "national-update-conflict")
+	if code != 409 || out["error"].(map[string]any)["code"] != "duplicate_national_id" {
+		t.Fatal("update reused another patient's national ID", code, out)
+	}
+	var nationalID string
+	var version int
+	if err := h.db.QueryRow(`SELECT national_id,version FROM patients WHERE id='q'`).Scan(&nationalID, &version); err != nil {
+		t.Fatal(err)
+	}
+	if nationalID != "" || version != 1 {
+		t.Fatal("rejected update changed the patient", nationalID, version)
+	}
+	code, out = h.call("staff", "PUT", "patients/p", `{"version":1,"name":"Child","dob":"2023-01-01","gender":"female","phone":"01022222222","nationalId":"32305010112347"}`, "national-own-update")
+	if code != 200 {
+		t.Fatal("own national ID could not be retained", code, out)
 	}
 }
 
@@ -95,6 +135,18 @@ func TestPatientNationalIdAutofillPersistenceAndOptionalUpdates(t *testing.T) {
 	if code != 200 || cleared["data"].(map[string]any)["nationalId"] != "" {
 		t.Fatal("optional national ID could not be cleared", code, cleared)
 	}
+}
+
+func TestNationalIDSurvivesMergedPatientIdentity(t *testing.T) {
+	h := setup(t)
+	if _, err := h.db.Exec(`UPDATE patients SET national_id='32305010112347',canonical_id='q' WHERE id='p'`); err != nil {
+		t.Fatal(err)
+	}
+	code, out := h.call("staff", "PUT", "patients/q", `{"version":1,"name":"Canonical child","dob":"2023-01-01","gender":"female","phone":"01099999999","nationalId":"32305010112347"}`, "national-canonical-update")
+	if code != 200 {
+		t.Fatal("same merged patient cannot retain its national ID", code, out)
+	}
+	h.post("patients", `{"name":"Different child","phone":"01088888888","nationalId":"32305010112347","duplicateConfirmed":true}`, "national-other-after-merge", 409)
 }
 
 func TestPatientNationalIdRejectsIncompleteImpossibleAndFutureDates(t *testing.T) {

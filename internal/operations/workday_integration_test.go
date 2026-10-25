@@ -22,6 +22,38 @@ func enableNoonWorkday(t *testing.T, h *harness) {
 	}
 }
 
+func TestChangedVisitCutoffRemovesVisitsFromWaitingAndKeepsHistory(t *testing.T) {
+	h := setup(t)
+	setWorkdayClock(t, h, "2026-10-24T22:40:00+03:00")
+	if _, err := h.db.Exec(`UPDATE settings SET value=json_set(value,'$.workday',json('{"closesAt":"04:14","closesNextDay":true}')),version=version+1 WHERE key='schedule'`); err != nil {
+		t.Fatal(err)
+	}
+	seedReceptionVisit(t, h, "cutoff-waiting", "p", "waiting", "2026-10-24T19:35:00Z", 1)
+	if day := receptionData(t, h, "?attendedOnly=true", "*"); len(day["rows"].([]any)) != 1 {
+		t.Fatal(day)
+	}
+	if _, err := h.db.Exec(`UPDATE settings SET value=json_set(value,'$.workday',json('{"closesAt":"22:45","closesNextDay":false}')),version=version+1 WHERE key='schedule'`); err != nil {
+		t.Fatal(err)
+	}
+	day := receptionData(t, h, "?attendedOnly=true", "*")
+	if day["nextDayAt"] != "2026-10-24T19:45:00Z" {
+		t.Fatal("reception retained old cutoff", day)
+	}
+	setWorkdayClock(t, h, "2026-10-24T22:45:00+03:00")
+	day = receptionData(t, h, "?attendedOnly=true", "*")
+	if len(day["rows"].([]any)) != 0 {
+		t.Fatal("expired visit remains in waiting", day)
+	}
+	code, out := h.call("staff", "GET", "visits?id=cutoff-waiting", "", "")
+	if code != 200 {
+		t.Fatal(code, out)
+	}
+	visit := out["data"].([]any)[0].(map[string]any)
+	if visit["lifecycle"] != "closed" || visit["status"] != "waiting" {
+		t.Fatal("closure lost history or rewrote last operational state", visit)
+	}
+}
+
 func TestDashboardExposesActiveWorkdayClockForHomeBookings(t *testing.T) {
 	h := setup(t)
 	enableNoonWorkday(t, h)

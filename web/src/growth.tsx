@@ -1,4 +1,5 @@
 import { loadingDataText } from "./i18n";
+import { ResourceLoadingText } from "./resource-loading-boundary";
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { api, ApiError, parse, type Row } from "./api";
 import { useApp, useResource, date } from "./ui";
@@ -369,8 +370,8 @@ export function GrowthPanel({
         </label>
       </div>
       {!configuration.data && !configuration.error && (
-        <p className="muted" role="status">
-          {loadingDataText(ar)}
+        <p className="muted" role="status" aria-label={loadingDataText(ar)}>
+          <ResourceLoadingText>{loadingDataText(ar)}</ResourceLoadingText>
         </p>
       )}
       {configurationError && (
@@ -382,8 +383,8 @@ export function GrowthPanel({
         </div>
       )}
       {history.loading || history.hasMore ? (
-        <p className="muted" role="status">
-          {loadingDataText(ar)}
+        <p className="muted" role="status" aria-label={loadingDataText(ar)}>
+          <ResourceLoadingText>{loadingDataText(ar)}</ResourceLoadingText>
         </p>
       ) : null}
       {history.error || patientResource.error ? (
@@ -659,8 +660,8 @@ function GrowthMeasurement({
       {!supported && visit ? (
         <p role="status" className="muted">
           {ar
-            ? "لا يتوفر هذا المنحنى لعمر الطفل في المرجع المختار. اختر مرجعًا أو قياسًا آخر."
-            : "This chart is unavailable for the child's age in this reference. Choose another reference or measurement."}
+            ? "لا يتوفر هذا المنحنى لعمر المريض في المرجع المختار. اختر مرجعًا أو قياسًا آخر."
+            : "This chart is unavailable for the patient's age in this reference. Choose another reference or measurement."}
         </p>
       ) : null}
       {tables.length > 0 && (

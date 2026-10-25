@@ -1,9 +1,11 @@
-.app-shell[data-doctor="true"] > .workspace {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  > .workspace {
   margin-inline-start: 0;
   width: 100%;
   min-width: 0;
 }
-.app-shell[data-doctor="true"] .workspace-main {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .workspace-main {
   padding-top: 30px;
 }
 .doctor-app-cards {
@@ -78,97 +80,138 @@
   outline: 3px solid var(--teal);
   outline-offset: 3px;
 }
-.app-shell[data-doctor="true"] .page-heading {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .page-heading {
   margin-bottom: 20px;
 }
-.app-shell[data-doctor="true"] .page-heading > div {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .page-heading
+  > div {
   width: 100%;
 }
-.app-shell[data-doctor="true"] .page-heading h1 {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .page-heading
+  h1 {
   font-size: var(--font-size-page);
   margin-block: 2px 6px;
 }
-.app-shell[data-doctor="true"] .page-heading p {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .page-heading
+  p {
   font-size: var(--font-size-small);
 }
-.app-shell[data-doctor="true"] .page-heading .doctor-page-description {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .page-heading
+  .doctor-page-description {
   font-size: var(--font-size-small);
   margin-top: 6px;
 }
-.app-shell[data-doctor="true"] .card {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .card {
   border-radius: 12px;
   box-shadow: none;
   min-width: 0;
 }
-.app-shell[data-doctor="true"] .card-title h2 {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .card-title
+  h2 {
   font-size: var(--font-size-section);
 }
-.app-shell[data-doctor="true"] table:not(:where(.reception-home-panel table)) {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  table:not(:where(.reception-home-panel table)) {
   font-size: var(--font-size-label);
 }
-.app-shell[data-doctor="true"] th:not(:where(.reception-home-panel th)) {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  th:not(:where(.reception-home-panel th)) {
   font-weight: 500;
 }
-.app-shell[data-doctor="true"] td:not(:where(.reception-home-panel td)) {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  td:not(:where(.reception-home-panel td)) {
   padding-block: 18px;
 }
-.app-shell[data-doctor="true"] .row-select {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .row-select {
   color: var(--navy);
   font-weight: 700;
 }
-.app-shell[data-doctor="true"] .staff-home-eyebrow,
-.app-shell[data-doctor="true"] .staff-home-date {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-eyebrow,
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-date {
   display: none;
 }
-.app-shell[data-doctor="true"] .staff-home-intro h1 {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-intro
+  h1 {
   margin-top: 0;
   margin-bottom: 0.5rem;
   font-size: var(--font-size-page);
 }
-.app-shell[data-doctor="true"] .staff-home-intro {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-intro {
   background: transparent;
   border: 0;
   border-radius: 0;
   padding: 0;
 }
-.app-shell[data-doctor="true"] .staff-home-stats > div {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-stats
+  > div {
   grid-template-columns: auto minmax(0, 1fr);
 }
-.app-shell[data-doctor="true"] .staff-home-stats > div > svg {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-stats
+  > div
+  > svg {
   color: var(--teal);
   grid-column: 1;
   grid-row: 1 / 3;
   align-self: center;
 }
-.app-shell[data-doctor="true"] .staff-home-stats > div > span,
-.app-shell[data-doctor="true"] .staff-home-stats > div > strong {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-stats
+  > div
+  > span,
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-stats
+  > div
+  > strong {
   grid-column: 2;
 }
-.app-shell[data-doctor="true"] .staff-home-primary-grid > .card:first-child {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-primary-grid
+  > .card:first-child {
   border-top: 1px solid var(--border);
 }
 .doctor-patients tr:has([aria-pressed="true"]) {
   background: var(--teal-soft);
 }
-.app-shell[data-doctor="true"] .staff-home-stats {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-stats {
   border: 0;
   background: transparent;
   gap: 14px;
 }
-.app-shell[data-doctor="true"] .staff-home-stats > div {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-stats
+  > div {
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface);
   padding: 16px 22px;
 }
-.app-shell[data-doctor="true"] .staff-home-stats strong {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-stats
+  strong {
   color: var(--teal);
   order: 2;
 }
-.app-shell[data-doctor="true"] .staff-home-primary-grid {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-primary-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.app-shell[data-doctor="true"] .staff-home-current {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-current {
   background: var(--teal-soft);
   border-radius: 12px;
   padding: 20px;
@@ -176,43 +219,65 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
-.app-shell[data-doctor="true"] .staff-home-current > svg {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-current
+  > svg {
   display: none;
 }
-.app-shell[data-doctor="true"] .staff-home-current > h3,
-.app-shell[data-doctor="true"] .staff-home-current > p {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-current
+  > h3,
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-current
+  > p {
   grid-column: 1 / -1;
 }
-.app-shell[data-doctor="true"] .staff-home-current > .primary {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-current
+  > .primary {
   width: auto;
 }
-.app-shell[data-doctor="true"] .staff-home-primary-grid > .card,
-.app-shell[data-doctor="true"] .staff-home > .card {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-primary-grid
+  > .card,
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home
+  > .card {
   padding: 18px;
   margin-bottom: 0;
 }
-.app-shell[data-doctor="true"] .staff-home-person {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-person {
   padding-block: 9px;
 }
-.app-shell[data-doctor="true"] .staff-home .card-title {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home
+  .card-title {
   margin-bottom: 14px;
 }
-.app-shell[data-doctor="true"] .staff-home-shortcuts {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-shortcuts {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
-.app-shell[data-doctor="true"] .staff-home-shortcuts small {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-shortcuts
+  small {
   display: none;
 }
-.app-shell[data-doctor="true"] .staff-home-shortcuts > button {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-shortcuts
+  > button {
   padding: 12px;
 }
-.app-shell[data-doctor="true"] .staff-home-workflow {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-workflow {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 16px;
 }
-.app-shell[data-doctor="true"] .clinical-context {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .clinical-context {
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
@@ -224,47 +289,70 @@
   padding: 20px;
   text-align: start;
 }
-.app-shell[data-doctor="true"] .clinical-context > strong {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .clinical-context
+  > strong {
   font-size: var(--font-size-section);
   margin-inline-end: auto;
 }
-.app-shell[data-doctor="true"] .clinical-context > p {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .clinical-context
+  > p {
   flex-basis: 100%;
   margin: 0;
 }
-.app-shell[data-doctor="true"] .clinical-context > small {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .clinical-context
+  > small {
   color: var(--muted);
   font-size: var(--font-size-small);
 }
-.app-shell[data-doctor="true"] .clinical-context > span {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .clinical-context
+  > span {
   font-size: var(--font-size-body);
 }
-.app-shell[data-doctor="true"] .clinical-documentation-card {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .clinical-documentation-card {
   padding: 0;
   border: 0;
   background: transparent;
 }
-.app-shell[data-doctor="true"] .clinical-documentation-card > .card-title {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .clinical-documentation-card
+  > .card-title {
   display: none;
 }
-.app-shell[data-doctor="true"] .clinical-note-form {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .clinical-note-form {
   gap: 14px;
 }
-.app-shell[data-doctor="true"] .clinical-note-form > fieldset > .field {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .clinical-note-form
+  > fieldset
+  > .field {
   grid-column: auto;
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface);
 }
-.app-shell[data-doctor="true"] .clinical-note-form > fieldset > .field > span {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .clinical-note-form
+  > fieldset
+  > .field
+  > span {
   font-weight: 700;
 }
-.app-shell[data-doctor="true"] .clinical-note-form textarea {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .clinical-note-form
+  textarea {
   min-height: 120px;
   resize: vertical;
 }
-.app-shell[data-doctor="true"] .clinical-note-form .form-actions {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .clinical-note-form
+  .form-actions {
   padding: 14px;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -297,18 +385,27 @@
   color: var(--surface);
   border-color: var(--teal);
 }
-.app-shell[data-doctor="true"] .clinical-note-form > fieldset {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .clinical-note-form
+  > fieldset {
   gap: 14px;
 }
-.app-shell[data-doctor="true"] .page-heading > div {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .page-heading
+  > div {
   position: relative;
 }
-.app-shell[data-doctor="true"] .page-heading > div > p:first-child {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .page-heading
+  > div
+  > p:first-child {
   position: absolute;
   inset-inline-end: 0;
   top: 18px;
 }
-.app-shell[data-doctor="true"] .page-heading h1 {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .page-heading
+  h1 {
   padding-inline-end: 220px;
 }
 .doctor-patients .patient-directory table thead {
@@ -354,14 +451,22 @@
 .doctor-appointments table {
   white-space: normal;
 }
-.app-shell[data-doctor="true"] .clinical-workspace > .toolbar {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .clinical-workspace
+  > .toolbar {
   justify-content: flex-start;
   gap: 14px;
 }
-.app-shell[data-doctor="true"] .clinical-workspace > .toolbar .patient-picker {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .clinical-workspace
+  > .toolbar
+  .patient-picker {
   display: contents;
 }
-.app-shell[data-doctor="true"] .clinical-workspace > .toolbar .field {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .clinical-workspace
+  > .toolbar
+  .field {
   flex: 1;
   min-width: 180px;
 }
@@ -480,12 +585,14 @@ html[dir="rtl"] .doctor-appointments .appointments-layout > * {
   }
 }
 @media (max-width: 850px) {
-  .app-shell[data-doctor="true"] .staff-home-primary-grid,
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .staff-home-primary-grid,
   .doctor-patients .master-detail,
   .doctor-chat .chat-layout {
     grid-template-columns: minmax(0, 1fr);
   }
-  .app-shell[data-doctor="true"] .staff-home-shortcuts {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .staff-home-shortcuts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .doctor-chat .chat-layout > .card:first-child {
@@ -493,22 +600,32 @@ html[dir="rtl"] .doctor-appointments .appointments-layout > * {
   }
 }
 @media (max-width: 599px) {
-  .app-shell[data-doctor="true"] .workspace-main {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .workspace-main {
     padding-top: 16px;
   }
-  .app-shell[data-doctor="true"] .clinical-note-form > fieldset {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .clinical-note-form
+    > fieldset {
     grid-template-columns: minmax(0, 1fr);
   }
-  .app-shell[data-doctor="true"] .page-heading > div > p:first-child {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .page-heading
+    > div
+    > p:first-child {
     position: static;
   }
-  .app-shell[data-doctor="true"] .page-heading h1 {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .page-heading
+    h1 {
     padding-inline-end: 0;
   }
-  .app-shell[data-doctor="true"] .staff-home-shortcuts {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .staff-home-shortcuts {
     grid-template-columns: minmax(0, 1fr);
   }
-  .app-shell[data-doctor="true"] .staff-home-current {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .staff-home-current {
     grid-template-columns: minmax(0, 1fr);
   }
   .doctor-chat .conversation-card > .form-grid > fieldset {

@@ -391,7 +391,7 @@ test("doctor tests tab keeps external and ordered results read only without muta
   });
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   await page
-    .getByRole("navigation", { name: "Child care sections" })
+    .getByRole("navigation", { name: "Patient care sections" })
     .getByRole("button", { name: "Tests", exact: true })
     .click();
   const panel = page.locator("#clinical-tab-panel");
@@ -592,7 +592,9 @@ test("previous visit tests do not fall back to older orders when the immediate p
   });
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   const summary = page.locator(".clinical-overview-tests");
-  await expect(summary).toContainText("No tests ordered at the previous visit");
+  await expect(summary).toContainText(
+    "No tests to show from the previous visit.",
+  );
   await expect(summary.locator(".clinical-summary-preview")).not.toContainText(
     "CBC",
   );
@@ -653,7 +655,7 @@ for (const hasExternalText of [true, false])
     });
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     await page
-      .getByRole("navigation", { name: "Child care sections" })
+      .getByRole("navigation", { name: "Patient care sections" })
       .getByRole("button", { name: "Tests", exact: true })
       .click();
     const panel = page.locator("#clinical-tab-panel");
@@ -894,6 +896,353 @@ for (const lang of ["ar", "en"] as const)
       ).toHaveCount(0);
     });
 
+for (const lang of ["ar", "en"] as const)
+  for (const width of [390, 1440])
+    test(`${lang} selecting a room patient keeps summary rows and pending tab geometry stable at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const f = await fixture(page, {
+        lang,
+        fullIntake: true,
+        longContent: true,
+      });
+      await page.evaluate(() => document.fonts.ready);
+      let releaseSummary!: () => void;
+      let releaseIntake!: () => void;
+      let summaryGate = Promise.resolve();
+      let intakeGate = Promise.resolve();
+      const pending: string[] = [];
+      await page.route("**/api/v1/**", async (route) => {
+        const url = new URL(route.request().url());
+        if (url.searchParams.has("patientId")) {
+          pending.push(url.pathname);
+          await summaryGate;
+        } else if (/\/preparation$/.test(url.pathname)) {
+          pending.push(url.pathname);
+          await intakeGate;
+        }
+        await route.fallback();
+      });
+      const summary = page.locator(".clinical-patient-summary");
+      const panel = page.locator("#clinical-tab-panel");
+      const measureSummary = () =>
+        summary.evaluate((element) => ({
+          height: element.getBoundingClientRect().height,
+          rows: Array.from(
+            element.querySelectorAll(
+              ":scope > section, :scope > div > section",
+            ),
+            (card) => card.getBoundingClientRect().height,
+          ),
+        }));
+      const empty = await measureSummary();
+      for (const visitId of ["v1", "v2"]) {
+        const before = await measureSummary();
+        const previousHeight = (await panel.boundingBox())!.height;
+        summaryGate = new Promise<void>(
+          (resolve) => (releaseSummary = resolve),
+        );
+        intakeGate = new Promise<void>((resolve) => (releaseIntake = resolve));
+        pending.length = 0;
+        await page
+          .locator(`.clinical-room-option[data-visit-id="${visitId}"]`)
+          .click();
+        await expect.poll(() => pending.length).toBeGreaterThan(0);
+        await expect(panel).toHaveAttribute("aria-busy", "true");
+        expect(await measureSummary()).toEqual(before);
+        expect((await panel.boundingBox())!.height).toBeGreaterThanOrEqual(
+          previousHeight - 1,
+        );
+        await page.evaluate(() => {
+          const top = document
+            .querySelector(".clinical-patient-summary")!
+            .getBoundingClientRect().top;
+          window.scrollTo(0, top + window.scrollY);
+        });
+        const scrollPosition = await page.evaluate(() => window.scrollY);
+        if (visitId === "v2") {
+          await expect(panel.locator('[name="weight"]')).toHaveValue("18");
+          await expect(summary.locator(".clinical-complaint")).toContainText(
+            "سعال وحرارة منذ يومين",
+          );
+          await expect(page.locator('[data-visit-id="v1"]')).toHaveAttribute(
+            "aria-pressed",
+            "true",
+          );
+        }
+        releaseSummary();
+        await expect
+          .poll(() => pending.some((path) => path.endsWith("/preparation")), {
+            timeout: 15000,
+          })
+          .toBe(true);
+        await expect(
+          page.locator(".clinical-overview .state[aria-busy=true]"),
+        ).toHaveCount(0);
+        expect(await measureSummary()).toEqual(empty);
+        expect(await page.evaluate(() => window.scrollY)).toBe(scrollPosition);
+        expect((await panel.boundingBox())!.height).toBeGreaterThanOrEqual(
+          previousHeight - 1,
+        );
+        releaseIntake();
+        await expect(panel.locator('[name="weight"]')).toHaveValue("18");
+        await expect(panel).toHaveAttribute("aria-busy", "false");
+        expect(await measureSummary()).toEqual(empty);
+        expect(await page.evaluate(() => window.scrollY)).toBe(scrollPosition);
+        expect(await panel.evaluate((element) => element.style.minHeight)).toBe(
+          "",
+        );
+      }
+      expect(f.writes).toEqual([]);
+      expect(f.runtimeErrors).toEqual([]);
+    });
+
+for (const lang of ["ar", "en"] as const)
+  for (const width of [390, 1440])
+    test(`${lang} patient switches retain every clinical tab's fields until the next patient is ready at ${width}px`, async ({
+      page,
+    }) => {
+      test.setTimeout(180000);
+      await page.setViewportSize({ width, height: 1000 });
+      const f = await fixture(page, {
+        lang,
+        fullIntake: true,
+        savedEncounters: true,
+        visitTypes: [
+          {
+            id: "review",
+            nameAr: "متابعة",
+            nameEn: "Follow-up",
+            enabled: true,
+            doctorFollowup: true,
+          },
+        ],
+      });
+      f.visits[1].observations.weight.value = 23;
+      const cards = page.locator(".clinical-room-option");
+      const panel = page.locator("#clinical-tab-panel");
+      await cards.first().click();
+      await expect(panel.locator('[name="weight"]')).toHaveValue("18", {
+        timeout: 15000,
+      });
+      let gate = Promise.resolve();
+      let resume = () => {};
+      let heldReads = 0;
+      await page.route("**/api/v1/**", async (route) => {
+        if (route.request().method() === "GET") {
+          heldReads++;
+          await gate;
+        }
+        await route.fallback();
+      });
+      const tabs = page.locator(".clinical-workflow-tabs button");
+      for (let index = 0; index < 10; index++) {
+        await tabs.nth(index).click();
+        await expect(tabs.nth(index)).toHaveAttribute("aria-pressed", "true");
+        await expect(panel).toHaveAttribute("aria-busy", "false");
+        const count = await panel.locator(".field").count();
+        expect(count).toBeGreaterThan(0);
+        const before = heldReads;
+        gate = new Promise<void>((resolve) => (resume = resolve));
+        try {
+          await cards.nth(1).click();
+          await expect.poll(() => heldReads).toBeGreaterThan(before);
+          await expect(panel).toHaveAttribute("aria-busy", "true");
+          await expect(panel.locator(".field")).toHaveCount(count);
+          // The outgoing patient remains identified until the replacement data
+          // is complete, and their form cannot accept a write during the wait.
+          await expect(cards.first()).toHaveAttribute("aria-pressed", "true");
+          expect(await panel.evaluate((node) => node.inert)).toBe(true);
+          if (index === 0)
+            await page.locator(".clinical-tabbed-surface").screenshot({
+              path: test.info().outputPath("fields-during-patient-switch.png"),
+            });
+          await page.evaluate(() => {
+            const state = ((window as any).__patientFields = {
+              active: true,
+              counts: [] as number[],
+            });
+            const sample = () => {
+              if (!state.active) return;
+              state.counts.push(
+                document.querySelectorAll("#clinical-tab-panel .field").length,
+              );
+              requestAnimationFrame(sample);
+            };
+            sample();
+          });
+        } finally {
+          resume();
+          gate = Promise.resolve();
+        }
+        await expect(cards.nth(1)).toHaveAttribute("aria-pressed", "true", {
+          timeout: 15000,
+        });
+        await expect(panel).toHaveAttribute("aria-busy", "false");
+        const counts = await page.evaluate(() => {
+          const state = (window as any).__patientFields;
+          state.active = false;
+          return state.counts as number[];
+        });
+        expect(counts.every((value) => value > 0)).toBe(true);
+        if (index === 0)
+          await expect(panel.locator('[name="weight"]')).toHaveValue("23");
+        await cards.first().click();
+        await expect(cards.first()).toHaveAttribute("aria-pressed", "true", {
+          timeout: 15000,
+        });
+        await expect(panel).toHaveAttribute("aria-busy", "false");
+        if (index === 0)
+          await expect(panel.locator('[name="weight"]')).toHaveValue("18");
+      }
+      expect(f.writes).toEqual([]);
+      expect(f.runtimeErrors).toEqual([]);
+    });
+
+test("rapid room selections keep the newest patient and preserve the outgoing patient's draft", async ({
+  page,
+}) => {
+  const f = await fixture(page, { fullIntake: true });
+  f.visits[1].observations.weight.value = 23;
+  f.visits[2].observations.weight.value = 31;
+  const cards = page.locator(".clinical-room-option");
+  const panel = page.locator("#clinical-tab-panel");
+  await cards.first().click();
+  await panel.getByRole("button", { name: "تعديل", exact: true }).click();
+  await panel.locator('[name="weight"]').fill("21");
+  let resume!: () => void;
+  let intercepted = false;
+  const gate = new Promise<void>((resolve) => (resume = resolve));
+  await page.route(
+    "**/api/v1/staff/reception/visits/v2/preparation",
+    async (route) => {
+      intercepted = true;
+      await gate;
+      await route.fallback();
+    },
+  );
+  try {
+    await cards.nth(1).click();
+    await expect.poll(() => intercepted).toBe(true);
+    await expect(panel.locator('[name="weight"]')).toHaveValue("21");
+    expect(await panel.evaluate((node) => node.inert)).toBe(true);
+    await cards.nth(2).click();
+    await expect(cards.nth(2)).toHaveAttribute("aria-pressed", "true");
+    await expect(panel.locator('[name="weight"]')).toHaveValue("31");
+  } finally {
+    resume();
+  }
+  await expect(panel).toHaveAttribute("aria-busy", "false");
+  await cards.first().click();
+  await expect(panel.locator('[name="weight"]')).toHaveValue("21");
+  await expect(panel.locator('[name="weight"]')).toBeDisabled();
+  await panel.getByRole("button", { name: "تعديل", exact: true }).click();
+  await panel.getByRole("button", { name: "حفظ", exact: true }).click();
+  await expect(panel.locator('[name="weight"]')).toBeDisabled();
+  expect(f.writes).toHaveLength(1);
+  expect(f.writes[0].path).toBe("/staff/visits/v1/observations");
+  expect(f.writes[0].body.observations.weight.value).toBe(21);
+  expect(f.runtimeErrors).toEqual([]);
+});
+
+test("doctor measurement Edit and Close remain stable while returning to the browser and preserve an active draft", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const f = await fixture(page, {
+    lang: "ar",
+    fullIntake: true,
+    permissions: [
+      "patients.read",
+      "clinical.read",
+      "clinical.create",
+      "clinical.write",
+      "visits.intake.read",
+      "visits.intake.create",
+      "visits.finish",
+    ],
+  });
+  let gate = Promise.resolve();
+  let resume!: () => void;
+  let reads = 0;
+  await page.route("**/api/v1/staff/data-access?**", async (route) => {
+    reads++;
+    await gate;
+    await route.fulfill({
+      json: {
+        data: { closed: false, version: 0, canClose: true, canOpen: false },
+      },
+    });
+  });
+  await page.locator('.clinical-room-option[data-visit-id="v1"]').click();
+  const form = page.locator(".measurement-comparison-form");
+  const edit = form.getByRole("button", { name: "تعديل", exact: true });
+  const close = form.getByRole("button", { name: "إغلاق", exact: true });
+  await expect(edit).toBeEnabled();
+  await expect(close).toBeEnabled();
+  const before = reads;
+  gate = new Promise<void>((resolve) => (resume = resolve));
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("focus"));
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(() => reads).toBeGreaterThan(before);
+  await expect(edit).toBeEnabled();
+  await expect(close).toBeEnabled();
+  await edit.click();
+  const weight = form.locator('[name="weight"]');
+  await weight.fill("19");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(weight).toBeEnabled();
+  await expect(weight).toHaveValue("19");
+  await expect(weight).toBeFocused();
+  resume();
+  gate = Promise.resolve();
+  await expect(page.locator(".global-data-loading")).toHaveCount(0);
+  await expect(weight).toBeEnabled();
+  await expect(weight).toHaveValue("19");
+  await form.screenshot({
+    path: test.info().outputPath("stable-measurement-draft-after-focus.png"),
+  });
+  expect(f.writes).toEqual([]);
+  expect(f.runtimeErrors).toEqual([]);
+});
+
+test("failed room selection releases the pending tab height and can return to another patient", async ({
+  page,
+}) => {
+  const f = await fixture(page, { fullIntake: true });
+  const panel = page.locator("#clinical-tab-panel");
+  await page.locator('.clinical-room-option[data-visit-id="v1"]').click();
+  await expect(panel.locator('[name="weight"]')).toHaveValue("18");
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route(
+    "**/api/v1/staff/reception/visits/v2/preparation",
+    async (route) => {
+      await gate;
+      await route.fulfill({
+        status: 503,
+        json: { error: { message: "Synthetic intake read failure" } },
+      });
+    },
+  );
+  await page.locator('.clinical-room-option[data-visit-id="v2"]').click();
+  await expect(panel).toHaveAttribute("aria-busy", "true");
+  release();
+  await expect(panel.getByRole("alert")).toContainText(
+    "Synthetic intake read failure",
+  );
+  await expect(panel).toHaveAttribute("aria-busy", "false");
+  expect(await panel.evaluate((element) => element.style.minHeight)).toBe("");
+  await page.locator('.clinical-room-option[data-visit-id="v1"]').click();
+  await expect(panel.locator('[name="weight"]')).toHaveValue("18");
+  await expect(panel).toHaveAttribute("aria-busy", "false");
+  expect(f.writes).toEqual([]);
+  expect(f.runtimeErrors).toEqual([]);
+});
+
 test("data loading stays visible until concurrent reads settle and clears after errors", async ({
   page,
 }) => {
@@ -1041,7 +1390,7 @@ test("a details window shows loading while its attachments load and remains usab
   });
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   await page
-    .getByRole("navigation", { name: "Child care sections", exact: true })
+    .getByRole("navigation", { name: "Patient care sections", exact: true })
     .getByRole("button", { name: "Diagnosis", exact: true })
     .click();
   await page
@@ -1055,7 +1404,11 @@ test("a details window shows loading while its attachments load and remains usab
     page
       .locator('[role="status"]:visible')
       .filter({ hasText: /^Loading data\.\.\.$/ }),
-  ).toHaveCount(1);
+  ).toHaveCount(0);
+  await expect(dialog.locator(".dialog-data-loading")).toHaveAttribute(
+    "aria-label",
+    "Loading data...",
+  );
   await expect.poll(() => !!release).toBe(true);
   await release!();
   await expect(dialog.locator(".dialog-data-loading")).toBeHidden();
@@ -2191,25 +2544,33 @@ for (const lang of ["ar", "en"] as const) {
       ],
     });
     const cards = page.locator(".clinical-room-option");
+    const patientCard = (index: number) =>
+      page.locator(`.clinical-room-option[data-visit-id="v${index + 1}"]`);
+    const selectPatient = async (index: number) => {
+      await patientCard(index).click();
+      await expect(patientCard(index)).toHaveAttribute("aria-pressed", "true", {
+        timeout: 15000,
+      });
+    };
     const header = page.locator(".clinical-room-list > header");
     const timer = header.getByRole("timer");
     await expect(timer).toHaveCount(0);
-    await cards.nth(0).click();
+    await selectPatient(0);
     await expect(page.getByRole("timer")).toHaveCount(1);
     await expect(cards.getByRole("timer")).toHaveCount(0);
     await expect(timer).toHaveAccessibleName(
       ar ? "الوقت بالغرفة" : "Time in room",
     );
-    await expect(cards.nth(0)).toHaveAttribute("aria-pressed", "true");
+    await expect(patientCard(0)).toHaveAttribute("aria-pressed", "true");
     await expect(timer).toHaveText("00:06:02");
     await page.clock.setFixedTime(new Date("2026-10-17T07:30:02Z"));
     await expect(timer).toHaveText("00:06:04");
-    await cards.nth(1).click();
-    await expect(cards.nth(1)).toHaveAttribute("aria-pressed", "true");
+    await selectPatient(1);
+    await expect(patientCard(1)).toHaveAttribute("aria-pressed", "true");
     await expect(timer).toHaveText("01:00:01");
     await page.reload();
     await expect(timer).toHaveCount(0);
-    await cards.nth(1).click();
+    await selectPatient(1);
     await expect(timer).toHaveText("01:00:01");
     Object.assign(f.visits[1], {
       roomSessions: [
@@ -2222,9 +2583,9 @@ for (const lang of ["ar", "en"] as const) {
     await expect(timer).toHaveText("01:00:00");
     await page.clock.setFixedTime(new Date("2026-10-17T07:30:04Z"));
     await expect(timer).toHaveText("01:00:02");
-    await cards.nth(2).click();
+    await selectPatient(2);
     await expect(timer).toHaveText("—");
-    await cards.nth(0).click();
+    await selectPatient(0);
     await expect(timer).toHaveText("00:06:06");
     for (const width of [1440, 390, 768]) {
       await page.setViewportSize({ width, height: 1000 });
@@ -2280,17 +2641,37 @@ for (const lang of ["ar", "en"] as const) {
     expect(f.runtimeErrors).toEqual([]);
   });
 
-  test(`${lang} room cards show patient details and origin time in one badge line`, async ({
+  test(`${lang} room cards show patient details and origin time in wrapped badges`, async ({
     page,
   }) => {
     const ar = lang === "ar";
-    const f = await fixture(page, { lang, roomDetails: true });
+    const f = await fixture(page, {
+      lang,
+      roomDetails: true,
+      visitTypes: [
+        { id: "consultation", nameAr: "كشف", nameEn: "Consultation" },
+        { id: "review", nameAr: "متابعة", nameEn: "Follow-up" },
+      ],
+    });
     const cards = page.locator(".clinical-room-option");
     const first = cards.first();
     const tiles = page.locator(".clinical-room-item");
     await first.click();
+    await expect(first).toHaveAttribute("aria-pressed", "true", {
+      timeout: 15000,
+    });
     const badges = tiles.first().locator(".clinical-room-badges");
-    await expect(badges.locator(".reception-pill")).toHaveCount(6);
+    await expect(badges.locator(".reception-pill")).toHaveCount(7);
+    await expect(badges.locator(".room-patient-visit-type")).toHaveText(
+      ar ? "كشف" : "Consultation",
+    );
+    await expect(badges.locator(".room-patient-visit-type")).toHaveAttribute(
+      "title",
+      ar ? "نوع الزيارة" : "Visit type",
+    );
+    await expect(tiles.nth(1).locator(".room-patient-visit-type")).toHaveText(
+      ar ? "متابعة" : "Follow-up",
+    );
     await expect(badges.locator(".room-patient-file")).toHaveText("2046");
     await expect(badges.locator(".room-patient-dob time")).toHaveAttribute(
       "datetime",
@@ -2337,9 +2718,7 @@ for (const lang of ["ar", "en"] as const) {
           .querySelector(".clinical-room-name")!
           .getBoundingClientRect();
         const pills = [
-          ...card.querySelectorAll(
-            '.reception-badge-item[data-visible="true"] .reception-pill',
-          ),
+          ...card.querySelectorAll(".clinical-room-badges .reception-pill"),
         ].map((pill) => pill.getBoundingClientRect());
         const strip = card
           .querySelector(".clinical-room-badges")!
@@ -2347,9 +2726,7 @@ for (const lang of ["ar", "en"] as const) {
         return {
           lines: new Set(pills.map((pill) => Math.round(pill.top))).size,
           badgeContentsFit: [
-            ...card.querySelectorAll(
-              '.reception-badge-item[data-visible="true"] .reception-pill',
-            ),
+            ...card.querySelectorAll(".clinical-room-badges .reception-pill"),
           ].every((pill) => pill.scrollWidth <= pill.clientWidth + 1),
           contained:
             strip.left >= bounds.left &&
@@ -2379,7 +2756,7 @@ for (const lang of ["ar", "en"] as const) {
             selected.bottom <= bounds.bottom,
         };
       });
-      expect(geometry.lines).toBe(1);
+      expect(geometry.lines).toBeGreaterThan(1);
       expect(geometry.badgeContentsFit).toBe(true);
       expect(geometry.contained).toBe(true);
       expect(geometry.horizontalOverflow).toBeLessThanOrEqual(1);
@@ -2389,7 +2766,9 @@ for (const lang of ["ar", "en"] as const) {
       ).toBeLessThanOrEqual(width);
     }
     await cards.nth(1).click();
-    await expect(cards.nth(1)).toHaveAttribute("aria-pressed", "true");
+    await expect(cards.nth(1)).toHaveAttribute("aria-pressed", "true", {
+      timeout: 15000,
+    });
     await expect(
       page
         .locator(".clinical-room-item")
@@ -2402,7 +2781,7 @@ for (const lang of ["ar", "en"] as const) {
     expect(f.writes).toEqual([]);
     expect(f.runtimeErrors).toEqual([]);
   });
-  test(`${lang} room arrows reveal all badges and move patient cards without scrollbars or changing selection`, async ({
+  test(`${lang} room badges wrap and stay visible without arrows while patient cards scroll vertically`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 1000 });
@@ -2413,32 +2792,19 @@ for (const lang of ["ar", "en"] as const) {
     const selected = room.locator('[data-visit-id="v1"]');
     await selected.click();
     const card = room.locator(".clinical-room-item").first();
-    const strip = card.locator(".reception-badge-strip");
-    const next = strip.getByRole("button", {
-      name: ar ? "إظهار الشارات جهة اليسار" : "Show badges to the right",
-      exact: true,
-    });
-    const previous = strip.getByRole("button", {
-      name: ar ? "إظهار الشارات جهة اليمين" : "Show badges to the left",
-      exact: true,
-    });
-    await expect(next).toBeEnabled();
-    await expect(previous).toBeDisabled();
-    const seen = new Set<string>();
-    const collect = async () => {
-      for (const name of ["file", "age", "dob", "gender", "address", "time"]) {
-        if (await strip.locator(`.room-patient-${name}`).isVisible())
-          seen.add(name);
-      }
-    };
-    await collect();
-    for (let step = 0; step < 8 && (await next.isEnabled()); step++) {
-      await next.click();
-      await collect();
-    }
-    expect(seen.size).toBe(6);
-    await expect(next).toBeDisabled();
-    await expect(previous).toBeEnabled();
+    const strip = card.locator(".clinical-room-badges");
+    await expect(strip.locator(".reception-pill")).toHaveCount(7);
+    for (const name of [
+      "visit-type",
+      "file",
+      "age",
+      "dob",
+      "gender",
+      "address",
+      "time",
+    ])
+      await expect(strip.locator(`.room-patient-${name}`)).toBeVisible();
+    await expect(card.locator(".reception-badge-arrow")).toHaveCount(0);
     await expect(selected).toHaveAttribute("aria-pressed", "true");
     await expect(room.locator("button button")).toHaveCount(0);
     const viewport = room.locator(".clinical-room-scroll");
@@ -2450,24 +2816,21 @@ for (const lang of ["ar", "en"] as const) {
       name: ar ? "إظهار المرضى جهة اليمين" : "Show patients to the left",
       exact: true,
     });
-    await expect(patientNext).toBeEnabled();
-    await expect(patientPrevious).toBeDisabled();
-    await patientNext.click();
-    await expect
-      .poll(() => viewport.evaluate((node) => Math.abs(node.scrollLeft)))
-      .toBeGreaterThan(1);
-    await expect(patientPrevious).toBeEnabled();
-    await patientPrevious.click();
-    await expect
-      .poll(() => viewport.evaluate((node) => Math.abs(node.scrollLeft)))
-      .toBeLessThanOrEqual(1);
+    await expect(patientNext).toHaveCount(0);
+    await expect(patientPrevious).toHaveCount(0);
+    await viewport.evaluate((node) => (node.scrollTop = node.scrollHeight));
+    expect(await viewport.evaluate((node) => node.scrollLeft)).toBe(0);
     await expect(selected).toHaveAttribute("aria-pressed", "true");
-    for (const node of [viewport, strip.locator(".reception-row-secondary")])
-      expect(
-        await node.evaluate((element) => getComputedStyle(element).overflowX),
-      ).toBe("hidden");
+    expect(
+      await viewport.evaluate((element) => getComputedStyle(element).overflowX),
+    ).toBe("hidden");
+    expect(
+      await strip.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(1);
     await room.screenshot({
-      path: test.info().outputPath(`room-arrows-${lang}-390.png`),
+      path: test.info().outputPath(`room-vertical-${lang}-390.png`),
     });
     await room
       .locator(".clinical-room-item")
@@ -2709,7 +3072,7 @@ for (const width of [390, 768, 1440])
       await page.getByRole("button", { name, exact: true }).click();
       await expect(
         page
-          .locator(".encounter-form")
+          .locator("#clinical-tab-panel .record-action-row")
           .getByRole("button", { name: "تعديل", exact: true }),
       ).toBeVisible();
       expect(
@@ -3205,7 +3568,9 @@ for (const lang of ["ar", "en"] as const)
       });
       await page.locator('.clinical-room-list [data-visit-id="v2"]').click();
       await expect(diagnosis).toContainText(
-        lang === "ar" ? "لا توجد بيانات..." : "No data...",
+        lang === "ar"
+          ? "لم يُسجل تشخيص للمريض."
+          : "No diagnosis has been recorded for this patient.",
       );
       await expect(plan).toContainText("Recorded plan from another visit");
       await expect(row).not.toContainText("Saved diagnosis details");
@@ -3354,6 +3719,7 @@ test("clinical tab loading preserves page scroll until complaint and measurement
   expect(during.height).toBeGreaterThanOrEqual(before.height - 1);
   expect(during.panel).toBeGreaterThanOrEqual(before.panel - 1);
   expect(Math.abs(during.y - before.y)).toBeLessThanOrEqual(1);
+  expect(during.text).not.toContain("جار تحميل البيانات...");
 });
 
 for (const lang of ["ar", "en"] as const)
@@ -3388,7 +3754,12 @@ for (const lang of ["ar", "en"] as const)
         await page.evaluate(() => {
           const state = ((window as any).__clinicalScroll = {
             active: true,
-            samples: [] as { y: number; overflow: boolean; busy: boolean }[],
+            samples: [] as {
+              y: number;
+              overflow: boolean;
+              busy: boolean;
+              loadingText: boolean;
+            }[],
           });
           const sample = () => {
             if (!state.active) return;
@@ -3399,6 +3770,10 @@ for (const lang of ["ar", "en"] as const)
                 document
                   .querySelector(".clinical-tab-content")
                   ?.getAttribute("aria-busy") === "true",
+              loadingText: /جار تحميل البيانات\.\.\.|Loading data\.\.\./.test(
+                document.querySelector(".clinical-tab-content")?.textContent ||
+                  "",
+              ),
             });
             requestAnimationFrame(sample);
           };
@@ -3423,10 +3798,15 @@ for (const lang of ["ar", "en"] as const)
               y: number;
               overflow: boolean;
               busy: boolean;
+              loadingText: boolean;
             }[],
           };
         });
         const name = await tab.textContent();
+        expect(
+          after.samples.every((sample) => !sample.loadingText),
+          `${name}: no loading text inside the tab`,
+        ).toBe(true);
         if (before.overflow && after.overflow)
           expect(
             after.samples.every((sample) => sample.overflow),
@@ -3457,7 +3837,9 @@ test("clinical tab loading releases cancelled and failed reads", async ({
 }) => {
   await fixture(page);
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
-  await expect(page.locator(".clinical-intake-layout")).toBeVisible();
+  await expect(page.locator(".clinical-intake-layout")).toBeVisible({
+    timeout: 15000,
+  });
   let release = () => {};
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -3485,6 +3867,7 @@ test("clinical tab loading releases cancelled and failed reads", async ({
       .getByRole("button", { name: "القياسات والعلامات الحيوية", exact: true })
       .click();
     await expect(page.locator(".clinical-intake-layout")).toBeVisible();
+    await expect.poll(() => panel.evaluate((node) => node.inert)).toBe(false);
     await expect(panel).toHaveAttribute("aria-busy", "false");
   } finally {
     release();
@@ -3545,7 +3928,7 @@ test("clinical tab loading waits for the growth tab reference request", async ({
     await expect(panel).toHaveAttribute("aria-busy", "true");
     await expect(
       panel.getByText("جار تحميل البيانات...", { exact: true }),
-    ).toBeVisible();
+    ).toHaveCount(0);
     const during = await panel.evaluate(
       (element) => element.getBoundingClientRect().height,
     );
@@ -3961,7 +4344,7 @@ for (const width of [390, 1440])
       ["الفحوصات", "نتيجة سابقة"],
     ]) {
       await page
-        .getByRole("navigation", { name: "أقسام رعاية الطفل" })
+        .getByRole("navigation", { name: "أقسام رعاية المريض" })
         .getByRole("button", { name: tab, exact: true })
         .click();
       const history = page.getByRole("region", {
@@ -4219,6 +4602,7 @@ test("previous visit history retries failures and paginates both strips and full
   });
   const first = make("First history", "old-1", "First full details");
   const second = make("Second history", "old-2", "Second full details");
+  const current = make("Current history", "v1", "Current visit details");
   const revision = {
     ...make("Earlier revision", "old-1", "Remaining earlier details"),
     status: "superseded",
@@ -4239,18 +4623,33 @@ test("previous visit history retries failures and paginates both strips and full
     const offset = Number(query.get("offset") || 0);
     const data = query.get("visitId")
       ? [offset ? revision : first]
-      : [offset ? second : first];
+      : [offset === 0 ? current : offset === 1 ? first : second];
     await route.fulfill({
-      headers: { "X-Has-More": String(offset === 0), "X-Page-Limit": "1" },
+      headers: {
+        "X-Has-More": String(query.get("visitId") ? offset === 0 : offset < 2),
+        "X-Page-Limit": "1",
+      },
       json: { data },
     });
   });
   await page.getByRole("button", { name: "Diagnosis", exact: true }).click();
   const history = page.getByRole("region", { name: "Previous visits data" });
   await expect(history.getByRole("alert")).toContainText("History unavailable");
-  await expect(history).not.toContainText("No data...");
+  await expect(history).not.toContainText(
+    "No diagnoses are recorded in previous visits.",
+  );
   fail = false;
   await history.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(history.locator(".clinical-history-strip")).toHaveCount(0);
+  await expect(history).toContainText(
+    "No records for this section are in the loaded data yet. Load older data to continue.",
+  );
+  await expect(history).not.toContainText(
+    "No diagnoses are recorded in previous visits.",
+  );
+  await history
+    .getByRole("button", { name: "Load older data", exact: true })
+    .click();
   await expect(history.locator(".clinical-history-strip")).toHaveCount(1);
   await history
     .getByRole("button", { name: "Load older data", exact: true })
@@ -4694,7 +5093,9 @@ test("follow-up explains missing enabled visit types and prevents an empty save"
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   await page.getByRole("button", { name: "Follow-up", exact: true }).click();
   const panel = page.locator("#clinical-tab-panel");
-  await expect(panel).toContainText("No data...");
+  await expect(panel).toContainText(
+    "No visit types are available for doctor follow-up. Enable “Available for doctor follow-up” in “Visit types”.",
+  );
   await expect(
     panel.getByRole("button", { name: "Save", exact: true }),
   ).toBeDisabled();
@@ -4787,7 +5188,7 @@ test("follow-up refreshes linked visit types without losing the entered date", a
   ]);
   await expect(type.locator("option")).toHaveText(["—"]);
   await expect(panel).toContainText(
-    "No visit types are available for doctor follow-up.",
+    "No visit types are available for doctor follow-up. Enable “Available for doctor follow-up” in “Visit types”.",
   );
   await expect(
     panel.getByRole("button", { name: "Save", exact: true }),
@@ -5091,7 +5492,9 @@ test("diagnosis summary selects the latest patient record and includes its type 
   ).toBe(true);
   await page.locator('.clinical-room-list [data-visit-id="v2"]').click();
   await expect(card).not.toContainText("Latest patient diagnosis");
-  await expect(card).toContainText("No data...");
+  await expect(card).toContainText(
+    "No diagnosis has been recorded for this patient.",
+  );
   expect(f.writes).toEqual([]);
 });
 
@@ -5564,7 +5967,7 @@ for (const lang of ["ar", "en"] as const)
       await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
       await page
         .getByRole("navigation", {
-          name: ar ? "أقسام رعاية الطفل" : "Child care sections",
+          name: ar ? "أقسام رعاية المريض" : "Patient care sections",
         })
         .getByRole("button", {
           name:
@@ -5710,6 +6113,7 @@ async function fixture(
   if (options.roomDetails)
     visits.forEach((visit, index) =>
       Object.assign(visit, {
+        visitType: index ? "review" : "consultation",
         patientGender: index ? "male" : "female",
         patientAddress:
           lang === "ar"
@@ -6544,19 +6948,9 @@ for (const lang of ["ar", "en"] as const)
         rooms
           .locator(".clinical-room-item")
           .first()
-          .locator(".reception-row-secondary")
+          .locator(".clinical-room-badges")
           .evaluate((row) => {
-            const badges = Array.from(row.children).filter(
-              (badge) => badge.getAttribute("data-visible") === "true",
-            );
-            const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
-            const used =
-              badges.reduce(
-                (sum, badge) => sum + badge.getBoundingClientRect().width,
-                0,
-              ) +
-              Math.max(0, badges.length - 1) * gap;
-            return row.clientWidth - used;
+            return row.scrollWidth - row.clientWidth;
           }),
       )
       .toBeLessThanOrEqual(2);
@@ -6678,7 +7072,9 @@ for (const lang of ["ar", "en"] as const)
     await rooms.locator('[data-visit-id="v3"]').click();
     await expect(section).toBeVisible();
     await expect(section.locator("p")).toHaveText(
-      lang === "ar" ? "لا توجد بيانات..." : "No data...",
+      lang === "ar"
+        ? "لم تُسجل ملاحظة للطبيب."
+        : "No note to the doctor has been recorded.",
     );
     await expect(section).not.toContainText("ملاحظة الزيارة الثانية");
     await rooms.locator('[data-visit-id="v1"]').click();
@@ -6710,7 +7106,7 @@ test("patient switching retains clinical drafts and separates unknown from negat
   await history.fill("Second patient draft");
   await rooms.locator('[data-visit-id="v3"]').click();
   await expect(page.locator(".clinical-allergies")).toContainText(
-    "لا توجد بيانات...",
+    "لم تُسجل بيانات الحساسية.",
   );
   await rooms.locator('[data-visit-id="v1"]').click();
   await expect(history).toHaveValue("First patient draft");
@@ -7413,7 +7809,9 @@ for (const lang of ["ar", "en"] as const) {
     );
     await page.locator('.clinical-room-list [data-visit-id="v3"]').click();
     await expect(summary).toContainText(
-      ar ? "لا توجد بيانات..." : "No data...",
+      ar
+        ? "لم تُسجل بيانات الأمراض المزمنة."
+        : "Chronic condition details have not been recorded.",
     );
   });
 }
@@ -7658,6 +8056,173 @@ for (const width of [390, 768, 1440])
       fullPage: true,
     });
   });
+
+for (const lang of ["ar", "en"] as const)
+  for (const width of [390, 768, 1440])
+    test(`${lang} vertical room list matches patient summary height and preserves the home room order at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 1000 });
+      const extraVisits = Array.from({ length: 5 }, (_, index) => ({
+        id: `room-extra-${index}`,
+        patientId: `room-patient-${index}`,
+        patientName: `Synthetic room patient ${index}`,
+        patientNumber: `${3000 + index}`,
+        patientDob: "2021-05-17",
+        status: "in_room",
+        lifecycle: "open",
+        version: 1,
+        arrivedAt: "2026-10-17T06:00:00Z",
+        roomSessions: [
+          { enteredAt: `2026-10-17T07:${26 + index}:00Z`, exitedAt: null },
+        ],
+      }));
+      const f = await fixture(page, {
+        lang,
+        roomDetails: true,
+        previousVisits: extraVisits,
+      });
+      const room = page.locator(".clinical-room-list");
+      const viewport = room.locator(".clinical-room-scroll");
+      const summary = page.locator(".clinical-patient-summary");
+      await expect(room.locator(".clinical-room-option")).toHaveCount(8);
+      await expect
+        .poll(() =>
+          room
+            .locator(".clinical-room-option")
+            .evaluateAll((nodes) =>
+              nodes.map((node) => node.getAttribute("data-visit-id")),
+            ),
+        )
+        .toEqual(f.visits.map((visit) => visit.id));
+      const checkHeight = async () => {
+        await expect
+          .poll(async () =>
+            Math.abs(
+              (await room.boundingBox())!.height -
+                (await summary.boundingBox())!.height,
+            ),
+          )
+          .toBeLessThanOrEqual(1);
+      };
+      await checkHeight();
+      await room.locator('[data-visit-id="v1"]').click();
+      await expect(room.locator('[data-visit-id="v1"]')).toHaveAttribute(
+        "aria-pressed",
+        "true",
+        { timeout: 15000 },
+      );
+      await expect(page.locator(".clinical-complaint")).toContainText(
+        "سعال وحرارة منذ يومين",
+      );
+      await checkHeight();
+      const layout = await viewport.evaluate((node) => {
+        const cards = Array.from(
+          node.querySelectorAll(".clinical-room-item"),
+          (card) => card.getBoundingClientRect(),
+        );
+        return {
+          vertical: cards.every(
+            (card, index) => !index || card.top >= cards[index - 1].bottom,
+          ),
+          overflow: node.scrollHeight > node.clientHeight,
+          horizontalOverflow: node.scrollWidth - node.clientWidth,
+          overflowY: getComputedStyle(node).overflowY,
+          scrollbar: getComputedStyle(node).scrollbarWidth,
+        };
+      });
+      expect(layout).toEqual({
+        vertical: true,
+        overflow: true,
+        horizontalOverflow: 0,
+        overflowY: "auto",
+        scrollbar: "none",
+      });
+      await page.locator(".clinical-patient-panels").screenshot({
+        path: test
+          .info()
+          .outputPath(`vertical-room-panels-${lang}-${width}.png`),
+      });
+      await expect(
+        room.locator(".clinical-room-patients > button"),
+      ).toHaveCount(0);
+      await viewport.hover();
+      const pagePosition = await page.evaluate(() => window.scrollY);
+      await page.mouse.wheel(0, 800);
+      await expect
+        .poll(() => viewport.evaluate((node) => node.scrollTop))
+        .toBeGreaterThan(0);
+      expect(await page.evaluate(() => window.scrollY)).toBe(pagePosition);
+      await viewport.evaluate((node) => (node.scrollTop = node.scrollHeight));
+      expect(await viewport.evaluate((node) => node.scrollTop)).toBeGreaterThan(
+        0,
+      );
+      await expect(room.locator('[data-visit-id="v1"]')).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      const before = await room
+        .locator(".clinical-room-option")
+        .evaluateAll((nodes) =>
+          nodes.map((node) => node.getAttribute("data-visit-id")),
+        );
+      f.visits.unshift({
+        ...extraVisits[0],
+        id: "room-latest",
+        patientId: "room-latest-patient",
+        patientName: "Newest room patient",
+        arrivedAt: "2026-10-17T05:00:00Z",
+        roomSessions: [{ enteredAt: "2026-10-17T07:31:00Z", exitedAt: null }],
+      } as any);
+      await f.arrival();
+      await expect(room.locator(".clinical-room-option")).toHaveCount(9);
+      await expect
+        .poll(() =>
+          room
+            .locator(".clinical-room-option")
+            .evaluateAll((nodes) =>
+              nodes.map((node) => node.getAttribute("data-visit-id")),
+            ),
+        )
+        .toEqual(["room-latest", ...before]);
+      await expect(room.locator('[data-visit-id="v1"]')).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await checkHeight();
+      Object.assign(
+        f.visits.find((visit) => visit.id === "v2")!,
+        {
+          roomSessions: [
+            {
+              enteredAt: "2026-10-17T06:00:00Z",
+              exitedAt: "2026-10-17T06:30:00Z",
+            },
+            { enteredAt: "2026-10-17T07:32:00Z", exitedAt: null },
+          ],
+        },
+      );
+      await f.arrival();
+      await expect
+        .poll(() =>
+          room
+            .locator(".clinical-room-option")
+            .evaluateAll((nodes) =>
+              nodes.map((node) => node.getAttribute("data-visit-id")),
+            ),
+        )
+        .toEqual(["room-latest", ...before]);
+      await page.setViewportSize({
+        width: width === 1440 ? 390 : 1440,
+        height: 1000,
+      });
+      await checkHeight();
+      await room.screenshot({
+        path: test.info().outputPath(`vertical-room-${lang}-${width}.png`),
+      });
+      expect(f.writes).toEqual([]);
+      expect(f.runtimeErrors).toEqual([]);
+    });
 
 test("new room arrival does not steal the selected patient or clinical draft", async ({
   page,

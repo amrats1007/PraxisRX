@@ -88,7 +88,7 @@ export function SystemHeader({
         {(marker || workspaceSwitch) && (
           <div className="system-header-workspace">
             {marker &&
-              ((reception || doctor) && onHome ? (
+              (onHome ? (
                 <button
                   type="button"
                   className="system-header-marker system-header-workspace-home"

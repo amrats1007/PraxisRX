@@ -10,6 +10,15 @@ import {
 
 type ReportLoading = (resource: object, loading: boolean) => void;
 const LoadingContext = createContext<ReportLoading | null>(null);
+const LoadingTextContext = createContext(true);
+
+export function useLoadingTextVisibility() {
+  return useContext(LoadingTextContext);
+}
+
+export function ResourceLoadingText({ children }: { children: ReactNode }) {
+  return useLoadingTextVisibility() ? <>{children}</> : null;
+}
 
 export function useResourceLoading(loading: boolean) {
   const report = useContext(LoadingContext);
@@ -26,11 +35,14 @@ export function ResourceLoadingBoundary({
   transitionKey,
   onReady,
   children,
+  showLoadingText = true,
 }: {
   transitionKey: string;
   onReady: () => void;
   children: ReactNode;
+  showLoadingText?: boolean;
 }) {
+  const inheritedLoadingText = useLoadingTextVisibility();
   const pending = useRef(new Set<object>());
   const [revision, setRevision] = useState(0);
   const report = useCallback<ReportLoading>((resource, loading) => {
@@ -43,6 +55,12 @@ export function ResourceLoadingBoundary({
     if (!pending.current.size) onReady();
   }, [transitionKey, revision, onReady]);
   return (
-    <LoadingContext.Provider value={report}>{children}</LoadingContext.Provider>
+    <LoadingTextContext.Provider
+      value={inheritedLoadingText && showLoadingText}
+    >
+      <LoadingContext.Provider value={report}>
+        {children}
+      </LoadingContext.Provider>
+    </LoadingTextContext.Provider>
   );
 }

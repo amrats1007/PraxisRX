@@ -32,8 +32,13 @@
   gap: 0.65rem;
   padding-block: 0.65rem;
 }
-.form-actions > .data-lock-state,
-.record-action-row > .data-lock-state {
+:is(
+    .form-actions,
+    .record-action-row,
+    .reception-dialog-footer,
+    .clinical-history-dialog-footer
+  )
+  .data-lock-state {
   padding-block: 0;
 }
 .form-actions:has(> .data-lock-state),

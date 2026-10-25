@@ -49,13 +49,6 @@ export function ClinicWorkdaySettings({
     stored ? "settings.manage" : "settings.create",
   );
   const snapshot = confirmed._workday as Row | undefined;
-  const changed =
-    !!stored &&
-    JSON.stringify(draft) !== JSON.stringify(cutoffDefinition(stored));
-  const pendingCutoff =
-    !!snapshot &&
-    (draft.closesAt !== cairoClock(snapshot.nextDayAt) ||
-      draft.closesNextDay !== cairoDay(snapshot.nextDayAt) > snapshot.day);
   const boundary = snapshot?.nextDayAt
     ? cairoDateTime(snapshot.nextDayAt, lang)
     : "";
@@ -163,11 +156,11 @@ export function ClinicWorkdaySettings({
               ? ". يمكن تسجيل حضور حجوزات ذلك التاريخ حتى هذا الموعد؛ وعنده تُغلق الزيارات المفتوحة."
               : ". Attendance for that booking date is available until this instant, when its open visits close."}
           </p>
-          {(changed || pendingCutoff) && (
+          {stored && (
             <p className="callout">
               {ar
-                ? `يبقى اليوم الجاري حتى موعد إغلاقه المحفوظ${boundary ? ": " + boundary : ""}. يُطبق الموعد الجديد بعده، وقد يكون يوم الانتقال أقصر أو أطول من المعتاد.`
-                : `The current day keeps its saved closure${boundary ? ": " + boundary : ""}. The new cutoff applies after it; the transition day may be shorter or longer than usual.`}
+                ? "يسري موعد الإغلاق الجديد على يوم الزيارات الجاري فور الحفظ. إذا كان الموعد الجديد قد مضى، تُغلق زياراته المفتوحة فورًا وتخرج من قائمة الانتظار، مع بقائها محفوظة في سجل المريض."
+                : "Saving applies the new cutoff to the current visit date. If the new time has already passed, its open visits close immediately and leave the waiting list, while remaining in patient history."}
             </p>
           )}
         </div>
@@ -192,24 +185,4 @@ function cairoDateTime(value: string, lang: string) {
     hour: "2-digit",
     minute: "2-digit",
   }).format(time);
-}
-
-function cairoClock(value: string) {
-  const time = new Date(value);
-  if (!Number.isFinite(time.getTime())) return "";
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Africa/Cairo",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(time);
-}
-
-function cairoDay(value: string) {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Cairo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date(value));
 }

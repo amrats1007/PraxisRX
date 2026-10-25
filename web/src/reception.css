@@ -1,9 +1,11 @@
-.app-shell[data-reception="true"] > .workspace {
+.app-shell:is([data-reception="true"], [data-application="patients"])
+  > .workspace {
   margin-inline-start: 0;
   width: 100%;
   min-width: 0;
 }
-.app-shell[data-reception="true"] .workspace-main {
+.app-shell:is([data-reception="true"], [data-application="patients"])
+  .workspace-main {
   padding: 20px var(--workspace-content-gutter);
   max-width: var(--workspace-content-width);
   width: 100%;
@@ -472,7 +474,8 @@
   }
 }
 @media (max-width: 420px) {
-  .app-shell[data-reception="true"] .workspace-main {
+  .app-shell:is([data-reception="true"], [data-application="patients"])
+    .workspace-main {
     padding: 14px var(--workspace-content-gutter);
   }
   .reception-heading-actions > button {
@@ -1086,7 +1089,7 @@ html[data-theme="dark"] .reception-view-buttons button:focus-visible {
   width: 100%;
 }
 @media (max-width: 600px) {
-  .app-shell[data-reception="true"]
+  .app-shell:is([data-reception="true"], [data-application="patients"])
     :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
     font-size: var(--font-size-control);
   }
@@ -1112,7 +1115,8 @@ html[data-theme="dark"] .reception-view-buttons button:focus-visible {
 }
 
 /* Complete the approved reception concept across applications and states. */
-.app-shell[data-reception="true"] .workspace-main {
+.app-shell:is([data-reception="true"], [data-application="patients"])
+  .workspace-main {
   font-size: var(--font-size-body);
   line-height: var(--line-body);
 }
@@ -1289,12 +1293,12 @@ html[data-theme="dark"] .reception-view-buttons button:focus-visible {
   }
 }
 @media (pointer: coarse) {
-  .app-shell[data-reception="true"] button,
+  .app-shell:is([data-reception="true"], [data-application="patients"]) button,
   .app-modal[id^="reception-"] button {
     min-height: 44px;
     min-width: 44px;
   }
-  .app-shell[data-reception="true"]
+  .app-shell:is([data-reception="true"], [data-application="patients"])
     :is(input:not([type="checkbox"]):not([type="radio"]), select) {
     min-height: var(--control-height);
   }

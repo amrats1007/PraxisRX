@@ -2,14 +2,15 @@ import { emptyDataText } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { useApplicationGate } from "./application-access";
 import { api, ApiError, type Row } from "./api";
-import { Card, State, useApp, useResource } from "./ui";
-import { Info, UserRound, X } from "lucide-react";
-import { PatientSearch, PatientIdentity } from "./patient-search";
+import { State, useApp, useResource } from "./ui";
+import { Folder, Info, X } from "lucide-react";
+import { PatientSearch, PatientSearchResult } from "./patient-search";
 import {
   receptionCapabilities,
   receptionPatientReference,
 } from "./reception-model";
 import { MergeComparison } from "./patient-merge-comparison";
+import { MergeLinkedVisits } from "./patient-merge-visits";
 import { commandAttempt, type ReceptionDraft } from "./reception-state";
 import {
   runReceptionAttempt,
@@ -32,27 +33,16 @@ export function PatientMerge() {
     c = receptionCapabilities(actor),
     authorized = c.registryRead && c.merge,
     allowed = authorized && !receptionAccessPending;
-  const selectionKey = "patient-merge:selection";
-  const selection =
-    receptionDrafts.current[selectionKey] ||
-    (receptionDrafts.current[selectionKey] = {
-      key: selectionKey,
-      context: {},
-      completedStages: [],
-      versions: {},
-      sections: { mergeSelection: {} },
-      attempts: {},
-    });
   const [source, setSource] = useState<Row | null>(
-      selection.sections.mergeSelection?.source !== undefined
-        ? selection.sections.mergeSelection.source
-        : workflowContext?.patientId
-          ? { id: workflowContext.patientId, name: workflowContext.patientName }
-          : null,
+      workflowContext?.patientId
+        ? {
+            id: workflowContext.patientId,
+            name: workflowContext.patientName,
+            patientNumber: workflowContext.patientNumber,
+          }
+        : null,
     ),
-    [target, setTarget] = useState<Row | null>(
-      selection.sections.mergeSelection?.target || null,
-    ),
+    [target, setTarget] = useState<Row | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
@@ -67,10 +57,6 @@ export function PatientMerge() {
       mounted.current = false;
     };
   }, []);
-  useEffect(() => {
-    if (receptionDrafts.current[selectionKey] === selection && allowed)
-      selection.sections.mergeSelection = { source, target };
-  }, [source, target, allowed]);
   const pair = source && target ? `${source.id}|${target.id}` : "",
     key = `patient-merge:${pair}`;
   const draft: ReceptionDraft =
@@ -84,6 +70,7 @@ export function PatientMerge() {
       attempts: {},
     });
   const fields = draft.sections.mergeFields || {},
+    completed = draft.completedStages.includes("patient.merge"),
     reviewed = draft.sections.mergeReview?.preview as Row | undefined,
     attempt = draft.attempts["patient.merge"],
     unresolved =
@@ -93,18 +80,19 @@ export function PatientMerge() {
         (attempt.status === "confirmed" &&
           !draft.completedStages.includes("patient.merge")));
   const preview = useResource<Row>(
-    allowed && pair
+    allowed && pair && !unresolved && !completed
       ? `/staff/patients/${encodeURIComponent(source!.id)}/merge-preview?targetId=${encodeURIComponent(target!.id)}`
       : null,
   );
   const duplicates = useResource<Row[]>(
-    allowed && source
+    allowed && source && !unresolved && !completed
       ? `/staff/patients/${encodeURIComponent(source.id)}/duplicates`
       : null,
   );
   const stale =
     !!reviewed &&
     !!preview.data &&
+    preview.data !== draft.sections.mergeReview?.previewAtReviewStart &&
     reviewed.reviewToken !== preview.data.reviewToken;
   const update = (name: string, value: any) => {
     draft.sections.mergeFields = { ...fields, [name]: value };
@@ -129,7 +117,8 @@ export function PatientMerge() {
     `${live.current.source?.id}|${live.current.target?.id}` === pair &&
     receptionDrafts.current[key] === draft;
   const review = async () => {
-    if (!owns() || busy || unresolved || !pair) return;
+    if (!owns() || busy || unresolved || completed || !pair) return;
+    const previewAtReviewStart = preview.data;
     setBusy(true);
     setError("");
     try {
@@ -137,7 +126,8 @@ export function PatientMerge() {
         `/staff/patients/${encodeURIComponent(source!.id)}/merge-preview?targetId=${encodeURIComponent(target!.id)}`,
       );
       if (!owns()) return;
-      draft.sections.mergeReview = { preview: fresh };
+      // The manual response supersedes this cached snapshot, not later updates.
+      draft.sections.mergeReview = { preview: fresh, previewAtReviewStart };
       draft.sections.mergeFields = {
         ...fields,
         resolutions: Object.fromEntries(
@@ -164,6 +154,7 @@ export function PatientMerge() {
       !applicationWritable("patients") ||
       busy ||
       !online ||
+      completed ||
       !reviewed ||
       (!unresolved && (!complete || stale || reviewed.conflicts?.length))
     )
@@ -311,10 +302,16 @@ export function PatientMerge() {
                 </div>
                 {patient && (
                   <div className="merge-selected-file">
-                    <UserRound size={19} aria-hidden="true" />
+                    <Folder size={19} aria-hidden="true" />
                     <span>{ar ? "رقم الملف:" : "File number:"}</span>
                     <strong>
-                      <bdi dir="ltr">{receptionPatientReference(patient)}</bdi>
+                      <bdi dir="ltr">
+                        {receptionPatientReference(
+                          reviewed && reviewed[which]?.id === patient.id
+                            ? { ...patient, ...reviewed[which] }
+                            : patient,
+                        )}
+                      </bdi>
                     </strong>
                   </div>
                 )}
@@ -323,28 +320,60 @@ export function PatientMerge() {
           })}
         </div>
         {source && !target && !!duplicates.data?.length && (
-          <Card title={ar ? "ملفات محتمل تكرارها" : "Possible duplicates"}>
-            {duplicates.data.map((p) => (
-              <button
-                type="button"
-                key={p.id}
-                disabled={busy || unresolved}
-                onClick={() => pick("target", p)}
-              >
-                <PatientIdentity patient={p} />
-              </button>
-            ))}
-          </Card>
+          <section
+            className="merge-duplicates merge-card"
+            aria-labelledby="merge-duplicates-title"
+          >
+            <header className="merge-section-heading">
+              <div>
+                <h2 id="merge-duplicates-title">
+                  {ar ? "ملفات محتمل تكرارها" : "Possible duplicates"}
+                </h2>
+                <p>
+                  {ar
+                    ? "راجع بيانات الملف قبل اختياره كمرجع للدمج"
+                    : "Review the file details before selecting it as the merge reference"}
+                </p>
+              </div>
+              <span className="merge-section-count">
+                {duplicates.data.length}
+              </span>
+            </header>
+            <div className="merge-duplicate-list">
+              {duplicates.data.map((p) => (
+                <button
+                  type="button"
+                  className="merge-duplicate-card"
+                  key={p.id}
+                  disabled={busy || unresolved}
+                  onClick={() => pick("target", p)}
+                >
+                  <PatientSearchResult patient={p} />
+                </button>
+              ))}
+            </div>
+          </section>
         )}
-        {pair && <State resource={preview}>{null}</State>}
-        {(stale || draft.versions["reviewRequired:patient.merge"]) && (
-          <p className="merge-alert" role="alert">
-            {ar
-              ? "تغيّرت الملفات أو الالتزامات؛ راجع المقارنة مرة أخرى"
-              : "Files or obligations changed; review again"}
-          </p>
+        {pair && !unresolved && !completed && (
+          <State resource={preview}>{null}</State>
         )}
+        {!completed &&
+          (stale || draft.versions["reviewRequired:patient.merge"]) && (
+            <p className="merge-alert" role="alert">
+              {ar
+                ? "تغيّرت الملفات أو الالتزامات؛ راجع المقارنة مرة أخرى"
+                : "Files or obligations changed; review again"}
+            </p>
+          )}
         {reviewed && <MergeComparison preview={reviewed} />}
+        {reviewed && !completed && pair && (
+          <MergeLinkedVisits
+            key={pair}
+            sourceId={source!.id}
+            targetId={target!.id}
+            active={allowed && !unresolved}
+          />
+        )}
         <form
           className="merge-confirmation-form"
           onSubmit={(e) => {
@@ -377,7 +406,11 @@ export function PatientMerge() {
                   </p>
                 )}
                 {reviewed && !bindings.length && (
-                  <p className="merge-muted">{emptyDataText(ar)}</p>
+                  <div className="merge-family-empty" data-empty-state="true">
+                    <p data-empty-state="true">
+                      {emptyDataText(ar, "patientMergeFamilyLinks")}
+                    </p>
+                  </div>
                 )}
                 {bindings.map((b) => (
                   <div className="merge-binding" key={b.bindingId}>
@@ -470,13 +503,12 @@ export function PatientMerge() {
             <section className="merge-reason-card merge-card">
               <h2 id="merge-reason-title">
                 {ar ? "سبب الدمج" : "Merge reason"}
-              </h2>
-              <label className="reception-merge-reason">
-                {ar ? "سبب الدمج" : "Merge reason"}
                 <span className="required" aria-hidden="true">
                   {" "}
                   *
                 </span>
+              </h2>
+              <label className="reception-merge-reason">
                 <textarea
                   aria-label={ar ? "سبب الدمج" : "Merge reason"}
                   required
@@ -531,6 +563,7 @@ export function PatientMerge() {
                   !allowed ||
                   busy ||
                   unresolved ||
+                  completed ||
                   source?.id === target?.id
                 }
                 onClick={review}
@@ -551,9 +584,32 @@ export function PatientMerge() {
             {error}
           </p>
         )}
-        {notice && (
+        {(notice || completed) && (
           <p className="merge-notice" role="status">
-            {notice}
+            {notice ||
+              (ar
+                ? "تم تأكيد الدمج مع الاحتفاظ بأصل السجلات وروابط الأسرة"
+                : "Merge confirmed; original records and family links retained")}
+            {completed && (
+              <span className="merge-result-reference">
+                {ar ? "الملف" : "File"}{" "}
+                <bdi dir="ltr">
+                  {receptionPatientReference({
+                    ...source,
+                    ...reviewed?.source,
+                  })}
+                </bdi>{" "}
+                {ar
+                  ? "مرتبط الآن بالملف المرجعي"
+                  : "is now linked to reference file"}{" "}
+                <bdi dir="ltr">
+                  {receptionPatientReference({
+                    ...target,
+                    ...reviewed?.target,
+                  })}
+                </bdi>
+              </span>
+            )}
           </p>
         )}
       </section>

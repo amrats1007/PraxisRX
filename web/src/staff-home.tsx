@@ -121,17 +121,17 @@ function StaffWorkday({ clinic: _clinic }: { clinic: Row }) {
                 ? "رعاية مرضاك، خطوة بخطوة"
                 : "Patient care, step by step"
               : lang === "ar"
-                ? "كل خطوة للطفل، في مكانها"
-                : "Every step for the child, in one workflow"}
+                ? "كل خطوة للمريض، في مكانها"
+                : "Every step for the patient, in one workflow"}
           </IntroHeading>
           <p>
             {doctor
               ? lang === "ar"
-                ? "ابدأ بالمرضى داخل الغرفة، وتابع الأطفال في قائمة الانتظار."
-                : "Continue care for patients in the room and follow the children waiting."
+                ? "ابدأ بالمرضى داخل الغرفة، وتابع المرضى في قائمة الانتظار."
+                : "Continue care for patients in the room and follow the patients waiting."
               : lang === "ar"
-                ? "الحجز والحضور والقياسات، مع انتقال مباشر بملف الطفل."
-                : "Bookings, arrivals and measurements with the child's context carried forward."}
+                ? "الحجز والحضور والقياسات، مع انتقال مباشر بملف المريض."
+                : "Bookings, arrivals and measurements with the patient's context carried forward."}
           </p>
         </div>
         <span className="staff-home-date">
@@ -160,7 +160,7 @@ function StaffWorkday({ clinic: _clinic }: { clinic: Row }) {
                 ],
                 [
                   "waiting",
-                  lang === "ar" ? "أطفال في الانتظار" : "Children waiting",
+                  lang === "ar" ? "مرضى في الانتظار" : "Patients waiting",
                   Users,
                 ],
                 [
@@ -196,7 +196,7 @@ function StaffWorkday({ clinic: _clinic }: { clinic: Row }) {
                     {lang === "ar" ? "المرضى بالغرفة" : "Patients in the room"}
                   </>
                 ) : lang === "ar" ? (
-                  "الغرفة وتسليم الطفل"
+                  "الغرفة وتسليم المريض"
                 ) : (
                   "Room and patient handoff"
                 )
@@ -260,7 +260,7 @@ function StaffWorkday({ clinic: _clinic }: { clinic: Row }) {
                           patientName={room.patientName}
                         >
                           {lang === "ar"
-                            ? "تسجيل خروج الطفل من الغرفة"
+                            ? "تسجيل خروج المريض من الغرفة"
                             : "Record room exit"}
                         </RoomExitAction>
                       )}
@@ -268,9 +268,11 @@ function StaffWorkday({ clinic: _clinic }: { clinic: Row }) {
                   );
                 })
               ) : (
-                <div className="staff-home-empty">
+                <div className="staff-home-empty" data-empty-state="true">
                   <DoorOpen size={28} />
-                  <p>{emptyDataText(lang === "ar")}</p>
+                  <p data-empty-state="true">
+                    {emptyDataText(lang === "ar", "receptionRoomPatients")}
+                  </p>
                   {(can("clinical.read") || can("clinical.write")) && (
                     <button onClick={() => open("clinical")}>
                       {lang === "ar"
@@ -286,7 +288,7 @@ function StaffWorkday({ clinic: _clinic }: { clinic: Row }) {
               title={
                 <>
                   {doctor && <Users size={20} aria-hidden="true" />}
-                  {lang === "ar" ? "الأطفال في الانتظار" : "Children waiting"}
+                  {lang === "ar" ? "المرضى في الانتظار" : "Patients waiting"}
                 </>
               }
               aside={
@@ -307,21 +309,23 @@ function StaffWorkday({ clinic: _clinic }: { clinic: Row }) {
                       ? "فتح الزيارة"
                       : "Open visit"
                     : lang === "ar"
-                      ? "تجهيز الطفل"
-                      : "Prepare child",
+                      ? "تجهيز المريض"
+                      : "Prepare patient",
                 )
               ) : (
-                <div className="staff-home-empty">
+                <div className="staff-home-empty" data-empty-state="true">
                   <Users size={28} />
-                  <p>{emptyDataText(lang === "ar")}</p>
+                  <p data-empty-state="true">
+                    {emptyDataText(lang === "ar", "receptionWaitingPatients")}
+                  </p>
                 </div>
               )}
               <More
                 resource={dashboard}
                 label={
                   lang === "ar"
-                    ? "تحميل بقية الأطفال في الانتظار"
-                    : "Load more waiting children"
+                    ? "تحميل بقية المرضى في الانتظار"
+                    : "Load more waiting patients"
                 }
               />
             </Card>
@@ -330,8 +334,8 @@ function StaffWorkday({ clinic: _clinic }: { clinic: Row }) {
             <Card
               title={
                 lang === "ar"
-                  ? "بعد الكشف: إتمام رحلة الطفل"
-                  : "After consultation: finish the child's visit"
+                  ? "بعد الكشف: إتمام رحلة المريض"
+                  : "After consultation: finish the patient's visit"
               }
             >
               {visitList(

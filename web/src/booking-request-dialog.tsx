@@ -337,13 +337,13 @@ export function BookingRequestDialog({
             </strong>
             <p>
               {ar
-                ? "هوية الطفل الأصلية في الطلب: "
-                : "Original child identity in the request: "}
+                ? "هوية المريض الأصلية في الطلب: "
+                : "Original patient identity in the request: "}
               <bdi dir="ltr">{receptionPatientReference(snapshot)}</bdi>
             </p>
             <small>
               {ar
-                ? "تفاصيل ملف الطفل تتطلب صلاحية قراءة المرضى"
+                ? "تفاصيل ملف المريض تتطلب صلاحية قراءة المرضى"
                 : "Patient-file details require patient-read access"}
             </small>
           </div>

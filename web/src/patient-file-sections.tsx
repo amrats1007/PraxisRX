@@ -22,7 +22,8 @@ import {
   useApp,
   useResource,
 } from "./ui";
-import { AppointmentSchedule } from "./appointment-schedule";
+import { PatientFileTimeline } from "./patient-file-timeline";
+import { useHistoryVisitMetadata } from "./clinical-tab-history";
 import { PatientExternalResult } from "./patient-record-card";
 import { PatientFileEmpty, PatientFilePanel } from "./patient-file-panel";
 import { hasPermission } from "./workspace-model";
@@ -94,7 +95,9 @@ export function PatientDetails({ patient }: { patient: Row }) {
             </article>
           ))
         ) : (
-          <PatientFileEmpty>{emptyDataText(ar)}</PatientFileEmpty>
+          <PatientFileEmpty>
+            {emptyDataText(ar, "patientContacts")}
+          </PatientFileEmpty>
         )}
       </PatientFilePanel>
     </div>
@@ -104,61 +107,29 @@ export function PatientDetails({ patient }: { patient: Row }) {
 export function PatientAppointments({
   patientId,
   clinic,
+  onVisit,
 }: {
   patientId: string;
   clinic: Row;
+  onVisit?: (visit: Row) => void;
 }) {
-  const { actor, lang } = useApp(),
-    ar = lang === "ar";
-  const appointments = useResource<Row[]>(
-    resourceAccess(actor, "appointments.manage")
-      ? `/staff/appointments?patientId=${encodeURIComponent(patientId)}&status=all&limit=25`
-      : null,
-  );
   return (
-    <PatientFilePanel
-      title={ar ? "مواعيد المريض" : "Patient appointments"}
-      icon={CalendarDays}
-    >
-      <State resource={appointments}>
-        <Rows
-          rows={appointments.data || []}
-          scrollLabel={ar ? "جدول مواعيد المريض" : "Patient appointments table"}
-          columns={[
-            {
-              key: "startAt",
-              title: ar ? "الموعد" : "Appointment",
-              render: (r) => (
-                <AppointmentSchedule appointment={r} lang={lang} />
-              ),
-            },
-            {
-              key: "visitType",
-              title: ar ? "نوع الزيارة" : "Visit type",
-              render: (r) =>
-                (clinic.visitTypes || []).find(
-                  (type: Row) => type.id === r.visitType,
-                )?.[ar ? "nameAr" : "nameEn"] || r.visitType,
-            },
-            {
-              key: "status",
-              title: ar ? "الحالة" : "Status",
-              render: (r) => receptionLabel(r.status, lang),
-            },
-          ]}
-        />
-        <More resource={appointments} />
-      </State>
-    </PatientFilePanel>
+    <PatientFileTimeline
+      patientId={patientId}
+      clinic={clinic}
+      onVisit={onVisit}
+    />
   );
 }
 
 export function PatientResultHistory({
   patientId,
   visitId,
+  visits = [],
 }: {
   patientId: string;
   visitId?: string;
+  visits?: Row[];
 }) {
   const { actor, lang, notify } = useApp(),
     ar = lang === "ar",
@@ -166,23 +137,73 @@ export function PatientResultHistory({
   const query = `patientId=${encodeURIComponent(patientId)}${visitId ? "&visitId=" + encodeURIComponent(visitId) : ""}&limit=25`;
   const tests = useResource<Row[]>(
     ["clinical.read", "clinical.write", "results.capture", "results.read"].some(
-      can,
+      (permission) => resourceAccess(actor, permission),
     )
       ? `/staff/test-orders?${query}`
       : null,
   );
   const external = useResource<Row[]>(
-    ["clinical.read", "results.capture", "results.read"].some(can)
+    ["clinical.read", "results.capture", "results.read"].some((permission) =>
+      resourceAccess(actor, permission),
+    )
       ? `/staff/external-results?${query}`
       : null,
   );
   const files = useResource<Row[]>(
-    ["attachments.upload", "clinical.read", "results.capture"].some(can)
-      ? `/staff/attachments?patientId=${encodeURIComponent(patientId)}&limit=25`
+    [
+      "attachments.upload",
+      "clinical.read",
+      "results.capture",
+      "results.read",
+    ].some((permission) => resourceAccess(actor, permission))
+      ? `/staff/attachments?patientId=${encodeURIComponent(patientId)}${visitId ? `&visitId=${encodeURIComponent(visitId)}` : ""}&limit=25`
       : null,
   );
+  const canReadVisits = ["clinical.read", "visits.read"].some(can);
+  const missingVisits = useHistoryVisitMetadata(
+    patientId,
+    visits,
+    canReadVisits ? [...(tests.data || []), ...(external.data || [])] : [],
+  );
+  const visitCaption = (row: Row) => {
+    const visit = [...visits, ...missingVisits.data].find(
+      (item) => item.id === row.visitId,
+    );
+    return (
+      <p className="file-result-visit">
+        {row.visitId ? (
+          <>
+            {ar ? "الزيارة: " : "Visit: "}
+            <bdi>
+              {visit
+                ? date(visit.arrivedAt || visit.slotAt || visit.createdAt, lang)
+                : row.visitId}
+            </bdi>
+            {visit && (
+              <>
+                {" "}
+                ·{" "}
+                {visit.lifecycle === "closed"
+                  ? ar
+                    ? "زيارة مغلقة"
+                    : "Closed visit"
+                  : ar
+                    ? "زيارة مفتوحة"
+                    : "Open visit"}
+              </>
+            )}
+          </>
+        ) : ar ? (
+          "سجل غير مرتبط بزيارة"
+        ) : (
+          "Record without a linked visit"
+        )}
+      </p>
+    );
+  };
   return (
     <div className="file-results-layout">
+      <State resource={missingVisits}>{null}</State>
       <div className="file-section-stack">
         <PatientFilePanel
           title={ar ? "طلبات الفحوص ونتائجها" : "Test orders and results"}
@@ -190,7 +211,12 @@ export function PatientResultHistory({
         >
           <State resource={tests}>
             {tests.data?.length === 0 && (
-              <PatientFileEmpty>{emptyDataText(ar)}</PatientFileEmpty>
+              <PatientFileEmpty>
+                {emptyDataText(
+                  ar,
+                  visitId ? "patientVisitTestOrders" : "patientTestOrders",
+                )}
+              </PatientFileEmpty>
             )}
             {(tests.data || []).map((test) => (
               <article className="file-test-result" key={test.id}>
@@ -205,6 +231,7 @@ export function PatientResultHistory({
                     )[test.status] || test.status}
                   </Badge>
                 </header>
+                {visitCaption(test)}
                 {test.instructions && <p>{test.instructions}</p>}
                 {test.result && (
                   <pre>
@@ -228,10 +255,18 @@ export function PatientResultHistory({
         >
           <State resource={external}>
             {external.data?.length === 0 && (
-              <PatientFileEmpty>{emptyDataText(ar)}</PatientFileEmpty>
+              <PatientFileEmpty>
+                {emptyDataText(
+                  ar,
+                  visitId
+                    ? "patientVisitExternalResults"
+                    : "patientExternalResults",
+                )}
+              </PatientFileEmpty>
             )}
             {(external.data || []).map((result) => (
               <div className="file-external-result" key={result.id}>
+                {visitCaption(result)}
                 <PatientExternalResult id={result.id} />
               </div>
             ))}
@@ -245,7 +280,12 @@ export function PatientResultHistory({
       >
         <State resource={files}>
           {files.data?.length === 0 && (
-            <PatientFileEmpty>{emptyDataText(ar)}</PatientFileEmpty>
+            <PatientFileEmpty>
+              {emptyDataText(
+                ar,
+                visitId ? "patientVisitAttachments" : "patientAttachments",
+              )}
+            </PatientFileEmpty>
           )}
           {(files.data || []).map((file) => (
             <button
@@ -305,7 +345,7 @@ export function PatientAccount({ patientId }: { patientId: string }) {
             ].map((key) => (
               <PatientFilePanel
                 key={key}
-                className="file-account-metric"
+                className={`file-account-metric file-metric-${key}`}
                 icon={Wallet}
                 title={
                   (
@@ -335,6 +375,7 @@ export function PatientAccount({ patientId }: { patientId: string }) {
         >
           <State resource={charges}>
             <Rows
+              emptyContext="patientChargeHistory"
               rows={charges.data || []}
               scrollLabel={
                 ar ? "جدول رسوم الزيارات" : "Visit charge history table"
@@ -346,9 +387,41 @@ export function PatientAccount({ patientId }: { patientId: string }) {
                   render: (r) => date(r.createdAt, lang),
                 },
                 {
+                  key: "description",
+                  title: ar ? "بيان الرسوم" : "Description",
+                  render: (r) => (
+                    <span>
+                      {r.description || "—"}
+                      {r.reason && (
+                        <small className="file-fee-reason">{r.reason}</small>
+                      )}
+                    </span>
+                  ),
+                },
+                {
                   key: "amountMinor",
                   title: ar ? "المبلغ" : "Amount",
-                  render: (r) => money(r.amountMinor, lang),
+                  render: (r) => money(r.adjustedMinor ?? r.amountMinor, lang),
+                },
+                {
+                  key: "allocatedMinor",
+                  title: ar ? "المسدد" : "Paid",
+                  render: (r) =>
+                    r.allocatedMinor == null
+                      ? "—"
+                      : money(r.allocatedMinor, lang),
+                },
+                {
+                  key: "outstandingMinor",
+                  title: ar ? "المتبقي" : "Outstanding",
+                  render: (r) =>
+                    r.outstandingMinor == null ? (
+                      "—"
+                    ) : (
+                      <strong className="file-fee-outstanding">
+                        {money(r.outstandingMinor, lang)}
+                      </strong>
+                    ),
                 },
                 {
                   key: "visitId",
@@ -365,6 +438,7 @@ export function PatientAccount({ patientId }: { patientId: string }) {
         >
           <State resource={payments}>
             <Rows
+              emptyContext="patientPaymentHistory"
               rows={payments.data || []}
               scrollLabel={ar ? "جدول المدفوعات" : "Payment history table"}
               columns={[
@@ -389,6 +463,26 @@ export function PatientAccount({ patientId }: { patientId: string }) {
                         card: ar ? "بطاقة" : "Card",
                       }) as Row
                     )[r.method] || r.method,
+                },
+                {
+                  key: "allocatedMinor",
+                  title: ar ? "المخصص للرسوم" : "Allocated",
+                  render: (r) =>
+                    r.allocatedMinor == null
+                      ? "—"
+                      : money(r.allocatedMinor, lang),
+                },
+                {
+                  key: "refundedMinor",
+                  title: ar ? "المسترد" : "Refunded",
+                  render: (r) =>
+                    r.refundedMinor == null
+                      ? "—"
+                      : money(r.refundedMinor, lang),
+                },
+                {
+                  key: "reference",
+                  title: ar ? "مرجع الدفع" : "Reference",
                 },
               ]}
             />
@@ -422,7 +516,9 @@ export function PatientMessages({ patientId }: { patientId: string }) {
       >
         <State resource={threads}>
           {threads.data?.length === 0 && (
-            <PatientFileEmpty>{emptyDataText(ar)}</PatientFileEmpty>
+            <PatientFileEmpty>
+              {emptyDataText(ar, "patientFamilyConversations")}
+            </PatientFileEmpty>
           )}
           {(threads.data || []).map((thread) => (
             <button
@@ -446,7 +542,9 @@ export function PatientMessages({ patientId }: { patientId: string }) {
         {selected ? (
           <State resource={messages}>
             {messages.data?.length === 0 && (
-              <PatientFileEmpty>{emptyDataText(ar)}</PatientFileEmpty>
+              <PatientFileEmpty>
+                {emptyDataText(ar, "patientConversationMessages")}
+              </PatientFileEmpty>
             )}
             {(messages.data || []).map((message) => (
               <article className="file-message" key={message.id}>

@@ -61,6 +61,7 @@ async function unsavedMeasurementFixture(page: Page, lang: "ar" | "en") {
   const permissions = ["settings.create", "settings.manage", "settings.delete"];
   let version = 0;
   let value: any = structuredClone(defaults);
+  const writes: any[] = [];
   await page.routeWebSocket("**/api/v1/staff/events", () => {});
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -95,6 +96,7 @@ async function unsavedMeasurementFixture(page: Page, lang: "ar" | "en") {
       route.request().method() === "PUT"
     ) {
       const body = route.request().postDataJSON();
+      writes.push(body);
       if (
         body.version !== version ||
         !body.value.fields.some((field: any) => field.key === "chiefComplaint")
@@ -120,7 +122,83 @@ async function unsavedMeasurementFixture(page: Page, lang: "ar" | "en") {
   });
   await page.goto("/staff/admin/vitals");
   await expect(page.locator(".vitals-settings-form")).toBeVisible();
+  return { writes };
 }
+
+for (const { lang, width, theme } of [
+  { lang: "ar", width: 1440, theme: "light" },
+  { lang: "en", width: 1440, theme: "dark" },
+  { lang: "ar", width: 390, theme: "dark" },
+  { lang: "en", width: 390, theme: "light" },
+  { lang: "ar", width: 320, theme: "light" },
+] as const)
+  test(`fixed measurement cards stay in Measurements and fit compact cards at ${width}px ${lang} ${theme}`, async ({
+    page,
+  }, testInfo) => {
+    const ar = lang === "ar";
+    await page.setViewportSize({ width, height: 950 });
+    await page.addInitScript(
+      (theme) => localStorage.setItem("praxisrx-theme", theme),
+      theme,
+    );
+    const f = await unsavedMeasurementFixture(page, lang);
+    const catalog = page.locator(".vitals-system-catalog");
+    await expect(catalog).toHaveCount(0);
+    await page
+      .getByRole("tab", { name: ar ? "القياسات" : "Measurements", exact: true })
+      .click();
+    await expect(
+      page.getByRole("tabpanel").locator(".vitals-system-catalog"),
+    ).toBeVisible();
+    const cards = catalog.locator("li");
+    await expect(cards).toHaveCount(4);
+    for (const card of await cards.all()) {
+      const box = (await card.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(200);
+      expect(box.width).toBeLessThanOrEqual(228);
+      expect(box.height).toBeLessThanOrEqual(190);
+      expect(box.height).toBeLessThan(box.width);
+    }
+    const height = cards.filter({
+      has: page.getByRole("heading", {
+        name: ar ? "الطول / القامة" : "Length / height",
+        exact: true,
+      }),
+    });
+    const details = height.getByRole("button", {
+      name: ar ? "عرض التفاصيل" : "View details",
+      exact: true,
+    });
+    await details.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText(
+      ar ? "وضع قياس الطول" : "Height posture",
+    );
+    await expect(dialog).toContainText(
+      ar ? "واقف / مستلقي" : "Standing / Recumbent",
+    );
+    await expect(dialog).toContainText("height");
+    await expect(
+      dialog.locator("input,select,textarea,[type=submit]"),
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(details).toBeFocused();
+    await page.screenshot({
+      path: testInfo.outputPath(`fixed-${width}-${lang}-${theme}.png`),
+      fullPage: true,
+    });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page
+      .getByRole("tab", { name: ar ? "الشكوى" : "Complaint", exact: true })
+      .click();
+    await expect(catalog).toHaveCount(0);
+    expect(f.writes).toEqual([]);
+  });
 
 for (const lang of ["ar", "en"] as const) {
   const ar = lang === "ar";
@@ -132,12 +210,19 @@ for (const lang of ["ar", "en"] as const) {
     await unsavedMeasurementFixture(page, lang);
     const form = page.locator(".vitals-settings-form");
     const fixed = page.locator(".vitals-system-catalog");
+    await expect(fixed).toHaveCount(0);
+    await page
+      .getByRole("tab", { name: ar ? "القياسات" : "Measurements", exact: true })
+      .click();
     for (const name of ar
       ? ["الوزن", "الطول / القامة", "محيط الرأس", "مؤشر كتلة الجسم"]
       : ["Weight", "Length / height", "Head circumference", "Body mass index"])
       await expect(
         fixed.getByRole("heading", { name, exact: true }),
       ).toBeVisible();
+    await page
+      .getByRole("tab", { name: ar ? "الشكوى" : "Complaint", exact: true })
+      .click();
     await expect(
       page.getByRole("tab", { name: ar ? "الشكوى" : "Complaint", exact: true }),
     ).toHaveAttribute("aria-selected", "true");

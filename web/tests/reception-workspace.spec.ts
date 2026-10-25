@@ -164,7 +164,7 @@ test("new patient opens standalone demographics after an existing visit draft", 
     .click();
   const previous = page.getByRole("dialog");
   await previous
-    .getByRole("combobox", { name: "Search child", exact: true })
+    .getByRole("combobox", { name: "Search patient", exact: true })
     .fill("Nour");
   await previous.getByRole("option").filter({ hasText: "Little Nour" }).click();
   await expect(

@@ -1,12 +1,63 @@
 package operations
 
 import (
+	"context"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/misktech/praxisrx/internal/core"
 )
+
+// Read-only validation for both independent create and edit grants. The number
+// stays in the request body, and the response never discloses its owner's file.
+func (s *Service) checkPatientNationalID(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		NationalID string `json:"nationalId"`
+		PatientID  string `json:"patientId,omitempty"`
+	}
+	if err := core.Decode(r, &in); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	input := patientInput{NationalID: &in.NationalID}
+	if err := s.resolvePatientNationalID(&input); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	if in.PatientID != "" {
+		if !core.ActorFrom(r.Context()).Can("patients.register") {
+			core.Fail(w, r, core.E("forbidden", 403))
+			return
+		}
+		if err := existsPatient(r.Context(), s.e.DB, in.PatientID); err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+	}
+	if err := requireUniquePatientNationalID(r.Context(), s.e.DB, in.PatientID, patientNationalID(input)); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	core.Reply(w, 200, map[string]bool{"available": true})
+}
+
+func requireUniquePatientNationalID(ctx context.Context, q queryer, patientID, nationalID string) error {
+	if nationalID == "" {
+		return nil
+	}
+	var exists bool
+	// Merged sources are the same patient identity; keep their historical IDs
+	// usable on the surviving file while reserving them against other families.
+	if err := q.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM patients WHERE national_id=? AND id NOT IN "+staffPatientFamily+")", nationalID, patientID).Scan(&exists); err != nil {
+		return err
+	}
+	if exists {
+		return core.E("duplicate_national_id", 409)
+	}
+	return nil
+}
 
 func patientNationalID(in patientInput) string {
 	if in.NationalID == nil {

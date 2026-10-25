@@ -316,7 +316,11 @@ function VisitRefundRequest({
         </PreparationForm>
       ) : (
         <>
-          {ready && <p>{emptyDataText(ar)}</p>}
+          {ready && (
+            <p data-empty-state="true">
+              {emptyDataText(ar, "visitRefundablePayments")}
+            </p>
+          )}
           <button type="button" disabled>
             {ar ? "تقديم طلب استرداد" : "Submit refund request"}
           </button>

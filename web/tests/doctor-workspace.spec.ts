@@ -27,6 +27,108 @@ function doctorHome(page: Page, lang: "ar" | "en" = "en") {
   });
 }
 
+for (const lang of ["ar", "en"] as const)
+  for (const width of [390, 1440])
+    test(`doctor ${lang} opens the shared patients application at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const { child, writes } = await doctor(page, {
+        lang,
+        permissions: ["patients.read"],
+      });
+      const nav = page.locator(".doctor-app-cards");
+      await nav
+        .getByRole("button", {
+          name: lang === "ar" ? "المرضى" : "Patients",
+          exact: true,
+        })
+        .click();
+      await expect(page).toHaveURL(/\/staff\/patients$/);
+      await expect(page.locator(".patient-directory")).toContainText(
+        child.name,
+      );
+      await expect(
+        page.getByRole("button", {
+          name: lang === "ar" ? "إضافة مريض" : "Add patient",
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      await page.getByRole("row").filter({ hasText: child.name }).click();
+      await expect(page.locator(".patient-profile")).toContainText(child.phone);
+      await expect(
+        page.locator(".patient-profile .patient-edit-button"),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("button", {
+          name: lang === "ar" ? "فتح السجل السريري" : "Open clinical record",
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      await page.reload();
+      await expect(page).toHaveURL(/\/staff\/patients$/);
+      await expect(page.locator(".patient-directory")).toContainText(
+        child.name,
+      );
+      await page.screenshot({
+        path: test.info().outputPath(`doctor-patients-${lang}-${width}.png`),
+        fullPage: true,
+      });
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await doctorHome(page, lang).click();
+      await expect(
+        nav.getByRole("button", {
+          name: lang === "ar" ? "المرضى" : "Patients",
+          exact: true,
+        }),
+      ).toBeVisible();
+      expect(writes).toEqual([]);
+    });
+
+test("doctor patients keeps creation and editing behind their existing grants", async ({
+  page,
+}) => {
+  const { child, writes } = await doctor(page, {
+    permissions: [
+      "patients.read",
+      "patients.create",
+      "patients.register",
+      "appointments.manage",
+    ],
+  });
+  await page
+    .locator(".doctor-app-cards")
+    .getByRole("button", { name: "Patients", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Add patient", exact: true }),
+  ).toBeVisible();
+  const request = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return (
+      url.pathname === "/api/v1/staff/patients" &&
+      url.searchParams.get("search") === child.name
+    );
+  });
+  await page
+    .locator(".patient-directory")
+    .getByRole("textbox", { name: "Search", exact: true })
+    .fill(child.name);
+  await request;
+  await page.getByRole("row").filter({ hasText: child.name }).click();
+  await expect(
+    page.locator(".patient-profile .patient-edit-button"),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Book for this child", exact: true }),
+  ).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
 async function doctor(
   page: Page,
   options: {
@@ -445,7 +547,7 @@ for (const lang of ["ar", "en"] as const) {
     const { writes } = await doctor(page, { lang });
     const nav = page.locator(".doctor-app-cards");
     await expect(page.locator(".staff-home .doctor-app-cards")).toBeVisible();
-    await expect(nav.getByRole("button")).toHaveCount(2);
+    await expect(nav.getByRole("button")).toHaveCount(3);
     await expect(
       nav.getByRole("button", {
         name: lang === "ar" ? "الرسائل" : "Messages",
@@ -515,7 +617,7 @@ test("doctor cards respect grants and remain accessible on a phone", async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await doctor(page, { permissions: ["patients.read", "clinical.write"] });
-  await expect(page.locator(".doctor-app-cards button")).toHaveCount(2);
+  await expect(page.locator(".doctor-app-cards button")).toHaveCount(3);
   await expect(page.locator(".doctor-app-cards")).not.toContainText(
     "Appointments",
   );
@@ -569,7 +671,7 @@ for (const lang of ["ar", "en"] as const) {
     ).toHaveCount(0);
     await page
       .getByRole("tab", {
-        name: lang === "ar" ? "الزيارات السريرية" : "Clinical visits",
+        name: lang === "ar" ? "تفاصيل الزيارات" : "Visit details",
         exact: true,
       })
       .click();
@@ -582,7 +684,7 @@ for (const lang of ["ar", "en"] as const) {
       page.locator(".patient-file-search").getByRole("combobox"),
     ).toHaveValue(child.name);
     await expect(page.getByRole("tab", { selected: true })).toHaveText(
-      lang === "ar" ? "الزيارات السريرية" : "Clinical visits",
+      lang === "ar" ? "تفاصيل الزيارات" : "Visit details",
     );
     await expect(page.getByRole("tabpanel")).toContainText(
       designVisit.chiefComplaint,
@@ -638,6 +740,14 @@ test("write-only doctor cannot open patient files without a file grant", async (
   await page.goto("/staff/patient-file");
   await expect(page).toHaveURL(/\/staff\/dashboard$/);
   await expect(page.locator(".patient-file")).toHaveCount(0);
+  await page.goto("/staff/patients");
+  await expect(page).toHaveURL(/\/staff\/dashboard$/);
+  await expect(page.locator(".doctor-patients")).toHaveCount(0);
+  await expect(
+    page
+      .locator(".doctor-app-cards")
+      .getByRole("button", { name: "Patients", exact: true }),
+  ).toHaveCount(0);
   expect(
     reads.some((path) =>
       /\/(patients|visits|records|clinical-profiles)(?:\/|$)/.test(path),
@@ -654,7 +764,7 @@ for (const lang of ["ar", "en"] as const)
       await page.setViewportSize({ width, height: 844 });
       await doctor(page, { lang });
       const nav = page.locator(".doctor-app-cards");
-      await expect(nav.getByRole("button")).toHaveCount(2);
+      await expect(nav.getByRole("button")).toHaveCount(3);
       for (const app of await nav.getByRole("button").all()) {
         await app.click();
         if (new URL(page.url()).pathname === "/staff/clinical") {
@@ -757,12 +867,12 @@ test("a doctor can reselect a room patient and retain an unsaved examination aft
     .click();
   await expect(history).toHaveValue("Unsaved note retained");
 });
-for (const removed of ["patients", "appointments"])
+for (const removed of ["appointments"])
   test("removed doctor " + removed + " link returns home", async ({ page }) => {
     const { writes } = await doctor(page);
     await page.goto("/staff/" + removed);
     await expect(page).toHaveURL(/\/staff\/dashboard$/);
-    await expect(page.locator(".doctor-app-cards button")).toHaveCount(2);
+    await expect(page.locator(".doctor-app-cards button")).toHaveCount(3);
     await expect(
       page.locator(".doctor-patients,.doctor-appointments"),
     ).toHaveCount(0);
@@ -861,7 +971,7 @@ for (const lang of ["ar", "en"] as const) {
         rooms: roomVisits.map((visit) => ({ ...visit, visitId: visit.id })),
       },
     });
-    await expect(page.locator(".doctor-app-cards button")).toHaveCount(3);
+    await expect(page.locator(".doctor-app-cards button")).toHaveCount(4);
     await expect(page.locator(".doctor-home-room-row")).toHaveCount(2);
     await expect(page.locator(".doctor-home-waiting-row")).toHaveCount(4);
     await page.screenshot({

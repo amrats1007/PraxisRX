@@ -162,6 +162,7 @@ export function ProfileSummary({ profile: p }: { profile: Row }) {
         : {status(p.allergyAssessment)}
       </p>
       <Rows
+        emptyContext="clinicalAllergyEntries"
         rows={p.allergies || []}
         columns={[
           { key: "name", title: lang === "ar" ? "المسبب" : "Allergen" },
@@ -179,6 +180,7 @@ export function ProfileSummary({ profile: p }: { profile: Row }) {
         : {status(p.conditionAssessment)}
       </p>
       <Rows
+        emptyContext="clinicalChronicConditionEntries"
         rows={p.chronicConditions || []}
         columns={[
           { key: "name", title: lang === "ar" ? "المرض" : "Condition" },
@@ -383,7 +385,14 @@ function ProfileForm({
         <span />
       </div>
       {rows.length === 0 && (
-        <p className="medical-history-empty">{emptyDataText(lang === "ar")}</p>
+        <p data-empty-state="true" className="medical-history-empty">
+          {emptyDataText(
+            lang === "ar",
+            keys.includes("reaction")
+              ? "clinicalAllergyEntries"
+              : "clinicalChronicConditionEntries",
+          )}
+        </p>
       )}
       {rows.map((row, i) => (
         <div className="clinical-history-row medical-history-entry-row" key={i}>
@@ -782,7 +791,9 @@ function ProfileForm({
             )}
           </div>
           {!fields.length && (
-            <p className="muted">{emptyDataText(lang === "ar")}</p>
+            <p data-empty-state="true" className="muted">
+              {emptyDataText(lang === "ar", "clinicalHistoryFieldsUnavailable")}
+            </p>
           )}
           <HistoryArchive
             entries={retainedEntries}

@@ -60,7 +60,7 @@ export function ExternalResultForm({
           const x = await checkedExternalResult(id, patientId, visitId);
           if (result && x.sourceId !== result.id)
             throw new Error(
-              "Correction must be the child of this original result",
+              "Correction must be linked to this original result",
             );
           return x;
         },

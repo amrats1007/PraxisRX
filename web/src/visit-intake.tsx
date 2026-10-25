@@ -1,4 +1,5 @@
 import { loadingDataText } from "./i18n";
+import { ResourceLoadingText } from "./resource-loading-boundary";
 import {
   orderedMeasurementFields,
   orderedMeasurementEntries,
@@ -136,8 +137,13 @@ export function VisitIntake({
   const intake = r.data?.intake;
   if (!intake)
     return (
-      <p role={r.error ? "alert" : undefined}>
-        {r.error || loadingDataText(ar)}
+      <p
+        role={r.error ? "alert" : clinical ? "status" : undefined}
+        aria-label={!r.error && clinical ? loadingDataText(ar) : undefined}
+      >
+        {r.error || (
+          <ResourceLoadingText>{loadingDataText(ar)}</ResourceLoadingText>
+        )}
       </p>
     );
   const observations = parse(intake.observations) || {},

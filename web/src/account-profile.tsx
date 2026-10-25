@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, LockKeyhole, UserRound } from "lucide-react";
+import { LockKeyhole, UserRound } from "lucide-react";
 import { api, type Row } from "./api";
 import { CommandForm, State, useApp, useResource } from "./ui";
 import { PasswordChange } from "./auth";
@@ -10,12 +10,10 @@ import "./account-profile.css";
 
 export function AccountProfile({
   workspace,
-  onBack,
   onUpdated,
   onAuthUpdated,
 }: {
   workspace: string;
-  onBack: () => void;
   onUpdated: (profile: Row) => void;
   onAuthUpdated: (result: Row) => void;
 }) {
@@ -41,7 +39,6 @@ export function AccountProfile({
     !!access.state && !access.state.closed && !access.pending && !access.error;
   const name = String(profile.data?.name || actor?.name || "—");
   const initial = Array.from(name.trim())[0];
-  const Arrow = ar ? ArrowLeft : ArrowRight;
   return (
     <section
       className="account-profile"
@@ -82,10 +79,6 @@ export function AccountProfile({
               <dd>{workspace}</dd>
             </div>
           </dl>
-          <button type="button" onClick={onBack}>
-            {ar ? "العودة إلى مساحة العمل" : "Back to workspace"}
-            <Arrow size={20} aria-hidden="true" />
-          </button>
         </aside>
         <div className="account-profile-content">
           <div

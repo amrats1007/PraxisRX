@@ -4781,6 +4781,22 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "recordId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "testOrderId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -7507,7 +7523,9 @@
             "description": "workday returns operational counts, queue and rooms without lifetime patient or financial totals; omission retains the full dashboard",
             "schema": {
               "type": "string",
-              "enum": ["workday"]
+              "enum": [
+                "workday"
+              ]
             }
           },
           {
@@ -26405,6 +26423,273 @@
         "x-permission": "appointments.manage",
         "description": "Inclusive date range, maximum 93 days. Availability is informational; writes recheck current policy transactionally. Guardians can only query guardianRequest and receive no staff rules, holiday names or booking details. Day mode evaluates the named holiday date. Timed mode makes a civil date selectable if any part of that date allows the action; the selected interval is checked separately against saved workday boundaries with an exclusive end. With startAt only, visitType/priority infer the current configured duration; without visitType only the instant is checked."
       }
+    },
+    "/api/v1/staff/patients/national-id-check": {
+      "post": {
+        "operationId": "POST_api_v1_staff_patients_national_id_check",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Check national ID availability without disclosing patient details or writing data",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "National ID belongs to another patient identity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "patients.register",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "nationalId"
+                ],
+                "properties": {
+                  "nationalId": {
+                    "type": "string",
+                    "maxLength": 14
+                  },
+                  "patientId": {
+                    "type": "string",
+                    "description": "Existing active patient being edited; requires patient edit permission"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/patients/{id}/merge-visits": {
+      "get": {
+        "operationId": "GET_api_v1_staff_patients_id_merge_visits",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Read paginated scheduling history from both merge identity families without clinical or financial details",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "targetId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 200
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000000,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            },
+            "headers": {
+              "X-Has-More": {
+                "description": "Further authorized records exist",
+                "schema": {
+                  "type": "boolean"
+                }
+              },
+              "X-Page-Limit": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Page-Offset": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "patients.merge",
+        "description": "Read scheduling metadata from both original patient identity families, including closed visits and bookings not already represented by an attended visit. Paginated; requires patient-read and merge permissions. Does not include clinical records, financial data, or a merge review fingerprint.",
+        "x-required-all-permissions": [
+          "patients.read",
+          "patients.merge"
+        ]
+      }
     }
   },
   "components": {
@@ -26456,7 +26741,7 @@
           "headCircumference",
           "bmi"
         ],
-        "description": "Metric fixes the unit: kg, cm, cm and kg/m² respectively; units cannot be configured. Ages are months."
+        "description": "Metric fixes the unit: kg, cm, cm and kg/mآ² respectively; units cannot be configured. Ages are months."
       },
       "GrowthReference": {
         "type": "object",

@@ -200,11 +200,7 @@ export function MeasurementInputGroup({
                 }
               : { defaultValue: fallback })}
           >
-            <option value="">
-              {ar
-                ? "حدد وضع القياس الفعلي"
-                : "Choose the actual measurement posture"}
-            </option>
+            <option value="" hidden disabled />
             <option value="standing">{ar ? "واقف" : "Standing"}</option>
             <option value="recumbent">{ar ? "مستلقي" : "Recumbent"}</option>
           </select>

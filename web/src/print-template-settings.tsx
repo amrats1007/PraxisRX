@@ -58,6 +58,7 @@ export function PrintLayouts() {
       <Card title={ar ? "قوالب الطباعة" : "Print layouts"}>
         <State resource={templates}>
           <Rows
+            emptyContext="printLayouts"
             rows={templates.data || []}
             onSelect={choose}
             columns={[

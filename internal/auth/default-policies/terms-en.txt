@@ -2,7 +2,7 @@
 The clinic uses PraxisRX to provide clinic information, organise appointments and communication, and make services and records available according to account permissions. The clinic provides medical care and is responsible for its services and clinical decisions. PraxisRX is a tool for organising those services.
 
 2. Accounts and guardians
-Provide accurate, current information and use your own account. If you use services for a child or another person, you must be authorised to do so. The clinic may verify your identity and your authority as a guardian or legal representative before releasing information. Creating an account does not automatically grant access to any patient's records.
+Provide accurate, current information and use your own account. If you use services for a patient or another person, you must be authorised to do so. The clinic may verify your identity and your authority as a guardian or legal representative before releasing information. Creating an account does not automatically grant access to any patient's records.
 
 3. Account security and responsible use
 Keep your password private, sign out of shared devices, and tell the clinic if you suspect unauthorised use. Do not share staff login credentials, access information without permission, or disrupt the system. Communicate respectfully and do not submit another person's information without an appropriate basis.

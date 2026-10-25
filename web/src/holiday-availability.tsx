@@ -1,4 +1,5 @@
 import { loadingDataText } from "./i18n";
+import { ResourceLoadingText } from "./resource-loading-boundary";
 import { useEffect, useId, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { api, ApiError } from "./api";
@@ -490,7 +491,12 @@ export function HolidayDateField({
           </small>
         </section>
       )}
-      <div id={`${id}-status`} className="holiday-status" role="status">
+      <div
+        id={`${id}-status`}
+        className="holiday-status"
+        role="status"
+        aria-label={availability.loading ? loadingDataText(ar) : undefined}
+      >
         {availability.error ? (
           <span className="holiday-error">
             {ar
@@ -501,7 +507,9 @@ export function HolidayDateField({
             </button>
           </span>
         ) : availability.loading ? (
-          <span>{loadingDataText(ar)}</span>
+          <ResourceLoadingText>
+            <span>{loadingDataText(ar)}</span>
+          </ResourceLoadingText>
         ) : (
           message ||
           (selection.holiday ? (

@@ -38,6 +38,17 @@ for (const lang of ["ar", "en"] as const) {
     await expect(header).toHaveAttribute("data-doctor", "true");
     await header.locator(".system-header-workspace-home").click();
     await expect(page.locator(".doctor-home")).toBeVisible();
+    await page
+      .locator(".doctor-app-cards")
+      .getByRole("button", { name: ar ? "المرضى" : "Patients", exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/staff\/patients\?workspace=doctor$/);
+    await expect(page.locator(".doctor-patients")).toBeVisible();
+    await page.reload();
+    await expect(header).toHaveAttribute("data-doctor", "true");
+    await expect(page.locator(".doctor-patients")).toBeVisible();
+    await header.locator(".system-header-workspace-home").click();
+    await expect(page.locator(".doctor-home")).toBeVisible();
     await header
       .getByRole("button", {
         name: ar ? "فتح مساحة الاستقبال" : "Open reception workspace",

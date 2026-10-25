@@ -42,10 +42,11 @@ func init() {
 		{[]string{"username_unavailable"}, "اسم المستخدم غير متاح؛ اختر اسماً آخر", "Choose another username"},
 		{[]string{"policy_acknowledgement_required"}, "راجع أحدث نسخ الشروط والخصوصية والاسترداد ثم وافق عليها", "Review and acknowledge the current terms, privacy and refund policies"},
 		{[]string{"reason_required", "credential_reason_required", "identity_reason_required", "late_arrival_reason_required", "discrepancy_reason_required", "result_revision_reason_required"}, "أدخل سبباً واضحاً لتسجيل هذا الإجراء", "Record a clear reason for this action"},
-		{[]string{"verification_visit_required", "verification_visit_invalid", "identity_evidence_required", "guardian_identity_required"}, "تحقّق من هوية ولي الأمر وصلته بالطفل أثناء زيارة فعلية للعيادة، وحدد الزيارة والدليل", "Verify guardian identity and relationship in person, then select the attended visit and record the evidence"},
+		{[]string{"verification_visit_required", "verification_visit_invalid", "identity_evidence_required", "guardian_identity_required"}, "تحقّق من هوية ولي الأمر وصلته بالمريض أثناء زيارة فعلية للعيادة، وحدد الزيارة والدليل", "Verify guardian identity and relationship in person, then select the attended visit and record the evidence"},
 		{[]string{"binding_exists"}, "العلاقة موثقة بالفعل؛ راجع العلاقات المسجّلة", "This relationship is already verified; review the existing bindings"},
 		{[]string{"binding_resolution_required", "invalid_binding_resolution"}, "راجع تعارضات علاقات أولياء الأمور وحدد تفويض كل سجل قبل الدمج", "Resolve guardian relationship permissions for each source record before merging"},
 		{[]string{"possible_duplicate"}, "يوجد سجل محتمل التكرار.", "A possible duplicate record exists."},
+		{[]string{"duplicate_national_id"}, "الرقم القومي مسجل لمريض آخر. لا يمكن تكراره؛ راجع الرقم أو افتح ملف المريض المسجل.", "This national ID is registered to another patient. Check the ID or open the existing patient file."},
 		{[]string{"invalid_national_id"}, "راجع الرقم القومي؛ يجب أن يتكون من 14 رقمًا ويتضمن تاريخ ميلاد صحيحًا", "Check the national ID: enter 14 digits containing a valid birth date"},
 		{[]string{"merged_patient"}, "تم دمج هذا السجل؛ افتح السجل الموحد لعمل الموظفين", "Open the canonical patient record for further staff work"},
 		{[]string{"date_of_birth_required", "invalid_date_of_birth"}, "أدخل تاريخ ميلاد صحيحاً؛ الهوية المؤقتة تتطلب سبباً موثقاً", "Enter a valid date of birth; a temporary identity requires a documented reason"},
@@ -101,7 +102,7 @@ func init() {
 		{[]string{"physical_test_required", "physical_test_confirmation_required", "published_template_required"}, "راجع المعاينة واطبع اختباراً بالحجم الفعلي ثم أكّد المحاذاة قبل نشر القالب", "Preview and test-print at actual size, then confirm alignment before publishing the template"},
 		{[]string{"invalid_layout", "layout_overflow_or_invalid", "clinical_field_missing_in_template"}, "راجع أبعاد الورق ومواضع الحقول؛ تأكد من احتواء النصوص السريرية دون قص", "Check paper geometry and field positions so clinical text fits without clipping"},
 		{[]string{"date_range_required", "bounded_date_range_required", "invalid_dates", "report_too_large_narrow_dates"}, "حدد نطاق تواريخ أصغر وصحيحاً للتقرير", "Choose a valid, narrower date range"},
-		{[]string{"invalid_member", "staff_recipient_required"}, "اختر موظفاً مصرحاً له بالمراسلة وعلاقة طفل موثّقة عند الحاجة", "Select an authorized staff recipient and an active child relationship where required"},
+		{[]string{"invalid_member", "staff_recipient_required"}, "اختر موظفًا مصرحًا له بالمراسلة وعلاقة موثّقة بالمريض عند الحاجة", "Select an authorized staff recipient and an active patient relationship where required"},
 		{[]string{"artifact_integrity_failure", "vault_unavailable"}, "تعذر التحقق من المستند المحفوظ؛ تواصل مع المسؤول", "Contact the administrator to verify the retained document"},
 	}
 	for _, g := range groups {

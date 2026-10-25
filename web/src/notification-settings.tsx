@@ -989,7 +989,14 @@ function EventRules({
           </button>
         </div>
       </section>
-      {!visible.length && <p>{emptyDataText(ar)}</p>}
+      {!visible.length && (
+        <p data-empty-state="true">
+          {emptyDataText(
+            ar,
+            search ? "notificationEventTypeSearch" : "notificationEventTypes",
+          )}
+        </p>
+      )}
       {data.categories.map((category) => {
         const events = visible.filter(
           (event) => event.category === category.id,
@@ -997,11 +1004,7 @@ function EventRules({
         if (!events.length) return null;
         const categoryLabel = ar ? category.titleAr : category.titleEn;
         return (
-          <details
-            key={category.id}
-            className="notification-settings-category"
-            open
-          >
+          <details key={category.id} className="notification-settings-category">
             <summary>
               {categoryLabel} ({events.length})
             </summary>
@@ -1435,7 +1438,9 @@ function RecipientRules({
       )}
       {currentLookup && lookup.error && <p role="alert">{lookup.error}</p>}
       {!draft.rules.some((rule) => rule.recipient !== "everyone") && (
-        <p>{emptyDataText(ar)}</p>
+        <p data-empty-state="true">
+          {emptyDataText(ar, "notificationRecipientExceptions")}
+        </p>
       )}
       {draft.rules
         .filter((rule) => rule.recipient !== "everyone")
@@ -1749,7 +1754,21 @@ function DecisionHistory({
       )}
       {resource.loading && <p role="status">{loadingDataText(ar)}</p>}
       {resource.data && !resource.data.items.length && (
-        <p>{emptyDataText(ar)}</p>
+        <p data-empty-state="true">
+          {emptyDataText(
+            ar,
+            action ||
+              recipient ||
+              decision ||
+              read ||
+              presentation ||
+              from ||
+              to ||
+              before
+              ? "notificationDecisionMatches"
+              : "notificationDecisions",
+          )}
+        </p>
       )}
       {resource.data?.items.map((item) => (
         <article key={item.id} className="notification-settings-decision">

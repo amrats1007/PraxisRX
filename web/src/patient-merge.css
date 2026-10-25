@@ -304,6 +304,9 @@
   margin: 0;
   font-size: var(--font-size-label);
 }
+.merge-comparison > .merge-alert {
+  margin-block-start: 12px;
+}
 .merge-notice {
   color: var(--teal);
   margin: 0;
@@ -361,4 +364,242 @@
 .app-shell[data-reception="true"] .workspace-main:has(.patient-merge) {
   padding-top: 10px;
   padding-bottom: 10px;
+}
+
+.merge-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.merge-section-heading > div {
+  flex: 1;
+  min-width: 0;
+}
+.merge-section-heading h2 {
+  margin: 0;
+  color: var(--navy);
+  font-size: var(--font-size-body);
+  line-height: 1.6;
+}
+.merge-section-heading p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  line-height: 1.6;
+}
+.merge-section-count {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 10px;
+  color: var(--teal);
+  background: var(--teal-soft);
+}
+.merge-section-count {
+  min-width: 32px;
+  min-height: 32px;
+  font-weight: 700;
+}
+.merge-duplicate-list,
+.merge-visit-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.merge-visit-list {
+  align-items: start;
+  gap: 10px;
+}
+.merge-linked-visits .merge-section-heading {
+  margin-bottom: 12px;
+}
+.merge-duplicate-card:only-child {
+  grid-column: 1 / -1;
+}
+.patient-merge .merge-duplicate-card {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 16px;
+  text-align: start;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: none;
+  white-space: normal;
+}
+.patient-merge .merge-duplicate-card:hover,
+.patient-merge .merge-duplicate-card:focus-visible {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+.patient-merge .merge-family-card,
+.patient-merge .merge-reason-card {
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+}
+.merge-family-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.patient-merge .merge-family-card .merge-family-decisions {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 200px;
+}
+.merge-family-empty {
+  display: grid;
+  place-items: center;
+  gap: 12px;
+  margin: 0;
+  width: 100%;
+  min-height: 200px;
+  align-content: center;
+  text-align: center;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+}
+.merge-family-empty p {
+  margin: 0;
+}
+.patient-merge .merge-binding {
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.merge-binding + .merge-binding {
+  margin-top: 0;
+}
+.patient-merge .merge-binding textarea {
+  height: 80px;
+  min-height: 80px;
+  background: var(--surface);
+}
+.merge-binding-field-title {
+  background: var(--bg);
+}
+.patient-merge .reception-merge-reason {
+  display: flex;
+  flex: 1;
+}
+.patient-merge .reception-merge-reason textarea {
+  flex: 1;
+  min-height: 200px;
+  margin-top: 0;
+  line-height: 1.8;
+}
+.merge-visit-card {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--teal);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.merge-visit-card[data-side="source"] {
+  border-inline-start-color: var(--navy);
+}
+.merge-visit-card > header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.merge-visit-title {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  min-width: 100px;
+}
+.merge-visit-kind {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+.merge-visit-card h3 {
+  margin: 0;
+  color: var(--navy);
+  font-size: var(--font-size-label);
+  overflow-wrap: anywhere;
+}
+.merge-visit-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.merge-visit-badges .reception-pill {
+  min-height: 24px;
+  padding: 2px 6px;
+  gap: 4px;
+}
+.patient-merge .merge-visit-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: 10px 12px;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: var(--font-size-small);
+}
+.patient-merge .merge-visit-details > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-width: 0;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+}
+.merge-visit-details dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  line-height: 1.5;
+}
+.merge-visit-details dd {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+}
+.merge-visits-empty {
+  display: grid;
+  place-items: center;
+  min-height: 140px;
+  color: var(--muted);
+}
+.patient-merge .merge-notice {
+  padding: 14px 16px;
+  border: 1px solid var(--teal);
+  border-radius: 10px;
+  background: var(--teal-soft);
+  line-height: 1.8;
+}
+.merge-result-reference {
+  display: block;
+  font-weight: 700;
+}
+@media (max-width: 850px) {
+  .merge-duplicate-list,
+  .merge-visit-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

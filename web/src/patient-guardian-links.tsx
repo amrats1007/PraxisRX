@@ -38,7 +38,7 @@ export function PatientGuardianLinks({
         >
           <p className="callout">
             {ar
-              ? "التحقق من العلاقة يحتاج حضور الطفل فعليًا ومراجعة الهوية في العيادة. طلب الحجز أو الموعد المستقبلي وحده لا يُثبت العلاقة."
+              ? "التحقق من العلاقة يحتاج حضور المريض فعليًا ومراجعة الهوية في العيادة. طلب الحجز أو الموعد المستقبلي وحده لا يُثبت العلاقة."
               : "Relationship verification requires actual attendance and identity review in the clinic. A booking request or future appointment alone is insufficient."}
           </p>
           {visitId && (

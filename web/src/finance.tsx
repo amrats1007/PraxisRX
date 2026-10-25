@@ -42,6 +42,7 @@ function PaymentAllocations({
           {money(r.data?.unallocatedMinor, lang)}
         </p>
         <Rows
+          emptyContext="paymentAllocations"
           rows={r.data?.allocations || []}
           columns={[
             {
@@ -274,7 +275,7 @@ export function Finance({
             <More
               resource={patients}
               label={
-                lang === "ar" ? "تحميل أطفال إضافيين" : "Load more children"
+                lang === "ar" ? "تحميل مرضى إضافيين" : "Load more patients"
               }
             />
           )}
@@ -376,6 +377,13 @@ export function Finance({
             >
               <State resource={payments}>
                 <Rows
+                  emptyContext={
+                    guardian && !patientId
+                      ? "guardianFinanceSelection"
+                      : patientId
+                        ? "patientSettledPayments"
+                        : "settledPayments"
+                  }
                   rows={payments.data || []}
                   onSelect={
                     !guardian && !administrative && can("payments.record")
@@ -496,6 +504,13 @@ export function Finance({
           <Card title={lang === "ar" ? "الرسوم" : "Charges"}>
             <State resource={charges}>
               <Rows
+                emptyContext={
+                  guardian && !patientId
+                    ? "guardianFinanceSelection"
+                    : patientId
+                      ? "patientCharges"
+                      : "charges"
+                }
                 rows={charges.data || []}
                 columns={[
                   { key: "description", title: t("description") },
@@ -1049,6 +1064,7 @@ export function Stock({
           title={lang === "ar" ? "الدفعات والتوريدات" : "Lots and receipts"}
         >
           <Rows
+            emptyContext="stockLots"
             rows={list(r.data?.lots)}
             columns={[
               {
@@ -1085,6 +1101,7 @@ export function Stock({
       {(show("containers") || show("reconciliation") || show("movements")) && (
         <Card title={lang === "ar" ? "العبوات" : "Containers"}>
           <Rows
+            emptyContext="stockContainers"
             rows={list(r.data?.containers)}
             onSelect={setSelected}
             columns={[
@@ -1235,6 +1252,7 @@ export function Stock({
         >
           <State resource={movements}>
             <Rows
+              emptyContext="stockMovements"
               rows={movements.data || []}
               columns={[
                 {

@@ -227,8 +227,8 @@ export function Landing({ clinic }: { clinic: Row }) {
                 lang={lang}
                 description={
                   arabic
-                    ? "تعرّف على أيام العمل وأوقات استقبال الأطفال في العيادة."
-                    : "See the clinic’s working days and hours for children’s visits."
+                    ? "تعرّف على أيام العمل وأوقات استقبال المرضى في العيادة."
+                    : "See the clinic’s working days and hours for patients’ visits."
                 }
               />
             </div>
@@ -251,8 +251,8 @@ export function Landing({ clinic }: { clinic: Row }) {
               </h2>
               <p>
                 {arabic
-                  ? "تعرّف على خدمات العيادة لرعاية طفلك ومتابعة صحته."
-                  : "Explore clinic services to care for your child and monitor their health."}
+                  ? "تعرّف على خدمات العيادة لرعاية المريض ومتابعة صحته."
+                  : "Explore clinic services to care for a linked patient and monitor their health."}
               </p>
             </div>
           </div>
@@ -277,13 +277,13 @@ export function Landing({ clinic }: { clinic: Row }) {
           </span>
           <h2 id="landing-benefits-title">
             {arabic
-              ? "رعاية طفلك، بخطوات أسهل"
-              : "A simpler way to follow your child’s care"}
+              ? "رعاية المريض، بخطوات أسهل"
+              : "A simpler way to follow the patient’s care"}
           </h2>
           <p>
             {arabic
-              ? "كل ما يخص رعاية طفلك، في مكان واحد."
-              : "Your child’s care, in one place."}
+              ? "كل ما يخص رعاية المريض، في مكان واحد."
+              : "The patient’s care, in one place."}
           </p>
           <p>
             {arabic
@@ -292,8 +292,8 @@ export function Landing({ clinic }: { clinic: Row }) {
           </p>
           <p>
             {arabic
-              ? "تابع رعاية طفلك من خلال حسابك."
-              : "Follow your child’s care through your account."}
+              ? "تابع رعاية المريض من خلال حسابك."
+              : "Follow the patient’s care through your account."}
           </p>
         </div>
         <div className="landing-benefit-grid">

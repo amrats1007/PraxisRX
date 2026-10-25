@@ -1,5 +1,6 @@
 import { loadingDataText } from "./i18n";
-import { useContext, useEffect, useRef, useState } from "react";
+import { ResourceLoadingText } from "./resource-loading-boundary";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { FormEditingContext } from "./form-record-state";
 import { api } from "./api";
 import { useApp, useResource } from "./ui";
@@ -29,10 +30,28 @@ export function useDataLock(target: DataResource | null) {
   const resource = useResource<DataLockState>(
     target ? `/staff/data-access?${query}` : null,
   );
-  const { epochs, changed } = useApp();
+  const { epochs, changed, accessRevision } = useApp();
   const epoch = epochs["data-access"] || 0;
+  const verificationKey = JSON.stringify([query, epoch, accessRevision]);
+  const [verifiedKey, setVerifiedKey] = useState<string | null>(null);
+  const state = resource.data;
+  useEffect(() => {
+    if (resource.error) setVerifiedKey(null);
+    else if (!resource.fetching && state && typeof state.closed === "boolean")
+      setVerifiedKey(verificationKey);
+  }, [resource.error, resource.fetching, state, verificationKey]);
+  // Routine focus checks retain confirmed state. Known changes, failed reads
+  // and new records still require fresh confirmation before edits or closing.
+  const pending =
+    !!target &&
+    resource.fetching &&
+    (!state || verifiedKey !== verificationKey);
   const reload = useRef(resource.reload);
   reload.current = resource.reload;
+  const invalidate = useCallback(() => {
+    setVerifiedKey(null);
+    reload.current();
+  }, []);
   useEffect(() => {
     if (target) resource.reload();
   }, [epoch]);
@@ -43,20 +62,21 @@ export function useDataLock(target: DataResource | null) {
       if (document.visibilityState === "visible") refresh();
     };
     window.addEventListener("focus", refresh);
-    window.addEventListener("praxisrx-data-closed", refresh);
+    window.addEventListener("praxisrx-data-closed", invalidate);
     document.addEventListener("visibilitychange", visible);
     return () => {
       window.removeEventListener("focus", refresh);
-      window.removeEventListener("praxisrx-data-closed", refresh);
+      window.removeEventListener("praxisrx-data-closed", invalidate);
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [query]);
+  }, [query, invalidate]);
   const [busy, setBusy] = useState(false);
-  const state = resource.data;
   return {
     ...resource,
     state,
     busy,
+    pending,
+    reload: invalidate,
     writable:
       !target ||
       (!!state &&
@@ -64,10 +84,11 @@ export function useDataLock(target: DataResource | null) {
         !state.closed &&
         !resource.error &&
         !busy &&
-        !resource.fetching),
+        !pending),
     async setClosed(closed: boolean) {
-      if (!target || !state || busy) return;
+      if (!target || !state || busy || pending || resource.error) return;
       setBusy(true);
+      setVerifiedKey(null);
       try {
         await api("/staff/data-access", "POST", {
           ...target,
@@ -76,7 +97,7 @@ export function useDataLock(target: DataResource | null) {
         });
         changed();
       } finally {
-        resource.reload();
+        invalidate();
         setBusy(false);
       }
     },
@@ -107,8 +128,8 @@ export function DataLockControl({
     );
   if (!state || typeof state.closed !== "boolean")
     return (
-      <p className="muted" role="status">
-        {loadingDataText(ar)}
+      <p className="muted" role="status" aria-label={loadingDataText(ar)}>
+        <ResourceLoadingText>{loadingDataText(ar)}</ResourceLoadingText>
       </p>
     );
   return (
@@ -127,7 +148,7 @@ export function DataLockControl({
               ? `${state.closed ? (ar ? "فتح" : "Reopen") : ar ? "إغلاق" : "Close"} ${scopeLabel}`
               : undefined
           }
-          disabled={!online || lock.busy || lock.fetching}
+          disabled={!online || lock.busy || lock.pending}
           onClick={async () => {
             try {
               await lock.setClosed(!state.closed);

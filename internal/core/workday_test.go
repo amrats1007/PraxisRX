@@ -85,7 +85,7 @@ func TestSingleCutoffClosesAllStatusesAtSixAndRetainsHistory(t *testing.T) {
 	}
 }
 
-func TestSingleCutoffReplacesLegacyDefinitionAfterSavedBoundary(t *testing.T) {
+func TestSingleCutoffReplacesLegacyDefinitionForCurrentDate(t *testing.T) {
 	e, db := engine(t)
 	now := workdayTime("2026-10-26T13:00:00+03:00")
 	e.Now = func() time.Time { return now }
@@ -101,7 +101,7 @@ func TestSingleCutoffReplacesLegacyDefinitionAfterSavedBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	w, _ := core.ReadWorkday(t.Context(), db, now)
-	if w.NextDayAt != "2026-10-27T09:00:00Z" {
+	if w.NextDayAt != "2026-10-27T03:00:00Z" {
 		t.Fatal(w)
 	}
 	now = workdayTime("2026-10-27T12:00:00+03:00")
@@ -109,7 +109,7 @@ func TestSingleCutoffReplacesLegacyDefinitionAfterSavedBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	w, _ = core.ReadWorkday(t.Context(), db, now)
-	if w.Day != "2026-10-27" || w.StartsAt != "2026-10-27T09:00:00Z" || w.NextDayAt != "2026-10-28T03:00:00Z" {
+	if w.Day != "2026-10-27" || w.StartsAt != "2026-10-27T03:00:00Z" || w.NextDayAt != "2026-10-28T03:00:00Z" {
 		t.Fatal(w)
 	}
 	seedWorkdayVisit(t, db, "transition", "waiting", core.Time(now))

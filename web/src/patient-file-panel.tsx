@@ -32,5 +32,9 @@ export function PatientFilePanel({
 }
 
 export function PatientFileEmpty({ children }: { children: ReactNode }) {
-  return <p className="file-empty">{children}</p>;
+  return (
+    <p className="file-empty" data-empty-state="true">
+      {children}
+    </p>
+  );
 }

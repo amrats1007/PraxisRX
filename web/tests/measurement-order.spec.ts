@@ -196,9 +196,6 @@ for (const lang of ["ar", "en"] as const) {
             lang === "ar" ? "nameAr" : "nameEn"
           ],
       );
-    await expect(
-      page.locator("#administration .vitals-system-catalog h3"),
-    ).toHaveText(expectedLabels.slice(0, 4));
     await page
       .locator("#administration")
       .getByRole("tab", {
@@ -206,6 +203,9 @@ for (const lang of ["ar", "en"] as const) {
         exact: true,
       })
       .click();
+    await expect(
+      page.locator("#administration .vitals-system-catalog h3"),
+    ).toHaveText(expectedLabels.slice(0, 4));
     await expect(
       page.locator("#administration .vitals-settings-option strong"),
     ).toHaveText(expectedLabels.slice(4));

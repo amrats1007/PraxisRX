@@ -182,7 +182,7 @@ func (s *Service) visitList(w http.ResponseWriter, r *http.Request) {
 			args = append(args, v)
 		}
 	}
-	out, err := pageRows(w, r, s.e.DB, "SELECT v.*,"+core.VisitLifecycleFields("v")+",COALESCE((SELECT note FROM visit_doctor_notes WHERE visit_id=v.id),'') AS doctor_note,p.name AS patient_name,p.dob AS patient_dob,p.dob_estimated AS patient_dob_estimated,p.gender AS patient_gender,p.address AS patient_address,COALESCE(reg.source,a.source,'') AS source,COALESCE(reg.notes,a.notes,'') AS notes,COALESCE(origin.origin,'') AS registration_origin,"+patientNumberFields+visitPaymentFields+" FROM visits v JOIN patients p ON p.id=v.patient_id LEFT JOIN visit_registration reg ON reg.visit_id=v.id LEFT JOIN appointments a ON a.id=v.appointment_id LEFT JOIN visit_registration_origins origin ON origin.visit_id=v.id WHERE "+where+" ORDER BY v.created_at DESC,v.id DESC", args...)
+	out, err := pageRows(w, r, s.e.DB, "SELECT v.*,"+core.VisitLifecycleFields("v")+",COALESCE((SELECT note FROM visit_doctor_notes WHERE visit_id=v.id),'') AS doctor_note,p.name AS patient_name,p.dob AS patient_dob,p.dob_estimated AS patient_dob_estimated,p.gender AS patient_gender,p.address AS patient_address,bp.booking_day,bp.booking_order,a.start_at AS booking_start_at,a.status AS booking_status,COALESCE(reg.source,a.source,'') AS source,COALESCE(reg.notes,a.notes,'') AS notes,COALESCE(origin.origin,'') AS registration_origin,"+patientNumberFields+visitPaymentFields+" FROM visits v JOIN patients p ON p.id=v.patient_id LEFT JOIN visit_registration reg ON reg.visit_id=v.id LEFT JOIN appointments a ON a.id=v.appointment_id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id LEFT JOIN visit_registration_origins origin ON origin.visit_id=v.id WHERE "+where+" ORDER BY v.created_at DESC,v.id DESC", args...)
 	if err == nil {
 		err = addVisitRoomSessions(r.Context(), s.e.DB, out)
 	}
@@ -921,7 +921,7 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	projectVisits(queue, core.ActorFrom(ctx))
-	room, err := rows(ctx, s.e.DB, "SELECT rs.visit_id,v.patient_id,p.name AS patient_name,"+patientDetails+"v.priority,v.arrived_at,v.slot_at,v.created_at,COALESCE((SELECT origin FROM visit_registration_origins WHERE visit_id=v.id),'') AS registration_origin,rs.entered_at,"+patientNumberFields+" FROM room_sessions rs JOIN visits v ON v.id=rs.visit_id JOIN patients p ON p.id=v.patient_id WHERE rs.exited_at IS NULL AND "+core.OpenVisitSQL("v"))
+	room, err := rows(ctx, s.e.DB, "SELECT rs.visit_id,v.patient_id,p.name AS patient_name,"+patientDetails+"v.priority,v.arrived_at,v.slot_at,v.created_at,COALESCE((SELECT origin FROM visit_registration_origins WHERE visit_id=v.id),'') AS registration_origin,rs.entered_at,"+patientNumberFields+" FROM room_sessions rs JOIN visits v ON v.id=rs.visit_id JOIN patients p ON p.id=v.patient_id WHERE rs.exited_at IS NULL AND "+core.OpenVisitSQL("v")+" ORDER BY v.created_at DESC,v.id DESC")
 	if err != nil {
 		core.Fail(w, r, err)
 		return

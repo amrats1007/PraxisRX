@@ -1,4 +1,4 @@
-import { emptyDataText, loadingDataText } from "./i18n";
+import { emptyDataText } from "./i18n";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Table2 } from "lucide-react";
 import type { Row } from "./api";
@@ -189,9 +189,6 @@ function ComparisonContent({
     const at = visits.findIndex((row) => row.id === visit?.id);
     if (at >= 0) setPage(Math.floor(at / pageSize));
   }, [visit?.id, history.rows.length]);
-  const selected = series.find(
-    (point) => point.visit.id === (highlight || visit?.id),
-  );
   return (
     <div className="measurement-comparison-content" aria-busy={history.loading}>
       {dirty && (
@@ -199,13 +196,6 @@ function ComparisonContent({
           {ar
             ? "المقارنة تعرض القياسات المحفوظة؛ احفظ التعديلات لتحديثها."
             : "Comparison shows saved measurements. Save your changes to update it."}
-        </p>
-      )}
-      {history.loading && (
-        <p role="status">
-          {loadingDataText(ar)}{" "}
-          {ar ? "البيانات المعروضة جزئية…" : "Displayed data is partial…"}{" "}
-          {visits.length}
         </p>
       )}
       {history.error && (
@@ -234,7 +224,9 @@ function ComparisonContent({
         </div>
       )}
       {!history.loading && !history.error && !columns.length ? (
-        <p>{emptyDataText(ar)}</p>
+        <p data-empty-state="true">
+          {emptyDataText(ar, "clinicalComparisonMeasurements")}
+        </p>
       ) : (
         !!visits.length && (
           <>
@@ -367,22 +359,8 @@ function ComparisonContent({
                 onSelect={select}
               />
             ) : (
-              <p>{emptyDataText(ar)}</p>
-            )}
-            {selected?.value != null && (
-              <p role="status" className="measurement-comparison-point">
-                <bdi>
-                  {fileDateTime(clinicalVisitTime(selected.visit), lang)}
-                </bdi>{" "}
-                · {selected.visit.visitNumber || selected.visit.id}:{" "}
-                {selected.value} {unit}
-                {selected.measuredAt && (
-                  <>
-                    <br />
-                    {ar ? "وقت القياس: " : "Measured: "}
-                    <bdi>{fileDateTime(selected.measuredAt, lang)}</bdi>
-                  </>
-                )}
+              <p data-empty-state="true">
+                {emptyDataText(ar, "clinicalComparisonNumericMeasurements")}
               </p>
             )}
           </>
@@ -427,7 +405,12 @@ function ComparisonChart({
     observer.observe(element);
     return () => observer.disconnect();
   }, [hasPoints]);
-  if (!values.length) return <p>{emptyDataText(ar)}</p>;
+  if (!values.length)
+    return (
+      <p data-empty-state="true">
+        {emptyDataText(ar, "clinicalComparisonChartPoints")}
+      </p>
+    );
   const low = Math.min(...values),
     high = Math.max(...values),
     padding = (high - low) * 0.1 || Math.max(Math.abs(high) * 0.1, 1);

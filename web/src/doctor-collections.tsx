@@ -75,6 +75,27 @@ export function DoctorCollections({ clinic }: { clinic: Row }) {
     .filter((v) => tab !== "paid" || v.paidMinor > 0);
   const rows =
     tab === "refunds" ? refunds : tab === "movements" ? movements : shownVisits;
+  const hasFilters = Object.values(filters).some((value) => !!value.trim());
+  const detailEmptyContext =
+    tab === "refunds"
+      ? hasFilters
+        ? "collectionRefundMatches"
+        : "collectionRefunds"
+      : tab === "movements"
+        ? hasFilters
+          ? "collectionMovementMatches"
+          : "collectionMovements"
+        : tab === "paid"
+          ? hasFilters
+            ? "collectionPaidVisitMatches"
+            : "collectionPaidVisits"
+          : tab === "unpaid"
+            ? hasFilters
+              ? "collectionUnpaidVisitMatches"
+              : "collectionUnpaidVisits"
+            : hasFilters
+              ? "collectionVisitMatches"
+              : "collectionVisits";
   const pageCount = Math.max(1, Math.ceil(rows.length / 12)),
     currentPage = Math.min(page, pageCount),
     visible = rows.slice((currentPage - 1) * 12, currentPage * 12);
@@ -355,20 +376,6 @@ export function DoctorCollections({ clinic }: { clinic: Row }) {
           "نظرة شاملة على زيارات العيادة والمدفوعات والمبالغ المستردة.",
           "A clear overview of clinic visits, payments and refunds.",
         )}
-        actions={
-          <div className="collections-actions">
-            <button disabled={!ready} onClick={printReport}>
-              <Printer size={17} />
-              {text("طباعة التقرير", "Print report")}
-            </button>
-            <button disabled={!ready || exporting} onClick={exportReport}>
-              <Download size={17} />
-              {exporting
-                ? text("جارٍ التصدير…", "Exporting…")
-                : text("تصدير Excel", "Export Excel")}
-            </button>
-          </div>
-        }
       />
       <div className="collections-period">
         <div className="collections-presets">
@@ -429,6 +436,18 @@ export function DoctorCollections({ clinic }: { clinic: Row }) {
           {periodError}
         </p>
       )}
+      <div className="collections-actions">
+        <button disabled={!ready} onClick={printReport}>
+          <Printer size={17} />
+          {text("طباعة التقرير", "Print report")}
+        </button>
+        <button disabled={!ready || exporting} onClick={exportReport}>
+          <Download size={17} />
+          {exporting
+            ? text("جارٍ التصدير…", "Exporting…")
+            : text("تصدير Excel", "Export Excel")}
+        </button>
+      </div>
       <State resource={resource}>
         {report && (
           <>
@@ -596,8 +615,13 @@ export function DoctorCollections({ clinic }: { clinic: Row }) {
                       ))}
                       {groups.length === 0 && (
                         <tr>
-                          <td colSpan={6}>
-                            {text(emptyDataText(true), emptyDataText(false))}
+                          <td data-empty-state="true" colSpan={6}>
+                            {emptyDataText(
+                              ar,
+                              hasFilters
+                                ? "collectionVisitMatches"
+                                : "collectionVisits",
+                            )}
                           </td>
                         </tr>
                       )}
@@ -636,7 +660,14 @@ export function DoctorCollections({ clinic }: { clinic: Row }) {
                     </div>
                   ))}
                   {methods.length === 0 && (
-                    <p>{text(emptyDataText(true), emptyDataText(false))}</p>
+                    <p data-empty-state="true">
+                      {emptyDataText(
+                        ar,
+                        hasFilters
+                          ? "collectionPaymentMatches"
+                          : "collectionPaymentsByMethod",
+                      )}
+                    </p>
                   )}
                 </div>
                 <div className="collections-panel-bottom">
@@ -923,8 +954,11 @@ export function DoctorCollections({ clinic }: { clinic: Row }) {
                     {rows.length === 0 && (
                       <tr>
                         <td colSpan={10}>
-                          <p className="collections-empty">
-                            {text(emptyDataText(true), emptyDataText(false))}
+                          <p
+                            data-empty-state="true"
+                            className="collections-empty"
+                          >
+                            {emptyDataText(ar, detailEmptyContext)}
                           </p>
                         </td>
                       </tr>
@@ -1029,7 +1063,11 @@ export function DoctorCollections({ clinic }: { clinic: Row }) {
             ))}
           {!(report?.refunds || []).some(
             (r) => r.scopeId === selected.scopeId,
-          ) && <p>{text(emptyDataText(true), emptyDataText(false))}</p>}
+          ) && (
+            <p data-empty-state="true">
+              {emptyDataText(ar, "collectionVisitRefundHistory")}
+            </p>
+          )}
           <p className="collections-footnote">
             {text(
               "حالة الدفع بالاستقبال ليست إيصالًا ماليًا. راجع حركة التحصيل للاطلاع على الإيصالات والاستردادات المؤيدة بسجلات مالية.",

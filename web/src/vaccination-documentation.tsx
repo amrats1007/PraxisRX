@@ -168,7 +168,17 @@ function VaccinationEditor({
       medicines: [],
     };
   };
-  if (!fields.length) return <p className="empty">{emptyDataText(ar)}</p>;
+  if (!fields.length)
+    return (
+      <p data-empty-state="true" className="empty">
+        {emptyDataText(
+          ar,
+          mode === "recommendation"
+            ? "clinicalVaccinationRecommendationFieldsUnavailable"
+            : "clinicalVaccinationAdministrationFieldsUnavailable",
+        )}
+      </p>
+    );
   return (
     <CommandForm
       reset={false}

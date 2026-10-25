@@ -1,78 +1,104 @@
 /* The selected first design, with the later compact application navigation. */
-.app-shell[data-doctor="true"] .page-heading .doctor-page-description {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .page-heading
+  .doctor-page-description {
   font-size: var(--font-size-small);
 }
-.app-shell[data-doctor="true"] .page-heading > div > p:first-child {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .page-heading
+  > div
+  > p:first-child {
   font-size: var(--font-size-small);
 }
-.app-shell[data-doctor="true"]
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
   :is(.staff-home, .doctor-patients, .doctor-appointments) {
   font-size: var(--font-size-body);
 }
-.app-shell[data-doctor="true"]
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
   :is(.staff-home, .doctor-patients, .doctor-appointments)
   button {
   font-size: var(--font-size-action);
   min-height: 44px;
 }
-.app-shell[data-doctor="true"]
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
   :is(.staff-home, .doctor-patients, .doctor-appointments)
   .card-title
   h2 {
   font-size: var(--font-size-section);
   line-height: var(--line-heading);
 }
-.app-shell[data-doctor="true"]
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
   :is(.doctor-patients, .doctor-appointments)
   table {
   font-size: var(--font-size-label);
 }
-.app-shell[data-doctor="true"] .doctor-patients table {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .doctor-patients
+  table {
   min-width: 720px;
 }
-.app-shell[data-doctor="true"] .doctor-appointments table {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .doctor-appointments
+  table {
   min-width: 780px;
 }
-.app-shell[data-doctor="true"]
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
   :is(.doctor-patients, .doctor-appointments)
   .table-wrap:focus-visible {
   outline: 3px solid var(--teal);
   outline-offset: 3px;
 }
-.app-shell[data-doctor="true"] :is(.doctor-patients, .doctor-appointments) th {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  :is(.doctor-patients, .doctor-appointments)
+  th {
   font-size: var(--font-size-label);
   padding-block: 16px;
 }
-.app-shell[data-doctor="true"] :is(.doctor-patients, .doctor-appointments) td {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  :is(.doctor-patients, .doctor-appointments)
+  td {
   padding-block: 18px;
 }
-.app-shell[data-doctor="true"]
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
   :is(.doctor-patients, .doctor-appointments)
   .row-select {
   font-size: var(--font-size-control);
 }
-.app-shell[data-doctor="true"] .staff-home {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home {
   gap: 20px;
 }
-.app-shell[data-doctor="true"] .staff-home-intro > div > p {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-intro
+  > div
+  > p {
   max-width: none;
   font-size: var(--font-size-body);
 }
-.app-shell[data-doctor="true"] .staff-home-stats > div {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-stats
+  > div {
   grid-template-rows: auto auto;
   gap: 0 14px;
   padding: 16px 24px;
 }
-.app-shell[data-doctor="true"] .staff-home-stats span {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-stats
+  span {
   grid-row: 1;
   font-size: var(--font-size-body);
 }
-.app-shell[data-doctor="true"] .staff-home-stats strong {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-stats
+  strong {
   grid-row: 2;
   font-size: var(--font-size-stat);
   line-height: var(--line-body);
 }
-.app-shell[data-doctor="true"] .staff-home .card-title > .badge {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home
+  .card-title
+  > .badge {
   min-width: 38px;
   height: 38px;
   justify-content: center;
@@ -82,53 +108,75 @@
   color: var(--teal);
   background: var(--teal-soft);
 }
-.app-shell[data-doctor="true"] .staff-home-current {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-current {
   min-height: 202px;
   gap: 10px;
 }
-.app-shell[data-doctor="true"] .staff-home-current h3 {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-current
+  h3 {
   font-size: var(--font-size-section);
   line-height: var(--line-heading);
 }
-.app-shell[data-doctor="true"] .staff-home-current > p {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-current
+  > p {
   display: flex;
   align-items: center;
   gap: 9px;
   font-size: var(--font-size-body);
 }
-.app-shell[data-doctor="true"] .staff-home-current > p > svg {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-current
+  > p
+  > svg {
   flex-shrink: 0;
 }
-.app-shell[data-doctor="true"] .staff-home-current > button {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-current
+  > button {
   align-self: end;
   min-height: 50px;
 }
-.app-shell[data-doctor="true"] .staff-home-current > button:not(.primary),
-.app-shell[data-doctor="true"] .staff-home-person > button {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-current
+  > button:not(.primary),
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-person
+  > button {
   color: var(--teal);
   border-color: var(--teal);
   font-weight: 600;
 }
-.app-shell[data-doctor="true"] .staff-home-person {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-person {
   gap: 16px;
   min-width: 0;
   padding-block: 8px;
 }
-.app-shell[data-doctor="true"] .staff-home-person > div {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-person
+  > div {
   flex: 1;
   min-width: 0;
 }
-.app-shell[data-doctor="true"] .staff-home-person strong {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-person
+  strong {
   font-size: var(--font-size-section);
   line-height: var(--line-body);
   overflow-wrap: anywhere;
 }
-.app-shell[data-doctor="true"] .staff-home-person-meta {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-person-meta {
   font-size: var(--font-size-small);
   line-height: var(--line-label);
   margin-top: 2px;
 }
-.app-shell[data-doctor="true"] .staff-home-person > button {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .staff-home-person
+  > button {
   min-width: 126px;
   flex-shrink: 0;
 }
@@ -140,31 +188,47 @@
   color: var(--muted);
   white-space: nowrap;
 }
-.app-shell[data-doctor="true"] .doctor-patients .master-detail {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .doctor-patients
+  .master-detail {
   align-items: stretch;
 }
-.app-shell[data-doctor="true"] .patient-directory {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .patient-directory {
   padding: 20px;
 }
-.app-shell[data-doctor="true"] .doctor-patients .toolbar {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .doctor-patients
+  .toolbar {
   gap: 16px;
   margin-bottom: 24px;
 }
-.app-shell[data-doctor="true"] .doctor-patients .toolbar > .primary {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .doctor-patients
+  .toolbar
+  > .primary {
   min-height: 52px;
   padding-inline: 22px;
   font-size: var(--font-size-action);
 }
-.app-shell[data-doctor="true"] .doctor-patients .search {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .doctor-patients
+  .search {
   min-height: 52px;
   gap: 0;
   padding: 0 5px;
 }
-.app-shell[data-doctor="true"] .doctor-patients .search > input {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .doctor-patients
+  .search
+  > input {
   min-height: var(--control-height);
   font-size: var(--font-size-control);
 }
-.app-shell[data-doctor="true"] .doctor-patients .search > button {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .doctor-patients
+  .search
+  > button {
   padding: 8px;
   background: transparent;
   color: var(--navy);
@@ -177,23 +241,32 @@
 .doctor-patient-name > svg {
   flex-shrink: 0;
 }
-.app-shell[data-doctor="true"] .patient-profile {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .patient-profile {
   position: relative;
   padding: 24px;
 }
-.app-shell[data-doctor="true"] .patient-profile > .card-title {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .patient-profile
+  > .card-title {
   min-height: 40px;
   margin-bottom: 2px;
   padding-inline-end: 100px;
 }
-.app-shell[data-doctor="true"] .patient-profile > .card-title h2 {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .patient-profile
+  > .card-title
+  h2 {
   font-size: var(--font-size-section);
 }
-.app-shell[data-doctor="true"] .patient-profile-aside {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .patient-profile-aside {
   display: flex;
   gap: 6px;
 }
-.app-shell[data-doctor="true"] .patient-profile-aside > button {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .patient-profile-aside
+  > button {
   min-height: 32px;
   width: 32px;
   padding: 4px;
@@ -210,35 +283,45 @@
   background: var(--bg);
   border-radius: 50%;
 }
-.app-shell[data-doctor="true"] .patient-profile > .muted,
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .patient-profile
+  > .muted,
 .doctor-profile-birth {
   color: var(--muted);
   margin-bottom: 2px;
   padding-inline-end: 100px;
   font-size: var(--font-size-small);
 }
-.app-shell[data-doctor="true"] .patient-profile > .row-actions {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .patient-profile
+  > .row-actions {
   margin-top: 16px;
   gap: 10px;
 }
-.app-shell[data-doctor="true"] .patient-profile > .row-actions > button {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .patient-profile
+  > .row-actions
+  > button {
   min-height: 52px;
   color: var(--teal);
   border-color: var(--teal);
   font-size: var(--font-size-action);
 }
-.app-shell[data-doctor="true"]
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
   .patient-profile
   > .row-actions
   > button:has(.lucide-file-text) {
   color: var(--on-primary);
   background: var(--teal);
 }
-.app-shell[data-doctor="true"] .patient-profile-tabs {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .patient-profile-tabs {
   gap: 0;
   margin: 24px 0 20px;
 }
-.app-shell[data-doctor="true"] .patient-profile-tabs button {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .patient-profile-tabs
+  button {
   font-size: var(--font-size-body);
   min-height: 48px;
 }
@@ -246,20 +329,28 @@
   font-size: var(--font-size-section);
   margin: 16px 0 8px;
 }
-.app-shell[data-doctor="true"] .patient-profile-summary {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .patient-profile-summary {
   margin: 0;
 }
-.app-shell[data-doctor="true"] .patient-profile-summary > div {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .patient-profile-summary
+  > div {
   padding-block: 6px;
   font-size: var(--font-size-body);
   gap: 12px;
 }
-.app-shell[data-doctor="true"] .patient-profile-summary :is(dt, dd) {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .patient-profile-summary
+  :is(dt, dd) {
   font-size: var(--font-size-label);
   line-height: var(--line-label);
 }
-.app-shell[data-doctor="true"] .patient-profile-tools,
-.app-shell[data-doctor="true"] .patient-profile details {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .patient-profile-tools,
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .patient-profile
+  details {
   font-size: var(--font-size-body);
 }
 .doctor-patient-meta {
@@ -287,14 +378,19 @@
 [aria-pressed="true"] .doctor-appointment-selection {
   color: var(--teal);
 }
-.app-shell[data-doctor="true"] .doctor-appointments > .toolbar {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .doctor-appointments
+  > .toolbar {
   justify-content: flex-end;
   align-items: center;
   min-height: 80px;
   margin-bottom: 16px;
   gap: 24px;
 }
-.app-shell[data-doctor="true"] .doctor-appointments > .toolbar > button {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .doctor-appointments
+  > .toolbar
+  > button {
   margin-inline-start: 0;
   min-height: 52px;
   padding-inline: 26px;
@@ -303,73 +399,103 @@
 .appointment-date-controls {
   display: contents;
 }
-.app-shell[data-doctor="true"] .appointment-date-controls {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-date-controls {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
-.app-shell[data-doctor="true"] .appointment-date-controls .field {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-date-controls
+  .field {
   min-width: 0;
   width: 206px;
 }
-.app-shell[data-doctor="true"] .appointment-date-controls .field > span {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-date-controls
+  .field
+  > span {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
 }
-.app-shell[data-doctor="true"] .appointment-date-controls input {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-date-controls
+  input {
   min-width: 0;
   min-height: var(--control-height);
   font-size: var(--font-size-control);
 }
-.app-shell[data-doctor="true"] .appointment-date-controls button {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-date-controls
+  button {
   min-height: 50px;
   padding-inline: 12px;
 }
-.app-shell[data-doctor="true"] .appointment-directory {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-directory {
   display: flex;
   flex-direction: column;
   padding: 16px;
   min-height: 620px;
 }
-.app-shell[data-doctor="true"] .appointment-directory > .card-title {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-directory
+  > .card-title {
   display: none;
 }
-.app-shell[data-doctor="true"] .appointment-directory th {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-directory
+  th {
   color: var(--navy);
   background: var(--surface);
   font-size: var(--font-size-label);
   font-weight: 700;
   border-bottom: 1px solid var(--border);
 }
-.app-shell[data-doctor="true"] .appointment-directory .row-actions {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-directory
+  .row-actions {
   flex-wrap: nowrap;
   gap: 8px;
 }
-.app-shell[data-doctor="true"] .appointment-directory td:first-child {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-directory
+  td:first-child {
   min-width: 185px;
 }
-.app-shell[data-doctor="true"] .appointment-directory .badge,
-.app-shell[data-doctor="true"] .appointment-detail .badge {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-directory
+  .badge,
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-detail
+  .badge {
   font-size: var(--font-size-small);
   padding: 6px 16px;
   border-radius: 24px;
 }
-.app-shell[data-doctor="true"] .doctor-appointments .badge-scheduled {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .doctor-appointments
+  .badge-scheduled {
   background: var(--info-bg);
   color: var(--info-text);
 }
-.app-shell[data-doctor="true"] .doctor-appointments .badge-arrived {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .doctor-appointments
+  .badge-arrived {
   background: var(--teal-soft);
   color: var(--teal);
 }
-.app-shell[data-doctor="true"] .doctor-appointments .badge-cancelled {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .doctor-appointments
+  .badge-cancelled {
   color: var(--danger);
 }
-.app-shell[data-doctor="true"] .appointment-attend {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-attend {
   color: var(--teal);
   border-color: var(--teal);
   font-weight: 600;
@@ -380,26 +506,36 @@
   color: var(--muted);
   font-size: var(--font-size-body);
 }
-.app-shell[data-doctor="true"] .appointment-detail {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-detail {
   padding: 20px 18px;
 }
-.app-shell[data-doctor="true"] .appointment-detail > .card-title {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-detail
+  > .card-title {
   flex-direction: row-reverse;
   justify-content: flex-end;
   gap: 10px;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--border);
 }
-.app-shell[data-doctor="true"] .appointment-detail > h3 {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-detail
+  > h3 {
   font-size: var(--font-size-section);
   line-height: var(--line-heading);
 }
-.app-shell[data-doctor="true"] .appointment-detail > dl {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-detail
+  > dl {
   margin-top: 12px;
   padding-top: 8px;
   border-top: 1px solid var(--border);
 }
-.app-shell[data-doctor="true"] .appointment-detail dl > div {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-detail
+  dl
+  > div {
   position: relative;
   padding: 6px 32px 6px 0;
   padding-inline-start: 32px;
@@ -407,7 +543,9 @@
   border-bottom: 0;
   font-size: var(--font-size-body);
 }
-.app-shell[data-doctor="true"] .appointment-detail dt {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-detail
+  dt {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -415,16 +553,23 @@
   line-height: var(--line-label);
   color: var(--navy);
 }
-.app-shell[data-doctor="true"] .appointment-detail dd {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-detail
+  dd {
   font-size: var(--font-size-body);
   line-height: var(--line-body);
 }
-.app-shell[data-doctor="true"] .appointment-detail dt > svg {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-detail
+  dt
+  > svg {
   position: absolute;
   inset-inline-start: 0;
   top: 12px;
 }
-.app-shell[data-doctor="true"] .appointment-detail dd {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-detail
+  dd {
   color: var(--muted);
 }
 .appointment-detail-actions {
@@ -432,84 +577,112 @@
   padding-top: 12px;
   border-top: 1px solid var(--border);
 }
-.app-shell[data-doctor="true"] .appointment-detail-actions .row-actions {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-detail-actions
+  .row-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
-.app-shell[data-doctor="true"] .appointment-detail-actions .appointment-attend {
+.app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+  .appointment-detail-actions
+  .appointment-attend {
   background: var(--teal);
   color: var(--on-primary);
 }
 html[data-theme="dark"]
-  .app-shell[data-doctor="true"]
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
   .doctor-appointments
   .badge-scheduled {
   background: var(--info-bg);
   color: var(--info-text);
 }
 html[data-theme="dark"]
-  .app-shell[data-doctor="true"]
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
   .patient-profile
   > .row-actions
   > button:has(.lucide-file-text) {
   color: var(--on-primary);
 }
 html[data-theme="dark"]
-  .app-shell[data-doctor="true"]
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
   .appointment-detail-actions
   .appointment-attend {
   color: var(--on-primary);
 }
 @media (max-width: 1199px) {
-  .app-shell[data-doctor="true"] .staff-home-arrival {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .staff-home-arrival {
     display: none;
   }
 }
 @media (max-width: 850px) {
-  .app-shell[data-doctor="true"] .staff-home-arrival {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .staff-home-arrival {
     display: flex;
   }
-  .app-shell[data-doctor="true"] .appointment-directory {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .appointment-directory {
     min-height: 0;
   }
 }
 @media (max-width: 599px) {
-  .app-shell[data-doctor="true"] .page-heading .doctor-page-description {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .page-heading
+    .doctor-page-description {
     font-size: var(--font-size-small);
   }
-  .app-shell[data-doctor="true"] .staff-home-stats > div {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .staff-home-stats
+    > div {
     padding: 14px 12px;
     gap: 0 8px;
   }
-  .app-shell[data-doctor="true"] .staff-home-stats span {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .staff-home-stats
+    span {
     font-size: var(--font-size-small);
   }
-  .app-shell[data-doctor="true"] .staff-home-person {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .staff-home-person {
     flex-wrap: wrap;
     flex-direction: row;
   }
-  .app-shell[data-doctor="true"] .staff-home-arrival {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .staff-home-arrival {
     font-size: var(--font-size-small);
     width: 100%;
     order: 2;
   }
-  .app-shell[data-doctor="true"] .staff-home-person > button {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .staff-home-person
+    > button {
     min-width: 0;
     font-size: var(--font-size-action);
   }
-  .app-shell[data-doctor="true"] .patient-profile {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .patient-profile {
     padding: 18px;
   }
-  .app-shell[data-doctor="true"] .patient-profile > .row-actions {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .patient-profile
+    > .row-actions {
     margin-top: 24px;
   }
-  .app-shell[data-doctor="true"] .patient-profile > .row-actions > button {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .patient-profile
+    > .row-actions
+    > button {
     min-width: 100%;
   }
-  .app-shell[data-doctor="true"] .patient-profile > .card-title,
-  .app-shell[data-doctor="true"] .patient-profile > .muted,
-  .app-shell[data-doctor="true"] .doctor-profile-birth {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .patient-profile
+    > .card-title,
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .patient-profile
+    > .muted,
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .doctor-profile-birth {
     padding-inline-end: 60px;
   }
   .doctor-profile-avatar {
@@ -520,29 +693,43 @@ html[data-theme="dark"]
   .doctor-profile-avatar > svg {
     width: 30px;
   }
-  .app-shell[data-doctor="true"] .doctor-patients .toolbar {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .doctor-patients
+    .toolbar {
     flex-wrap: wrap;
   }
-  .app-shell[data-doctor="true"] .doctor-patients .search {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .doctor-patients
+    .search {
     flex-basis: 100%;
   }
-  .app-shell[data-doctor="true"] .doctor-appointments > .toolbar {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .doctor-appointments
+    > .toolbar {
     gap: 14px;
     padding: 14px;
   }
-  .app-shell[data-doctor="true"] .appointment-date-controls {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .appointment-date-controls {
     flex-wrap: wrap;
     width: 100%;
   }
-  .app-shell[data-doctor="true"] .appointment-date-controls .field {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .appointment-date-controls
+    .field {
     flex: 1;
     width: 130px;
     min-width: 130px;
   }
-  .app-shell[data-doctor="true"] .appointment-date-controls button {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .appointment-date-controls
+    button {
     padding-inline: 8px;
   }
-  .app-shell[data-doctor="true"] .doctor-appointments > .toolbar > .primary {
+  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
+    .doctor-appointments
+    > .toolbar
+    > .primary {
     width: 100%;
   }
 }

@@ -17,6 +17,7 @@ const patientNumberFields = identity.PatientNumberFields
 func (s *Service) registry(m *http.ServeMux, mw core.Middleware) {
 	s.route(m, mw, "GET", "staff/patients", "patients.read", s.patients)
 	s.route(m, mw, "POST", "staff/patients", "patients.register", s.createPatient)
+	s.route(m, mw, "POST", "staff/patients/national-id-check", "patients.register", s.checkPatientNationalID)
 	s.route(m, mw, "GET", "staff/patients/{id}", "patients.read", s.patient)
 	s.route(m, mw, "GET", "staff/patients/{id}/attended-visits", "guardians.manage", s.attendedBindingVisits)
 	s.route(m, mw, "GET", "staff/patients/{id}/history", "patients.read", func(w http.ResponseWriter, r *http.Request) {
@@ -31,6 +32,7 @@ func (s *Service) registry(m *http.ServeMux, mw core.Middleware) {
 	s.route(m, mw, "GET", "staff/patients/{id}/duplicates", "patients.read", s.duplicates)
 	s.route(m, mw, "POST", "staff/patients/{id}/merge", "patients.merge", s.merge)
 	s.route(m, mw, "GET", "staff/patients/{id}/merge-preview", "patients.merge", s.mergePreview)
+	s.route(m, mw, "GET", "staff/patients/{id}/merge-visits", "patients.merge", s.mergeVisits)
 	s.route(m, mw, "GET", "staff/guardians", "guardians.manage", func(w http.ResponseWriter, r *http.Request) {
 		search := "%" + r.URL.Query().Get("search") + "%"
 		out, err := pageRows(w, r, s.e.DB, "SELECT id,name,username,phone,address,identity,active,created_at FROM users WHERE portal='guardian' AND (name LIKE ? OR phone LIKE ? OR username LIKE ?) ORDER BY created_at DESC,id DESC", search, search, search)
@@ -209,6 +211,9 @@ func (s *Service) createPatient(w http.ResponseWriter, r *http.Request) {
 		if err := s.validPatient(&in); err != nil {
 			return nil, err
 		}
+		if err := requireUniquePatientNationalID(r.Context(), tx, "", patientNationalID(in)); err != nil {
+			return nil, err
+		}
 		duplicates, err := duplicateRows(r.Context(), tx, "", in.Name, in.DOB, in.Phone, patientNationalID(in))
 		if err != nil {
 			return nil, err
@@ -294,6 +299,11 @@ func (s *Service) updatePatient(w http.ResponseWriter, r *http.Request) {
 		}
 		if old["canonicalId"] != nil {
 			return nil, core.E("merged_patient", 409)
+		}
+		if in.NationalID != nil {
+			if err := requireUniquePatientNationalID(r.Context(), tx, id, *in.NationalID); err != nil {
+				return nil, err
+			}
 		}
 		estimated := resolvedDOBEstimated(in, old)
 		in.DOBEstimated = &estimated

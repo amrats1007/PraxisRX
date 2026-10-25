@@ -576,7 +576,15 @@ for (const lang of ["ar", "en"]) {
     const catalog = page.locator(".vitals-system-catalog");
     await expect(catalog).toBeVisible();
     await expect(catalog.locator("li")).toHaveCount(4);
-    await expect(catalog.locator("input, select, button")).toHaveCount(0);
+    await expect(
+      catalog.locator("input, select, textarea, [type=submit]"),
+    ).toHaveCount(0);
+    await expect(
+      catalog.getByRole("button", {
+        name: ar ? "عرض التفاصيل" : "View details",
+        exact: true,
+      }),
+    ).toHaveCount(4);
     await expect(catalog).not.toContainText(
       ar ? "يُحسب تلقائيًا" : "Calculated automatically",
     );

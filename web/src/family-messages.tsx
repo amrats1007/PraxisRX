@@ -187,15 +187,15 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
     <section className="family-messages reception-app-panel">
       <p>
         {ar
-          ? "رسائل داخل بوابة الأسرة؛ راجع الطفل والمتلقي قبل الإرسال."
-          : "Messages inside the family portal; review the child and recipient before sending."}
+          ? "رسائل داخل بوابة الأسرة؛ راجع المريض والمتلقي قبل الإرسال."
+          : "Messages inside the family portal; review the patient and recipient before sending."}
       </p>
       {c.registryRead ? (
         <fieldset
           className="reception-family-selection"
           disabled={busy || unresolved || receptionAccessPending}
         >
-          <legend>{ar ? "الطفل" : "Child"}</legend>
+          <legend>{ar ? "المريض" : "Patient"}</legend>
           <PatientSearch
             value={patient?.name || ""}
             onSelect={(p) => {
@@ -220,8 +220,8 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
       ) : (
         <p className="callout">
           {ar
-            ? "اختيار طفل جديد يحتاج صلاحية قراءة سجل المرضى"
-            : "New child selection requires patient registry access"}
+            ? "اختيار مريض جديد يحتاج صلاحية قراءة سجل المرضى"
+            : "New patient selection requires patient registry access"}
         </p>
       )}
       {patient && c.registryRead && (
@@ -325,7 +325,15 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
                 )}
               </button>
             ))}
-            {!threads.data?.length && <Empty />}
+            {!threads.data?.length && (
+              <Empty
+                context={
+                  c.registryRead && patient
+                    ? "patientFamilyConversations"
+                    : "familyConversations"
+                }
+              />
+            )}
           </State>
         </Card>
         {selected ? (
@@ -339,7 +347,7 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
           />
         ) : (
           <Card title={ar ? "اختر المحادثة" : "Choose a conversation"}>
-            <Empty />
+            <Empty context="familyConversationSelection" />
           </Card>
         )}
       </div>

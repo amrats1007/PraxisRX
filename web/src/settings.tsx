@@ -16,6 +16,7 @@ import { ClinicHolidaySettings } from "./clinic-holiday-settings";
 import { NotificationSettings } from "./notification-settings";
 import { ExaminationSettings } from "./examination-settings";
 import { VaccinationSettings } from "./vaccination-settings";
+import { SystemHealth } from "./system-health";
 import { RegistrationSourcesSettings } from "./registration-sources-settings";
 import { MedicationSettings } from "./medication-settings";
 import { PrintLayouts } from "./print-template-settings";
@@ -163,10 +164,10 @@ export function Settings({
       : [settingPermissions[selectedTab] || "settings.manage"];
   const canUseApplication =
     !applicationId ||
-    (applicationId === "notifications"
+    (["notifications", "system-health"].includes(applicationId)
       ? administrationApplicationAllowed(
           actor,
-          administrationApplication("notifications")!,
+          administrationApplication(applicationId)!,
         )
       : !!selectedTab && applicationPermissions.every(allowed));
   const needsSettingData =
@@ -187,8 +188,9 @@ export function Settings({
       ? "/staff/settings"
       : null,
   );
-  if (!canUseApplication) return <Empty />;
+  if (!canUseApplication) return <Empty context="settingsUnavailable" />;
   if (applicationId === "notifications") return <NotificationSettings />;
+  if (applicationId === "system-health") return <SystemHealth />;
   return (
     <>
       {!applicationId && (
@@ -290,7 +292,10 @@ export function Settings({
                   values={r.data}
                 />
               ) : applicationId === "vaccinations" ? (
-                <VaccinationSettings values={r.data} />
+                <VaccinationSettings
+                  values={r.data}
+                  section={applicationSection}
+                />
               ) : ["examination", "medical-history"].includes(
                   applicationId || "",
                 ) ? (
@@ -325,7 +330,7 @@ export function Settings({
             />
           ) : (
             <State resource={r}>
-              <Empty />
+              <Empty context="registrationSourceSettings" />
             </State>
           )
         ) : selectedTab === "growthStandards" ? (
@@ -339,7 +344,7 @@ export function Settings({
             />
           ) : (
             <State resource={r}>
-              <Empty />
+              <Empty context="growthReferenceSettings" />
             </State>
           )
         ) : selectedTab === "schedule" &&
@@ -355,7 +360,7 @@ export function Settings({
             />
           ) : (
             <State resource={r}>
-              <Empty />
+              <Empty context="holidayCalendarSettings" />
             </State>
           )
         ) : selectedTab === "schedule" &&
@@ -371,7 +376,7 @@ export function Settings({
             />
           ) : (
             <State resource={r}>
-              <Empty />
+              <Empty context="workdaySettings" />
             </State>
           )
         ) : selectedTab === "backup" ? (
@@ -1197,6 +1202,7 @@ function Policies({ view }: { view?: "versions" | "new" } = {}) {
         <Card title={t("policies")}>
           <State resource={r}>
             <Rows
+              emptyContext="clinicPolicies"
               rows={r.data || []}
               columns={[
                 { key: "title", title: t("title") },
@@ -1339,7 +1345,6 @@ function Backups({ view }: { view?: string } = {}) {
   const showBackupExport = !view || view === "backup-export";
   const showHealth = !view || view === "system-health";
   const r = useResource<Row[]>(showLocal ? "/staff/backups" : null);
-  const health = useResource<Row>(showHealth ? "/staff/health" : null);
   const r2 = useResource<Row>(showCloud ? "/staff/backups/r2" : null);
   return (
     <>
@@ -1347,6 +1352,7 @@ function Backups({ view }: { view?: string } = {}) {
         <Card title={lang === "ar" ? "حالة النسخ الاحتياطي" : "Backup status"}>
           <State resource={r}>
             <Rows
+              emptyContext="savedBackups"
               rows={r.data || []}
               columns={[
                 {
@@ -1537,35 +1543,7 @@ function Backups({ view }: { view?: string } = {}) {
           )}
         </Card>
       )}
-      {showHealth && (
-        <Card
-          title={
-            lang === "ar" ? "حالة النظام والتخزين" : "System and storage health"
-          }
-        >
-          <State resource={health}>
-            {health.data && (
-              <dl>
-                {Object.entries(health.data).map(([k, v]) => (
-                  <div key={k}>
-                    <dt>{k}</dt>
-                    <dd>
-                      {typeof v === "object" ? JSON.stringify(v) : String(v)}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-          </State>
-          {!view && (
-            <p className="muted">
-              {lang === "ar"
-                ? "النسخ السحابي معطل افتراضياً حتى تهيئة حساب ومفاتيح فعلية."
-                : "Cloud backup is disabled by default until an actual account and keys are configured."}
-            </p>
-          )}
-        </Card>
-      )}
+      {showHealth && <SystemHealth />}
     </>
   );
 }

@@ -68,3 +68,38 @@ func TestFlexibleRoomAdmissionWarnsAndRetainsOtherOccupants(t *testing.T) {
 		t.Fatal("exit changed another visit", remaining)
 	}
 }
+
+func TestRoomViewsShareNewestVisitOrder(t *testing.T) {
+	h := setup(t)
+	for i, entry := range []struct{ id, created, entered string }{
+		{"room-old", "2026-10-06T08:00:00Z", "2026-10-06T10:00:00Z"},
+		{"room-new-a", "2026-10-06T09:00:00Z", "2026-10-06T07:00:00Z"},
+		{"room-mid", "2026-10-06T08:30:00Z", "2026-10-06T11:00:00Z"},
+		{"room-new-z", "2026-10-06T09:00:00Z", "2026-10-06T06:00:00Z"},
+	} {
+		seedReceptionVisit(t, h, entry.id, "p", "in_room", entry.created, i+1)
+		if _, err := h.db.Exec(`INSERT INTO room_sessions(id,visit_id,entered_at,entered_by) VALUES(?,?,?,'s')`, entry.id, entry.id, entry.entered); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := []string{"room-new-z", "room-new-a", "room-mid", "room-old"}
+	for _, endpoint := range []string{"visits?status=in_room", "dashboard", "reception/day?status=waiting"} {
+		code, response := h.call("staff", "GET", endpoint, "", "")
+		if code != 200 {
+			t.Fatal(endpoint, code, response)
+		}
+		data := response["data"]
+		key := "id"
+		if endpoint != "visits?status=in_room" {
+			data = data.(map[string]any)["rooms"]
+			key = "visitId"
+		}
+		var got []string
+		for _, value := range data.([]any) {
+			got = append(got, value.(map[string]any)[key].(string))
+		}
+		if fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Fatalf("%s room order: got %v, want %v", endpoint, got, want)
+		}
+	}
+}

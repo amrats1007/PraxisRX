@@ -446,6 +446,402 @@ async function select(page: Page) {
     .click();
 }
 
+async function openMedicalTab(page: Page, name: string, lang: "ar" | "en" = "en") {
+  const medical = page.getByRole("tab", {
+    name: lang === "ar" ? "البيانات الطبية" : "Medical data",
+    exact: true,
+  });
+  if (await medical.getAttribute("aria-selected") !== "true") await medical.click();
+  await page.locator(".patient-file-medical-tabs").getByRole("tab", { name, exact: true }).click();
+}
+
+for (const lang of ["ar", "en"] as const)
+  for (const via of ["home", "history"] as const)
+    test(`${lang} patient files start without the previous patient after ${via} re-entry`, async ({
+      page,
+    }) => {
+      const f = await fixture(page, { lang });
+      const search = page.getByRole("combobox", {
+        name: lang === "ar" ? "ابحث عن المريض أولًا" : "Find the patient first",
+        exact: true,
+      });
+      await search.fill("Maya");
+      await page
+        .getByRole("option")
+        .filter({ hasText: f.patient.name })
+        .first()
+        .click();
+      await expect(page.locator(".file-patient-context")).toBeVisible();
+      await page
+        .getByRole("button", {
+          name: lang === "ar" ? "العودة إلى الرئيسية" : "Back to home",
+          exact: true,
+        })
+        .click();
+      if (via === "history") await page.goBack();
+      else
+        await page
+          .getByRole("button", {
+            name: lang === "ar" ? "ملفات المرضى" : "Patient files",
+            exact: true,
+          })
+          .click();
+      await expect(search).toHaveValue("");
+      await expect(page.locator(".file-patient-context")).toHaveCount(0);
+      await expect(page.getByRole("tab")).toHaveCount(0);
+      expect(f.posts).toEqual([]);
+    });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} opening merge from home does not inherit the patient file context`, async ({
+    page,
+  }) => {
+    const f = await fixture(page, {
+      lang,
+      permissions: ["patients.read", "patients.merge"],
+    });
+    await page.getByRole("combobox").fill("Maya");
+    await page
+      .getByRole("option")
+      .filter({ hasText: f.patient.name })
+      .first()
+      .click();
+    await expect(page.locator(".file-patient-context")).toBeVisible();
+    await page
+      .getByRole("button", {
+        name: lang === "ar" ? "العودة إلى الرئيسية" : "Back to home",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("button", {
+        name: lang === "ar" ? "دمج المرضى" : "Merge patient files",
+        exact: true,
+      })
+      .click();
+    const fields = page.locator(".merge-file-search").getByRole("combobox");
+    await expect(fields).toHaveCount(2);
+    await expect(fields.first()).toHaveValue("");
+    await expect(fields.nth(1)).toHaveValue("");
+    await expect(page.locator(".merge-selected-file")).toHaveCount(0);
+    expect(f.posts).toEqual([]);
+  });
+
+test("patient files clear the selection after returning from administration", async ({
+  page,
+}) => {
+  const f = await fixture(page, {
+    permissions: ["patients.read", "settings.manage"],
+  });
+  await select(page);
+  await expect(page.locator(".file-patient-context")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Open administration workspace", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Return to my workspace", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/staff\/patient-file$/);
+  await expect(
+    page.getByRole("combobox", { name: "Find the patient first", exact: true }),
+  ).toHaveValue("");
+  await expect(page.locator(".file-patient-context")).toHaveCount(0);
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  expect(f.posts).toEqual([]);
+});
+
+test("horizontal main tabs retain vertical medical sections and all diagnosis visits", async ({
+  page,
+}) => {
+  const f = await fixture(page);
+  f.resources["/staff/visits"] = [
+    {
+      ...f.visit,
+      id: "open",
+      lifecycle: "open",
+      chiefComplaint: "Open visit complaint",
+    },
+    {
+      ...f.visit,
+      id: "closed",
+      arrivedAt: "2029-12-01T08:00:00Z",
+      lifecycle: "closed",
+      chiefComplaint: "Closed visit complaint",
+    },
+  ];
+  f.resources["/staff/records"] = [
+    {
+      ...f.record,
+      id: "open-diagnosis",
+      kind: "diagnosis",
+      visitId: "open",
+      body: { description: "Open visit diagnosis" },
+    },
+    {
+      ...f.record,
+      id: "closed-diagnosis",
+      kind: "diagnosis",
+      visitId: "closed",
+      body: { description: "Closed visit diagnosis" },
+    },
+  ];
+  await select(page);
+  const tabs = page.locator(".patient-file-tabs");
+  await expect(tabs).toHaveAttribute("aria-orientation", "horizontal");
+  await expect(tabs.getByRole("tab")).toHaveText([
+    "Patient details",
+    "Visits",
+    "Visit details",
+    "Fees",
+    "Medical data",
+  ]);
+  expect(f.reads.some((path) => /^\/staff\/(visits|records|clinical-profiles)\?/.test(path))).toBe(false);
+  await tabs.getByRole("tab", { name: "Medical data", exact: true }).click();
+  const medical = page.locator(".patient-file-medical-tabs");
+  await expect(medical).toHaveAttribute("aria-orientation", "vertical");
+  await expect(medical.getByRole("tab")).toHaveText([
+    "Measurements and vital signs",
+    "Medical history",
+    "Medical examination",
+    "Diagnosis",
+    "Treatment plan",
+    "Growth",
+    "Prescription",
+    "Vaccination",
+    "Tests",
+    "Follow-up",
+  ]);
+  await openMedicalTab(page, "Diagnosis");
+  await expect(page.locator(".clinical-history-strip")).toHaveCount(2);
+  await expect(page.locator(".file-medical-panel")).toContainText(
+    "Open visit diagnosis",
+  );
+  await expect(page.locator(".file-medical-panel")).toContainText(
+    "Closed visit diagnosis",
+  );
+  await page
+    .getByRole("button", { name: "View details", exact: true })
+    .first()
+    .click();
+  await expect(page.getByRole("dialog")).toContainText("Open visit diagnosis");
+  await expect(
+    page.getByRole("dialog").locator("input,textarea,[type=submit]"),
+  ).toHaveCount(0);
+  expect(f.posts).toEqual([]);
+});
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} main file tabs use horizontal keyboard navigation and retain the medical selection`, async ({ page }) => {
+    const f = await fixture(page, { lang });
+    await page.getByRole("combobox").fill(f.patient.name);
+    await page.getByRole("option").filter({ hasText: f.patient.name }).click();
+    const main = page.locator(".patient-file-tabs");
+    await main.getByRole("tab").first().focus();
+    await main.getByRole("tab").first().press(lang === "ar" ? "ArrowLeft" : "ArrowRight");
+    await expect(main.getByRole("tab", { selected: true })).toHaveText(lang === "ar" ? "الزيارات" : "Visits");
+    await expect(main.getByRole("tab", { selected: true })).toBeFocused();
+    await main.getByRole("tab", { selected: true }).press("End");
+    await expect(main.getByRole("tab", { selected: true })).toHaveText(lang === "ar" ? "البيانات الطبية" : "Medical data");
+    const medical = page.locator(".patient-file-medical-tabs");
+    await medical.getByRole("tab").first().focus();
+    await medical.getByRole("tab").first().press("ArrowDown");
+    await expect(medical.getByRole("tab", { selected: true })).toHaveText(lang === "ar" ? "التاريخ المرضى" : "Medical history");
+    await expect(medical.getByRole("tab", { selected: true })).toBeFocused();
+    await main.getByRole("tab", { name: lang === "ar" ? "الرسوم" : "Fees", exact: true }).click();
+    await main.getByRole("tab", { name: lang === "ar" ? "البيانات الطبية" : "Medical data", exact: true }).click();
+    await expect(medical.getByRole("tab", { selected: true })).toHaveText(lang === "ar" ? "التاريخ المرضى" : "Medical history");
+    expect(f.posts).toEqual([]);
+  });
+
+test("results-only file readers see only the authorized medical subsection", async ({ page }) => {
+  const f = await fixture(page, { permissions: ["patients.read", "results.read"], tabDesign: true });
+  await select(page);
+  await expect(page.locator(".patient-file-tabs").getByRole("tab")).toHaveText(["Patient details", "Medical data"]);
+  await page.getByRole("tab", { name: "Medical data", exact: true }).click();
+  await expect(page.locator(".patient-file-medical-tabs").getByRole("tab")).toHaveText(["Tests"]);
+  await expect(page.locator(".patient-file-medical-tabs").getByRole("tab", { name: "Tests", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".file-medical-panel").getByText("Recorded laboratory result", { exact: true })).toBeVisible();
+  expect(f.reads.some((path) => /^\/staff\/(visits|records|clinical-profiles|charges|payments|financial-summary)\?/.test(path))).toBe(false);
+  expect(f.posts).toEqual([]);
+});
+
+test("visits list combines bookings and direct visits and opens the selected details", async ({
+  page,
+}) => {
+  const f = await fixture(page, { tabDesign: true });
+  f.resources["/staff/visits"] = [
+    { ...f.visit, appointmentId: "linked", lifecycle: "closed" },
+    {
+      ...f.visit,
+      id: "direct",
+      chiefComplaint: "Direct registration",
+      lifecycle: "open",
+    },
+  ];
+  f.resources["/staff/appointments"] = [
+    {
+      id: "linked",
+      visitType: "consult",
+      status: "arrived",
+      bookingDay: "2030-01-14",
+      bookingOrder: 1,
+    },
+    {
+      id: "future",
+      visitType: "consult",
+      status: "scheduled",
+      bookingDay: "2030-01-20",
+      bookingOrder: 4,
+    },
+  ];
+  await select(page);
+  await page.getByRole("tab", { name: "Visits", exact: true }).click();
+  await expect(page.locator(".file-timeline-entry")).toHaveCount(3);
+  await expect(page.locator(".file-timeline")).toContainText(
+    "Direct registration",
+  );
+  await expect(page.locator(".file-timeline")).toContainText("Closed visit");
+  await expect(page.locator(".file-timeline")).toContainText("Booking");
+  await page
+    .locator('[data-visit-id="direct"]')
+    .getByRole("button", { name: "Visit details", exact: true })
+    .click();
+  await expect(
+    page.getByRole("tab", { name: "Visit details", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(
+    page.getByRole("button", { name: /^View visit /, pressed: true }),
+  ).toContainText("Direct registration");
+  expect(f.posts).toEqual([]);
+});
+
+test("scheduling-only file readers can see bookings without querying visits", async ({
+  page,
+}) => {
+  const f = await fixture(page, {
+    tabDesign: true,
+    permissions: ["patients.read", "appointments.manage"],
+  });
+  await select(page);
+  await page.getByRole("tab", { name: "Visits", exact: true }).click();
+  await expect(page.locator("[data-booking-order]")).toHaveText("3");
+  expect(f.reads.some((path) => path.startsWith("/staff/visits?"))).toBe(false);
+});
+
+test("test history resolves visit metadata outside the first visit page", async ({
+  page,
+}) => {
+  const f = await fixture(page);
+  f.resources["/staff/test-orders"] = [
+    {
+      id: "older-test",
+      patientId: f.patient.id,
+      visitId: "old-test-visit",
+      name: "Older visit test",
+      status: "ordered",
+      createdAt: "2029-12-01T08:00:00Z",
+    },
+  ];
+  await select(page);
+  await openMedicalTab(page, "Tests");
+  await expect(page.locator(".file-medical-panel")).toContainText("Older visit test");
+  await expect(page.locator(".file-result-visit")).toContainText("1 Dec 2029");
+  await expect(page.locator(".file-result-visit")).not.toContainText(
+    "old-test-visit",
+  );
+  expect(f.reads.some((path) => path.includes("id=old-test-visit"))).toBe(true);
+});
+
+test("linked booking schedule remains visible after registration", async ({
+  page,
+}) => {
+  const f = await fixture(page);
+  f.resources["/staff/visits"] = [
+    {
+      ...f.visit,
+      appointmentId: "linked-booking",
+      bookingDay: "2030-01-14",
+      bookingOrder: 7,
+    },
+  ];
+  f.resources["/staff/appointments"] = [
+    {
+      id: "linked-booking",
+      visitId: f.visit.id,
+      visitType: "consult",
+      bookingDay: "2030-01-14",
+      bookingOrder: 7,
+      status: "arrived",
+    },
+  ];
+  await select(page);
+  await page.getByRole("tab", { name: "Visits", exact: true }).click();
+  await expect(page.locator(".file-timeline-entry")).toHaveCount(1);
+  await expect(
+    page.locator(".file-timeline-entry [data-booking-order]"),
+  ).toHaveText("7");
+});
+
+test("clinical-only growth uses visit demographics without a registry lookup or editor", async ({
+  page,
+}) => {
+  const f = await fixture(page, { permissions: ["clinical.read"] });
+  f.resources["/staff/visits"] = [
+    {
+      ...f.visit,
+      patientDob: "2020-05-12",
+      patientGender: "female",
+      observations: {
+        weight: { value: 18, unit: "kg", measuredAt: "2030-01-14T05:00:00Z" },
+      },
+    },
+  ];
+  await page
+    .getByRole("textbox", { name: "Known patient identifier", exact: true })
+    .fill("child");
+  await page
+    .getByRole("button", { name: "Open authorized sections", exact: true })
+    .click();
+  await openMedicalTab(page, "Growth");
+  await expect(page.locator(".clinical-history-strip")).toContainText("18");
+  await expect(page.locator(".growth-panel")).not.toContainText(
+    "Date of birth and sex are needed",
+  );
+  await expect(page.locator(".growth-editor")).toHaveCount(0);
+  expect(f.reads.some((path) => path.startsWith("/staff/patients/"))).toBe(
+    false,
+  );
+});
+
+test("file fees show adjusted charges and settlement amounts", async ({
+  page,
+}) => {
+  const f = await fixture(page, { tabDesign: true });
+  f.resources["/staff/charges"] = [
+    {
+      id: "adjusted-charge",
+      createdAt: "2030-01-14T05:00:00Z",
+      description: "Consultation after adjustment",
+      amountMinor: 20000,
+      adjustedMinor: 18000,
+      allocatedMinor: 5000,
+      outstandingMinor: 13000,
+      visitId: "visit",
+    },
+  ];
+  await select(page);
+  await page.getByRole("tab", { name: "Fees", exact: true }).click();
+  const row = page
+    .getByRole("region", { name: "Visit charge history table" })
+    .getByRole("row")
+    .last();
+  await expect(row).toContainText("Consultation after adjustment");
+  await expect(row).toContainText("180.00");
+  await expect(row).toContainText("50.00");
+  await expect(row).toContainText("130.00");
+  expect(f.posts).toEqual([]);
+});
+
 for (const lang of ["ar", "en"] as const)
   for (const width of [390, 1440])
     test(`patient file uses desk search by identity and address at ${width}px ${lang}`, async ({
@@ -554,9 +950,9 @@ test("selecting a patient defaults to details and loads clinical visits only whe
       /^\/staff\/(visits|records|clinical-profiles)[?]/.test(path),
     ),
   ).toBe(false);
-  await page.getByRole("tab", { name: "Clinical visits", exact: true }).click();
+  await page.getByRole("tab", { name: "Visit details", exact: true }).click();
   await expect(
-    page.getByRole("tab", { name: "Clinical visits", exact: true }),
+    page.getByRole("tab", { name: "Visit details", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
   await expect(
     page.getByText("Prior respiratory assessment", { exact: true }),
@@ -590,10 +986,10 @@ test("patient file registry reader never fetches clinical or finance", async ({
     page.getByRole("tab", { name: "Patient details", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
   await expect(
-    page.getByRole("tab", { name: "Clinical visits", exact: true }),
+    page.getByRole("tab", { name: "Visit details", exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("tab", { name: "Patient account", exact: true }),
+    page.getByRole("tab", { name: "Fees", exact: true }),
   ).toHaveCount(0);
   await expect(
     page
@@ -608,7 +1004,7 @@ test("clinical reader sees paged visits and historical record details without im
 }) => {
   const f = await fixture(page);
   await select(page);
-  await page.getByRole("tab", { name: "Clinical visits", exact: true }).click();
+  await page.getByRole("tab", { name: "Visit details", exact: true }).click();
   await page
     .getByRole("button", { name: "Load older visits", exact: true })
     .click();
@@ -639,7 +1035,7 @@ test("alias selects original visit anchors while grouping reference stays canoni
 }) => {
   const f = await fixture(page, { merged: true });
   await select(page);
-  await page.getByRole("tab", { name: "Clinical visits", exact: true }).click();
+  await page.getByRole("tab", { name: "Visit details", exact: true }).click();
   await page
     .getByRole("button", { name: /^View visit / })
     .first()
@@ -661,20 +1057,14 @@ test("nonclinical tabs stay lazy while the selected visits tab loads its records
 }) => {
   const f = await fixture(page);
   await select(page);
-  await page.getByRole("tab", { name: "Clinical visits", exact: true }).click();
+  await page.getByRole("tab", { name: "Visit details", exact: true }).click();
   await expect(
     page.getByText("Prior respiratory assessment", { exact: true }),
   ).toBeVisible();
   const before = f.reads.filter((p) => p.startsWith("/staff/records?")).length;
-  expect(
-    f.reads.some((p) =>
-      /\/(charges|payments|chat|test-orders|external-results|attachments)/.test(
-        p,
-      ),
-    ),
-  ).toBe(false);
+  expect(f.reads.some((p) => /\/(charges|payments|chat)/.test(p))).toBe(false);
   expect(f.reads.some((path) => path.startsWith("/staff/tasks?"))).toBe(false);
-  await page.getByRole("tab", { name: "Appointments", exact: true }).click();
+  await page.getByRole("tab", { name: "Visits", exact: true }).click();
   await expect
     .poll(() => f.reads.some((p) => p.startsWith("/staff/appointments?")))
     .toBe(true);
@@ -687,7 +1077,7 @@ test("clinical-only file reader uses known child context without registry lookup
 }) => {
   const f = await fixture(page, { permissions: ["clinical.read"] });
   await page
-    .getByLabel("Known child identifier", { exact: true })
+    .getByLabel("Known patient identifier", { exact: true })
     .fill("child");
   await page
     .getByRole("button", { name: "Open authorized sections", exact: true })
@@ -695,7 +1085,7 @@ test("clinical-only file reader uses known child context without registry lookup
   await expect(
     page.getByRole("tab", { name: "Patient details", exact: true }),
   ).toHaveCount(0);
-  await page.getByRole("tab", { name: "Clinical visits", exact: true }).click();
+  await page.getByRole("tab", { name: "Visit details", exact: true }).click();
   await page
     .getByRole("button", { name: /^View visit / })
     .first()
@@ -713,7 +1103,7 @@ test("payment verifier sees authorized account history without clinical fetches"
     permissions: ["patients.read", "payments.verify"],
   });
   await select(page);
-  await page.getByRole("tab", { name: "Patient account", exact: true }).click();
+  await page.getByRole("tab", { name: "Fees", exact: true }).click();
   await expect
     .poll(() => f.reads.some((p) => p.startsWith("/staff/charges?")))
     .toBe(true);
@@ -728,7 +1118,7 @@ test("merge event refreshes already opened record history without changing origi
 }) => {
   const f = await fixture(page, { merged: true });
   await select(page);
-  await page.getByRole("tab", { name: "Clinical visits", exact: true }).click();
+  await page.getByRole("tab", { name: "Visit details", exact: true }).click();
   await page
     .getByRole("button", { name: /^View visit / })
     .first()
@@ -750,7 +1140,7 @@ test("record current detail is loaded by its actual identifier", async ({
 }) => {
   const f = await fixture(page);
   await select(page);
-  await page.getByRole("tab", { name: "Clinical visits", exact: true }).click();
+  await page.getByRole("tab", { name: "Visit details", exact: true }).click();
   await page
     .getByRole("button", { name: /^View visit / })
     .first()
@@ -768,7 +1158,7 @@ test("selecting an older visit replaces its records and closes the previous reco
 }) => {
   const f = await fixture(page);
   await select(page);
-  await page.getByRole("tab", { name: "Clinical visits", exact: true }).click();
+  await page.getByRole("tab", { name: "Visit details", exact: true }).click();
   await page
     .getByRole("button", { name: "Review current record", exact: true })
     .click();
@@ -804,7 +1194,7 @@ test("record read failure stays retryable for the selected visit", async ({
 }) => {
   const f = await fixture(page, { failRecordsOnce: true });
   await select(page);
-  await page.getByRole("tab", { name: "Clinical visits", exact: true }).click();
+  await page.getByRole("tab", { name: "Visit details", exact: true }).click();
   const records = page.getByRole("region", {
     name: "Selected visit records",
     exact: true,
@@ -824,7 +1214,7 @@ test("an older selected visit keeps its heading and selected row after tabs and 
 }) => {
   const f = await fixture(page);
   await select(page);
-  await page.getByRole("tab", { name: "Clinical visits", exact: true }).click();
+  await page.getByRole("tab", { name: "Visit details", exact: true }).click();
   await page
     .getByRole("button", { name: "Load older visits", exact: true })
     .click();
@@ -834,8 +1224,8 @@ test("an older selected visit keeps its heading and selected row after tabs and 
   await expect(
     page.getByText("Older visit assessment", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("tab", { name: "Appointments", exact: true }).click();
-  await page.getByRole("tab", { name: "Clinical visits", exact: true }).click();
+  await page.getByRole("tab", { name: "Visits", exact: true }).click();
+  await page.getByRole("tab", { name: "Visit details", exact: true }).click();
   await expect(
     page.getByRole("button", { name: /^View visit /, pressed: true }),
   ).toContainText("01/12/2029");
@@ -865,7 +1255,7 @@ test("patient file updates identity and the open record live while retaining ori
 }) => {
   const f = await fixture(page, { merged: true });
   await select(page);
-  await page.getByRole("tab", { name: "Clinical visits", exact: true }).click();
+  await page.getByRole("tab", { name: "Visit details", exact: true }).click();
   await page
     .getByRole("button", { name: "Review current record", exact: true })
     .click();
@@ -905,14 +1295,12 @@ test("patient file updates identity and the open record live while retaining ori
     page.getByRole("button", { name: "Refresh file", exact: true }),
   ).toHaveCount(0);
   const before = f.reads.filter((path) =>
-    path.startsWith("/staff/clinical-profiles?"),
+    path.startsWith("/staff/records?"),
   ).length;
   f.emit("profile.create");
   await expect
     .poll(
-      () =>
-        f.reads.filter((path) => path.startsWith("/staff/clinical-profiles?"))
-          .length,
+      () => f.reads.filter((path) => path.startsWith("/staff/records?")).length,
     )
     .toBeGreaterThan(before);
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
@@ -937,7 +1325,7 @@ test("opened patient file sections receive live appointment result attachment an
     ],
   });
   await select(page);
-  await page.getByRole("tab", { name: "Appointments", exact: true }).click();
+  await page.getByRole("tab", { name: "Visits", exact: true }).click();
   await expect(page.locator('[data-booking-day="2026-10-25"]')).toBeVisible();
   f.resources["/staff/appointments"] = [
     {
@@ -951,9 +1339,7 @@ test("opened patient file sections receive live appointment result attachment an
   ];
   f.emit("appointment.update");
   await expect(page.locator('[data-booking-day="2026-10-27"]')).toBeVisible();
-  await page
-    .getByRole("tab", { name: "Results and attachments", exact: true })
-    .click();
+  await openMedicalTab(page, "Tests");
   await expect(
     page.getByText("External result detail", { exact: true }),
   ).toBeVisible();
@@ -979,7 +1365,7 @@ test("opened patient file sections receive live appointment result attachment an
   await expect(
     page.getByRole("button", { name: /New-report.pdf/ }),
   ).toBeVisible();
-  await page.getByRole("tab", { name: "Patient account", exact: true }).click();
+  await page.getByRole("tab", { name: "Fees", exact: true }).click();
   await expect(
     page.getByRole("region", { name: "Visit charge history table" }),
   ).toContainText("visit");
@@ -1006,9 +1392,7 @@ test("reconnecting an open patient file catches up external results and preserve
 }) => {
   const f = await fixture(page, { tabDesign: true });
   await select(page);
-  await page
-    .getByRole("tab", { name: "Results and attachments", exact: true })
-    .click();
+  await openMedicalTab(page, "Tests");
   await expect(
     page.getByText("External result detail", { exact: true }),
   ).toBeVisible();
@@ -1030,7 +1414,7 @@ test("reconnecting an open patient file catches up external results and preserve
     page.getByText("Result saved while disconnected", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("tab", { name: "Results and attachments", exact: true }),
+    page.getByRole("tab", { name: "Tests", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
   expect(f.posts).toEqual([]);
 });
@@ -1063,9 +1447,10 @@ for (const { width, lang, theme } of [
   test(`selected file visits layout fits ${width}px ${lang} ${theme}`, async ({
     page,
   }, testInfo) => {
-    await page.setViewportSize({ width, height: 1058 });
+    await page.setViewportSize({ width, height: 720 });
     const f = await fixture(page, {
       realistic: true,
+      tabDesign: true,
       lang,
       theme,
       permissions: [
@@ -1086,9 +1471,34 @@ for (const { width, lang, theme } of [
       })
       .fill(f.patient.name);
     await page.getByRole("option").filter({ hasText: f.patient.name }).click();
+    const context = page.locator(".file-patient-context");
+    for (const field of [
+      "file",
+      "nationalId",
+      "age",
+      "dob",
+      "gender",
+      "phone",
+      "address",
+    ])
+      await expect(context.locator(`[data-field="${field}"]`)).toBeVisible();
+    const tabPositions = await page.getByRole("tab").evaluateAll((tabs) =>
+      tabs.map((tab) => {
+        const rect = tab.getBoundingClientRect();
+        return { x: rect.x, y: rect.y, bottom: rect.bottom };
+      }),
+    );
+    for (let i = 1; i < tabPositions.length; i++) {
+      expect(Math.abs(tabPositions[i].y - tabPositions[0].y)).toBeLessThan(1);
+      expect(Math.abs(tabPositions[i].x - tabPositions[i - 1].x)).toBeGreaterThan(1);
+    }
+    await testInfo.attach("patient-context-geometry", {
+      body: JSON.stringify(await context.boundingBox()),
+      contentType: "application/json",
+    });
     await page
       .getByRole("tab", {
-        name: lang === "ar" ? "الزيارات السريرية" : "Clinical visits",
+        name: lang === "ar" ? "تفاصيل الزيارات" : "Visit details",
         exact: true,
       })
       .click();
@@ -1159,7 +1569,7 @@ for (const { width, lang, theme } of [
     ).toHaveAttribute("aria-selected", "true");
     await page
       .getByRole("tab", {
-        name: lang === "ar" ? "الزيارات السريرية" : "Clinical visits",
+        name: lang === "ar" ? "تفاصيل الزيارات" : "Visit details",
         exact: true,
       })
       .click();
@@ -1172,18 +1582,19 @@ for (const { width, lang, theme } of [
       lang === "ar" ? "مراسلات الأسرة" : "Family messages",
     ])
       await expect(page.getByRole("tab", { name, exact: true })).toHaveCount(0);
-    await expect(page.getByRole("tab")).toHaveCount(5);
+    await expect(page.locator(".patient-file-tabs").getByRole("tab")).toHaveCount(5);
     const tabs = [
       ["details", "بيانات المريض", "Patient details"],
-      ["appointments", "المواعيد", "Appointments"],
-      ["results", "النتائج والمرفقات", "Results and attachments"],
-      ["account", "الحساب", "Patient account"],
+      ["appointments", "الزيارات", "Visits"],
+      ["results", "الفحوصات", "Tests"],
+      ["account", "الرسوم", "Fees"],
     ];
     for (const [id, ar, en] of tabs) {
-      await page
-        .getByRole("tab", { name: lang === "ar" ? ar : en, exact: true })
-        .click();
-      const panel = page.getByRole("tabpanel");
+      if (id === "results") await openMedicalTab(page, lang === "ar" ? ar : en, lang);
+      else await page
+          .getByRole("tab", { name: lang === "ar" ? ar : en, exact: true })
+          .click();
+      const panel = page.getByRole("tabpanel").last();
       if (id === "details") {
         const identity = panel.locator(".file-details-facts");
         await expect(identity.locator("dt")).toHaveText(
@@ -1252,7 +1663,7 @@ for (const { width, lang, theme } of [
       if (id === "appointments") {
         await expect(
           panel.getByRole("heading", {
-            name: lang === "ar" ? "مواعيد المريض" : "Patient appointments",
+            name: lang === "ar" ? "زيارات المريض" : "Patient visits",
             exact: true,
           }),
         ).toBeVisible();

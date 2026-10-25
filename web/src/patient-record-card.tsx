@@ -60,6 +60,7 @@ export function PatientRecordBody({
     return (
       <div className="record-body">
         <Rows
+          emptyContext="patientPrescriptionMedicines"
           rows={body.medicines || []}
           columns={[
             {
@@ -108,6 +109,7 @@ export function PatientRecordBody({
               <ProfileSummary profile={value as Row} />
             ) : Array.isArray(value) ? (
               <Rows
+                emptyContext="patientRecordEntries"
                 rows={value}
                 columns={Object.keys(value[0] || {}).map((k) => ({
                   key: k,

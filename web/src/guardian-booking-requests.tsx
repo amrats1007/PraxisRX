@@ -339,7 +339,7 @@ export function GuardianBookingRequests({
         </div>
       )}
       <div className="two-columns">
-        <Card title={ar ? "طلب موعد للطفل" : "Request an appointment"}>
+        <Card title={ar ? "طلب موعد للمريض" : "Request an appointment"}>
           <form
             className="form-grid"
             onSubmit={(e) => {
@@ -364,7 +364,7 @@ export function GuardianBookingRequests({
                 />
                 <More
                   resource={linked}
-                  label={ar ? "تحميل أطفال إضافيين" : "Load more children"}
+                  label={ar ? "تحميل مرضى إضافيين" : "Load more patients"}
                 />
               </State>
               <HolidayDateField
@@ -478,11 +478,12 @@ export function GuardianBookingRequests({
         <Card title={ar ? "سجل طلبات المواعيد" : "Appointment request history"}>
           <State resource={requests}>
             <Rows
+              emptyContext="guardianBookingRequestHistory"
               rows={requests.data || []}
               columns={[
                 {
                   key: "patientName",
-                  title: ar ? "الطفل" : "Child",
+                  title: ar ? "المريض" : "Patient",
                   render: patientIdentity,
                 },
                 {
@@ -545,11 +546,12 @@ export function GuardianBookingRequests({
           </p>
           <State resource={appointments}>
             <Rows
+              emptyContext="guardianSelectedDayAppointments"
               rows={appointments.data || []}
               columns={[
                 {
                   key: "patientName",
-                  title: ar ? "الطفل" : "Child",
+                  title: ar ? "المريض" : "Patient",
                   render: patientIdentity,
                 },
                 {

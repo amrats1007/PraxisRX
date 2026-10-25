@@ -51,6 +51,9 @@
   color: var(--muted);
   stroke-width: 1.6;
 }
+.clinical-complaint-card + .encounter-card > .clinical-intake-section-title {
+  margin-block-start: 24px;
+}
 .clinical-intake-complaint .field > span {
   position: absolute;
   width: 1px;

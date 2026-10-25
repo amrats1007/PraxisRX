@@ -138,8 +138,8 @@ export function Chat({ guardian = false }: { guardian?: boolean }) {
       {guardian && !children(patients.data).length && (
         <p className="callout">
           {lang === "ar"
-            ? "يمكن بدء محادثة بعد التحقق من صلة القرابة في العيادة وربط الطفل بحسابك."
-            : "New conversations are available after the clinic verifies your relationship and links the child to your account."}
+            ? "يمكن بدء محادثة بعد التحقق من صلة القرابة في العيادة وربط المريض بحسابك."
+            : "New conversations are available after the clinic verifies your relationship and links the patient to your account."}
         </p>
       )}
       <div className="chat-layout">
@@ -189,7 +189,15 @@ export function Chat({ guardian = false }: { guardian?: boolean }) {
                 String(thread.title || "")
                   .toLocaleLowerCase()
                   .includes(threadSearch.toLocaleLowerCase()),
-            ).length && <Empty />}
+            ).length && (
+              <Empty
+                context={
+                  doctor && threadSearch
+                    ? "messageThreadSearch"
+                    : "messageThreads"
+                }
+              />
+            )}
           </State>
         </Card>
         {selected ? (
@@ -342,6 +350,10 @@ export function Attachments({
       ? prefix +
           "/attachments?patientId=" +
           encodeURIComponent(patientId) +
+          (recordId ? "&recordId=" + encodeURIComponent(recordId) : "") +
+          (testOrderId
+            ? "&testOrderId=" + encodeURIComponent(testOrderId)
+            : "") +
           (threadId ? "&threadId=" + encodeURIComponent(threadId) : "")
       : null,
   );
@@ -353,6 +365,7 @@ export function Attachments({
       </summary>
       <State resource={r}>
         <Rows
+          emptyContext="attachmentFiles"
           rows={(r.data || []).filter((file) =>
             recordId
               ? file.recordId === recordId
@@ -643,6 +656,7 @@ export function Reports({
               title={lang === "ar" ? "التشخيصات المسجلة" : "Saved diagnoses"}
             >
               <Rows
+                emptyContext="reportDiagnoses"
                 rows={list(r.data?.diagnoses)}
                 columns={[
                   { key: "label", title: t("diagnosis") },
@@ -658,6 +672,7 @@ export function Reports({
           {show("clinical") && (
             <Card title={lang === "ar" ? "عمل الأطباء" : "Physician workload"}>
               <Rows
+                emptyContext="reportDoctorWorkload"
                 rows={list(r.data?.doctorWorkload)}
                 columns={[
                   { key: "actorName", title: t("name") },
@@ -683,6 +698,7 @@ export function Reports({
               }
             >
               <Rows
+                emptyContext="reportVaccinations"
                 rows={list(r.data?.vaccinations?.byProduct)}
                 columns={[
                   { key: "productName", title: t("name") },
@@ -706,6 +722,7 @@ export function Reports({
               }
             >
               <Rows
+                emptyContext="reportStockFlow"
                 rows={list(r.data?.stockFlow)}
                 columns={[
                   { key: "productName", title: t("name") },
@@ -728,6 +745,7 @@ export function Reports({
         {show("stock") && (
           <Card title={lang === "ar" ? "حركة المخزون" : "Inventory movements"}>
             <Rows
+              emptyContext="reportInventory"
               rows={list(r.data?.inventory)}
               columns={[
                 { key: "name", title: t("name") },
@@ -797,10 +815,11 @@ export function GuardianChildren() {
         <State
           resource={r}
           moreLabel={
-            lang === "ar" ? "تحميل أطفال إضافيين" : "Load more children"
+            lang === "ar" ? "تحميل مرضى إضافيين" : "Load more patients"
           }
         >
           <Rows
+            emptyContext="linkedChildrenAndRequests"
             rows={[...children(r.data), ...list(r.data?.requests)]}
             onSelect={(row) =>
               setSelected(
@@ -869,8 +888,8 @@ export function GuardianChildren() {
           <Card
             title={
               lang === "ar"
-                ? "تحديث بيانات التواصل للطفل"
-                : "Update child contact information"
+                ? "تحديث بيانات التواصل للمريض"
+                : "Update patient contact information"
             }
           >
             <CommandForm

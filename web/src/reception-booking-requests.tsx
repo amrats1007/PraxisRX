@@ -234,8 +234,19 @@ export function ReceptionBookingRequests({ clinic }: { clinic: Row }) {
             </article>
           ))}
           {requests.data?.length === 0 && (
-            <div className="reception-requests-empty">
-              <p>{emptyDataText(ar)}</p>
+            <div className="reception-requests-empty" data-empty-state="true">
+              <p data-empty-state="true">
+                {emptyDataText(
+                  ar,
+                  query || source !== "all" || day
+                    ? "receptionVisitRequestMatches"
+                    : status === "pending"
+                      ? "receptionAwaitingBookings"
+                      : status === "booked"
+                        ? "receptionBookedVisitRequests"
+                        : "receptionVisitRequests",
+                )}
+              </p>
               <small>
                 {ar
                   ? "ستظهر هنا طلبات متابعة الطبيب وبوابة ولي الأمر المتاحة لحسابك."

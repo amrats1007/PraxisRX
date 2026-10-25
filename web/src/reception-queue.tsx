@@ -11,6 +11,7 @@ import {
   type ReceptionVisitAction,
   type ReceptionDay,
   type ReceptionRow,
+  type ReceptionFilters,
 } from "./reception-model";
 import { visitPaymentLabel } from "./visit-payment-choice";
 import { PatientName } from "./patient-name";
@@ -84,6 +85,7 @@ const labels: Record<string, [string, string]> = {
 };
 export function QueuePanel({
   day,
+  filters = {},
   clinic,
   onAction,
   columns = ["name", "status", "slot", "visitType"],
@@ -96,6 +98,7 @@ export function QueuePanel({
   presentation = "compact",
 }: {
   day: ReceptionDay;
+  filters?: ReceptionFilters;
   clinic?: Row;
   onAction?: (row: ReceptionRow, action: ReceptionVisitAction) => void;
   columns?: string[];
@@ -593,7 +596,27 @@ export function QueuePanel({
       {visits.length ? (
         table(visits)
       ) : (
-        <p className="reception-empty">{emptyDataText(lang === "ar")}</p>
+        <p data-empty-state="true" className="reception-empty">
+          {emptyDataText(
+            lang === "ar",
+            Object.entries(filters).some(
+              ([key, value]) =>
+                !["status", "sort", "day"].includes(key) &&
+                !!value.trim() &&
+                value !== "all",
+            )
+              ? "receptionQueueMatches"
+              : filters.status === "waiting"
+                ? "receptionWaitingPatients"
+                : filters.status === "in_room"
+                  ? "receptionRoomPatients"
+                  : filters.status === "post_consultation"
+                    ? "receptionConsultedVisits"
+                    : filters.status === "cancelled"
+                      ? "receptionCancelledVisits"
+                      : "receptionWorkdayVisits",
+          )}
+        </p>
       )}
     </>
   );

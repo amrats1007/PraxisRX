@@ -848,6 +848,7 @@ export function ReceptionDesk({
                 <QueuePanel
                   clinic={clinic}
                   day={day.data}
+                  filters={authorizedFilters}
                   columns={prefs.columns}
                   density={prefs.density}
                   presentation={layout === "split" ? "compact" : "ledger"}

@@ -66,7 +66,7 @@ export function PortalGuide({ portal }: { portal: "staff" | "guardian" }) {
             : "Keep care details within reach.",
           tips: ar
             ? [
-                "راجع ما أتيح لك من سجل طفلك ونتائج الفحوصات.",
+                "راجع ما أتيح لك من سجل المريض ونتائج الفحوصات.",
                 "تابع طلبات الحجز ورسائل العيادة من البوابة.",
               ]
             : [

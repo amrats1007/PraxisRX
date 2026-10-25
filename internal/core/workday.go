@@ -189,6 +189,37 @@ func (e *Engine) reconcileWorkday(ctx context.Context, tx *sql.Tx, now time.Time
 		if err != nil {
 			return err
 		}
+		appliedCutoff := false
+		if pending != nil && pending.ClosesAt != "" && now.Before(boundary) {
+			// A closure-time edit applies to the current open visit date,
+			// including pending edits saved by an older runtime. Never rewrite
+			// a day that already reached its previously effective deadline.
+			var closed bool
+			if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM workday_closures WHERE workday_id=?)`, w.ID).Scan(&closed); err != nil {
+				return err
+			}
+			if !closed {
+				bounds, err := workday.ForDay(*pending, w.Day)
+				if err != nil {
+					return err
+				}
+				boundary = bounds.NextDayAt
+				if !boundary.After(now) {
+					// A retroactive edit closes now, rather than fabricating a
+					// room exit/visit closure before an already-recorded arrival.
+					boundary = now
+				}
+				w.EndsAt, w.NextDayAt = Time(boundary), Time(boundary)
+				w.Definition, w.Version = *pending, pendingVersion
+				if _, err = tx.ExecContext(ctx, `UPDATE clinic_workdays SET ends_at=?,next_day_at=?,definition=?,definition_version=? WHERE id=?`, w.EndsAt, w.NextDayAt, JSON(w.Definition), w.Version, w.ID); err != nil {
+					return err
+				}
+				if _, err = tx.ExecContext(ctx, `UPDATE clinic_workday_state SET pending_definition=NULL,pending_version=NULL WHERE singleton=1`); err != nil {
+					return err
+				}
+				pending, appliedCutoff = nil, true
+			}
+		}
 		if !now.Before(boundary) {
 			if err = closeWorkday(ctx, tx, w, now); err != nil {
 				return err
@@ -198,9 +229,9 @@ func (e *Engine) reconcileWorkday(ctx context.Context, tx *sql.Tx, now time.Time
 				d, v = *pending, pendingVersion
 			}
 			var b workday.Bounds
-			if pending != nil && d.ClosesAt != "" {
-				// Keep the active saved deadline. The transition ends at the
-				// new date's cutoff; never reuse a date whose visits just closed.
+			if (pending != nil || appliedCutoff) && d.ClosesAt != "" {
+				// Never reuse a closed visit date or overlap the previous interval,
+				// especially when a retroactive cutoff edit just closed it now.
 				b, err = workday.Transition(d, w.Day, boundary)
 				if err != nil {
 					return err

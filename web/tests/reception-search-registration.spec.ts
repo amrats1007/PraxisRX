@@ -16,9 +16,11 @@ async function fixture(
     permissions: [
       "queue.read",
       "queue.manage",
+      "visits.create",
       "appointments.manage",
+      "appointments.create",
       "patients.read",
-      ...(canRegister ? ["patients.register"] : []),
+      ...(canRegister ? ["patients.register", "patients.create"] : []),
       ...extraPermissions,
     ],
     lang,
@@ -107,7 +109,7 @@ async function expectCombinedRegistration(page: Page, ar: boolean) {
   ).toHaveCount(0);
   await expect(
     dialog.getByRole("button", {
-      name: ar ? "طفل جديد" : "New child",
+      name: ar ? "مريض جديد" : "New patient",
       exact: true,
     }),
   ).toHaveCount(0);

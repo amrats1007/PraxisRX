@@ -116,8 +116,8 @@ export function AdministrationHome() {
         </p>
       )}
       {visible.length > 0 && filtered.length === 0 && (
-        <p className="empty" role="status">
-          {emptyDataText(ar)}
+        <p data-empty-state="true" className="empty" role="status">
+          {emptyDataText(ar, "administrationApplicationSearch")}
         </p>
       )}
     </div>

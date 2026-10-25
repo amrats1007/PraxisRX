@@ -111,7 +111,15 @@ function EncounterSummaryCard({
                     : "Latest recorded patient diagnosis"
                   : title
               }
-              text={text || emptyDataText(ar)}
+              text={
+                text ||
+                emptyDataText(
+                  ar,
+                  diagnosis
+                    ? "clinicalPatientDiagnosis"
+                    : "clinicalPatientTreatmentPlan",
+                )
+              }
               actions={
                 <ClinicalSummaryHistory
                   label={

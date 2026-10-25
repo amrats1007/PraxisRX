@@ -124,7 +124,16 @@ export function BookingReview({ clinic }: { clinic: Row }) {
             </article>
           ))}
           {requests.data?.length === 0 && (
-            <p className="reception-app-empty">{emptyDataText(ar)}</p>
+            <p data-empty-state="true" className="reception-app-empty">
+              {emptyDataText(
+                ar,
+                selectedDay || !["pending", "all"].includes(status)
+                  ? "receptionBookingRequestMatches"
+                  : status === "pending"
+                    ? "receptionPendingBookingRequests"
+                    : "receptionBookingRequests",
+              )}
+            </p>
           )}
         </div>
       </State>

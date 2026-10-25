@@ -7,8 +7,18 @@ import { PatientName } from "./patient-name";
 import { TreatmentPlan } from "./treatment-plan";
 import { VisitResults } from "./visit-results";
 import { ExternalResultCard } from "./external-result-form";
-import { useState, useEffect, useRef, useCallback } from "react";
+import {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useCallback,
+} from "react";
 import { ResourceLoadingBoundary } from "./resource-loading-boundary";
+import {
+  ResourceTransitionBoundary,
+  useResourceTransition,
+} from "./resource-transition";
 import { HolidayDateField } from "./holiday-availability";
 import {
   BarChart3,
@@ -68,6 +78,7 @@ import {
   State,
   useApp,
   useResource,
+  usePrepareResources,
 } from "./ui";
 export function Results() {
   const { t, workflowContext, actor, updateWorkflowContext } = useApp();
@@ -115,13 +126,35 @@ export function Results() {
         />
       ) : (
         <Card title={t("results")}>
-          <Empty />
+          <Empty context="clinicalPatientResultsSelection" />
         </Card>
       )}
     </>
   );
 }
-export function Clinical({ guardian = false }: { guardian?: boolean }) {
+export function Clinical({
+  guardian = false,
+  clinic,
+}: {
+  guardian?: boolean;
+  clinic: Row;
+}) {
+  const doctor = useActiveWorkspaceRole() === "doctor" && !guardian;
+  return doctor ? (
+    <ResourceTransitionBoundary>
+      <ClinicalWorkspace guardian={guardian} clinic={clinic} />
+    </ResourceTransitionBoundary>
+  ) : (
+    <ClinicalWorkspace guardian={guardian} clinic={clinic} />
+  );
+}
+function ClinicalWorkspace({
+  guardian,
+  clinic,
+}: {
+  guardian: boolean;
+  clinic: Row;
+}) {
   const {
     t,
     lang,
@@ -154,6 +187,7 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
       "results.create",
     ].some(can);
   const [patientId, setPatient] = useState(workflowContext?.patientId || "");
+  const resourceTransition = useResourceTransition();
   const [visitId, setVisit] = useState(
     guardian ? "" : workflowContext?.visitId || "",
   );
@@ -189,16 +223,43 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
   const [tab, setTab] = useState(availableTabs[0] || "records");
   const tabNavigation = useRef<HTMLElement>(null);
   const tabPanel = useRef<HTMLDivElement>(null);
+  const patientPanels = useRef<HTMLDivElement>(null);
+  const patientOverview = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const panels = patientPanels.current;
+    const overview = patientOverview.current;
+    if (!doctor || !panels || !overview) return;
+    const measure = () => {
+      const height = overview.getBoundingClientRect().height;
+      if (height)
+        panels.style.setProperty(
+          "--clinical-summary-panel-height",
+          `${height}px`,
+        );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(overview);
+    return () => observer.disconnect();
+  }, [doctor]);
   const [transitionHeight, setTransitionHeight] = useState<number>();
   const releaseTransitionHeight = useCallback(
     () => setTransitionHeight(undefined),
     [],
   );
+  useLayoutEffect(() => {
+    // Cancelling back to the committed tab keeps its transition key unchanged.
+    // Release its height when that selection commits, even without new reads.
+    if (doctor && !resourceTransition.pending && transitionHeight !== undefined)
+      setTransitionHeight(undefined);
+  }, [doctor, resourceTransition.pending, transitionHeight]);
   const selectTab = (key: string) => {
-    if (key === tab) return;
+    if (key === tab && !resourceTransition.pending) return;
     // Prevent the page collapsing to a loading message between tab contents.
-    setTransitionHeight(tabPanel.current?.getBoundingClientRect().height);
-    setTab(key);
+    resourceTransition.run(() => {
+      setTransitionHeight(tabPanel.current?.getBoundingClientRect().height);
+      setTab(key);
+    });
   };
   const [, setDraftRevision] = useState(0);
   useEffect(() => {
@@ -229,8 +290,13 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
           ? clinicalContext
           : null;
     if (context || doctor) {
-      setPatient(context?.patientId || "");
-      setVisit(guardian ? "" : context?.visitId || "");
+      const nextPatient = context?.patientId || "";
+      const nextVisit = guardian ? "" : context?.visitId || "";
+      if (nextPatient !== patientId || nextVisit !== visitId)
+        resourceTransition.run(() => {
+          setPatient(nextPatient);
+          setVisit(nextVisit);
+        });
     }
   }, [
     doctor,
@@ -243,6 +309,26 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
   const prefix = guardian ? "/guardian" : "/staff";
   const mayReadVisits =
     !guardian && (can("patients.read") || can("clinical.read"));
+  const committedSelection = useRef("");
+  const selectionKey = `${patientId}|${visitId}`;
+  // These independent reads can start together before the first one suspends.
+  usePrepareResources(
+    doctor && patientId && committedSelection.current !== selectionKey
+      ? [
+          can("patients.read") ? "/staff/patients/" + patientId : null,
+          mayReadVisits ? "/staff/visits?patientId=" + patientId : null,
+          mayReadVisits && visitId
+            ? "/staff/visits?id=" + encodeURIComponent(visitId)
+            : null,
+          mayReadTests
+            ? "/staff/test-orders?patientId=" + patientId + "&limit=25"
+            : null,
+        ]
+      : [],
+  );
+  useLayoutEffect(() => {
+    committedSelection.current = selectionKey;
+  }, [selectionKey]);
   const roomVisits = useResource<Row[]>(
     doctor && mayReadVisits ? "/staff/visits?status=in_room&limit=200" : null,
   );
@@ -309,12 +395,21 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
       : null,
   );
   const selectRoomVisit = (visit: Row) => {
-    setPatient(visit.patientId);
-    setVisit(visit.id);
-    updateWorkflowContext?.({
-      patientId: visit.patientId,
-      patientName: visit.patientName,
-      visitId: visit.id,
+    if (
+      visit.patientId === patientId &&
+      visit.id === visitId &&
+      !resourceTransition.pending
+    )
+      return;
+    resourceTransition.run(() => {
+      setTransitionHeight(tabPanel.current?.getBoundingClientRect().height);
+      setPatient(visit.patientId);
+      setVisit(visit.id);
+      updateWorkflowContext?.({
+        patientId: visit.patientId,
+        patientName: visit.patientName,
+        visitId: visit.id,
+      });
     });
   };
   const intakeDraftKey = "clinical-intake:" + patientId + "|" + visitId;
@@ -341,12 +436,14 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
     );
   };
   const records = useResource<Row[]>(
-    patientId && mayReadClinical
+    patientId && mayReadClinical && tab === "records"
       ? prefix + "/records?patientId=" + patientId + "&limit=25"
       : null,
   );
   const issued = useResource<Row[]>(
-    patientId && (guardian || can("clinical.read") || can("records.read"))
+    patientId &&
+      tab === "records" &&
+      (guardian || can("clinical.read") || can("records.read"))
       ? prefix + "/print-artifacts?patientId=" + patientId
       : null,
   );
@@ -440,14 +537,19 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
           </div>
         )}
         {doctor && (
-          <div className="clinical-patient-panels">
+          <div ref={patientPanels} className="clinical-patient-panels">
             <ClinicalRoomList
               resource={roomVisits}
+              visitTypes={clinic.visitTypes || []}
               selectedVisitId={visitId}
               onSelect={selectRoomVisit}
               hasUnsaved={(v) => hasUnsavedVisitDrafts(v.patientId, v.id)}
             />
-            <div className="clinical-overview">
+            <div
+              ref={patientOverview}
+              className="clinical-overview"
+              inert={resourceTransition.pending || undefined}
+            >
               {patientId ? (
                 <ClinicalPatientSummary
                   key={patientId + "|" + visitId}
@@ -535,7 +637,7 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
               <More
                 resource={patients}
                 label={
-                  lang === "ar" ? "تحميل أطفال إضافيين" : "Load more children"
+                  lang === "ar" ? "تحميل مرضى إضافيين" : "Load more patients"
                 }
               />
             )}
@@ -573,8 +675,8 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
             </span>
             <small>
               {lang === "ar"
-                ? "المسودة مرتبطة بهذا الطفل وهذه الزيارة."
-                : "Drafts are bound to this child and visit."}
+                ? "المسودة مرتبطة بهذا المريض وهذه الزيارة."
+                : "Drafts are bound to this patient and visit."}
             </small>
             {activeVisit && (
               <span>
@@ -612,7 +714,7 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
         {guardian && <p className="callout">{t("savedRecordsVisible")}</p>}
         {!patientId && !doctor ? (
           <Card>
-            <Empty />
+            <Empty context="clinicalPatientSelection" />
           </Card>
         ) : (
           <div className={guardian ? undefined : "clinical-tabbed-surface"}>
@@ -620,7 +722,7 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
               ref={tabNavigation}
               className={guardian ? "tabs" : "tabs clinical-workflow-tabs"}
               aria-label={
-                lang === "ar" ? "أقسام رعاية الطفل" : "Child care sections"
+                lang === "ar" ? "أقسام رعاية المريض" : "Patient care sections"
               }
             >
               {guardian ? (
@@ -634,12 +736,16 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
             <ResourceLoadingBoundary
               transitionKey={`${patientId}|${visitId}|${tab}`}
               onReady={releaseTransitionHeight}
+              showLoadingText={false}
             >
               <div
                 ref={tabPanel}
                 id={!guardian ? "clinical-tab-panel" : undefined}
                 className={guardian ? undefined : "clinical-tab-content"}
-                aria-busy={transitionHeight !== undefined}
+                aria-busy={
+                  resourceTransition.pending || transitionHeight !== undefined
+                }
+                inert={resourceTransition.pending || undefined}
                 style={
                   transitionHeight === undefined
                     ? undefined
@@ -704,13 +810,19 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
                         <div className="timeline">
                           {!(records.data || []).length &&
                             (guardian ? (
-                              <Empty />
+                              <Empty context="guardianAvailableClinicalRecords" />
                             ) : (
-                              <div className="empty clinical-records-empty">
+                              <div
+                                data-empty-state="true"
+                                className="empty clinical-records-empty"
+                              >
                                 <span>
                                   <FileText size={30} aria-hidden="true" />
                                 </span>
-                                {t("empty")}
+                                {emptyDataText(
+                                  lang === "ar",
+                                  "clinicalPatientRecords",
+                                )}
                               </div>
                             ))}
                           {(records.data || []).map((r) => (
@@ -802,7 +914,8 @@ export function Clinical({ guardian = false }: { guardian?: boolean }) {
                       ["medicalExamination", "diagnosis"].includes(tab) &&
                       (visitId ? (
                         <EncounterDocumentation
-                          showTitle={false}
+                          showTitle={tab === "diagnosis"}
+                          sectionHeading
                           key={patientId + "|" + visitId + "|" + tab}
                           patientId={patientId}
                           visitId={visitId}
@@ -1261,8 +1374,8 @@ function RecordComposer({
             required
           />
           {!visitTypes.length && (
-            <p className="wide muted" role="status">
-              {emptyDataText(lang === "ar")}
+            <p data-empty-state="true" className="wide muted" role="status">
+              {emptyDataText(lang === "ar", "clinicalFollowupTypes")}
             </p>
           )}
         </>
@@ -1598,7 +1711,15 @@ function Tests({
               )}
           </Card>
         ))}
-        {!(resource.data || []).length && <Empty />}
+        {!(resource.data || []).length && (
+          <Empty
+            context={
+              guardian
+                ? "guardianAvailableTestResults"
+                : "clinicalPatientTestOrders"
+            }
+          />
+        )}
       </State>
       {!guardian && <TestRequestForm patientId={patientId} visitId={visitId} />}
     </>

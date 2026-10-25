@@ -342,7 +342,7 @@ test("legacy workday keeps its actual noon closure until explicitly saved", asyn
   });
 });
 
-test("a saved pending cutoff explains the actual current deadline", async ({
+test("cutoff changes explain immediate application to the current day", async ({
   page,
 }) => {
   const f = await settingsFixture(page, { configured: true });
@@ -352,7 +352,10 @@ test("a saved pending cutoff explains the actual current deadline", async ({
     page.getByLabel("Visit closure time", { exact: true }),
   ).toHaveValue("07:00");
   await expect(page.locator(".clinic-workday-settings")).toContainText(
-    "saved closure",
+    "Saving applies the new cutoff to the current visit date",
+  );
+  await expect(page.locator(".clinic-workday-settings")).not.toContainText(
+    "The new cutoff applies after it",
   );
   expect(f.writes).toEqual([]);
 });
@@ -663,7 +666,7 @@ for (const lang of ["ar", "en"] as const)
     await page.getByRole("option").first().click();
     await page
       .getByRole("tab", {
-        name: ar ? "الزيارات السريرية" : "Clinical visits",
+        name: ar ? "تفاصيل الزيارات" : "Visit details",
         exact: true,
       })
       .click();

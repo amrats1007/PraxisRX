@@ -15,10 +15,19 @@ import {
 } from "./form-record-state";
 import "./vaccination.css";
 
-export function VaccinationSettings({ values }: { values: Row }) {
+export function VaccinationSettings({
+  values,
+  section,
+}: {
+  values: Row;
+  section?: string;
+}) {
   const { lang } = useApp(),
     ar = lang === "ar";
-  const [tab, setTab] = useState("administration");
+  const tab =
+    section === "schedule" || section === "recommendation"
+      ? section
+      : "administration";
   const version = values._versions?.clinicalMasterData || 0;
   const parentRecord = useFormRecordState();
   const tabKey =
@@ -36,29 +45,6 @@ export function VaccinationSettings({ values }: { values: Row }) {
           ? "تحكّم في حقول النموذجين وأسماء التطعيمات والجرعات والأعمار في الجدول الذي يتبعه الطبيب. تحتفظ السجلات المحفوظة ببنودها الأصلية."
           : "Configure both forms and the vaccines, doses and ages in the doctor's schedule. Saved records retain their original definitions."}
       </p>
-      <div className="tabs">
-        {[
-          [
-            "administration",
-            ar ? "بنود تسجيل التطعيم" : "Vaccination recording fields",
-          ],
-          [
-            "recommendation",
-            ar ? "بنود التطعيم القادم" : "Next vaccination fields",
-          ],
-          ["schedule", ar ? "جدول التطعيمات" : "Vaccination schedule"],
-        ].map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            className={tab === id ? "active" : ""}
-            aria-pressed={tab === id}
-            onClick={() => setTab(id)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
       <FormRecordStateProvider
         value={{
           saved,
@@ -460,7 +446,14 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                 </div>
               </>
             ) : (
-              <p className="empty">{emptyDataText(ar)}</p>
+              <p data-empty-state="true" className="empty">
+                {emptyDataText(
+                  ar,
+                  rows.length
+                    ? "clinicalVaccinationDoseSelection"
+                    : "clinicalVaccinationSchedule",
+                )}
+              </p>
             )}
           </div>
         </div>

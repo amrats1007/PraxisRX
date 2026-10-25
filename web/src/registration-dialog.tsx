@@ -2108,8 +2108,8 @@ function RegularRegistrationDialog({
           {recoveryStage === "visit.arrive" && !c.registryRead && (
             <p>
               {ar
-                ? "إن لم يظهر السجل، يلزم موظف مخول بمراجعة تاريخ زيارات الطفل قبل طلب آخر."
-                : "If the record is absent, an authorized registry reader must review the child's visit history; a new request remains blocked."}
+                ? "إن لم يظهر السجل، يلزم موظف مخول بمراجعة تاريخ زيارات المريض قبل طلب آخر."
+                : "If the record is absent, an authorized registry reader must review the patient's visit history; a new request remains blocked."}
             </p>
           )}
         </section>
@@ -2177,8 +2177,8 @@ function RegularRegistrationDialog({
                   showNew={false}
                   placeholder={
                     ar
-                      ? "اسم الطفل، رقم المريض، الهاتف أو العنوان"
-                      : "Child name, patient number, phone or address"
+                      ? "اسم المريض، رقم المريض، الهاتف أو العنوان"
+                      : "Patient name, patient number, phone or address"
                   }
                 />
               </>
@@ -2351,8 +2351,9 @@ function RegularRegistrationDialog({
                   </label>
                   <label className="field wide registration-notes-field">
                     <span>{ar ? "ملاحظات" : "Organizational notes"}</span>
-                    <input
+                    <textarea
                       aria-label={ar ? "ملاحظات" : "Organizational notes"}
+                      rows={2}
                       placeholder={
                         ar
                           ? "ملاحظات تنظيمية للزيارة"
@@ -2366,7 +2367,7 @@ function RegularRegistrationDialog({
                     <span>{ar ? "ملاحظة للطبيب" : "Note to doctor"}</span>
                     <textarea
                       aria-label={ar ? "ملاحظة للطبيب" : "Note to doctor"}
-                      rows={2}
+                      rows={1}
                       value={fields.doctorNote ?? pinned?.doctorNote ?? ""}
                       onChange={(e) => edited({ doctorNote: e.target.value })}
                     />

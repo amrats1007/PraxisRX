@@ -300,7 +300,7 @@ for (const lang of ["ar", "en"] as const) {
     ).toHaveCount(0);
     await expect(
       f.dialog.getByRole("button", {
-        name: f.ar ? "طفل جديد" : "New child",
+        name: f.ar ? "مريض جديد" : "New patient",
         exact: true,
       }),
     ).toHaveCount(0);

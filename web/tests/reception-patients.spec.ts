@@ -44,11 +44,18 @@ for (const lang of ["ar", "en"] as const)
         .click();
       await expect(page).toHaveURL(/\/staff\/patients$/);
       await expect(
-        page.getByRole("heading", {
+        page.locator(".patient-directory").getByRole("heading", {
           name: lang === "ar" ? "المرضى" : "Patients",
           exact: true,
         }),
       ).not.toBeVisible();
+      await expect(
+        page.getByRole("heading", {
+          level: 1,
+          name: lang === "ar" ? "المرضى" : "Patients",
+          exact: true,
+        }),
+      ).toBeVisible();
       await expect(page.locator(".doctor-patients")).toBeVisible();
       await expect(page.locator(".patient-file")).toHaveCount(0);
       // Application cards belong to the workspace home, not individual pages.

@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import type { Row } from "./api";
+import { useEffect, useRef, useState } from "react";
+import { api, ApiError, type Row } from "./api";
 import { westernDigits } from "./i18n";
 import { day, useApp } from "./ui";
 
@@ -37,20 +37,72 @@ export function PatientNationalIdField({
   onChange: (patch: Row) => void;
   referenceDay?: string;
 }) {
-  const { lang } = useApp();
+  const { lang, actor } = useApp();
   const ar = lang === "ar",
     today = referenceDay || day();
   const value = String(values.nationalId ?? patient?.nationalId ?? "");
+  const normalized = westernDigits(value).trim();
+  const canCheck =
+    actor?.portal === "staff" &&
+    actor.permissions.some((p) =>
+      ["*", "patients.create", "patients.register"].includes(p),
+    );
+  const checkKey = JSON.stringify([actor?.id, patient?.id, normalized]);
+  const [checked, setChecked] = useState<{
+    key: string;
+    duplicate: boolean;
+  } | null>(null);
+  const duplicate = canCheck && checked?.key === checkKey && checked.duplicate;
+  const duplicateMessage = ar
+    ? "الرقم القومي مسجل لمريض آخر. لا يمكن تكراره؛ راجع الرقم أو افتح ملف المريض المسجل."
+    : "This national ID is registered to another patient. Check the ID or open the existing patient file.";
   const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!canCheck || !nationalIdBirth(normalized, today)) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      api(
+        "/staff/patients/national-id-check",
+        "POST",
+        {
+          nationalId: normalized,
+          ...(patient?.id ? { patientId: patient.id } : {}),
+        },
+        undefined,
+        undefined,
+        { signal: controller.signal, background: true },
+      ).then(
+        () => {
+          if (!controller.signal.aborted)
+            setChecked({ key: checkKey, duplicate: false });
+        },
+        (error) => {
+          if (!controller.signal.aborted)
+            setChecked({
+              key: checkKey,
+              duplicate:
+                error instanceof ApiError &&
+                error.code === "duplicate_national_id",
+            });
+        },
+      );
+    }, 300);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [normalized, today, canCheck, checkKey, patient?.id, ar]);
   useEffect(() => {
     input.current?.setCustomValidity(
       value && !nationalIdBirth(value, today)
         ? ar
           ? "راجع الرقم القومي وتاريخ الميلاد المدون به"
           : "Check the national ID and its encoded birth date"
-        : "",
+        : duplicate
+          ? duplicateMessage
+          : "",
     );
-  }, [value, today, ar]);
+  }, [value, today, ar, duplicate, duplicateMessage]);
   return (
     <label className="field patient-national-id-field">
       <span>
@@ -61,6 +113,7 @@ export function PatientNationalIdField({
         ref={input}
         name="nationalId"
         aria-label={ar ? "الرقم القومى" : "National ID"}
+        aria-invalid={duplicate || undefined}
         type="text"
         inputMode="numeric"
         dir="ltr"

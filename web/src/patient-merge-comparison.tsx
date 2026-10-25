@@ -1,17 +1,32 @@
-import { emptyDataText } from "./i18n";
-import { CalendarDays, ClipboardList } from "lucide-react";
 import type { Row } from "./api";
 import { day, useApp } from "./ui";
 import { patientBirthDate } from "./patient-birth";
-import { receptionAge, receptionLabel } from "./reception-model";
-import { AppointmentSchedule } from "./appointment-schedule";
+import { receptionAge, receptionPatientReference } from "./reception-model";
 
 export function MergeComparison({ preview }: { preview: Row }) {
   const { lang, t } = useApp();
   const ar = lang === "ar";
   const patients = [preview.source, preview.target] as Row[];
   const fields = [
-    { key: "name", label: ar ? "الاسم" : "Name", value: (p: Row) => p.name },
+    {
+      key: "file",
+      label: ar ? "رقم الملف" : "File number",
+      value: (p: Row) => receptionPatientReference(p),
+    },
+    ...(patients.some((p) => p.nationalId)
+      ? [
+          {
+            key: "nationalId",
+            label: ar ? "الرقم القومى" : "National ID",
+            value: (p: Row) => p.nationalId,
+          },
+        ]
+      : []),
+    {
+      key: "name",
+      label: ar ? "الاسم" : "Name",
+      value: (p: Row) => p.name,
+    },
     {
       key: "dob",
       label: ar ? "تاريخ الميلاد" : "Birth date",
@@ -52,19 +67,8 @@ export function MergeComparison({ preview }: { preview: Row }) {
         ]
       : []),
   ];
-  const owner = (id: string) =>
-    id === preview.source.id
-      ? ar
-        ? "المصدر"
-        : "Source"
-      : id === preview.target.id
-        ? ar
-          ? "المرجع"
-          : "Reference"
-        : ar
-          ? "ملف سابق"
-          : "Prior file";
   const title = ar ? "مقارنة بيانات المريض" : "Reviewed comparison";
+  const openVisitConflict = preview.conflicts?.includes("two_open_visits");
   return (
     <section
       className="merge-comparison merge-card"
@@ -94,7 +98,13 @@ export function MergeComparison({ preview }: { preview: Row }) {
                   <th scope="row">{field.label}</th>
                   {values.map((value, i) => (
                     <td key={i} data-different={different || undefined}>
-                      <bdi dir={field.key === "phone" ? "ltr" : "auto"}>
+                      <bdi
+                        dir={
+                          ["phone", "nationalId", "file"].includes(field.key)
+                            ? "ltr"
+                            : "auto"
+                        }
+                      >
                         {value}
                       </bdi>
                     </td>
@@ -105,59 +115,15 @@ export function MergeComparison({ preview }: { preview: Row }) {
           </tbody>
         </table>
       </div>
-      <div className="merge-obligations">
-        <h3>
-          {ar
-            ? "المواعيد والزيارات المرتبطة بالملفين"
-            : "Appointments and visits linked to both files"}
-        </h3>
-        <div className="merge-obligations-grid">
-          <section aria-labelledby="merge-appointments-title">
-            <CalendarDays size={21} aria-hidden="true" />
-            <div>
-              <h4 id="merge-appointments-title">
-                {ar ? "المواعيد النشطة" : "Active appointments"}
-              </h4>
-              <div className="merge-obligation-items" tabIndex={0}>
-                {!preview.activeAppointments?.length && (
-                  <p>{emptyDataText(ar)}</p>
-                )}
-                {preview.activeAppointments?.map((a: Row) => (
-                  <p key={a.id}>
-                    <span className="merge-obligation-owner">
-                      {owner(a.patientId)} ·{" "}
-                    </span>
-                    <AppointmentSchedule appointment={a} lang={lang} /> ·{" "}
-                    {receptionLabel(a.status, lang)}
-                  </p>
-                ))}
-              </div>
-            </div>
-          </section>
-          <section aria-labelledby="merge-visits-title">
-            <ClipboardList size={21} aria-hidden="true" />
-            <div>
-              <h4 id="merge-visits-title">
-                {ar ? "الزيارات المفتوحة" : "Open visits"}
-              </h4>
-              <div className="merge-obligation-items" tabIndex={0}>
-                {!preview.openVisits?.length && <p>{emptyDataText(ar)}</p>}
-                {preview.openVisits?.map((v: Row) => (
-                  <p key={v.id}>
-                    {owner(v.patientId)} · {receptionLabel(v.status, lang)} ·{" "}
-                    {ar ? "الدور" : "Queue"} <bdi>{v.queueOrder}</bdi>
-                  </p>
-                ))}
-              </div>
-            </div>
-          </section>
-        </div>
-      </div>
       {!!preview.conflicts?.length && (
         <p className="merge-alert" role="alert">
-          {ar
-            ? "يوجد تعارض يمنع الدمج؛ أنهِ الزيارة المفتوحة أو راجع الملفات أولًا"
-            : "A conflict prevents merge; resolve the open visits or review the files first"}
+          {openVisitConflict
+            ? ar
+              ? "لا يمكن الدمج لوجود أكثر من زيارة مفتوحة بين الملفين؛ يُسمح بزيارة مفتوحة واحدة فقط لدى أحدهما."
+              : "Merge is blocked because the files have more than one open visit. Only one open visit on either file is allowed."
+            : ar
+              ? "يوجد تعارض يمنع الدمج؛ راجع الملفات أولًا"
+              : "A conflict prevents merge; review the files first"}
         </p>
       )}
     </section>

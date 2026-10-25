@@ -1,6 +1,11 @@
+import { emptyMessages, type EmptyMessageContext } from "./empty-messages";
+export type { EmptyMessageContext } from "./empty-messages";
 export type Lang = "ar" | "en";
-export const emptyDataText = (ar: boolean) =>
-  ar ? "لا توجد بيانات..." : "No data...";
+export const emptyDataText = (ar: boolean, context: EmptyMessageContext) =>
+  emptyMessages[context][ar ? 0 : 1];
+const emptyMessageValues = new Set<string>(Object.values(emptyMessages).flat());
+export const isEmptyDataText = (value: unknown) =>
+  typeof value === "string" && emptyMessageValues.has(value);
 export const loadingDataText = (ar: boolean) =>
   ar ? "جار تحميل البيانات..." : "Loading data...";
 // Product numbers always use 0-9 while labels, month names and direction stay localized.
@@ -104,7 +109,7 @@ export const dictionary = {
     chat: "الرسائل",
     reports: "التقارير",
     settings: "الإعدادات",
-    children: "الأطفال",
+    children: "المرضى",
     records: "السجلات الطبية",
     profile: "حسابي",
     save: "حفظ",
@@ -112,7 +117,7 @@ export const dictionary = {
     search: "بحث",
     new: "إضافة",
     loading: loadingDataText(true),
-    empty: emptyDataText(true),
+    empty: emptyDataText(true, "records"),
     refresh: "تحديث",
     logout: "تسجيل الخروج",
     welcome: "أهلاً بك",
@@ -214,7 +219,7 @@ export const dictionary = {
     treatment: "الخطة العلاجية",
     treatment_plan: "خطة العلاج",
     savedRecordsVisible: "تظهر السجلات المحفوظة والنتائج بعد التحقق من الربط.",
-    requestChild: "طلب إضافة طفل",
+    requestChild: "طلب إضافة مريض",
     language: "اللغة",
     theme: "المظهر",
     light: "فاتح",
@@ -238,7 +243,7 @@ export const dictionary = {
     chat: "Messages",
     reports: "Reports",
     settings: "Settings",
-    children: "Children",
+    children: "Patients",
     records: "Medical records",
     profile: "My account",
     save: "Save",
@@ -246,7 +251,7 @@ export const dictionary = {
     search: "Search",
     new: "Add",
     loading: loadingDataText(false),
-    empty: emptyDataText(false),
+    empty: emptyDataText(false, "records"),
     refresh: "Refresh",
     logout: "Sign out",
     welcome: "Welcome",
@@ -349,7 +354,7 @@ export const dictionary = {
     treatment_plan: "Treatment plan",
     savedRecordsVisible:
       "Saved records and results appear after the guardian relationship is verified.",
-    requestChild: "Request child registration",
+    requestChild: "Request patient registration",
     language: "Language",
     theme: "Appearance",
     light: "Light",

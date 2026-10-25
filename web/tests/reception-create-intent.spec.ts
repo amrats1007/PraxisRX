@@ -203,7 +203,7 @@ async function openRegistration(page: Page) {
 async function beginNewChild(dialog: Locator, query: string) {
   const page = dialog.page();
   await expect(
-    dialog.getByRole("button", { name: "New child", exact: true }),
+    dialog.getByRole("button", { name: "New patient", exact: true }),
   ).toHaveCount(0);
   await dialog.press("Escape");
   await page.evaluate(() => {

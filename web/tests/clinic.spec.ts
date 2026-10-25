@@ -229,13 +229,13 @@ test("guardian registration wizard and mobile keyboard access", async ({
   ).toBeVisible();
   await page
     .locator(".sidebar")
-    .getByRole("button", { name: "الأطفال", exact: true })
+    .getByRole("button", { name: "المرضى", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "الأطفال", level: 1 }),
+    page.getByRole("heading", { name: "المرضى", level: 1 }),
   ).toBeVisible();
   const childForm = page.locator(".card").filter({
-    has: page.getByRole("heading", { name: "طلب إضافة طفل", exact: true }),
+    has: page.getByRole("heading", { name: "طلب إضافة مريض", exact: true }),
   });
   await childForm
     .getByLabel("الاسم", { exact: true })
@@ -355,7 +355,7 @@ test("appointment, attendance, clinical finalization, separate room exit and cas
     name: "تسجيل الطفل والحضور والحجز",
   });
   await booking
-    .getByRole("combobox", { name: "البحث عن الطفل", exact: true })
+    .getByRole("combobox", { name: "البحث عن المريض", exact: true })
     .fill(patient.name);
   await booking.getByRole("option").filter({ hasText: patient.name }).click();
   await booking
@@ -476,7 +476,7 @@ test("appointment, attendance, clinical finalization, separate room exit and cas
   expect(roomNoticeIndex).toBeGreaterThanOrEqual(0);
   const notice = page
     .locator(".notification-panel article")
-    .filter({ hasText: "دخول طفل إلى الغرفة" })
+    .filter({ hasText: "دخول مريض إلى الغرفة" })
     .nth(roomNoticeIndex);
   await expect(notice).toBeVisible();
   await notice
@@ -807,7 +807,7 @@ test("staff register actual patient and offline form does not submit", async ({
   await form
     .getByLabel("الهاتف", { exact: true })
     .fill("010" + String(Date.now()).slice(-8));
-  await form.getByRole("button", { name: "حفظ الطفل", exact: true }).click();
+  await form.getByRole("button", { name: "حفظ المريض", exact: true }).click();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   const response = await page.request.get(
     "/api/v1/staff/patients?search=" + encodeURIComponent(name),
@@ -819,7 +819,7 @@ test("staff register actual patient and offline form does not submit", async ({
   await expect(
     page.locator(".offline-banner").filter({ hasText: "الحفظ معطل" }),
   ).toBeVisible();
-  const saveButtons = page.getByRole("button", { name: /^حفظ(?: الطفل)?$/ });
+  const saveButtons = page.getByRole("button", { name: /^حفظ(?: المريض)?$/ });
   expect(await saveButtons.count()).toBeGreaterThan(0);
   for (const save of await saveButtons.all()) await expect(save).toBeDisabled();
   await page.context().setOffline(false);
@@ -1704,10 +1704,10 @@ test("temporary guardian password and current-policy acknowledgements gate the r
   ).toBeVisible();
   await page
     .locator(".sidebar")
-    .getByRole("button", { name: "الأطفال", exact: true })
+    .getByRole("button", { name: "المرضى", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "طلب إضافة طفل", exact: true }),
+    page.getByRole("heading", { name: "طلب إضافة مريض", exact: true }),
   ).toBeVisible();
   await page.context().setOffline(true);
   await expect(
@@ -1743,7 +1743,7 @@ test("temporary guardian password and current-policy acknowledgements gate the r
     .getByRole("button", { name: "الموافقة والمتابعة", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "طلب إضافة طفل", exact: true }),
+    page.getByRole("heading", { name: "طلب إضافة مريض", exact: true }),
   ).toBeVisible();
   await staff.dispose();
 });

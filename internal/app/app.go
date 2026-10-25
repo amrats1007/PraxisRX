@@ -42,6 +42,7 @@ type App struct {
 	mux                 *http.ServeMux
 	assets              fs.FS
 	active              atomic.Int64
+	startedAt           time.Time
 	lifetime            context.Context
 	cancel              context.CancelFunc
 	instance            io.Closer
@@ -127,7 +128,7 @@ func NewWithConfigDir(ctx context.Context, c platform.Runtime, assets fs.FS, con
 		}
 	}
 	lifetime, cancel := context.WithCancel(ctx)
-	a := &App{Config: c, Engine: e, Vault: v, Backup: backup, mux: http.NewServeMux(), assets: assets, lifetime: lifetime, cancel: cancel, instance: instance}
+	a := &App{Config: c, Engine: e, Vault: v, Backup: backup, mux: http.NewServeMux(), assets: assets, lifetime: lifetime, cancel: cancel, instance: instance, startedAt: time.Now()}
 	a.updateRead = platform.NewUpdateBarrierReader(configDir)
 	if err = a.ensureDefaultPolicies(ctx); err != nil && !errors.Is(err, platform.ErrUpdateMaintenance) {
 		cancel()
@@ -388,25 +389,6 @@ func (a *App) registerOperations() {
 		a.mux.Handle("POST /api/v1/"+p+"/notifications/read-all", mw(permission, a.readAllNotifications))
 		a.mux.Handle("POST /api/v1/"+p+"/notifications/{id}/present", mw(permission, a.presentNotification))
 	}
-}
-func (a *App) health(w http.ResponseWriter, r *http.Request) {
-	var sqliteVersion string
-	err := a.Engine.DB.QueryRow("SELECT sqlite_version()").Scan(&sqliteVersion)
-	if err != nil {
-		core.Fail(w, r, err)
-		return
-	}
-	var raw string
-	var sec any
-	a.Engine.DB.QueryRow("SELECT value FROM settings WHERE key='security'").Scan(&raw)
-	json.Unmarshal([]byte(raw), &sec)
-	status := a.Backup.Status()
-	client, cloudErr := a.cloud(r.Context())
-	status["cloudEnabled"] = cloudErr == nil && client.Enabled()
-	if cloudErr != nil {
-		status["cloudError"] = "invalid_configuration"
-	}
-	core.Reply(w, 200, map[string]any{"version": Version, "development": a.Config.Development, "database": map[string]any{"runtime": sqliteVersion, "mode": "WAL"}, "storage": platform.StorageHealth(a.Config), "certificate": platform.TLSStatus(a.Config.CertificateFile), "backup": status, "sessionsConnected": a.active.Load(), "security": sec, "lanListener": a.Config.Listen, "remoteStaffListenerConfigured": a.Config.RemoteStaffListen != "", "remoteGuardianListenerConfigured": a.Config.RemoteGuardianListen != "", "tunnel": platform.CloudflaredStatus(a.Config.CloudflaredService)})
 }
 func (a *App) backups(w http.ResponseWriter, r *http.Request) {
 	rows, err := a.Engine.DB.Query("SELECT id,hash,status,created_at,detail FROM backups ORDER BY created_at DESC LIMIT 100")

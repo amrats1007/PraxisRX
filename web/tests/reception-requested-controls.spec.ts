@@ -95,7 +95,9 @@ for (const width of [1920, 901, 390, 320])
     });
   });
 
-test("Arabic empty lists use the shared no-data message", async ({ page }) => {
+test("Arabic empty lists explain the queue and booking state", async ({
+  page,
+}) => {
   const f = await receptionFixture(page, { permissions: ["*"], lang: "ar" });
   await page.route("**/api/v1/staff/appointments?**", (route) =>
     route.fulfill({ json: { data: [] } }),
@@ -114,10 +116,10 @@ test("Arabic empty lists use the shared no-data message", async ({ page }) => {
   await page.reload();
   await expect(
     page.locator(".reception-queue-panel .reception-empty"),
-  ).toHaveText("لا توجد بيانات...");
+  ).toHaveText("لا يوجد مرضى في الانتظار.");
   await expect(
     page.locator(".reception-booking-panel .reception-empty"),
-  ).toHaveText("لا توجد بيانات...");
+  ).toHaveText("لا توجد حجوزات في اليوم المحدد.");
 });
 
 test("one room button follows visit state and a consulted visit can confirm reentry", async ({

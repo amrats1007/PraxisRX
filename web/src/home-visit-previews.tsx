@@ -55,8 +55,8 @@ export function HomeRoomPreview({
           </div>
         ))
       ) : (
-        <div className="reception-home-empty">
-          <p>{emptyDataText(ar)}</p>
+        <div className="reception-home-empty" data-empty-state="true">
+          <p data-empty-state="true">{emptyDataText(ar, "homeRoomPatients")}</p>
         </div>
       )}
     </section>
@@ -184,8 +184,10 @@ export function HomeWaitingPreview({
           </table>
         </div>
       ) : (
-        <div className="reception-home-empty">
-          <p>{emptyDataText(ar)}</p>
+        <div className="reception-home-empty" data-empty-state="true">
+          <p data-empty-state="true">
+            {emptyDataText(ar, "homeWaitingPatients")}
+          </p>
         </div>
       )}
       {workspace === "reception" && (

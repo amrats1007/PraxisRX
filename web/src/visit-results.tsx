@@ -147,7 +147,9 @@ export function VisitResults({
         </div>
         <State resource={tests}>
           {!tests.data?.length && (
-            <p className="visit-results-empty">{emptyDataText(ar)}</p>
+            <p data-empty-state="true" className="visit-results-empty">
+              {emptyDataText(ar, "clinicalPatientTestOrders")}
+            </p>
           )}
           {(tests.data || []).map((test, index) => (
             <ResultHistoryCard
@@ -387,7 +389,9 @@ export function VisitResults({
         )}
         <State resource={external}>
           {!external.data?.length && (
-            <p className="visit-results-empty">{emptyDataText(ar)}</p>
+            <p data-empty-state="true" className="visit-results-empty">
+              {emptyDataText(ar, "clinicalPatientExternalResults")}
+            </p>
           )}
           {(external.data || []).map((x) => (
             <ExternalResultCard key={x.id} id={x.id} compact={compact} />

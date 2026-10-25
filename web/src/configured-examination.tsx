@@ -48,7 +48,9 @@ export function ConfiguredExamination({
   const render = (
     <>
       {!fields.length ? (
-        <p className="muted">{emptyDataText(ar)}</p>
+        <p data-empty-state="true" className="muted">
+          {emptyDataText(ar, "clinicalExaminationFieldsUnavailable")}
+        </p>
       ) : (
         <CommandForm
           actionsTarget={actionsTarget}

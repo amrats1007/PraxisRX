@@ -1,4 +1,5 @@
 import { emptyDataText } from "./i18n";
+import type { EmptyMessageContext } from "./empty-messages";
 import { useEffect, useState } from "react";
 import { CalendarDays, Eye, History, LockKeyhole } from "lucide-react";
 import { api, parse, type Row } from "./api";
@@ -27,6 +28,30 @@ import "./clinical-tab-history.css";
 import { resultStatusLabel } from "./result-history-card";
 
 type HistoryResource = ReturnType<typeof useResource<Row[]>>;
+const historyEmptyContexts: Record<
+  string,
+  readonly [EmptyMessageContext, EmptyMessageContext]
+> = {
+  visitIntake: ["clinicalPreviousIntake", "clinicalAllVisitsIntake"],
+  growth: ["clinicalPreviousGrowth", "clinicalAllVisitsGrowth"],
+  clinicalProfile: ["clinicalPreviousHistory", "clinicalAllVisitsHistory"],
+  medicalExamination: [
+    "clinicalPreviousExaminations",
+    "clinicalAllVisitsExaminations",
+  ],
+  diagnosis: ["clinicalPreviousDiagnoses", "clinicalAllVisitsDiagnoses"],
+  treatmentPlan: [
+    "clinicalPreviousTreatmentPlans",
+    "clinicalAllVisitsTreatmentPlans",
+  ],
+  prescription: [
+    "clinicalPreviousPrescriptions",
+    "clinicalAllVisitsPrescriptions",
+  ],
+  vaccine: ["clinicalPreviousVaccinations", "clinicalAllVisitsVaccinations"],
+  followup: ["clinicalPreviousFollowups", "clinicalAllVisitsFollowups"],
+  test: ["clinicalPreviousTests", "clinicalAllVisitsTests"],
+};
 
 export function ClinicalTabHistory({
   patientId,
@@ -35,6 +60,7 @@ export function ClinicalTabHistory({
   visits,
   visitResource,
   ordersResource,
+  allVisits = false,
 }: {
   patientId: string;
   currentVisit: Row;
@@ -42,6 +68,7 @@ export function ClinicalTabHistory({
   visits: Row[];
   visitResource: HistoryResource;
   ordersResource: HistoryResource;
+  allVisits?: boolean;
 }) {
   const { lang } = useApp();
   const ar = lang === "ar";
@@ -67,11 +94,20 @@ export function ClinicalTabHistory({
     records: records.data || [],
     orders: ordersResource.data || [],
   });
-  const title = ar ? "بيانات الزيارات السابقة" : "Previous visits data";
+  const title = allVisits
+    ? ar
+      ? "بيانات جميع الزيارات"
+      : "All visits data"
+    : ar
+      ? "بيانات الزيارات السابقة"
+      : "Previous visits data";
   const visitEntries =
-    tab === "clinicalProfile"
+    tab === "clinicalProfile" && !allVisits
       ? entries.filter((entry) => entry.visitId)
       : entries;
+  const hasMoreHistory = visitBased
+    ? visitResource.hasMore
+    : records.hasMore || (tab === "test" && ordersResource.hasMore);
   const strip = (entry: ClinicalHistoryEntry) => (
     <article
       key={entry.id}
@@ -82,6 +118,25 @@ export function ClinicalTabHistory({
         <CalendarDays size={16} aria-hidden="true" />
         <bdi dir="ltr">{fileDateTime(entry.date, lang)}</bdi>
       </span>
+      {allVisits && (
+        <span className="file-history-lifecycle">
+          {entry.visitId
+            ? !entry.visit
+              ? ar
+                ? "زيارة مسجلة"
+                : "Recorded visit"
+              : entry.visit.lifecycle === "closed"
+                ? ar
+                  ? "زيارة مغلقة"
+                  : "Closed visit"
+                : ar
+                  ? "زيارة مفتوحة"
+                  : "Open visit"
+            : ar
+              ? "سجل غير مرتبط بزيارة"
+              : "Record without a linked visit"}
+        </span>
+      )}
       <p>
         {clinicalHistorySummary(
           entry,
@@ -130,7 +185,19 @@ export function ClinicalTabHistory({
                 !(
                   tab === "test" &&
                   (ordersResource.loading || ordersResource.error)
-                ) && <p className="muted">{emptyDataText(ar)}</p>}
+                ) && (
+                  <p data-empty-state="true" className="muted">
+                    {emptyDataText(
+                      ar,
+                      hasMoreHistory
+                        ? "clinicalLoadedHistory"
+                        : historyEmptyContexts[tab]?.[allVisits ? 1 : 0] ||
+                            (allVisits
+                              ? "clinicalAllVisitSectionRecords"
+                              : "clinicalPreviousVisitSectionRecords"),
+                    )}
+                  </p>
+                )}
               <div className="clinical-history-strips">
                 {visitEntries.map((entry) => strip(entry))}
               </div>
@@ -153,6 +220,7 @@ export function ClinicalTabHistory({
           entry={selected}
           tab={tab}
           patientId={patientId}
+          allVisits={allVisits}
           onClose={() => setSelected(null)}
         />
       )}
@@ -160,7 +228,7 @@ export function ClinicalTabHistory({
   );
 }
 
-function useHistoryVisitMetadata(
+export function useHistoryVisitMetadata(
   patientId: string,
   visits: Row[],
   items: Row[],
@@ -229,11 +297,13 @@ function HistoryDetails({
   tab,
   patientId,
   onClose,
+  allVisits = false,
 }: {
   entry: ClinicalHistoryEntry;
   tab: string;
   patientId: string;
   onClose: () => void;
+  allVisits?: boolean;
 }) {
   const { lang, t } = useApp();
   const ar = lang === "ar";
@@ -308,8 +378,12 @@ function HistoryDetails({
           <span>
             {entry.visitId
               ? ar
-                ? "بيانات الزيارة السابقة"
-                : "Previous visit data"
+                ? allVisits
+                  ? "بيانات الزيارة"
+                  : "بيانات الزيارة السابقة"
+                : allVisits
+                  ? "Visit data"
+                  : "Previous visit data"
               : ar
                 ? "سجل سابق غير مرتبط بزيارة"
                 : "Previous record without a linked visit"}
@@ -330,7 +404,9 @@ function HistoryDetails({
                 tab={tab}
               />
             ) : (
-              <p className="muted">{emptyDataText(ar)}</p>
+              <p data-empty-state="true" className="muted">
+                {emptyDataText(ar, "clinicalHistoricalVisitUnavailable")}
+              </p>
             )}
           </State>
         )}

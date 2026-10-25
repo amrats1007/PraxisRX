@@ -400,7 +400,9 @@ export function ClinicHolidaySettings({
               <span className="muted">{draft.entries.length}</span>
             </div>
             {!draft.entries.length && (
-              <p className="muted">{emptyDataText(ar)}</p>
+              <p data-empty-state="true" className="muted">
+                {emptyDataText(ar, "registeredHolidays")}
+              </p>
             )}
             <div className="clinic-holiday-entries">
               {draft.entries.map((entry) => {

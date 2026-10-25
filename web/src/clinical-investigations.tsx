@@ -65,7 +65,9 @@ export function ClinicalInvestigations({
         )}
         <State resource={external}>
           {!external.data?.length && (
-            <p className="muted">{emptyDataText(ar)}</p>
+            <p data-empty-state="true" className="muted">
+              {emptyDataText(ar, "clinicalPatientExternalResults")}
+            </p>
           )}
           {(external.data || []).map((result) => (
             <ExternalResultCard key={result.id} id={result.id} clinical />
@@ -82,7 +84,11 @@ export function ClinicalInvestigations({
           resource={orders}
           moreLabel={ar ? "تحميل فحوصات أقدم" : "Load older tests"}
         >
-          {!orders.data?.length && <p className="muted">{emptyDataText(ar)}</p>}
+          {!orders.data?.length && (
+            <p data-empty-state="true" className="muted">
+              {emptyDataText(ar, "clinicalPatientTestOrders")}
+            </p>
+          )}
           {(orders.data || []).map((order) => (
             <div key={order.id} className="clinical-investigation-order">
               <p className="clinical-investigation-context muted">

@@ -4,6 +4,7 @@ import {
   Banknote,
   Bell,
   Building2,
+  CalendarClock,
   CalendarDays,
   ChartLine,
   ClipboardCheck,
@@ -318,6 +319,37 @@ export const administrationApplications: AdministrationApplication[] = [
       "Recording fields, next vaccination and doctor schedule",
     ],
     Syringe,
+    undefined,
+    [
+      section(
+        "administration",
+        ["بنود تسجيل التطعيم", "Vaccination recording fields"],
+        [
+          "إعداد الحقول وأنواع الإدخال المستخدمة لتسجيل التطعيمات",
+          "Configure fields and input types for vaccination records",
+        ],
+        Syringe,
+      ),
+      section(
+        "recommendation",
+        ["بنود التطعيم القادم", "Next vaccination fields"],
+        [
+          "إعداد حقول نموذج التطعيم القادم",
+          "Configure the next vaccination form fields",
+        ],
+        CalendarClock,
+      ),
+      section(
+        "schedule",
+        ["جدول التطعيمات", "Vaccination schedule"],
+        [
+          "أسماء التطعيمات والجرعات والأعمار المستهدفة",
+          "Manage vaccine names, doses and target ages",
+        ],
+        CalendarDays,
+      ),
+    ],
+    ["إعداد التطعيمات", "Manage vaccination settings"],
   ),
   app(
     "diagnoses",

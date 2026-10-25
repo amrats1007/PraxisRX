@@ -13,6 +13,9 @@ import { State, useApp, useResource } from "./ui";
 import { fileDate, fileDateTime } from "./patient-file-date";
 import { hasPermission } from "./workspace-model";
 import { receptionLabel } from "./reception-model";
+import { HistoricalMeasurements } from "./clinical-tab-history";
+import { PatientResultHistory } from "./patient-file-sections";
+import { AppointmentSchedule } from "./appointment-schedule";
 
 export function fileVisitDate(visit: Row, lang: string) {
   return fileDate(visit.arrivedAt || visit.createdAt || visit.slotAt);
@@ -51,6 +54,9 @@ export function PatientFileVisits({
       : null,
   );
   const selected = listed || exact.data?.find((v) => v.id === selectedVisitId);
+  const intakeFields = useResource<Row>(
+    allowed ? "/staff/reception/intake-settings" : null,
+  );
   const options =
     selected && !listed
       ? [selected, ...(visits.data || [])]
@@ -87,7 +93,7 @@ export function PatientFileVisits({
         aria-labelledby="file-visits-title"
       >
         <h2 id="file-visits-title">
-          {ar ? "الزيارات السريرية" : "Clinical visits"}
+          {ar ? "تفاصيل الزيارات" : "Visit details"}
         </h2>
         {!listed && selected && (
           <p className="file-muted">
@@ -130,7 +136,9 @@ export function PatientFileVisits({
             ))}
           </div>
           {visits.data && options.length === 0 && (
-            <p className="file-muted">{emptyDataText(ar)}</p>
+            <p data-empty-state="true" className="file-muted">
+              {emptyDataText(ar, "patientVisits")}
+            </p>
           )}
           {visits.hasMore && (
             <button
@@ -214,7 +222,130 @@ export function PatientFileVisits({
                 </button>
               )}
             </header>
-            <div className="file-visit-record-list">{children}</div>
+            <div className="file-visit-record-list">
+              {selected && (
+                <>
+                  {selected.appointmentId && (
+                    <div className="file-linked-booking">
+                      <strong>{ar ? "الحجز المرتبط" : "Linked booking"}</strong>
+                      <AppointmentSchedule
+                        appointment={{
+                          bookingDay: selected.bookingDay,
+                          bookingOrder: selected.bookingOrder,
+                          startAt: selected.bookingStartAt,
+                        }}
+                        lang={lang}
+                      />
+                      {selected.bookingStatus && (
+                        <span>
+                          {receptionLabel(selected.bookingStatus, lang)}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <dl className="patient-file-facts file-visit-facts">
+                    {[
+                      [
+                        ar ? "وقت تسجيل الزيارة" : "Visit registered at",
+                        fileDateTime(selected.createdAt, lang),
+                      ],
+                      [
+                        ar ? "وقت الحضور" : "Arrival time",
+                        fileDateTime(selected.arrivedAt, lang),
+                      ],
+                      [
+                        ar ? "الشكوى الرئيسية" : "Chief complaint",
+                        selected.chiefComplaint,
+                      ],
+                      [
+                        ar ? "الأولوية" : "Priority",
+                        receptionLabel(selected.priority, lang),
+                      ],
+                      [
+                        ar ? "ملاحظات التسجيل" : "Registration notes",
+                        selected.notes,
+                      ],
+                      [
+                        ar ? "ملاحظات الطبيب" : "Doctor notes",
+                        selected.doctorNote,
+                      ],
+                      [
+                        ar ? "المصدر" : "Source",
+                        receptionLabel(selected.source, lang),
+                      ],
+                      ...(selected.cancellationReason
+                        ? [
+                            [
+                              ar ? "سبب الإلغاء" : "Cancellation reason",
+                              selected.cancellationReason,
+                            ],
+                          ]
+                        : []),
+                    ].map(([label, value]) => (
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        <dd>{value || "—"}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {!!selected.roomSessions?.length && (
+                    <details className="file-room-sessions">
+                      <summary>
+                        {ar
+                          ? "سجل دخول الغرفة والخروج منها"
+                          : "Room entry and exit history"}
+                      </summary>
+                      {selected.roomSessions.map(
+                        (session: Row, index: number) => (
+                          <dl
+                            className="patient-file-facts"
+                            key={session.id || index}
+                          >
+                            <div>
+                              <dt>{ar ? "دخول الغرفة" : "Room entry"}</dt>
+                              <dd>{fileDateTime(session.enteredAt, lang)}</dd>
+                            </div>
+                            <div>
+                              <dt>{ar ? "الخروج من الغرفة" : "Room exit"}</dt>
+                              <dd>
+                                {session.exitedAt
+                                  ? fileDateTime(session.exitedAt, lang)
+                                  : ar
+                                    ? "لم تسجل مغادرة الغرفة"
+                                    : "No room exit recorded"}
+                              </dd>
+                            </div>
+                          </dl>
+                        ),
+                      )}
+                    </details>
+                  )}
+                  <section className="file-visit-measurements">
+                    <h3>
+                      {ar
+                        ? "القياسات والعلامات الحيوية"
+                        : "Measurements and vital signs"}
+                    </h3>
+                    <State resource={intakeFields}>
+                      <HistoricalMeasurements
+                        visit={selected}
+                        tab="visitIntake"
+                        fields={intakeFields.data?.fields || []}
+                      />
+                    </State>
+                  </section>
+                </>
+              )}
+              {children}
+              {selected && (
+                <PatientResultHistory
+                  key={selected.id}
+                  patientId={selected.patientId || patientId}
+                  visitId={selected.id}
+                  visits={[selected]}
+                />
+              )}
+            </div>
           </>
         ) : (
           <p className="file-muted">

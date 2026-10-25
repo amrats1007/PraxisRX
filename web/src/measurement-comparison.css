@@ -81,9 +81,13 @@
 .measurement-comparison-grid thead th:first-child {
   z-index: 3;
 }
+.measurement-comparison-grid tbody th {
+  vertical-align: middle;
+}
 .measurement-comparison-grid th button {
   display: grid;
-  text-align: start;
+  width: 100%;
+  text-align: center;
   gap: 4px;
   background: transparent;
   border: 0;
@@ -159,8 +163,7 @@
   stroke: var(--text);
   stroke-width: 4;
 }
-.measurement-comparison-chart > p,
-.measurement-comparison-point {
+.measurement-comparison-chart > p {
   font-size: var(--font-size-small);
 }
 .app-modal.measurement-comparison-modal {

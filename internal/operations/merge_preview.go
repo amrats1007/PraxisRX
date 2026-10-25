@@ -31,11 +31,11 @@ func mergeReview(ctx context.Context, q queryer, source, target string) (map[str
 			return nil, core.E("merged_patient", 409)
 		}
 	}
-	a, err := one(ctx, q, "SELECT id,name,dob,dob_estimated,gender,phone,address,temporary,identity_reason,version FROM patients WHERE id=?", source)
+	a, err := one(ctx, q, "SELECT p.id,p.name,p.dob,p.dob_estimated,p.gender,p.national_id,p.phone,p.address,p.temporary,p.identity_reason,p.version,"+patientNumberFields+" FROM patients p WHERE p.id=?", source)
 	if err != nil {
 		return nil, err
 	}
-	b, err := one(ctx, q, "SELECT id,name,dob,dob_estimated,gender,phone,address,temporary,identity_reason,version FROM patients WHERE id=?", target)
+	b, err := one(ctx, q, "SELECT p.id,p.name,p.dob,p.dob_estimated,p.gender,p.national_id,p.phone,p.address,p.temporary,p.identity_reason,p.version,"+patientNumberFields+" FROM patients p WHERE p.id=?", target)
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +44,7 @@ func mergeReview(ctx context.Context, q queryer, source, target string) (map[str
 	if err != nil {
 		return nil, err
 	}
-	visits, err := rows(ctx, q, "SELECT id,patient_id,status,queue_order,version FROM visits WHERE "+family+" AND status IN ('waiting','in_room') AND "+core.OpenVisitSQL("")+" ORDER BY arrived_at,id LIMIT 1001", source, target)
+	visits, err := rows(ctx, q, "SELECT id,patient_id,status,queue_order,version FROM visits WHERE "+family+" AND "+core.OpenVisitSQL("")+" ORDER BY arrived_at,id LIMIT 1001", source, target)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +90,7 @@ func (s *Service) mergePreview(w http.ResponseWriter, r *http.Request) {
 }
 func mergeOpenCheck(ctx context.Context, q queryer, source, target string) error {
 	var n int
-	err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM visits WHERE (patient_id IN "+staffPatientFamily+" OR patient_id IN "+staffPatientFamily+") AND status IN ('waiting','in_room') AND "+core.OpenVisitSQL(""), source, target).Scan(&n)
+	err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM visits WHERE (patient_id IN "+staffPatientFamily+" OR patient_id IN "+staffPatientFamily+") AND "+core.OpenVisitSQL(""), source, target).Scan(&n)
 	if err != nil {
 		return err
 	}

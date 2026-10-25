@@ -54,6 +54,7 @@ export function AccessRoles() {
         )}
         <State resource={catalog.roles}>
           <Rows
+            emptyContext={search ? "accessRoleSearch" : "accessRoles"}
             rows={(catalog.roles.data || [])
               .filter((role) =>
                 `${role.nameAr} ${role.nameEn} ${role.description}`

@@ -909,6 +909,71 @@ for (const width of [390, 1440])
     });
   });
 
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} vaccination application has a home and icon section navigation`, async ({
+    page,
+  }) => {
+    const f = await fixture(page, lang);
+    const ar = lang === "ar";
+    const navigation = page.locator(".administration-app-navigation");
+    const cards = page.locator(
+      ".administration-sections-grid .administration-tool",
+    );
+    await expect(navigation).toBeVisible();
+    await expect(cards).toHaveCount(3);
+    await expect(page.locator(".vaccination-settings")).toHaveCount(0);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        .toBeLessThanOrEqual(width);
+      await page.screenshot({
+        path: test.info().outputPath(`vaccination-home-${lang}-${width}.png`),
+        fullPage: true,
+      });
+    }
+    const sections = [
+      [
+        "administration",
+        ar ? "بنود تسجيل التطعيم" : "Vaccination recording fields",
+        ".examination-settings",
+      ],
+      [
+        "recommendation",
+        ar ? "بنود التطعيم القادم" : "Next vaccination fields",
+        ".examination-settings",
+      ],
+      [
+        "schedule",
+        ar ? "جدول التطعيمات" : "Vaccination schedule",
+        ".vaccination-schedule-settings",
+      ],
+    ];
+    for (const [id, label, selector] of sections) {
+      const tab = navigation.getByRole("button", { name: label, exact: true });
+      await expect(tab.locator("svg")).toHaveCount(1);
+      await cards
+        .filter({ has: page.getByText(label, { exact: true }) })
+        .click();
+      await expect(page).toHaveURL(
+        new RegExp(`/staff/admin/vaccinations\\?section=${id}$`),
+      );
+      await expect(tab).toHaveAttribute("aria-current", "page");
+      await expect(page.locator(selector)).toBeVisible();
+      await expect(page.locator(".vaccination-settings > .tabs")).toHaveCount(
+        0,
+      );
+      await page.reload();
+      await expect(page.locator(selector)).toBeVisible();
+      await navigation
+        .getByRole("button", { name: ar ? "الرئيسية" : "Home", exact: true })
+        .click();
+      await expect(page).toHaveURL(/\/staff\/admin\/vaccinations$/);
+      await expect(cards).toHaveCount(3);
+    }
+    expect(f.writes).toHaveLength(0);
+  });
+
 for (const width of [390, 1440])
   test(`vaccination settings fit ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });

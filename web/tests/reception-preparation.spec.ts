@@ -396,6 +396,146 @@ test("queue urgency and display filters never submit queue mutations", async ({
   expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
 });
 
+for (const lang of ["ar", "en"] as const)
+  for (const width of [390, 1280])
+    test(`${lang} ${width}px modal action footer keeps its height across view edit and cancel`, async ({
+      page,
+    }) => {
+      const calls = await preparationFixture(page);
+      await preparationResponse(page, () => ({
+        visit: row,
+        intake: {
+          version: 3,
+          chiefComplaint: "Saved complaint",
+          observations: { weight: { value: 18, unit: "kg" } },
+          requirements: ["chiefComplaint"],
+          fields: [
+            {
+              key: "chiefComplaint",
+              nameAr: "الشكوى الرئيسية",
+              nameEn: "Chief complaint",
+              required: true,
+            },
+            ...Array.from({ length: 10 }, (_, index) => ({
+              key: "metric" + index,
+              nameAr: "قياس " + index,
+              nameEn: "Measurement " + index,
+              unit: "cm",
+            })),
+          ],
+        },
+      }));
+      await page.route("**/api/v1/staff/data-access?*", (route) =>
+        route.fulfill({
+          json: {
+            data: { closed: false, version: 1, canClose: true, canOpen: true },
+          },
+        }),
+      );
+      const css = readdirSync(resolve("dist/assets")).find((name) =>
+        name.endsWith(".css"),
+      )!;
+      await page.addStyleTag({
+        content: readFileSync(resolve("dist/assets", css), "utf8"),
+      });
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate((value) => {
+        (window as any).preparationLanguage(value);
+        document.documentElement.lang = value;
+        document.documentElement.dir = value === "ar" ? "rtl" : "ltr";
+      }, lang);
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate(
+          (value) => (document.documentElement.dataset.theme = value),
+          theme,
+        );
+        const dialog = await openAction(
+          page,
+          lang === "ar" ? "الشكوى والقياسات" : "Complaint and measurements",
+          lang,
+        );
+        const footer = dialog.locator(".reception-preparation-footer");
+        const measure = () =>
+          footer.evaluate((node) => {
+            const box = node.getBoundingClientRect();
+            const buttons = [...node.querySelectorAll("button")].map((button) =>
+              button.getBoundingClientRect(),
+            );
+            return {
+              height: box.height,
+              top: box.top,
+              bottom: box.bottom,
+              buttonCenters: buttons.map(
+                (button) => button.top + button.height / 2,
+              ),
+            };
+          });
+        await expect(
+          footer.getByRole("button", {
+            name: lang === "ar" ? "إغلاق" : "Close",
+            exact: true,
+          }),
+        ).toBeEnabled();
+        await page.evaluate(() => document.fonts.ready);
+        const before = await measure();
+        if (lang === "ar" && theme === "light")
+          await dialog.screenshot({
+            path: test.info().outputPath("footer-view.png"),
+          });
+        await footer
+          .getByRole("button", {
+            name: lang === "ar" ? "تعديل" : "Edit",
+            exact: true,
+          })
+          .click();
+        await expect(
+          footer.getByRole("button", {
+            name: lang === "ar" ? "حفظ" : "Save",
+            exact: true,
+          }),
+        ).toBeEnabled();
+        const editing = await measure();
+        if (lang === "ar" && theme === "light")
+          await dialog.screenshot({
+            path: test.info().outputPath("footer-edit.png"),
+          });
+        await test.info().attach(`footer-geometry-${theme}`, {
+          body: JSON.stringify({ lang, width, theme, before, editing }),
+          contentType: "application/json",
+        });
+        expect(
+          Math.abs(editing.height - before.height),
+          JSON.stringify({ before, editing }),
+        ).toBeLessThanOrEqual(1);
+        expect(Math.abs(editing.top - before.top)).toBeLessThanOrEqual(1);
+        expect(
+          Math.max(...before.buttonCenters) - Math.min(...before.buttonCenters),
+        ).toBeLessThanOrEqual(1);
+        expect(
+          Math.max(...editing.buttonCenters) -
+            Math.min(...editing.buttonCenters),
+        ).toBeLessThanOrEqual(1);
+        await footer
+          .getByRole("button", {
+            name: lang === "ar" ? "إلغاء" : "Cancel",
+            exact: true,
+          })
+          .click();
+        await expect(
+          footer.getByRole("button", {
+            name: lang === "ar" ? "تعديل" : "Edit",
+            exact: true,
+          }),
+        ).toBeEnabled();
+        expect(
+          Math.abs((await measure()).height - before.height),
+        ).toBeLessThanOrEqual(1);
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+      }
+      expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
+    });
+
 test("mobile measurements retain internal scrolling focus and Escape in both languages and themes", async ({
   page,
 }, testInfo) => {

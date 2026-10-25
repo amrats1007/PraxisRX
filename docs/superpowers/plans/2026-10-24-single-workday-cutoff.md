@@ -6,7 +6,7 @@
 
 Replace the workday start/end inputs with one Cairo closure time and same-day/next-day choice. A booking dated 2026-10-26 with a next-day 06:00 cutoff admits attendance through 2026-10-27 05:59:59; at 06:00 all open waiting, in-room, post-consultation and cancelled visits close independently of their last status. History remains editable under existing permissions.
 
-Use `workday: {closesAt, closesNextDay}` for new writes. Continue reading legacy definitions without silently changing their saved closing instant. Existing persisted active bounds remain fixed; a changed cutoff applies after that saved boundary through a transition interval. Booking hours, fees, quotas, access rules, and product version stay intact.
+Use `workday: {closesAt, closesNextDay}` for new writes. Continue reading legacy definitions without silently changing their saved closing instant. Follow-up correction on 2026-10-24: a canonical cutoff edit now applies to the current open date immediately; an already elapsed new cutoff closes it at the save/reconciliation instant. Previously closed dates remain fixed. See [current cutoff correction](2026-10-24-current-visit-cutoff-fix.md). Booking hours, fees, quotas, access rules, and product version stay intact.
 
 Canonical intervals end at the selected date/time. For a next-day cutoff, the interval for D ends at D+1/time; for same-day it ends at D/time. Date D+1 cannot be attended before its calendar date even when its interval starts the evening before. Keep all interval computations in Cairo civil time, including DST. Preserve restart catch-up and idempotent events.
 

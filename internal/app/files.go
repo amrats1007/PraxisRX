@@ -193,6 +193,9 @@ func (a *App) fileScope(ctx context.Context, q sqlQuery, user core.Actor, patien
 func (a *App) attachments(w http.ResponseWriter, r *http.Request) {
 	patient := r.URL.Query().Get("patientId")
 	thread := r.URL.Query().Get("threadId")
+	visit := r.URL.Query().Get("visitId")
+	record := r.URL.Query().Get("recordId")
+	order := r.URL.Query().Get("testOrderId")
 	user := core.ActorFrom(r.Context())
 	if patient == "" {
 		core.Fail(w, r, core.E("invalid_input", 400))
@@ -240,6 +243,15 @@ func (a *App) attachments(w http.ResponseWriter, r *http.Request) {
 	if thread != "" {
 		where += " AND thread_id=?"
 	}
+	if visit != "" {
+		where += " AND (record_id IN (SELECT id FROM records WHERE visit_id=?) OR test_order_id IN (SELECT id FROM test_orders WHERE visit_id=?))"
+	}
+	if record != "" {
+		where += " AND record_id=?"
+	}
+	if order != "" {
+		where += " AND test_order_id=?"
+	}
 	out := []Attachment{}
 	eligible := 0
 	rawOffset := 0
@@ -247,6 +259,15 @@ func (a *App) attachments(w http.ResponseWriter, r *http.Request) {
 		args := []any{patient}
 		if thread != "" {
 			args = append(args, thread)
+		}
+		if visit != "" {
+			args = append(args, visit, visit)
+		}
+		if record != "" {
+			args = append(args, record)
+		}
+		if order != "" {
+			args = append(args, order)
 		}
 		args = append(args, rawOffset)
 		rs, readErr := tx.QueryContext(r.Context(), "SELECT id,patient_id,record_id,test_order_id,thread_id,uploaded_by,name,media_type,size,blob_key,created_at FROM attachments WHERE "+where+" ORDER BY created_at DESC,id DESC LIMIT 200 OFFSET ?", args...)

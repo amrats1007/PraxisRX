@@ -169,6 +169,7 @@ export function AccountAccess({
           </div>
           <State resource={resource}>
             <Rows
+              emptyContext={search || status ? "accountSearch" : "accounts"}
               rows={accounts}
               onSelect={setSelected}
               columns={[

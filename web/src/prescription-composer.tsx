@@ -369,13 +369,6 @@ function PrescriptionEditor({
                 ))}
               </select>
             </div>
-            {!templates.loading && !published.length && (
-              <p className="muted">
-                {ar
-                  ? "أضف صورة الروشتة واضبط موضع الأدوية من إعدادات قوالب الطباعة، ثم اختبر القالب وانشره."
-                  : "Upload the paper and position the medicines in print settings, then test and publish the layout."}
-              </p>
-            )}
             <PrescriptionPreview
               template={template}
               values={values}
@@ -383,11 +376,6 @@ function PrescriptionEditor({
               previewKey={previewKey}
               onReady={setReady}
             />
-            <p className="muted">
-              {ar
-                ? "صورة الروشتة للمعاينة فقط. تُطبع الأدوية والجرعات على ورق الروشتة الجاهز."
-                : "The paper image is a preview reference. Only medicine content is printed on the preprinted paper."}
-            </p>
             {printURL && (
               <iframe
                 title={ar ? "ملف طباعة الروشتة" : "Prescription print output"}

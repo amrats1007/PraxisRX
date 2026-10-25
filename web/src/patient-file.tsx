@@ -1,21 +1,25 @@
 import { emptyDataText } from "./i18n";
 import { useActiveWorkspaceRole } from "./active-workspace";
-import { useEffect, useState } from "react";
-import { FileText } from "lucide-react";
+import { useState } from "react";
+import { CalendarDays, FileText, Stethoscope, UserRound, Wallet } from "lucide-react";
 import { ApplicationScope } from "./application-access";
-import { parse, type Row } from "./api";
-import { Card, State, More, useApp, useResource } from "./ui";
-import { PatientSearch } from "./patient-search";
+import { type Row } from "./api";
+import { State, More, useApp, useResource } from "./ui";
+import { PatientSearch, PatientSearchResult } from "./patient-search";
 import { PatientFileVisits } from "./patient-file-visits";
+import { PatientFileTabs } from "./patient-file-tabs";
 import {
   PatientDetails,
   PatientAppointments,
-  PatientResultHistory,
   PatientAccount,
 } from "./patient-file-sections";
 import { PatientRecordCard } from "./patient-record-card";
 import Modal from "./modal";
-import { ProfileSummary } from "./clinical-history";
+import {
+  PatientFileClinical,
+  patientClinicalTabs,
+} from "./patient-file-clinical";
+import { Attachments } from "./communication";
 import { hasPermission, workspaceNavigation } from "./workspace-model";
 import {
   receptionCapabilities,
@@ -23,7 +27,6 @@ import {
   receptionPatientReference,
   type PatientFileContext,
 } from "./reception-model";
-import type { ReceptionDraft } from "./reception-state";
 import "./patient-file.css";
 import "./reception-apps.css";
 import "./patient-file-design.css";
@@ -36,86 +39,75 @@ export function PatientFile({ clinic }: { clinic: Row }) {
       workflowContext,
       updateWorkflowContext,
       navigate,
-      receptionDrafts,
       receptionAccessPending,
     } = useApp(),
     ar = lang === "ar",
     c = receptionCapabilities(actor),
     can = (p: string) => hasPermission(actor, p);
-  const [saved] = useState<ReceptionDraft>(
-    () =>
-      receptionDrafts.current["patient-file:context"] ||
-      (receptionDrafts.current["patient-file:context"] = {
-        key: "patient-file:context",
-        context: {},
-        completedStages: [],
-        versions: {},
-        sections: { fileContext: {} },
-        attempts: {},
-      }),
-  );
-  const initial = saved.sections.fileContext || {},
-    [selection, setSelection] = useState<(PatientFileContext & Row) | null>(
-      initial.cleared
-        ? null
-        : initial.selection ||
-            (workflowContext && {
-              patientId: workflowContext.patientId,
-              patientNumber: workflowContext.patientNumber,
-              canonicalPatientId:
-                workflowContext.canonicalPatientId || workflowContext.patientId,
-              canonicalPatientNumber: workflowContext.canonicalPatientNumber,
-              patientName: workflowContext.patientName,
-              visitId: workflowContext.visitId,
-            }) ||
-            null,
+  const [selection, setSelection] = useState<(PatientFileContext & Row) | null>(
+      workflowContext?.patientId
+        ? {
+            patientId: workflowContext.patientId,
+            patientNumber: workflowContext.patientNumber,
+            canonicalPatientId:
+              workflowContext.canonicalPatientId || workflowContext.patientId,
+            canonicalPatientNumber: workflowContext.canonicalPatientNumber,
+            patientName: workflowContext.patientName,
+            visitId: workflowContext.visitId,
+          }
+        : null,
     ),
-    [selectedTab, setTab] = useState(initial.tab || "details"),
+    [selectedTab, setTab] = useState("details"),
+    [selectedMedicalTab, setMedicalTab] = useState("visitIntake"),
     [knownId, setKnownId] = useState("");
-  const tabs = [
+  const medicalTabs = patientClinicalTabs(ar, t).filter(
+      (tab) => c.clinicalRead ||
+        (tab.id === "test" && (c.resultsRead || c.uploadAttachments)),
+    ),
+    tabs = [
       {
         id: "details",
         label: ar ? "بيانات المريض" : "Patient details",
+        icon: UserRound,
         allowed: c.registryRead,
       },
       {
+        id: "appointments",
+        label: ar ? "الزيارات" : "Visits",
+        icon: CalendarDays,
+        allowed: c.booking || c.clinicalRead || can("visits.read"),
+      },
+      {
         id: "visits",
-        label: ar ? "الزيارات السريرية" : "Clinical visits",
+        label: ar ? "تفاصيل الزيارات" : "Visit details",
+        icon: FileText,
         allowed: c.clinicalRead,
       },
       {
-        id: "appointments",
-        label: ar ? "المواعيد" : "Appointments",
-        allowed: c.booking,
-      },
-      {
-        id: "results",
-        label: ar ? "النتائج والمرفقات" : "Results and attachments",
-        allowed: c.clinicalRead || c.resultsRead || c.uploadAttachments,
-      },
-      {
         id: "account",
-        label: ar ? "الحساب" : "Patient account",
+        label: ar ? "الرسوم" : "Fees",
+        icon: Wallet,
         allowed: receptionFinanceAccess(actor),
       },
+      {
+        id: "medical",
+        label: ar ? "البيانات الطبية" : "Medical data",
+        icon: Stethoscope,
+        allowed: medicalTabs.length > 0,
+      },
     ].filter((tab) => tab.allowed),
-    active = tabs.some((tab) => tab.id === selectedTab)
+    activeTab = tabs.some((tab) => tab.id === selectedTab)
       ? selectedTab
-      : tabs[0]?.id;
+      : tabs[0]?.id,
+    activeMedical = medicalTabs.some((tab) => tab.id === selectedMedicalTab)
+      ? selectedMedicalTab
+      : medicalTabs[0]?.id,
+    active = activeTab === "medical" ? activeMedical : activeTab;
   const patient = useResource<Row>(
     c.registryRead && selection && !receptionAccessPending
       ? `/staff/patients/${encodeURIComponent(selection.patientId)}`
       : null,
   );
-  useEffect(() => {
-    if (receptionDrafts.current["patient-file:context"] === saved)
-      saved.sections.fileContext = {
-        ...saved.sections.fileContext,
-        selection,
-        tab: active,
-        cleared: !selection,
-      };
-  }, [selection, active]);
   const choose = (row: Row) => {
     const value = {
       patientId: row.id,
@@ -127,6 +119,7 @@ export function PatientFile({ clinic }: { clinic: Row }) {
     };
     setSelection(value);
     setTab("details");
+    setMedicalTab("visitIntake");
     updateWorkflowContext?.(value);
   };
   const openVisit = (visit: Row) => {
@@ -170,7 +163,12 @@ export function PatientFile({ clinic }: { clinic: Row }) {
             results: "results",
             account: "payments",
           } as Record<string, string>
-        )[active] || "patients"
+        )[active] ||
+        (patientClinicalTabs(ar, t).some((tab) => tab.id === active)
+          ? active === "test"
+            ? "results"
+            : "clinical"
+          : "patients")
       }
     >
       <section
@@ -207,11 +205,11 @@ export function PatientFile({ clinic }: { clinic: Row }) {
               >
                 <label className="field">
                   <span>
-                    {ar ? "معرّف الطفل المعروف" : "Known child identifier"}
+                    {ar ? "معرّف المريض المعروف" : "Known patient identifier"}
                   </span>
                   <input
                     aria-label={
-                      ar ? "معرّف الطفل المعروف" : "Known child identifier"
+                      ar ? "معرّف المريض المعروف" : "Known patient identifier"
                     }
                     value={knownId}
                     onChange={(e) => setKnownId(e.target.value)}
@@ -224,48 +222,32 @@ export function PatientFile({ clinic }: { clinic: Row }) {
             )}
           </div>
         </header>
+        {selection && (
+          <div className="file-patient-context">
+            <PatientSearchResult
+              patient={{
+                ...selection,
+                ...patient.data,
+                name:
+                  patient.data?.name ||
+                  selection.patientName ||
+                  (ar ? "ملف المريض" : "Patient file"),
+                patientNumber,
+              }}
+            />
+            <span className="file-readonly-label">
+              {ar ? "السجل الكامل للمريض" : "Complete patient history"}
+            </span>
+          </div>
+        )}
         {selection ? (
-          <>
-            <div
-              className="patient-file-tabs"
-              role="tablist"
-              aria-label={ar ? "أقسام ملف الطفل" : "Patient file sections"}
-            >
-              {tabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  role="tab"
-                  aria-selected={active === tab.id}
-                  aria-controls={`patient-file-${tab.id}`}
-                  id={`patient-tab-${tab.id}`}
-                  tabIndex={active === tab.id ? 0 : -1}
-                  onKeyDown={(e) => {
-                    const at = tabs.findIndex((item) => item.id === tab.id);
-                    let next = at;
-                    if (e.key === "Home") next = 0;
-                    else if (e.key === "End") next = tabs.length - 1;
-                    else if (e.key === "ArrowRight")
-                      next = (at + (ar ? -1 : 1) + tabs.length) % tabs.length;
-                    else if (e.key === "ArrowLeft")
-                      next = (at + (ar ? 1 : -1) + tabs.length) % tabs.length;
-                    else return;
-                    e.preventDefault();
-                    setTab(tabs[next].id);
-                    document
-                      .getElementById(`patient-tab-${tabs[next].id}`)
-                      ?.focus();
-                  }}
-                  onClick={() => setTab(tab.id)}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+          <div className="file-tabs-layout">
+            <PatientFileTabs tabs={tabs} active={activeTab} onSelect={setTab} />
             <section
               role="tabpanel"
-              id={`patient-file-${active}`}
-              aria-labelledby={`patient-tab-${active}`}
-              key={`${selection.patientId}|${active}`}
+              id={`patient-file-${activeTab}`}
+              aria-labelledby={`patient-tab-${activeTab}`}
+              key={`${selection.patientId}|${activeTab}`}
             >
               {active === "details" && (
                 <State resource={patient}>
@@ -303,24 +285,49 @@ export function PatientFile({ clinic }: { clinic: Row }) {
                 <PatientAppointments
                   patientId={selection.patientId}
                   clinic={clinic}
+                  onVisit={
+                    c.clinicalRead
+                      ? (visit) => {
+                          openVisit(visit);
+                          setTab("visits");
+                        }
+                      : undefined
+                  }
                 />
               )}
-              {active === "results" && (
-                <PatientResultHistory
-                  patientId={selection.patientId}
-                  visitId={selection.visitId}
-                />
+              {activeTab === "medical" && (
+                <div className="file-workspace-layout">
+                  <PatientFileTabs
+                    medical
+                    tabs={medicalTabs}
+                    active={activeMedical}
+                    onSelect={setMedicalTab}
+                  />
+                  <section
+                    className="file-medical-panel"
+                    role="tabpanel"
+                    id={`patient-medical-file-${activeMedical}`}
+                    aria-labelledby={`patient-medical-tab-${activeMedical}`}
+                    key={`${selection.patientId}|${activeMedical}`}
+                  >
+                    <PatientFileClinical
+                      patientId={selection.patientId}
+                      patient={patient.data || undefined}
+                      tab={activeMedical}
+                    />
+                  </section>
+                </div>
               )}
               {active === "account" && (
                 <PatientAccount patientId={selection.patientId} />
               )}
             </section>
-          </>
+          </div>
         ) : (
           <p className="callout">
             {ar
-              ? "اختر طفلًا لعرض أقسام ملفه حسب صلاحيات حسابك"
-              : "Select a child to view the sections authorized for your account"}
+              ? "اختر مريضًا لعرض أقسام ملفه حسب صلاحيات حسابك"
+              : "Select a patient to view the sections authorized for your account"}
           </p>
         )}
       </section>
@@ -343,43 +350,36 @@ function PatientClinicalHistory({
         ? `/staff/records?patientId=${encodeURIComponent(patientId)}&visitId=${encodeURIComponent(visitId)}&limit=25`
         : null,
     ),
-    profile = useResource<Row>(
-      allowed
-        ? `/staff/clinical-profiles?patientId=${encodeURIComponent(patientId)}`
-        : null,
-    ),
     detail = useResource<Row>(
       allowed && detailId ? `/staff/records/${detailId}` : null,
     );
   return (
     <>
-      {profile.data && (
-        <Card
-          title={
-            ar
-              ? "ملخص التاريخ المرضي المحفوظ"
-              : "Saved longitudinal history summary"
-          }
-        >
-          <ProfileSummary profile={parse(profile.data.body)?.profile || {}} />
-        </Card>
-      )}
       <State resource={{ ...records, hasMore: false }}>
         {records.data?.length === 0 && (
-          <p className="file-muted">{emptyDataText(ar)}</p>
+          <p data-empty-state="true" className="file-muted">
+            {emptyDataText(ar, "patientVisitClinicalRecords")}
+          </p>
         )}
         {(records.data || []).map((record) => (
-          <PatientRecordCard
-            key={record.id}
-            record={record}
-            presentation="file"
-            footer={
-              <button type="button" onClick={() => setDetail(record.id)}>
-                <FileText size={16} aria-hidden="true" />
-                {ar ? "عرض السجل" : "Review current record"}
-              </button>
-            }
-          />
+          <div className="file-record-with-attachments" key={record.id}>
+            <PatientRecordCard
+              key={record.id}
+              record={record}
+              presentation="file"
+              footer={
+                <button type="button" onClick={() => setDetail(record.id)}>
+                  <FileText size={16} aria-hidden="true" />
+                  {ar ? "عرض السجل" : "Review current record"}
+                </button>
+              }
+            />
+            <Attachments
+              patientId={record.patientId || patientId}
+              recordId={record.id}
+              readOnly
+            />
+          </div>
         ))}
         <More resource={records} />
       </State>

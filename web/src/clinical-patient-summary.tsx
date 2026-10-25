@@ -260,7 +260,11 @@ export function ClinicalPatientSummary({
         </strong>
         <ClinicalSummaryValue
           title={ar ? "ملاحظة للطبيب" : "Note to doctor"}
-          text={doctorNote.trim() ? doctorNote : emptyDataText(ar)}
+          text={
+            doctorNote.trim()
+              ? doctorNote
+              : emptyDataText(ar, "clinicalDoctorNote")
+          }
         />
       </section>
       <div className="clinical-history-summary-row">
@@ -288,7 +292,8 @@ export function ClinicalPatientSummary({
                 ? ar
                   ? "بيانات الشكوى غير متاحة لهذا الحساب"
                   : "Complaint details are not available to this account"
-                : currentVisit?.chiefComplaint || emptyDataText(ar)
+                : currentVisit?.chiefComplaint ||
+                  emptyDataText(ar, "clinicalChiefComplaint")
             }
             actions={
               intakeRead && (
@@ -325,7 +330,7 @@ export function ClinicalPatientSummary({
                   ? ar
                     ? "القياسات غير متاحة لهذا الحساب"
                     : "Measurements are not available to this account"
-                  : emptyDataText(ar)
+                  : emptyDataText(ar, "clinicalVisitMeasurements")
             }
             details={
               observations.length ? measurementDetails(observations) : undefined

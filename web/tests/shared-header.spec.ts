@@ -181,8 +181,10 @@ async function fixture(
         phone: "01000000001",
         address: "Synthetic address",
       };
+    else if (path.endsWith("/data-access"))
+      data = { closed: false, version: 0, canClose: false, canOpen: false };
     else if (path.endsWith("/application-access"))
-      data = openApplicationStates(permissions);
+      data = openApplicationStates(options.permissions || permissions);
     else if (path === "/staff/settings")
       data = {
         clinic,
@@ -280,6 +282,46 @@ async function expectHeaderFits(page: Page, width: number, lang: Lang) {
     }
   }
 }
+
+test("connection and installation stay with header actions before appearance", async ({
+  page,
+}) => {
+  const { show } = await fixture(page, { lang: "ar" });
+  await page.setViewportSize({ width: 1860, height: 900 });
+  await show("staff");
+  const actions = header(page).locator(".system-header-actions");
+  await expect(actions.locator(".connection")).toBeVisible();
+  const theme = actions.getByRole("button", {
+    name: labels.ar.theme,
+    exact: true,
+  });
+  const install = actions.getByRole("button", {
+    name: "تثبيت التطبيق",
+    exact: true,
+  });
+  await expect(install).toBeVisible();
+  const connectionBox = await actions.locator(".connection").boundingBox();
+  const installBox = await install.boundingBox();
+  const themeBox = await theme.boundingBox();
+  expect(connectionBox!.x).toBeGreaterThan(themeBox!.x);
+  expect(installBox!.x).toBeGreaterThan(themeBox!.x);
+  expect(Math.abs(installBox!.y - themeBox!.y)).toBeLessThan(2);
+});
+
+for (const surface of ["staff", "admin", "guardian"] as const)
+  test(`${surface} workspace name returns from profile to its home`, async ({
+    page,
+  }) => {
+    const { show } = await fixture(page);
+    await show(surface);
+    await header(page)
+      .getByRole("button", { name: labels.en.account, exact: true })
+      .click();
+    await expect(page.locator(".account-profile")).toBeVisible();
+    await header(page).locator(".system-header-workspace-home").click();
+    await expect(page.locator(".account-profile")).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(paths[surface] + "$"));
+  });
 
 test("an existing guardian workspace closes when the server disables the portal", async ({
   page,
@@ -912,6 +954,10 @@ for (const theme of ["light", "dark"] as const) {
     await header(page)
       .getByRole("button", { name: labels.ar.account, exact: true })
       .click();
+    await page
+      .locator(".account-personal-form")
+      .getByRole("button", { name: "تعديل", exact: true })
+      .click();
     const control = page
       .locator('main input:not([type="hidden"]):visible')
       .first();
@@ -1013,6 +1059,10 @@ for (const theme of ["light", "dark"] as const) {
     expect(await headerColors(page)).toEqual(publicHeader);
     await header(page)
       .getByRole("button", { name: labels.en.account, exact: true })
+      .click();
+    await page
+      .locator(".account-personal-form")
+      .getByRole("button", { name: "Edit", exact: true })
       .click();
     const workAction = await buttonColors(
       page.locator('main button.primary[type="submit"]:visible'),

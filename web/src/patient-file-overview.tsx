@@ -63,7 +63,7 @@ export function PatientFileOverview({
         "الرسوم والمدفوعات والرصيد المتاح.",
         "Charges, payments and available credit.",
       ],
-      action: ["عرض حساب الطفل", "View patient account"],
+      action: ["عرض حساب المريض", "View patient account"],
     },
     messages: {
       icon: MessageSquare,

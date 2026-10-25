@@ -93,15 +93,13 @@ export function ReceptionHome({ clinic }: { clinic: Row }) {
             : "Everything you need to start your day"
         }
         actions={
-          snapshot?.day && (
-            <time dateTime={snapshot.day}>
-              <CalendarDays size={17} aria-hidden="true" />
-              {new Intl.DateTimeFormat(displayLocale(lang), {
-                dateStyle: "full",
-                timeZone: "Africa/Cairo",
-              }).format(new Date(`${snapshot.day}T12:00:00Z`))}
-            </time>
-          )
+          <time dateTime={bookingDay}>
+            <CalendarDays size={17} aria-hidden="true" />
+            {new Intl.DateTimeFormat(displayLocale(lang), {
+              dateStyle: "full",
+              timeZone: "Africa/Cairo",
+            }).format(new Date(`${bookingDay}T12:00:00Z`))}
+          </time>
         }
       />
       {applications.length > 0 && (

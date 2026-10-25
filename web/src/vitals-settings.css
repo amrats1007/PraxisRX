@@ -376,22 +376,27 @@ html[dir="rtl"] .vitals-settings-details input:not([type="checkbox"]) {
   margin: 8px 0 16px;
 }
 .vitals-system-catalog ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
   list-style: none;
   padding: 0;
   margin: 0;
 }
 .vitals-system-catalog li {
-  display: grid;
-  align-content: start;
-  gap: 14px;
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 228px;
+  max-inline-size: 100%;
+  gap: 10px;
   min-width: 0;
-  padding: 16px;
+  padding: 14px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 12px;
+}
+.vitals-system-card:focus-within {
+  border-color: var(--teal);
 }
 .vitals-system-catalog h3,
 .vitals-system-catalog h4,
@@ -399,7 +404,88 @@ html[dir="rtl"] .vitals-settings-details input:not([type="checkbox"]) {
   margin: 0;
 }
 .vitals-system-catalog h3 {
-  font-size: var(--font-size-section);
+  font-size: var(--font-size-body);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.vitals-system-card > header {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  min-width: 0;
+}
+.vitals-system-card > header > div {
+  min-width: 0;
+}
+.vitals-system-card > header p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.vitals-system-card-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--teal);
+  background: var(--teal-soft);
+}
+.vitals-system-card-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.vitals-system-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.vitals-system-card-badges > span {
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: var(--font-size-small);
+  color: var(--muted);
+}
+.vitals-system-card-badges > [data-required="true"] {
+  color: var(--teal);
+  background: var(--teal-soft);
+}
+.vitals-system-card .vitals-system-card-details {
+  width: 100%;
+  min-height: 34px;
+  margin-block-start: auto;
+  padding: 5px 10px;
+  border-color: transparent;
+  border-radius: 8px;
+  background: var(--teal-soft);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  color: var(--teal);
+}
+.vitals-system-card .vitals-system-card-details:hover {
+  border-color: var(--teal);
+}
+.vitals-system-dialog .modal-content {
+  display: grid;
+  gap: 20px;
+}
+.vitals-system-dialog .vitals-system-details {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+}
+.vitals-system-dialog :is(h4, h5) {
+  margin: 0;
+}
+@media (max-width: 480px) {
+  .vitals-system-dialog .vitals-system-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .vitals-system-catalog h4,
 .vitals-system-catalog h5 {

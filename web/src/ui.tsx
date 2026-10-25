@@ -1,4 +1,8 @@
-import { loadingDataText } from "./i18n";
+import {
+  emptyDataText,
+  loadingDataText,
+  type EmptyMessageContext,
+} from "./i18n";
 import { useFormActionControls } from "./form-action-controls";
 import { FormEditingContext, useFormRecordState } from "./form-record-state";
 import { PatientNationalIdBadge } from "./patient-national-id-badge";
@@ -6,6 +10,7 @@ import { PatientName, PatientNameIcon } from "./patient-name";
 import { createPortal } from "react-dom";
 import {
   createContext,
+  use,
   useContext,
   useEffect,
   useState,
@@ -25,8 +30,16 @@ import {
 import { api, type Actor, type Row, field } from "./api";
 import { displayLocale, type Lang, type T } from "./i18n";
 import { resourceScope } from "./event-scopes";
-import { useResourceLoading } from "./resource-loading-boundary";
+import {
+  ResourceLoadingText,
+  useLoadingTextVisibility,
+  useResourceLoading,
+} from "./resource-loading-boundary";
 import { useLoadingPresentation } from "./use-loading-presentation";
+import {
+  ResourceTransitionCache,
+  resourceRequestKey,
+} from "./resource-transition";
 import { PageHeadingTitleContext } from "./page-heading";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
 import {
@@ -108,11 +121,32 @@ function mergePages<T>(pages: T[]): T {
   }
   return first;
 }
+export function usePrepareResources(paths: (string | null)[]) {
+  const cache = useContext(ResourceTransitionCache);
+  const { refresh, epochs, accessRevision } = useApp();
+  if (cache?.preparing)
+    for (const path of paths)
+      if (path)
+        cache.read(
+          resourceRequestKey(
+            path,
+            refresh,
+            0,
+            epochs[resourceScope(path)] || 0,
+            accessRevision,
+            1,
+            "append",
+          ),
+          path,
+        );
+}
+
 export function useResource<T = any>(
   path: string | null,
   mode: "append" | "page" | "all" = "append",
 ) {
   const { refresh, epochs, accessRevision } = useApp();
+  const transitionCache = useContext(ResourceTransitionCache);
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -132,7 +166,7 @@ export function useResource<T = any>(
       ? pageRequest.count
       : 1;
   const epoch = epochs[resourceScope(path)] || 0;
-  const requestKey = JSON.stringify([
+  const requestKey = resourceRequestKey(
     path,
     refresh,
     reload,
@@ -140,7 +174,7 @@ export function useResource<T = any>(
     accessRevision,
     pages,
     mode,
-  ]);
+  );
   const [settledRequest, setSettledRequest] = useState<string | null>(null);
   const [loadedPage, setLoadedPage] = useState(1);
   const pageLimit = useRef(200);
@@ -164,6 +198,15 @@ export function useResource<T = any>(
     setSettledRequest(null);
     setLoadingMore(pages > 1 && !background);
     const read = async (url: string) => {
+      const prepared =
+        !background && url === path && pages === 1 && mode !== "all"
+          ? transitionCache?.pages.get(requestKey)
+          : undefined;
+      if (prepared) {
+        const page = await prepared;
+        if (page.error) throw new Error(page.error);
+        return { ...page, data: page.data as T };
+      }
       let more = false;
       let limit = 200;
       const data = await api<T>(
@@ -251,15 +294,35 @@ export function useResource<T = any>(
     loadedAccess === accessRevision &&
     (mode === "append" || loadedPage === pages);
   const initialLoading = loading || !!(path && !current && !error);
-  useResourceLoading(initialLoading);
+  const prepared =
+    transitionCache && path && !current && pages === 1 && mode !== "all"
+      ? transitionCache.pages.get(requestKey) ||
+        (transitionCache.preparing
+          ? transitionCache.read(
+              requestKey,
+              path,
+              resourceRequestKey(
+                path,
+                refresh,
+                0,
+                epoch,
+                accessRevision,
+                pages,
+                mode,
+              ),
+            )
+          : undefined)
+      : undefined;
+  const snapshot = prepared ? use(prepared) : undefined;
+  useResourceLoading(snapshot ? false : initialLoading);
   return {
-    data: current ? data : null,
-    error,
-    loading: initialLoading,
+    data: snapshot ? ((snapshot.data as T) ?? null) : current ? data : null,
+    error: snapshot ? snapshot.error || "" : error,
+    loading: snapshot ? false : initialLoading,
     // Opt-in request freshness; prior data and default loading/display are preserved.
-    fetching: !!path && settledRequest !== requestKey,
+    fetching: snapshot ? false : !!path && settledRequest !== requestKey,
     reload: () => setReload((value) => value + 1),
-    hasMore: current && hasMore,
+    hasMore: snapshot ? snapshot.more : current && hasMore,
     loadingMore,
     paginationMode: mode,
     hasPrevious: mode === "page" && pages > 1,
@@ -289,13 +352,14 @@ export function More({
   label?: string;
 }) {
   const { lang, online } = useApp();
+  const showLoadingText = useLoadingTextVisibility();
   return resource.hasMore ? (
     <div className="pagination">
       <button
         disabled={resource.loadingMore || resource.fetching || !online}
         onClick={resource.loadMore}
       >
-        {resource.loadingMore
+        {resource.loadingMore && showLoadingText
           ? loadingDataText(lang === "ar")
           : label || (lang === "ar" ? "تحميل المزيد" : "Load more")}
       </button>
@@ -332,12 +396,13 @@ export function State({
       <div
         className="state"
         role={showLoading ? "status" : undefined}
+        aria-label={showLoading ? t("loading") : undefined}
         aria-busy="true"
       >
         {showLoading && (
           <>
             <LoaderCircle className="spin" />
-            {t("loading")}
+            <ResourceLoadingText>{t("loading")}</ResourceLoadingText>
           </>
         )}
       </div>
@@ -395,9 +460,13 @@ export function State({
     </>
   );
 }
-export function Empty() {
-  const { t } = useApp();
-  return <div className="empty">{t("empty")}</div>;
+export function Empty({ context }: { context: EmptyMessageContext }) {
+  const { lang } = useApp();
+  return (
+    <div data-empty-state="true" className="empty">
+      {emptyDataText(lang === "ar", context)}
+    </div>
+  );
 }
 export function Badge({
   children,
@@ -862,9 +931,9 @@ export function SelectPatient({
     <div className="patient-picker">
       {actor?.portal === "staff" && searchable && (
         <label className="field">
-          <span>{lang === "ar" ? "بحث عن طفل" : "Find a child"}</span>
+          <span>{lang === "ar" ? "بحث عن مريض" : "Find a patient"}</span>
           <input
-            aria-label={lang === "ar" ? "بحث عن طفل" : "Find a child"}
+            aria-label={lang === "ar" ? "بحث عن مريض" : "Find a patient"}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             autoComplete="off"
@@ -936,14 +1005,16 @@ export function Rows({
   onSelect,
   selectedId,
   scrollLabel,
+  emptyContext,
 }: {
   rows: Row[];
   columns: { key: string; title: string; render?: (r: Row) => ReactNode }[];
   onSelect?: (r: Row) => void;
   selectedId?: string;
   scrollLabel?: string;
+  emptyContext: EmptyMessageContext;
 }) {
-  if (!rows.length) return <Empty />;
+  if (!rows.length) return <Empty context={emptyContext} />;
   const cell = (row: Row, column: (typeof columns)[number]) => {
     if (column.render) return column.render(row);
     const value = String(field(row, column.key, "—"));

@@ -357,7 +357,7 @@ export function PatientSearch({
       ref={container}
     >
       <label>
-        {label || (ar ? "البحث عن الطفل" : "Search child")}
+        {label || (ar ? "البحث عن المريض" : "Search patient")}
         <input
           role="combobox"
           type="search"
@@ -442,14 +442,14 @@ export function PatientSearch({
               aria-selected={active === matches.rows.length}
               onClick={create}
             >
-              {newLabel || (ar ? "طفل جديد" : "New child")}
+              {newLabel || (ar ? "مريض جديد" : "New patient")}
             </button>
           )}
         </div>
       )}
       {canCreate && !newAfterSearch && (
         <button type="button" onClick={onNew}>
-          {newLabel || (ar ? "طفل جديد" : "New child")}
+          {newLabel || (ar ? "مريض جديد" : "New patient")}
         </button>
       )}
     </div>

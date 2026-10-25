@@ -1,6 +1,6 @@
 import { HeartPulse, ShieldAlert } from "lucide-react";
 import { parse, type Row } from "./api";
-import { displayLocale, emptyDataText } from "./i18n";
+import { displayLocale, emptyDataText, isEmptyDataText } from "./i18n";
 import { State, useApp, type useResource } from "./ui";
 import { ClinicalSummaryValue } from "./clinical-summary-value";
 
@@ -66,7 +66,12 @@ export function ClinicalHistorySummary({
         : ar
           ? "لا توجد أمراض مزمنة حسب التقييم المسجل"
           : "No chronic conditions in the recorded assessment"
-      : emptyDataText(ar);
+      : emptyDataText(
+          ar,
+          allergy
+            ? "clinicalAllergyDetails"
+            : "clinicalChronicConditionDetails",
+        );
   const text = names.length
     ? names.join(" | ")
     : profile.error || profile.loading
@@ -193,7 +198,15 @@ export function ClinicalHistorySummary({
                         </article>
                       ))}
                       {!entries(source.assessment).length && (
-                        <p className="muted">{empty(source.assessment)}</p>
+                        <p
+                          className="muted"
+                          data-empty-state={
+                            isEmptyDataText(empty(source.assessment)) ||
+                            undefined
+                          }
+                        >
+                          {empty(source.assessment)}
+                        </p>
                       )}
                     </div>
                   </section>

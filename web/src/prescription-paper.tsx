@@ -249,14 +249,7 @@ export function PrescriptionPreview({
     previewKey,
     attempt,
   ]);
-  if (!template)
-    return (
-      <p className="empty">
-        {ar
-          ? "اختر قالب روشتة منشورًا لعرض المعاينة."
-          : "Choose a published prescription layout to preview."}
-      </p>
-    );
+  if (!template) return null;
   if (result.signature !== signature || !result.images)
     return (
       <>

@@ -103,7 +103,9 @@ export function PatientDemographics({
       editKey={patient?.id + ":" + patient?.version}
       key={`${patient?.id}:${cancelEpoch}`}
       reset={false}
-      submitLabel={submitLabel || (lang === "ar" ? "حفظ الطفل" : "Save child")}
+      submitLabel={
+        submitLabel || (lang === "ar" ? "حفظ المريض" : "Save patient")
+      }
       draft={
         restoredDraft?.scope === recordScope
           ? { ...restoredDraft.fields, gender: selectedGender }
@@ -166,8 +168,8 @@ export function PatientDemographics({
           {matches.rows.length > 0 && (
             <div className="wide" role="status">
               {lang === "ar"
-                ? "سجلات مشابهة — راجع هوية كل طفل؛ قد يشترك الإخوة في الهاتف"
-                : "Similar records — review each child; siblings can share a phone"}
+                ? "سجلات مشابهة — راجع هوية كل مريض؛ قد يشترك الإخوة في الهاتف"
+                : "Similar records — review each patient; siblings can share a phone"}
               {matches.rows.map((row) => (
                 <PatientIdentity key={row.id} patient={row} />
               ))}

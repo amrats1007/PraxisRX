@@ -1,6 +1,17 @@
 import { emptyDataText } from "./i18n";
 import { useRef, useState, type FormEvent } from "react";
-import { DoorOpen, LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
+import {
+  Calculator,
+  DoorOpen,
+  LoaderCircle,
+  Plus,
+  Ruler,
+  Save,
+  ScanFace,
+  Trash2,
+  Weight,
+} from "lucide-react";
+import Modal from "./modal";
 import { list, type Row } from "./api";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
 import { useApp } from "./ui";
@@ -12,6 +23,12 @@ import {
   useApplicationMinimum,
 } from "./application-access";
 
+const fixedMeasurementIcons: Record<string, typeof Ruler> = {
+  height: Ruler,
+  weight: Weight,
+  bmi: Calculator,
+  headCircumference: ScanFace,
+};
 type Entry = { id: string; field: Row };
 const entries = (value: Row): Entry[] =>
   list(value.fields).map((field) => ({
@@ -72,6 +89,7 @@ export function VitalsSettings({
       (entry) => entry.field.key !== "chiefComplaint" && !entry.field.protected,
     )?.id,
   );
+  const [fixedDetailKey, setFixedDetailKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const submitting = useRef(false);
@@ -90,6 +108,16 @@ export function VitalsSettings({
   const measurements = rows.filter(
     (entry) => entry.field.key !== "chiefComplaint" && !entry.field.protected,
   );
+  const fixedMeasurements = rows
+    .filter((entry) => entry.field.protected)
+    .sort(
+      (a, b) =>
+        fixedMeasurementOrder.indexOf(a.field.key) -
+        fixedMeasurementOrder.indexOf(b.field.key),
+    );
+  const fixedDetail = fixedMeasurements.find(
+    (entry) => entry.field.key === fixedDetailKey,
+  )?.field;
   const selected =
     section === "complaint"
       ? rows.find((entry) => entry.field.key === "chiefComplaint")
@@ -335,6 +363,49 @@ export function VitalsSettings({
       </>
     );
   };
+  const fixedMeasurementDetails = (field: Row) => (
+    <>
+      {fixedFieldDetails(field)}
+      {field.key === "height" && (
+        <div className="vitals-system-linked-field">
+          <h4>{ar ? "وضع قياس الطول" : "Height posture"}</h4>
+          <dl className="vitals-system-details">
+            <div>
+              <dt>{ar ? "الخيارات" : "Options"}</dt>
+              <dd>{ar ? "واقف / مستلقي" : "Standing / Recumbent"}</dd>
+            </div>
+            <div>
+              <dt>{ar ? "الوضع الافتراضي" : "Default posture"}</dt>
+              <dd>
+                {field.defaultPosture === "recumbent"
+                  ? ar
+                    ? "مستلقي"
+                    : "Recumbent"
+                  : ar
+                    ? "واقف"
+                    : "Standing"}
+              </dd>
+            </div>
+          </dl>
+        </div>
+      )}
+      <div className="vitals-system-linked-fields">
+        <h4>{ar ? "الحقول المرتبطة" : "Linked fields"}</h4>
+        {list(field.linkedFields).length ? (
+          list(field.linkedFields).map((field) => (
+            <div className="vitals-system-linked-field" key={field.key}>
+              <h5>{name(field)}</h5>
+              {fixedFieldDetails(field)}
+            </div>
+          ))
+        ) : (
+          <p data-empty-state="true" className="muted">
+            {emptyDataText(ar, "clinicalMeasurementLinkedFields")}
+          </p>
+        )}
+      </div>
+    </>
+  );
   const typeControl = (
     field: Row,
     change: (patch: Row) => void,
@@ -485,79 +556,6 @@ export function VitalsSettings({
     );
   return (
     <section className="card vitals-settings">
-      {rows.some((entry) => entry.field.protected) && (
-        <section
-          className="vitals-system-catalog"
-          aria-label={
-            ar ? "القياسات الأساسية الثابتة" : "Fixed system measurements"
-          }
-        >
-          <h2>
-            {ar ? "القياسات الأساسية الثابتة" : "Fixed system measurements"}
-          </h2>
-          <p className="muted">
-            {ar
-              ? "ثابتة في النظام ولا يمكن تعديل تعريفاتها أو حذفها."
-              : "Built into the system; their definitions cannot be edited or deleted."}
-          </p>
-          <ul>
-            {rows
-              .filter((entry) => entry.field.protected)
-              .sort(
-                (a, b) =>
-                  fixedMeasurementOrder.indexOf(a.field.key) -
-                  fixedMeasurementOrder.indexOf(b.field.key),
-              )
-              .map((entry) => (
-                <li key={entry.id}>
-                  <h3>{name(entry.field)}</h3>
-                  {fixedFieldDetails(entry.field)}
-                  {entry.field.key === "height" && (
-                    <div className="vitals-system-linked-field">
-                      <h4>{ar ? "وضع قياس الطول" : "Height posture"}</h4>
-                      <dl className="vitals-system-details">
-                        <div>
-                          <dt>{ar ? "الخيارات" : "Options"}</dt>
-                          <dd>
-                            {ar ? "واقف / مستلقي" : "Standing / Recumbent"}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>{ar ? "الوضع الافتراضي" : "Default posture"}</dt>
-                          <dd>
-                            {entry.field.defaultPosture === "recumbent"
-                              ? ar
-                                ? "مستلقي"
-                                : "Recumbent"
-                              : ar
-                                ? "واقف"
-                                : "Standing"}
-                          </dd>
-                        </div>
-                      </dl>
-                    </div>
-                  )}
-                  <div className="vitals-system-linked-fields">
-                    <h4>{ar ? "الحقول المرتبطة" : "Linked fields"}</h4>
-                    {list(entry.field.linkedFields).length ? (
-                      list(entry.field.linkedFields).map((field) => (
-                        <div
-                          className="vitals-system-linked-field"
-                          key={field.key}
-                        >
-                          <h5>{name(field)}</h5>
-                          {fixedFieldDetails(field)}
-                        </div>
-                      ))
-                    ) : (
-                      <p className="muted">{emptyDataText(ar)}</p>
-                    )}
-                  </div>
-                </li>
-              ))}
-          </ul>
-        </section>
-      )}
       <div
         className="vitals-settings-tabs"
         role="tablist"
@@ -586,7 +584,84 @@ export function VitalsSettings({
           {ar ? "القياسات" : "Measurements"}
         </button>
       </div>
-      <form className="vitals-settings-form" onSubmit={submit}>
+      <form
+        className="vitals-settings-form"
+        onSubmit={submit}
+        role="tabpanel"
+        id="measurements-panel"
+        aria-labelledby={
+          section === "complaint" ? "complaint-tab" : "measurements-tab"
+        }
+      >
+        {section === "measurements" && fixedMeasurements.length > 0 && (
+          <section
+            className="vitals-system-catalog"
+            aria-label={
+              ar ? "القياسات الأساسية الثابتة" : "Fixed system measurements"
+            }
+          >
+            <h2>
+              {ar ? "القياسات الأساسية الثابتة" : "Fixed system measurements"}
+            </h2>
+            <p className="muted">
+              {ar
+                ? "ثابتة في النظام ولا يمكن تعديل تعريفاتها أو حذفها."
+                : "Built into the system; their definitions cannot be edited or deleted."}
+            </p>
+            <ul>
+              {fixedMeasurements.map((entry) => {
+                const Icon = fixedMeasurementIcons[entry.field.key] || Ruler;
+                const otherName = entry.field[ar ? "nameEn" : "nameAr"];
+                return (
+                  <li key={entry.id} className="vitals-system-card">
+                    <header>
+                      <span className="vitals-system-card-icon">
+                        <Icon size={23} aria-hidden="true" />
+                      </span>
+                      <div>
+                        <h3 id={`fixed-measurement-title-${entry.id}`}>
+                          {name(entry.field)}
+                        </h3>
+                        {otherName && (
+                          <p dir={ar ? "ltr" : "rtl"}>{otherName}</p>
+                        )}
+                      </div>
+                    </header>
+                    <div className="vitals-system-card-badges">
+                      {entry.field.unit && (
+                        <span>
+                          <bdi dir="ltr">{entry.field.unit}</bdi>
+                        </span>
+                      )}
+                      <span data-required={entry.field.required === true}>
+                        {entry.field.required
+                          ? ar
+                            ? "مطلوب"
+                            : "Required"
+                          : ar
+                            ? "اختياري"
+                            : "Optional"}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="vitals-system-card-details"
+                      aria-haspopup="dialog"
+                      aria-describedby={`fixed-measurement-title-${entry.id}`}
+                      onClick={(event) => {
+                        event.currentTarget.focus({ preventScroll: true });
+                        setFixedDetailKey(entry.field.key);
+                      }}
+                    >
+                      {ar ? "عرض التفاصيل" : "View details"}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+
         <section className="vitals-room-entry-policy">
           <h2>
             <DoorOpen size={20} aria-hidden="true" />
@@ -637,15 +712,7 @@ export function VitalsSettings({
               : "When enabled, the patient can enter without a complaint, which can be added later."}
           </p>
         </section>
-        <div
-          className="vitals-settings-layout"
-          data-section={section}
-          role="tabpanel"
-          id="measurements-panel"
-          aria-labelledby={
-            section === "complaint" ? "complaint-tab" : "measurements-tab"
-          }
-        >
+        <div className="vitals-settings-layout" data-section={section}>
           {section === "measurements" && (
             <aside
               className="vitals-settings-list"
@@ -1039,7 +1106,16 @@ export function VitalsSettings({
                 )}
               </>
             ) : (
-              <p className="vitals-settings-empty">{emptyDataText(ar)}</p>
+              <p data-empty-state="true" className="vitals-settings-empty">
+                {emptyDataText(
+                  ar,
+                  section === "complaint"
+                    ? "clinicalComplaintSettings"
+                    : measurements.length
+                      ? "clinicalMeasurementSelection"
+                      : "clinicalMeasurementSettings",
+                )}
+              </p>
             )}
           </section>
         </div>
@@ -1088,6 +1164,21 @@ export function VitalsSettings({
           )}
         </footer>
       </form>
+      {section === "measurements" && fixedDetail && (
+        <Modal
+          className="vitals-system-dialog"
+          title={name(fixedDetail)}
+          subtitle={
+            ar
+              ? "قياس ثابت في النظام للعرض فقط"
+              : "Fixed system measurement · Read only"
+          }
+          closeLabel={ar ? "إغلاق" : "Close"}
+          onClose={() => setFixedDetailKey("")}
+        >
+          {fixedMeasurementDetails(fixedDetail)}
+        </Modal>
+      )}
     </section>
   );
 }

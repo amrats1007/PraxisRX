@@ -123,8 +123,10 @@ export function HomeBookingPreview({
               </table>
             </div>
           ) : (
-            <div className="reception-home-empty">
-              <p>{emptyDataText(ar)}</p>
+            <div className="reception-home-empty" data-empty-state="true">
+              <p data-empty-state="true">
+                {emptyDataText(ar, "receptionScheduledBookings")}
+              </p>
             </div>
           ))}
       </State>

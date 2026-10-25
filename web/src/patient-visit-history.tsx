@@ -30,8 +30,8 @@ export function PatientVisitHistory({
           <p>{visit.chiefComplaint}</p>
           <p className="muted">
             {ar
-              ? "الزيارة محفوظة لهوية الطفل الأصلية"
-              : "This visit retains its original child identity"}
+              ? "الزيارة محفوظة لهوية المريض الأصلية"
+              : "This visit retains its original patient identity"}
           </p>
           <button
             onClick={() => onVisit(visit)}
@@ -42,7 +42,9 @@ export function PatientVisitHistory({
         </Card>
       ))}
       {visits.data?.length === 0 && (
-        <p className="callout">{emptyDataText(ar)}</p>
+        <p data-empty-state="true" className="callout">
+          {emptyDataText(ar, "patientVisits")}
+        </p>
       )}
       {visits.hasMore && (
         <button disabled={visits.loadingMore} onClick={visits.loadMore}>

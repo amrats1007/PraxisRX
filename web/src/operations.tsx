@@ -34,9 +34,7 @@ import {
   DoorOpen,
   Stethoscope,
   Users,
-  X,
   Search,
-  UserRound,
   FileText,
   Plus,
   ChevronLeft,
@@ -53,11 +51,7 @@ import { useActiveWorkspaceRole } from "./active-workspace";
 import { receptionIntakeDrafts } from "./reception-state";
 import { receptionPatientReference } from "./reception-model";
 import { AppointmentSchedule } from "./appointment-schedule";
-import {
-  doctorAge,
-  doctorBirthDate,
-  DoctorPatientMeta,
-} from "./doctor-patient-details";
+import { doctorAge, DoctorPatientMeta } from "./doctor-patient-details";
 import {
   Action,
   Badge,
@@ -212,7 +206,7 @@ export function VerifyBinding({
         name="visitId"
         label={
           lang === "ar"
-            ? "الزيارة التي حضر فيها الطفل فعلياً"
+            ? "الزيارة التي حضر فيها المريض فعلياً"
             : "Actual attended visit"
         }
         required
@@ -365,7 +359,7 @@ export function ChildRequestReview({ patientId }: { patientId?: string } = {}) {
   return (
     <Card
       title={
-        lang === "ar" ? "طلبات تسجيل الأطفال" : "Child registration requests"
+        lang === "ar" ? "طلبات تسجيل المرضى" : "Patient registration requests"
       }
     >
       <State resource={r}>
@@ -378,8 +372,8 @@ export function ChildRequestReview({ patientId }: { patientId?: string } = {}) {
               </summary>
               <p className="muted">
                 {lang === "ar"
-                  ? "طابق الطفل مع ملفه الفعلي، أو سجّله أولاً ثم أكّد دليل التحقق."
-                  : "Match the child to the actual patient registry, or register the patient first, then record verification evidence."}
+                  ? "طابق المريض مع ملفه الفعلي، أو سجّله أولاً ثم أكّد دليل التحقق."
+                  : "Match the patient to the actual patient registry, or register the patient first, then record verification evidence."}
               </p>
               <VerifyBinding
                 patientId={patientId}
@@ -449,6 +443,7 @@ export function Dashboard() {
           }
         >
           <Rows
+            emptyContext="receptionWorkdayVisits"
             rows={queue}
             columns={[
               { key: "patientName", title: t("patient") },
@@ -487,9 +482,7 @@ export function Dashboard() {
   );
 }
 export function Patients({ clinic }: { clinic: Row }) {
-  const { t, lang, actor, navigate, workflowContext } = useApp();
-  const role = useActiveWorkspaceRole();
-  const doctor = role === "doctor";
+  const { t, lang, actor, workflowContext } = useApp();
   const can = (permission: string) => hasPermission(actor, permission);
   const [search, setSearch] = useState("");
   const [patientPage, setPatientPage] = useState(1);
@@ -509,24 +502,6 @@ export function Patients({ clinic }: { clinic: Row }) {
   );
   const profile = useResource<Row>(
     selected ? "/staff/patients/" + selected.id : null,
-  );
-  const duplicate = useResource<Row[]>(
-    doctor && selected && can("patients.merge")
-      ? "/staff/patients/" + selected.id + "/duplicates"
-      : null,
-  );
-  const history = useResource<Row[]>(
-    doctor && selected ? "/staff/patients/" + selected.id + "/history" : null,
-  );
-  const guardians = useResource<Row[]>(
-    doctor && resourceAccess(actor, "guardians.manage")
-      ? "/staff/guardians?search="
-      : null,
-  );
-  const bindings = useResource<Row[]>(
-    doctor && selected && resourceAccess(actor, "guardians.manage")
-      ? "/staff/bindings?patientId=" + selected.id
-      : null,
   );
   const patient = profile.data || selected;
   const patientContacts = patient
@@ -549,13 +524,7 @@ export function Patients({ clinic }: { clinic: Row }) {
           e.preventDefault();
         }}
       >
-        {doctor ? (
-          <button type="submit" aria-label={t("search")}>
-            <Search size={24} aria-hidden="true" />
-          </button>
-        ) : (
-          <Search size={18} />
-        )}
+        <Search size={18} />
         <input
           aria-label={t("search")}
           value={search}
@@ -572,20 +541,13 @@ export function Patients({ clinic }: { clinic: Row }) {
       </form>
       {can("patients.create") && (
         <button className="primary" onClick={() => setCreate(true)}>
-          {doctor && <Plus size={22} aria-hidden="true" />}
-          {doctor
-            ? lang === "ar"
-              ? "مريض جديد"
-              : "New patient"
-            : lang === "ar"
-              ? "إضافة مريض"
-              : "Add patient"}
+          {lang === "ar" ? "إضافة مريض" : "Add patient"}
         </button>
       )}
     </div>
   );
   return (
-    <div className={`doctor-patients${doctor ? "" : " reception-patients"}`}>
+    <div className="doctor-patients reception-patients">
       {create && can("patients.create") && (
         <RegistrationDialog
           clinic={clinic}
@@ -613,6 +575,9 @@ export function Patients({ clinic }: { clinic: Row }) {
               }}
             >
               <Rows
+                emptyContext={
+                  search.trim() ? "directoryPatientSearch" : "directoryPatients"
+                }
                 scrollLabel={
                   lang === "ar"
                     ? "قائمة المرضى، قابلة للتمرير الأفقي"
@@ -629,30 +594,19 @@ export function Patients({ clinic }: { clinic: Row }) {
                   {
                     key: "name",
                     title: t("name"),
-                    render: doctor
-                      ? (row) => (
-                          <span className="doctor-patient-name">
-                            {lang === "ar" ? (
-                              <ChevronLeft size={19} aria-hidden="true" />
-                            ) : (
-                              <ChevronRight size={19} aria-hidden="true" />
-                            )}
-                            <strong>
-                              <PatientName>{row.name}</PatientName>
-                            </strong>
-                          </span>
-                        )
-                      : (row) => (
-                          <span className="patient-name-with-badges">
-                            <PatientName>{row.name}</PatientName>
-                          </span>
-                        ),
+                    render: (row) => (
+                      <span className="patient-name-with-badges">
+                        <bdi className="patient-name-text" dir="auto">
+                          {row.name}
+                        </bdi>
+                      </span>
+                    ),
                   },
                   {
                     key: "id",
                     title: lang === "ar" ? "رقم الملف" : "Record ID",
                     render: (r) => (
-                      <span className={doctor ? "mono" : "mono small"}>
+                      <span className="mono small">
                         {receptionPatientReference(r)}
                       </span>
                     ),
@@ -688,88 +642,13 @@ export function Patients({ clinic }: { clinic: Row }) {
           </div>
         </Card>
         {selected && (
-          <Card
-            className="patient-profile"
-            title={
-              doctor ? (
-                <PatientName>{field(patient!, "name")}</PatientName>
-              ) : undefined
-            }
-            aside={
-              doctor && (
-                <div className="patient-profile-aside">
-                  <button
-                    aria-label={
-                      lang === "ar" ? "إغلاق ملف الطفل" : "Close patient file"
-                    }
-                    onClick={() => setSelected(null)}
-                  >
-                    <X size={18} />
-                  </button>
-                  <span className="doctor-profile-avatar">
-                    <UserRound size={40} aria-hidden="true" />
-                  </span>
-                </div>
-              )
-            }
-          >
+          <Card className="patient-profile">
             <State resource={profile}>
-              {doctor && (
-                <p className="muted">
-                  {lang === "ar" ? "رقم الملف" : "Record ID"}:{" "}
-                  {receptionPatientReference(patient!)}
-                </p>
-              )}
-              {doctor && (
-                <p className="doctor-profile-birth">
-                  {doctorAge(patient!, day(), lang)} ·{" "}
-                  {doctorBirthDate(patient!, lang)}
-                </p>
-              )}
-              {doctor && (
-                <div className="row-actions">
-                  {can("appointments.manage") && (
-                    <button
-                      onClick={() =>
-                        navigate?.("appointments", {
-                          patientId: selected.id,
-                          patientName: patient!.name,
-                        })
-                      }
-                    >
-                      {doctor && <CalendarDays size={21} aria-hidden="true" />}
-                      {lang === "ar"
-                        ? "حجز موعد لهذا الطفل"
-                        : "Book for this child"}
-                    </button>
-                  )}
-                  {(can("patients.read") || can("clinical.read")) && (
-                    <button
-                      onClick={() =>
-                        navigate?.(doctor ? "clinical" : "patient-file", {
-                          patientId: selected.id,
-                          patientName: patient!.name,
-                          visitId: "",
-                        })
-                      }
-                    >
-                      {doctor && <FileText size={21} aria-hidden="true" />}
-                      {doctor
-                        ? lang === "ar"
-                          ? "فتح السجل السريري"
-                          : "Open clinical record"
-                        : lang === "ar"
-                          ? "فتح ملف المريض"
-                          : "Open patient file"}
-                    </button>
-                  )}
-                </div>
-              )}
               <div
                 className="patient-profile-tabs"
                 role="group"
                 aria-label={
-                  lang === "ar" ? "بيانات ملف الطفل" : "Patient file sections"
+                  lang === "ar" ? "بيانات ملف المريض" : "Patient file sections"
                 }
               >
                 {[
@@ -791,7 +670,7 @@ export function Patients({ clinic }: { clinic: Row }) {
                   </button>
                 ))}
               </div>
-              {!doctor && profileTab === "basic" && editPatientButton && (
+              {profileTab === "basic" && editPatientButton && (
                 <div className="patient-directory-profile-header">
                   {editPatientButton}
                 </div>
@@ -830,77 +709,48 @@ export function Patients({ clinic }: { clinic: Row }) {
                     : "Contacts and family"}
                 </h3>
                 <div className="patient-contacts">
-                  {doctor
-                    ? patientContacts.map((contact, index) => (
-                        <div className="patient-contact" key={index}>
-                          <strong>
-                            {contact.name || contact.relationship || "—"}
-                          </strong>
-                          <span>{contact.relationship}</span>
-                          {contact.phone && <bdi>{contact.phone}</bdi>}
-                          {contact.address && <span>{contact.address}</span>}
-                        </div>
-                      ))
-                    : patientContacts.length > 0 && (
-                        <Rows
-                          rows={patientContacts}
-                          scrollLabel={
-                            lang === "ar"
-                              ? "جهات الاتصال والاسرة"
-                              : "Contacts and family"
-                          }
-                          columns={[
-                            {
-                              key: "name",
-                              title: t("name"),
-                              render: (contact) => (
-                                <strong>{contact.name || "—"}</strong>
-                              ),
-                            },
-                            {
-                              key: "relationship",
-                              title:
-                                lang === "ar" ? "صلة القرابة" : "Relationship",
-                            },
-                            {
-                              key: "phone",
-                              title: t("phone"),
-                              render: (contact) => (
-                                <bdi>{contact.phone || "—"}</bdi>
-                              ),
-                            },
-                            {
-                              key: "address",
-                              title: t("address"),
-                              render: (contact) => contact.address || "—",
-                            },
-                          ]}
-                        />
-                      )}
+                  {patientContacts.length > 0 && (
+                    <Rows
+                      emptyContext="directoryContacts"
+                      rows={patientContacts}
+                      scrollLabel={
+                        lang === "ar"
+                          ? "جهات الاتصال والاسرة"
+                          : "Contacts and family"
+                      }
+                      columns={[
+                        {
+                          key: "name",
+                          title: t("name"),
+                          render: (contact) => (
+                            <strong>{contact.name || "—"}</strong>
+                          ),
+                        },
+                        {
+                          key: "relationship",
+                          title: lang === "ar" ? "صلة القرابة" : "Relationship",
+                        },
+                        {
+                          key: "phone",
+                          title: t("phone"),
+                          render: (contact) => (
+                            <bdi>{contact.phone || "—"}</bdi>
+                          ),
+                        },
+                        {
+                          key: "address",
+                          title: t("address"),
+                          render: (contact) => contact.address || "—",
+                        },
+                      ]}
+                    />
+                  )}
                   {!patientContacts.length && (
-                    <p className="muted">{emptyDataText(lang === "ar")}</p>
+                    <p data-empty-state="true" className="muted">
+                      {emptyDataText(lang === "ar", "directoryContacts")}
+                    </p>
                   )}
                 </div>
-                {doctor && resourceAccess(actor, "guardians.manage") && (
-                  <details className="patient-profile-tools">
-                    <summary>
-                      {lang === "ar"
-                        ? "روابط الأسرة والتحقق"
-                        : "Family links and verification"}
-                    </summary>
-                    {can("guardians.create") && (
-                      <>
-                        <VerifyBinding
-                          patientId={selected.id}
-                          guardians={guardians.data || []}
-                        />
-                        <More resource={guardians} />
-                      </>
-                    )}
-                    <BindingReview patientId={selected.id} />
-                  </details>
-                )}
-                {doctor && editPatientButton}
               </div>
               {profileTab === "visits" && (
                 <PatientDirectoryVisits
@@ -928,122 +778,6 @@ export function Patients({ clinic }: { clinic: Row }) {
                     r.reload();
                   }}
                 />
-              )}
-              {doctor && can("patients.merge") && (
-                <details>
-                  <summary>
-                    {lang === "ar"
-                      ? "مراجعة التكرار والدمج"
-                      : "Duplicate review and merge"}
-                  </summary>
-                  <State resource={duplicate}>
-                    <Rows
-                      rows={duplicate.data || []}
-                      columns={[
-                        { key: "name", title: t("name") },
-                        { key: "phone", title: t("phone") },
-                      ]}
-                    />
-                  </State>
-                  <CommandForm
-                    onSubmit={(v) =>
-                      api("/staff/patients/" + selected.id + "/merge", "POST", {
-                        targetId: v.targetId,
-                        reason: v.reason,
-                        version: patient!.version,
-                        bindingResolutions: (bindings.data || [])
-                          .filter((b) => !field(b, "revokedAt"))
-                          .map((b) => ({
-                            bindingId: b.id,
-                            action: v["binding_" + b.id],
-                            reason: v["bindingReason_" + b.id],
-                          })),
-                      })
-                    }
-                  >
-                    <Field
-                      name="targetId"
-                      label={
-                        lang === "ar" ? "الملف الرئيسي" : "Canonical patient"
-                      }
-                      required
-                      options={(r.data || [])
-                        .filter((p) => p.id !== selected.id)
-                        .map((p) => ({ value: p.id, label: p.name }))}
-                    />
-                    <Field name="reason" label={t("reason")} required />
-                    {(bindings.data || [])
-                      .filter((b) => !field(b, "revokedAt"))
-                      .map((b) => (
-                        <div key={b.id} className="wide">
-                          <Field
-                            name={"binding_" + b.id}
-                            label={
-                              lang === "ar"
-                                ? "قرار ربط ولي الأمر " + field(b, "guardianId")
-                                : "Binding decision " + field(b, "guardianId")
-                            }
-                            required
-                            options={[
-                              {
-                                value: "retain-source",
-                                label:
-                                  lang === "ar"
-                                    ? "الاحتفاظ بالربط للهوية الأصلية"
-                                    : "Retain original identity binding",
-                              },
-                              {
-                                value: "revoke",
-                                label:
-                                  lang === "ar"
-                                    ? "إلغاء الربط"
-                                    : "Revoke binding",
-                              },
-                            ]}
-                          />
-                          <Field
-                            name={"bindingReason_" + b.id}
-                            label={t("reason")}
-                            required
-                          />
-                        </div>
-                      ))}
-                  </CommandForm>
-                </details>
-              )}
-              {doctor && (
-                <details>
-                  <summary>
-                    {lang === "ar"
-                      ? "سجل تعديلات بيانات الطفل"
-                      : "Patient demographic amendment history"}
-                  </summary>
-                  <State
-                    resource={history}
-                    moreLabel={
-                      lang === "ar"
-                        ? "تحميل تعديلات أقدم"
-                        : "Load older amendments"
-                    }
-                  >
-                    <Rows
-                      rows={history.data || []}
-                      columns={[
-                        {
-                          key: "createdAt",
-                          title: t("date"),
-                          render: (row) => date(row.createdAt, lang),
-                        },
-                        { key: "action", title: t("type") },
-                        { key: "reason", title: t("reason") },
-                        {
-                          key: "actorId",
-                          title: lang === "ar" ? "المستخدم" : "Actor",
-                        },
-                      ]}
-                    />
-                  </State>
-                </details>
               )}
             </State>
           </Card>
@@ -1235,6 +969,7 @@ function LegacyAppointments({
         <Card className="appointment-directory" title={t("appointments")}>
           <State resource={r}>
             <Rows
+              emptyContext="selectedDayAppointments"
               scrollLabel={
                 doctor
                   ? lang === "ar"
@@ -1533,8 +1268,8 @@ function LegacyAppointments({
                     resource={patients}
                     label={
                       lang === "ar"
-                        ? "تحميل أطفال إضافيين"
-                        : "Load more children"
+                        ? "تحميل مرضى إضافيين"
+                        : "Load more patients"
                     }
                   />
                 )}
@@ -1600,7 +1335,9 @@ function LegacyAppointments({
                       );
                     })}
                   </div>
-                  {visitType && !(slots.data || []).length && <Empty />}
+                  {visitType && !(slots.data || []).length && (
+                    <Empty context="selectedDayAppointmentSlots" />
+                  )}
                 </State>
               </div>
               {visitType && (
@@ -1728,6 +1465,7 @@ export function Queue({ clinic }: { clinic: Row }) {
       <Card title={t("queue")}>
         <State resource={r}>
           <Rows
+            emptyContext="receptionWorkdayVisits"
             rows={list(r.data?.queue)}
             onSelect={(visit) => {
               setSelected(visit);
@@ -2025,7 +1763,7 @@ export function Queue({ clinic }: { clinic: Row }) {
         </Card>
       ) : (
         <Card title={t("details")}>
-          <Empty />
+          <Empty context="selectedQueueVisit" />
         </Card>
       )}
     </div>

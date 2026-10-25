@@ -164,7 +164,7 @@ test("removed new-child action cannot discard an existing patient's clinical dra
   await addClinicalDetails(f.dialog, false);
   await expect(
     f.dialog.getByRole("button", {
-      name: "New child",
+      name: "New patient",
       exact: true,
     }),
   ).toHaveCount(0);
@@ -272,7 +272,7 @@ test("confirmed patient creation followed by rejected booking cannot change pati
   );
   await expect(
     f.dialog.getByRole("button", {
-      name: "New child",
+      name: "New patient",
       exact: true,
     }),
   ).toHaveCount(0);

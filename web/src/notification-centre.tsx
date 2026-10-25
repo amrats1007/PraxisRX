@@ -171,7 +171,7 @@ function NotificationCentre() {
                   </article>
                 ))
               ) : (
-                <Empty />
+                <Empty context="notificationFeed" />
               )}
               {(cursors.length > 1 || feed.hasMore) && (
                 <div className="notification-pagination">

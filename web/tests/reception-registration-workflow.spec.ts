@@ -39,6 +39,7 @@ for (const lang of ["ar", "en"] as const) {
     test(`${lang} ${mode} doctor note stays separate through drafts and request retry`, async ({
       page,
     }) => {
+      await page.clock.install({ time: new Date("2026-10-13T09:00:00Z") });
       const f = await registrationDesignFixture(page, { lang });
       const open = async () => {
         const search = page
@@ -186,12 +187,12 @@ for (const lang of ["ar", "en"] as const) {
     await expect(f.search).toHaveAttribute(
       "placeholder",
       f.ar
-        ? "اسم الطفل، رقم المريض، الهاتف أو العنوان"
-        : "Child name, patient number, phone or address",
+        ? "اسم المريض، رقم المريض، الهاتف أو العنوان"
+        : "Patient name, patient number, phone or address",
     );
     await expect(
       f.dialog.getByRole("button", {
-        name: f.ar ? "طفل جديد" : "New child",
+        name: f.ar ? "مريض جديد" : "New patient",
         exact: true,
       }),
     ).toHaveCount(0);

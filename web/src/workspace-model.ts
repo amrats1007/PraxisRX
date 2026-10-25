@@ -166,6 +166,9 @@ export function workspaceNavigation(
   return [
     { id: "dashboard", icon: House },
     ...granted(actor, clinical),
+    ...(receptionCapabilities(actor).registryRead
+      ? [{ id: "patients", icon: Users }]
+      : []),
     ...(patientFileAccess(actor)
       ? [{ id: "patient-file", icon: ContactRound }]
       : []),
