@@ -1029,6 +1029,13 @@
   direction: ltr;
 }
 
+.reception-desk .reception-badge-strip[data-ready="false"],
+.reception-desk
+  .reception-badge-strip[data-ready="false"]
+  + .reception-row-notes {
+  visibility: hidden;
+}
+
 .reception-desk .reception-badge-strip[data-overflow="true"] {
   grid-template-columns: var(--reception-badge-arrow-size) minmax(0, 1fr) var(
       --reception-badge-arrow-size
@@ -1350,6 +1357,7 @@
   .reception-list-table.reception-queue-table[data-presentation="ledger"]
   :is(th, td):is(
     [data-column="slot"],
+    [data-column="roomEntry"],
     [data-column="arrival"],
     [data-column="visitType"],
     [data-column="payment"]
@@ -1360,8 +1368,8 @@
 .reception-desk
   :is(.reception-queue-panel, .reception-booking-panel)
   .reception-list-table.reception-queue-table[data-presentation="ledger"]
-  :is(th, td)[data-column="slot"] {
-  width: 330px;
+  :is(th, td):is([data-column="slot"], [data-column="roomEntry"]) {
+  width: 220px;
 }
 
 .reception-desk
@@ -1374,7 +1382,11 @@
 .reception-desk
   .reception-booking-panel
   .reception-list-table.reception-queue-table[data-presentation="ledger"]
-  :is(th, td):is([data-column="slot"], [data-column="arrival"]) {
+  :is(th, td):is(
+    [data-column="slot"],
+    [data-column="roomEntry"],
+    [data-column="arrival"]
+  ) {
   width: 220px;
 }
 
@@ -1416,7 +1428,11 @@
 
 .reception-desk
   .reception-list-table.reception-queue-table[data-presentation="ledger"]
-  :is(td[data-column="slot"], td[data-column="arrival"]) {
+  :is(
+    td[data-column="slot"],
+    td[data-column="roomEntry"],
+    td[data-column="arrival"]
+  ) {
   color: var(--teal);
 }
 
@@ -1448,6 +1464,7 @@
   td:is(
     [data-column="status"],
     [data-column="slot"],
+    [data-column="roomEntry"],
     [data-column="arrival"],
     [data-column="payment"],
     [data-column="preparation"]
@@ -1466,6 +1483,7 @@
   td:is(
     [data-column="status"],
     [data-column="slot"],
+    [data-column="roomEntry"],
     [data-column="arrival"],
     [data-column="payment"],
     [data-column="preparation"]
@@ -1742,6 +1760,7 @@
     .reception-list-table.reception-queue-table[data-presentation="ledger"]
     :is(
       td[data-column="slot"],
+      td[data-column="roomEntry"],
       td[data-column="arrival"],
       td[data-column="payment"],
       td[data-column="phone"]

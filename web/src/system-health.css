@@ -329,3 +329,73 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.administration-system-health,
+.administration-system-health .health-grid {
+  gap: var(--space-6);
+}
+.administration-system-health .health-sections {
+  column-gap: var(--space-6);
+  margin-block-end: calc(-1 * var(--space-6));
+}
+.administration-system-health .health-sections > .card {
+  margin-block-end: var(--space-6);
+}
+.administration-system-health :is(.health-summary, .health-alert) {
+  border-radius: var(--radius-card);
+}
+.administration-system-health .health-summary {
+  margin: 0;
+  padding: var(--admin-padding, var(--space-6));
+}
+.administration-system-health .health-summary-title {
+  min-inline-size: 0;
+  align-items: start;
+  gap: var(--space-3);
+}
+.administration-system-health .health-summary-title h2 {
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
+}
+.administration-system-health .health-freshness {
+  margin-block: var(--space-4) 0;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+}
+.administration-system-health .health-summary-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-block: var(--space-4) 0;
+  padding: var(--space-4) 0 0;
+  border: 0;
+  border-block-start: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+.administration-system-health
+  :is(
+    .health-eyebrow,
+    .health-freshness,
+    .health-details,
+    .health-inline-note,
+    .health-meter-caption,
+    .health-summary-metrics span
+  ) {
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
+}
+.administration-system-health
+  :is(.health-shortcut, .health-summary-metrics svg, .card-title h2 svg) {
+  color: var(--admin-accent);
+}
+.administration-system-health .health-alert {
+  padding: var(--space-3) var(--space-4);
+  gap: var(--space-3);
+}
+@media (max-width: 760px) {
+  .administration-system-health .health-summary-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

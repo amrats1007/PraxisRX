@@ -1,0 +1,247 @@
+/* Catalog composition only. Clinical encounter/input styling stays separate. */
+.administration-application .vitals-settings .vitals-settings-actions {
+  justify-content: flex-start;
+}
+
+.administration-application .administration-catalog-entries {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.administration-application .administration-catalog-entries > [hidden] {
+  display: none;
+}
+
+.administration-application .administration-catalog-entry {
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.administration-application .administration-catalog-entry-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: end;
+  min-width: 0;
+}
+
+.administration-application .administration-catalog-entry-fields > button {
+  justify-self: end;
+}
+
+.administration-application
+  .administration-catalog-entry
+  .admin-section-heading
+  h3 {
+  font-size: var(--font-size-body);
+  overflow-wrap: anywhere;
+}
+
+.administration-application .administration-catalog-entries > button {
+  justify-self: start;
+}
+
+.administration-application .administration-catalog-navigation-toolbar {
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
+}
+
+.administration-application .administration-catalog-navigation-toolbar > label {
+  flex: 1 1 100%;
+}
+
+.administration-application
+  .admin-editor-layout
+  :is(
+    .medication-catalog-nav,
+    .medication-catalog-list,
+    .examination-field-list,
+    .growth-standards-reference-list
+  ) {
+  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.administration-application
+  .admin-editor-layout
+  :is(
+    .medication-catalog-item,
+    .examination-field-card,
+    .vaccination-dose-choice,
+    .growth-standards-reference-list > button:not(.primary),
+    .vitals-settings-list li
+  ) {
+  position: relative;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.administration-application
+  .admin-editor-layout
+  :is(
+    .medication-catalog-item.active,
+    .examination-field-card.active,
+    .vaccination-dose-choice[aria-pressed="true"],
+    .growth-standards-reference-list > button[aria-pressed="true"],
+    .vitals-settings-list li[data-selected="true"]
+  ) {
+  border-color: var(--admin-accent);
+  background: var(--admin-soft);
+  box-shadow: inset 3px 0 0 var(--admin-accent);
+}
+
+[dir="rtl"]
+  .administration-application
+  .admin-editor-layout
+  :is(
+    .medication-catalog-item.active,
+    .examination-field-card.active,
+    .vaccination-dose-choice[aria-pressed="true"],
+    .growth-standards-reference-list > button[aria-pressed="true"],
+    .vitals-settings-list li[data-selected="true"]
+  ) {
+  box-shadow: inset -3px 0 0 var(--admin-accent);
+}
+
+.administration-application
+  .vitals-settings-list
+  li[data-selected="true"]::before {
+  content: none;
+}
+
+.administration-application .vitals-settings-list {
+  padding-inline-end: 0;
+  border-inline-end: 0;
+}
+
+.administration-application .vitals-settings-details {
+  padding-inline-start: 0;
+}
+
+.administration-application .administration-vitals-complaint {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.administration-application
+  .administration-vitals-complaint
+  > .admin-editor-navigation {
+  display: none;
+}
+
+.administration-application
+  .administration-vitals-complaint
+  .vitals-settings-details
+  > fieldset {
+  padding-block-start: 0;
+}
+
+.administration-application .vitals-settings-form > .admin-summary {
+  margin-block-end: var(--space-6);
+}
+
+.administration-application
+  .vitals-room-entry-policy
+  .admin-section-heading
+  h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.administration-application .administration-catalog-selected-heading {
+  padding-block-start: 0;
+}
+
+.administration-application
+  .admin-editor-content
+  :is(
+    .examination-definition,
+    .examination-field-preview,
+    .medication-dose-definition
+  ) {
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+}
+
+.administration-application
+  .medication-definition
+  .administration-catalog-selected-heading,
+.administration-application
+  .examination-definition
+  .administration-catalog-selected-heading {
+  padding: 0 0 var(--space-4);
+  border-block-end: 1px solid var(--border);
+  margin-block-end: var(--space-4);
+}
+
+.administration-application
+  .admin-editor-content
+  :is(
+    .examination-definition-grid,
+    .vitals-settings-details > fieldset,
+    .growth-standards-details .form-grid
+  ) {
+  gap: var(--space-4);
+}
+
+.administration-application .growth-standards-defaults {
+  padding: 0;
+  border: 0;
+}
+
+.administration-application
+  .admin-editor-layout
+  :is(h3, h4, strong, small, .field > span) {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 850px) {
+  .administration-application
+    .admin-editor-layout
+    :is(
+      .medication-catalog-list,
+      .examination-field-list,
+      .growth-standards-reference-list,
+      .vitals-settings-list > ul
+    ) {
+    max-block-size: 360px;
+    overflow-y: auto;
+    padding: var(--space-1);
+    scrollbar-gutter: stable;
+  }
+}
+
+@media (max-width: 550px) {
+  .administration-application .administration-catalog-entry-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .administration-application
+    .admin-editor-content
+    :is(
+      .examination-definition-grid,
+      .growth-standards-details .form-grid,
+      .vitals-settings-choice
+    ) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .administration-application .vitals-settings-option {
+    flex-wrap: wrap;
+  }
+
+  .administration-application .vitals-settings-linked-card > header {
+    flex-wrap: wrap;
+  }
+
+  .administration-application .growth-standards-heading p,
+  .administration-application .growth-standards-table-select .field {
+    min-inline-size: 0;
+  }
+}

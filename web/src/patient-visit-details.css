@@ -1,0 +1,95 @@
+:is(
+    .patient-directory-visits,
+    .patient-file .file-timeline-panel .file-timeline-entry
+  )
+  table.patient-visit-details {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  white-space: normal;
+}
+
+:is(
+    .patient-directory-visits,
+    .patient-file .file-timeline-panel .file-timeline-entry
+  )
+  :is(th, td) {
+  padding: 4px 6px;
+  font-size: var(--font-size-small);
+  line-height: var(--line-label);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+:is(
+    .patient-directory-visits,
+    .patient-file .file-timeline-panel .file-timeline-entry
+  )
+  .visit-detail-label {
+  width: 21%;
+}
+
+:is(
+    .patient-directory-visits,
+    .patient-file .file-timeline-panel .file-timeline-entry
+  )
+  td.visit-detail-value {
+  white-space: pre-wrap;
+}
+
+:is(
+    .patient-directory-visits,
+    .patient-file .file-timeline-panel .file-timeline-entry
+  )
+  th {
+  color: var(--muted);
+  background: var(--bg);
+}
+
+:is(
+    .patient-directory-visits,
+    .patient-file .file-timeline-panel .file-timeline-entry
+  )
+  :is(th, td) {
+  border-bottom: 1px solid var(--border);
+}
+
+:is(
+    .patient-directory-visits,
+    .patient-file .file-timeline-panel .file-timeline-entry
+  )
+  tbody:last-child
+  tr:last-child
+  :is(th, td) {
+  border-bottom: 0;
+}
+
+:is(
+    .patient-directory-visits,
+    .patient-file .file-timeline-panel .file-timeline-entry
+  )
+  .patient-directory-measurements-heading
+  th {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.patient-directory-measurement-detail {
+  display: inline;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+
+:is(
+    .patient-directory-visits,
+    .patient-file .file-timeline-panel .file-timeline-entry
+  )
+  .patient-directory-visit-notes {
+  white-space: pre-wrap;
+}

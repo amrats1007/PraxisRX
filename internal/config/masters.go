@@ -14,7 +14,7 @@ type MasterItem struct {
 type ClinicalMasters struct {
 	Medications                     []MasterItem         `json:"medications"`
 	Diagnoses                       []MasterItem         `json:"diagnoses"`
-	Allergens                       []MasterItem         `json:"allergens"`
+	Allergens                       []MasterItem         `json:"allergens,omitempty"` // Retained for legacy shared settings only.
 	Investigations                  []MasterItem         `json:"investigations"`
 	ExaminationFields               []ExaminationField   `json:"examinationFields,omitempty"`
 	MedicalHistoryFields            []ExaminationField   `json:"medicalHistoryFields"`

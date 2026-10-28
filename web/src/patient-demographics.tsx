@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { useState, useEffect } from "react";
 import { field, list, parse, type Row } from "./api";
 import { CommandForm, Field, useApp } from "./ui";
@@ -266,6 +267,10 @@ export function PatientDemographics({
                   <label className="field" key={key}>
                     <span>{t(key)}</span>
                     <input
+                      placeholder={fieldPlaceholder(
+                        t(key),
+                        key === "phone" ? "tel" : "text",
+                      )}
                       type={key === "phone" ? "tel" : "text"}
                       value={contact[key] || ""}
                       required={key === "name"}

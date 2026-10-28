@@ -1,0 +1,181 @@
+.medication-catalog-intro {
+  max-width: 85ch;
+}
+.medication-order-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.medication-catalog-nav,
+.medication-catalog-list {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.medication-search {
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-width: 0;
+}
+.medication-search > svg {
+  position: absolute;
+  inset-inline-start: 12px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.medication-search input {
+  min-width: 0;
+  width: 100%;
+  padding-inline-start: 38px;
+}
+.medication-order-hint {
+  margin: 0;
+  font-size: var(--font-size-small);
+}
+.medication-add {
+  justify-content: center;
+}
+.medication-catalog-list {
+  max-height: 670px;
+  overflow-y: auto;
+  padding: 2px;
+  scrollbar-gutter: stable;
+}
+.medication-catalog-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding-inline-end: 6px;
+}
+.medication-catalog-item.active,
+.medication-catalog-item:hover {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+.medication-select {
+  display: grid;
+  align-content: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 86px;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  text-align: start;
+  white-space: normal;
+  padding: 12px;
+}
+.medication-select:hover {
+  background: transparent;
+}
+.medication-item-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.medication-item-title strong,
+.medication-definition-header h3 {
+  overflow-wrap: anywhere;
+}
+.medication-position {
+  font-size: var(--font-size-small);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.medication-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+
+.medication-order-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-block: 6px;
+}
+.medication-order-controls > button {
+  width: 32px;
+  min-height: 32px;
+  padding: 5px;
+  justify-content: center;
+}
+.medication-definition-header,
+.medication-dose-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-block-end: 18px;
+}
+.medication-definition-header > div {
+  min-width: 0;
+}
+.medication-definition-header h3 {
+  margin-block: 6px 0;
+}
+.medication-definition-fields {
+  display: block;
+  min-width: 0;
+}
+.medication-item-actions,
+.medication-edit-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.medication-settings .medication-form-actions {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block-start: 24px;
+  padding-block-start: 18px;
+  border-block-start: 1px solid var(--border);
+}
+.medication-edit-actions:empty,
+.medication-item-actions .data-lock-state:empty,
+.medication-settings .data-lock-label {
+  display: none;
+}
+.medication-dose-header h4 {
+  margin: 0;
+}
+.medication-settings .medication-dose-definition {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  margin-block: 12px;
+}
+.medication-dose-header .medication-order-controls {
+  flex-direction: row;
+  padding: 0;
+}
+.medication-settings .toolbar {
+  flex-wrap: wrap;
+}
+@media (max-width: 850px) {
+  .medication-catalog-list {
+    max-height: 350px;
+  }
+}
+@media (max-width: 550px) {
+  .medication-settings .medication-dose-definition {
+    padding: 12px;
+  }
+}

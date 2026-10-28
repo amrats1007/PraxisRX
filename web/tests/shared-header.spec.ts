@@ -667,7 +667,7 @@ for (const lang of ["ar", "en"] as const)
         });
         await expect(shortcut).toHaveCount(1);
         await expect(shortcut).toHaveAttribute(
-          "title",
+          "data-tooltip",
           lang === "ar" ? "الرسائل" : "Messages",
         );
         await expect(shortcut).toHaveAttribute("aria-haspopup", "dialog");

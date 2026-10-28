@@ -1,0 +1,118 @@
+/* Layout for administration forms with several independently meaningful groups. */
+.administration-design .administration-settings-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-6);
+  min-width: 0;
+}
+
+.administration-design .administration-settings-group > .admin-section-heading,
+.administration-design .administration-settings-group > .wide,
+.administration-design .administration-settings-group > .callout,
+.administration-design .administration-settings-group > .muted,
+.administration-design
+  .administration-settings-group
+  > .registration-source-row,
+.administration-design .administration-settings-group > .edit-row {
+  grid-column: 1 / -1;
+}
+
+.administration-design .administration-settings-group .field,
+.administration-design .administration-settings-group .field input,
+.administration-design .administration-settings-group .field select,
+.administration-design .administration-settings-group .field textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.administration-design
+  .administration-settings-collection
+  > .admin-section-heading {
+  margin-block-end: 0;
+}
+
+.administration-design .administration-settings-collection > .edit-row,
+.administration-design .registration-source-row,
+.administration-design .clinic-holiday-entry {
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+.administration-design .administration-settings-collection > button {
+  justify-self: start;
+}
+
+.administration-design .account-search.admin-toolbar {
+  margin-block-end: var(--space-4);
+}
+
+.administration-design .admin-editor-navigation .admin-table table {
+  table-layout: fixed;
+}
+
+.administration-design .admin-editor-navigation .admin-table :is(th, td) {
+  padding: var(--space-2) var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.administration-design .admin-editor-navigation .admin-table .row-select {
+  width: 100%;
+  min-width: 0;
+}
+
+.administration-design .admin-account-row-name {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.administration-design .admin-account-row-name small {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.administration-design .account-impact {
+  display: block;
+}
+
+.administration-design .account-impact p {
+  margin-block: var(--space-2) 0;
+}
+
+.administration-design .registration-sources-list > .admin-section-heading,
+.administration-design .registration-sources-defaults > .admin-section-heading {
+  grid-column: 1 / -1;
+}
+
+.administration-design .registration-sources-list > .registration-source-row {
+  width: 100%;
+}
+
+.administration-design .holiday-settings-section > .admin-section-heading h3 {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .administration-design .administration-settings-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .administration-design .administration-settings-collection > .edit-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .administration-design
+    .administration-settings-collection
+    > .edit-row
+    > button {
+    width: auto;
+    min-width: var(--action-height);
+    min-height: var(--action-height);
+    justify-self: end;
+  }
+}

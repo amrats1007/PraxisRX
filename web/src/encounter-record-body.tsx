@@ -1,15 +1,39 @@
 import { parse, type Row } from "./api";
-import { Rows, useApp } from "./ui";
+import { Rows, useApp, useResource } from "./ui";
 import { examinationAnswer, examinationLabel } from "./examination-fields";
+import {
+  diagnosisDisplayValues,
+  diagnosisTypeLabel,
+} from "./diagnosis-display";
+import { hasPermission } from "./workspace-model";
+import "./encounter-documentation.css";
 
 export function EncounterRecordBody({ record }: { record: Row }) {
-  const { lang } = useApp(),
+  const { lang, actor } = useApp(),
     ar = lang === "ar",
     body = parse(record.body) || {};
+  const catalog = useResource<Row>(
+    actor?.portal === "staff" &&
+      hasPermission(actor, "clinical.read") &&
+      record.kind === "diagnosis" &&
+      body.diagnosisId &&
+      body.diagnosisCategory == null
+      ? "/staff/clinical-master-data?includeInactiveDiagnoses=true"
+      : null,
+  );
+  const diagnosisParts = Object.entries(
+    diagnosisDisplayValues(
+      body,
+      ar,
+      Array.isArray(catalog.data?.value?.diagnoses)
+        ? catalog.data.value.diagnoses
+        : [],
+    ),
+  ).filter(([, value]) => value);
   return record.kind === "medical_examination" && Array.isArray(body.fields) ? (
     <div className="examination-saved-fields">
       {body.fields.map((field: Row) => (
-        <div key={field.id}>
+        <div key={field.id} data-field-type={field.type}>
           <strong>{examinationLabel(field, ar)}</strong>
           <p>{examinationAnswer(field, body.answers?.[field.id], ar)}</p>
         </div>
@@ -29,34 +53,28 @@ export function EncounterRecordBody({ record }: { record: Row }) {
       <dl>
         <div>
           <dt>{ar ? "نوع التشخيص" : "Diagnosis type"}</dt>
-          <dd>
-            {body.diagnosisType === "final"
-              ? ar
-                ? "نهائى"
-                : "Final"
-              : body.diagnosisType === "provisional"
-                ? ar
-                  ? "مبدئى"
-                  : "Provisional"
-                : ar
-                  ? "غير محدد"
-                  : "Not specified"}
-          </dd>
+          <dd>{diagnosisTypeLabel(body.diagnosisType, ar)}</dd>
         </div>
         <div>
           <dt>{ar ? "التشخيص" : "Diagnosis"}</dt>
           <dd>
-            {(ar ? body.diagnosisNameAr : body.diagnosisNameEn) ||
-              body.diagnosisNameAr ||
-              body.diagnosisNameEn}
-            {body.diagnosisCode && (
-              <small className="mono"> · {body.diagnosisCode}</small>
-            )}
+            <span className="diagnosis-identity" dir={ar ? "rtl" : "ltr"}>
+              {diagnosisParts.length
+                ? diagnosisParts.map(([key, value], index) => (
+                    <span key={key} className="diagnosis-identity-part">
+                      {index > 0 && <span aria-hidden="true">·</span>}
+                      <bdi dir={key === "code" ? "ltr" : "auto"}>{value}</bdi>
+                    </span>
+                  ))
+                : "—"}
+            </span>
           </dd>
         </div>
       </dl>
-      <strong>{ar ? "الوصف التفصيلي" : "Detailed description"}</strong>
-      <p className="preserve-lines">{body.description}</p>
+      <div className="encounter-diagnosis-description">
+        <strong>{ar ? "الوصف التفصيلي" : "Detailed description"}</strong>
+        <p className="preserve-lines">{body.description}</p>
+      </div>
     </div>
   );
 }

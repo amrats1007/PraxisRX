@@ -22,6 +22,11 @@ import { Card, Empty, useApp, useResource } from "./ui";
 import { displayLocale } from "./i18n";
 import { CertificateRenewal } from "./certificate-renewal";
 import {
+  AdministrationStatus,
+  AdministrationToolbar,
+  useAdministrationDesign,
+} from "./administration-design";
+import {
   backupStatus,
   certificateStatus,
   formatBytes,
@@ -61,17 +66,35 @@ function Status({
   children?: ReactNode;
 }) {
   const { lang } = useApp();
+  const administrationDesign = useAdministrationDesign();
   const Icon =
     status === "ok"
       ? CheckCircle2
       : status === "unknown"
         ? CircleHelp
         : AlertCircle;
-  return (
-    <span className={`health-status health-${status}`}>
+  const content = (
+    <>
       <Icon size={15} aria-hidden="true" />
       {children || healthStatusText[status][lang === "ar" ? 0 : 1]}
-    </span>
+    </>
+  );
+  return administrationDesign ? (
+    <AdministrationStatus
+      tone={
+        status === "ok"
+          ? "success"
+          : status === "warning"
+            ? "warning"
+            : status === "critical"
+              ? "danger"
+              : "neutral"
+      }
+    >
+      {content}
+    </AdministrationStatus>
+  ) : (
+    <span className={`health-status health-${status}`}>{content}</span>
   );
 }
 
@@ -92,6 +115,8 @@ function Details({ rows }: { rows: [string, ReactNode][] }) {
 
 function HealthSnapshot() {
   const { actor, lang, online, navigate } = useApp();
+  const administrationDesign = useAdministrationDesign();
+  const Toolbar = administrationDesign ? AdministrationToolbar : "div";
   const ar = lang === "ar",
     text = (value: HealthText) => value[ar ? 0 : 1];
   const unknown = text(["غير متاح", "Unavailable"]);
@@ -282,7 +307,9 @@ function HealthSnapshot() {
   };
 
   return (
-    <div className="system-health">
+    <div
+      className={`system-health${administrationDesign ? " administration-system-health" : ""}`}
+    >
       <section
         className={`card health-summary health-${stale ? "warning" : summaryStatus}`}
       >
@@ -318,7 +345,7 @@ function HealthSnapshot() {
               : text(["تحديث", "Refresh"])}
           </button>
         </div>
-        <div className="health-freshness">
+        <Toolbar className="health-freshness">
           <span>
             {text(["وقت فحص الخادم", "Server check time"])}:{" "}
             <time dateTime={snapshot?.checkedAt}>
@@ -336,7 +363,7 @@ function HealthSnapshot() {
               "Refresh automatically every 60 seconds",
             ])}
           </label>
-        </div>
+        </Toolbar>
         {!online && (
           <p className="health-inline-note">
             {text([

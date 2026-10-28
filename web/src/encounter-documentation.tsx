@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
 import { useRef, useState } from "react";
 import { CirclePlus, Stethoscope, ClipboardList, Trash2 } from "lucide-react";
@@ -187,7 +188,9 @@ function EncounterEditor({
   );
   const findingsRef = useRef(findings);
   const catalog = useResource<Row>(
-    kind === "diagnosis" ? "/staff/clinical-master-data" : null,
+    kind === "diagnosis"
+      ? `/staff/clinical-master-data${body.diagnosisId ? "?includeInactiveDiagnoses=true" : ""}`
+      : null,
   );
   const fields = prior || {
     diagnosisType: body.diagnosisType || "provisional",
@@ -211,15 +214,18 @@ function EncounterEditor({
     retain(drafts.current[draftKey]?.fields || {});
   };
   const catalogItems: Row[] = Array.isArray(catalog.data?.value?.diagnoses)
-    ? catalog.data!.value.diagnoses.filter((x: Row) => x.enabled)
+    ? catalog.data!.value.diagnoses
     : [];
-  const choices = [...catalogItems];
+  const choices = catalogItems.filter((x) => x.enabled);
   if (body.diagnosisId) {
     const savedChoice = {
       id: body.diagnosisId,
       nameAr: body.diagnosisNameAr,
       nameEn: body.diagnosisNameEn,
       code: body.diagnosisCode,
+      category:
+        body.diagnosisCategory ??
+        catalogItems.find((x) => x.id === body.diagnosisId)?.category,
     };
     const index = choices.findIndex((x) => x.id === savedChoice.id);
     if (index >= 0) choices[index] = savedChoice;
@@ -304,6 +310,10 @@ function EncounterEditor({
                 <label className="field">
                   <span>{ar ? "البند" : "Item"}</span>
                   <input
+                    placeholder={fieldPlaceholder(
+                      ar ? "البند" : "Item",
+                      "text",
+                    )}
                     name={`item-${index}`}
                     aria-label={ar ? "البند" : "Item"}
                     value={finding.item || ""}
@@ -320,6 +330,10 @@ function EncounterEditor({
                 <label className="field">
                   <span>{ar ? "نتيجة الفحص" : "Examination finding"}</span>
                   <textarea
+                    placeholder={fieldPlaceholder(
+                      ar ? "نتيجة الفحص" : "Examination finding",
+                      "textarea",
+                    )}
                     name={`finding-${index}`}
                     aria-label={ar ? "نتيجة الفحص" : "Examination finding"}
                     value={finding.finding || ""}
@@ -380,7 +394,13 @@ function EncounterEditor({
               required
               options={choices.map((x) => ({
                 value: x.id,
-                label: `${(ar ? x.nameAr : x.nameEn) || x.nameAr || x.nameEn}${x.code ? " · " + x.code : ""}`,
+                label: [
+                  (ar ? x.nameAr : x.nameEn) || x.nameAr || x.nameEn,
+                  x.code,
+                  String(x.category || "").trim(),
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
               }))}
             />
             {!choices.length && !catalog.loading && !catalog.error && (

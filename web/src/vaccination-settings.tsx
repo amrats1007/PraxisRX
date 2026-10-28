@@ -1,3 +1,11 @@
+import { fieldPlaceholder } from "./field-placeholder";
+import {
+  AdministrationEditorLayout,
+  AdministrationSummary,
+  AdministrationStatus,
+  AdministrationSection,
+} from "./administration-design";
+import "./administration-catalogs.css";
 import { emptyDataText } from "./i18n";
 import { FormActionControls } from "./form-action-controls";
 import { useRef, useState, type FormEvent } from "react";
@@ -210,6 +218,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
           {required && <b className="required"> *</b>}
         </span>
         <input
+          placeholder={fieldPlaceholder(label, "text")}
           aria-label={label}
           value={(root ? schedule : row)?.[key] || ""}
           required={required}
@@ -250,7 +259,17 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
           {error}
         </div>
       )}
-      <form onSubmit={save}>
+      <AdministrationSummary>
+        <span>
+          <strong>{rows.length}</strong>{" "}
+          {ar ? "جرعات بالجدول" : "schedule doses"}
+        </span>
+        <span>
+          <strong>{rows.filter((item) => item.enabled).length}</strong>{" "}
+          {ar ? "مفعّلة" : "enabled"}
+        </span>
+      </AdministrationSummary>
+      <form className="admin-form" onSubmit={save}>
         <div className="examination-definition-grid">
           {text(
             "nameAr",
@@ -270,6 +289,10 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
         <label className="field">
           <span>{ar ? "ملاحظات الجدول" : "Schedule notes"}</span>
           <textarea
+            placeholder={fieldPlaceholder(
+              ar ? "ملاحظات الجدول" : "Schedule notes",
+              "textarea",
+            )}
             aria-label={ar ? "ملاحظات الجدول" : "Schedule notes"}
             value={schedule.notes || ""}
             maxLength={20000}
@@ -282,45 +305,76 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
             }
           />
         </label>
-        <div className="examination-builder">
-          <aside
-            className="examination-field-list"
-            aria-label={ar ? "جرعات الجدول" : "Schedule doses"}
-          >
-            {rows.map((r) => (
+        <AdministrationEditorLayout
+          className="examination-builder"
+          navigation={
+            <aside
+              className="examination-field-list"
+              aria-label={ar ? "جرعات الجدول" : "Schedule doses"}
+            >
+              {rows.map((r) => (
+                <button
+                  type="button"
+                  key={r.id}
+                  className={
+                    "vaccination-dose-choice" +
+                    (selected === r.id ? " active" : "")
+                  }
+                  aria-pressed={selected === r.id}
+                  onClick={() => setSelected(r.id)}
+                >
+                  <strong>
+                    {r[ar ? "nameAr" : "nameEn"] ||
+                      (ar ? "تطعيم جديد" : "New vaccine")}
+                  </strong>
+                  <span>
+                    {r[ar ? "doseAr" : "doseEn"] || "—"} · {r.age}{" "}
+                    {vaccinationAgeUnits[r.ageUnit]?.[ar ? 0 : 1]}
+                    {!r.enabled ? (ar ? " · غير مفعّل" : " · Disabled") : ""}
+                  </span>
+                </button>
+              ))}
               <button
                 type="button"
-                key={r.id}
-                className={
-                  "vaccination-dose-choice" +
-                  (selected === r.id ? " active" : "")
-                }
-                aria-pressed={selected === r.id}
-                onClick={() => setSelected(r.id)}
+                onClick={add}
+                disabled={!canAdd || busy || !online}
               >
-                <strong>
-                  {r[ar ? "nameAr" : "nameEn"] ||
-                    (ar ? "تطعيم جديد" : "New vaccine")}
-                </strong>
-                <span>
-                  {r[ar ? "doseAr" : "doseEn"] || "—"} · {r.age}{" "}
-                  {vaccinationAgeUnits[r.ageUnit]?.[ar ? 0 : 1]}
-                  {!r.enabled ? (ar ? " · غير مفعّل" : " · Disabled") : ""}
-                </span>
+                <Plus size={17} />
+                {ar ? "إضافة جرعة" : "Add dose"}
               </button>
-            ))}
-            <button
-              type="button"
-              onClick={add}
-              disabled={!canAdd || busy || !online}
-            >
-              <Plus size={17} />
-              {ar ? "إضافة جرعة" : "Add dose"}
-            </button>
-          </aside>
+            </aside>
+          }
+        >
           <div className="examination-definition">
             {row ? (
               <>
+                <AdministrationSection
+                  className="administration-catalog-selected-heading"
+                  title={
+                    <span dir="auto">
+                      {row[ar ? "nameAr" : "nameEn"] ||
+                        (ar ? "تطعيم جديد" : "New vaccine")}
+                    </span>
+                  }
+                  actions={
+                    <AdministrationStatus
+                      tone={row.enabled ? "success" : "neutral"}
+                    >
+                      {row.enabled
+                        ? ar
+                          ? "مفعّل"
+                          : "Enabled"
+                        : ar
+                          ? "غير مفعّل"
+                          : "Disabled"}
+                    </AdministrationStatus>
+                  }
+                >
+                  <span className="muted">
+                    {row[ar ? "doseAr" : "doseEn"] || "—"} · {row.age}{" "}
+                    {vaccinationAgeUnits[row.ageUnit]?.[ar ? 0 : 1]}
+                  </span>
+                </AdministrationSection>
                 <div className="examination-definition-grid">
                   {text(
                     "nameAr",
@@ -349,6 +403,10 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                   <label className="field">
                     <span>{ar ? "العمر المستهدف" : "Target age"}</span>
                     <input
+                      placeholder={fieldPlaceholder(
+                        ar ? "العمر المستهدف" : "Target age",
+                        "number",
+                      )}
                       aria-label={ar ? "العمر المستهدف" : "Target age"}
                       type="number"
                       min="0"
@@ -380,6 +438,10 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                   <label className="field">
                     <span>{ar ? "مقدار الجرعة" : "Dose amount"}</span>
                     <input
+                      placeholder={fieldPlaceholder(
+                        ar ? "مقدار الجرعة" : "Dose amount",
+                        "number",
+                      )}
                       aria-label={ar ? "مقدار الجرعة" : "Dose amount"}
                       type="number"
                       min="0.0001"
@@ -394,6 +456,10 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                 <label className="field">
                   <span>{ar ? "ملاحظات الجرعة" : "Dose notes"}</span>
                   <textarea
+                    placeholder={fieldPlaceholder(
+                      ar ? "ملاحظات الجرعة" : "Dose notes",
+                      "textarea",
+                    )}
                     aria-label={ar ? "ملاحظات الجرعة" : "Dose notes"}
                     value={row.notes || ""}
                     maxLength={20000}
@@ -456,8 +522,8 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
               </p>
             )}
           </div>
-        </div>
-        <div className="form-actions">
+        </AdministrationEditorLayout>
+        <div className="form-actions admin-form-actions">
           <FormActionControls editing={!edit.locked} saved={edit.saved} />
           {edit.closed ? null : edit.locked ? (
             <FormEditButton

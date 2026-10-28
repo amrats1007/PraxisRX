@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import {
   MessageCircle,
   Phone,
@@ -239,6 +240,7 @@ export function ClinicSloganFields({ current = {} }: { current?: Row }) {
         <label className="field" key={name}>
           <span>{label}</span>
           <input
+            placeholder={fieldPlaceholder(label, "text")}
             name={name}
             aria-label={label}
             type="text"
@@ -501,6 +503,7 @@ export function ClinicContactFields({
                   <label className="field clinic-phone-custom" key={key}>
                     <span>{label}</span>
                     <input
+                      placeholder={fieldPlaceholder(label, "text")}
                       dir={dir}
                       lang={language}
                       value={

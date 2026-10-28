@@ -38,9 +38,31 @@
   border: 0;
   border-top: 1px solid var(--border);
 }
-.medical-history-general-heading {
+.medical-history-general-heading,
+.medical-history-assessment-heading {
   margin: 0 0 18px;
   font-size: var(--font-size-section);
+}
+.medical-history-general-heading,
+.medical-history-assessment-heading,
+.medical-history-assessment-subheading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.medical-history-general-heading > svg,
+.medical-history-assessment-heading > svg,
+.medical-history-assessment-subheading > svg {
+  flex-shrink: 0;
+}
+.medical-history-assessment-subheading {
+  margin: 20px 0 16px;
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
+  font-weight: 600;
+}
+.medical-history-assessment-heading + .medical-history-assessment-subheading {
+  margin-block-start: 0;
 }
 .medical-history-settings-notice {
   display: grid;
@@ -177,7 +199,8 @@
   line-height: var(--line-heading);
   margin-block-end: var(--space-4);
 }
-.medical-history-assessment:first-child h3 svg {
+.medical-history-assessment h3 .medical-history-allergy-icon,
+.medical-history-assessment-subheading .medical-history-allergy-icon {
   color: var(--danger);
 }
 .medical-history-assessment > .field {

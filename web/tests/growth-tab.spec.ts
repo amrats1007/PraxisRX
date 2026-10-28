@@ -307,6 +307,47 @@ test("a sparse custom reference keeps all five centiles visible at a younger chi
   ).toHaveAttribute("data-value", "12");
 });
 
+for (const lang of ["ar", "en"])
+  test(`${lang} growth keeps clinic defaults and manual chart selection without reference capture`, async ({
+    page,
+  }) => {
+    const f = await growthFixture(page, lang, undefined, {
+      defaultReference: "cdc",
+      defaultMetric: "bmi",
+      references: [],
+    });
+    const panel = page.locator(".growth-panel");
+    await expect(panel.locator('[name="growthReference"]')).toHaveValue("cdc");
+    await expect(panel.locator('[name="growthMetric"]')).toHaveValue("bmi");
+    await expect(
+      panel.getByText(
+        lang === "ar"
+          ? /لا يتوفر هذا المنحنى لعمر المريض/
+          : /unavailable for the patient's age/,
+      ),
+    ).toBeVisible();
+    await expect(
+      panel.getByRole("button", {
+        name: lang === "ar" ? "اختيار تلقائي" : "Automatic selection",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await expect(
+      panel.getByRole("button", {
+        name: lang === "ar" ? "حفظ المرجع" : "Save reference",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await panel.locator('[name="growthReference"]').selectOption("who");
+    await expect(
+      panel.locator('[data-growth-point="growth-now"]'),
+    ).toHaveAttribute("data-value", "17.4");
+    await panel.locator('[name="growthMetric"]').selectOption("height");
+    await expect(panel.locator('[name="growthReference"]')).toHaveValue("who");
+    await expect(panel.locator('[name="growthMetric"]')).toHaveValue("height");
+    expect(f.saved).toEqual([]);
+  });
+
 test("configured default measurement opens automatically with the secretary's value", async ({
   page,
 }) => {
@@ -597,7 +638,7 @@ test("head circumference and ordinary BMI use saved values and unavailable CDC i
   ).toHaveAttribute("data-value", "17.4");
   await panel.locator('select[name="growthReference"]').selectOption("cdc");
   await expect(
-    panel.getByText(/unavailable for the child's age/),
+    panel.getByText(/unavailable for the patient's age/),
   ).toBeVisible();
   await expect(panel.locator('[data-growth-point="growth-now"]')).toHaveCount(
     0,

@@ -91,10 +91,6 @@ export async function registrationDesignFixture(
   await page.route("**/api/v1/staff/patients/design-patient", (route) =>
     route.fulfill({ json: { data: patient } }),
   );
-  await expect(
-    page.locator(
-      permissions ? ".reception-patient-search" : ".reception-heading-actions",
-    ),
-  ).toBeVisible();
+  await expect(page.locator(".reception-patient-search")).toBeVisible();
   return { ...fixture, patient, ar: lang === "ar" };
 }

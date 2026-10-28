@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { Plus, Trash2 } from "lucide-react";
 import type { Lang } from "./i18n";
 import { useApp } from "./ui";
@@ -121,6 +122,10 @@ export function SetupVisitTypeEditor({
                 </b>
               </span>
               <input
+                placeholder={fieldPlaceholder(
+                  label,
+                  options.numeric ? "number" : "text",
+                )}
                 name={name}
                 aria-label={label}
                 type={options.numeric ? "number" : "text"}

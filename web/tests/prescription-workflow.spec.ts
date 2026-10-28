@@ -1356,6 +1356,9 @@ test("paper settings upload the reference and save a preprinted medicine layout 
     editor.getByRole("button", { name: "تعديل", exact: true }),
   ).toBeEnabled();
   const saved = f.writes.find((w) => w.path.endsWith("/print-templates"));
+  await expect(
+    page.getByRole("button", { name: "روشتة الطبيب", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   expect(saved.body.body).toMatchObject({
     preprinted: true,
     referenceAssetId: "paper",
@@ -1754,11 +1757,34 @@ for (const [lang, width] of [
       );
       expect(svg).toContain('stroke-width="0.2"');
     }
+    if (width >= 1100) {
+      const previewPages = page.getByRole("region", {
+        name: "Prescription preview pages",
+        exact: true,
+      });
+      await expect(previewPages).toBeVisible();
+      await previewPages.focus();
+      await expect(previewPages).toBeFocused();
+      await page.keyboard.press("End");
+      await expect
+        .poll(() => previewPages.evaluate((element) => element.scrollTop))
+        .toBeGreaterThan(0);
+      await page.keyboard.press("Home");
+    }
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({
       path: test
         .info()
         .outputPath(`prescription-designer-${lang}-${width}.png`),
+      fullPage: true,
+    });
+    await page.evaluate(() => {
+      document.documentElement.dataset.theme = "dark";
+    });
+    await page.screenshot({
+      path: test
+        .info()
+        .outputPath(`prescription-designer-${lang}-${width}-dark.png`),
       fullPage: true,
     });
   });

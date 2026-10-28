@@ -203,9 +203,48 @@
 .collections-types td:not(:first-child) {
   white-space: nowrap;
 }
-.collections-types .link {
-  font-size: 0.8rem;
-  padding: 0;
+.collections-type-filter,
+.collections-view-details {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-block-size: 44px;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.collections-types .collections-type-filter {
+  min-inline-size: 5.5rem;
+  padding: 0.55rem 0.85rem;
+  color: var(--teal);
+  background: var(--teal-soft);
+  border: 1px solid transparent;
+}
+.collections-type-filter[aria-pressed="true"] {
+  color: var(--on-primary);
+  background: var(--teal);
+  border-color: var(--teal);
+}
+.collections-type-filter svg,
+.collections-view-details svg {
+  flex-shrink: 0;
+}
+.collections-type-filter:focus-visible,
+.collections-view-details:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 3px;
+}
+@media (hover: hover) {
+  .collections-types .collections-type-filter:hover {
+    border-color: var(--teal);
+  }
+  .collections-detail-table .collections-view-details:hover {
+    background: var(--teal-soft);
+    border-color: var(--teal);
+  }
 }
 .collections-methods {
   display: grid;
@@ -348,9 +387,17 @@
   max-width: 22rem;
   overflow-wrap: anywhere;
 }
-.collections-detail-table .link {
-  padding: 0.25rem;
-  font-size: 0.75rem;
+.collections-detail-table .collections-row-action {
+  width: 1%;
+  text-align: end;
+  padding-inline-end: 1.1rem;
+}
+.collections-detail-table .collections-view-details {
+  min-inline-size: 7rem;
+  padding: 0.55rem 0.9rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--teal);
   white-space: nowrap;
 }
 .collections-status {

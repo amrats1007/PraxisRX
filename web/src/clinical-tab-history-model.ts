@@ -1,10 +1,8 @@
 import { parse, type Row } from "./api";
 import { orderedMeasurementEntries } from "./measurement-order";
 import { examinationAnswer, examinationLabel } from "./examination-values";
-import {
-  formattedMeasurementValue,
-  measurementLabel,
-} from "./intake-measurements";
+import { diagnosisDisplay, diagnosisTypeLabel } from "./diagnosis-display";
+import { formattedMeasurementValue } from "./intake-measurements";
 
 export const clinicalHistoryKinds: Record<string, string[]> = {
   clinicalProfile: ["longitudinal_history"],
@@ -19,7 +17,7 @@ export const clinicalHistoryKinds: Record<string, string[]> = {
     "vaccination_recommendation",
   ],
   followup: ["followup"],
-  test: ["external_test_result"],
+  test: ["external_test_result", "test_result"],
 };
 
 export type ClinicalHistoryEntry = {
@@ -45,6 +43,7 @@ export function historyMeasurements(
     fields,
   ).filter(
     ([key, value]) =>
+      key !== "chiefComplaint" &&
       value &&
       value.value !== "" &&
       value.value != null &&
@@ -55,6 +54,81 @@ export function historyMeasurements(
 
 function revisionSource(record: Row): string {
   return record.sourceId || parse(record.body)?.amendment?.sourceId || "";
+}
+
+export function currentHistoryRecords(records: Row[]): Row[] {
+  const replaced = new Set(records.map(revisionSource).filter(Boolean));
+  return records.filter(
+    (row) => row.status !== "superseded" && !replaced.has(row.id),
+  );
+}
+
+function orderedHistoryValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(orderedHistoryValue);
+  if (value && typeof value === "object")
+    return Object.fromEntries(
+      Object.entries(value)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, item]) => [key, orderedHistoryValue(item)]),
+    );
+  return value;
+}
+
+function measurementHistoryState(value: unknown) {
+  const observations = parse(value);
+  if (
+    !observations ||
+    typeof observations !== "object" ||
+    Array.isArray(observations)
+  )
+    return null;
+  return JSON.stringify(
+    orderedHistoryValue(historyMeasurements({ observations }, "visitIntake")),
+  );
+}
+
+/** Recording activity is separate from the visit time used to group history. */
+export function clinicalHistoryRecordedAt(
+  entry: ClinicalHistoryEntry,
+  tab: string,
+) {
+  let candidates: string[];
+  if (tab === "visitIntake" || tab === "growth") {
+    candidates = entry.visit
+      ? historyMeasurements(entry.visit, tab).map(
+          ([, value]) => value.measuredAt,
+        )
+      : [];
+    if (tab === "visitIntake") {
+      const history = parse(entry.visit?.observationHistory);
+      if (Array.isArray(history))
+        for (let index = 0; index < history.length; index++) {
+          // The server snapshots the OLD state at each save. Compare it with
+          // the following snapshot (or current visit) to identify measurement
+          // saves, excluding complaint-only corrections and unknown metadata.
+          const before = measurementHistoryState(history[index]?.observations);
+          const after = measurementHistoryState(
+            index + 1 < history.length
+              ? history[index + 1]?.observations
+              : entry.visit?.observations,
+          );
+          if (before !== null && after !== null && before !== after)
+            candidates.push(history[index]?.createdAt);
+        }
+    }
+  } else {
+    candidates = [...currentHistoryRecords(entry.records), ...entry.orders].map(
+      (row) => row.createdAt,
+    );
+  }
+  return candidates.reduce(
+    (latest, value) =>
+      Number.isFinite(Date.parse(value)) &&
+      (!latest || Date.parse(value) > Date.parse(latest))
+        ? value
+        : latest,
+    "",
+  );
 }
 
 function unlinkedRevisionGroups(records: Row[]) {
@@ -130,11 +204,7 @@ export function clinicalHistoryEntries({
   if (tab === "visitIntake" || tab === "growth") {
     for (const visit of visits) {
       const time = clinicalVisitTime(visit);
-      if (
-        !previous(visit.id, time) ||
-        (!historyMeasurements(visit, tab).length &&
-          (tab === "growth" || !visit.chiefComplaint?.trim()))
-      )
+      if (!previous(visit.id, time) || !historyMeasurements(visit, tab).length)
         continue;
       entries.set(visit.id, {
         id: visit.id,
@@ -162,16 +232,25 @@ export function clinicalHistoryEntries({
   );
 }
 
-export function clinicalHistorySummary(
+export type ClinicalHistorySummaryField = {
+  key: string;
+  label?: string;
+  value: string;
+};
+
+export function clinicalHistorySummaryFields(
   entry: ClinicalHistoryEntry,
   tab: string,
   ar: boolean,
   fields: Row[] = [],
+  diagnoses: Row[] = [],
 ) {
-  const text: string[] = [];
+  const result: ClinicalHistorySummaryField[] = [];
+  const add = (key: string, value: unknown, label?: string) => {
+    if (value !== undefined && value !== null && value !== "")
+      result.push({ key, label, value: String(value) });
+  };
   if (entry.visit && (tab === "visitIntake" || tab === "growth")) {
-    if (tab === "visitIntake" && entry.visit.chiefComplaint)
-      text.push(entry.visit.chiefComplaint);
     for (const [key, measurement] of historyMeasurements(
       entry.visit,
       tab,
@@ -182,37 +261,52 @@ export function clinicalHistorySummary(
         ...measurement,
         key,
       };
-      text.push(
-        `${field.nameAr || field.nameEn ? measurementLabel(field, ar ? "ar" : "en") : ({ weight: ar ? "الوزن" : "Weight", height: ar ? "الطول" : "Height", headCircumference: ar ? "محيط الرأس" : "Head circumference" } as Record<string, string>)[key] || key}: ${formattedMeasurementValue(field, measurement.value, ar ? "ar" : "en")} ${measurement.unit || ""}`,
+      add(
+        key,
+        `${formattedMeasurementValue(field, measurement.value, ar ? "ar" : "en")} ${measurement.unit || ""}`,
+        field[ar ? "nameAr" : "nameEn"] ||
+          field.nameAr ||
+          field.nameEn ||
+          (
+            {
+              weight: ar ? "الوزن" : "Weight",
+              height: ar ? "الطول" : "Height",
+              headCircumference: ar ? "محيط الرأس" : "Head circumference",
+            } as Record<string, string>
+          )[key],
       );
     }
   }
-  const replaced = new Set(entry.records.map(revisionSource).filter(Boolean));
-  for (const record of entry.records.filter(
-    (row) => row.status !== "superseded" && !replaced.has(row.id),
-  )) {
+  for (const record of currentHistoryRecords(entry.records)) {
     const body = parse(record.body) || {};
-    if (record.kind === "diagnosis")
-      text.push(
-        body[ar ? "diagnosisNameAr" : "diagnosisNameEn"] ||
-          body.diagnosisNameAr ||
-          body.diagnosisNameEn ||
-          body.description,
+    if (record.kind === "diagnosis") {
+      add(
+        "diagnosisType",
+        diagnosisTypeLabel(body.diagnosisType, ar),
+        ar ? "نوع التشخيص" : "Diagnosis type",
       );
-    else if (record.kind === "medical_examination") {
+      add(
+        "diagnosis",
+        diagnosisDisplay(body, ar, diagnoses) || "—",
+        ar ? "التشخيص" : "Diagnosis",
+      );
+      if (typeof body.description === "string" && body.description.trim())
+        add(
+          "description",
+          body.description.trim(),
+          ar ? "الوصف التفصيلي" : "Detailed description",
+        );
+    } else if (record.kind === "medical_examination") {
       if (Array.isArray(body.fields))
-        text.push(
-          ...body.fields.map(
-            (field: Row) =>
-              `${examinationLabel(field, ar)}: ${examinationAnswer(field, body.answers?.[field.id], ar)}`,
-          ),
-        );
+        for (const field of body.fields)
+          add(
+            field.id,
+            examinationAnswer(field, body.answers?.[field.id], ar),
+            examinationLabel(field, ar),
+          );
       else
-        text.push(
-          ...(body.findings || []).map(
-            (finding: Row) => `${finding.item}: ${finding.finding}`,
-          ),
-        );
+        for (const finding of body.findings || [])
+          add("finding", finding.finding ?? "—", finding.item);
     } else if (
       [
         "vaccination_administration",
@@ -220,28 +314,26 @@ export function clinicalHistorySummary(
         "vaccination_recommendation",
       ].includes(record.kind) &&
       Array.isArray(body.fields)
-    )
-      text.push(
-        ...body.fields.map(
-          (field: Row) =>
-            `${examinationLabel(field, ar)}: ${examinationAnswer(field, body.answers?.[field.id], ar)}`,
-        ),
-      );
-    else if (record.kind === "prescription")
-      text.push(
-        ...(body.medicines || []).map(
-          (medicine: Row) =>
-            medicine[ar ? "nameAr" : "nameEn"] || medicine.name,
-        ),
-      );
+    ) {
+      for (const field of body.fields)
+        add(
+          field.id,
+          examinationAnswer(field, body.answers?.[field.id], ar),
+          examinationLabel(field, ar),
+        );
+    } else if (record.kind === "prescription")
+      for (const medicine of body.medicines || [])
+        add("medicines", medicine[ar ? "nameAr" : "nameEn"] || medicine.name);
     else if (record.kind === "longitudinal_history") {
       const profile = body.profile || body;
-      text.push(
-        ...[
-          ...(profile.allergies || []),
-          ...(profile.chronicConditions || []),
-        ].map((row: Row) => row.name),
-      );
+      for (const row of profile.allergies || [])
+        add("allergies", row.name, ar ? "الحساسية" : "Allergies");
+      for (const row of profile.chronicConditions || [])
+        add(
+          "chronicConditions",
+          row.name,
+          ar ? "الأمراض المزمنة" : "Chronic conditions",
+        );
       const answers: Row = {
         birthHistory: profile.birthHistory,
         medicalHistory: profile.medicalHistory,
@@ -262,10 +354,17 @@ export function clinicalHistorySummary(
         );
         if (["allergies", "chronic_conditions"].includes(field?.type)) continue;
         const answer = examinationAnswer(field || {}, value, ar);
-        text.push(field ? `${examinationLabel(field, ar)}: ${answer}` : answer);
+        add(key, answer, field ? examinationLabel(field, ar) : undefined);
       }
-    } else
-      text.push(
+    } else {
+      add(
+        tab === "test"
+          ? "test"
+          : body.vaccineName || record.productName
+            ? "vaccineName"
+            : body.name
+              ? "name"
+              : "type",
         body.vaccineName ||
           record.productName ||
           body.name ||
@@ -275,12 +374,32 @@ export function clinicalHistorySummary(
               body.typeNameEn ||
               body.type
             : body.type),
+      );
+      add(
+        body.instructions ? "instructions" : body.text ? "text" : "targetDate",
         body.instructions || body.text || body.targetDate,
       );
+    }
   }
-  text.push(...entry.orders.map((order) => order.name));
+  for (const order of entry.orders) add("test", order.name);
+  return result;
+}
+
+export function clinicalHistorySummary(
+  entry: ClinicalHistoryEntry,
+  tab: string,
+  ar: boolean,
+  fields: Row[] = [],
+  diagnoses: Row[] = [],
+) {
   return (
-    text.filter(Boolean).join(" · ") ||
+    clinicalHistorySummaryFields(entry, tab, ar, fields, diagnoses)
+      .map(({ key, label, value }) => {
+        const title =
+          label || (tab === "visitIntake" || tab === "growth" ? key : "");
+        return title ? `${title}: ${value}` : value;
+      })
+      .join(" · ") ||
     (ar ? "بيانات مسجلة — عرض التفاصيل" : "Recorded data — view details")
   );
 }

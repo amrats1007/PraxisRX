@@ -362,7 +362,6 @@
   }
 }
 .app-shell[data-reception="true"] .workspace-main:has(.patient-merge) {
-  padding-top: 10px;
   padding-bottom: 10px;
 }
 

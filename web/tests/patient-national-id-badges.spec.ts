@@ -137,7 +137,7 @@ async function checkBadge(
   await expect(badge).toBeVisible();
   await expect(badge).toHaveText(nationalId);
   await expect(badge).toHaveAttribute(
-    "title",
+    "data-tooltip",
     `${lang === "ar" ? "الرقم القومى" : "National ID"}: ${nationalId}`,
   );
   await expect(badge.locator("bdi")).toHaveText(nationalId);

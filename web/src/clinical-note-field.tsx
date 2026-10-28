@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { useApp } from "./ui";
+import { fieldPlaceholder } from "./field-placeholder";
 
 export function ClinicalNoteField({
   name,
@@ -31,7 +32,9 @@ export function ClinicalNoteField({
   const props = {
     name,
     required,
-    placeholder,
+    placeholder: placeholder.trim()
+      ? placeholder
+      : fieldPlaceholder(label, "textarea", lang),
     "aria-label": label,
     onChange: (
       event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,

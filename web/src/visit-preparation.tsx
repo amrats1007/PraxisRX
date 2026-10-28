@@ -266,6 +266,12 @@ export function VisitPreparation({
                     name="notes"
                     label={ar ? "ملاحظات" : "Notes"}
                     type="textarea"
+                    rows={2}
+                    placeholder={
+                      ar
+                        ? "ملاحظات تنظيمية للزيارة"
+                        : "Organizational visit notes"
+                    }
                   />
                 </div>
                 <div className="reception-visit-edit-notes">
@@ -273,6 +279,7 @@ export function VisitPreparation({
                     name="doctorNote"
                     label={ar ? "ملاحظة للطبيب" : "Note to doctor"}
                     type="textarea"
+                    rows={1}
                     defaultValue={current.doctorNote || ""}
                   />
                 </div>

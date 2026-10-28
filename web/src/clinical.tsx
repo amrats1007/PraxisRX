@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
 import { orderedMeasurementEntries } from "./measurement-order";
 import { useActiveWorkspaceRole } from "./active-workspace";
@@ -979,17 +980,22 @@ function ClinicalWorkspace({
                         />
                       </>
                     )}{" "}
-                    {doctor && mayReadClinical && visitId && (
-                      <ClinicalTabHistory
-                        key={"history|" + patientId + "|" + visitId + "|" + tab}
-                        patientId={patientId}
-                        currentVisit={activeVisit || { id: visitId }}
-                        tab={tab}
-                        visits={visits}
-                        visitResource={visitHistory}
-                        ordersResource={tests}
-                      />
-                    )}
+                    {doctor &&
+                      mayReadClinical &&
+                      visitId &&
+                      tab !== "growth" && (
+                        <ClinicalTabHistory
+                          key={
+                            "history|" + patientId + "|" + visitId + "|" + tab
+                          }
+                          patientId={patientId}
+                          currentVisit={activeVisit || { id: visitId }}
+                          tab={tab}
+                          visits={visits}
+                          visitResource={visitHistory}
+                          ordersResource={tests}
+                        />
+                      )}
                   </>
                 )}
               </div>
@@ -1109,6 +1115,7 @@ function RecordComposer({
       followupDate: original.targetDate || original.date,
       timeframe: original.timeframe,
       followupType: original.type,
+      followupNotes: original.notes,
     })
       .filter(([, value]) => value !== undefined)
       .map(([key, value]) => [key, String(value)]),
@@ -1198,6 +1205,7 @@ function RecordComposer({
             type: visitType.id,
             typeNameAr: visitType.nameAr || visitType.nameEn || visitType.id,
             typeNameEn: visitType.nameEn || visitType.nameAr || visitType.id,
+            notes: v.followupNotes || undefined,
           };
         }
         const result = await (source
@@ -1309,6 +1317,20 @@ function RecordComposer({
                     }
                   </span>
                   <input
+                    placeholder={fieldPlaceholder(
+                      (
+                        {
+                          name: t("name"),
+                          amount:
+                            lang === "ar" ? "الجرعة اليدوية" : "Manual dose",
+                          unit: lang === "ar" ? "وحدة الجرعة" : "Dose unit",
+                          schedule:
+                            lang === "ar" ? "التكرار والجدول" : "Dose schedule",
+                          duration: lang === "ar" ? "المدة" : "Duration",
+                        } as Row
+                      )[k],
+                      k === "amount" ? "number" : "text",
+                    )}
                     list={k === "name" ? "praxisrx-medications" : undefined}
                     value={m[k]}
                     type={k === "amount" ? "number" : "text"}
@@ -1372,6 +1394,12 @@ function RecordComposer({
             defaultValue={(saved?.fields || originalFields).followupDate || ""}
             warningOnly
             required
+          />
+          <Field
+            name="followupNotes"
+            label={t("notes")}
+            type="textarea"
+            defaultValue={(saved?.fields || originalFields).followupNotes || ""}
           />
           {!visitTypes.length && (
             <p data-empty-state="true" className="wide muted" role="status">

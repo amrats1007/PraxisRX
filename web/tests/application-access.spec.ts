@@ -150,7 +150,7 @@ async function accessFixture(
     }
     await route.fulfill({ json: { data } });
   });
-  await page.goto("/staff/admin/vitals");
+  await page.goto("/staff/admin/vitals?section=complaint");
   await expect(page.locator(".vitals-settings")).toBeVisible();
   return {
     states,
@@ -174,8 +174,12 @@ for (const lang of ["ar", "en"] as const) {
     const ar = lang === "ar";
     const fixture = await accessFixture(page, { lang });
     const editor = page.locator(".vitals-settings");
-    await editor
-      .getByRole("tab", { name: ar ? "القياسات" : "Measurements", exact: true })
+    await page
+      .locator(".administration-app-navigation")
+      .getByRole("button", {
+        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs",
+        exact: true,
+      })
       .click();
     await expect(page.locator(".application-access-toolbar")).toHaveCount(0);
     await editor
@@ -192,8 +196,9 @@ for (const lang of ["ar", "en"] as const) {
       .filter({ hasText: "Height" })
       .click();
     await expect(editor.locator('[name="key"]')).toHaveValue("height");
-    await editor
-      .getByRole("tab", {
+    await page
+      .locator(".administration-app-navigation")
+      .getByRole("button", {
         name: ar ? "الشكوى" : "Complaint",
         exact: true,
       })
@@ -205,8 +210,12 @@ for (const lang of ["ar", "en"] as const) {
     await expect(editor.locator('[name="nameEn"]')).toBeDisabled();
     await expect(page.locator(".application-access-toolbar")).toHaveCount(0);
     await fixture.setClosed(false);
-    await editor
-      .getByRole("tab", { name: ar ? "القياسات" : "Measurements", exact: true })
+    await page
+      .locator(".administration-app-navigation")
+      .getByRole("button", {
+        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs",
+        exact: true,
+      })
       .click();
     await expect(
       editor.getByRole("button", {
@@ -231,7 +240,10 @@ test("closed applications remain viewable without application controls", async (
     ],
   });
   await expect(page.locator(".application-access-toolbar")).toHaveCount(0);
-  await page.getByRole("tab", { name: "Measurements", exact: true }).click();
+  await page
+    .locator(".administration-app-navigation")
+    .getByRole("button", { name: "Measurements & vital signs", exact: true })
+    .click();
   await expect(
     page.getByRole("button", { name: /^(Open|Close)$/ }),
   ).toHaveCount(0);
@@ -250,7 +262,10 @@ test("a read-only grant loads definitions without enabling editing, creation, de
 }) => {
   await accessFixture(page, { permissions: ["settings.read"] });
   const editor = page.locator(".vitals-settings");
-  await editor.getByRole("tab", { name: "Measurements", exact: true }).click();
+  await page
+    .locator(".administration-app-navigation")
+    .getByRole("button", { name: "Measurements & vital signs", exact: true })
+    .click();
   await expect(page.locator(".application-access-toolbar")).toHaveCount(0);
   await expect(editor.locator('[name="nameEn"]')).toHaveValue("Weight");
   await expect(editor.locator('[name="nameEn"]')).toBeDisabled();
@@ -260,7 +275,10 @@ test("a read-only grant loads definitions without enabling editing, creation, de
   await expect(
     editor.getByRole("button", { name: "Delete", exact: true }),
   ).toHaveCount(0);
-  await editor.getByRole("tab", { name: "Complaint", exact: true }).click();
+  await page
+    .locator(".administration-app-navigation")
+    .getByRole("button", { name: "Complaint", exact: true })
+    .click();
   await expect(editor.locator('[name="nameEn"]')).toHaveValue(
     "Chief complaint",
   );

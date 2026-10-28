@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
 import { useState } from "react";
 import { api, parse, type Row } from "./api";
@@ -347,7 +348,14 @@ export function VaccinationFields({
               value={scheduleDoseId}
               onChange={(e) => template(e.target.value)}
             >
-              <option value="">—</option>
+              <option value="">
+                {fieldPlaceholder(
+                  ar
+                    ? "اختر من جدول التطعيمات"
+                    : "Choose from vaccination schedule",
+                  "select",
+                )}
+              </option>
               {rows.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r[ar ? "nameAr" : "nameEn"] || r.nameAr} ·{" "}

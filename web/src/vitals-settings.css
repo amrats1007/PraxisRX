@@ -10,11 +10,11 @@
   border-radius: 10px;
   background: var(--bg);
 }
-.vitals-room-entry-policy > h2 {
+.vitals-settings .vitals-room-entry-policy > h2 {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-block-end: 12px;
+  margin-block-end: 20px;
 }
 .vitals-room-entry-policy > h2 svg {
   flex-shrink: 0;
@@ -38,16 +38,16 @@
 .vitals-room-entry-policy > p + .check {
   margin-block-start: 16px;
 }
-.vitals-settings-layout {
-  display: grid;
-  grid-template-columns: minmax(280px, 31%) minmax(0, 1fr);
-  min-height: 480px;
-}
+
 .vitals-settings-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 20px;
   border-bottom: 1px solid var(--border);
   margin-bottom: 24px;
+}
+.vitals-settings-tabs > button svg {
+  flex-shrink: 0;
 }
 .vitals-settings-tabs > button {
   border: 0;
@@ -62,18 +62,7 @@
   color: var(--teal);
   font-weight: 700;
 }
-.vitals-settings-layout[data-section="complaint"] {
-  grid-template-columns: minmax(0, 1fr);
-  min-height: 0;
-}
-.vitals-settings-layout[data-section="complaint"] .vitals-settings-details {
-  padding-inline-start: 0;
-}
-.vitals-settings-layout[data-section="complaint"]
-  .vitals-settings-details
-  > fieldset {
-  padding-top: 0;
-}
+
 .vitals-settings h2 {
   font-size: var(--font-size-section);
   font-weight: 700;
@@ -323,9 +312,6 @@ html[dir="rtl"] .vitals-settings-details input:not([type="checkbox"]) {
   outline-offset: -3px;
 }
 @media (max-width: 850px) {
-  .vitals-settings-layout {
-    grid-template-columns: minmax(230px, 38%) minmax(0, 1fr);
-  }
   .vitals-settings-linked-card fieldset {
     grid-template-columns: 1fr;
   }
@@ -344,11 +330,7 @@ html[dir="rtl"] .vitals-settings-details input:not([type="checkbox"]) {
   .vitals-settings.card {
     padding: 16px;
   }
-  .vitals-settings-layout {
-    grid-template-columns: 1fr;
-    min-height: 0;
-    gap: 24px;
-  }
+
   .vitals-settings-list {
     padding-inline-end: 0;
     border-inline-end: 0;
@@ -454,22 +436,6 @@ html[dir="rtl"] .vitals-settings-details input:not([type="checkbox"]) {
 .vitals-system-card .vitals-system-card-details:hover {
   border-color: var(--teal);
 }
-.vitals-system-dialog .modal-content {
-  display: grid;
-  gap: 20px;
-}
-.vitals-system-dialog .vitals-system-details {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 20px;
-}
-.vitals-system-dialog :is(h4, h5) {
-  margin: 0;
-}
-@media (max-width: 480px) {
-  .vitals-system-dialog .vitals-system-details {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 .vitals-system-catalog h4,
 .vitals-system-catalog h5 {
   font-size: inherit;
@@ -513,4 +479,193 @@ html[dir="rtl"] .vitals-settings-details input:not([type="checkbox"]) {
 }
 .vitals-system-catalog small {
   color: var(--muted);
+}
+.vitals-system-dialog {
+  width: min(780px, calc(100% - 32px));
+  max-height: min(90dvh, calc(100dvh - 32px));
+  border-radius: 18px;
+  border-color: color-mix(in srgb, var(--border) 70%, transparent);
+  box-shadow: 0 24px 80px #071c3440;
+}
+.vitals-system-dialog .modal-heading {
+  align-items: flex-start;
+  padding: 22px 24px 18px;
+}
+.vitals-system-dialog .modal-title-meta {
+  min-width: 0;
+}
+.vitals-system-dialog .modal-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--navy);
+  line-height: 1.6;
+}
+.vitals-system-dialog .modal-title-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.vitals-system-dialog .modal-subtitle {
+  margin: 7px 0 0;
+  margin-inline-start: 54px;
+  font-size: 0.8rem;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.vitals-system-dialog .modal-close {
+  border-radius: 50%;
+  border-color: transparent;
+  background: color-mix(in srgb, var(--bg) 65%, var(--surface));
+  color: var(--muted);
+}
+.vitals-system-dialog .modal-close:hover {
+  color: var(--teal);
+  background: var(--teal-soft);
+}
+.vitals-system-dialog .modal-content {
+  display: grid;
+  gap: 18px;
+  padding: 20px 24px;
+  background: color-mix(in srgb, var(--bg) 55%, var(--surface));
+  scrollbar-gutter: stable;
+}
+.vitals-system-dialog
+  :is(.vitals-system-overview, .vitals-system-linked-fields) {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface);
+}
+.vitals-system-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 14px;
+  color: var(--teal);
+}
+.vitals-system-dialog :is(h3, h4, h5) {
+  margin: 0;
+  color: var(--navy);
+  font-size: 0.95rem;
+  line-height: 1.7;
+}
+.vitals-system-dialog .vitals-system-details {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.vitals-system-dialog .vitals-system-details > div {
+  align-content: start;
+  gap: 7px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--bg) 30%, var(--surface));
+}
+.vitals-system-dialog .vitals-system-details > [data-detail="name"] {
+  background: color-mix(in srgb, var(--teal-soft) 25%, var(--surface));
+}
+.vitals-system-dialog .vitals-system-details dt {
+  font-size: 0.78rem;
+  line-height: 1.7;
+}
+.vitals-system-dialog .vitals-system-details dd {
+  color: var(--navy);
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+.vitals-system-dialog .vitals-system-details > [data-detail="name"] dd {
+  font-size: 1rem;
+  font-weight: 700;
+}
+.vitals-system-dialog [data-detail="code"] bdi {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--teal-soft);
+  color: var(--teal);
+  font-family: ui-monospace, monospace;
+  font-size: 0.87rem;
+}
+.vitals-system-dialog .vitals-system-linked-fields {
+  gap: 0;
+}
+.vitals-system-dialog .vitals-system-linked-field {
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  border-radius: 10px;
+}
+.vitals-system-dialog
+  .vitals-system-linked-field
+  + .vitals-system-linked-field {
+  margin-block-start: 12px;
+}
+.vitals-system-dialog .vitals-system-linked-field > h5 {
+  color: var(--teal);
+}
+.vitals-system-dialog .vitals-system-options {
+  margin-block-start: 14px;
+}
+.vitals-system-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  gap: 12px;
+  padding: 14px 24px;
+  border-block-start: 1px solid var(--border);
+  background: var(--surface);
+}
+.vitals-system-dialog-footer > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 104px;
+  min-height: 44px;
+  border-radius: 10px;
+}
+@media (max-width: 599px) {
+  .vitals-system-dialog {
+    width: calc(100% - 16px);
+    max-height: calc(100dvh - 16px);
+    border-radius: 15px;
+  }
+  .vitals-system-dialog :is(.modal-heading, .modal-content),
+  .vitals-system-dialog-footer {
+    padding: 14px;
+  }
+  .vitals-system-dialog .modal-heading h2 {
+    gap: 9px;
+    font-size: 1rem;
+  }
+  .vitals-system-dialog .modal-title-icon {
+    flex-basis: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+  .vitals-system-dialog .modal-subtitle {
+    margin-inline-start: 0;
+  }
+  .vitals-system-dialog
+    :is(.vitals-system-overview, .vitals-system-linked-fields) {
+    padding: 12px;
+  }
+  .vitals-system-dialog .vitals-system-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vitals-system-dialog .vitals-system-overview > .vitals-system-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .vitals-system-dialog .vitals-system-overview .vitals-system-details > div {
+    padding: 10px 12px;
+  }
+  .vitals-system-dialog .vitals-system-overview [data-detail="name"] {
+    grid-column: 1 / -1;
+  }
 }

@@ -727,6 +727,13 @@
 }
 
 #reception-registration-dialog.registration-design
+  .registration-complaint-field
+  textarea {
+  min-height: 112px;
+  resize: vertical;
+}
+
+#reception-registration-dialog.registration-design
   .registration-arrival-time:not([open]) {
   padding-block-end: 0;
 }

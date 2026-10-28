@@ -5,6 +5,14 @@ import { ApplicationScope } from "./application-access";
 import { api, field, list, children, type Row } from "./api";
 import { Attachments } from "./communication";
 import {
+  AdministrationSection,
+  AdministrationStatus,
+  AdministrationSummary,
+  AdministrationToolbar,
+  useAdministrationDesign,
+} from "./administration-design";
+import "./administration-operations.css";
+import {
   Action,
   Badge,
   Card,
@@ -115,6 +123,10 @@ export function Finance({
   clinic: Row;
 }) {
   const { t, lang, actor, workflowContext, updateWorkflowContext } = useApp();
+  const administrationDesign = useAdministrationDesign();
+  const Panel = administrationDesign ? AdministrationSection : Card;
+  const Toolbar = administrationDesign ? AdministrationToolbar : "div";
+  const Summary = administrationDesign ? AdministrationSummary : "div";
   const can = (permission: string) =>
     !!actor?.permissions.some((item) => item === "*" || item === permission);
   const [patientId, setPatient] = useState(
@@ -255,7 +267,7 @@ export function Finance({
       }
     >
       {(!administrative || can("patients.read")) && (
-        <div className="toolbar">
+        <Toolbar className="toolbar finance-toolbar">
           <SelectPatient
             patients={patientOptions}
             value={patientId}
@@ -279,7 +291,7 @@ export function Finance({
               }
             />
           )}
-        </div>
+        </Toolbar>
       )}
       {!administrative &&
         patientId &&
@@ -302,10 +314,13 @@ export function Finance({
             : "Review, approve and execute refund requests according to your permissions."}
         </p>
       )}
-      <div key={patientId} className="finance-context">
+      <div
+        key={patientId}
+        className={`finance-context${administrationDesign ? " administration-finance" : ""}`}
+      >
         {patientId && (
           <State resource={summary}>
-            <div className="metrics">
+            <Summary className="metrics">
               {[
                 ["chargesMinor", "رسوم مسجلة", "Posted charges"],
                 ["receiptsMinor", "مقبوضات مؤكدة", "Confirmed receipts"],
@@ -328,7 +343,7 @@ export function Finance({
                   </strong>
                 </Card>
               ))}
-            </div>
+            </Summary>
           </State>
         )}
         {!isolated && (
@@ -372,7 +387,7 @@ export function Finance({
         )}
         {tab === "payments" && (
           <>
-            <Card
+            <Panel
               title={lang === "ar" ? "المدفوعات المؤكدة" : "Settled payments"}
             >
               <State resource={payments}>
@@ -431,7 +446,7 @@ export function Finance({
                   ]}
                 />
               </State>
-            </Card>
+            </Panel>
             {!guardian &&
               !administrative &&
               can("payments.record") &&
@@ -446,7 +461,7 @@ export function Finance({
               !guardian &&
               !administrative &&
               can("payments.create") && (
-                <Card title={lang === "ar" ? "إيصال نقدي" : "Cash receipt"}>
+                <Panel title={lang === "ar" ? "إيصال نقدي" : "Cash receipt"}>
                   <State resource={visits}>
                     <CommandForm
                       onSubmit={(v) =>
@@ -496,7 +511,7 @@ export function Finance({
                       />
                     </CommandForm>
                   </State>
-                </Card>
+                </Panel>
               )}
           </>
         )}
@@ -587,7 +602,9 @@ export function Finance({
         )}
         {tab === "transfers" && (
           <>
-            <Card title={lang === "ar" ? "تقارير التحويل" : "Transfer reports"}>
+            <Panel
+              title={lang === "ar" ? "تقارير التحويل" : "Transfer reports"}
+            >
               <State resource={transfers}>
                 {(transfers.data || []).map((report) => (
                   <div className="transfer-row" key={report.id}>
@@ -642,10 +659,10 @@ export function Finance({
                   </div>
                 ))}
               </State>
-            </Card>
+            </Panel>
             {patientId &&
               (guardian || (!administrative && can("payments.create"))) && (
-                <Card
+                <Panel
                   title={
                     lang === "ar"
                       ? "تسجيل تحويل للتحقق"
@@ -720,14 +737,23 @@ export function Finance({
                         {c.instructions}
                       </p>
                     ))}
-                </Card>
+                </Panel>
               )}
           </>
         )}
         {tab === "refunds" && (
           <>
-            <Card title={lang === "ar" ? "طلبات الاسترداد" : "Refund requests"}>
+            <Panel
+              title={lang === "ar" ? "طلبات الاسترداد" : "Refund requests"}
+            >
               <State resource={refunds}>
+                {administrationDesign && !(refunds.data || []).length && (
+                  <div className="empty" data-empty-state="true">
+                    {lang === "ar"
+                      ? "لا توجد طلبات استرداد لعرضها."
+                      : "There are no refund requests to display."}
+                  </div>
+                )}
                 {(refunds.data || []).map((refund) => (
                   <div className="transfer-row" key={refund.id}>
                     <div>
@@ -811,11 +837,11 @@ export function Finance({
                   </div>
                 ))}
               </State>
-            </Card>
+            </Panel>
             {(guardian
               ? !!patientId
               : !administrative && can("refunds.request")) && (
-              <Card title={lang === "ar" ? "طلب استرداد" : "Request refund"}>
+              <Panel title={lang === "ar" ? "طلب استرداد" : "Request refund"}>
                 <CommandForm
                   onSubmit={(v) =>
                     api(prefix + "/refunds", "POST", {
@@ -847,12 +873,12 @@ export function Finance({
                   />
                   <Field name="reason" label={t("reason")} required />
                 </CommandForm>
-              </Card>
+              </Panel>
             )}
           </>
         )}
         {tab === "register" && (
-          <Card title={lang === "ar" ? "جلسة الخزنة" : "Cash register shift"}>
+          <Panel title={lang === "ar" ? "جلسة الخزنة" : "Cash register shift"}>
             <State resource={register}>
               {register.data ? (
                 <>
@@ -918,7 +944,7 @@ export function Finance({
                 </CommandForm>
               )}
             </State>
-          </Card>
+          </Panel>
         )}
       </div>
     </ApplicationScope>
@@ -931,6 +957,9 @@ export function Stock({
     "products" | "receipts" | "containers" | "reconciliation" | "movements";
 }) {
   const { t, lang, actor } = useApp();
+  const administrationDesign = useAdministrationDesign();
+  const Panel = administrationDesign ? AdministrationSection : Card;
+  const Summary = administrationDesign ? AdministrationSummary : "div";
   const r = useResource<Row>("/staff/stock");
   const movements = useResource<Row[]>(
     view === "movements" ? "/staff/stock/movements" : null,
@@ -947,27 +976,57 @@ export function Stock({
         : view === "movements"
           ? ["waste"]
           : ["open", "quarantine", "release", "adjust", "waste"];
-  return (
+  const content = (
     <State resource={r}>
-      {show("products") && (
-        <div className="metrics">
-          {list(r.data?.products).map((p) => (
-            <Card key={p.id}>
-              <p>{p.name}</p>
-              <strong>
-                {p.balance} <small>{p.unit}</small>
-              </strong>
-              {p.low && (
-                <Badge>{lang === "ar" ? "مخزون منخفض" : "Low stock"}</Badge>
-              )}
-            </Card>
-          ))}
-        </div>
-      )}
+      {show("products") &&
+        (!administrationDesign || list(r.data?.products).length > 0) && (
+          <Summary className="metrics">
+            {list(r.data?.products).map((p) => (
+              <Card key={p.id}>
+                <p>{p.name}</p>
+                <strong>
+                  {p.balance} <small>{p.unit}</small>
+                </strong>
+                {p.low && (
+                  <Badge>{lang === "ar" ? "مخزون منخفض" : "Low stock"}</Badge>
+                )}
+              </Card>
+            ))}
+          </Summary>
+        )}
+      {administrationDesign &&
+        show("products") &&
+        !list(r.data?.products).length && (
+          <div
+            className="administration-operation-empty"
+            data-empty-state="true"
+          >
+            <strong>
+              {lang === "ar"
+                ? "لا توجد منتجات في المخزون"
+                : "No inventory products yet"}
+            </strong>
+            <p>
+              {hasOperation(actor, "stock.create")
+                ? lang === "ar"
+                  ? "أضف منتجًا وحدد وحدته قبل تسجيل أول توريد."
+                  : "Add a product and its unit before recording the first receipt."
+                : lang === "ar"
+                  ? "ستظهر المنتجات وأرصدتها هنا بعد إضافتها."
+                  : "Products and their balances will appear here when added."}
+            </p>
+          </div>
+        )}
       {(show("products") || show("receipts")) && (
-        <div className="two-columns">
+        <div
+          className={
+            administrationDesign
+              ? `administration-stock-forms${view ? " administration-stock-forms-single" : ""}`
+              : "two-columns"
+          }
+        >
           {show("products") && hasOperation(actor, "stock.create") && (
-            <Card title={lang === "ar" ? "إضافة منتج" : "Add product"}>
+            <Panel title={lang === "ar" ? "إضافة منتج" : "Add product"}>
               <CommandForm
                 onSubmit={(v) =>
                   api("/staff/stock/products", "POST", {
@@ -1014,10 +1073,10 @@ export function Stock({
                   required
                 />
               </CommandForm>
-            </Card>
+            </Panel>
           )}
           {show("receipts") && hasOperation(actor, "stock.create") && (
-            <Card title={lang === "ar" ? "استلام توريد" : "Receive stock"}>
+            <Panel title={lang === "ar" ? "استلام توريد" : "Receive stock"}>
               <CommandForm
                 onSubmit={(v) =>
                   api("/staff/stock/receive", "POST", {
@@ -1055,12 +1114,12 @@ export function Stock({
                   required
                 />
               </CommandForm>
-            </Card>
+            </Panel>
           )}
         </div>
       )}
       {view === "receipts" && (
-        <Card
+        <Panel
           title={lang === "ar" ? "الدفعات والتوريدات" : "Lots and receipts"}
         >
           <Rows
@@ -1096,14 +1155,22 @@ export function Stock({
               },
             ]}
           />
-        </Card>
+        </Panel>
       )}
       {(show("containers") || show("reconciliation") || show("movements")) && (
-        <Card title={lang === "ar" ? "العبوات" : "Containers"}>
+        <Panel title={lang === "ar" ? "العبوات" : "Containers"}>
           <Rows
             emptyContext="stockContainers"
             rows={list(r.data?.containers)}
             onSelect={setSelected}
+            selectedId={administrationDesign ? selected?.id || "" : undefined}
+            scrollLabel={
+              administrationDesign
+                ? lang === "ar"
+                  ? "قائمة عبوات المخزون"
+                  : "Inventory container list"
+                : undefined
+            }
             columns={[
               { key: "id", title: lang === "ar" ? "العبوة" : "Container" },
               {
@@ -1143,6 +1210,32 @@ export function Stock({
               },
             ]}
           />
+          {administrationDesign && selected && (
+            <AdministrationToolbar className="stock-container-selection">
+              <div>
+                <span className="muted">
+                  {lang === "ar" ? "العبوة المحددة" : "Selected container"}
+                </span>
+                <strong>
+                  <bdi>{selected.id}</bdi>
+                </strong>
+              </div>
+              <AdministrationStatus>
+                {lang === "ar" ? "الوحدات" : "Units"}:{" "}
+                <bdi>{selected.balance}</bdi>
+              </AdministrationStatus>
+            </AdministrationToolbar>
+          )}
+          {administrationDesign &&
+            !selected &&
+            hasOperation(actor, "stock.manage") &&
+            list(r.data?.containers).length > 0 && (
+              <p className="administration-operation-guidance">
+                {lang === "ar"
+                  ? "اختر عبوة لعرض إجراءاتها المتاحة."
+                  : "Select a container to view its available actions."}
+              </p>
+            )}
           {selected && hasOperation(actor, "stock.manage") && (
             <CommandForm
               key={selected.id + "-" + selected.version}
@@ -1196,14 +1289,31 @@ export function Stock({
               <Field name="reason" label={t("reason")} required />
             </CommandForm>
           )}
-        </Card>
+        </Panel>
       )}
       {show("reconciliation") && (
-        <Card
+        <Panel
           title={
             lang === "ar" ? "فروق المخزون المسجلة" : "Recorded discrepancies"
           }
         >
+          {administrationDesign && !list(r.data?.discrepancies).length && (
+            <div
+              className="administration-operation-empty"
+              data-empty-state="true"
+            >
+              <strong>
+                {lang === "ar"
+                  ? "لا توجد فروق مخزون مسجلة"
+                  : "No recorded inventory discrepancies"}
+              </strong>
+              <p>
+                {lang === "ar"
+                  ? "ستظهر الفروق المسجلة هنا لمراجعتها وتسويتها."
+                  : "Recorded discrepancies will appear here for review and reconciliation."}
+              </p>
+            </div>
+          )}
           {list(r.data?.discrepancies).map((d) => (
             <details key={d.id}>
               <summary>
@@ -1242,10 +1352,10 @@ export function Stock({
               )}
             </details>
           ))}
-        </Card>
+        </Panel>
       )}
       {view === "movements" && (
-        <Card
+        <Panel
           title={
             lang === "ar" ? "سجل حركة المخزون" : "Inventory movement ledger"
           }
@@ -1307,8 +1417,13 @@ export function Stock({
               ]}
             />
           </State>
-        </Card>
+        </Panel>
       )}
     </State>
+  );
+  return administrationDesign ? (
+    <div className="administration-stock">{content}</div>
+  ) : (
+    content
   );
 }

@@ -206,6 +206,7 @@ func shapeMedicines(field Field, style PrescriptionStyle, items []PrescriptionMe
 		}
 		text := formattedMedicineText(style, m, i)
 		f := field
+		f.directionPrefix = medicineMarkerPrefix(style, i)
 		f.Y = y
 		f.Height = field.Y + field.Height - y
 		if f.Height <= 0 {

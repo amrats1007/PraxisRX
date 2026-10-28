@@ -1,0 +1,13 @@
+.localized-date-time {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.45em;
+  max-width: 100%;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+.localized-date-time > span {
+  opacity: 0.55;
+}

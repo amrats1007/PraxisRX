@@ -189,6 +189,34 @@ func (e *Engine) reconcileWorkday(ctx context.Context, tx *sql.Tx, now time.Time
 		if err != nil {
 			return err
 		}
+		cutoffDay := w.Day
+		today := now.In(workday.Location()).Format("2006-01-02")
+		if w.Day > today && now.Before(boundary) {
+			definition, definitionVersion := w.Definition, w.Version
+			if pending != nil {
+				definition, definitionVersion = *pending, pendingVersion
+			}
+			if definition.ClosesAt != "" {
+				bounds, err := workday.ForDay(definition, today)
+				if err != nil {
+					return err
+				}
+				if now.Before(bounds.NextDayAt) {
+					// A same-day closure advances to tomorrow before its calendar
+					// date. Extending today's cutoff can reuse that empty segment,
+					// without reopening or rewriting the previously closed one.
+					var assigned bool
+					if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM visit_lifecycle WHERE workday_id=?)`, w.ID).Scan(&assigned); err != nil {
+						return err
+					}
+					if !assigned {
+						cutoffDay = today
+						// Also repair an extension already consumed by an older runtime.
+						pending, pendingVersion = &definition, definitionVersion
+					}
+				}
+			}
+		}
 		appliedCutoff := false
 		if pending != nil && pending.ClosesAt != "" && now.Before(boundary) {
 			// A closure-time edit applies to the current open visit date,
@@ -199,7 +227,7 @@ func (e *Engine) reconcileWorkday(ctx context.Context, tx *sql.Tx, now time.Time
 				return err
 			}
 			if !closed {
-				bounds, err := workday.ForDay(*pending, w.Day)
+				bounds, err := workday.ForDay(*pending, cutoffDay)
 				if err != nil {
 					return err
 				}
@@ -209,9 +237,9 @@ func (e *Engine) reconcileWorkday(ctx context.Context, tx *sql.Tx, now time.Time
 					// room exit/visit closure before an already-recorded arrival.
 					boundary = now
 				}
-				w.EndsAt, w.NextDayAt = Time(boundary), Time(boundary)
+				w.Day, w.EndsAt, w.NextDayAt = cutoffDay, Time(boundary), Time(boundary)
 				w.Definition, w.Version = *pending, pendingVersion
-				if _, err = tx.ExecContext(ctx, `UPDATE clinic_workdays SET ends_at=?,next_day_at=?,definition=?,definition_version=? WHERE id=?`, w.EndsAt, w.NextDayAt, JSON(w.Definition), w.Version, w.ID); err != nil {
+				if _, err = tx.ExecContext(ctx, `UPDATE clinic_workdays SET day=?,ends_at=?,next_day_at=?,definition=?,definition_version=? WHERE id=?`, w.Day, w.EndsAt, w.NextDayAt, JSON(w.Definition), w.Version, w.ID); err != nil {
 					return err
 				}
 				if _, err = tx.ExecContext(ctx, `UPDATE clinic_workday_state SET pending_definition=NULL,pending_version=NULL WHERE singleton=1`); err != nil {

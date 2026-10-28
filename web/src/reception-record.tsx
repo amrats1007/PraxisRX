@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { ReceptionNotePreview } from "./reception-note-preview";
 import {
   ChevronLeft,
   ChevronRight,
@@ -40,7 +41,8 @@ export function ReceptionPill({
     <span
       className={`reception-status reception-pill ${className}`}
       data-tone={tone}
-      title={title}
+      data-tooltip={title}
+      aria-description={title}
       aria-label={label}
     >
       {Icon && <Icon size={14} aria-hidden="true" />}
@@ -63,7 +65,12 @@ export function ReceptionFact({
   return (
     <span
       className={`reception-fact ${className}`}
-      title={title ?? (typeof children === "string" ? children : undefined)}
+      data-tooltip={
+        title ?? (typeof children === "string" ? children : undefined)
+      }
+      aria-description={
+        title ?? (typeof children === "string" ? children : undefined)
+      }
     >
       {Icon && <Icon size={14} aria-hidden="true" />}
       <span>{children}</span>
@@ -145,23 +152,23 @@ export function ReceptionVisitNotes({
     >
       <ReceptionPriorityBadge priority={priority} lang={lang} />
       {text && (
-        <ReceptionFact
+        <ReceptionNotePreview
           Icon={StickyNote}
           className="reception-visit-notes"
-          title={text}
-        >
-          <bdi dir="auto">{text}</bdi>
-        </ReceptionFact>
+          text={text}
+          label={label}
+          lang={lang}
+        />
       )}
       {reason && (
         <span aria-label={`${reasonLabel}: ${reason}`}>
-          <ReceptionFact
+          <ReceptionNotePreview
             Icon={CalendarX2}
             className="reception-visit-cancellation"
-            title={`${reasonLabel}: ${reason}`}
-          >
-            <bdi dir="auto">{reason}</bdi>
-          </ReceptionFact>
+            text={reason}
+            label={reasonLabel}
+            lang={lang}
+          />
         </span>
       )}
     </div>
@@ -235,6 +242,7 @@ export function ReceptionBadgeStrip({
     viewport = useRef<HTMLDivElement>(null);
   const badges = Children.toArray(children),
     rtl = lang === "ar";
+  const [ready, setReady] = useState(false);
   const measuredLayout = useRef<BadgeLayout>({
     sizes: [],
     gap: 0,
@@ -261,6 +269,7 @@ export function ReceptionBadgeStrip({
       total = 0;
     let nextPage = latestPage.current;
     let measurable = false;
+    let waitingForFonts = false;
     const measurement: BadgeMeasurement = {
       prepare() {
         if (!active) return;
@@ -315,6 +324,18 @@ export function ReceptionBadgeStrip({
       },
       commit() {
         if (!active || !measurable) return;
+        if (document.fonts.status === "loading") {
+          if (!waitingForFonts) {
+            waitingForFonts = true;
+            // Layout can start a new font-loading cycle after the effect's
+            // initial ready promise. Wait for that cycle, including fallbacks.
+            document.fonts.ready.then(() => {
+              waitingForFonts = false;
+              measure();
+            });
+          }
+          return;
+        }
         setPage((current) =>
           current.start === nextPage.start &&
           current.end === nextPage.end &&
@@ -323,6 +344,9 @@ export function ReceptionBadgeStrip({
             ? current
             : nextPage,
         );
+        // Reveal the already fitted page together with its navigation controls.
+        // Keep later background measurements visible and batched across rows.
+        setReady(true);
       },
     };
     const measure = () => {
@@ -399,7 +423,7 @@ export function ReceptionBadgeStrip({
         type="button"
         className={`reception-badge-arrow reception-badge-arrow--${left ? "left" : "right"}`}
         aria-label={label}
-        title={label}
+        data-tooltip={label}
         aria-controls={id}
         disabled={next ? page.nextStart >= badges.length : page.start === 0}
         onClick={next ? advance : back}
@@ -412,6 +436,7 @@ export function ReceptionBadgeStrip({
     <div
       ref={shell}
       className="reception-badge-strip"
+      data-ready={ready}
       data-overflow={page.overflow}
     >
       {page.overflow && arrow(true)}
@@ -518,7 +543,7 @@ export function ReceptionActionMenu({
     <details ref={trigger} className="reception-action-menu" open={open}>
       <summary
         aria-label={label}
-        title={label}
+        data-tooltip={label}
         aria-expanded={open}
         aria-controls={id}
         onClick={(event) => {

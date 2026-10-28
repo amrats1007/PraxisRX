@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { api, type Row } from "./api";
@@ -406,7 +407,12 @@ export function PreparationForm({
                         form={formId}
                         className={submitClassName}
                         aria-label={submitLabel}
-                        title={
+                        data-tooltip={
+                          newAttemptDisabled
+                            ? newAttemptDisabledReason
+                            : submitLabel
+                        }
+                        aria-description={
                           newAttemptDisabled
                             ? newAttemptDisabledReason
                             : submitLabel
@@ -449,7 +455,12 @@ export function PreparationForm({
                         type="submit"
                         className={submitClassName}
                         aria-label={submitLabel}
-                        title={
+                        data-tooltip={
+                          newAttemptDisabled
+                            ? newAttemptDisabledReason
+                            : submitLabel
+                        }
+                        aria-description={
                           newAttemptDisabled
                             ? newAttemptDisabledReason
                             : submitLabel
@@ -476,7 +487,12 @@ export function PreparationForm({
                 aria-label={
                   ar ? "إعادة المحاولة بنفس الطلب" : "Retry same request"
                 }
-                title={ar ? "إعادة المحاولة بنفس الطلب" : "Retry same request"}
+                data-tooltip={
+                  ar ? "إعادة المحاولة بنفس الطلب" : "Retry same request"
+                }
+                aria-description={
+                  ar ? "إعادة المحاولة بنفس الطلب" : "Retry same request"
+                }
                 disabled={busy || !online || !applicationWritable}
                 onClick={() => void submit()}
               >
@@ -644,6 +660,10 @@ export function ExistingRecordRecovery({
       <label>
         {ar ? "معرف السجل الموجود" : "Existing record ID"}
         <input
+          placeholder={fieldPlaceholder(
+            ar ? "معرف السجل الموجود" : "Existing record ID",
+            "text",
+          )}
           aria-label={ar ? "معرف السجل الموجود" : "Existing record ID"}
           value={id}
           disabled={busy}

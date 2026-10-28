@@ -195,10 +195,17 @@ test("source settings retain edits on a conflict and block stale overwrite", asy
 test("closed source settings remain readable and block changes", async ({
   page,
 }) => {
-  await settingsFixture(page, "en", true);
+  const fixture = await settingsFixture(page, "en", true);
+  const name = page.locator(".registration-source-row input").first();
+  await expect(name).toBeVisible();
+  await expect(name).toBeDisabled();
   await expect(
     page.getByRole("button", { name: "Edit", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Add source", exact: true }),
   ).toBeDisabled();
+  expect(fixture.writes).toEqual([]);
 });
 
 test("registration uses configured choices defaults and disabled-source history", async ({

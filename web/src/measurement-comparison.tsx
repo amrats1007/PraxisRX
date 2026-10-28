@@ -1,10 +1,18 @@
 import { emptyDataText } from "./i18n";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { ChevronLeft, ChevronRight, Table2 } from "lucide-react";
 import type { Row } from "./api";
 import Modal from "./modal";
 import { useApp, useResource } from "./ui";
 import { fileDate, fileDateTime } from "./patient-file-date";
+import { LocalizedDateTime } from "./localized-date-time";
 import { clinicalVisitTime } from "./clinical-tab-history-model";
 import {
   comparisonCell,
@@ -97,7 +105,10 @@ export function MeasurementComparison({
             type="button"
             aria-expanded={open}
             aria-controls={id}
-            onClick={() => setOpen(open ? null : scope)}
+            onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true });
+              setOpen(open ? null : scope);
+            }}
           >
             <Table2 size={18} aria-hidden="true" />
             {ar ? "مقارنة القياسات" : "Compare measurements"}
@@ -311,9 +322,11 @@ function ComparisonContent({
             <div className="measurement-comparison-chart-controls">
               {numeric.length > 0 && (
                 <label>
-                  {ar ? "قياس الرسم" : "Chart measurement"}
+                  {ar ? "القياس المعروض" : "Measurement to display"}
                   <select
-                    aria-label={ar ? "قياس الرسم" : "Chart measurement"}
+                    aria-label={
+                      ar ? "القياس المعروض" : "Measurement to display"
+                    }
                     value={key}
                     onChange={(event) => {
                       setMeasurement(event.target.value);
@@ -331,9 +344,9 @@ function ComparisonContent({
               )}
               {units.length > 1 && (
                 <label>
-                  {ar ? "وحدة الرسم" : "Chart unit"}
+                  {ar ? "وحدة القياس" : "Measurement unit"}
                   <select
-                    aria-label={ar ? "وحدة الرسم" : "Chart unit"}
+                    aria-label={ar ? "وحدة القياس" : "Measurement unit"}
                     value={unit}
                     onChange={(event) => setUnit(event.target.value)}
                   >
@@ -391,36 +404,81 @@ function ComparisonChart({
     point.value === null ? [] : [point.value],
   );
   const svg = useRef<SVGSVGElement>(null);
+  const tooltip = useRef<HTMLDivElement>(null);
+  const tooltipId = useId();
   const [width, setWidth] = useState(600);
+  const [hovered, setHovered] = useState("");
+  const [focused, setFocused] = useState("");
+  const [tooltipPosition, setTooltipPosition] = useState({ left: 8, top: 8 });
+  const activeId = hovered || focused;
+  const activeIndex = series.findIndex(
+    (point) => point.visit.id === activeId && point.value !== null,
+  );
+  const activePoint = series[activeIndex];
   const hasPoints = values.length > 0;
   useEffect(() => {
     const element = svg.current;
     if (!element) return;
     const update = () =>
       setWidth(
-        Math.max(300, Math.round(element.getBoundingClientRect().width)),
+        Math.max(160, Math.round(element.getBoundingClientRect().width)),
       );
     update();
     const observer = new ResizeObserver(update);
     observer.observe(element);
     return () => observer.disconnect();
   }, [hasPoints]);
-  if (!values.length)
-    return (
-      <p data-empty-state="true">
-        {emptyDataText(ar, "clinicalComparisonChartPoints")}
-      </p>
-    );
-  const low = Math.min(...values),
-    high = Math.max(...values),
+  const low = hasPoints ? Math.min(...values) : 0,
+    high = hasPoints ? Math.max(...values) : 0,
     padding = (high - low) * 0.1 || Math.max(Math.abs(high) * 0.1, 1);
   const bottom = low - padding,
     top = high + padding;
   const x = (index: number) =>
     series.length === 1
-      ? (width + 10) / 2
-      : 60 + (index / (series.length - 1)) * (width - 110);
+      ? (width + 28) / 2
+      : 52 + (index / (series.length - 1)) * (width - 76);
   const y = (value: number) => 210 - ((value - bottom) / (top - bottom)) * 170;
+  useLayoutEffect(() => {
+    const element = tooltip.current;
+    const chart = svg.current;
+    if (!element || !chart || !activePoint || activePoint.value === null)
+      return;
+    const pointValue = activePoint.value;
+    const position = () => {
+      const bounds = chart.getBoundingClientRect();
+      const tip = element.getBoundingClientRect();
+      const scale = bounds.width / width;
+      const anchorX = x(activeIndex) * scale;
+      const anchorY = y(pointValue) * scale;
+      const above = anchorY - tip.height - 14;
+      const left = Math.max(
+        8,
+        Math.min(anchorX - tip.width / 2, bounds.width - tip.width - 8),
+      );
+      const top = Math.max(
+        8,
+        Math.min(
+          above >= 8 ? above : anchorY + 14,
+          bounds.height - tip.height - 8,
+        ),
+      );
+      setTooltipPosition((previous) =>
+        previous.left === left && previous.top === top
+          ? previous
+          : { left, top },
+      );
+    };
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [activePoint, activeIndex, width, label, unit, lang]);
+  if (!hasPoints)
+    return (
+      <p data-empty-state="true">
+        {emptyDataText(ar, "clinicalComparisonChartPoints")}
+      </p>
+    );
   let path = "",
     continuing = false;
   series.forEach((point, index) => {
@@ -434,100 +492,159 @@ function ComparisonChart({
   return (
     <figure className="measurement-comparison-chart">
       <figcaption>
-        {label}
-        {unit && " · " + unit}
-      </figcaption>
-      <svg
-        ref={svg}
-        viewBox={"0 0 " + width + " 270"}
-        role="group"
-        aria-label={
-          ar
-            ? "رسم القيم المحفوظة حسب ترتيب الزيارات"
-            : "Saved values by visit order"
-        }
-        style={{ direction: "ltr" }}
-      >
-        <line x1="60" y1="210" x2={width - 50} y2="210" />
-        <line x1="60" y1="40" x2="60" y2="210" />
-        {[0, 0.5, 1].map((fraction) => (
-          <g key={fraction}>
-            <text x="50" y={210 - fraction * 170 + 4} textAnchor="end">
-              {Number((bottom + fraction * (top - bottom)).toPrecision(4))}
-            </text>
-          </g>
-        ))}
-        <path d={path} className="comparison-line" />
-        {series.map((point, index) =>
-          point.value === null ? null : (
-            <circle
-              key={point.visit.id}
-              cx={x(index)}
-              cy={y(point.value)}
-              r={
-                point.visit.id === highlight
-                  ? 7
-                  : point.visit.id === current
-                    ? 6
-                    : 4
-              }
-              data-current={point.visit.id === current}
-              data-highlighted={point.visit.id === highlight}
-              tabIndex={0}
-              role="button"
-              aria-label={
-                fileDateTime(clinicalVisitTime(point.visit), lang) +
-                " · " +
-                point.visit.id +
-                ": " +
-                point.value +
-                " " +
-                unit
-              }
-              onFocus={() => onSelect(point.visit.id)}
-              onClick={() => onSelect(point.visit.id)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  onSelect(point.visit.id);
-                }
-              }}
-            >
-              <title>
-                {fileDateTime(clinicalVisitTime(point.visit), lang) +
-                  " · " +
-                  point.value +
-                  " " +
-                  unit}
-              </title>
-            </circle>
-          ),
+        <span>{label}</span>
+        {unit && (
+          <bdi className="comparison-chart-unit" dir="auto">
+            {unit}
+          </bdi>
         )}
-        {[0, series.length - 1]
-          .filter((value, index, array) => array.indexOf(value) === index)
-          .map((index) => (
-            <text
-              key={index}
-              x={x(index)}
-              y="236"
-              textAnchor={index === 0 ? "start" : "end"}
-            >
-              {
-                fileDateTime(
-                  clinicalVisitTime(series[index].visit),
-                  lang,
-                ).split(" ")[0]
-              }
-            </text>
+      </figcaption>
+      <div className="comparison-chart-plot">
+        <svg
+          ref={svg}
+          viewBox={"0 0 " + width + " 270"}
+          role="group"
+          aria-label={
+            ar
+              ? "رسم القيم المحفوظة حسب ترتيب الزيارات"
+              : "Saved values by visit order"
+          }
+          style={{ direction: "ltr" }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && activePoint) {
+              event.preventDefault();
+              event.stopPropagation();
+              setHovered("");
+              setFocused("");
+            }
+          }}
+        >
+          <line x1="52" y1="210" x2={width - 24} y2="210" />
+          <line x1="52" y1="40" x2="52" y2="210" />
+          {[0, 0.5, 1].map((fraction) => (
+            <g key={fraction}>
+              {!!fraction && (
+                <line
+                  className="comparison-gridline"
+                  x1="52"
+                  x2={width - 24}
+                  y1={210 - fraction * 170}
+                  y2={210 - fraction * 170}
+                />
+              )}
+              <text x="42" y={210 - fraction * 170 + 4} textAnchor="end">
+                {Number((bottom + fraction * (top - bottom)).toPrecision(4))}
+              </text>
+            </g>
           ))}
-        <text x={(width + 10) / 2} y="260" textAnchor="middle">
-          {ar ? "الزيارات بترتيب زمني" : "Visits in chronological order"}
-        </text>
-      </svg>
+          {activePoint && (
+            <line
+              className="comparison-guide"
+              x1={x(activeIndex)}
+              x2={x(activeIndex)}
+              y1="40"
+              y2="210"
+            />
+          )}
+          <path d={path} className="comparison-line" />
+          {series.map((point, index) =>
+            point.value === null ? null : (
+              <g
+                key={point.visit.id}
+                className="comparison-point"
+                onPointerEnter={() => setHovered(point.visit.id)}
+                onPointerLeave={() => setHovered("")}
+                onClick={(event) => {
+                  event.currentTarget
+                    .querySelector("circle")
+                    ?.focus({ preventScroll: true });
+                  setFocused(point.visit.id);
+                  onSelect(point.visit.id);
+                }}
+              >
+                <rect
+                  className="comparison-point-hitarea"
+                  x={x(index) - 16}
+                  y={y(point.value) - 16}
+                  width="32"
+                  height="32"
+                  aria-hidden="true"
+                />
+                <circle
+                  cx={x(index)}
+                  cy={y(point.value)}
+                  r={
+                    point.visit.id === highlight || point.visit.id === activeId
+                      ? 7
+                      : point.visit.id === current
+                        ? 6
+                        : 4
+                  }
+                  data-current={point.visit.id === current}
+                  data-highlighted={point.visit.id === highlight}
+                  data-active={point.visit.id === activeId}
+                  tabIndex={0}
+                  role="button"
+                  aria-label={`${ar ? "الزيارة" : "Visit"} ${index + 1}, ${label}: ${point.value} ${unit}, ${fileDateTime(clinicalVisitTime(point.visit), lang)}`}
+                  aria-describedby={
+                    point.visit.id === activeId ? tooltipId : undefined
+                  }
+                  onFocus={() => {
+                    setFocused(point.visit.id);
+                    onSelect(point.visit.id);
+                  }}
+                  onBlur={() => setFocused("")}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      setFocused(point.visit.id);
+                      onSelect(point.visit.id);
+                    }
+                  }}
+                />
+              </g>
+            ),
+          )}
+          {[0, series.length - 1]
+            .filter((value, index, array) => array.indexOf(value) === index)
+            .map((index) => (
+              <text
+                key={index}
+                x={x(index)}
+                y="236"
+                textAnchor={index === 0 ? "start" : "end"}
+              >
+                {fileDate(clinicalVisitTime(series[index].visit))}
+              </text>
+            ))}
+          <text x={(width + 28) / 2} y="260" textAnchor="middle">
+            {ar ? "ترتيب الزيارات" : "Visit order"}
+          </text>
+        </svg>
+        {activePoint && (
+          <div
+            ref={tooltip}
+            id={tooltipId}
+            role="tooltip"
+            className="comparison-chart-tooltip system-tooltip-surface"
+            dir={ar ? "rtl" : "ltr"}
+            style={tooltipPosition}
+          >
+            <strong className="comparison-tooltip-value" dir="ltr">
+              <bdi>{activePoint.value}</bdi>
+              {unit && <bdi dir="auto">{unit}</bdi>}
+            </strong>
+            <LocalizedDateTime
+              value={clinicalVisitTime(activePoint.visit)}
+              lang={lang}
+            />
+          </div>
+        )}
+      </div>
       <p className="muted">
         {ar
-          ? "لكل زيارة موضع مستقل؛ المسافات تمثل ترتيب الزيارات. الفجوات قياسات غائبة أو بوحدة مختلفة، دون تحويل للوحدات."
-          : "Each visit has its own position; spacing represents visit order. Gaps are missing or differently unitized measurements; units are not converted."}
+          ? "الزيارات من الأقدم إلى الأحدث بفواصل متساوية. الفجوات تعني قياسًا غير مسجّل أو وحدة مختلفة؛ تُعرض القيم بوحداتها المحفوظة."
+          : "Visits run from oldest to newest with equal spacing. Gaps indicate missing measurements or a different unit; saved units are preserved."}
       </p>
     </figure>
   );

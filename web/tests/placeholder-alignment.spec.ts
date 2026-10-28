@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { registrationDesignFixture } from "./helpers/registration-design-fixture";
+import { expectFieldHints } from "./helpers/field-hint-checks";
 
 test.use({ serviceWorkers: "block" });
 
@@ -21,13 +22,14 @@ for (const lang of ["ar", "en"] as const)
     const ar = lang === "ar";
     await registrationDesignFixture(page, { lang, permissions: ["*"] });
     await page
-      .locator(".reception-heading-actions")
+      .locator(".reception-patient-search")
       .getByRole("button", {
         name: ar ? "مريض جديد" : "New patient",
         exact: true,
       })
       .click();
     const dialog = page.locator("#reception-registration-dialog");
+    await expectFieldHints(page.locator("body"));
     const phone = dialog.locator('input[name="phone"]');
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });

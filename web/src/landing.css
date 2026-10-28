@@ -151,14 +151,11 @@ html[data-theme="dark"] .landing {
   z-index: 2;
   bottom: calc(100% + 8px);
   inset-inline-start: 0;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow);
-  font-size: var(--font-size-small);
-  white-space: nowrap;
+  padding: 12px 14px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .landing-guardian-tooltip::after {
   content: "";

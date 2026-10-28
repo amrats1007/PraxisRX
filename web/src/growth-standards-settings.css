@@ -31,12 +31,7 @@
   padding-bottom: 1rem;
   border-bottom: 1px solid var(--border);
 }
-.growth-standards-layout {
-  display: grid;
-  grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr);
-  gap: 1.15rem;
-  align-items: start;
-}
+
 .growth-standards-reference-list {
   display: grid;
   gap: 0.45rem;
@@ -156,9 +151,7 @@
   .growth-standards-settings .form-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .growth-standards-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
+
   .growth-standards-reference-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

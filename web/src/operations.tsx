@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
 import { orderedMeasurementEntries } from "./measurement-order";
 import { hasOperation, resourceAccess } from "./permissions";
@@ -503,6 +504,15 @@ export function Patients({ clinic }: { clinic: Row }) {
   const profile = useResource<Row>(
     selected ? "/staff/patients/" + selected.id : null,
   );
+  const visitCount = useResource<{ count: number }>(
+    selected
+      ? `/staff/visits?patientId=${encodeURIComponent(selected.id)}&view=count`
+      : null,
+  );
+  const previousVisitCount =
+    Number.isSafeInteger(visitCount.data?.count) && visitCount.data!.count >= 0
+      ? visitCount.data!.count
+      : null;
   const patient = profile.data || selected;
   const patientContacts = patient
     ? [...list(parse(patient.contacts)), ...list(parse(patient.guardians))]
@@ -663,18 +673,27 @@ export function Patients({ clinic }: { clinic: Row }) {
                 ].map(([id, label]) => (
                   <button
                     key={id}
+                    aria-label={label}
+                    aria-description={
+                      id === "visits" && previousVisitCount !== null
+                        ? `${lang === "ar" ? "عدد الزيارات السابقة" : "Previous visit count"}: ${previousVisitCount}`
+                        : undefined
+                    }
                     aria-pressed={profileTab === id}
                     onClick={() => setProfileTab(id)}
                   >
                     {label}
+                    {id === "visits" && previousVisitCount !== null && (
+                      <span
+                        className="patient-profile-visit-count"
+                        aria-hidden="true"
+                      >
+                        {previousVisitCount}
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>
-              {profileTab === "basic" && editPatientButton && (
-                <div className="patient-directory-profile-header">
-                  {editPatientButton}
-                </div>
-              )}
               <div hidden={profileTab !== "basic"}>
                 <dl className="patient-profile-summary">
                   {[
@@ -752,6 +771,11 @@ export function Patients({ clinic }: { clinic: Row }) {
                   )}
                 </div>
               </div>
+              {profileTab === "basic" && editPatientButton && (
+                <div className="patient-directory-profile-header">
+                  {editPatientButton}
+                </div>
+              )}
               {profileTab === "visits" && (
                 <PatientDirectoryVisits
                   patientId={selected.id}
@@ -1285,7 +1309,9 @@ function LegacyAppointments({
                     setSlot("");
                   }}
                 >
-                  <option value="">—</option>
+                  <option value="">
+                    {fieldPlaceholder(t("visitType"), "select")}
+                  </option>
                   {types
                     .filter((v) => v.enabled !== false)
                     .map((v) => (

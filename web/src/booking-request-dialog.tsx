@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { useEffect, useRef, useState } from "react";
 import { useApplicationGate } from "./application-access";
 import { api, ApiError, type Row } from "./api";
@@ -542,6 +543,12 @@ export function BookingRequestDialog({
                 : "Reason / agreement with the guardian"}
             </span>
             <textarea
+              placeholder={fieldPlaceholder(
+                ar
+                  ? "سبب القرار / الاتفاق مع ولي الأمر"
+                  : "Reason / agreement with the guardian",
+                "textarea",
+              )}
               aria-label={
                 ar
                   ? "سبب القرار / الاتفاق مع ولي الأمر"
@@ -557,6 +564,10 @@ export function BookingRequestDialog({
             <label className="field wide">
               <span>{ar ? "ملاحظة للطبيب" : "Note to doctor"}</span>
               <textarea
+                placeholder={fieldPlaceholder(
+                  ar ? "ملاحظة للطبيب" : "Note to doctor",
+                  "textarea",
+                )}
                 aria-label={ar ? "ملاحظة للطبيب" : "Note to doctor"}
                 rows={2}
                 value={fields.doctorNote || ""}

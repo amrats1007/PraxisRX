@@ -1,0 +1,30 @@
+@import "./tooltip.css";
+
+.reception-note-preview {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+}
+.reception-desk .reception-list-table button.reception-note-trigger {
+  justify-content: flex-start;
+  max-width: 100%;
+  text-align: start;
+  cursor: help;
+}
+.reception-desk .reception-list-table button.reception-note-trigger:hover,
+.reception-desk
+  .reception-list-table
+  button.reception-note-trigger:focus-visible {
+  color: var(--teal);
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+.reception-note-tooltip {
+  position: fixed;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  width: 380px;
+  max-width: calc(100% - 24px);
+  max-height: min(320px, calc(100dvh - 16px));
+}

@@ -21,7 +21,8 @@ import {
   PatientRecordBody,
 } from "./patient-record-card";
 import { clinicalHistorySummary } from "./clinical-tab-history-model";
-import { fileDate, fileDateTime } from "./patient-file-date";
+import { fileDate } from "./patient-file-date";
+import { LocalizedDateTime } from "./localized-date-time";
 import { resultStatusLabel } from "./result-history-card";
 import Modal from "./modal";
 
@@ -228,7 +229,8 @@ export function ClinicalFollowupSummary({
                 <button
                   type="button"
                   className="clinical-overview-link clinical-summary-history-trigger"
-                  title={ar ? "كل الفحوصات" : "All tests"}
+                  data-tooltip={ar ? "كل الفحوصات" : "All tests"}
+                  aria-description={ar ? "كل الفحوصات" : "All tests"}
                   aria-haspopup="dialog"
                   onClick={(event) => {
                     event.currentTarget.focus({ preventScroll: true });
@@ -288,7 +290,8 @@ export function ClinicalFollowupSummary({
                   <button
                     type="button"
                     className="clinical-overview-link clinical-summary-history-trigger"
-                    title={ar ? "كل التطعيمات" : "All vaccinations"}
+                    data-tooltip={ar ? "كل التطعيمات" : "All vaccinations"}
+                    aria-description={ar ? "كل التطعيمات" : "All vaccinations"}
                     aria-haspopup="dialog"
                     onClick={(event) => {
                       event.currentTarget.focus({ preventScroll: true });
@@ -346,12 +349,10 @@ export function ClinicalFollowupSummary({
                         {entry.name ||
                           (ar ? "تطعيم مسجل" : "Recorded vaccination")}
                       </h3>
-                      <time dir="ltr">
-                        {fileDateTime(
-                          entry.date || entry.record.createdAt,
-                          lang,
-                        )}
-                      </time>
+                      <LocalizedDateTime
+                        value={entry.date || entry.record.createdAt}
+                        lang={lang}
+                      />
                     </header>
                     <PatientRecordBody record={entry.record} />
                   </article>

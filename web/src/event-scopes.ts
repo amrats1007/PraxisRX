@@ -18,6 +18,7 @@ export function resourceScope(path: string | null) {
   if (path.includes("/external-results")) return "external-results";
   if (path.includes("/booking-requests")) return "booking-requests";
   if (path.includes("/reception/day")) return "reception";
+  if (path.includes("/patient-visit-history")) return "reception";
   if (path.includes("/notifications")) return "notifications";
   if (path.includes("/dashboard")) return "dashboard";
   if (path.includes("/print-")) return "printing";
@@ -51,7 +52,8 @@ export function resourceScope(path: string | null) {
   return "identity";
 }
 export function eventScopes(action: string): string[] {
-  if (action === "notification.policy.update") return ["notification-settings", "notifications"];
+  if (action === "notification.policy.update")
+    return ["notification-settings", "notifications"];
   if (action === "holiday.calendar.changed") return ["holiday-availability"];
   if (action.startsWith("data."))
     return [

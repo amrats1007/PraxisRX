@@ -11,6 +11,7 @@ import (
 	"github.com/go-text/typesetting/font/opentype"
 	"github.com/go-text/typesetting/shaping"
 	"golang.org/x/image/math/fixed"
+	"golang.org/x/text/unicode/bidi"
 	"html"
 	"math"
 	"sort"
@@ -42,6 +43,8 @@ type Field struct {
 	RTL         bool    `json:"rtl"`
 	Visible     bool    `json:"visible"`
 	LineSpacing float64 `json:"lineSpacing,omitempty"`
+	// Generated medicine markers are drawn, but do not choose clinical direction.
+	directionPrefix string
 }
 type Layout struct {
 	Preprinted        bool               `json:"preprinted,omitempty"`
@@ -189,6 +192,19 @@ func shapeFlowField(f Field, text string, paperHeight float64, budget *flowBudge
 	return shapeFieldScene(f, text, paperHeight, budget, true)
 }
 
+func prescriptionParagraphDirection(text []rune, fallback di.Direction) di.Direction {
+	for _, r := range text {
+		properties, _ := bidi.LookupRune(r)
+		switch properties.Class() {
+		case bidi.L:
+			return di.DirectionLTR
+		case bidi.R, bidi.AL:
+			return di.DirectionRTL
+		}
+	}
+	return fallback
+}
+
 func shapeFieldScene(f Field, text string, paperHeight float64, budget *flowBudget, measureInk bool) ([]drawnLine, error) {
 	faces, err := loadFaces(f.Font)
 	if err != nil {
@@ -216,20 +232,32 @@ func shapeFieldScene(f Field, text string, paperHeight float64, budget *flowBudg
 	var lines []drawnLine
 	y := f.Y
 	text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
-	for _, paragraph := range strings.Split(text, "\n") {
+	for paragraphIndex, paragraph := range strings.Split(text, "\n") {
 		if paragraph == "" {
 			y += f.FontSize*ptPerMM/8 + f.LineSpacing
 			continue
 		}
 		rs := []rune(paragraph)
+		paragraphDir := dir
+		if f.Key == "medicines" {
+			// A prescription can put an English name above an Arabic dose
+			// (or the reverse). The field controls placement and column order;
+			// each paragraph needs its own base direction, ignoring leading
+			// amounts and markers, so numbers stay at the correct end.
+			directionText := paragraph
+			if paragraphIndex == 0 {
+				directionText = strings.TrimPrefix(directionText, f.directionPrefix)
+			}
+			paragraphDir = prescriptionParagraphDirection([]rune(directionText), dir)
+		}
 		var seg shaping.Segmenter
 		var shaper shaping.HarfbuzzShaper
 		var runs []shaping.Output
-		for _, in := range seg.Split(shaping.Input{Text: rs, RunEnd: len(rs), Direction: dir, Size: fixed.Int26_6(f.FontSize * 64)}, faces) {
+		for _, in := range seg.Split(shaping.Input{Text: rs, RunEnd: len(rs), Direction: paragraphDir, Size: fixed.Int26_6(f.FontSize * 64)}, faces) {
 			runs = append(runs, shaper.Shape(in))
 		}
 		var wrap shaping.LineWrapper
-		wrapped, _ := wrap.WrapParagraphF(shaping.WrapConfig{Direction: dir, BreakPolicy: shaping.WhenNecessary}, fixed.Int26_6((f.Width-1)*ptPerMM*64), rs, shaping.NewSliceIterator(runs))
+		wrapped, _ := wrap.WrapParagraphF(shaping.WrapConfig{Direction: paragraphDir, BreakPolicy: shaping.WhenNecessary}, fixed.Int26_6((f.Width-1)*ptPerMM*64), rs, shaping.NewSliceIterator(runs))
 		for _, line := range wrapped {
 			start, end := len(rs), 0
 			ascent, descent, width := 0.0, 0.0, 0.0

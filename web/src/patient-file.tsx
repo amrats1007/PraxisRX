@@ -1,18 +1,14 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
-import { useActiveWorkspaceRole } from "./active-workspace";
-import { useState } from "react";
-import { CalendarDays, FileText, Stethoscope, UserRound, Wallet } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { CalendarDays, FileText, Stethoscope, UserRound } from "lucide-react";
 import { ApplicationScope } from "./application-access";
 import { type Row } from "./api";
 import { State, More, useApp, useResource } from "./ui";
 import { PatientSearch, PatientSearchResult } from "./patient-search";
 import { PatientFileVisits } from "./patient-file-visits";
 import { PatientFileTabs } from "./patient-file-tabs";
-import {
-  PatientDetails,
-  PatientAppointments,
-  PatientAccount,
-} from "./patient-file-sections";
+import { PatientDetails, PatientAppointments } from "./patient-file-sections";
 import { PatientRecordCard } from "./patient-record-card";
 import Modal from "./modal";
 import {
@@ -20,18 +16,17 @@ import {
   patientClinicalTabs,
 } from "./patient-file-clinical";
 import { Attachments } from "./communication";
-import { hasPermission, workspaceNavigation } from "./workspace-model";
+import { hasPermission } from "./workspace-model";
 import {
   receptionCapabilities,
-  receptionFinanceAccess,
   receptionPatientReference,
   type PatientFileContext,
 } from "./reception-model";
 import "./patient-file.css";
 import "./reception-apps.css";
 import "./patient-file-design.css";
+import "./patient-file-tabs-design.css";
 export function PatientFile({ clinic }: { clinic: Row }) {
-  const role = useActiveWorkspaceRole();
   const {
       actor,
       lang,
@@ -40,6 +35,7 @@ export function PatientFile({ clinic }: { clinic: Row }) {
       updateWorkflowContext,
       navigate,
       receptionAccessPending,
+      accessRevision,
     } = useApp(),
     ar = lang === "ar",
     c = receptionCapabilities(actor),
@@ -61,7 +57,8 @@ export function PatientFile({ clinic }: { clinic: Row }) {
     [selectedMedicalTab, setMedicalTab] = useState("visitIntake"),
     [knownId, setKnownId] = useState("");
   const medicalTabs = patientClinicalTabs(ar, t).filter(
-      (tab) => c.clinicalRead ||
+      (tab) =>
+        c.clinicalRead ||
         (tab.id === "test" && (c.resultsRead || c.uploadAttachments)),
     ),
     tabs = [
@@ -84,12 +81,6 @@ export function PatientFile({ clinic }: { clinic: Row }) {
         allowed: c.clinicalRead,
       },
       {
-        id: "account",
-        label: ar ? "الرسوم" : "Fees",
-        icon: Wallet,
-        allowed: receptionFinanceAccess(actor),
-      },
-      {
         id: "medical",
         label: ar ? "البيانات الطبية" : "Medical data",
         icon: Stethoscope,
@@ -108,6 +99,25 @@ export function PatientFile({ clinic }: { clinic: Row }) {
       ? `/staff/patients/${encodeURIComponent(selection.patientId)}`
       : null,
   );
+  const patientReady = !c.registryRead || (!patient.loading && !!patient.data);
+  const panelIdentity = JSON.stringify([selection?.patientId, accessRevision]);
+  const panelContent = useRef<HTMLDivElement>(null);
+  const [panelFloor, setPanelFloor] = useState({ identity: "", height: 0 });
+  const stabilizePanel = () => {
+    if (panelContent.current)
+      setPanelFloor({
+        identity: panelIdentity,
+        height: Math.max(
+          0,
+          window.innerHeight - panelContent.current.getBoundingClientRect().top,
+        ),
+      });
+  };
+  const selectTab = (id: string) => {
+    if (id === activeTab) return;
+    stabilizePanel();
+    setTab(id);
+  };
   const choose = (row: Row) => {
     const value = {
       patientId: row.id,
@@ -161,7 +171,6 @@ export function PatientFile({ clinic }: { clinic: Row }) {
             visits: "clinical",
             appointments: "appointments",
             results: "results",
-            account: "payments",
           } as Record<string, string>
         )[active] ||
         (patientClinicalTabs(ar, t).some((tab) => tab.id === active)
@@ -208,6 +217,10 @@ export function PatientFile({ clinic }: { clinic: Row }) {
                     {ar ? "معرّف المريض المعروف" : "Known patient identifier"}
                   </span>
                   <input
+                    placeholder={fieldPlaceholder(
+                      ar ? "معرّف المريض المعروف" : "Known patient identifier",
+                      "text",
+                    )}
                     aria-label={
                       ar ? "معرّف المريض المعروف" : "Known patient identifier"
                     }
@@ -222,7 +235,8 @@ export function PatientFile({ clinic }: { clinic: Row }) {
             )}
           </div>
         </header>
-        {selection && (
+        {selection && !patientReady && <State resource={patient}>{null}</State>}
+        {selection && patientReady && (
           <div className="file-patient-context">
             <PatientSearchResult
               patient={{
@@ -240,98 +254,127 @@ export function PatientFile({ clinic }: { clinic: Row }) {
             </span>
           </div>
         )}
-        {selection ? (
+        {selection && patientReady && (
           <div className="file-tabs-layout">
-            <PatientFileTabs tabs={tabs} active={activeTab} onSelect={setTab} />
-            <section
-              role="tabpanel"
-              id={`patient-file-${activeTab}`}
-              aria-labelledby={`patient-tab-${activeTab}`}
-              key={`${selection.patientId}|${activeTab}`}
+            <PatientFileTabs
+              tabs={tabs}
+              active={activeTab}
+              onSelect={selectTab}
+            />
+            <div
+              className="file-tab-content"
+              ref={panelContent}
+              style={
+                panelFloor.identity === panelIdentity
+                  ? { minHeight: panelFloor.height }
+                  : undefined
+              }
             >
-              {active === "details" && (
-                <State resource={patient}>
-                  {patient.data && <PatientDetails patient={patient.data} />}
-                </State>
-              )}
-              {active === "visits" && (
-                <PatientFileVisits
-                  patientId={selection.patientId}
-                  selectedVisitId={selection.visitId}
-                  patientNumber={patientNumber}
-                  clinic={clinic}
-                  onVisit={openVisit}
-                  onOpen={
-                    workspaceNavigation(actor, "work", role).some(
-                      (item) => item.id === "clinical",
-                    )
-                      ? (visit) => {
-                          const value = openVisit(visit);
-                          if (value) navigate?.("clinical", value);
-                        }
-                      : undefined
-                  }
+              {activeTab !== "appointments" && (
+                <section
+                  role="tabpanel"
+                  id={`patient-file-${activeTab}`}
+                  aria-labelledby={`patient-tab-${activeTab}`}
+                  key={`${selection.patientId}|${activeTab}`}
                 >
-                  {selection.visitId && (
-                    <PatientClinicalHistory
-                      key={`${selection.patientId}|${selection.visitId}`}
-                      patientId={selection.patientId}
-                      visitId={selection.visitId}
-                    />
+                  {active === "details" && (
+                    <State resource={patient}>
+                      {patient.data && (
+                        <PatientDetails patient={patient.data} />
+                      )}
+                    </State>
                   )}
-                </PatientFileVisits>
-              )}
-              {active === "appointments" && (
-                <PatientAppointments
-                  patientId={selection.patientId}
-                  clinic={clinic}
-                  onVisit={
-                    c.clinicalRead
-                      ? (visit) => {
-                          openVisit(visit);
-                          setTab("visits");
-                        }
-                      : undefined
-                  }
-                />
-              )}
-              {activeTab === "medical" && (
-                <div className="file-workspace-layout">
-                  <PatientFileTabs
-                    medical
-                    tabs={medicalTabs}
-                    active={activeMedical}
-                    onSelect={setMedicalTab}
-                  />
-                  <section
-                    className="file-medical-panel"
-                    role="tabpanel"
-                    id={`patient-medical-file-${activeMedical}`}
-                    aria-labelledby={`patient-medical-tab-${activeMedical}`}
-                    key={`${selection.patientId}|${activeMedical}`}
-                  >
-                    <PatientFileClinical
+                  {active === "visits" && (
+                    <PatientFileVisits
                       patientId={selection.patientId}
-                      patient={patient.data || undefined}
-                      tab={activeMedical}
-                    />
-                  </section>
-                </div>
+                      selectedVisitId={selection.visitId}
+                      patientNumber={patientNumber}
+                      clinic={clinic}
+                      onVisit={openVisit}
+                    >
+                      {selection.visitId && (
+                        <PatientClinicalHistory
+                          key={`${selection.patientId}|${selection.visitId}`}
+                          patientId={selection.patientId}
+                          visitId={selection.visitId}
+                        />
+                      )}
+                    </PatientFileVisits>
+                  )}
+                  {activeTab === "medical" && (
+                    <div className="file-workspace-layout">
+                      <PatientFileTabs
+                        medical
+                        tabs={medicalTabs}
+                        active={activeMedical}
+                        onSelect={setMedicalTab}
+                      />
+                      <section
+                        className="file-medical-panel"
+                        role="tabpanel"
+                        id={`patient-medical-file-${activeMedical}`}
+                        aria-labelledby={`patient-medical-tab-${activeMedical}`}
+                        key={`${selection.patientId}|${activeMedical}`}
+                      >
+                        <PatientFileClinical
+                          patientId={selection.patientId}
+                          patient={patient.data || undefined}
+                          tab={activeMedical}
+                        />
+                      </section>
+                    </div>
+                  )}
+                </section>
               )}
-              {active === "account" && (
-                <PatientAccount patientId={selection.patientId} />
+              {tabs.some((tab) => tab.id === "appointments") && (
+                <RetainedVisitsPanel
+                  key={panelIdentity}
+                  active={activeTab === "appointments"}
+                >
+                  <PatientAppointments
+                    patientId={selection.patientId}
+                    clinic={clinic}
+                    onFilterChange={stabilizePanel}
+                    onVisit={
+                      c.clinicalRead
+                        ? (visit) => {
+                            openVisit(visit);
+                            selectTab("visits");
+                          }
+                        : undefined
+                    }
+                  />
+                </RetainedVisitsPanel>
               )}
-            </section>
+            </div>
           </div>
-        ) : (
-          <p className="callout">
-            {ar
-              ? "اختر مريضًا لعرض أقسام ملفه حسب صلاحيات حسابك"
-              : "Select a patient to view the sections authorized for your account"}
-          </p>
         )}
       </section>
     </ApplicationScope>
+  );
+}
+function RetainedVisitsPanel({
+  active,
+  children,
+}: {
+  active: boolean;
+  children: ReactNode;
+}) {
+  const [visited, setVisited] = useState(active);
+  useEffect(() => {
+    if (active) setVisited(true);
+  }, [active]);
+  if (!active && !visited) return null;
+  return (
+    <section
+      role="tabpanel"
+      id="patient-file-appointments"
+      aria-labelledby="patient-tab-appointments"
+      hidden={!active}
+      inert={!active || undefined}
+    >
+      {children}
+    </section>
   );
 }
 function PatientClinicalHistory({

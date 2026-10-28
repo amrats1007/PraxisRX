@@ -64,9 +64,6 @@ const administrativePermissions = [
   "reports.read",
   "printing.manage",
   "backup.manage",
-  "refunds.approve",
-  "refunds.execute",
-  "stock.manage",
 ];
 export function canUseAdministration(actor: Actor | null) {
   if (actor?.applicationLevels)
@@ -230,8 +227,7 @@ export function resolveWorkspaceLocation(
   const requested =
     location.page === "settings" && !location.section && surface === "admin"
       ? visibleAdministrationApplications(actor).find(
-          (application) =>
-            !["finance", "stock", "reports"].includes(application.group),
+          (application) => application.group !== "reports",
         )?.id || "administration"
       : legacy?.page || alias?.page || location.page;
   const page = nav.some((item) => item.id === requested)

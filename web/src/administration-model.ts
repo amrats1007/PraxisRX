@@ -1,7 +1,6 @@
 import { resourceAccess } from "./permissions";
 import {
   Archive,
-  Banknote,
   Bell,
   Building2,
   CalendarClock,
@@ -18,21 +17,15 @@ import {
   FlaskConical,
   Globe,
   HeartPulse,
-  History,
   KeyRound,
-  Layers,
-  Package,
   Pill,
   Printer,
-  Receipt,
   ShieldCheck,
   SlidersHorizontal,
   Stethoscope,
   Syringe,
-  Truck,
   UploadCloud,
   Users,
-  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import type { Actor } from "./api";
@@ -64,8 +57,6 @@ export const administrationGroups: { id: string; title: AdministrationText }[] =
       title: ["الإعداد الطبي", "Clinical setup"],
     },
     { id: "workflow", title: ["سير العمل والسياسات", "Workflow & policies"] },
-    { id: "finance", title: ["الإدارة المالية", "Financial administration"] },
-    { id: "stock", title: ["المخزون", "Inventory"] },
     { id: "reports", title: ["التقارير", "Reports"] },
     {
       id: "system",
@@ -118,11 +109,6 @@ const app = (
   permissions,
   sections,
 });
-const financePermissions = [
-  "refunds.approve",
-  "refunds.execute",
-  "refunds.read",
-];
 export const administrationApplications: AdministrationApplication[] = [
   app(
     "clinic",
@@ -275,6 +261,31 @@ export const administrationApplications: AdministrationApplication[] = [
     ],
     ["الحقول والوحدات", "Measurement fields and units"],
     HeartPulse,
+    undefined,
+    [
+      section(
+        "complaint",
+        ["الشكوى", "Complaint"],
+        [
+          "إعداد حقل الشكوى الرئيسية وتسجيلها مع الزيارة",
+          "Configure the chief complaint recorded with each visit",
+        ],
+        ClipboardList,
+      ),
+      section(
+        "measurements",
+        ["القياسات والعلامات الحيوية", "Measurements & vital signs"],
+        [
+          "إدارة القياسات والوحدات والحقول المرتبطة",
+          "Manage measurements, units and linked fields",
+        ],
+        HeartPulse,
+      ),
+    ],
+    [
+      "إعداد الشكوى والقياسات والعلامات الحيوية",
+      "Manage complaint, measurements & vital signs",
+    ],
   ),
   app(
     "growth-standards",
@@ -369,13 +380,6 @@ export const administrationApplications: AdministrationApplication[] = [
     FileText,
   ),
   app(
-    "allergens",
-    "clinical",
-    ["مسببات الحساسية", "Allergen catalog"],
-    ["القائمة المعتمدة بالعيادة", "Clinic allergen catalog"],
-    ShieldCheck,
-  ),
-  app(
     "investigations",
     "clinical",
     ["الفحوص والتحاليل", "Investigation catalog"],
@@ -417,91 +421,6 @@ export const administrationApplications: AdministrationApplication[] = [
     ["قواعد واضحة للجميع", "Clear rules for everyone"],
   ),
   app(
-    "payment-channels",
-    "finance",
-    ["قنوات الدفع", "Payment channels"],
-    ["الحسابات وتعليمات الدفع", "Accounts and payment instructions"],
-    Banknote,
-  ),
-  app(
-    "payments",
-    "finance",
-    ["مراجعة المدفوعات", "Payment review"],
-    ["المقبوضات المؤكدة", "Settled receipts"],
-    Wallet,
-    [...financePermissions, "payments.read"],
-  ),
-  app(
-    "charges",
-    "finance",
-    ["الرسوم والأرصدة", "Charges & balances"],
-    ["الرسوم والرصيد المقدم", "Charges and advance credit"],
-    Receipt,
-    [...financePermissions, "payments.read"],
-  ),
-  app(
-    "refunds",
-    "finance",
-    ["اعتماد وتنفيذ الاسترداد", "Refund approvals"],
-    ["مراجعة طلبات الاسترداد", "Review refund requests"],
-    History,
-    financePermissions,
-  ),
-  app(
-    "refund-policy",
-    "finance",
-    ["قواعد اعتماد الاسترداد", "Refund approval rules"],
-    ["الاعتماد والتعليمات", "Approval and instructions"],
-    ShieldCheck,
-  ),
-  app(
-    "products",
-    "stock",
-    ["المنتجات", "Products"],
-    ["الأصناف ووحدات العبوة", "Products and container units"],
-    Package,
-    ["stock.manage"],
-  ),
-  app(
-    "stock-receipts",
-    "stock",
-    ["التوريدات والدفعات", "Stock receipts & batches"],
-    ["الاستلام والصلاحية", "Receiving and expiry"],
-    Truck,
-    ["stock.manage"],
-  ),
-  app(
-    "containers",
-    "stock",
-    ["العبوات والعزل", "Containers & quarantine"],
-    ["العزل ورفع العزل", "Quarantine and release"],
-    Layers,
-    ["stock.manage"],
-  ),
-  app(
-    "stock-reconciliation",
-    "stock",
-    ["الجرد والتسويات", "Counts & reconciliation"],
-    ["مراجعة فروق المخزون", "Review inventory discrepancies"],
-    ClipboardList,
-    ["stock.manage"],
-  ),
-  app(
-    "stock-movements",
-    "stock",
-    ["الهالك وحركة المخزون", "Waste & stock movements"],
-    ["تسجيل ومراجعة الحركات", "Record and review movements"],
-    History,
-    ["stock.manage"],
-  ),
-  app(
-    "expiry-alerts",
-    "stock",
-    ["تنبيهات الصلاحية", "Expiry alerts"],
-    ["إعداد فترة التنبيه", "Configure expiry warning period"],
-    Clock,
-  ),
-  app(
     "report-visits",
     "reports",
     ["تقارير الزيارات والحضور", "Visits & attendance reports"],
@@ -518,27 +437,11 @@ export const administrationApplications: AdministrationApplication[] = [
     ["reports.read"],
   ),
   app(
-    "report-finance",
-    "reports",
-    ["التقارير المالية", "Financial reports"],
-    ["المقبوضات والأرصدة", "Receipts and balances"],
-    FileBarChart,
-    ["reports.read"],
-  ),
-  app(
     "report-clinical",
     "reports",
     ["التقارير السريرية", "Clinical reports"],
     ["الأطباء والتشخيصات والتطعيمات", "Clinicians, diagnoses and vaccinations"],
     Stethoscope,
-    ["reports.read"],
-  ),
-  app(
-    "report-stock",
-    "reports",
-    ["تقارير المخزون", "Inventory reports"],
-    ["الاستخدام والفروق والصلاحية", "Usage, discrepancies and expiry"],
-    Package,
     ["reports.read"],
   ),
   app(
@@ -623,17 +526,13 @@ export function legacyAdministrationApplication(
 ): { page: string; section?: string } | undefined {
   if (["growth-references", "growth-metrics"].includes(page))
     return { page: "vitals" };
-  if (page === "stock") return { page: "products" };
   if (page === "reports") return { page: "report-visits" };
-  if (page === "finance") return { page: "refunds" };
   if (page !== "settings") return undefined;
   const settings: Record<string, string> = {
     clinic: "clinic",
     schedule: "hours",
     vitals: "vitals",
     clinicalMasterData: "medications",
-    stock: "expiry-alerts",
-    paymentChannels: "payment-channels",
     users: "team",
     policies: "policies",
     printing: "print-templates",

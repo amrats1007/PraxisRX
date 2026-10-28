@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { useEffect, useRef, useState } from "react";
 import { children, field, list, type Row } from "./api";
 import {
@@ -131,6 +132,7 @@ function GuardianBookingCancellation({
       <label className="field">
         <span>{t("reason")}</span>
         <textarea
+          placeholder={fieldPlaceholder(t("reason"), "textarea")}
           aria-label={t("reason")}
           value={reason}
           disabled={busy || uncertain}
@@ -389,7 +391,9 @@ export function GuardianBookingRequests({
                     setSlot("");
                   }}
                 >
-                  <option value="">—</option>
+                  <option value="">
+                    {fieldPlaceholder(t("visitType"), "select")}
+                  </option>
                   {types
                     .filter((v) => v.enabled !== false)
                     .map((v) => (
@@ -447,6 +451,10 @@ export function GuardianBookingRequests({
               <label className="field wide">
                 <span>{ar ? "الشكوى الرئيسية" : "Chief complaint"}</span>
                 <textarea
+                  placeholder={fieldPlaceholder(
+                    ar ? "الشكوى الرئيسية" : "Chief complaint",
+                    "textarea",
+                  )}
                   aria-label={ar ? "الشكوى الرئيسية" : "Chief complaint"}
                   value={complaint}
                   onChange={(e) => setComplaint(e.target.value)}
@@ -455,6 +463,7 @@ export function GuardianBookingRequests({
               <label className="field wide">
                 <span>{t("notes")}</span>
                 <textarea
+                  placeholder={fieldPlaceholder(t("notes"), "textarea")}
                   aria-label={t("notes")}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}

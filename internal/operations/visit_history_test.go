@@ -75,6 +75,9 @@ func TestVisitHistoryIncludesOrderedRoomSessionsWithinPatientAndPage(t *testing.
 	if older["source"] != "staff" || older["registrationOrigin"] != "booking" || older["paymentMode"] != "cash" {
 		t.Fatal("legacy booking metadata lost", older)
 	}
+	if older["bookingCreatedAt"] != "2026-10-04T09:00:00Z" || visit["bookingCreatedAt"] != nil {
+		t.Fatal("booking creation time must come from the explicitly booked appointment, not its schedule or an internal direct appointment", older["bookingCreatedAt"], visit["bookingCreatedAt"])
+	}
 
 	request := httptest.NewRequest("GET", "/api/v1/staff/visits?patientId=p&limit=1", nil)
 	request = request.WithContext(core.WithActor(request.Context(), core.Actor{ID: "s", Portal: "staff", Permissions: []string{"patients.read"}}))

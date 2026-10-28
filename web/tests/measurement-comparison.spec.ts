@@ -1,10 +1,14 @@
 import { test, expect, type Page } from "@playwright/test";
 import { buildSync } from "esbuild";
+import { readFileSync, readdirSync } from "node:fs";
+import { resolve } from "node:path";
+import type { Row } from "../src/api";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 const code = buildSync({
   stdin: {
     contents:
-      "import React,{useState}from'react';import{createRoot}from'react-dom/client';import{AppContext}from'./src/ui';import{MeasurementComparison}from'./src/measurement-comparison';function Fixture(){const[patient,setPatient]=useState('p1'),[visit,setVisit]=useState('v1'),[permissions,setPermissions]=useState(['clinical.read']),[revision,setRevision]=useState(0),[value,setValue]=useState('10');const drafts=React.useRef({});window.changePatient=setPatient;window.changeVisit=setVisit;window.revoke=()=>setPermissions([]);window.refreshSaved=()=>setRevision(x=>x+1);const context={lang:'en',t:key=>key,actor:{id:'doctor',portal:'staff',permissions},receptionDrafts:drafts,refresh:0,epochs:{},accessRevision:0};return <AppContext.Provider value={context}><MeasurementComparison patientId={patient} patientName={'Patient '+patient} visit={{id:visit,version:1,arrivedAt:'2026-10-01T10:00:00Z',observations:{weight:{value:10,unit:'kg'}}}} draftKey={'draft:'+patient} revision={revision}><label>Draft weight<input aria-label='Draft weight' value={value} onChange={e=>{setValue(e.target.value);drafts.current['draft:'+patient]={versions:{'dirty:intake':1},attempts:{}}}}/></label></MeasurementComparison></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);",
+      "import React,{useState}from'react';import{createRoot}from'react-dom/client';import{AppContext}from'./src/ui';import{MeasurementComparison}from'./src/measurement-comparison';function Fixture(){const[patient,setPatient]=useState('p1'),[visit,setVisit]=useState('v1'),[permissions,setPermissions]=useState(['clinical.read']),[revision,setRevision]=useState(0),[value,setValue]=useState('10');const drafts=React.useRef({});window.changePatient=setPatient;window.changeVisit=setVisit;window.revoke=()=>setPermissions([]);window.refreshSaved=()=>setRevision(x=>x+1);const context={lang:window.fixtureLang||'en',t:key=>key,actor:{id:'doctor',portal:'staff',permissions},receptionDrafts:drafts,refresh:0,epochs:{},accessRevision:0};return <AppContext.Provider value={context}><MeasurementComparison patientId={patient} patientName={'Patient '+patient} visit={{id:visit,version:1,arrivedAt:'2026-10-01T10:00:00Z',observations:{weight:{value:10,unit:'kg'}}}} draftKey={'draft:'+patient} revision={revision}><label>Draft weight<input aria-label='Draft weight' value={value} onChange={e=>{setValue(e.target.value);drafts.current['draft:'+patient]={versions:{'dirty:intake':1},attempts:{}}}}/></label></MeasurementComparison></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);",
     resolveDir: process.cwd(),
     loader: "tsx",
   },
@@ -41,13 +45,16 @@ async function fixture(
     deniedOffset?: number;
     definitionsFail?: boolean;
     delayed?: boolean;
+    lang?: "ar" | "en";
+    theme?: "light" | "dark";
+    visits?: Row[];
   } = {},
 ) {
   const reads: string[] = [],
     writes: string[] = [];
+  let values: Row[] = options.visits ?? rows(options.count);
   let fail = options.failOffset,
     rejection = options.denied || options.deniedOffset !== undefined ? 403 : 0,
-    values = rows(options.count),
     version = 2;
   await page.route("https://comparison.praxisrx.invalid/**", (route) =>
     route.fulfill({
@@ -122,6 +129,15 @@ async function fixture(
     });
   });
   await page.goto("https://comparison.praxisrx.invalid/");
+  await page.evaluate(
+    ({ lang, theme }) => {
+      (window as any).fixtureLang = lang;
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+      document.documentElement.dataset.theme = theme;
+    },
+    { lang: options.lang || "en", theme: options.theme || "light" },
+  );
   await page.addScriptTag({
     content: code,
   });
@@ -148,6 +164,144 @@ async function open(page: Page) {
     .getByRole("button", { name: "Compare measurements", exact: true })
     .click();
 }
+
+for (const { lang, width, theme } of [
+  { lang: "ar", width: 1440, theme: "light" },
+  { lang: "ar", width: 390, theme: "dark" },
+  { lang: "en", width: 390, theme: "light" },
+  { lang: "en", width: 1440, theme: "dark" },
+] as const)
+  test(`${lang} chart details separate values and dates and stay inside the plot at ${width}px in ${theme}`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 1000 });
+    const f = await fixture(page, {
+      lang,
+      theme,
+      visits: [
+        {
+          id: "v1",
+          patientId: "p1",
+          arrivedAt: "2026-10-25T09:45:00Z",
+          observations: { height: { value: 50, unit: "cm" } },
+        },
+        {
+          id: "v2",
+          patientId: "p1",
+          arrivedAt: "2026-10-26T06:40:00Z",
+          observations: { height: { value: 60, unit: "cm" } },
+        },
+        {
+          id: "v3",
+          patientId: "p1",
+          arrivedAt: "2026-10-26T13:28:00Z",
+          observations: { height: { value: 50, unit: "cm" } },
+        },
+      ],
+    });
+    await serveRegistrationBuild(page);
+    const build =
+      process.env.PRAXISRX_E2E_BUILD_DIR || resolve(process.cwd(), "dist");
+    const stylesheet = readdirSync(resolve(build, "assets")).find((name) =>
+      name.endsWith(".css"),
+    )!;
+    await page.addStyleTag({
+      content: readFileSync(resolve(build, "assets", stylesheet), "utf8"),
+    });
+    await page.addStyleTag({
+      content:
+        "#root{display:block}.measurement-comparison-layout{width:calc(100% - 32px);max-width:1320px;margin:24px auto}",
+    });
+    await page
+      .getByRole("button", {
+        name: lang === "ar" ? "مقارنة القياسات" : "Compare measurements",
+        exact: true,
+      })
+      .click();
+    await expect(
+      page.locator(".measurement-comparison-content"),
+    ).toHaveAttribute("aria-busy", "false");
+    await page
+      .locator(".measurement-comparison-chart-controls select")
+      .first()
+      .selectOption("height");
+    await page.evaluate(() => document.fonts.ready);
+    const chart = page.locator(".measurement-comparison-chart");
+    const points = chart.locator("circle");
+    await expect(points).toHaveCount(3);
+    await points.nth(1).hover();
+    const tooltip = page.getByRole("tooltip");
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip.locator(".comparison-tooltip-value")).toHaveText(
+      "60cm",
+    );
+    await expect(tooltip.locator("time")).toHaveAttribute(
+      "datetime",
+      "2026-10-26T06:40:00Z",
+    );
+    await expect(tooltip.locator('time bdi[dir="ltr"]').first()).toHaveText(
+      "26/10/2026",
+    );
+    await expect(tooltip.locator("time")).toContainText(
+      lang === "ar" ? "09:40 ص" : "09:40",
+    );
+    await expect(chart.locator("circle title")).toHaveCount(0);
+    await expect(
+      page.getByLabel(
+        lang === "ar" ? "القياس المعروض" : "Measurement to display",
+        { exact: true },
+      ),
+    ).toHaveValue("height");
+    for (const index of [0, 1, 2]) {
+      await points.nth(index).hover();
+      const geometry = await tooltip.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const plot = element
+          .closest(".comparison-chart-plot")!
+          .getBoundingClientRect();
+        return {
+          left: box.left - plot.left,
+          right: plot.right - box.right,
+          top: box.top - plot.top,
+          bottom: plot.bottom - box.bottom,
+        };
+      });
+      for (const margin of Object.values(geometry))
+        expect(margin).toBeGreaterThanOrEqual(7);
+    }
+    await points.nth(1).hover();
+    await chart.screenshot({
+      path: testInfo.outputPath(`chart-${lang}-${theme}-${width}.png`),
+    });
+    await page.mouse.move(0, 0);
+    await expect(tooltip).toHaveCount(0);
+    await chart
+      .locator(".comparison-point-hitarea")
+      .last()
+      .click({ position: { x: 4, y: 4 } });
+    await expect(tooltip).toBeVisible();
+    await expect(page.locator('tr[data-visit-id="v3"]')).toHaveAttribute(
+      "data-highlighted",
+      "true",
+    );
+    await page.keyboard.press("Escape");
+    await expect(tooltip).toHaveCount(0);
+    await points.first().focus();
+    await expect(tooltip).toBeVisible();
+    await expect(points.first()).toHaveAttribute(
+      "aria-describedby",
+      (await tooltip.getAttribute("id")) || "",
+    );
+    await page.keyboard.press("Enter");
+    await expect(page.locator('tr[data-visit-id="v1"]')).toHaveAttribute(
+      "data-highlighted",
+      "true",
+    );
+    await page.keyboard.press("Escape");
+    await expect(tooltip).toHaveCount(0);
+    await expect(page.locator(".measurement-comparison-panel")).toBeVisible();
+    expect(f.writes).toEqual([]);
+  });
 test("drawer is closed until requested, loads each page once and preserves the same form draft", async ({
   page,
 }) => {
@@ -293,10 +447,10 @@ test("unit selection isolates points and chart selection reveals the matching ta
     "aria-busy",
     "false",
   );
-  await expect(page.getByLabel("Chart unit", { exact: true })).toHaveValue(
-    "kg",
-  );
-  await page.getByLabel("Chart unit", { exact: true }).selectOption("g");
+  await expect(
+    page.getByLabel("Measurement unit", { exact: true }),
+  ).toHaveValue("kg");
+  await page.getByLabel("Measurement unit", { exact: true }).selectOption("g");
   await expect(
     page.locator(".measurement-comparison-chart circle"),
   ).toHaveCount(1);

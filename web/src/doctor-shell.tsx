@@ -52,8 +52,13 @@ export function DoctorApplications() {
             >
               <item.icon size={20} aria-hidden="true" />
               <span className="doctor-app-card-copy home-app-card-copy">
-                <strong title={title}>{title}</strong>
-                <small title={descriptions[item.id]?.[ar ? 0 : 1]}>
+                <strong data-tooltip={title} aria-description={title}>
+                  {title}
+                </strong>
+                <small
+                  data-tooltip={descriptions[item.id]?.[ar ? 0 : 1]}
+                  aria-description={descriptions[item.id]?.[ar ? 0 : 1]}
+                >
                   {descriptions[item.id]?.[ar ? 0 : 1]}
                 </small>
               </span>

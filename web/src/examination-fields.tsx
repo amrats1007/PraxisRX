@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import type { Row } from "./api";
 import { useApp } from "./ui";
 import { examinationLabel } from "./examination-values";
@@ -123,7 +124,7 @@ export function ExaminationInput({
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
         >
-          <option value="">—</option>
+          <option value="">{fieldPlaceholder(label, "select", lang)}</option>
           {(field.options || []).map((option: Row) => (
             <option key={option.id} value={option.id}>
               {choice(option)}
@@ -132,6 +133,7 @@ export function ExaminationInput({
         </select>
       ) : field.type === "textarea" ? (
         <textarea
+          placeholder={fieldPlaceholder(label, "textarea", lang)}
           aria-label={label}
           name={name}
           value={value ?? ""}
@@ -142,6 +144,7 @@ export function ExaminationInput({
         />
       ) : (
         <input
+          placeholder={fieldPlaceholder(label, field.type, lang)}
           aria-label={label}
           name={name}
           type={field.type}

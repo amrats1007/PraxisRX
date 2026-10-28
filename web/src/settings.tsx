@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { hasOperation, resourceAccess } from "./permissions";
 import {
   useApplicationOperation,
@@ -25,8 +26,17 @@ import {
   administrationApplicationAllowed,
 } from "./administration-model";
 import { MasterDataSettings } from "./clinical-master";
+import {
+  AdministrationSection,
+  AdministrationStatus,
+  AdministrationSummary,
+  AdministrationToolbar,
+  useAdministrationDesign,
+} from "./administration-design";
+import "./administration-settings.css";
 import { LogoPicker, uploadClinicLogo } from "./branding";
 import { ClinicEmailFields } from "./clinic-email-fields";
+import { ClinicServicesSettings } from "./clinic-services-settings";
 import { clinicEmails, clinicEmailValue } from "./clinic-email";
 import {
   ClinicContactFields,
@@ -80,13 +90,9 @@ const applicationSettings: Record<string, string> = {
   "medical-history": "clinicalMasterData",
   "allergy-conditions": "clinicalMasterData",
   vaccinations: "clinicalMasterData",
-  allergens: "clinicalMasterData",
   investigations: "clinicalMasterData",
   policies: "policies",
   notifications: "notifications",
-  "payment-channels": "paymentChannels",
-  "refund-policy": "workflow",
-  "expiry-alerts": "stock",
   "print-templates": "printing",
   "backups-local": "backup",
   "backups-cloud": "backup",
@@ -138,8 +144,6 @@ export function Settings({
     "vitals",
     "growthStandards",
     "clinicalMasterData",
-    "stock",
-    "paymentChannels",
     "users",
     "policies",
     "workflow",
@@ -180,8 +184,6 @@ export function Settings({
       "vitals",
       "growthStandards",
       "clinicalMasterData",
-      "stock",
-      "paymentChannels",
       "workflow",
     ].includes(selectedTab);
   const r = useResource<Row>(
@@ -218,10 +220,6 @@ export function Settings({
                         : "Growth references & standards",
                     clinicalMasterData:
                       lang === "ar" ? "القوائم السريرية" : "Clinical catalogs",
-                    stock:
-                      lang === "ar" ? "إعدادات المخزون" : "Inventory settings",
-                    paymentChannels:
-                      lang === "ar" ? "قنوات الدفع" : "Payment channels",
                     users:
                       lang === "ar" ? "الفريق والصلاحيات" : "Users & access",
                     policies: t("policies"),
@@ -242,15 +240,7 @@ export function Settings({
         values={r.data}
         applicationId={applicationId}
         applicationSection={applicationSection}
-        settingKey={
-          selectedTab === "workflow"
-            ? applicationId === "security"
-              ? "security"
-              : applicationId === "refund-policy"
-                ? "refundPolicy"
-                : ""
-            : selectedTab
-        }
+        settingKey={selectedTab === "workflow" ? "security" : selectedTab}
       >
         {selectedTab === "users" ? (
           <AccountAccess
@@ -399,7 +389,7 @@ export function Settings({
                 key={
                   selectedTab +
                   (applicationId || "") +
-                  (applicationSection || "") +
+                  (applicationId === "vitals" ? "" : applicationSection || "") +
                   JSON.stringify(r.data._versions)
                 }
                 settingKey={selectedTab}
@@ -484,7 +474,8 @@ function SavedSettingBoundary({
           <ApplicationMutationBoundary writable={lock.writable}>
             <fieldset
               className="saved-setting-fields"
-              key={`${applicationId}:${applicationSection}:${resetKey}`}
+              // Vitals sections edit one shared versioned document and draft.
+              key={`${applicationId}:${applicationId === "vitals" ? "" : applicationSection}:${resetKey}`}
             >
               {children}
             </fieldset>
@@ -528,7 +519,6 @@ function SettingEditor({
   const [logo, setLogo] = useState(current.logo || "");
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [scheduleTypes, setTypes] = useState<Row[]>(list(current.visitTypes));
-  const [channels, setChannels] = useState<Row[]>(list(values.paymentChannels));
   const [services, setServices] = useState<Row[]>(list(current.services));
   const [days, setDays] = useState(() => workingDays(current));
   const [capacities, setCapacities] = useState(() =>
@@ -550,6 +540,18 @@ function SettingEditor({
   if (key === "vitals")
     return (
       <VitalsSettings
+        onSectionChange={
+          applicationId === "vitals"
+            ? (section) => navigate?.(`vitals?section=${section}`)
+            : undefined
+        }
+        section={
+          applicationId === "vitals" &&
+          (applicationSection === "complaint" ||
+            applicationSection === "measurements")
+            ? applicationSection
+            : undefined
+        }
         canAdd={canAdd}
         canEdit={canEdit}
         canDelete={canDelete}
@@ -561,67 +563,6 @@ function SettingEditor({
   if (key === "workflow")
     return (
       <>
-        {(!applicationId || applicationId === "refund-policy") && (
-          <Card
-            title={
-              applicationId
-                ? lang === "ar"
-                  ? "قواعد اعتماد الاسترداد"
-                  : "Refund approval policy"
-                : lang === "ar"
-                  ? "سير العمل"
-                  : "Workflow"
-            }
-          >
-            <CommandForm
-              editFirst={canEdit}
-              editKey={"refundPolicy:" + (values._versions?.refundPolicy ?? 0)}
-              disabled={
-                !!actor?.applicationLevels &&
-                !canEdit &&
-                (values._versions?.refundPolicy || 0) > 0
-              }
-              reset={false}
-              onSubmit={async (v) => {
-                await update("refundPolicy", {
-                  ...values.refundPolicy,
-                  requireSeparateApprover: v.requireSeparateApprover === "true",
-                  instructions: v.refundInstructions,
-                });
-              }}
-            >
-              <Field
-                name="requireSeparateApprover"
-                label={
-                  lang === "ar"
-                    ? "اعتماد الاسترداد من شخص آخر"
-                    : "Require a separate refund approver"
-                }
-                defaultValue={String(
-                  !!values.refundPolicy?.requireSeparateApprover,
-                )}
-                options={[
-                  {
-                    value: "true",
-                    label: lang === "ar" ? "مطلوب" : "Required",
-                  },
-                  {
-                    value: "false",
-                    label: lang === "ar" ? "اختياري" : "Optional",
-                  },
-                ]}
-              />
-              <Field
-                name="refundInstructions"
-                label={
-                  lang === "ar" ? "تعليمات الاسترداد" : "Refund instructions"
-                }
-                type="textarea"
-                defaultValue={values.refundPolicy?.instructions}
-              />
-            </CommandForm>
-          </Card>
-        )}
         {(!applicationId || applicationId === "security") && (
           <Card title={lang === "ar" ? "أمان الجلسات" : "Session security"}>
             <CommandForm
@@ -644,100 +585,120 @@ function SettingEditor({
                 })
               }
             >
-              <Field
-                name="guardianPortalEnabled"
-                label={
+              <AdministrationSection
+                className="wide administration-settings-group"
+                title={
                   lang === "ar"
-                    ? "تشغيل بوابة ولي الأمر"
-                    : "Enable guardian portal"
+                    ? "البوابة ومدة الجلسة"
+                    : "Portal and session duration"
                 }
-                defaultValue={String(
-                  values.security?.guardianPortalEnabled === true,
-                )}
-                options={[
-                  {
-                    value: "false",
-                    label: lang === "ar" ? "غير مفعّلة" : "Disabled",
-                  },
-                  {
-                    value: "true",
-                    label: lang === "ar" ? "مفعّلة" : "Enabled",
-                  },
-                ]}
-              />
-              <p className="muted">
-                {lang === "ar"
-                  ? "إيقاف البوابة يمنع دخول أولياء الأمور واستخدامها، مع الاحتفاظ بالحسابات والبيانات. الوصول من خارج الشبكة يحتاج أيضًا إلى تفعيل إعداد الوصول الخارجي."
-                  : "Disabling the portal blocks guardian access while retaining accounts and data. Access outside the local network also requires the remote access setting."}
-              </p>
-              <Field
-                name="sessionMinutes"
-                label={
+              >
+                <Field
+                  name="guardianPortalEnabled"
+                  label={
+                    lang === "ar"
+                      ? "تشغيل بوابة ولي الأمر"
+                      : "Enable guardian portal"
+                  }
+                  defaultValue={String(
+                    values.security?.guardianPortalEnabled === true,
+                  )}
+                  options={[
+                    {
+                      value: "false",
+                      label: lang === "ar" ? "غير مفعّلة" : "Disabled",
+                    },
+                    {
+                      value: "true",
+                      label: lang === "ar" ? "مفعّلة" : "Enabled",
+                    },
+                  ]}
+                />
+                <p className="muted">
+                  {lang === "ar"
+                    ? "إيقاف البوابة يمنع دخول أولياء الأمور واستخدامها، مع الاحتفاظ بالحسابات والبيانات. الوصول من خارج الشبكة يحتاج أيضًا إلى تفعيل إعداد الوصول الخارجي."
+                    : "Disabling the portal blocks guardian access while retaining accounts and data. Access outside the local network also requires the remote access setting."}
+                </p>
+                <Field
+                  name="sessionMinutes"
+                  label={
+                    lang === "ar"
+                      ? "جلسة الفريق بالدقائق"
+                      : "Staff session minutes"
+                  }
+                  type="number"
+                  min={5}
+                  required
+                  defaultValue={values.security?.sessionMinutes ?? 480}
+                />
+                <Field
+                  name="guardianSessionMinutes"
+                  label={
+                    lang === "ar"
+                      ? "جلسة ولي الأمر بالدقائق"
+                      : "Guardian session minutes"
+                  }
+                  type="number"
+                  min={5}
+                  required
+                  defaultValue={values.security?.guardianSessionMinutes ?? 480}
+                />
+              </AdministrationSection>
+              <AdministrationSection
+                className="wide administration-settings-group"
+                title={
                   lang === "ar"
-                    ? "جلسة الفريق بالدقائق"
-                    : "Staff session minutes"
+                    ? "الوصول خارج الشبكة"
+                    : "Access outside the local network"
                 }
-                type="number"
-                min={5}
-                required
-                defaultValue={values.security?.sessionMinutes ?? 480}
-              />
-              <Field
-                name="guardianSessionMinutes"
-                label={
-                  lang === "ar"
-                    ? "جلسة ولي الأمر بالدقائق"
-                    : "Guardian session minutes"
-                }
-                type="number"
-                min={5}
-                required
-                defaultValue={values.security?.guardianSessionMinutes ?? 480}
-              />
-              <Field
-                name="remoteStaffEnabled"
-                label={
-                  lang === "ar"
-                    ? "بوابة الفريق خارج الشبكة المحلية"
-                    : "Staff portal outside the local network"
-                }
-                defaultValue={String(!!values.security?.remoteStaffEnabled)}
-                options={[
-                  {
-                    value: "false",
-                    label: lang === "ar" ? "معطلة" : "Disabled",
-                  },
-                  {
-                    value: "true",
-                    label:
-                      lang === "ar"
-                        ? "مفعلة عبر الأصل المعتمد"
-                        : "Enabled via approved origin",
-                  },
-                ]}
-              />
-              <Field
-                name="remoteGuardianEnabled"
-                label={
-                  lang === "ar"
-                    ? "بوابة ولي الأمر خارج الشبكة المحلية"
-                    : "Guardian portal outside the local network"
-                }
-                defaultValue={String(!!values.security?.remoteGuardianEnabled)}
-                options={[
-                  {
-                    value: "false",
-                    label: lang === "ar" ? "معطلة" : "Disabled",
-                  },
-                  {
-                    value: "true",
-                    label:
-                      lang === "ar"
-                        ? "مفعلة عبر الأصل المعتمد"
-                        : "Enabled via approved origin",
-                  },
-                ]}
-              />
+              >
+                <Field
+                  name="remoteStaffEnabled"
+                  label={
+                    lang === "ar"
+                      ? "بوابة الفريق خارج الشبكة المحلية"
+                      : "Staff portal outside the local network"
+                  }
+                  defaultValue={String(!!values.security?.remoteStaffEnabled)}
+                  options={[
+                    {
+                      value: "false",
+                      label: lang === "ar" ? "معطلة" : "Disabled",
+                    },
+                    {
+                      value: "true",
+                      label:
+                        lang === "ar"
+                          ? "مفعلة عبر الأصل المعتمد"
+                          : "Enabled via approved origin",
+                    },
+                  ]}
+                />
+                <Field
+                  name="remoteGuardianEnabled"
+                  label={
+                    lang === "ar"
+                      ? "بوابة ولي الأمر خارج الشبكة المحلية"
+                      : "Guardian portal outside the local network"
+                  }
+                  defaultValue={String(
+                    !!values.security?.remoteGuardianEnabled,
+                  )}
+                  options={[
+                    {
+                      value: "false",
+                      label: lang === "ar" ? "معطلة" : "Disabled",
+                    },
+                    {
+                      value: "true",
+                      label:
+                        lang === "ar"
+                          ? "مفعلة عبر الأصل المعتمد"
+                          : "Enabled via approved origin",
+                    },
+                  ]}
+                />
+              </AdministrationSection>
             </CommandForm>
           </Card>
         )}
@@ -750,7 +711,7 @@ function SettingEditor({
           !!actor?.applicationLevels &&
           !canEdit &&
           (values._versions?.[key] || 0) > 0 &&
-          !["visit-types", "payment-channels"].includes(applicationId || "") &&
+          applicationId !== "visit-types" &&
           clinicSection !== "services"
         }
         editFirst={
@@ -877,31 +838,16 @@ function SettingEditor({
                 };
             }
           }
-          if (key === "paymentChannels") value = channels;
-          if (key === "stock")
-            value = { ...current, nearExpiryDays: Number(v.nearExpiryDays) };
           await update(key, value);
         }}
       >
-        {key === "stock" && (
-          <Field
-            name="nearExpiryDays"
-            label={
-              lang === "ar"
-                ? "عدد أيام التنبيه قبل انتهاء الصلاحية"
-                : "Near-expiry alert days"
-            }
-            type="number"
-            min={1}
-            max={365}
-            required
-            defaultValue={current?.nearExpiryDays ?? 30}
-          />
-        )}
         {key === "clinic" && (
           <>
             {showIdentity && (
-              <>
+              <AdministrationSection
+                className="wide administration-settings-group"
+                title={lang === "ar" ? "هوية العيادة" : "Clinic identity"}
+              >
                 <Field
                   name="nameAr"
                   label={t("clinicNameAr")}
@@ -921,61 +867,27 @@ function SettingEditor({
                   current={logo}
                   onChange={setLogoFile}
                 />
-              </>
+              </AdministrationSection>
             )}
             {showContact && (
-              <>
+              <AdministrationSection
+                className="wide administration-settings-group"
+                title={lang === "ar" ? "بيانات التواصل" : "Contact details"}
+              >
                 <ClinicContactFields
                   current={current}
                   phones={phones}
                   onPhonesChange={setPhones}
                 />
                 <ClinicEmailFields emails={emails} onChange={setEmails} />
-              </>
+              </AdministrationSection>
             )}
             {showServices && (
-              <div className="wide">
-                <p>
-                  {lang === "ar"
-                    ? "الخدمات المنشورة للعيادة"
-                    : "Published clinic services"}
-                </p>
-                {services.map((service, i) => (
-                  <EditRow
-                    key={service.id || i}
-                    row={service}
-                    existing={list(current.services).some(
-                      (v) => v === service || (!!v.id && v.id === service.id),
-                    )}
-                    fields={["nameAr", "nameEn"]}
-                    labels={{
-                      nameAr:
-                        lang === "ar"
-                          ? "اسم الخدمة بالعربية"
-                          : "Service name in Arabic",
-                      nameEn:
-                        lang === "ar"
-                          ? "اسم الخدمة بالإنجليزية"
-                          : "Service name in English",
-                    }}
-                    onChange={(value) =>
-                      setServices(
-                        services.map((s, index) => (index === i ? value : s)),
-                      )
-                    }
-                    onDelete={() =>
-                      setServices(services.filter((_, index) => index !== i))
-                    }
-                  />
-                ))}
-                <button
-                  type="button"
-                  disabled={!canAdd}
-                  onClick={() => setServices([...services, { enabled: true }])}
-                >
-                  {t("new")}
-                </button>
-              </div>
+              <ClinicServicesSettings
+                services={services}
+                existingServices={list(current.services)}
+                onChange={setServices}
+              />
             )}
           </>
         )}
@@ -1000,7 +912,10 @@ function SettingEditor({
               />
             )}
             {(!applicationId || applicationId === "visit-types") && (
-              <div className="wide">
+              <AdministrationSection
+                className="wide administration-settings-group administration-settings-collection"
+                title={lang === "ar" ? "أنواع الزيارات" : "Visit types"}
+              >
                 {scheduleTypes.map((type, i) => (
                   <EditRow
                     key={i}
@@ -1064,49 +979,9 @@ function SettingEditor({
                 >
                   {t("new")} {t("visitType")}
                 </button>
-              </div>
+              </AdministrationSection>
             )}
           </>
-        )}
-        {key === "paymentChannels" && (
-          <div className="wide">
-            {channels.map((c, i) => (
-              <EditRow
-                key={i}
-                row={c}
-                existing={list(values.paymentChannels).some(
-                  (v) => v === c || (!!v.id && v.id === c.id),
-                )}
-                fields={[
-                  "id",
-                  "type",
-                  "label",
-                  "beneficiary",
-                  "account",
-                  "instructions",
-                ]}
-                labels={{
-                  id: lang === "ar" ? "الرمز" : "ID",
-                  type: lang === "ar" ? "النوع" : "Type",
-                  label: t("name"),
-                  beneficiary: lang === "ar" ? "المستفيد" : "Beneficiary",
-                  account: lang === "ar" ? "الحساب" : "Account",
-                  instructions: t("notes"),
-                }}
-                onChange={(row) =>
-                  setChannels(channels.map((x, j) => (j === i ? row : x)))
-                }
-                onDelete={() => setChannels(channels.filter((_, j) => j !== i))}
-              />
-            ))}
-            <button
-              type="button"
-              disabled={!canAdd}
-              onClick={() => setChannels([...channels, { enabled: true }])}
-            >
-              {t("new")}
-            </button>
-          </div>
         )}
       </CommandForm>
     </Card>
@@ -1132,6 +1007,7 @@ function EditRow({
   doctorFollowupToggle?: boolean;
 }) {
   const { lang, actor } = useApp();
+  const administrative = useAdministrationDesign();
   const createAllowed = useApplicationOperation("settings.create");
   const editAllowed = useApplicationOperation("settings.manage");
   const deleteAllowed = useApplicationOperation("settings.delete");
@@ -1143,6 +1019,17 @@ function EditRow({
         <label className="field" key={k}>
           <span>{labels[k] || k}</span>
           <input
+            placeholder={fieldPlaceholder(
+              labels[k] || k,
+              [
+                "price",
+                "urgentPrice",
+                "durationMinutes",
+                "urgentDurationMinutes",
+              ].includes(k)
+                ? "number"
+                : "text",
+            )}
             disabled={!canEdit}
             value={row[k] ?? ""}
             required={["id", "key", "nameAr", "nameEn"].includes(k)}
@@ -1196,8 +1083,27 @@ function EditRow({
             : "Available for doctor follow-up"}
         </label>
       )}
-      <button type="button" disabled={!canDelete} onClick={onDelete}>
-        ×
+      <button
+        type="button"
+        className={administrative ? "danger" : undefined}
+        aria-label={
+          administrative
+            ? lang === "ar"
+              ? "حذف البند"
+              : "Remove item"
+            : undefined
+        }
+        data-tooltip={
+          administrative
+            ? lang === "ar"
+              ? "حذف البند"
+              : "Remove item"
+            : undefined
+        }
+        disabled={!canDelete}
+        onClick={onDelete}
+      >
+        {administrative ? (lang === "ar" ? "حذف" : "Remove") : "×"}
       </button>
     </div>
   );
@@ -1361,6 +1267,17 @@ function Backups({ view }: { view?: string } = {}) {
     <>
       {showLocal && (
         <Card title={lang === "ar" ? "حالة النسخ الاحتياطي" : "Backup status"}>
+          <AdministrationSummary>
+            <span>
+              {lang === "ar" ? "النسخ المعروضة" : "Listed backups"}:{" "}
+              <strong>{r.data?.length ?? 0}</strong>
+            </span>
+            {r.fetching && (
+              <AdministrationStatus>
+                {lang === "ar" ? "جارٍ التحديث" : "Refreshing"}
+              </AdministrationStatus>
+            )}
+          </AdministrationSummary>
           <State resource={r}>
             <Rows
               emptyContext="savedBackups"
@@ -1381,12 +1298,14 @@ function Backups({ view }: { view?: string } = {}) {
               ]}
             />
           </State>
-          <Action
-            disabled={!hasOperation(actor, "backup.create")}
-            path="/staff/backups"
-          >
-            {lang === "ar" ? "إنشاء نسخة الآن" : "Create backup now"}
-          </Action>
+          <AdministrationToolbar>
+            <Action
+              disabled={!hasOperation(actor, "backup.create")}
+              path="/staff/backups"
+            >
+              {lang === "ar" ? "إنشاء نسخة الآن" : "Create backup now"}
+            </Action>
+          </AdministrationToolbar>
         </Card>
       )}
       {showCloud && (
@@ -1397,20 +1316,32 @@ function Backups({ view }: { view?: string } = {}) {
                 ? "تُرفع النسخ المشفرة فقط إلى الحساب المهيأ. المفاتيح لا تُعاد إلى المتصفح بعد الحفظ."
                 : "Only encrypted backups are uploaded to the configured account. Keys are never returned to the browser after saving."}
             </p>
-            <p>
-              <Badge>{r2.data?.enabled ? "open" : "closed"}</Badge> ·{" "}
-              {lang === "ar"
-                ? "بيانات الاعتماد مهيأة"
-                : "Credentials configured"}
-              :{" "}
-              {r2.data?.credentialsConfigured
-                ? lang === "ar"
-                  ? "نعم"
-                  : "Yes"
-                : lang === "ar"
-                  ? "لا"
-                  : "No"}
-            </p>
+            <AdministrationSummary>
+              <AdministrationStatus
+                tone={r2.data?.enabled ? "success" : "warning"}
+              >
+                {r2.data?.enabled
+                  ? lang === "ar"
+                    ? "الرفع مفعّل"
+                    : "Upload enabled"
+                  : lang === "ar"
+                    ? "الرفع معطّل"
+                    : "Upload disabled"}
+              </AdministrationStatus>
+              <span>
+                {lang === "ar"
+                  ? "بيانات الاعتماد مهيأة"
+                  : "Credentials configured"}
+                :{" "}
+                {r2.data?.credentialsConfigured
+                  ? lang === "ar"
+                    ? "نعم"
+                    : "Yes"
+                  : lang === "ar"
+                    ? "لا"
+                    : "No"}
+              </span>
+            </AdministrationSummary>
             <CommandForm
               disabled={!hasOperation(actor, "backup.manage")}
               editFirst={!!r2.data?.version || !!r2.data?.endpoint}
@@ -1427,42 +1358,61 @@ function Backups({ view }: { view?: string } = {}) {
                 })
               }
             >
-              <Field
-                name="enabled"
-                label={t("status")}
-                defaultValue={String(!!r2.data?.enabled)}
-                required
-                options={[
-                  {
-                    value: "false",
-                    label: lang === "ar" ? "معطل" : "Disabled",
-                  },
-                  { value: "true", label: lang === "ar" ? "مفعل" : "Enabled" },
-                ]}
-              />
-              <Field
-                name="endpoint"
-                label="Endpoint"
-                type="url"
-                defaultValue={r2.data?.endpoint}
-              />
-              <Field
-                name="bucket"
-                label="Bucket"
-                defaultValue={r2.data?.bucket}
-              />
-              <Field
-                name="accessKey"
-                label="Access key"
-                type="password"
-                help={
-                  lang === "ar"
-                    ? "فارغ للاحتفاظ بالمفتاح الحالي"
-                    : "Leave blank to retain the existing key"
+              <AdministrationSection
+                className="wide administration-settings-group"
+                title={
+                  lang === "ar" ? "الاتصال والتخزين" : "Connection and storage"
                 }
-              />
-              <Field name="secretKey" label="Secret key" type="password" />
-              <Field name="reason" label={t("reason")} required />
+              >
+                <Field
+                  name="enabled"
+                  label={t("status")}
+                  defaultValue={String(!!r2.data?.enabled)}
+                  required
+                  options={[
+                    {
+                      value: "false",
+                      label: lang === "ar" ? "معطل" : "Disabled",
+                    },
+                    {
+                      value: "true",
+                      label: lang === "ar" ? "مفعل" : "Enabled",
+                    },
+                  ]}
+                />
+                <Field
+                  name="endpoint"
+                  label="Endpoint"
+                  type="url"
+                  defaultValue={r2.data?.endpoint}
+                />
+                <Field
+                  name="bucket"
+                  label="Bucket"
+                  defaultValue={r2.data?.bucket}
+                />
+              </AdministrationSection>
+              <AdministrationSection
+                className="wide administration-settings-group"
+                title={
+                  lang === "ar"
+                    ? "المفاتيح والتحقق"
+                    : "Credentials and verification"
+                }
+              >
+                <Field
+                  name="accessKey"
+                  label="Access key"
+                  type="password"
+                  help={
+                    lang === "ar"
+                      ? "فارغ للاحتفاظ بالمفتاح الحالي"
+                      : "Leave blank to retain the existing key"
+                  }
+                />
+                <Field name="secretKey" label="Secret key" type="password" />
+                <Field name="reason" label={t("reason")} required />
+              </AdministrationSection>
             </CommandForm>
             {r2.data?.enabled && r2.data?.credentialsConfigured && (
               <Action

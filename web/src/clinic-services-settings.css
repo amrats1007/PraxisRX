@@ -1,0 +1,119 @@
+.clinic-services-settings > .admin-section-heading {
+  margin-block-end: var(--space-4);
+}
+
+.clinic-services-settings .clinic-services-summary {
+  gap: var(--space-2) var(--space-6);
+  margin-block: 0 var(--space-4);
+}
+
+.clinic-services-summary > span {
+  color: var(--muted);
+}
+
+.clinic-services-list {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.clinic-service-editor {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.clinic-service-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
+.clinic-service-heading > strong {
+  font-size: var(--font-size-label);
+}
+
+.clinic-service-heading > .clinic-service-remove {
+  margin-inline-start: auto;
+  min-height: var(--control-height-compact);
+}
+
+.clinic-service-names {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-6);
+  min-width: 0;
+}
+
+.clinic-service-names .field,
+.clinic-service-names input {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.clinic-service-visibility {
+  justify-self: start;
+  min-height: var(--control-height-compact);
+  max-width: 100%;
+  font-size: var(--font-size-small);
+}
+
+.clinic-services-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  text-align: center;
+}
+
+.clinic-services-empty > svg {
+  color: var(--admin-accent);
+}
+
+.clinic-services-empty > h4,
+.clinic-services-empty > p {
+  margin: 0;
+}
+
+.clinic-services-empty > p {
+  max-width: 52ch;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+
+.clinic-services-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  margin-block-start: var(--space-4);
+}
+
+.clinic-services-footer > p {
+  margin: 0;
+  font-size: var(--font-size-small);
+}
+
+@media (max-width: 640px) {
+  .clinic-service-names {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .clinic-service-editor {
+    padding: var(--space-3);
+  }
+
+  .clinic-services-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

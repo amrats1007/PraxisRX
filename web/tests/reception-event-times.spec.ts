@@ -39,7 +39,13 @@ async function fixture(page: Page, lang: string, presentation: string) {
       registrationOrigin: index % 2 ? "booking" : "direct",
     }),
   );
-  rows.push({ ...rows[3], id: "missing", visitId: "missing", cancelledAt: "" });
+  rows.push({
+    ...rows[3],
+    id: "missing",
+    visitId: "missing",
+    cancelledAt: "",
+    roomEnteredAt: "",
+  });
   rows.push({
     ...rows[1],
     id: "invalid",
@@ -51,8 +57,7 @@ async function fixture(page: Page, lang: string, presentation: string) {
     id: `booking-${status}`,
     status,
   }));
-  const buildDir =
-    process.env.PRAXISRX_E2E_BUILD_DIR || resolve("dist");
+  const buildDir = process.env.PRAXISRX_E2E_BUILD_DIR || resolve("dist");
   await page.route("https://event-times.praxisrx.invalid/**", async (route) => {
     const request = route.request(),
       path = new URL(request.url()).pathname;
@@ -116,8 +121,10 @@ function Fixture(){const drafts=useRef({});return <AppContext.Provider value={{a
 for (const [lang, presentation, width] of [
   ["ar", "compact", 390],
   ["ar", "ledger", 1440],
+  ["ar", "ledger", 390],
   ["en", "compact", 1440],
   ["en", "ledger", 1440],
+  ["en", "ledger", 390],
 ] as const) {
   test(`${lang} ${presentation} event time badges follow origin time at ${width}px`, async ({
     page,
@@ -126,9 +133,47 @@ for (const [lang, presentation, width] of [
     const f = await fixture(page, lang, presentation);
     const queueRows = page.locator("[data-event-queue] tbody tr");
     await expect(queueRows).toHaveCount(6);
-    await expect(
-      queueRows.nth(0).locator(".reception-event-time-badge"),
-    ).toHaveCount(0);
+    if (presentation === "ledger") {
+      const queue = page.locator("[data-event-queue]");
+      await expect(
+        queue.getByRole("columnheader", {
+          name: lang === "ar" ? "وقت دخول الغرفة" : "Room entry time",
+          exact: true,
+          includeHidden: true,
+        }),
+      ).toHaveCount(1);
+      const columns = await queue
+        .locator("thead th")
+        .evaluateAll((cells) =>
+          cells.map((cell) => cell.getAttribute("data-column")),
+        );
+      expect(columns.indexOf("roomEntry")).toBe(columns.indexOf("slot") + 1);
+      for (let index = 0; index < 6; index++) {
+        const row = queueRows.nth(index),
+          slot = row.locator('[data-column="slot"]'),
+          entry = row.locator('[data-column="roomEntry"]');
+        await expect(slot.locator(".reception-event-time-entry")).toHaveCount(
+          0,
+        );
+        await expect(slot.locator(".reception-visit-time-badge")).toHaveCount(
+          1,
+        );
+        await expect(entry).toBeVisible();
+        if (index < 4)
+          await expect(entry.locator("time")).toHaveAttribute(
+            "datetime",
+            f.rows[index].roomEnteredAt,
+          );
+        else {
+          await expect(entry).toHaveText("—");
+          await expect(entry.locator("time")).toHaveCount(0);
+        }
+      }
+    }
+    if (presentation === "compact")
+      await expect(
+        queueRows.nth(0).locator(".reception-event-time-badge"),
+      ).toHaveCount(0);
     for (const [index, kind, label, field] of [
       [
         1,
@@ -150,26 +195,30 @@ for (const [lang, presentation, width] of [
       ],
     ] as const) {
       const row = queueRows.nth(index),
-        event = row.locator(".reception-event-time-badge");
+        event = row.locator(`.reception-event-time-${kind}`);
       await expect(event).toHaveCount(1);
       await expect(event).toHaveClass(
         new RegExp(`reception-event-time-${kind}`),
       );
-      await expect(event).toHaveAttribute("title", new RegExp(`^${label}: `));
+      await expect(event).toHaveAttribute(
+        "data-tooltip",
+        new RegExp(`^${label}: `),
+      );
       await expect(event.locator("time")).toHaveAttribute(
         "datetime",
         f.rows[index][field],
       );
-      expect(
-        await row.locator(".reception-visit-time-badge").evaluate((el) => {
-          const badge = el.closest(".reception-badge-item") || el;
-          const next = badge.nextElementSibling;
-          return !!(
-            next?.matches(".reception-event-time-badge") ||
-            next?.querySelector(".reception-event-time-badge")
-          );
-        }),
-      ).toBe(true);
+      if (presentation === "compact" || kind !== "entry")
+        expect(
+          await row.locator(".reception-visit-time-badge").evaluate((el) => {
+            const badge = el.closest(".reception-badge-item") || el;
+            const next = badge.nextElementSibling;
+            return !!(
+              next?.matches(".reception-event-time-badge") ||
+              next?.querySelector(".reception-event-time-badge")
+            );
+          }),
+        ).toBe(true);
       const expected = await page.evaluate(
         ({ at, lang }) =>
           new Intl.DateTimeFormat(
@@ -201,11 +250,15 @@ for (const [lang, presentation, width] of [
       }
     }
     for (const index of [4, 5]) {
-      const event = queueRows.nth(index).locator(".reception-event-time-badge");
+      const event = queueRows
+        .nth(index)
+        .locator(
+          `.reception-event-time-${index === 4 ? "cancellation" : "entry"}`,
+        );
       await expect(event).toHaveText("—");
       await expect(event.locator("time")).toHaveCount(0);
       await expect(event).toHaveAttribute(
-        "title",
+        "data-tooltip",
         new RegExp(lang === "ar" ? "غير مسجل$" : "Not recorded$"),
       );
     }

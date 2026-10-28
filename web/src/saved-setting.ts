@@ -35,7 +35,6 @@ export function hasSavedSetting(
     medications: "medications",
     examination: "examinationFields",
     diagnoses: "diagnoses",
-    allergens: "allergens",
     investigations: "investigations",
   };
   if (fields[applicationId])

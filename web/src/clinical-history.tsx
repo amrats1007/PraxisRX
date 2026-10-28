@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
 import { hasOperation, resourceAccess } from "./permissions";
 import { useEffect, useRef, useState } from "react";
@@ -5,11 +6,13 @@ import { ConfiguredVaccination } from "./vaccination-documentation";
 import { VaccinationEncounter } from "./vaccination-encounter";
 import {
   CirclePlus,
+  ClipboardList,
   HeartPulse,
   Info,
   ListChecks,
   Pencil,
   ShieldAlert,
+  ShieldPlus,
   Trash2,
 } from "lucide-react";
 import "./medical-history.css";
@@ -143,6 +146,16 @@ export function ClinicalProfile({
 }
 export function ProfileSummary({ profile: p }: { profile: Row }) {
   const { lang, t } = useApp();
+  const sectionLabel = (type: "allergies" | "chronic_conditions") =>
+    examinationLabel(
+      (p.historyFields || defaultMedicalHistoryFields).find(
+        (field: Row) => field.type === type,
+      ) || {
+        nameAr: type === "allergies" ? "الحساسية" : "الأمراض المزمنة",
+        nameEn: type === "allergies" ? "Allergies" : "Chronic conditions",
+      },
+      lang === "ar",
+    );
   const status = (s: string) =>
     s === "none"
       ? lang === "ar"
@@ -157,15 +170,25 @@ export function ProfileSummary({ profile: p }: { profile: Row }) {
           : "Unknown";
   return (
     <>
-      <p>
-        {examinationLabel(
-          (p.historyFields || defaultMedicalHistoryFields).find(
-            (f: Row) => f.type === "allergies",
-          ) || { nameAr: "الحساسية", nameEn: "Allergies" },
-          lang === "ar",
-        )}
-        : {status(p.allergyAssessment)}
-      </p>
+      <h3 className="medical-history-assessment-heading">
+        <ShieldPlus size={22} aria-hidden="true" />
+        {lang === "ar"
+          ? "الحساسية والأمراض المزمنة"
+          : "Allergies and chronic conditions"}
+      </h3>
+      <h4 className="medical-history-assessment-subheading">
+        <ShieldAlert
+          className="medical-history-allergy-icon"
+          size={22}
+          aria-hidden="true"
+        />
+        {sectionLabel("allergies")}
+      </h4>
+      {p.allergyAssessment === "none" && (
+        <p>
+          {sectionLabel("allergies")}: {status(p.allergyAssessment)}
+        </p>
+      )}
       <Rows
         emptyContext="clinicalAllergyEntries"
         rows={p.allergies || []}
@@ -175,15 +198,15 @@ export function ProfileSummary({ profile: p }: { profile: Row }) {
           { key: "severity", title: lang === "ar" ? "الشدة" : "Severity" },
         ]}
       />
-      <p>
-        {examinationLabel(
-          (p.historyFields || defaultMedicalHistoryFields).find(
-            (f: Row) => f.type === "chronic_conditions",
-          ) || { nameAr: "الأمراض المزمنة", nameEn: "Chronic conditions" },
-          lang === "ar",
-        )}
-        : {status(p.conditionAssessment)}
-      </p>
+      <h4 className="medical-history-assessment-subheading">
+        <HeartPulse size={22} aria-hidden="true" />
+        {sectionLabel("chronic_conditions")}
+      </h4>
+      {p.conditionAssessment !== "recorded" && (
+        <p>
+          {sectionLabel("chronic_conditions")}: {status(p.conditionAssessment)}
+        </p>
+      )}
       <Rows
         emptyContext="clinicalChronicConditionEntries"
         rows={p.chronicConditions || []}
@@ -195,6 +218,10 @@ export function ProfileSummary({ profile: p }: { profile: Row }) {
         ]}
       />
       <hr className="medical-history-section-divider" />
+      <h3 className="medical-history-general-heading">
+        <ClipboardList size={22} aria-hidden="true" />
+        {lang === "ar" ? "التاريخ المرضي" : "Medical history"}
+      </h3>
       {(p.historyFields || defaultMedicalHistoryFields)
         .filter((field: Row) => !historySection(field))
         .map((field: Row) => (
@@ -468,19 +495,25 @@ function ProfileForm({
                 </select>
               ) : (
                 <input
+                  placeholder={fieldPlaceholder(
+                    columnTitle(k, keys.includes("reaction")),
+                    k === "sinceDate" ? "date" : "text",
+                  )}
                   aria-label={columnTitle(k, keys.includes("reaction"))}
-                  list={
-                    k === "name" && keys.includes("reaction")
-                      ? "praxisrx-allergens"
-                      : undefined
-                  }
                   type={k === "sinceDate" ? "date" : "text"}
                   value={row[k] || ""}
                   required={
                     (rows.length > 1 || meaningful(row)) && k === "name"
                   }
                   pattern={k === "name" ? ".*\\S.*" : undefined}
-                  title={
+                  data-tooltip={
+                    k === "name"
+                      ? lang === "ar"
+                        ? "هذا الحقل مطلوب ولا يقبل المسافات فقط."
+                        : "This field is required and cannot contain only spaces."
+                      : undefined
+                  }
+                  aria-description={
                     k === "name"
                       ? lang === "ar"
                         ? "هذا الحقل مطلوب ولا يقبل المسافات فقط."
@@ -513,7 +546,7 @@ function ProfileForm({
                       ? "إضافة مرض مزمن جديد"
                       : "Add new chronic condition"
                 }
-                title={
+                data-tooltip={
                   keys.includes("reaction")
                     ? lang === "ar"
                       ? "إضافة حساسية جديدة"
@@ -538,7 +571,8 @@ function ProfileForm({
                 type="button"
                 className="medical-history-remove"
                 aria-label={`${lang === "ar" ? "حذف" : "Remove"}: ${row.name || i + 1}`}
-                title={lang === "ar" ? "حذف" : "Remove"}
+                data-tooltip={lang === "ar" ? "حذف" : "Remove"}
+                aria-description={lang === "ar" ? "حذف" : "Remove"}
                 onClick={() => {
                   const remaining = rows.filter((_, j) => j !== i);
                   set(
@@ -566,8 +600,8 @@ function ProfileForm({
       ariaLabel={
         section === "history"
           ? lang === "ar"
-            ? "باقي التاريخ المرضي"
-            : "Other medical history"
+            ? "التاريخ المرضي"
+            : "Medical history"
           : examinationLabel(sectionFields(section)[0], lang === "ar")
       }
       editFirst={sectionSaved(section)}
@@ -809,7 +843,10 @@ function ProfileForm({
               >
                 <h3>
                   {field.type === "allergies" ? (
-                    <ShieldAlert size={22} />
+                    <ShieldAlert
+                      className="medical-history-allergy-icon"
+                      size={22}
+                    />
                   ) : (
                     <HeartPulse size={22} />
                   )}{" "}
@@ -941,6 +978,15 @@ function ProfileForm({
   );
   return (
     <>
+      {(sectionFields("allergies").length > 0 ||
+        sectionFields("chronic_conditions").length > 0) && (
+        <h3 className="medical-history-assessment-heading">
+          <ShieldPlus size={22} aria-hidden="true" />
+          {lang === "ar"
+            ? "الحساسية والأمراض المزمنة"
+            : "Allergies and chronic conditions"}
+        </h3>
+      )}
       <div className="medical-history-assessment-forms">
         {sectionFields("allergies").length > 0 && renderForm("allergies")}
         {sectionFields("chronic_conditions").length > 0 &&
@@ -948,7 +994,8 @@ function ProfileForm({
       </div>
       <hr className="medical-history-section-divider" />
       <h3 className="medical-history-general-heading">
-        {lang === "ar" ? "باقي التاريخ المرضي" : "Other medical history"}
+        <ClipboardList size={22} aria-hidden="true" />
+        {lang === "ar" ? "التاريخ المرضي" : "Medical history"}
       </h3>
       {renderForm("history")}
     </>

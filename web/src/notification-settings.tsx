@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { ResourceLoadingText } from "./resource-loading-boundary";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Bell, Eye, History, Settings2, Users, Volume2, X } from "lucide-react";
@@ -36,6 +37,10 @@ import {
 } from "./notification-settings-model";
 import "./notification-settings.css";
 import { loadNotificationRecipientLabels } from "./notification-settings-recipients";
+import {
+  AdministrationStatus,
+  AdministrationSummary,
+} from "./administration-design";
 
 type Tab = "general" | "events" | "recipients" | "preview" | "history";
 const tabs = [
@@ -261,41 +266,44 @@ function NotificationSettingsEditor({
   };
   return (
     <Card className="notification-settings">
-      <div className="notification-settings-summary" aria-live="polite">
-        <strong>
-          {draft.enabled
-            ? ar
-              ? "الإشعارات التلقائية مفعّلة"
-              : "Automatic notifications enabled"
-            : ar
-              ? "الإشعارات التلقائية متوقفة"
-              : "Automatic notifications disabled"}
-        </strong>
-        <span>
-          {ar ? "الإصدار المحفوظ" : "Saved version"} {snapshot.version}
-        </span>
-        <span>
-          {dirty
-            ? ar
-              ? "تغييرات غير محفوظة"
-              : "Unsaved changes"
-            : ar
-              ? "الإعدادات محفوظة"
-              : "Settings saved"}
-        </span>
-        <small className="muted">
-          {ar
-            ? "تسري التغييرات المحفوظة على الأحداث التالية. تبقى صلاحية مشاهدة الحدث شرطًا لكل مستلم."
-            : "Saved changes apply to future events. Every recipient must already be entitled to see the event."}
-        </small>
-        <ChannelSummary
-          channels={
-            draft.enabled
-              ? draft.defaults
-              : { bell: false, popup: false, sound: false }
-          }
-          ar={ar}
-        />
+      <div aria-live="polite">
+        <AdministrationSummary className="notification-settings-summary">
+          <AdministrationStatus tone={draft.enabled ? "success" : "warning"}>
+            {draft.enabled
+              ? ar
+                ? "الإشعارات التلقائية مفعّلة"
+                : "Automatic notifications enabled"
+              : ar
+                ? "الإشعارات التلقائية متوقفة"
+                : "Automatic notifications disabled"}
+          </AdministrationStatus>
+          <span>
+            {ar ? "الإصدار المحفوظ" : "Saved version"}{" "}
+            <strong>{snapshot.version}</strong>
+          </span>
+          <AdministrationStatus tone={dirty ? "warning" : "success"}>
+            {dirty
+              ? ar
+                ? "تغييرات غير محفوظة"
+                : "Unsaved changes"
+              : ar
+                ? "الإعدادات محفوظة"
+                : "Settings saved"}
+          </AdministrationStatus>
+          <small className="muted">
+            {ar
+              ? "تسري التغييرات المحفوظة على الأحداث التالية. تبقى صلاحية مشاهدة الحدث شرطًا لكل مستلم."
+              : "Saved changes apply to future events. Every recipient must already be entitled to see the event."}
+          </small>
+          <ChannelSummary
+            channels={
+              draft.enabled
+                ? draft.defaults
+                : { bell: false, popup: false, sound: false }
+            }
+            ar={ar}
+          />
+        </AdministrationSummary>
       </div>
       {readError && (
         <p className="callout" role="alert">
@@ -673,6 +681,10 @@ function GeneralSettings({
             label={ar ? "مدة التنبيه بالثواني" : "Alert duration in seconds"}
           >
             <input
+              placeholder={fieldPlaceholder(
+                ar ? "مدة التنبيه بالثواني" : "Alert duration in seconds",
+                "number",
+              )}
               aria-label={
                 ar ? "مدة التنبيه بالثواني" : "Alert duration in seconds"
               }
@@ -908,6 +920,10 @@ function EventRules({
       </p>
       <Control label={ar ? "البحث في أنواع الإشعارات" : "Search event types"}>
         <input
+          placeholder={fieldPlaceholder(
+            ar ? "البحث في أنواع الإشعارات" : "Search event types",
+            "search",
+          )}
           type="search"
           aria-label={ar ? "البحث في أنواع الإشعارات" : "Search event types"}
           value={search}
@@ -1090,6 +1106,10 @@ function AccountPicker({
       <div className="notification-settings-fields">
         <Control label={ar ? "البحث عن حساب" : "Search accounts"}>
           <input
+            placeholder={fieldPlaceholder(
+              ar ? "البحث عن حساب" : "Search accounts",
+              "search",
+            )}
             type="search"
             aria-label={ar ? "البحث عن حساب" : "Search accounts"}
             value={search}

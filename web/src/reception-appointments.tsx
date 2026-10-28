@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
 import { useRegistrationSources } from "./registration-sources";
 import { useEffect, useState, type ReactNode } from "react";
@@ -366,7 +367,11 @@ export function AppointmentsPanel({
   const heading = (row: Row) => (
     <div className="reception-child-heading">
       {reorderFor(row).grip(row.id)}
-      <span className="reception-child" title={row.patientName || t("patient")}>
+      <span
+        className="reception-child"
+        data-tooltip={row.patientName || t("patient")}
+        aria-description={row.patientName || t("patient")}
+      >
         <PatientName>{row.patientName || t("patient")}</PatientName>
       </span>
     </div>
@@ -621,6 +626,7 @@ export function AppointmentsPanel({
           <label>
             {ar ? "بحث" : "Search"}
             <input
+              placeholder={fieldPlaceholder(ar ? "بحث" : "Search", "search")}
               type="search"
               maxLength={200}
               value={filters.search || ""}
@@ -631,7 +637,9 @@ export function AppointmentsPanel({
             {ar ? "مصدر الحجز" : "Booking source"}
             <select
               className="reception-booking-source"
-              title={ar ? "مصدر الحجز" : "Booking source"}
+              data-tooltip={ar ? "مصدر الحجز" : "Booking source"}
+              aria-description={ar ? "مصدر الحجز" : "Booking source"}
+              aria-label={ar ? "مصدر الحجز" : "Booking source"}
               value={filters.source || "all"}
               onChange={(event) =>
                 change(

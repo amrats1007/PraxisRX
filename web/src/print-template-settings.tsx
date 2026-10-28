@@ -1,9 +1,24 @@
 import { hasOperation } from "./permissions";
 import { useApplicationMutation } from "./application-access";
 import { useState } from "react";
+import {
+  AdministrationStatus,
+  AdministrationSummary,
+  useAdministrationDesign,
+} from "./administration-design";
+import {
+  CheckCircle2,
+  ClipboardCheck,
+  Download,
+  Eye,
+  FileImage,
+  FileText,
+  LayoutTemplate,
+  Plus,
+  Printer,
+} from "lucide-react";
 import { api, downloadCommand, field, parse, type Row } from "./api";
 import {
-  Badge,
   Card,
   CommandForm,
   date,
@@ -22,10 +37,13 @@ import {
   PrintFormattingControls,
 } from "./print-formatting-controls";
 import "./prescription.css";
+import "./print-template-settings.css";
 
 export function PrintLayouts() {
   const { t, lang, notify, changed, online, actor } = useApp(),
     ar = lang === "ar";
+  const administrationDesign = useAdministrationDesign();
+  const Summary = administrationDesign ? AdministrationSummary : "div";
   const applicationWritable = useApplicationMutation("print-templates");
   const templates = useResource<Row[]>("/staff/print-templates");
   const [selected, setSelected] = useState<Row | null>(null);
@@ -35,6 +53,9 @@ export function PrintLayouts() {
   const [medicines, setMedicines] = useState<Row[]>([]);
   const [instructions, setInstructions] = useState("");
   const [ready, setReady] = useState("");
+  const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
+    null,
+  );
   const catalog = useResource<Row>(
     layout ? "/staff/clinical-master-data" : null,
   );
@@ -53,47 +74,180 @@ export function PrintLayouts() {
     setName(row.name);
     setReady("");
   };
-  return (
+  const status = (value: string) =>
+    value === "published"
+      ? ar
+        ? "متاح للطبيب"
+        : "Published"
+      : value === "draft"
+        ? ar
+          ? "مسودة"
+          : "Draft"
+        : value;
+  const statusContent = (value: string) => (
     <>
-      <Card title={ar ? "قوالب الطباعة" : "Print layouts"}>
+      {value === "published" ? (
+        <CheckCircle2 size={14} aria-hidden="true" />
+      ) : (
+        <FileText size={14} aria-hidden="true" />
+      )}
+      {status(value)}
+    </>
+  );
+  const statusBadge = (value: string) =>
+    administrationDesign ? (
+      <AdministrationStatus
+        tone={value === "published" ? "success" : "neutral"}
+      >
+        {statusContent(value)}
+      </AdministrationStatus>
+    ) : (
+      <span className="print-template-status" data-status={value}>
+        {statusContent(value)}
+      </span>
+    );
+  return (
+    <div
+      className={`print-template-settings${administrationDesign ? " administration-print-templates" : ""}`}
+    >
+      <Card
+        className="print-template-library"
+        title={ar ? "قوالب الطباعة" : "Print templates"}
+        aside={
+          <button
+            type="button"
+            className="primary print-template-new"
+            disabled={
+              !applicationWritable || !hasOperation(actor, "printing.create")
+            }
+            onClick={() => {
+              setSelected(null);
+              setLayout(newPrescriptionLayout());
+              setName("");
+              setReady("");
+            }}
+          >
+            <Plus size={18} aria-hidden="true" />
+            {t("new")}
+          </button>
+        }
+      >
+        {templates.data && templates.data.length > 0 && (
+          <Summary className="print-template-library-summary">
+            <span>
+              <LayoutTemplate size={16} aria-hidden="true" />
+              <strong>{templates.data.length}</strong>
+              {ar ? "قالب" : "layouts"}
+            </span>
+            <span>
+              <span className="print-template-dot" />
+              <strong>
+                {
+                  templates.data.filter((row) => row.status === "published")
+                    .length
+                }
+              </strong>
+              {ar ? "متاح للطبيب" : "published"}
+            </span>
+            <span>
+              <FileText size={16} aria-hidden="true" />
+              <strong>
+                {templates.data.filter((row) => row.status === "draft").length}
+              </strong>
+              {ar ? "مسودة" : "drafts"}
+            </span>
+          </Summary>
+        )}
         <State resource={templates}>
           <Rows
             emptyContext="printLayouts"
             rows={templates.data || []}
             onSelect={choose}
+            selectedId={selected?.id || ""}
+            scrollLabel={ar ? "قائمة قوالب الطباعة" : "Print template list"}
             columns={[
-              { key: "name", title: t("name") },
+              {
+                key: "name",
+                title: t("name"),
+                render: (row) => (
+                  <span className="print-template-name">
+                    <FileText size={18} aria-hidden="true" />
+                    <strong>{row.name}</strong>
+                  </span>
+                ),
+              },
               {
                 key: "status",
                 title: t("status"),
-                render: (row) => <Badge>{row.status}</Badge>,
+                render: (row) => statusBadge(row.status),
               },
               { key: "version", title: t("version") },
               {
                 key: "testedAt",
                 title: ar ? "اختبار الطباعة" : "Physical test",
-                render: (row) => date(field(row, "testedAt"), lang),
+                render: (row) =>
+                  row.testedAt ? (
+                    <bdi>{date(field(row, "testedAt"), lang)}</bdi>
+                  ) : (
+                    <span className="muted">
+                      {ar ? "لم يُختبر بعد" : "Not tested yet"}
+                    </span>
+                  ),
               },
             ]}
           />
         </State>
-        <button
-          disabled={
-            !applicationWritable || !hasOperation(actor, "printing.create")
-          }
-          onClick={() => {
-            setSelected(null);
-            setLayout(newPrescriptionLayout());
-            setName("");
-            setReady("");
-          }}
-        >
-          {t("new")}
-        </button>
       </Card>
+      {!layout && (templates.data?.length || 0) > 0 && (
+        <div className="print-template-selection-prompt">
+          <h2>{ar ? "اختر قالبًا للبدء" : "Choose a layout to get started"}</h2>
+          <p>
+            {hasOperation(actor, "printing.create")
+              ? ar
+                ? "افتح أحد القوالب لمراجعة تنسيقه ومعاينته، أو أضف قالبًا جديدًا من الأعلى."
+                : "Open a layout to review its formatting and preview, or add a new layout above."
+              : ar
+                ? "افتح أحد القوالب لمراجعة تنسيقه ومعاينته."
+                : "Open a layout to review its formatting and preview."}
+          </p>
+        </div>
+      )}
       {layout && (
         <div className="print-layout">
-          <Card title={selected?.name || t("new")}>
+          <Card className="print-template-editor">
+            <div className="print-template-editor-header">
+              <div className="print-template-editor-heading">
+                <span className="print-template-heading-icon">
+                  <Printer size={23} aria-hidden="true" />
+                </span>
+                <div>
+                  <h2>
+                    {selected?.name ||
+                      (ar ? "قالب طباعة جديد" : "New print layout")}
+                  </h2>
+                  <div className="print-template-editor-meta">
+                    {statusBadge(selected?.status || "draft")}
+                    {selected && (
+                      <span>
+                        {t("version")} <bdi>{selected.version}</bdi>
+                      </span>
+                    )}
+                    {dirty && (
+                      <span className="print-template-unsaved">
+                        {ar ? "تعديلات غير محفوظة" : "Unsaved changes"}
+                      </span>
+                    )}
+                    <span>
+                      {ar ? "التنسيق والمعاينة" : "Formatting & preview"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div
+                className="print-template-header-actions"
+                ref={setActionsTarget}
+              />
+            </div>
             <div className="print-template-designer">
               <div className="print-template-editor-column">
                 <CommandForm
@@ -101,6 +255,8 @@ export function PrintLayouts() {
                   editFirst={!!selected}
                   editKey={`${selected?.id}:${selected?.version}`}
                   reset={false}
+                  className="print-template-editor-form"
+                  actionsTarget={actionsTarget}
                   onCancel={() => {
                     if (selected) choose(selected);
                   }}
@@ -127,14 +283,24 @@ export function PrintLayouts() {
                     changed();
                   }}
                 >
-                  <Field
-                    name="name"
-                    label={t("name")}
-                    required
-                    defaultValue={name}
-                    onValue={setName}
-                  />
+                  <div className="print-template-identity">
+                    <h3>
+                      <FileText size={19} aria-hidden="true" />
+                      {ar ? "بيانات القالب" : "Layout details"}
+                    </h3>
+                    <Field
+                      name="name"
+                      label={t("name")}
+                      required
+                      defaultValue={name}
+                      onValue={setName}
+                    />
+                  </div>
                   <div className="wide print-reference-upload">
+                    <h3>
+                      <FileImage size={19} aria-hidden="true" />
+                      {ar ? "ورق الروشتة" : "Prescription paper"}
+                    </h3>
                     <label className="field">
                       <span>
                         {ar
@@ -184,14 +350,17 @@ export function PrintLayouts() {
                   />
                 </CommandForm>
                 {dirty && (
-                  <p className="muted">
+                  <p className="print-template-draft-notice">
                     {ar
                       ? "المعاينة تعرض تعديلاتك الحالية. احفظها كإصدار جديد لاعتمادها للطبيب."
                       : "The preview shows your current changes. Save a new revision to make it available to the doctor."}
                   </p>
                 )}
                 <section className="print-preview-inputs">
-                  <h3>{ar ? "بيانات المعاينة" : "Preview examples"}</h3>
+                  <h3>
+                    <Eye size={19} aria-hidden="true" />
+                    {ar ? "بيانات المعاينة" : "Preview examples"}
+                  </h3>
                   <p className="muted">
                     {ar
                       ? "اختر أدوية وجرعات وتعليمات لتجربة التنسيق. هذه البيانات مؤقتة ولا تُحفظ في القالب أو ملف مريض."
@@ -221,22 +390,43 @@ export function PrintLayouts() {
                 </section>
               </div>
               <aside
-                className="prescription-preview-panel"
+                className="prescription-preview-panel print-template-preview"
                 data-ready={ready === previewKey}
               >
-                <h3>{ar ? "معاينة الروشتة" : "Prescription preview"}</h3>
-                <PrescriptionPreview
-                  template={{
-                    ...selected,
-                    id: selected?.id || "",
-                    body: layout,
-                  }}
-                  values={values}
-                  medicines={medicines}
-                  previewKey={previewKey}
-                  onReady={setReady}
-                />
+                <div className="print-template-preview-heading">
+                  <h3>
+                    <Eye size={19} aria-hidden="true" />
+                    {ar ? "معاينة الروشتة" : "Prescription preview"}
+                  </h3>
+                  <span>{ar ? "معاينة مباشرة" : "Live preview"}</span>
+                </div>
+                <p className="print-template-paper-size">
+                  <bdi dir="ltr">
+                    {layout.widthMm} × {layout.heightMm} mm
+                  </bdi>
+                </p>
+                <div
+                  className="print-template-preview-stage"
+                  role="region"
+                  aria-label={
+                    ar ? "صفحات معاينة الروشتة" : "Prescription preview pages"
+                  }
+                  tabIndex={0}
+                >
+                  <PrescriptionPreview
+                    template={{
+                      ...selected,
+                      id: selected?.id || "",
+                      body: layout,
+                    }}
+                    values={values}
+                    medicines={medicines}
+                    previewKey={previewKey}
+                    onReady={setReady}
+                  />
+                </div>
                 <button
+                  className="print-template-download"
                   disabled={
                     !online ||
                     ready !== previewKey ||
@@ -257,6 +447,7 @@ export function PrintLayouts() {
                     ).catch((e) => notify(e.message, true))
                   }
                 >
+                  <Download size={18} aria-hidden="true" />
                   {ar
                     ? "تنزيل نسخة اختبار الطباعة"
                     : "Download a print-test copy"}
@@ -264,7 +455,8 @@ export function PrintLayouts() {
               </aside>
             </div>
             {selected?.status === "published" && !dirty && (
-              <p className="muted">
+              <p className="print-template-published-note">
+                <CheckCircle2 size={18} aria-hidden="true" />
                 {ar
                   ? "هذا القالب متاح للطبيب. أي تعديل يُحفظ في إصدار جديد."
                   : "This layout is available to the doctor. Changes are saved in a new revision."}
@@ -273,6 +465,7 @@ export function PrintLayouts() {
             {selected?.status === "draft" && !dirty && (
               <details open className="print-template-publication">
                 <summary>
+                  <ClipboardCheck size={20} aria-hidden="true" />
                   {ar
                     ? "إتاحة القالب للطبيب"
                     : "Make layout available to the doctor"}
@@ -335,6 +528,6 @@ export function PrintLayouts() {
           </Card>
         </div>
       )}
-    </>
+    </div>
   );
 }

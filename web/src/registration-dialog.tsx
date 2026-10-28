@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { useEffect, useRef, useState } from "react";
 import { westernDigits } from "./i18n";
 import { orderedMeasurementFields } from "./measurement-order";
@@ -2286,7 +2287,6 @@ function RegularRegistrationDialog({
                       disabled={!!pinned && !editingBooking}
                       onChange={(e) => edited({ visitType: e.target.value })}
                     >
-                      <option value="">—</option>
                       {types
                         .filter((type) => type.enabled !== false)
                         .map((type) => (
@@ -2339,6 +2339,7 @@ function RegularRegistrationDialog({
                         : "Registration / booking source"}
                     </span>
                     <RegistrationSourceSelect
+                      showPlaceholder={false}
                       label={
                         ar
                           ? "مصدر التسجيل / الحجز"
@@ -2366,6 +2367,10 @@ function RegularRegistrationDialog({
                   <label className="field wide registration-doctor-note-field">
                     <span>{ar ? "ملاحظة للطبيب" : "Note to doctor"}</span>
                     <textarea
+                      placeholder={fieldPlaceholder(
+                        ar ? "ملاحظة للطبيب" : "Note to doctor",
+                        "textarea",
+                      )}
                       aria-label={ar ? "ملاحظة للطبيب" : "Note to doctor"}
                       rows={1}
                       value={fields.doctorNote ?? pinned?.doctorNote ?? ""}
@@ -2421,9 +2426,10 @@ function RegularRegistrationDialog({
                 className="reception-dialog-fields"
                 disabled={!applicationWritable("intake")}
               >
-                <label className="field wide">
+                <label className="field wide registration-complaint-field">
                   <span>{ar ? "الشكوى الرئيسية" : "Chief complaint"}</span>
-                  <input
+                  <textarea
+                    rows={3}
                     aria-label={ar ? "الشكوى الرئيسية" : "Chief complaint"}
                     placeholder={
                       ar

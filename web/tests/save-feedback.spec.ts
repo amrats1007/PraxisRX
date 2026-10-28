@@ -97,7 +97,7 @@ async function feedbackFixture(page: Page, view: View, lang: "ar" | "en") {
         function Fixture(){
           const [refresh,setRefresh]=useState(0);
           window.refreshSaveFeedback=()=>setRefresh(n=>n+1);
-          const app={lang,t:k=>dictionary[lang][k]||k,actor:{id:'owner',portal:'staff',permissions:['*']},
+          const app={lang,t:k=>dictionary[lang][k]||k,actor:{id:'owner',portal:'staff',permissions:['*'],applicationLevels:{intake:3,chat:3}},
             online:true,refresh,epochs:{},accessRevision:0,receptionAccessPending:false,receptionDrafts,drafts,
             workflowContext:{patientId:'child',patientName:'Synthetic child'},changed:()=>setRefresh(n=>n+1),notify:()=>{}};
           return <AppContext.Provider value={app}>{view==='intake'?

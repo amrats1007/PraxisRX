@@ -1,8 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+import { openApplicationStates } from "./helpers/application-access-fixture";
 
 test.use({ serviceWorkers: "block" });
 
 async function administration(page: Page, path: string, permissions: string[]) {
+  await serveRegistrationBuild(page);
   await page.addInitScript(() =>
     localStorage.setItem("praxisrx-language", "en"),
   );
@@ -34,6 +37,8 @@ async function administration(page: Page, path: string, permissions: string[]) {
         },
         csrf: "fixture",
       };
+    else if (url.pathname.endsWith("/application-access"))
+      data = openApplicationStates(permissions);
     else if (url.pathname.endsWith("/patients"))
       data = [{ id: "child", name: "Test child" }];
     else if (url.pathname.endsWith("/stock"))
@@ -103,9 +108,9 @@ async function administration(page: Page, path: string, permissions: string[]) {
           outstandingMinor: 2000,
           accountBalanceMinor: -1000,
         },
-        diagnoses: [{ label: "Test diagnosis", stage: "signed", count: 2 }],
+        diagnoses: [{ label: "Test diagnosis", stage: "saved", count: 2 }],
         doctorWorkload: [
-          { actorName: "Test doctor", finalizedVisits: 3, signedRecords: 3 },
+          { actorName: "Test doctor", finishedVisits: 3, savedRecords: 3 },
         ],
         vaccinations: {
           byProduct: [
@@ -130,30 +135,25 @@ async function administration(page: Page, path: string, permissions: string[]) {
     await route.fulfill({ json: { data } });
   });
   await page.goto("/staff/admin/" + path);
+  await expect(
+    page.locator(".administration-home, .administration-application"),
+  ).toBeVisible({ timeout: 15000 });
   return { reads, readURLs, writes };
 }
 
-test("payment review requests only its financial resource", async ({
+test("retired payment review returns to administration without financial requests", async ({
   page,
 }) => {
-  const { reads, readURLs } = await administration(page, "payments", [
+  const { reads } = await administration(page, "payments", [
     "refunds.approve",
     "patients.read",
     "payments.record",
   ]);
-  await expect(
-    page.getByRole("heading", { name: "Settled payments", exact: true }),
-  ).toBeVisible();
-  await expect.poll(() => reads).toContain("/api/v1/staff/payments");
-  await page
-    .getByRole("combobox", { name: "Patient", exact: true })
-    .selectOption("child");
-  await expect
-    .poll(() => readURLs)
-    .toContain("/api/v1/staff/payments?patientId=child");
+  await expect(page).toHaveURL(/\/staff\/admin$/);
+  await expect(page.locator(".administration-home")).toBeVisible();
   expect(
     reads.some((path) =>
-      /\/(refunds|charges|transfer-reports|register|workflow-settings|visits)$/.test(
+      /\/(payments|refunds|charges|patients|transfer-reports|register|workflow-settings|visits)$/.test(
         path,
       ),
     ),
@@ -166,115 +166,30 @@ test("payment review requests only its financial resource", async ({
   ).toHaveCount(0);
 });
 
-test("refund-only manager does not load patient or payment selectors", async ({
+test("a refund-only manager has no remaining administration applications", async ({
   page,
 }) => {
   const { reads } = await administration(page, "refunds", ["refunds.approve"]);
+  await expect(page).toHaveURL(/\/staff\/admin$/);
+  await expect(page.locator(".administration-tool")).toHaveCount(0);
   await expect(
-    page.getByRole("heading", { name: "Refund requests", exact: true }),
+    page.getByText(
+      "This account has no available administrative tasks. Contact the clinic administrator.",
+    ),
   ).toBeVisible();
-  await expect.poll(() => reads).toContain("/api/v1/staff/refunds");
   expect(
     reads.some((path) =>
-      /\/(patients|payments|charges|transfer-reports|register|workflow-settings)$/.test(
+      /\/(refunds|patients|payments|charges|transfer-reports|register|workflow-settings)$/.test(
         path,
       ),
     ),
   ).toBe(false);
 });
 
-test("container management excludes reconciliation and waste actions", async ({
-  page,
-}) => {
-  await administration(page, "containers", ["stock.manage"]);
-  await expect(
-    page.getByRole("heading", { name: "Containers", exact: true }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "container", exact: true }).click();
-  await expect(page.locator('select[name="action"] option')).toHaveText([
-    "—",
-    "Open",
-    "Quarantine",
-    "Release",
-  ]);
-  await expect(
-    page.getByRole("heading", { name: "Add product", exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("heading", { name: "Recorded discrepancies", exact: true }),
-  ).toHaveCount(0);
-  await expect(page.locator('input[name="quantity"]')).toHaveCount(0);
-});
-
-test("receipt management shows existing lots without product or container tools", async ({
-  page,
-}) => {
-  const { reads } = await administration(page, "stock-receipts", [
-    "stock.manage",
-  ]);
-  await expect(
-    page.getByRole("heading", { name: "Receive stock", exact: true }),
-  ).toBeVisible();
-  await expect(page.getByText("LOT-1", { exact: true })).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Add product", exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("heading", { name: "Containers", exact: true }),
-  ).toHaveCount(0);
-  expect(reads).not.toContain("/api/v1/staff/stock/movements");
-});
-
-test("stock reconciliation provides adjustment and discrepancy resolution only", async ({
-  page,
-}) => {
-  await administration(page, "stock-reconciliation", ["stock.manage"]);
-  await expect(
-    page.getByRole("heading", { name: "Recorded discrepancies", exact: true }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "container", exact: true }).click();
-  await expect(page.locator('select[name="action"] option')).toHaveText([
-    "—",
-    "Count adjustment",
-  ]);
-  await expect(
-    page.getByRole("heading", { name: "Receive stock", exact: true }),
-  ).toHaveCount(0);
-});
-
-test("stock movements show the ledger and submit waste to the existing container endpoint", async ({
-  page,
-}) => {
-  const { reads, writes } = await administration(page, "stock-movements", [
-    "stock.manage",
-  ]);
-  await expect(
-    page.getByText("Received delivery", { exact: true }),
-  ).toBeVisible();
-  expect(reads).toContain("/api/v1/staff/stock/movements");
-  await page.getByRole("button", { name: "container", exact: true }).click();
-  await page.locator('select[name="action"]').selectOption("waste");
-  await page.locator('input[name="quantity"]').fill("1");
-  await page.locator('input[name="reason"]').fill("Broken container");
-  await page
-    .locator("form")
-    .filter({ has: page.locator('select[name="action"]') })
-    .getByRole("button", { name: "Save", exact: true })
-    .click();
-  await expect
-    .poll(() => writes)
-    .toContainEqual({
-      path: "/api/v1/staff/stock/containers/container/waste",
-      body: { version: 1, quantity: 1, reason: "Broken container" },
-    });
-});
-
 for (const [path, heading, exported] of [
   ["report-visits", "Visits", "appointments"],
   ["report-queue", "Queue and room occupancy", "queue"],
-  ["report-finance", "Charges and advance credits", "financial"],
-  ["report-clinical", "Signed diagnoses", "diagnoses"],
-  ["report-stock", "Inventory unit flow", "inventory"],
+  ["report-clinical", "Saved diagnoses", "diagnoses"],
 ]) {
   test(`${path} shows its report and supported export options only`, async ({
     page,
@@ -286,20 +201,23 @@ for (const [path, heading, exported] of [
     await expect(
       page.locator(`select[name="report"] option[value="${exported}"]`),
     ).toHaveCount(1);
-    if (path !== "report-finance")
-      await expect(
-        page.getByRole("heading", {
-          name: "Charges and advance credits",
-          exact: true,
-        }),
-      ).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", {
+        name: "Charges and advance credits",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await expect(
+      page.locator(
+        'select[name="report"] option:is([value="financial"], [value="payments"], [value="charges"], [value="refunds"], [value="outstanding"], [value="allocations"], [value="inventory"], [value="stock-movements"], [value="stock-flow"], [value="discrepancies"])',
+      ),
+    ).toHaveCount(0);
     if (path !== "report-clinical")
       await expect(
-        page.getByRole("heading", { name: "Signed diagnoses", exact: true }),
+        page.getByRole("heading", { name: "Saved diagnoses", exact: true }),
       ).toHaveCount(0);
-    if (path !== "report-stock")
-      await expect(
-        page.getByRole("heading", { name: "Inventory unit flow", exact: true }),
-      ).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: "Inventory unit flow", exact: true }),
+    ).toHaveCount(0);
   });
 }

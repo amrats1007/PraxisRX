@@ -269,7 +269,7 @@ for (const lang of ["ar", "en"] as const) {
       const label = lang === "ar" ? ar : en;
       const button = await rowAction(page, current, action, label);
       await expect(button).toBeVisible();
-      await expect(button).toHaveAttribute("title", label);
+      await expect(button).toHaveAttribute("data-tooltip", label);
       await expect(button.locator("svg")).toHaveCount(1);
       await button.click();
       await expect

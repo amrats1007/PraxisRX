@@ -137,7 +137,11 @@ func prescriptionFlowPages(l Layout, values map[string]string, medicines ...[]Pr
 			if medicineField.RTL {
 				column = flow.MedicinesPerRow - 1 - column
 			}
-			lines, err := shape(*medicineField, text, flow.StartX+float64(column)*(columnWidth+prescriptionColumnGap), columnWidth)
+			field := *medicineField
+			if len(medicines) > 0 && medicines[0] != nil {
+				field.directionPrefix = medicineMarkerPrefix(style, i)
+			}
+			lines, err := shape(field, text, flow.StartX+float64(column)*(columnWidth+prescriptionColumnGap), columnWidth)
 			if err != nil {
 				return nil, err
 			}
@@ -268,7 +272,7 @@ func prescriptionFlowPages(l Layout, values map[string]string, medicines ...[]Pr
 	return pages, nil
 }
 
-func formattedMedicineText(style PrescriptionStyle, medicine PrescriptionMedicine, index int) string {
+func medicineMarkerPrefix(style PrescriptionStyle, index int) string {
 	prefix := ""
 	switch style.Marker {
 	case "bullet":
@@ -278,7 +282,11 @@ func formattedMedicineText(style PrescriptionStyle, medicine PrescriptionMedicin
 	case "rx":
 		prefix = "Rx / "
 	}
-	text := prefix + medicine.printName(style.MedicineLanguage)
+	return prefix
+}
+
+func formattedMedicineText(style PrescriptionStyle, medicine PrescriptionMedicine, index int) string {
+	text := medicineMarkerPrefix(style, index) + medicine.printName(style.MedicineLanguage)
 	if details := medicine.printDetails(style.DoseLanguage); details != "" {
 		if style.DetailsOnNewLine {
 			text += "\n" + details

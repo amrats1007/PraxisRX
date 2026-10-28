@@ -233,7 +233,8 @@ export function InvestigationPicker() {
                   <span
                     className="investigation-picker-code"
                     dir="auto"
-                    title={item.code}
+                    data-tooltip={item.code}
+                    aria-description={item.code}
                   >
                     {item.code}
                   </span>

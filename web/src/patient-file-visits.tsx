@@ -5,7 +5,6 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
   UserRound,
 } from "lucide-react";
 import type { Row } from "./api";
@@ -27,7 +26,6 @@ export function PatientFileVisits({
   patientNumber,
   clinic,
   onVisit,
-  onOpen,
   children,
 }: {
   patientId: string;
@@ -35,7 +33,6 @@ export function PatientFileVisits({
   patientNumber: string;
   clinic: Row;
   onVisit: (visit: Row) => void;
-  onOpen?: (visit: Row) => void;
   children: ReactNode;
 }) {
   const { actor, lang, receptionAccessPending } = useApp();
@@ -211,16 +208,6 @@ export function PatientFileVisits({
                     : "Records retain the original visit identity."}
                 </p>
               </div>
-              {selected && onOpen && (
-                <button
-                  type="button"
-                  className="primary"
-                  onClick={() => onOpen(selected)}
-                >
-                  <ExternalLink size={17} aria-hidden="true" />
-                  {ar ? "فتح الزيارة" : "Open visit"}
-                </button>
-              )}
             </header>
             <div className="file-visit-record-list">
               {selected && (
@@ -266,7 +253,7 @@ export function PatientFileVisits({
                         selected.notes,
                       ],
                       [
-                        ar ? "ملاحظات الطبيب" : "Doctor notes",
+                        ar ? "ملاحظة للطبيب" : "Note for the doctor",
                         selected.doctorNote,
                       ],
                       [

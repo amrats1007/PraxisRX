@@ -377,6 +377,18 @@ export function DoctorCollections({ clinic }: { clinic: Row }) {
           "A clear overview of clinic visits, payments and refunds.",
         )}
       />
+      <div className="collections-actions">
+        <button disabled={!ready} onClick={printReport}>
+          <Printer size={17} />
+          {text("طباعة التقرير", "Print report")}
+        </button>
+        <button disabled={!ready || exporting} onClick={exportReport}>
+          <Download size={17} />
+          {exporting
+            ? text("جارٍ التصدير…", "Exporting…")
+            : text("تصدير Excel", "Export Excel")}
+        </button>
+      </div>
       <div className="collections-period">
         <div className="collections-presets">
           {[
@@ -436,18 +448,6 @@ export function DoctorCollections({ clinic }: { clinic: Row }) {
           {periodError}
         </p>
       )}
-      <div className="collections-actions">
-        <button disabled={!ready} onClick={printReport}>
-          <Printer size={17} />
-          {text("طباعة التقرير", "Print report")}
-        </button>
-        <button disabled={!ready || exporting} onClick={exportReport}>
-          <Download size={17} />
-          {exporting
-            ? text("جارٍ التصدير…", "Exporting…")
-            : text("تصدير Excel", "Export Excel")}
-        </button>
-      </div>
       <State resource={resource}>
         {report && (
           <>
@@ -594,10 +594,13 @@ export function DoctorCollections({ clinic }: { clinic: Row }) {
                         <tr key={g.id}>
                           <td>
                             <button
-                              className="link"
+                              type="button"
+                              className="collections-type-filter"
+                              aria-pressed={filters.type === g.id}
                               onClick={() => setFilter("type", g.id)}
                             >
-                              {typeName(g.id)}
+                              <Stethoscope size={15} aria-hidden="true" />
+                              <bdi>{typeName(g.id)}</bdi>
                             </button>
                           </td>
                           <td>{g.rows.length}</td>
@@ -939,12 +942,13 @@ export function DoctorCollections({ clinic }: { clinic: Row }) {
                             {r.unpaidMinor ? money(r.unpaidMinor, lang) : "—"}
                           </td>
                           <td>{methodName(r.paymentMethod)}</td>
-                          <td>
+                          <td className="collections-row-action">
                             <button
-                              className="link"
+                              type="button"
+                              className="collections-view-details"
                               onClick={() => setSelected(r as CollectionVisit)}
                             >
-                              <Eye size={14} />
+                              <Eye size={16} aria-hidden="true" />
                               {text("التفاصيل", "Details")}
                             </button>
                           </td>

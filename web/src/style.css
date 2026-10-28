@@ -224,7 +224,8 @@ fieldset {
   min-width: 0;
   text-align: start;
 }
-.field > span {
+.field > span,
+.holiday-date-field > label {
   font-size: var(--font-size-label);
   line-height: var(--line-label);
   font-weight: 600;

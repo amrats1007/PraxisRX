@@ -17,7 +17,6 @@ for (const id of [
   "allergy-conditions",
   "vaccinations",
   "diagnoses",
-  "allergens",
   "investigations",
   "policies",
   "notifications",

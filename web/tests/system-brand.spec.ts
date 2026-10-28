@@ -79,7 +79,7 @@ test("system symbol survives the first offline theme switch without caching API 
   ).toEqual([]);
 
   // The dark image has never been displayed in this fresh browser context.
-  await page.getByTitle("Appearance", { exact: true }).click();
+  await page.getByRole("button", { name: "Appearance", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(symbol).toHaveAttribute(
     "src",

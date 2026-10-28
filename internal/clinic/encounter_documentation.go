@@ -66,6 +66,7 @@ func normalizeEncounter(ctx context.Context, tx *sql.Tx, kind string, raw json.R
 	}
 	id := textField(body, "diagnosisId")
 	var selected config.MasterItem
+	categorySaved := false
 	if source != "" {
 		var previousRaw string
 		if err := tx.QueryRowContext(ctx, "SELECT body FROM records WHERE id=?", source).Scan(&previousRaw); err != nil {
@@ -73,10 +74,11 @@ func normalizeEncounter(ctx context.Context, tx *sql.Tx, kind string, raw json.R
 		}
 		var previous map[string]any
 		if json.Unmarshal([]byte(previousRaw), &previous) == nil && textField(previous, "diagnosisId") == id {
-			selected = config.MasterItem{ID: id, NameAr: textField(previous, "diagnosisNameAr"), NameEn: textField(previous, "diagnosisNameEn"), Code: textField(previous, "diagnosisCode")}
+			selected = config.MasterItem{ID: id, NameAr: textField(previous, "diagnosisNameAr"), NameEn: textField(previous, "diagnosisNameEn"), Code: textField(previous, "diagnosisCode"), Category: textField(previous, "diagnosisCategory")}
+			_, categorySaved = previous["diagnosisCategory"]
 		}
 	}
-	if selected.NameAr == "" || selected.NameEn == "" {
+	if selected.NameAr == "" || selected.NameEn == "" || !categorySaved {
 		var catalogRaw string
 		err := tx.QueryRowContext(ctx, "SELECT value FROM settings WHERE key='clinicalMasterData'").Scan(&catalogRaw)
 		if err != nil && err != sql.ErrNoRows {
@@ -87,8 +89,12 @@ func normalizeEncounter(ctx context.Context, tx *sql.Tx, kind string, raw json.R
 			return nil, core.E("invalid_configuration", 409)
 		}
 		for _, item := range catalog.Diagnoses {
-			if item.ID == id && item.Enabled {
-				selected = item
+			if item.ID == id {
+				if selected.NameAr != "" && selected.NameEn != "" {
+					selected.Category = item.Category
+				} else if item.Enabled {
+					selected = item
+				}
 				break
 			}
 		}
@@ -99,6 +105,7 @@ func normalizeEncounter(ctx context.Context, tx *sql.Tx, kind string, raw json.R
 	body["diagnosisNameAr"] = selected.NameAr
 	body["diagnosisNameEn"] = selected.NameEn
 	body["diagnosisCode"] = selected.Code
+	body["diagnosisCategory"] = selected.Category
 	body["description"] = strings.TrimSpace(textField(body, "description"))
 	return json.RawMessage(core.JSON(body)), nil
 }

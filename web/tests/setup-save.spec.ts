@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+import { expectFieldHints } from "./helpers/field-hint-checks";
 test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
 // These tests fulfill API requests with synthetic responses. A production
@@ -68,6 +69,7 @@ async function initialSetupFixture(
   });
   await page.goto("/");
   await expect(page.locator(".setup-page")).toBeVisible();
+  await expectFieldHints(page.locator(".setup-page"));
   return calls;
 }
 

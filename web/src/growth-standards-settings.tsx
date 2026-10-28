@@ -1,3 +1,12 @@
+import { fieldPlaceholder } from "./field-placeholder";
+import {
+  AdministrationEditorLayout,
+  AdministrationSummary,
+  AdministrationStatus,
+  AdministrationSection,
+  AdministrationToolbar,
+} from "./administration-design";
+import "./administration-catalogs.css";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Copy, Plus, Save, Trash2 } from "lucide-react";
 import { api, ApiError, type Row } from "./api";
@@ -292,7 +301,22 @@ export function GrowthStandardsSettings({
       : "");
   return (
     <Card className="growth-standards-settings">
-      <form onSubmit={submit} noValidate>
+      <form className="admin-form" onSubmit={submit} noValidate>
+        <AdministrationSummary>
+          <span>
+            <strong>{references.length}</strong> {ar ? "مراجع" : "references"}
+          </span>
+          <AdministrationStatus tone="neutral">
+            {ar
+              ? "المراجع الرسمية للعرض فقط"
+              : "Official references are read-only"}
+          </AdministrationStatus>
+          {dirty && (
+            <AdministrationStatus tone="warning">
+              {ar ? "تغييرات غير محفوظة" : "Unsaved changes"}
+            </AdministrationStatus>
+          )}
+        </AdministrationSummary>
         <div className="growth-standards-heading">
           <p className="muted">
             {ar
@@ -300,88 +324,96 @@ export function GrowthStandardsSettings({
               : "Choose display defaults and manage custom references. Saved settings are used in the Growth tab."}
           </p>
         </div>
-        <div className="form-grid growth-standards-defaults">
-          <label className="field">
-            <span>{ar ? "المرجع الافتراضي" : "Default reference"}</span>
-            <select
-              value={draft.defaultReference}
-              disabled={!maySetDefaults}
-              onChange={(e) =>
-                setDraft({ ...draft, defaultReference: e.target.value })
-              }
-            >
-              {availableGrowthReferences(draft).map((reference) => (
-                <option key={reference.id} value={reference.id}>
-                  {label(reference)}
-                  {reference.official ? "" : ar ? " (خاص)" : " (Custom)"}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>{ar ? "القياس الافتراضي" : "Default measurement"}</span>
-            <select
-              value={draft.defaultMetric}
-              disabled={!maySetDefaults}
-              onChange={(e) =>
-                setDraft({
-                  ...draft,
-                  defaultMetric: e.target.value as GrowthMetric,
-                })
-              }
-            >
-              {Object.entries(growthMetrics).map(([id, metric]) => (
-                <option key={id} value={id}>
-                  {metric[ar ? "ar" : "en"]}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="growth-standards-layout">
-          <aside
-            className="growth-standards-reference-list"
-            aria-label={ar ? "مراجع النمو" : "Growth references"}
-          >
-            {canAdd && writable && (
-              <button
-                type="button"
-                className="primary"
-                disabled={blocked}
-                onClick={() => addReference()}
+        <AdministrationSection
+          title={ar ? "إعدادات العرض" : "Display defaults"}
+        >
+          <div className="form-grid growth-standards-defaults">
+            <label className="field">
+              <span>{ar ? "المرجع الافتراضي" : "Default reference"}</span>
+              <select
+                value={draft.defaultReference}
+                disabled={!maySetDefaults}
+                onChange={(e) =>
+                  setDraft({ ...draft, defaultReference: e.target.value })
+                }
               >
-                <Plus size={17} />
-                {ar ? "إضافة مرجع" : "Add reference"}
-              </button>
-            )}
-            {references.map((reference) => (
-              <button
-                type="button"
-                key={reference.id}
-                data-reference-id={reference.id}
-                aria-pressed={selectedId === reference.id}
-                onClick={() => {
-                  setSelectedId(reference.id);
-                  setSelectedTableId("");
-                }}
+                {availableGrowthReferences(draft).map((reference) => (
+                  <option key={reference.id} value={reference.id}>
+                    {label(reference)}
+                    {reference.official ? "" : ar ? " (خاص)" : " (Custom)"}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>{ar ? "القياس الافتراضي" : "Default measurement"}</span>
+              <select
+                value={draft.defaultMetric}
+                disabled={!maySetDefaults}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    defaultMetric: e.target.value as GrowthMetric,
+                  })
+                }
               >
-                <strong>{label(reference)}</strong>
-                <small>
-                  {reference.id === "who" || reference.id === "cdc"
-                    ? ar
-                      ? "مرجع رسمي"
-                      : "Official reference"
-                    : (reference as GrowthCustomReference).enabled
+                {Object.entries(growthMetrics).map(([id, metric]) => (
+                  <option key={id} value={id}>
+                    {metric[ar ? "ar" : "en"]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </AdministrationSection>
+        <AdministrationEditorLayout
+          className="growth-standards-layout"
+          navigation={
+            <aside
+              className="growth-standards-reference-list"
+              aria-label={ar ? "مراجع النمو" : "Growth references"}
+            >
+              {canAdd && writable && (
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={blocked}
+                  onClick={() => addReference()}
+                >
+                  <Plus size={17} />
+                  {ar ? "إضافة مرجع" : "Add reference"}
+                </button>
+              )}
+              {references.map((reference) => (
+                <button
+                  type="button"
+                  key={reference.id}
+                  data-reference-id={reference.id}
+                  aria-pressed={selectedId === reference.id}
+                  onClick={() => {
+                    setSelectedId(reference.id);
+                    setSelectedTableId("");
+                  }}
+                >
+                  <strong>{label(reference)}</strong>
+                  <small>
+                    {reference.id === "who" || reference.id === "cdc"
                       ? ar
-                        ? "مرجع خاص"
-                        : "Custom reference"
-                      : ar
-                        ? "غير مفعّل"
-                        : "Disabled"}
-                </small>
-              </button>
-            ))}
-          </aside>
+                        ? "مرجع رسمي"
+                        : "Official reference"
+                      : (reference as GrowthCustomReference).enabled
+                        ? ar
+                          ? "مرجع خاص"
+                          : "Custom reference"
+                        : ar
+                          ? "غير مفعّل"
+                          : "Disabled"}
+                  </small>
+                </button>
+              ))}
+            </aside>
+          }
+        >
           <section
             className="growth-standards-details"
             aria-label={ar ? "تفاصيل المرجع" : "Reference details"}
@@ -458,6 +490,10 @@ export function GrowthStandardsSettings({
                       {ar ? "اسم المرجع بالعربية" : "Arabic reference name"}
                     </span>
                     <input
+                      placeholder={fieldPlaceholder(
+                        ar ? "اسم المرجع بالعربية" : "Arabic reference name",
+                        "text",
+                      )}
                       value={custom.nameAr}
                       disabled={!canEditReference}
                       maxLength={120}
@@ -471,6 +507,12 @@ export function GrowthStandardsSettings({
                       {ar ? "اسم المرجع بالإنجليزية" : "English reference name"}
                     </span>
                     <input
+                      placeholder={fieldPlaceholder(
+                        ar
+                          ? "اسم المرجع بالإنجليزية"
+                          : "English reference name",
+                        "text",
+                      )}
                       value={custom.nameEn}
                       disabled={!canEditReference}
                       maxLength={120}
@@ -484,6 +526,10 @@ export function GrowthStandardsSettings({
                       {ar ? "المصدر أو الملاحظات" : "Source or notes"}
                     </span>
                     <input
+                      placeholder={fieldPlaceholder(
+                        ar ? "المصدر أو الملاحظات" : "Source or notes",
+                        "text",
+                      )}
                       value={custom.source}
                       disabled={!canEditReference}
                       maxLength={1000}
@@ -495,6 +541,10 @@ export function GrowthStandardsSettings({
                   <label className="field">
                     <span>{ar ? "الإصدار" : "Edition"}</span>
                     <input
+                      placeholder={fieldPlaceholder(
+                        ar ? "الإصدار" : "Edition",
+                        "text",
+                      )}
                       value={custom.edition}
                       disabled={!canEditReference}
                       maxLength={120}
@@ -517,7 +567,7 @@ export function GrowthStandardsSettings({
                 </label>
               </>
             )}
-            <div className="growth-standards-table-select">
+            <AdministrationToolbar className="growth-standards-table-select">
               <label className="field">
                 <span>{ar ? "الجدول" : "Table"}</span>
                 <select
@@ -575,7 +625,7 @@ export function GrowthStandardsSettings({
                     {ar ? "حذف الجدول" : "Delete table"}
                   </button>
                 )}
-            </div>
+            </AdministrationToolbar>
             {table && (
               <>
                 {officialDefinition && (
@@ -635,7 +685,7 @@ export function GrowthStandardsSettings({
               </details>
             )}
           </section>
-        </div>
+        </AdministrationEditorLayout>
         {displayError && (
           <div className="growth-standards-error" role="alert">
             <p>{displayError}</p>
@@ -650,7 +700,7 @@ export function GrowthStandardsSettings({
             )}
           </div>
         )}
-        <div className="form-actions growth-standards-actions">
+        <div className="form-actions admin-form-actions growth-standards-actions">
           {edit.saved && edit.locked && formActionControls}
           {maySave && !edit.closed && edit.locked && (
             <FormEditButton

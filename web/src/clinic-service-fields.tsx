@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { Plus, Trash2 } from "lucide-react";
 import { useApp } from "./ui";
 
@@ -35,6 +36,10 @@ export function ClinicServiceFields({
           <label className="field">
             <span>{ar ? "اسم الخدمة بالعربية" : "Service name in Arabic"}</span>
             <input
+              placeholder={fieldPlaceholder(
+                ar ? "اسم الخدمة بالعربية" : "Service name in Arabic",
+                "text",
+              )}
               type="text"
               dir="rtl"
               value={service.nameAr}
@@ -49,6 +54,10 @@ export function ClinicServiceFields({
               {ar ? "اسم الخدمة بالإنجليزية" : "Service name in English"}
             </span>
             <input
+              placeholder={fieldPlaceholder(
+                ar ? "اسم الخدمة بالإنجليزية" : "Service name in English",
+                "text",
+              )}
               type="text"
               dir="ltr"
               value={service.nameEn}

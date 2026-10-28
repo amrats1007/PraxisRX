@@ -107,6 +107,12 @@ func TestConfiguredWorkdayKeepsAllStatusesUntilNextNoon(t *testing.T) {
 		if visit["status"] != status || visit["lifecycle"] != "closed" || visit["closedAt"] != "2026-10-23T09:00:00Z" {
 			t.Fatal("history lost last state/closure", visit)
 		}
+		if status == "in_room" {
+			sessions := visit["roomSessions"].([]any)
+			if len(sessions) != 1 || sessions[0].(map[string]any)["exitedAt"] != visit["closedAt"] {
+				t.Fatal("automatic room exit must equal the saved visit closure time", visit)
+			}
+		}
 	}
 	code, out := h.call("staff", "GET", "visits?status=in_room", "", "")
 	if code != 200 || len(out["data"].([]any)) != 0 {

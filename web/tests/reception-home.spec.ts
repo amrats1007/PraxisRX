@@ -123,7 +123,7 @@ for (const lang of ["ar", "en"] as const) {
       fixture.day().room.address,
     );
     await expect(badges.locator(".room-patient-time")).toHaveAttribute(
-      "title",
+      "data-tooltip",
       ar ? "وقت الحضور" : "Arrival time",
     );
     await expect(badges.locator(".room-patient-time time")).toHaveAttribute(
@@ -191,7 +191,7 @@ for (const lang of ["ar", "en"] as const) {
     fixture.pushEvent("reception.queue.changed");
     const badges = page.locator(".reception-home-room-badges");
     await expect(badges.locator(".room-patient-time")).toHaveAttribute(
-      "title",
+      "data-tooltip",
       ar ? "وقت التسجيل" : "Registration time",
     );
     await expect(badges.locator(".room-patient-time time")).toHaveAttribute(

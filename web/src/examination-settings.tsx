@@ -1,3 +1,11 @@
+import { fieldPlaceholder } from "./field-placeholder";
+import {
+  AdministrationEditorLayout,
+  AdministrationSummary,
+  AdministrationStatus,
+  AdministrationSection,
+} from "./administration-design";
+import "./administration-catalogs.css";
 import { emptyDataText } from "./i18n";
 import { FormActionControls } from "./form-action-controls";
 import {
@@ -252,82 +260,129 @@ export function ExaminationSettings({
           {error}
         </div>
       )}
-      <form onSubmit={submit}>
-        <div className="examination-builder">
-          <aside className="examination-field-list" aria-label={fieldListTitle}>
-            {fields.map((f, index) => (
-              <div
-                className={
-                  "examination-field-card" +
-                  (selected === f.id ? " active" : "")
-                }
-                key={f.id}
-              >
-                <button
-                  type="button"
-                  className="examination-field-select"
-                  aria-pressed={selected === f.id}
-                  onClick={() => setSelected(f.id)}
-                >
-                  <span>
-                    {index + 1}.{" "}
-                    {examinationLabel(f, ar) || (ar ? "بند جديد" : "New field")}
-                  </span>
-                  <small>
-                    {types[f.type]?.[ar ? 0 : 1]}
-                    {!f.enabled ? (ar ? " · غير مفعّل" : " · Disabled") : ""}
-                  </small>
-                </button>
-                <div className="examination-field-order">
-                  <button
-                    type="button"
-                    disabled={disabled || !canEdit || index === 0}
-                    aria-label={
-                      (ar ? "لأعلى: " : "Move up: ") +
-                      (examinationLabel(f, ar) ||
-                        (ar ? "بند جديد" : "New field"))
-                    }
-                    title={ar ? "لأعلى" : "Move up"}
-                    onClick={() => move(f.id, -1)}
-                  >
-                    <ArrowUp size={17} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={
-                      disabled || !canEdit || index === fields.length - 1
-                    }
-                    aria-label={
-                      (ar ? "لأسفل: " : "Move down: ") +
-                      (examinationLabel(f, ar) ||
-                        (ar ? "بند جديد" : "New field"))
-                    }
-                    title={ar ? "لأسفل" : "Move down"}
-                    onClick={() => move(f.id, 1)}
-                  >
-                    <ArrowDown size={17} aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-            ))}
-            <button
-              type="button"
-              disabled={
-                busy ||
-                !online ||
-                !canAdd ||
-                (medicalHistory &&
-                  historyScope === "assessments" &&
-                  fields.length >= 2)
-              }
-              onClick={add}
+      <AdministrationSummary>
+        <span>
+          <strong>{fields.length}</strong> {ar ? "بنود" : "fields"}
+        </span>
+        <span>
+          <strong>{fields.filter((item) => item.enabled).length}</strong>{" "}
+          {ar ? "مفعّلة" : "enabled"}
+        </span>
+        <span>
+          <strong>{fields.filter((item) => item.required).length}</strong>{" "}
+          {ar ? "مطلوبة" : "required"}
+        </span>
+      </AdministrationSummary>
+      <form className="admin-form" onSubmit={submit}>
+        <AdministrationEditorLayout
+          className="examination-builder"
+          navigation={
+            <aside
+              className="examination-field-list"
+              aria-label={fieldListTitle}
             >
-              <Plus size={17} />
-              {ar ? "إضافة بند" : "Add field"}
-            </button>
-          </aside>
+              {fields.map((f, index) => (
+                <div
+                  className={
+                    "examination-field-card" +
+                    (selected === f.id ? " active" : "")
+                  }
+                  key={f.id}
+                >
+                  <button
+                    type="button"
+                    className="examination-field-select"
+                    aria-pressed={selected === f.id}
+                    onClick={() => setSelected(f.id)}
+                  >
+                    <span>
+                      {index + 1}.{" "}
+                      {examinationLabel(f, ar) ||
+                        (ar ? "بند جديد" : "New field")}
+                    </span>
+                    <small>
+                      {types[f.type]?.[ar ? 0 : 1]}
+                      {!f.enabled ? (ar ? " · غير مفعّل" : " · Disabled") : ""}
+                    </small>
+                  </button>
+                  <div className="examination-field-order">
+                    <button
+                      type="button"
+                      disabled={disabled || !canEdit || index === 0}
+                      aria-label={
+                        (ar ? "لأعلى: " : "Move up: ") +
+                        (examinationLabel(f, ar) ||
+                          (ar ? "بند جديد" : "New field"))
+                      }
+                      data-tooltip={ar ? "لأعلى" : "Move up"}
+                      aria-description={ar ? "لأعلى" : "Move up"}
+                      onClick={() => move(f.id, -1)}
+                    >
+                      <ArrowUp size={17} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={
+                        disabled || !canEdit || index === fields.length - 1
+                      }
+                      aria-label={
+                        (ar ? "لأسفل: " : "Move down: ") +
+                        (examinationLabel(f, ar) ||
+                          (ar ? "بند جديد" : "New field"))
+                      }
+                      data-tooltip={ar ? "لأسفل" : "Move down"}
+                      aria-description={ar ? "لأسفل" : "Move down"}
+                      onClick={() => move(f.id, 1)}
+                    >
+                      <ArrowDown size={17} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+              <button
+                type="button"
+                disabled={
+                  busy ||
+                  !online ||
+                  !canAdd ||
+                  (medicalHistory &&
+                    historyScope === "assessments" &&
+                    fields.length >= 2)
+                }
+                onClick={add}
+              >
+                <Plus size={17} />
+                {ar ? "إضافة بند" : "Add field"}
+              </button>
+            </aside>
+          }
+        >
           {field ? (
             <div className="examination-field-editor">
+              <AdministrationSection
+                className="administration-catalog-selected-heading"
+                title={
+                  <span dir="auto">
+                    {examinationLabel(field, ar) ||
+                      (ar ? "بند جديد" : "New field")}
+                  </span>
+                }
+                actions={
+                  <AdministrationStatus
+                    tone={field.enabled ? "success" : "neutral"}
+                  >
+                    {field.enabled
+                      ? ar
+                        ? "مفعّل"
+                        : "Enabled"
+                      : ar
+                        ? "غير مفعّل"
+                        : "Disabled"}
+                  </AdministrationStatus>
+                }
+              >
+                <span className="muted">{types[field.type]?.[ar ? 0 : 1]}</span>
+              </AdministrationSection>
               <fieldset disabled={disabled} className="examination-definition">
                 <div className="examination-definition-grid">
                   {[
@@ -343,6 +398,7 @@ export function ExaminationSettings({
                     <label className="field" key={key}>
                       <span>{label}</span>
                       <input
+                        placeholder={fieldPlaceholder(label, "text")}
                         disabled={disabled || !mayEditField}
                         aria-label={label}
                         value={field[key] || ""}
@@ -379,6 +435,10 @@ export function ExaminationSettings({
                   <label className="field">
                     <span>{ar ? "الوحدة الاختيارية" : "Optional unit"}</span>
                     <input
+                      placeholder={fieldPlaceholder(
+                        ar ? "الوحدة الاختيارية" : "Optional unit",
+                        "text",
+                      )}
                       disabled={disabled || !mayEditField}
                       aria-label={ar ? "الوحدة الاختيارية" : "Optional unit"}
 
@@ -396,6 +456,7 @@ export function ExaminationSettings({
                     <label className="field" key={key}>
                       <span>{label}</span>
                       <input
+                        placeholder={fieldPlaceholder(label, "text")}
                         disabled={disabled || !mayEditField}
                         aria-label={label}
                         value={field[key] || ""}
@@ -440,6 +501,10 @@ export function ExaminationSettings({
                               {label} {index + 1}
                             </span>
                             <input
+                              placeholder={fieldPlaceholder(
+                                label + " " + (index + 1),
+                                "text",
+                              )}
                               disabled={
                                 disabled ||
                                 !(
@@ -527,8 +592,10 @@ export function ExaminationSettings({
                   </button>
                 </div>
               </fieldset>
-              <section className="examination-field-preview">
-                <h3>{ar ? "معاينة البند" : "Field preview"}</h3>
+              <AdministrationSection
+                className="examination-field-preview"
+                title={ar ? "معاينة البند" : "Field preview"}
+              >
                 {medicalHistory && historySection(field) ? (
                   <p className="muted">
                     {ar
@@ -544,7 +611,7 @@ export function ExaminationSettings({
                     onChange={() => {}}
                   />
                 )}
-              </section>
+              </AdministrationSection>
             </div>
           ) : (
             <p data-empty-state="true" className="empty">
@@ -562,8 +629,8 @@ export function ExaminationSettings({
               )}
             </p>
           )}
-        </div>
-        <div className="form-actions">
+        </AdministrationEditorLayout>
+        <div className="form-actions admin-form-actions">
           <FormActionControls editing={!edit.locked} saved={edit.saved} />
           {edit.closed ? null : edit.locked ? (
             <FormEditButton

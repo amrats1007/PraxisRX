@@ -214,7 +214,8 @@ for (const lang of ["ar", "en"]) {
       .getByLabel(ar ? "اسم المرجع بالإنجليزية" : "English reference name")
       .fill("My custom reference");
     const copied = f.panel.locator(".growth-standards-rows tbody tr").first();
-    await copied.locator("input").nth(3).fill("3.5");
+    // The first copied table is neonatal height; keep P50 between P10 and P90.
+    await copied.locator("input").nth(3).fill("50.5");
     await f.panel
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
       .click();
@@ -229,7 +230,7 @@ for (const lang of ["ar", "en"]) {
       (r: any) => r.nameEn === "My custom reference",
     );
     expect(saved.id).toMatch(/^custom-/);
-    expect(saved.tables[0].rows[0].p50).toBe(3.5);
+    expect(saved.tables[0].rows[0].p50).toBe(50.5);
     expect(saved.tables.length).toBeGreaterThan(1);
     expect(f.value().references[0]).toEqual(customReference);
     await f.panel.locator('[data-reference-id="who"]').click();
@@ -239,7 +240,7 @@ for (const lang of ["ar", "en"]) {
         .first()
         .locator("input")
         .nth(3),
-    ).not.toHaveValue("3.5");
+    ).not.toHaveValue("50.5");
     expect(f.requests.filter((r) => r.startsWith("PUT "))).toEqual([
       "PUT /api/v1/staff/settings/growthStandards",
     ]);

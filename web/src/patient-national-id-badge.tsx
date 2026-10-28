@@ -24,7 +24,8 @@ export function PatientNationalIdBadge({ patient }: { patient?: Row | null }) {
     <span
       className="patient-national-id-badge"
       data-field="nationalId"
-      title={`${label}: ${value}`}
+      data-tooltip={`${label}: ${value}`}
+      aria-description={`${label}: ${value}`}
     >
       <IdCard size={13} aria-hidden="true" />
       <bdi dir="ltr">{value}</bdi>

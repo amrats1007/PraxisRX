@@ -199,7 +199,10 @@ for (const lang of ["ar", "en"] as const) {
     await page
       .locator("#administration")
       .getByRole("tab", {
-        name: lang === "ar" ? "القياسات" : "Measurements",
+        name:
+          lang === "ar"
+            ? "القياسات والعلامات الحيوية"
+            : "Measurements & vital signs",
         exact: true,
       })
       .click();
@@ -247,7 +250,9 @@ for (const lang of ["ar", "en"] as const) {
             "#patient-summary .clinical-summary-measurements .reception-pill",
           )
           .evaluateAll((items) =>
-            items.map((item) => item.getAttribute("title")?.split(":")[0]),
+            items.map(
+              (item) => item.getAttribute("data-tooltip")?.split(":")[0],
+            ),
           ),
       )
       .toEqual([...expectedLabels, "retired"]);

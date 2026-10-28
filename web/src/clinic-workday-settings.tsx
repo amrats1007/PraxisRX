@@ -3,6 +3,11 @@ import { api, ApiError, type Row } from "./api";
 import { hasOperation } from "./permissions";
 import { displayLocale } from "./i18n";
 import { Card, CommandForm, Field, useApp } from "./ui";
+import {
+  AdministrationSection,
+  AdministrationStatus,
+  AdministrationSummary,
+} from "./administration-design";
 
 type WorkdayDefinition = {
   closesAt: string;
@@ -57,6 +62,25 @@ export function ClinicWorkdaySettings({
       className="clinic-workday-settings"
       title={ar ? "الإغلاق التلقائي للزيارات" : "Automatic visit closure"}
     >
+      <AdministrationSummary>
+        <AdministrationStatus tone={stored ? "success" : "warning"}>
+          {stored
+            ? ar
+              ? "موعد الإغلاق مفعّل"
+              : "Closure time active"
+            : ar
+              ? "موعد الإغلاق غير مفعّل"
+              : "Closure time inactive"}
+        </AdministrationStatus>
+        {snapshot && (
+          <span>
+            {ar ? "يوم الزيارات الجاري" : "Current visit date"}:{" "}
+            <strong>
+              <bdi dir="ltr">{snapshot.day}</bdi>
+            </strong>
+          </span>
+        )}
+      </AdministrationSummary>
       <p className="muted">
         {ar
           ? "موعد واحد بتوقيت القاهرة لإغلاق جميع الزيارات المفتوحة في حالات منتظر، وبالغرفة، وتم الكشف، وملغى. يظل تسجيل حضور حجوزات يوم الزيارة متاحًا حتى هذا الموعد، وتبقى الزيارات المغلقة محفوظة وقابلة للتعديل من سجل زيارات المريض."
@@ -119,26 +143,31 @@ export function ClinicWorkdaySettings({
           }
         }}
       >
-        <Field
-          name="closesAt"
-          type="time"
-          label={ar ? "موعد إغلاق الزيارات" : "Visit closure time"}
-          defaultValue={draft.closesAt}
-          onValue={(closesAt) => setDraft({ ...draft, closesAt })}
-          required
-        />
-        <Field
-          name="closureDay"
-          label={ar ? "يوم الإغلاق" : "Closure day"}
-          defaultValue={draft.closesNextDay ? "next" : "same"}
-          onValue={(value) =>
-            setDraft({ ...draft, closesNextDay: value === "next" })
-          }
-          options={[
-            { value: "same", label: ar ? "نفس اليوم" : "Same day" },
-            { value: "next", label: ar ? "اليوم التالي" : "Next day" },
-          ]}
-        />
+        <AdministrationSection
+          className="wide administration-settings-group"
+          title={ar ? "موعد الإغلاق" : "Closure schedule"}
+        >
+          <Field
+            name="closesAt"
+            type="time"
+            label={ar ? "موعد إغلاق الزيارات" : "Visit closure time"}
+            defaultValue={draft.closesAt}
+            onValue={(closesAt) => setDraft({ ...draft, closesAt })}
+            required
+          />
+          <Field
+            name="closureDay"
+            label={ar ? "يوم الإغلاق" : "Closure day"}
+            defaultValue={draft.closesNextDay ? "next" : "same"}
+            onValue={(value) =>
+              setDraft({ ...draft, closesNextDay: value === "next" })
+            }
+            options={[
+              { value: "same", label: ar ? "نفس اليوم" : "Same day" },
+              { value: "next", label: ar ? "اليوم التالي" : "Next day" },
+            ]}
+          />
+        </AdministrationSection>
         <div className="wide" aria-live="polite">
           <p>
             {ar

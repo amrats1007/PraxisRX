@@ -153,6 +153,9 @@ func RequireApplicationLevel(a Actor, id string, minimum int) error {
 // For a legacy actor this is a presentation/admission value, never authority to
 // perform operations at lower levels: those still require exact old grants.
 func ApplicationLevel(a Actor, id string) int {
+	if _, ok := catalogApplication(id); !ok {
+		return 0
+	}
 	if a.Restricted {
 		return 0
 	}
@@ -202,7 +205,10 @@ func ReadAccountApplicationAccess(ctx context.Context, q AccessQueryer, userID s
 				rows.Close()
 				return out, err
 			}
-			out.Levels[id] = level
+			// Preserve retired grants in storage without applying them to accounts.
+			if id != "allergens" {
+				out.Levels[id] = level
+			}
 		}
 		err = rows.Err()
 		rows.Close()
@@ -221,8 +227,10 @@ func ReadAccountApplicationAccess(ctx context.Context, q AccessQueryer, userID s
 			rows.Close()
 			return out, err
 		}
-		out.Overrides[id] = level
-		out.Levels[id] = level
+		if id != "allergens" {
+			out.Overrides[id] = level
+			out.Levels[id] = level
+		}
 	}
 	err = rows.Err()
 	rows.Close()

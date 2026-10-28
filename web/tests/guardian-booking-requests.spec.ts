@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { bookingRequestFixture } from "./booking-request-fixture";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+import { expectFieldHints } from "./helpers/field-hint-checks";
 test.use({ serviceWorkers: "block" });
 test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 test("guardian submits a request and sees unconfirmed wording", async ({
@@ -14,6 +15,7 @@ test("guardian submits a request and sees unconfirmed wording", async ({
     ),
   ).toBeVisible();
   await page.locator(".patient-picker select").selectOption("child");
+  await expectFieldHints(page.locator("body"));
   await page.getByLabel("Visit type", { exact: true }).selectOption("consult");
   await page.locator(".slots button").first().click();
   await page
@@ -44,6 +46,8 @@ test("guardian Arabic request clearly states that time is not confirmed", async 
       exact: true,
     }),
   ).toBeVisible();
+  await page.locator(".patient-picker select").selectOption("child");
+  await expectFieldHints(page.locator("body"));
 });
 test("approved legacy booking remains confirmed and cancellable", async ({
   page,

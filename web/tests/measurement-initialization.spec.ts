@@ -120,7 +120,7 @@ async function unsavedMeasurementFixture(page: Page, lang: "ar" | "en") {
     }
     await route.fulfill({ json: { data } });
   });
-  await page.goto("/staff/admin/vitals");
+  await page.goto("/staff/admin/vitals?section=complaint");
   await expect(page.locator(".vitals-settings-form")).toBeVisible();
   return { writes };
 }
@@ -145,10 +145,14 @@ for (const { lang, width, theme } of [
     const catalog = page.locator(".vitals-system-catalog");
     await expect(catalog).toHaveCount(0);
     await page
-      .getByRole("tab", { name: ar ? "القياسات" : "Measurements", exact: true })
+      .locator(".administration-app-navigation")
+      .getByRole("button", {
+        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs",
+        exact: true,
+      })
       .click();
     await expect(
-      page.getByRole("tabpanel").locator(".vitals-system-catalog"),
+      page.locator(".vitals-settings-form .vitals-system-catalog"),
     ).toBeVisible();
     const cards = catalog.locator("li");
     await expect(cards).toHaveCount(4);
@@ -181,7 +185,32 @@ for (const { lang, width, theme } of [
     await expect(
       dialog.locator("input,select,textarea,[type=submit]"),
     ).toHaveCount(0);
+    expect(
+      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    const content = dialog.locator(".modal-content");
+    await content.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect(
+      dialog.getByRole("button", { name: ar ? "إغلاق" : "Close", exact: true }),
+    ).toBeInViewport();
+    await expect(
+      dialog.getByRole("button", { name: ar ? "تم" : "Done", exact: true }),
+    ).toBeInViewport();
+    await content.evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await dialog.screenshot({
+      path: testInfo.outputPath(`fixed-dialog-${width}-${lang}-${theme}.png`),
+    });
     await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(details).toBeFocused();
+    await details.click();
+    await dialog
+      .getByRole("button", { name: ar ? "تم" : "Done", exact: true })
+      .click();
     await expect(dialog).toHaveCount(0);
     await expect(details).toBeFocused();
     await page.screenshot({
@@ -194,7 +223,8 @@ for (const { lang, width, theme } of [
       ),
     ).toBe(true);
     await page
-      .getByRole("tab", { name: ar ? "الشكوى" : "Complaint", exact: true })
+      .locator(".administration-app-navigation")
+      .getByRole("button", { name: ar ? "الشكوى" : "Complaint", exact: true })
       .click();
     await expect(catalog).toHaveCount(0);
     expect(f.writes).toEqual([]);
@@ -212,7 +242,11 @@ for (const lang of ["ar", "en"] as const) {
     const fixed = page.locator(".vitals-system-catalog");
     await expect(fixed).toHaveCount(0);
     await page
-      .getByRole("tab", { name: ar ? "القياسات" : "Measurements", exact: true })
+      .locator(".administration-app-navigation")
+      .getByRole("button", {
+        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs",
+        exact: true,
+      })
       .click();
     for (const name of ar
       ? ["الوزن", "الطول / القامة", "محيط الرأس", "مؤشر كتلة الجسم"]
@@ -221,11 +255,17 @@ for (const lang of ["ar", "en"] as const) {
         fixed.getByRole("heading", { name, exact: true }),
       ).toBeVisible();
     await page
-      .getByRole("tab", { name: ar ? "الشكوى" : "Complaint", exact: true })
+      .locator(".administration-app-navigation")
+      .getByRole("button", { name: ar ? "الشكوى" : "Complaint", exact: true })
       .click();
     await expect(
-      page.getByRole("tab", { name: ar ? "الشكوى" : "Complaint", exact: true }),
-    ).toHaveAttribute("aria-selected", "true");
+      page
+        .locator(".administration-app-navigation")
+        .getByRole("button", {
+          name: ar ? "الشكوى" : "Complaint",
+          exact: true,
+        }),
+    ).toHaveAttribute("aria-current", "page");
     await expect(form.locator('[name="nameAr"]')).toHaveValue(
       "الشكوى الرئيسية",
     );
@@ -256,7 +296,11 @@ for (const lang of ["ar", "en"] as const) {
   }) => {
     await unsavedMeasurementFixture(page, lang);
     await page
-      .getByRole("tab", { name: ar ? "القياسات" : "Measurements", exact: true })
+      .locator(".administration-app-navigation")
+      .getByRole("button", {
+        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs",
+        exact: true,
+      })
       .click();
     await page
       .getByRole("button", {
@@ -274,7 +318,11 @@ for (const lang of ["ar", "en"] as const) {
     ).toBeVisible({ timeout: 15000 });
     await page.reload();
     await page
-      .getByRole("tab", { name: ar ? "القياسات" : "Measurements", exact: true })
+      .locator(".administration-app-navigation")
+      .getByRole("button", {
+        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs",
+        exact: true,
+      })
       .click();
     await page
       .locator(".vitals-settings-option")

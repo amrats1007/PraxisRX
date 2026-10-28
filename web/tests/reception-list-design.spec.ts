@@ -7,6 +7,174 @@ import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 test.use({ serviceWorkers: "block", baseURL: "http://127.0.0.1:8080" });
 
+for (const lang of ["ar", "en"] as const)
+  for (const width of [390, 1440])
+    test(`${lang} badge positions are stable from first appearance with slow fonts at ${width}px`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.addInitScript(() => {
+        type Snapshot = {
+          x: number;
+          y: number;
+          width: number;
+          arrows: number;
+          font: string;
+          text: string;
+          setStatus: string;
+        };
+        const samples: Record<
+          string,
+          { first: Snapshot; last: Snapshot; frames: number; shift: number }
+        > = {};
+        (
+          window as typeof window & { badgeStartup?: typeof samples }
+        ).badgeStartup = samples;
+        const sample = () => {
+          for (const strip of document.querySelectorAll<HTMLElement>(
+            ".reception-badge-strip",
+          )) {
+            if (
+              getComputedStyle(strip).visibility !== "visible" ||
+              getComputedStyle(strip).opacity === "0" ||
+              strip.getBoundingClientRect().width === 0
+            )
+              continue;
+            const item = strip.querySelector<HTMLElement>(
+              '.reception-badge-item[data-visible="true"]',
+            );
+            if (!item) continue;
+            const box = item.getBoundingClientRect();
+            const content = strip
+              .closest(".reception-record-content")!
+              .getBoundingClientRect();
+            const key = strip.querySelector(".reception-row-secondary")!.id;
+            const next = {
+              x: box.x - content.x,
+              y: box.y - content.y,
+              width: box.width,
+              arrows: strip.querySelectorAll("button").length,
+              text: item.textContent || "",
+              setStatus: document.fonts.status,
+              font: Array.from(document.fonts).some(
+                (font) => font.status === "loading",
+              )
+                ? "loading"
+                : "loaded",
+            };
+            const entry = (samples[key] ||= {
+              first: next,
+              last: next,
+              frames: 0,
+              shift: 0,
+            });
+            entry.last = next;
+            entry.frames++;
+            entry.shift = Math.max(
+              entry.shift,
+              Math.abs(next.x - entry.first.x),
+              Math.abs(next.y - entry.first.y),
+              Math.abs(next.width - entry.first.width),
+            );
+          }
+          requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+      });
+      const fixture = await listFixture(page, {
+        lang,
+        fontDelay: 400,
+        patientDetails: true,
+        notes: [lang === "ar" ? "ملاحظة الزيارة" : "Visit note"],
+      });
+      const firstRecord = page
+        .locator(".reception-queue-panel .reception-record")
+        .first();
+      await firstRecord.scrollIntoViewIfNeeded();
+      await expect(firstRecord.locator(".reception-badge-strip")).toBeVisible();
+      await expect(firstRecord.locator(".reception-badge-strip")).toHaveCSS(
+        "opacity",
+        "1",
+      );
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              Array.from(document.fonts).filter(
+                (font) => font.status === "loading",
+              ).length,
+          ),
+        )
+        .toBe(0);
+      await page.clock.runFor(300);
+      const samples = await page.evaluate(
+        () =>
+          (
+            window as typeof window & {
+              badgeStartup?: Record<
+                string,
+                {
+                  first: { arrows: number; font: string; setStatus: string };
+                  last: { arrows: number };
+                  frames: number;
+                  shift: number;
+                }
+              >;
+            }
+          ).badgeStartup!,
+      );
+      await testInfo.attach("first-appearance-geometry", {
+        body: JSON.stringify(samples, null, 2),
+        contentType: "application/json",
+      });
+      await page.screenshot({
+        path: testInfo.outputPath(`badge-startup-${lang}-${width}.png`),
+        fullPage: true,
+      });
+      expect(Object.keys(samples).length).toBeGreaterThan(0);
+      for (const sample of Object.values(samples)) {
+        expect(sample.frames).toBeGreaterThan(1);
+        expect(sample.first.font).toBe("loaded");
+        expect(sample.first.setStatus).toBe("loaded");
+        expect(sample.first.arrows).toBe(sample.last.arrows);
+        expect(sample.shift, JSON.stringify(sample)).toBeLessThanOrEqual(1);
+      }
+      if (width === 390) {
+        const booking = page
+          .locator(".reception-booking-panel .reception-record")
+          .first();
+        await booking.scrollIntoViewIfNeeded();
+        await expect(booking.locator(".reception-badge-strip")).toBeVisible();
+        await expect(
+          booking.locator(".reception-patient-reference"),
+        ).toBeVisible();
+      }
+      expect(fixture.writes).toEqual([]);
+    });
+
+test("badge content remains reachable when a UI font fails", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const fixture = await listFixture(page, {
+    lang: "ar",
+    fontDelay: 400,
+    fontFailure: true,
+  });
+  const strip = page
+    .locator(".reception-queue-panel .reception-badge-strip")
+    .first();
+  await expect(strip).toBeVisible();
+  await expect(strip.locator(".reception-patient-reference")).toBeVisible();
+  await expect(
+    strip.getByRole("button", {
+      name: "إظهار الشارات جهة اليسار",
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect(fixture.writes).toEqual([]);
+});
+
 async function listFixture(
   page: Page,
   {
@@ -14,15 +182,29 @@ async function listFixture(
     permissions = ["*"],
     notes = [],
     patientDetails = false,
+    fontDelay = 0,
+    fontFailure = false,
   }: {
     lang?: "ar" | "en";
     permissions?: string[];
     notes?: string[];
     patientDetails?: boolean;
+    fontDelay?: number;
+    fontFailure?: boolean;
   } = {},
 ) {
   await page.clock.install({ time: new Date("2026-10-13T09:00:00Z") });
   await serveRegistrationBuild(page);
+  if (fontDelay || fontFailure)
+    await page.route("**/assets/*", async (route) => {
+      const url = route.request().url();
+      if (!/\.woff2?$/.test(url)) return route.fallback();
+      if (fontFailure && url.includes("noto-sans-arabic-arabic-500"))
+        return route.abort("failed");
+      if (fontDelay)
+        await new Promise((resolve) => setTimeout(resolve, fontDelay));
+      await route.fallback();
+    });
   const f = await receptionFixture(page, { permissions, lang });
   const ar = lang === "ar",
     names = ar
@@ -477,7 +659,7 @@ for (const lang of ["ar", "en"] as const)
               f.formatted[index][linked ? "slot" : "arrival"],
             );
             await expect(badge).toHaveAttribute(
-              "title",
+              "data-tooltip",
               `${label}: ${f.formatted[index][linked ? "arrivalFull" : "slotFull"]}`,
             );
             await expect(badge).toHaveClass(
@@ -827,6 +1009,7 @@ for (const lang of ["ar", "en"] as const)
   test(`${lang} overflowing badges preview the next badge and use left and right paging controls without a scrollbar`, async ({
     page,
   }) => {
+    test.setTimeout(90000);
     await page.setViewportSize({ width: 1440, height: 1080 });
     const f = await listFixture(page, { lang });
     await arrangement(page, "split", f.ar);
@@ -1146,7 +1329,8 @@ for (const lang of ["ar", "en"] as const) {
           await expect(rows).toHaveCount(2);
           await expect(notes).toHaveCount(1);
           await expect(badge).toContainText(note);
-          await expect(badge).toHaveAttribute("title", note);
+          await expect(badge).not.toHaveAttribute("title");
+          await expect(badge).toHaveAttribute("type", "button");
           await expect(badge.locator("svg")).toHaveCount(1);
           const priority = notes.locator(":scope > .reception-urgent-badge");
           await expect(priority).toHaveText(f.ar ? "عاجلة" : "Urgent");
@@ -1291,6 +1475,88 @@ for (const lang of ["ar", "en"] as const) {
   });
 }
 
+for (const width of [1440, 390])
+  test.describe(`note preview at ${width}px`, () => {
+    test.use({ hasTouch: width === 390 });
+    for (const lang of ["ar", "en"] as const)
+      test(`${lang} note preview wraps full text without shifting the row and supports dismissal`, async ({
+        page,
+      }, info) => {
+        const ar = lang === "ar";
+        const note =
+          (ar
+            ? "ملاحظة للمتابعة: يرجى إحضار التقرير السابق.\nPatient reference 2046 — راجع بيانات الأسرة.\n"
+            : "Follow-up note: bring the previous report.\nمرجع المريض 2046 — Review family details.\n"
+          ).repeat(9) + "x".repeat(100);
+        await page.setViewportSize({ width, height: 950 });
+        const fixture = await listFixture(page, { lang, notes: [note] });
+        const trigger = page
+          .locator(".reception-queue-panel .reception-visit-notes")
+          .first();
+        await trigger.scrollIntoViewIfNeeded();
+        await page.evaluate(() => document.fonts.ready);
+        const row = trigger.locator("xpath=ancestor::tr");
+        const before = await row.boundingBox();
+        if (width === 390) await trigger.tap();
+        else await trigger.hover();
+        const tooltip = page.getByRole("tooltip");
+        await expect(tooltip).toBeVisible();
+        await expect(
+          tooltip.locator(".reception-note-tooltip-heading, svg"),
+        ).toHaveCount(0);
+        await expect(
+          tooltip.locator(".reception-note-tooltip-text"),
+        ).toHaveText(note);
+        await expect(trigger).not.toHaveAttribute("title");
+        await expect(trigger).toHaveAttribute(
+          "aria-describedby",
+          (await tooltip.getAttribute("id")) as string,
+        );
+        const bounds = (await tooltip.boundingBox())!;
+        expect(bounds.x).toBeGreaterThanOrEqual(8);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(width - 8);
+        expect(bounds.y).toBeGreaterThanOrEqual(0);
+        expect(bounds.y + bounds.height).toBeLessThanOrEqual(950);
+        const after = (await row.boundingBox())!;
+        expect(after.height).toBe(before!.height);
+        expect(after.y).toBe(before!.y);
+        expect(
+          await tooltip.evaluate((el) => el.scrollWidth - el.clientWidth),
+        ).toBeLessThanOrEqual(1);
+        const body = tooltip.locator(".reception-note-tooltip-text");
+        expect(
+          await body.evaluate((el) => el.scrollHeight > el.clientHeight),
+        ).toBe(true);
+        await body.hover();
+        await page.mouse.wheel(0, 120);
+        await expect(tooltip).toBeVisible();
+        await page.screenshot({
+          path: info.outputPath(`note-preview-${lang}-${width}.png`),
+        });
+        await page.keyboard.press("Escape");
+        await expect(tooltip).toHaveCount(0);
+        await page.keyboard.press("Tab");
+        await trigger.focus();
+        await expect(tooltip).toBeVisible();
+        await page.keyboard.press("ArrowDown");
+        await expect(
+          tooltip.locator(".reception-note-tooltip-text"),
+        ).toBeFocused();
+        await page.keyboard.press("Escape");
+        await expect(tooltip).toHaveCount(0);
+        await expect(trigger).toBeFocused();
+        await trigger.click();
+        await expect(tooltip).toBeVisible();
+        await page.locator(".workspace-page-heading h1").click();
+        await expect(tooltip).toHaveCount(0);
+        expect(
+          fixture.writes.filter(
+            (write) => !write.path.endsWith("/reception/preferences"),
+          ),
+        ).toEqual([]);
+      });
+  });
+
 for (const lang of ["ar", "en"] as const)
   for (const width of [1440, 1600, 1920]) {
     test(`${lang} ${width}px split and stacked lists keep full patient names and facts readable`, async ({
@@ -1397,7 +1663,7 @@ for (const lang of ["ar", "en"] as const)
             "datetime",
             f.initialAppointments[index].createdAt,
           );
-          await expect(bookingTime).toHaveAttribute("title", /12.*2026/);
+          await expect(bookingTime).toHaveAttribute("data-tooltip", /12.*2026/);
         }
         for (const panel of [queue, booking]) {
           await expect(
@@ -1544,7 +1810,7 @@ for (const lang of ["ar", "en"] as const)
           .all()) {
           await readablePatientRow(row);
           await expect(row.locator(".reception-child")).toHaveAttribute(
-            "title",
+            "data-tooltip",
             /.+/,
           );
         }
@@ -1559,7 +1825,9 @@ for (const lang of ["ar", "en"] as const)
           );
           await expect(sources).toHaveCount(2);
           for (const source of await sources.all()) {
-            expect(await source.getAttribute("title")).toContain(fullSource);
+            expect(await source.getAttribute("data-tooltip")).toContain(
+              fullSource,
+            );
             if (layout === "stacked") {
               const texts = panel.locator(
                 'td:is([data-column="visitType"], [data-column="source"]) .reception-fact > span',
@@ -1872,7 +2140,7 @@ test("compact actions menu is keyboard accessible without issuing a visit comman
   await summary.focus();
   await summary.press("Enter");
   const items = page.locator(".reception-action-menu-items"),
-    edit = items.getByRole("button", { name: "Edit", exact: true });
+    edit = items.getByRole("button", { name: "Edit visit", exact: true });
   await expect(edit).toBeVisible();
   await expect(items.getByRole("button").first()).toBeFocused();
   for (

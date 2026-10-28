@@ -960,6 +960,9 @@ for (const lang of ["ar", "en"] as const)
       );
       await expect(tab).toHaveAttribute("aria-current", "page");
       await expect(page.locator(selector)).toBeVisible();
+      await expect(
+        page.locator(".administration-application .admin-summary"),
+      ).toHaveCount(0);
       await expect(page.locator(".vaccination-settings > .tabs")).toHaveCount(
         0,
       );

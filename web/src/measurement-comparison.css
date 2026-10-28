@@ -21,8 +21,30 @@
   min-width: 0;
   grid-column: 1;
 }
-.measurement-comparison-layout[data-open="true"] {
-  grid-template-columns: minmax(0, 1fr) minmax(440px, min(50%, 720px));
+@media (min-width: 900px) {
+  .measurement-comparison-layout:has(> .measurement-comparison-toolbar) {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+  .measurement-comparison-toolbar {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .measurement-comparison-form {
+    grid-row: 1;
+  }
+  .measurement-comparison-layout[data-open="true"] {
+    grid-template-columns: minmax(0, 1fr) minmax(440px, min(50%, 720px));
+    grid-template-rows: max-content minmax(0, 1fr);
+  }
+  .measurement-comparison-layout[data-open="true"]
+    > .measurement-comparison-form {
+    grid-row: 1 / span 2;
+  }
+  .measurement-comparison-layout[data-open="true"]
+    > .measurement-comparison-panel {
+    grid-column: 2;
+    grid-row: 2;
+  }
 }
 .measurement-comparison-panel {
   min-width: 0;
@@ -81,7 +103,11 @@
 .measurement-comparison-grid thead th:first-child {
   z-index: 3;
 }
-.measurement-comparison-grid tbody th {
+.measurement-comparison-panel .measurement-comparison-grid tbody th,
+.measurement-comparison-panel .measurement-comparison-grid tbody td {
+  padding-block: 4px;
+  height: 36px;
+  line-height: 1.5;
   vertical-align: middle;
 }
 .measurement-comparison-grid th button {
@@ -113,28 +139,56 @@
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
-  margin-block: 16px;
+  margin-block: 18px 12px;
 }
 .measurement-comparison-chart-controls label {
   display: grid;
   gap: 5px;
   flex: 1 1 160px;
   min-width: 0;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  font-weight: 600;
 }
 .measurement-comparison-chart-controls select {
   min-width: 0;
   width: 100%;
+  min-height: 44px;
+  color: var(--text);
 }
 .measurement-comparison-chart {
-  margin: 12px 0 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
 }
 .measurement-comparison-chart figcaption {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   font-weight: 700;
 }
+.comparison-chart-unit {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--teal-soft);
+  color: var(--teal);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.comparison-chart-plot {
+  position: relative;
+  min-width: 0;
+  margin-top: 8px;
+}
 .measurement-comparison-chart svg {
+  display: block;
   width: 100%;
   height: auto;
-  overflow: visible;
+  overflow: hidden;
 }
 .measurement-comparison-chart svg line {
   stroke: var(--border);
@@ -143,10 +197,25 @@
   fill: var(--muted);
   font-size: 12px;
 }
+.measurement-comparison-chart .comparison-gridline {
+  stroke-dasharray: 3 5;
+  opacity: 0.5;
+}
+.measurement-comparison-chart .comparison-guide {
+  stroke: var(--teal);
+  stroke-dasharray: 4 4;
+  opacity: 0.45;
+}
 .measurement-comparison-chart .comparison-line {
   fill: none;
   stroke: var(--teal);
-  stroke-width: 2;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.comparison-point-hitarea {
+  fill: transparent;
+  cursor: pointer;
 }
 .measurement-comparison-chart circle {
   fill: var(--surface);
@@ -155,7 +224,8 @@
   cursor: pointer;
 }
 .measurement-comparison-chart circle[data-current="true"],
-.measurement-comparison-chart circle[data-highlighted="true"] {
+.measurement-comparison-chart circle[data-highlighted="true"],
+.measurement-comparison-chart circle[data-active="true"] {
   fill: var(--teal);
 }
 .measurement-comparison-chart circle:focus {
@@ -164,7 +234,39 @@
   stroke-width: 4;
 }
 .measurement-comparison-chart > p {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
   font-size: var(--font-size-small);
+  line-height: 1.8;
+}
+.comparison-chart-tooltip {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: 6px;
+  width: 250px;
+  max-width: calc(100% - 16px);
+  padding: 12px;
+  pointer-events: none;
+}
+.comparison-tooltip-value {
+  display: inline-flex;
+  align-items: baseline;
+  justify-self: start;
+  gap: 6px;
+  color: var(--teal);
+  font-size: var(--font-size-section);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.comparison-tooltip-value > bdi + bdi {
+  font-size: var(--font-size-small);
+  font-weight: 500;
+}
+.comparison-chart-tooltip time {
+  font-size: var(--font-size-small);
+  color: var(--muted);
 }
 .app-modal.measurement-comparison-modal {
   width: min(960px, calc(100vw - 24px));

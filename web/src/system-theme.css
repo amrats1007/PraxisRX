@@ -9,7 +9,8 @@
 
   h2,
   h3,
-  .field > span {
+  .field > span,
+  .holiday-date-field > label {
     font-weight: 700;
   }
 

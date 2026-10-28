@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { createContext, useContext, type ReactNode } from "react";
 import type { Row } from "./api";
 import { resourceAccess } from "./permissions";
@@ -72,11 +73,13 @@ export function RegistrationSourceSelect({
   current,
   onChange,
   label,
+  showPlaceholder = true,
 }: {
   value: string;
   current?: string;
   onChange: (value: string) => void;
   label: string;
+  showPlaceholder?: boolean;
 }) {
   const source = useRegistrationSources(),
     { lang } = useApp();
@@ -89,7 +92,9 @@ export function RegistrationSourceSelect({
         disabled={!source.ready}
         onChange={(event) => onChange(event.target.value)}
       >
-        <option value="">—</option>
+        {showPlaceholder && (
+          <option value="">{fieldPlaceholder(label, "select")}</option>
+        )}
         {source.options(current).map((option) => (
           <option key={option.id} value={option.id}>
             {source.label(option.id)}

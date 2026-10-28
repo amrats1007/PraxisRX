@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, type Row } from "./api";
 import { westernDigits } from "./i18n";
@@ -110,6 +111,10 @@ export function PatientNationalIdField({
         <small className="muted">({ar ? "اختياري" : "Optional"})</small>
       </span>
       <input
+        placeholder={fieldPlaceholder(
+          ar ? "الرقم القومى" : "National ID",
+          "text",
+        )}
         ref={input}
         name="nationalId"
         aria-label={ar ? "الرقم القومى" : "National ID"}

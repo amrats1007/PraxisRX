@@ -36,6 +36,8 @@ import {
   resourceRequestKey,
 } from "./resource-transition";
 import { PageHeadingTitleContext } from "./page-heading";
+import { fieldPlaceholder } from "./field-placeholder";
+import { useAdministrationDesign } from "./administration-design";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
 import {
   mutationApplication,
@@ -388,6 +390,8 @@ export function State({
     return (
       <div
         className={showLoading ? "state data-loading-fallback" : "state"}
+        // Delayed or delegated loading feedback must not reserve layout space.
+        style={showLoading ? undefined : { display: "none" }}
         role={showLoading ? "status" : undefined}
         aria-label={showLoading ? t("loading") : undefined}
         aria-busy="true"
@@ -487,10 +491,13 @@ export function Card({
   className?: string;
 }) {
   const pageTitle = useContext(PageHeadingTitleContext);
+  const administrative = useAdministrationDesign();
   const visibleTitle =
     typeof title === "string" && title === pageTitle ? undefined : title;
   return (
-    <section className={`card ${className}`}>
+    <section
+      className={`card ${administrative ? "admin-panel" : ""} ${className}`}
+    >
       {(visibleTitle || aside) && (
         <div className="card-title">
           {visibleTitle && <h2>{visibleTitle}</h2>}
@@ -513,6 +520,7 @@ export function Field({
   max,
   step,
   onValue,
+  placeholder,
   ...rest
 }: {
   name: string;
@@ -532,7 +540,12 @@ export function Field({
   readOnly?: boolean;
   autoComplete?: string;
   maxLength?: number;
+  rows?: number;
 }) {
+  const lang = useApp()?.lang;
+  const hint = placeholder?.trim()
+    ? placeholder
+    : fieldPlaceholder(label, options ? "select" : type, lang);
   return (
     <label className={type === "textarea" ? "field wide" : "field"}>
       <span>
@@ -553,7 +566,7 @@ export function Field({
           onChange={(e) => onValue?.(e.target.value)}
           {...rest}
         >
-          {!defaultValue && <option value="">—</option>}
+          {!defaultValue && <option value="">{hint}</option>}
           {options.map((o) => (
             <option key={o.value} value={o.value} disabled={o.disabled}>
               {o.label}
@@ -562,6 +575,7 @@ export function Field({
         </select>
       ) : type === "textarea" ? (
         <textarea
+          placeholder={hint}
           aria-label={label}
           name={name}
           defaultValue={defaultValue}
@@ -572,6 +586,7 @@ export function Field({
         />
       ) : (
         <input
+          placeholder={hint}
           aria-label={label}
           name={name}
           type={type}
@@ -648,6 +663,7 @@ export function CommandForm({
   autoComplete?: "on" | "off";
   ariaLabel?: string;
 }) {
+  const administrative = useAdministrationDesign();
   const record = useFormRecordState();
   const saved = (reset === false ? record?.saved : undefined) ?? editFirst;
   const application = useApplicationAccess();
@@ -748,7 +764,9 @@ export function CommandForm({
   }
   const actions = (
     <FormEditingContext.Provider value={!saved || !edit.locked}>
-      <div className="form-actions">
+      <div
+        className={`form-actions${administrative ? " admin-form-actions" : ""}`}
+      >
         {inheritedActionControls}
         {actionControls}
         {submitHint && (
@@ -808,7 +826,7 @@ export function CommandForm({
             onDraft?.(values(event.currentTarget));
         }}
         onSubmit={submit}
-        className={`form-grid ${className}`}
+        className={`form-grid ${administrative ? "admin-form" : ""} ${className}`}
       >
         <fieldset
           disabled={busy || !online || disabled || closed || edit.locked}
@@ -1014,6 +1032,13 @@ export function Rows({
   scrollLabel?: string;
   emptyContext: EmptyMessageContext;
 }) {
+  const administrative = useAdministrationDesign();
+  const { lang } = useApp();
+  scrollLabel ??= administrative
+    ? lang === "ar"
+      ? "جدول البيانات"
+      : "Data table"
+    : undefined;
   if (!rows.length) return <Empty context={emptyContext} />;
   const cell = (row: Row, column: (typeof columns)[number]) => {
     if (column.render) return column.render(row);
@@ -1026,7 +1051,7 @@ export function Rows({
   };
   return (
     <div
-      className="table-wrap"
+      className={`table-wrap${administrative ? " admin-table" : ""}`}
       role={scrollLabel ? "region" : undefined}
       aria-label={scrollLabel}
       tabIndex={scrollLabel ? 0 : undefined}

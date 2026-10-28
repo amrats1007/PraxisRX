@@ -1,20 +1,33 @@
+import { fieldPlaceholder } from "./field-placeholder";
+import {
+  AdministrationEditorLayout,
+  AdministrationSection,
+  AdministrationSummary,
+  AdministrationStatus,
+} from "./administration-design";
+import "./administration-catalogs.css";
 import { emptyDataText } from "./i18n";
 import { useRef, useState, type FormEvent } from "react";
 import {
   Calculator,
+  Check,
+  ClipboardList,
   DoorOpen,
+  HeartPulse,
   LoaderCircle,
+  Link2,
   Plus,
   Ruler,
   Save,
   ScanFace,
+  SlidersHorizontal,
   Trash2,
   Weight,
 } from "lucide-react";
 import Modal from "./modal";
 import { list, type Row } from "./api";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
-import { useApp } from "./ui";
+import { Card, useApp } from "./ui";
 import "./vitals-settings.css";
 import { fixedMeasurementOrder } from "./measurement-order";
 import { FormActionControls } from "./form-action-controls";
@@ -51,6 +64,8 @@ const fieldType = (field: Row) =>
   field.key === "chiefComplaint" ? "textarea" : field.type || "number";
 
 export function VitalsSettings({
+  section: routedSection,
+  onSectionChange,
   value,
   version,
   onSave,
@@ -58,6 +73,8 @@ export function VitalsSettings({
   canEdit = true,
   canDelete = true,
 }: {
+  section?: "measurements" | "complaint";
+  onSectionChange?: (section: "measurements" | "complaint") => void;
   value: Row;
   version: number;
   onSave: (value: Row) => Promise<unknown>;
@@ -81,9 +98,14 @@ export function VitalsSettings({
   );
   const [allowRoomEntryWithoutComplaint, setAllowRoomEntryWithoutComplaint] =
     useState(originalComplaintPolicy);
-  const [section, setSection] = useState<"measurements" | "complaint">(
-    "complaint",
-  );
+  const [localSection, setLocalSection] = useState<
+    "measurements" | "complaint"
+  >("complaint");
+  const section = routedSection || localSection;
+  const setSection = (next: "measurements" | "complaint") => {
+    if (routedSection) onSectionChange?.(next);
+    else setLocalSection(next);
+  };
   const [selectedId, setSelected] = useState(
     original.find(
       (entry) => entry.field.key !== "chiefComplaint" && !entry.field.protected,
@@ -118,6 +140,8 @@ export function VitalsSettings({
   const fixedDetail = fixedMeasurements.find(
     (entry) => entry.field.key === fixedDetailKey,
   )?.field;
+  const FixedDetailIcon =
+    fixedMeasurementIcons[fixedDetail?.key || ""] || Ruler;
   const selected =
     section === "complaint"
       ? rows.find((entry) => entry.field.key === "chiefComplaint")
@@ -307,15 +331,27 @@ export function VitalsSettings({
           ? name(defaultOption)
           : String(field.defaultValue ?? "—");
     const details = [
-      [ar ? "الاسم بالعربية" : "Arabic name", field.nameAr || "—", "rtl"],
-      [ar ? "الاسم بالإنجليزية" : "English name", field.nameEn || "—", "ltr"],
+      [
+        ar ? "الاسم بالعربية" : "Arabic name",
+        field.nameAr || "—",
+        "rtl",
+        "name",
+      ],
+      [
+        ar ? "الاسم بالإنجليزية" : "English name",
+        field.nameEn || "—",
+        "ltr",
+        "name",
+      ],
       [
         ar ? "نوع الحقل" : "Field type",
         types.find(([key]) => key === fieldType(field))?.[1] ||
           fieldType(field),
       ],
-      [ar ? "رمز القياس" : "Measurement key", field.key || "—", "ltr"],
-      ...(field.unit ? [[ar ? "الوحدة" : "Unit", field.unit, "ltr"]] : []),
+      [ar ? "رمز القياس" : "Measurement key", field.key || "—", "ltr", "code"],
+      ...(field.unit
+        ? [[ar ? "الوحدة" : "Unit", field.unit, "ltr", "code"]]
+        : []),
       [
         ar ? "حالة الإلزام" : "Requirement",
         field.required
@@ -333,8 +369,8 @@ export function VitalsSettings({
     return (
       <>
         <dl className="vitals-system-details">
-          {details.map(([label, value, direction]) => (
-            <div key={label}>
+          {details.map(([label, value, direction, detail]) => (
+            <div key={label} data-detail={detail}>
               <dt>{label}</dt>
               <dd>
                 <bdi dir={direction as "rtl" | "ltr" | undefined}>{value}</bdi>
@@ -365,9 +401,24 @@ export function VitalsSettings({
   };
   const fixedMeasurementDetails = (field: Row) => (
     <>
-      {fixedFieldDetails(field)}
-      <div className="vitals-system-linked-fields">
-        <h4>{ar ? "الحقول المرتبطة" : "Linked fields"}</h4>
+      <section
+        className="vitals-system-overview"
+        aria-label={ar ? "بيانات القياس" : "Measurement details"}
+      >
+        <header className="vitals-system-section-heading">
+          <SlidersHorizontal size={18} aria-hidden="true" />
+          <h3>{ar ? "بيانات القياس" : "Measurement details"}</h3>
+        </header>
+        {fixedFieldDetails(field)}
+      </section>
+      <section
+        className="vitals-system-linked-fields"
+        aria-label={ar ? "الحقول المرتبطة" : "Linked fields"}
+      >
+        <header className="vitals-system-section-heading">
+          <Link2 size={18} aria-hidden="true" />
+          <h3>{ar ? "الحقول المرتبطة" : "Linked fields"}</h3>
+        </header>
         {field.key === "height" && (
           <div className="vitals-system-linked-field">
             <h5>{ar ? "وضع قياس الطول" : "Height posture"}</h5>
@@ -403,7 +454,7 @@ export function VitalsSettings({
             {emptyDataText(ar, "clinicalMeasurementLinkedFields")}
           </p>
         ) : null}
-      </div>
+      </section>
     </>
   );
   const typeControl = (
@@ -477,6 +528,10 @@ export function VitalsSettings({
               <label className="field">
                 <span>{ar ? "الخيار بالعربية" : "Arabic option"}</span>
                 <input
+                  placeholder={fieldPlaceholder(
+                    ar ? "الخيار بالعربية" : "Arabic option",
+                    "text",
+                  )}
                   name={prefix + "optionAr-" + index}
                   dir="rtl"
                   value={option.nameAr || ""}
@@ -496,6 +551,10 @@ export function VitalsSettings({
               <label className="field">
                 <span>{ar ? "الخيار بالإنجليزية" : "English option"}</span>
                 <input
+                  placeholder={fieldPlaceholder(
+                    ar ? "الخيار بالإنجليزية" : "English option",
+                    "text",
+                  )}
                   name={prefix + "optionEn-" + index}
                   dir="ltr"
                   value={option.nameEn || ""}
@@ -555,44 +614,82 @@ export function VitalsSettings({
       </div>
     );
   return (
-    <section className="card vitals-settings">
-      <div
-        className="vitals-settings-tabs"
-        role="tablist"
-        aria-label={
-          ar ? "إعدادات الشكوى والقياسات" : "Complaint and measurement settings"
-        }
-      >
-        <button
-          type="button"
-          role="tab"
-          id="complaint-tab"
-          aria-controls="measurements-panel"
-          aria-selected={section === "complaint"}
-          onClick={() => setSection("complaint")}
+    <Card className="vitals-settings">
+      {!routedSection && (
+        <div
+          className="vitals-settings-tabs"
+          role="tablist"
+          aria-label={
+            ar
+              ? "إعدادات الشكوى والقياسات"
+              : "Complaint and measurement settings"
+          }
         >
-          {ar ? "الشكوى" : "Complaint"}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="measurements-tab"
-          aria-controls="measurements-panel"
-          aria-selected={section === "measurements"}
-          onClick={() => setSection("measurements")}
-        >
-          {ar ? "القياسات" : "Measurements"}
-        </button>
-      </div>
+          <button
+            type="button"
+            role="tab"
+            id="complaint-tab"
+            aria-controls="measurements-panel"
+            aria-selected={section === "complaint"}
+            onClick={() => setSection("complaint")}
+          >
+            <ClipboardList size={18} aria-hidden="true" />
+            {ar ? "الشكوى" : "Complaint"}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="measurements-tab"
+            aria-controls="measurements-panel"
+            aria-selected={section === "measurements"}
+            onClick={() => setSection("measurements")}
+          >
+            <HeartPulse size={18} aria-hidden="true" />
+            {ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs"}
+          </button>
+        </div>
+      )}
       <form
-        className="vitals-settings-form"
+        className="vitals-settings-form admin-form"
         onSubmit={submit}
-        role="tabpanel"
+        role={routedSection ? undefined : "tabpanel"}
         id="measurements-panel"
         aria-labelledby={
-          section === "complaint" ? "complaint-tab" : "measurements-tab"
+          routedSection
+            ? undefined
+            : section === "complaint"
+              ? "complaint-tab"
+              : "measurements-tab"
         }
       >
+        <AdministrationSummary>
+          <span>
+            <strong>
+              {section === "measurements"
+                ? measurements.length
+                : rows.filter((entry) => entry.field.key === "chiefComplaint")
+                    .length}
+            </strong>{" "}
+            {section === "measurements"
+              ? ar
+                ? "قياسات مخصصة"
+                : "custom measurements"
+              : ar
+                ? "نموذج الشكوى"
+                : "complaint form"}
+          </span>
+          {section === "measurements" && (
+            <span>
+              <strong>{fixedMeasurements.length}</strong>{" "}
+              {ar ? "قياسات ثابتة" : "system measurements"}
+            </span>
+          )}
+          {dirty && (
+            <AdministrationStatus tone="warning">
+              {ar ? "تغييرات غير محفوظة" : "Unsaved changes"}
+            </AdministrationStatus>
+          )}
+        </AdministrationSummary>
         {section === "measurements" && fixedMeasurements.length > 0 && (
           <section
             className="vitals-system-catalog"
@@ -646,11 +743,15 @@ export function VitalsSettings({
           </section>
         )}
 
-        <section className="vitals-room-entry-policy">
-          <h2>
-            <DoorOpen size={20} aria-hidden="true" />
-            {ar ? "دخول غرفة الكشف" : "Consultation room entry"}
-          </h2>
+        <AdministrationSection
+          className="vitals-room-entry-policy"
+          title={
+            <>
+              <DoorOpen size={20} aria-hidden="true" />
+              {ar ? "دخول غرفة الكشف" : "Consultation room entry"}
+            </>
+          }
+        >
           <label className="check">
             <input
               type="checkbox"
@@ -695,72 +796,76 @@ export function VitalsSettings({
               ? "عند تفعيل الخيار يمكن إدخال المريض دون كتابة الشكوى، مع إمكانية إضافتها لاحقًا."
               : "When enabled, the patient can enter without a complaint, which can be added later."}
           </p>
-        </section>
-        <div className="vitals-settings-layout" data-section={section}>
-          {section === "measurements" && (
-            <aside
-              className="vitals-settings-list"
-              aria-label={ar ? "القياسات" : "Measurements"}
-            >
-              <ul>
-                {measurements.map((entry) => (
-                  <li key={entry.id} data-selected={entry.id === selectedId}>
-                    <button
-                      type="button"
-                      className="vitals-settings-option"
-                      aria-pressed={entry.id === selectedId}
-                      aria-controls="vitals-settings-details"
-                      disabled={busy}
-                      onClick={() => setSelected(entry.id)}
-                    >
-                      <span className="vitals-settings-option-copy">
-                        <strong dir="auto">{name(entry.field)}</strong>
-                        <small dir={ar ? "ltr" : "rtl"}>
-                          {entry.field[ar ? "nameEn" : "nameAr"] || "—"}
-                        </small>
-                      </span>
-                      <span
-                        className="vitals-settings-requirement"
-                        data-required={!!entry.field.required}
+        </AdministrationSection>
+        <AdministrationEditorLayout
+          className={`vitals-settings-layout administration-vitals-${section}`}
+          navigation={
+            section === "measurements" && (
+              <aside
+                className="vitals-settings-list"
+                aria-label={ar ? "القياسات" : "Measurements"}
+              >
+                <ul>
+                  {measurements.map((entry) => (
+                    <li key={entry.id} data-selected={entry.id === selectedId}>
+                      <button
+                        type="button"
+                        className="vitals-settings-option"
+                        aria-pressed={entry.id === selectedId}
+                        aria-controls="vitals-settings-details"
+                        disabled={busy}
+                        onClick={() => setSelected(entry.id)}
                       >
-                        {entry.field.required
-                          ? ar
-                            ? "مطلوب"
-                            : "Required"
-                          : ar
-                            ? "اختياري"
-                            : "Optional"}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {canAdd && (
-                <button
-                  type="button"
-                  className="vitals-settings-add"
-                  disabled={unavailable}
-                  onClick={() => {
-                    const entry = {
-                      id: crypto.randomUUID(),
-                      field: {
-                        key: "",
-                        nameAr: "",
-                        nameEn: "",
-                        type: "number",
-                        required: false,
-                      },
-                    };
-                    setRows([...rows, entry]);
-                    setSelected(entry.id);
-                  }}
-                >
-                  <Plus size={20} aria-hidden="true" />{" "}
-                  {ar ? "إضافة قياس" : "Add measurement"}
-                </button>
-              )}
-            </aside>
-          )}
+                        <span className="vitals-settings-option-copy">
+                          <strong dir="auto">{name(entry.field)}</strong>
+                          <small dir={ar ? "ltr" : "rtl"}>
+                            {entry.field[ar ? "nameEn" : "nameAr"] || "—"}
+                          </small>
+                        </span>
+                        <span
+                          className="vitals-settings-requirement"
+                          data-required={!!entry.field.required}
+                        >
+                          {entry.field.required
+                            ? ar
+                              ? "مطلوب"
+                              : "Required"
+                            : ar
+                              ? "اختياري"
+                              : "Optional"}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {canAdd && (
+                  <button
+                    type="button"
+                    className="vitals-settings-add"
+                    disabled={unavailable}
+                    onClick={() => {
+                      const entry = {
+                        id: crypto.randomUUID(),
+                        field: {
+                          key: "",
+                          nameAr: "",
+                          nameEn: "",
+                          type: "number",
+                          required: false,
+                        },
+                      };
+                      setRows([...rows, entry]);
+                      setSelected(entry.id);
+                    }}
+                  >
+                    <Plus size={20} aria-hidden="true" />{" "}
+                    {ar ? "إضافة قياس" : "Add measurement"}
+                  </button>
+                )}
+              </aside>
+            )
+          }
+        >
           <section
             className="vitals-settings-details"
             id="vitals-settings-details"
@@ -796,6 +901,7 @@ export function VitalsSettings({
                     <label className="field" key={key}>
                       <span>{label}</span>
                       <input
+                        placeholder={fieldPlaceholder(label, "text")}
                         name={key}
                         dir={direction}
                         value={selected.field[key] ?? ""}
@@ -812,6 +918,10 @@ export function VitalsSettings({
                       <label className="field">
                         <span>{ar ? "الوحدة" : "Unit"}</span>
                         <input
+                          placeholder={fieldPlaceholder(
+                            ar ? "الوحدة" : "Unit",
+                            "text",
+                          )}
                           name="unit"
                           dir="ltr"
                           value={selected.field.unit || ""}
@@ -992,6 +1102,7 @@ export function VitalsSettings({
                               <label className="field" key={key}>
                                 <span>{label}</span>
                                 <input
+                                  placeholder={fieldPlaceholder(label, "text")}
                                   name={"linked-" + index + "-" + key}
                                   dir={direction}
                                   required
@@ -1028,6 +1139,10 @@ export function VitalsSettings({
                               <label className="field">
                                 <span>{ar ? "الوحدة" : "Unit"}</span>
                                 <input
+                                  placeholder={fieldPlaceholder(
+                                    ar ? "الوحدة" : "Unit",
+                                    "text",
+                                  )}
                                   name={"linked-" + index + "-unit"}
                                   dir="ltr"
                                   value={field.unit || ""}
@@ -1102,13 +1217,13 @@ export function VitalsSettings({
               </p>
             )}
           </section>
-        </div>
+        </AdministrationEditorLayout>
         {error && (
           <p className="vitals-settings-error" role="alert">
             {error}
           </p>
         )}
-        <footer className="form-actions vitals-settings-actions">
+        <footer className="form-actions admin-form-actions vitals-settings-actions">
           <FormActionControls
             editing={!edit.locked || dirty}
             saved={edit.saved}
@@ -1152,6 +1267,7 @@ export function VitalsSettings({
         <Modal
           className="vitals-system-dialog"
           title={name(fixedDetail)}
+          titleIcon={<FixedDetailIcon size={23} aria-hidden="true" />}
           subtitle={
             ar
               ? "قياس ثابت في النظام للعرض فقط"
@@ -1159,10 +1275,22 @@ export function VitalsSettings({
           }
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => setFixedDetailKey("")}
+          footer={
+            <footer className="vitals-system-dialog-footer">
+              <button
+                type="button"
+                className="primary"
+                onClick={() => setFixedDetailKey("")}
+              >
+                <Check size={16} aria-hidden="true" />
+                {ar ? "تم" : "Done"}
+              </button>
+            </footer>
+          }
         >
           {fixedMeasurementDetails(fixedDetail)}
         </Modal>
       )}
-    </section>
+    </Card>
   );
 }

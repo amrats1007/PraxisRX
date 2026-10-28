@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-func TestReceptionEventTimesUseCurrentStatusAndLatestRoomSession(t *testing.T) {
+func TestReceptionEventTimesKeepRoomEntryAndUseCurrentStatusForOtherEvents(t *testing.T) {
 	h := setup(t)
 	for i, status := range []string{"waiting", "in_room", "post_consultation", "cancelled"} {
 		seedReceptionVisit(t, h, status, "p", status, "2026-10-06T08:00:00Z", i+1)
@@ -24,11 +24,12 @@ func TestReceptionEventTimesUseCurrentStatusAndLatestRoomSession(t *testing.T) {
 	}
 	check := func(row map[string]any) {
 		t.Helper()
-		expected := map[string]string{}
+		expected := map[string]string{"roomEnteredAt": "2026-10-06T08:10:00Z"}
 		switch row["status"] {
 		case "in_room":
 			expected["roomEnteredAt"] = "2026-10-06T09:10:00Z"
 		case "post_consultation":
+			expected["roomEnteredAt"] = "2026-10-06T09:00:00Z"
 			expected["roomExitedAt"] = "2026-10-06T09:15:00Z"
 		case "cancelled":
 			expected["cancelledAt"] = "2026-10-06T09:30:00Z"
@@ -51,6 +52,20 @@ func TestReceptionEventTimesUseCurrentStatusAndLatestRoomSession(t *testing.T) {
 		check(row.(map[string]any))
 	}
 	check(data["room"].(map[string]any))
+}
+
+func TestReceptionRoomEntryDoesNotUseArrivalWithoutRecordedSession(t *testing.T) {
+	h := setup(t)
+	for i, status := range []string{"waiting", "in_room", "post_consultation", "cancelled"} {
+		seedReceptionVisit(t, h, status, "p", status, "2026-10-06T08:00:00Z", i+1)
+	}
+	data := receptionData(t, h, "?status=all", "queue.read")
+	for _, raw := range data["rows"].([]any) {
+		row := raw.(map[string]any)
+		if row["roomEnteredAt"] != nil {
+			t.Fatalf("room entry inferred without a session: %v", row)
+		}
+	}
 }
 
 func TestCancelledBookingTimeUsesLatestRecordedCancellation(t *testing.T) {

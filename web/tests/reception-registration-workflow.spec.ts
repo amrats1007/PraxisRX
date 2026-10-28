@@ -8,24 +8,19 @@ async function selectedPatient(page: Page, lang: "ar" | "en") {
     lang,
     extraPermissions: [
       "visits.intake",
+      "visits.intake.create",
       "results.capture",
       "attachments.upload",
     ],
   });
-  await page
-    .locator(".reception-heading-actions")
-    .getByRole("button", {
-      name: f.ar ? "تسجيل/حجز زيارة" : "Register / book visit",
-      exact: true,
-    })
-    .click();
-  const dialog = page.getByRole("dialog"),
-    search = dialog.getByRole("combobox", {
-      name: f.ar ? "البحث عن المريض" : "Search patient",
-      exact: true,
-    });
+  const deskSearch = page.locator(".reception-patient-search");
+  const search = deskSearch.getByRole("combobox");
   await search.fill("Nour");
-  await dialog.getByRole("option").filter({ hasText: f.patient.name }).click();
+  await deskSearch
+    .getByRole("option")
+    .filter({ hasText: f.patient.name })
+    .click();
+  const dialog = page.getByRole("dialog");
   return { ...f, dialog, search };
 }
 
@@ -253,6 +248,9 @@ for (const lang of ["ar", "en"] as const) {
   test(`${lang} mode switching preserves complaint and measurements while booking submits only complaint`, async ({
     page,
   }) => {
+    const complaintText =
+      "Synthetic complaint retained across modes\nSecond complaint line";
+    await page.clock.install({ time: new Date("2026-10-13T09:00:00Z") });
     const f = await selectedPatient(page, lang),
       complaint = f.dialog.locator(".registration-intake-details"),
       measurements = f.dialog.locator(".registration-intake-details"),
@@ -261,7 +259,11 @@ for (const lang of ["ar", "en"] as const) {
         { exact: true },
       );
     await openSection(complaint);
-    await complaintInput.fill("Synthetic complaint retained across modes");
+    const [firstLine, secondLine] = complaintText.split("\n");
+    await complaintInput.fill(firstLine);
+    await complaintInput.press("Enter");
+    await complaintInput.pressSequentially(secondLine);
+    await expect(complaintInput).toHaveValue(complaintText);
     await openSection(measurements);
     const weight = f.dialog.getByLabel(f.ar ? "الوزن" : "Weight", {
         exact: true,
@@ -279,7 +281,7 @@ for (const lang of ["ar", "en"] as const) {
     await height.fill("98");
     await posture.selectOption("recumbent");
     const labels = await measurements
-      .locator("input, select")
+      .locator("input, select, textarea")
       .evaluateAll((nodes) =>
         nodes.map((node) => node.getAttribute("aria-label")),
       );
@@ -287,17 +289,17 @@ for (const lang of ["ar", "en"] as const) {
       f.ar
         ? [
             "الشكوى الرئيسية",
-            "الوزن",
-            "درجة الحرارة",
             "الطول",
             "وضع قياس الطول",
+            "الوزن",
+            "درجة الحرارة",
           ]
         : [
             "Chief complaint",
-            "Weight",
-            "Temperature",
             "Height",
             "Height posture",
+            "Weight",
+            "Temperature",
           ],
     );
     await expect(complaint.locator("input[type=number]")).toHaveCount(3);
@@ -316,9 +318,7 @@ for (const lang of ["ar", "en"] as const) {
       measurements.locator('input[type="number"], select'),
     ).toHaveCount(0);
     await openSection(complaint);
-    await expect(complaintInput).toHaveValue(
-      "Synthetic complaint retained across modes",
-    );
+    await expect(complaintInput).toHaveValue(complaintText);
     await f.dialog
       .getByRole("button", {
         name: f.ar ? "تسجيل زيارة" : "Register visit",
@@ -338,7 +338,7 @@ for (const lang of ["ar", "en"] as const) {
       .click();
     await f.dialog
       .getByLabel(f.ar ? "التاريخ" : "Date", { exact: true })
-      .fill("2026-10-20");
+      .fill(f.day().day);
     await expect(
       f.dialog.getByLabel(f.ar ? "الدور" : "Booking position", { exact: true }),
     ).toHaveCount(0);
@@ -371,7 +371,7 @@ for (const lang of ["ar", "en"] as const) {
     expect(bookings[0].key).toBeTruthy();
     expect(bookings[0].body).toMatchObject({
       patientId: f.patient.id,
-      chiefComplaint: "Synthetic complaint retained across modes",
+      chiefComplaint: complaintText,
     });
     for (const field of [
       "observations",
@@ -447,8 +447,8 @@ for (const mode of ["arrival", "booking"] as const) {
       await f.dialog
         .getByRole("button", { name: "حجز زيارة", exact: true })
         .click();
-      await f.dialog.getByLabel("التاريخ", { exact: true }).fill("2026-10-13");
-      await f.dialog.getByLabel("الدور", { exact: true }).fill("2");
+      const date = f.dialog.getByLabel("التاريخ", { exact: true });
+      await date.fill((await date.getAttribute("min"))!);
     } else {
       await openSection(f.dialog.locator(".registration-intake-details"));
       await f.dialog.getByLabel("الوزن", { exact: true }).fill("14");
@@ -478,12 +478,12 @@ for (const mode of ["arrival", "booking"] as const) {
         queue.locator(".reception-child").filter({ hasText: f.patient.name }),
       ).toHaveCount(1);
       await expect(
-        bookings.getByRole("button", { name: f.patient.name, exact: true }),
+        bookings.getByRole("row").filter({ hasText: f.patient.name }),
       ).toHaveCount(0);
     } else {
       expect(writes[0].body).not.toHaveProperty("observations");
       await expect(
-        bookings.getByRole("button", { name: f.patient.name, exact: true }),
+        bookings.getByRole("row").filter({ hasText: f.patient.name }),
       ).toHaveCount(1);
       await expect(
         queue.locator(".reception-child").filter({ hasText: f.patient.name }),

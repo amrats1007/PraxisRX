@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { useApplicationGate } from "./application-access";
@@ -473,6 +474,13 @@ export function PatientMerge() {
                         </span>
                       </span>
                       <textarea
+                        placeholder={fieldPlaceholder(
+                          ar
+                            ? `سبب القرار لجهة الاتصال ${b.contactName}`
+                            : `Decision reason for ${b.contactName}`,
+                          "textarea",
+                          lang,
+                        )}
                         aria-label={
                           ar
                             ? `سبب القرار لجهة الاتصال ${b.contactName}`

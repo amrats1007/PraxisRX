@@ -448,7 +448,7 @@ export function useReceptionListReorder(options: Options) {
           type="button"
           className="reception-reorder-grip"
           aria-label={label}
-          title={label}
+          data-tooltip={label}
           aria-describedby={instructions}
           aria-pressed={selection?.sourceId === id}
           disabled={!ready}

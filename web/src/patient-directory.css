@@ -49,75 +49,17 @@
 
 .doctor-patients .patient-directory-visit-list {
   display: grid;
+  grid-auto-rows: max-content;
   gap: 8px;
   min-width: 0;
 }
 
 .patient-directory-visit-separator {
   width: 100%;
-  margin: 0;
+  margin: 4px 0;
   border: 0;
-  border-block-start: 1px solid var(--teal);
-  opacity: 0.35;
-}
-
-.doctor-patients .patient-directory-visits table {
-  min-width: 0;
-  table-layout: fixed;
-  border-collapse: separate;
-  border-spacing: 0;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  overflow: hidden;
-  white-space: normal;
-}
-
-.doctor-patients .patient-directory-visits :is(th, td) {
-  padding: 4px 6px;
-  font-size: var(--font-size-small);
-  line-height: var(--line-label);
-  vertical-align: top;
-  overflow-wrap: anywhere;
-  text-align: start;
-}
-
-.doctor-patients .patient-directory-visits .visit-detail-label {
-  width: 21%;
-}
-
-.doctor-patients .patient-directory-visits th {
-  color: var(--muted);
-  background: var(--bg);
-}
-
-.doctor-patients .patient-directory-visits :is(th, td) {
-  border-bottom: 1px solid var(--border);
-}
-
-.doctor-patients
-  .patient-directory-visits
-  tbody:last-child
-  tr:last-child
-  :is(th, td) {
-  border-bottom: 0;
-}
-
-.doctor-patients
-  .patient-directory-visits
-  .patient-directory-measurements-heading
-  th {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.patient-directory-measurement-detail {
-  display: inline;
-  color: var(--muted);
-  font-size: var(--font-size-small);
-}
-
-.doctor-patients .patient-directory-visits .patient-directory-visit-notes {
-  white-space: pre-wrap;
+  border-block-start: 2px solid var(--teal);
+  opacity: 0.8;
 }
 
 .doctor-patients
@@ -133,6 +75,37 @@
 
 .doctor-patients .patient-profile-tabs {
   margin: 8px 0 12px;
+}
+
+.doctor-patients .patient-profile-tabs > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.patient-profile-visit-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 24px;
+  min-height: 24px;
+  padding-inline: 6px;
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--teal);
+  font-size: var(--font-size-small);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-label);
+  white-space: nowrap;
+}
+
+.patient-profile-tabs
+  > button[aria-pressed="true"]
+  .patient-profile-visit-count {
+  background: color-mix(in srgb, currentColor 20%, transparent);
+  color: inherit;
 }
 
 .doctor-patients .patient-profile-summary {
@@ -214,7 +187,16 @@
   flex-direction: column;
   contain: size;
   overflow: auto;
-  scrollbar-gutter: stable;
+}
+
+.app-shell .reception-patients .patient-profile,
+.reception-patients .patient-directory-visit-list {
+  scrollbar-width: none;
+}
+
+.app-shell .reception-patients .patient-profile::-webkit-scrollbar,
+.reception-patients .patient-directory-visit-list::-webkit-scrollbar {
+  display: none;
 }
 
 .reception-patients .patient-profile-tabs {
@@ -330,6 +312,8 @@
 
 .reception-patients .patient-directory-profile-header {
   display: flex;
+  flex-shrink: 0;
+  margin-block-start: auto;
   justify-content: flex-end;
   align-items: center;
   gap: 16px;

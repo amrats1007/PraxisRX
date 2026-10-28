@@ -1,0 +1,91 @@
+import { createContext, useContext, type ReactNode } from "react";
+import "./administration-design.css";
+
+const AdministrationDesignContext = createContext(false);
+
+/** Presentation scope follows React portals without changing access or form state. */
+export function AdministrationDesignScope({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  return (
+    <AdministrationDesignContext.Provider value={true}>
+      {children}
+    </AdministrationDesignContext.Provider>
+  );
+}
+
+export function useAdministrationDesign() {
+  return useContext(AdministrationDesignContext);
+}
+
+type ContentProps = { children: ReactNode; className?: string };
+
+export function AdministrationToolbar({
+  children,
+  className = "",
+}: ContentProps) {
+  return <div className={`admin-toolbar ${className}`}>{children}</div>;
+}
+
+export function AdministrationSummary({
+  children,
+  className = "",
+}: ContentProps) {
+  if (useAdministrationDesign()) return null;
+  return <div className={`admin-summary ${className}`}>{children}</div>;
+}
+
+export function AdministrationEditorLayout({
+  navigation,
+  children,
+  className = "",
+}: ContentProps & { navigation: ReactNode }) {
+  return (
+    <div className={`admin-editor-layout ${className}`}>
+      <div className="admin-editor-navigation">{navigation}</div>
+      <div className="admin-editor-content">{children}</div>
+    </div>
+  );
+}
+
+export function AdministrationSection({
+  title,
+  description,
+  actions,
+  children,
+  className = "",
+}: ContentProps & {
+  title: ReactNode;
+  description?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <section className={`admin-section ${className}`}>
+      <header className="admin-section-heading">
+        <div>
+          <h3>{title}</h3>
+          {description && <p>{description}</p>}
+        </div>
+        {actions && <div className="admin-section-actions">{actions}</div>}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+export function AdministrationStatus({
+  children,
+  tone = "neutral",
+}: {
+  children: ReactNode;
+  tone?: "neutral" | "success" | "warning" | "danger";
+}) {
+  return (
+    <span className="admin-status" data-tone={tone}>
+      <span className="admin-status-dot" aria-hidden="true" />
+      {children}
+    </span>
+  );
+}

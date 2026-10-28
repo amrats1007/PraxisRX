@@ -89,15 +89,17 @@ export function PatientFileClinical({
         <GrowthPanel patientId={patientId} patient={growthPatient} />
       )}
       <State resource={{ ...visits, hasMore: false }}>{null}</State>
-      <ClinicalTabHistory
-        patientId={patientId}
-        currentVisit={{ id: "patient-file-all-visits" }}
-        tab={tab}
-        visits={visits.data || []}
-        visitResource={visits}
-        ordersResource={orders}
-        allVisits
-      />
+      {tab !== "growth" && (
+        <ClinicalTabHistory
+          patientId={patientId}
+          currentVisit={{ id: "patient-file-all-visits" }}
+          tab={tab}
+          visits={visits.data || []}
+          visitResource={visits}
+          ordersResource={orders}
+          allVisits
+        />
+      )}
     </div>
   );
 }

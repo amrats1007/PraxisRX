@@ -1,0 +1,107 @@
+.administration-finance,
+.administration-stock,
+.administration-reports {
+  display: grid;
+  gap: var(--space-6);
+  min-inline-size: 0;
+}
+.administration-finance > *,
+.administration-stock > *,
+.administration-reports > * {
+  min-inline-size: 0;
+}
+.administration-finance > .admin-section,
+.administration-stock .admin-section,
+.administration-reports .admin-section {
+  margin: 0;
+  padding: var(--admin-padding, var(--space-6));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.administration-finance > .admin-summary,
+.administration-stock > .admin-summary,
+.administration-reports > :is(.admin-toolbar, .admin-summary),
+.administration-reports > .metrics,
+.administration-finance > .metrics,
+.administration-stock > .metrics {
+  margin: 0;
+}
+.administration-finance > .metrics,
+.administration-stock > .metrics,
+.administration-reports > .metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+}
+.administration-stock-forms,
+.administration-report-results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-6);
+  min-inline-size: 0;
+}
+.administration-stock-forms-single,
+.administration-stock-forms > :only-child,
+.administration-report-results > :only-child {
+  grid-column: 1 / -1;
+}
+.administration-stock-forms-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.administration-report-results:empty {
+  display: none;
+}
+.administration-report-results > * {
+  min-inline-size: 0;
+}
+.administration-stock .stock-container-selection {
+  margin-block-start: var(--space-4);
+}
+.administration-stock .stock-container-selection > div {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.administration-stock .administration-operation-empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  padding: var(--space-6);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.administration-stock .administration-operation-empty p {
+  margin: 0;
+  color: var(--muted);
+  line-height: var(--line-body);
+}
+.administration-stock .administration-operation-guidance,
+.administration-reports .administration-operation-guidance {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
+}
+.administration-reports .report-period-toolbar > .field {
+  flex: 1 1 180px;
+  min-inline-size: 0;
+}
+.administration-reports .report-period-toolbar > p {
+  flex: 1 1 240px;
+}
+.administration-report-results .details > div {
+  min-inline-size: 0;
+}
+.administration-report-results .details dd {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 900px) {
+  .administration-stock-forms,
+  .administration-report-results {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

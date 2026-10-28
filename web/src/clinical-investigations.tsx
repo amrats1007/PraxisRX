@@ -11,7 +11,7 @@ import {
 import { ClinicalTestOrder } from "./clinical-test-order";
 import { InvestigationPicker } from "./investigation-picker";
 import { Card, CommandForm, Field, State, useApp, useResource } from "./ui";
-import { fileDateTime } from "./patient-file-date";
+import { LocalizedDateTime } from "./localized-date-time";
 import { previousVisitTestOrders } from "./test-order-history";
 import "./clinical-investigations.css";
 
@@ -108,9 +108,7 @@ export function ClinicalInvestigations({
                   </span>
                   {order.category && <span>{t(order.category)}</span>}
                   {order.createdAt && (
-                    <time dateTime={order.createdAt} dir="ltr">
-                      {fileDateTime(order.createdAt, lang)}
-                    </time>
+                    <LocalizedDateTime value={order.createdAt} lang={lang} />
                   )}
                 </div>
                 <ClinicalTestOrder

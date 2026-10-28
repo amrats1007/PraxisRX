@@ -1,7 +1,7 @@
 import { parse, download, type Row } from "./api";
 import type { ReactNode } from "react";
 import { Clock3, FileText } from "lucide-react";
-import { fileDateTime } from "./patient-file-date";
+import { fileDate, fileDateTime } from "./patient-file-date";
 import {
   More,
   Badge,
@@ -21,10 +21,12 @@ export function PatientRecordBody({
   record,
   legacy = false,
   compact = false,
+  hideLabels = [],
 }: {
   record: Row;
   legacy?: boolean;
   compact?: boolean;
+  hideLabels?: readonly string[];
 }) {
   const { t, lang } = useApp();
   if (record.kind === "diagnosis" || record.kind === "medical_examination")
@@ -41,9 +43,9 @@ export function PatientRecordBody({
     Array.isArray(body.fields)
   )
     return (
-      <div className="record-body">
+      <div className="record-body record-body-fields">
         {body.fields.map((field: Row) => (
-          <div key={field.id}>
+          <div key={field.id} data-field-type={field.type}>
             <strong>{examinationLabel(field, lang === "ar")}</strong>
             <p className="preserve-lines">
               {examinationAnswer(
@@ -61,6 +63,9 @@ export function PatientRecordBody({
       <div className="record-body">
         <Rows
           emptyContext="patientPrescriptionMedicines"
+          scrollLabel={
+            lang === "ar" ? "أدوية الروشتة" : "Prescription medicines"
+          }
           rows={body.medicines || []}
           columns={[
             {
@@ -91,8 +96,8 @@ export function PatientRecordBody({
             !(followup && ["typeNameAr", "typeNameEn"].includes(k)),
         )
         .map(([key, value]) => (
-          <div key={key}>
-            {!(compact && key === "text") && (
+          <div key={key} data-record-field={key}>
+            {!(compact && key === "text") && !hideLabels.includes(key) && (
               <strong>
                 {t(
                   followup && key === "type"
@@ -136,6 +141,15 @@ export function PatientRecordBody({
                   </div>
                 ))}
               </dl>
+            ) : followup &&
+              key === "targetDate" &&
+              typeof value === "string" &&
+              fileDate(value) !== "—" ? (
+              <p>
+                <time dateTime={value} dir="ltr">
+                  {fileDate(value)}
+                </time>
+              </p>
             ) : (
               <p>
                 {followup && key === "type"

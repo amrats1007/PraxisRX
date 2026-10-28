@@ -123,9 +123,14 @@ async function isolatedSettings(
   initialSchedule: Record<string, any> = schedule,
   initialClinic: Record<string, any> = clinic,
   openEditor = true,
+  access: { permissions?: string[]; closed?: boolean } = {},
 ) {
   const writes: Write[] = [];
-  const permissions = ["settings.create", "settings.manage", "settings.delete"];
+  const permissions = access.permissions || [
+    "settings.create",
+    "settings.manage",
+    "settings.delete",
+  ];
   const settings = structuredClone({
     clinic: initialClinic,
     schedule: initialSchedule,
@@ -165,7 +170,12 @@ async function isolatedSettings(
         csrf: "synthetic-csrf",
       };
     else if (path.endsWith("/data-access"))
-      data = { closed: false, version: 0, canClose: false, canOpen: false };
+      data = {
+        closed: !!access.closed,
+        version: 0,
+        canClose: false,
+        canOpen: false,
+      };
     else if (path.endsWith("/application-access"))
       data = openApplicationStates(permissions);
     else if (path.endsWith("/staff/settings")) data = settings;
@@ -193,8 +203,12 @@ async function isolatedSettings(
   await expect(page.locator("main")).toBeVisible();
   if (location === "/staff/admin/vitals")
     await page
-      .getByRole("tab", {
-        name: lang === "ar" ? "القياسات" : "Measurements",
+      .locator(".administration-app-navigation")
+      .getByRole("button", {
+        name:
+          lang === "ar"
+            ? "القياسات والعلامات الحيوية"
+            : "Measurements & vital signs",
         exact: true,
       })
       .click();
@@ -500,7 +514,7 @@ test("clinic service edits retain persisted row IDs and new services omit genera
     .getByRole("textbox", { name: "Service name in English", exact: true })
     .first()
     .fill("Updated existing service");
-  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: "Add service", exact: true }).click();
   await page
     .getByRole("textbox", { name: "Service name in Arabic", exact: true })
     .nth(1)
@@ -516,6 +530,226 @@ test("clinic service edits retain persisted row IDs and new services omit genera
   });
   expect(saved.body.value.services[1]).not.toHaveProperty("id");
 });
+
+test("clinic services empty state supports focused additions and draft visibility without premature writes", async ({
+  page,
+}) => {
+  const writes = await isolatedSettings(
+    page,
+    "/staff/admin/clinic?section=services",
+    "en",
+    schedule,
+    { ...clinic, services: [] },
+  );
+  await expect(
+    page.getByRole("heading", { name: "No services yet" }),
+  ).toBeVisible();
+  const add = page.getByRole("button", { name: "Add service", exact: true });
+  await add.click();
+  const rows = page.locator(".clinic-service-editor");
+  await expect(rows).toHaveCount(1);
+  const arabic = rows
+    .first()
+    .getByRole("textbox", { name: "Service name in Arabic", exact: true });
+  await expect(arabic).toBeFocused();
+  await arabic.fill("متابعة الطفل");
+  await rows
+    .first()
+    .getByRole("textbox", { name: "Service name in English", exact: true })
+    .fill("Child follow-up");
+  await rows
+    .first()
+    .getByRole("checkbox", { name: "Show on the clinic page", exact: true })
+    .uncheck();
+  await expect(rows.first().getByText("Hidden", { exact: true })).toBeVisible();
+  await expect(page.locator(".clinic-services-summary")).toHaveCount(0);
+  await add.click();
+  await rows
+    .nth(1)
+    .getByRole("textbox", { name: "Service name in Arabic", exact: true })
+    .fill("خدمة مؤقتة");
+  await rows
+    .nth(1)
+    .getByRole("textbox", { name: "Service name in English", exact: true })
+    .fill("Temporary service");
+  await rows
+    .nth(1)
+    .getByRole("button", { name: "Remove service 2", exact: true })
+    .click();
+  await expect(rows).toHaveCount(1);
+  await expect(arabic).toHaveValue("متابعة الطفل");
+  expect(writes).toEqual([]);
+  const saved = await save(page, writes);
+  expect(saved.body.section).toBe("services");
+  expect(saved.body.version).toBe(7);
+  expect(saved.body.value).toEqual({
+    services: [
+      { nameAr: "متابعة الطفل", nameEn: "Child follow-up", enabled: false },
+    ],
+  });
+  expect(saved.stored).toEqual({
+    ...clinic,
+    services: saved.body.value.services,
+  });
+});
+
+for (const scenario of [
+  { lang: "ar" as const, width: 1440, theme: "light" },
+  { lang: "en" as const, width: 1440, theme: "dark" },
+  { lang: "ar" as const, width: 390, theme: "dark" },
+  { lang: "en" as const, width: 320, theme: "light" },
+]) {
+  test(`clinic services retain long bilingual names, locks and metadata: ${scenario.lang} ${scenario.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: scenario.width, height: 950 });
+    await page.addInitScript(
+      (theme) => localStorage.setItem("praxisrx-theme", theme),
+      scenario.theme,
+    );
+    const first = {
+      ...clinic.services[0],
+      id: "service-1",
+      nameAr: "متابعة نمو الطفل وتطوره والرعاية الوقائية والتغذية",
+      nameEn:
+        "Child growth, development, preventive care and nutrition follow-up",
+    };
+    const second = {
+      id: "service-2",
+      nameAr: "خدمة مخفية",
+      nameEn: "Hidden service",
+      enabled: false,
+      retainedServiceExtension: { value: "second" },
+    };
+    const writes = await isolatedSettings(
+      page,
+      "/staff/admin/clinic?section=services",
+      scenario.lang,
+      schedule,
+      { ...clinic, services: [first, second] },
+      false,
+    );
+    const rows = page.locator(".clinic-service-editor");
+    await expect(rows).toHaveCount(2);
+    await expect(
+      page.getByRole("button", {
+        name: scenario.lang === "ar" ? "إضافة خدمة" : "Add service",
+        exact: true,
+      }),
+    ).toBeDisabled();
+    await expect(rows.first().locator('input[dir="rtl"]')).toHaveValue(
+      first.nameAr,
+    );
+    await expect(rows.first().locator('input[dir="ltr"]')).toHaveValue(
+      first.nameEn,
+    );
+    await page.screenshot({
+      path: test
+        .info()
+        .outputPath(`services-${scenario.lang}-${scenario.width}-view.png`),
+      fullPage: true,
+    });
+    await unlock(page, scenario.lang);
+    await rows.first().getByRole("checkbox").uncheck();
+    await rows
+      .nth(1)
+      .getByRole("button", {
+        name: scenario.lang === "ar" ? "حذف الخدمة 2" : "Remove service 2",
+        exact: true,
+      })
+      .click();
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first().locator('input[dir="ltr"]')).toHaveValue(
+      first.nameEn,
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(scenario.width);
+    await page.screenshot({
+      path: test
+        .info()
+        .outputPath(`services-${scenario.lang}-${scenario.width}-edit.png`),
+      fullPage: true,
+    });
+    const saved = await save(page, writes, scenario.lang);
+    expect(saved.body.value).toEqual({
+      services: [{ ...first, enabled: false }],
+    });
+    expect(saved.stored).toEqual({
+      ...clinic,
+      services: [{ ...first, enabled: false }],
+    });
+  });
+}
+
+for (const kind of ["create", "manage", "read", "closed"] as const) {
+  test(`clinic services preserve ${kind} permission boundaries`, async ({
+    page,
+  }) => {
+    const permissions =
+      kind === "closed"
+        ? [
+            "settings.read",
+            "settings.create",
+            "settings.manage",
+            "settings.delete",
+          ]
+        : ["settings.read", ...(kind === "read" ? [] : [`settings.${kind}`])];
+    const writes = await isolatedSettings(
+      page,
+      "/staff/admin/clinic?section=services",
+      "en",
+      schedule,
+      { ...clinic, services: [{ ...clinic.services[0], id: "service-1" }] },
+      false,
+      { permissions, closed: kind === "closed" },
+    );
+    const rows = page.locator(".clinic-service-editor");
+    await expect(rows).toHaveCount(1);
+    const add = page.getByRole("button", { name: "Add service", exact: true });
+    if (kind === "closed") {
+      await expect(add).toBeDisabled();
+      await expect(rows.getByRole("textbox").first()).toBeDisabled();
+      await expect(
+        page.getByRole("button", { name: "Edit", exact: true }),
+      ).toHaveCount(0);
+    } else if (kind === "read") {
+      await expect(
+        page.getByRole("button", { name: "Edit", exact: true }),
+      ).toBeDisabled();
+      await expect(add).toBeDisabled();
+      await expect(rows.first().getByRole("textbox").first()).toBeDisabled();
+      await expect(
+        rows.first().getByRole("button", {
+          name: "Remove service 1",
+          exact: true,
+        }),
+      ).toBeDisabled();
+    } else {
+      await unlock(page);
+      await expect(
+        rows
+          .first()
+          .getByRole("button", { name: "Remove service 1", exact: true }),
+      ).toBeDisabled();
+      if (kind === "create") {
+        await expect(rows.first().getByRole("textbox").first()).toBeDisabled();
+        await add.click();
+        await expect(rows).toHaveCount(2);
+        await expect(rows.nth(1).getByRole("textbox").first()).toBeEditable();
+        await expect(
+          rows
+            .nth(1)
+            .getByRole("button", { name: "Remove service 2", exact: true }),
+        ).toBeEnabled();
+      } else {
+        await expect(add).toBeDisabled();
+        await expect(rows.first().getByRole("textbox").first()).toBeEditable();
+      }
+    }
+    expect(writes).toEqual([]);
+  });
+}
 
 test("identity-only edits retain logo, contact metadata, services and clinic extensions", async ({
   page,
@@ -681,7 +915,10 @@ test("required measurements remain editable in Settings after clinic creation", 
     ],
   });
   await page.reload();
-  await page.getByRole("tab", { name: "Measurements", exact: true }).click();
+  await page
+    .locator(".administration-app-navigation")
+    .getByRole("button", { name: "Measurements & vital signs", exact: true })
+    .click();
   await page
     .locator(".vitals-settings-option")
     .filter({ hasText: "Height" })
@@ -727,7 +964,10 @@ test("new measurement keys are generated by the server and remain read-only", as
   ]);
   expect(saved.stored?.fields.at(-1).key).toBe("measurement_generated_3");
   await page.reload();
-  await page.getByRole("tab", { name: "Measurements", exact: true }).click();
+  await page
+    .locator(".administration-app-navigation")
+    .getByRole("button", { name: "Measurements & vital signs", exact: true })
+    .click();
   await page
     .locator(".vitals-settings-option")
     .filter({ hasText: "Height velocity" })
@@ -769,7 +1009,11 @@ for (const lang of ["ar", "en"] as const) {
     ]);
     await page.reload();
     await page
-      .getByRole("tab", { name: ar ? "القياسات" : "Measurements", exact: true })
+      .locator(".administration-app-navigation")
+      .getByRole("button", {
+        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs",
+        exact: true,
+      })
       .click();
     await page
       .locator(".vitals-settings-option")
@@ -839,7 +1083,10 @@ test("deleting a visit type removes only its daily and portal references while r
     }),
   });
   await expect(rows).toHaveCount(2);
-  await rows.nth(1).getByRole("button", { name: "×", exact: true }).click();
+  await rows
+    .nth(1)
+    .getByRole("button", { name: "Remove item", exact: true })
+    .click();
   await expect(rows).toHaveCount(1);
   const saved = await save(page, writes);
   expect(saved.path).toBe("/api/v1/staff/settings/schedule");

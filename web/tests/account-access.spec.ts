@@ -221,7 +221,7 @@ for (const lang of ["ar", "en"] as const)
     });
     await page.goto("/staff/admin/administrators?section=accounts");
     await expect(
-      page.getByRole("cell", { name: "Clinic Administrator", exact: true }),
+      page.getByText("Clinic Administrator", { exact: true }),
     ).toBeVisible();
     const card = await editAccount(page, lang === "ar");
     const english = card.getByLabel(
@@ -246,7 +246,7 @@ for (const lang of ["ar", "en"] as const)
     expect(writes[0].body).not.toHaveProperty("permissions");
     await page.reload();
     await expect(
-      page.getByRole("cell", { name: "Updated Administrator", exact: true }),
+      page.getByText("Updated Administrator", { exact: true }),
     ).toBeVisible();
     await page.screenshot({
       path: test.info().outputPath(`administrator-account-${lang}.png`),
@@ -486,9 +486,11 @@ test("closing a saved catalog item blocks its fields while its neighbor remains 
   });
   await page.goto("/staff/admin/medications");
   const card = page.locator(".medication-settings");
-  await card.getByRole("button", { name: "Close", exact: true }).click();
+  await card
+    .getByRole("button", { name: "Close Medicine", exact: true })
+    .click();
   await expect(
-    card.getByRole("button", { name: "Reopen", exact: true }),
+    card.getByRole("button", { name: "Reopen Medicine", exact: true }),
   ).toBeVisible();
   await expect(
     card.getByRole("button", { name: "Edit", exact: true }),

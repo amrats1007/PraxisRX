@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { ClipboardList, CreditCard } from "lucide-react";
 import type { Row } from "./api";
 import { receptionLabel } from "./reception-model";
@@ -41,7 +42,9 @@ export function ReceptionBookingEditFields({
               value={values.visitType}
               onChange={(event) => onChange({ visitType: event.target.value })}
             >
-              <option value="">—</option>
+              <option value="">
+                {fieldPlaceholder(t("visitType"), "select")}
+              </option>
               {types
                 .filter((type) => type.enabled !== false)
                 .map((type) => (
@@ -114,7 +117,10 @@ export function ReceptionBookingEditFields({
             <span>{ar ? "ملاحظات" : "Notes"}</span>
             <textarea
               aria-label={ar ? "ملاحظات" : "Notes"}
-              rows={3}
+              rows={2}
+              placeholder={
+                ar ? "ملاحظات تنظيمية للزيارة" : "Organizational visit notes"
+              }
               value={values.notes || ""}
               onChange={(event) => onChange({ notes: event.target.value })}
             />
@@ -124,8 +130,12 @@ export function ReceptionBookingEditFields({
           <label className="field">
             <span>{ar ? "ملاحظة للطبيب" : "Note to doctor"}</span>
             <textarea
+              placeholder={fieldPlaceholder(
+                ar ? "ملاحظة للطبيب" : "Note to doctor",
+                "textarea",
+              )}
               aria-label={ar ? "ملاحظة للطبيب" : "Note to doctor"}
-              rows={2}
+              rows={1}
               value={values.doctorNote || ""}
               onChange={(event) => onChange({ doctorNote: event.target.value })}
             />

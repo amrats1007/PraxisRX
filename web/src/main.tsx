@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useLive, Notifications } from "./live";
 import { createRoot } from "react-dom/client";
+import { SystemTooltips } from "./system-tooltips";
 import { observePlaceholderAlignment } from "./placeholder-alignment";
 import {
   Check,
@@ -58,7 +59,7 @@ import { Appointments, Patients, Queue } from "./operations";
 import { PatientFile } from "./patient-file";
 import { PatientMerge } from "./patient-merge";
 import { Clinical, Results } from "./clinical";
-import { Finance, Stock } from "./finance";
+import { Finance } from "./finance";
 import { Chat, GuardianChildren, Profile, Reports } from "./communication";
 import { Settings } from "./settings";
 import { SystemBrand } from "./system-brand";
@@ -115,6 +116,7 @@ import "./page-heading.css";
 import "./system-messages.css";
 import "./placeholder-alignment.css";
 import "./empty-states.css";
+import "./scrollbars.css";
 import { useActiveWorkspaceRole } from "./active-workspace";
 function App() {
   const [lang, setLang] = useState<Lang>(() =>
@@ -580,7 +582,7 @@ function App() {
       <button
         type="button"
         className="preference-icon"
-        title={
+        data-tooltip={
           installed
             ? lang === "ar"
               ? "التطبيق مثبت"
@@ -623,7 +625,7 @@ function App() {
       <button
         type="button"
         className="preference-icon"
-        title={t("language")}
+        data-tooltip={t("language")}
         aria-label={t("language")}
         aria-description={
           lang === "ar" ? "Switch to English" : "التبديل إلى العربية"
@@ -635,7 +637,7 @@ function App() {
       <button
         type="button"
         className="preference-icon"
-        title={t("theme")}
+        data-tooltip={t("theme")}
         aria-label={t("theme")}
         aria-pressed={dark}
         onClick={() => setDark(!dark)}
@@ -742,7 +744,7 @@ function App() {
             <button
               className="workspace-switch"
               onClick={() => switchWorkspace()}
-              title={
+              data-tooltip={
                 lang === "ar"
                   ? administrative
                     ? "العودة إلى مساحة عملي"
@@ -783,7 +785,7 @@ function App() {
         !reception && (
           <button
             className="menu-button"
-            title={lang === "ar" ? "القائمة" : "Menu"}
+            data-tooltip={lang === "ar" ? "القائمة" : "Menu"}
             aria-label={lang === "ar" ? "القائمة" : "Menu"}
             aria-expanded={mobile}
             aria-controls="workspace-navigation"
@@ -799,7 +801,16 @@ function App() {
           {online ? <Wifi size={15} /> : <WifiOff size={15} />}
           <span
             className={live ? "live-indicator" : "live-reconnecting"}
-            title={
+            data-tooltip={
+              lang === "ar"
+                ? live
+                  ? "التحديث المباشر متصل"
+                  : "إعادة اتصال التحديث المباشر"
+                : live
+                  ? "Live updates connected"
+                  : "Reconnecting live updates"
+            }
+            aria-description={
               lang === "ar"
                 ? live
                   ? "التحديث المباشر متصل"
@@ -818,7 +829,7 @@ function App() {
         <>
           <button
             className="account-button"
-            title={lang === "ar" ? "الملف الشخصي" : "My profile"}
+            data-tooltip={lang === "ar" ? "الملف الشخصي" : "My profile"}
             aria-label={lang === "ar" ? "الملف الشخصي" : "My profile"}
             aria-pressed={profileOpen}
             onClick={() => {
@@ -833,7 +844,7 @@ function App() {
             <button
               type="button"
               className="system-chat"
-              title={t("chat")}
+              data-tooltip={t("chat")}
               aria-label={t("chat")}
               aria-haspopup="dialog"
               onClick={(event) => {
@@ -850,7 +861,7 @@ function App() {
             )}
           <button
             className="system-logout"
-            title={t("logout")}
+            data-tooltip={t("logout")}
             aria-label={t("logout")}
             onClick={logout}
           >
@@ -862,6 +873,7 @@ function App() {
   );
   return (
     <AppContext.Provider value={context}>
+      <SystemTooltips lang={lang} />
       <DataLoadingIndicator />
       <RegistrationSourcesProvider>
         <ApplicationAccessProvider>
@@ -929,7 +941,12 @@ function App() {
                         </div>
                         <button
                           className="mobile-close"
-                          title={lang === "ar" ? "إغلاق القائمة" : "Close menu"}
+                          data-tooltip={
+                            lang === "ar" ? "إغلاق القائمة" : "Close menu"
+                          }
+                          aria-description={
+                            lang === "ar" ? "إغلاق القائمة" : "Close menu"
+                          }
                           aria-label={
                             lang === "ar" ? "إغلاق القائمة" : "Close menu"
                           }
@@ -1162,9 +1179,7 @@ function Content({
   const { actor } = useApp();
   const role = useActiveWorkspaceRole();
   if (administrative && page !== "administration")
-    return (
-      <AdministrationApplication id={page} section={section} clinic={clinic} />
-    );
+    return <AdministrationApplication id={page} section={section} />;
   switch (page) {
     case "reception":
       return (
@@ -1240,8 +1255,6 @@ function Content({
           administrative={administrative}
         />
       );
-    case "stock":
-      return <Stock />;
     case "chat":
       return (
         <ApplicationBoundary id="chat">

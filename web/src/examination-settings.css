@@ -3,13 +3,7 @@
   align-items: center;
   gap: 8px;
 }
-.examination-builder {
-  display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-  margin-block: 20px;
-}
+
 .examination-field-list {
   display: grid;
   gap: 8px;
@@ -167,9 +161,6 @@
   margin-block-end: 0;
 }
 @media (max-width: 760px) {
-  .examination-builder {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .examination-field-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

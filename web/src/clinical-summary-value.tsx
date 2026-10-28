@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import Modal from "./modal";
+import Modal, { type ModalProps } from "./modal";
 import { useApp } from "./ui";
 import { isEmptyDataText } from "./i18n";
 
@@ -17,6 +17,7 @@ export function ClinicalSummaryValue({
   details,
   forceDetails = false,
   detailsLabel,
+  detailsDialog,
   actions,
 }: {
   text: string;
@@ -25,6 +26,9 @@ export function ClinicalSummaryValue({
   details?: ReactNode;
   forceDetails?: boolean;
   detailsLabel?: string;
+  detailsDialog?: Pick<ModalProps, "titleIcon" | "subtitle" | "className"> & {
+    closeAction?: boolean;
+  };
   actions?: ReactNode;
 }) {
   const { lang } = useApp();
@@ -90,9 +94,24 @@ export function ClinicalSummaryValue({
         <Modal
           id={id}
           title={title}
+          titleIcon={detailsDialog?.titleIcon}
+          subtitle={detailsDialog?.subtitle}
           closeLabel={lang === "ar" ? "إغلاق" : "Close"}
-          className="clinical-summary-dialog"
+          className={`clinical-summary-dialog${detailsDialog?.className ? ` ${detailsDialog.className}` : ""}`}
           onClose={() => setOpened(false)}
+          footer={
+            detailsDialog?.closeAction && (
+              <footer className="clinical-summary-dialog-footer">
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => setOpened(false)}
+                >
+                  {lang === "ar" ? "تم" : "Done"}
+                </button>
+              </footer>
+            )
+          }
         >
           {details || (
             <p

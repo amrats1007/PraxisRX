@@ -1,0 +1,424 @@
+/* Administration content contract. Screen-only; paper previews own their units. */
+.administration-design,
+.admin-panel,
+.admin-modal,
+.admin-form-actions {
+  --admin-accent: var(--workspace-accent, var(--teal));
+  --admin-gap: var(--space-6);
+  --admin-padding: clamp(16px, 2vw, 24px);
+  --admin-soft: color-mix(in srgb, var(--admin-accent) 7%, var(--surface));
+  --admin-selected: var(--teal-soft);
+}
+
+.administration-design,
+.administration-design .administration-app-content,
+.administration-design .saved-setting-boundary,
+.administration-design .saved-setting-fields {
+  min-width: 0;
+}
+
+.administration-design .administration-app-content {
+  display: grid;
+  gap: var(--admin-gap);
+}
+
+.administration-design .administration-app-content > *,
+.admin-panel > *,
+.admin-editor-layout > *,
+.admin-editor-navigation > *,
+.admin-editor-content > * {
+  min-width: 0;
+}
+
+.administration-design .admin-panel {
+  margin: 0;
+  padding: var(--admin-padding);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.administration-design .admin-panel > .card-title {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  margin-block-end: var(--space-6);
+  padding-block-end: var(--space-4);
+  border-block-end: 1px solid var(--border);
+}
+
+.administration-design .admin-panel > .card-title h2 {
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
+  margin: 0;
+}
+
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  margin-block-end: var(--space-6);
+  min-width: 0;
+}
+
+.admin-toolbar > .field {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+.admin-toolbar > button,
+.admin-toolbar > .button {
+  flex-shrink: 0;
+}
+
+.admin-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+  padding: var(--space-4);
+  margin-block: 0 var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+
+.admin-summary > span {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.admin-summary strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-editor-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+  margin-block: var(--space-6);
+  min-width: 0;
+}
+
+.admin-editor-navigation,
+.admin-editor-content {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.admin-section {
+  min-width: 0;
+  padding-block: var(--space-4);
+}
+
+.admin-section + .admin-section {
+  border-block-start: 1px solid var(--border);
+  margin-block-start: var(--space-3);
+}
+
+.admin-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  margin-block-end: var(--space-4);
+}
+
+.admin-section-heading > div:first-child {
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.admin-section-heading h3 {
+  margin: 0;
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
+}
+
+.admin-section-heading p {
+  margin: var(--space-2) 0 0;
+  max-width: 85ch;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+
+.admin-section-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.admin-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  background: var(--bg);
+  font-size: var(--font-size-small);
+  line-height: var(--line-label);
+}
+
+.admin-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.admin-status[data-tone="success"] {
+  color: var(--teal);
+  background: var(--teal-soft);
+}
+
+.admin-status[data-tone="warning"] {
+  color: var(--warning-text);
+  background: var(--warning-bg);
+}
+
+.admin-status[data-tone="danger"] {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.administration-design .admin-panel > .admin-form:first-child {
+  margin-block-start: 0;
+}
+
+.administration-design
+  .admin-panel
+  > .admin-form:first-child
+  > fieldset
+  > .admin-section:first-child {
+  padding-block-start: 0;
+}
+
+.administration-design .admin-form > fieldset {
+  gap: var(--space-4) var(--space-6);
+  min-width: 0;
+}
+
+.admin-form-actions {
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding-block-start: var(--space-4);
+  margin-block-start: var(--space-4);
+  border-block-start: 1px solid var(--border);
+  min-width: 0;
+}
+
+.admin-form-actions > button {
+  min-height: var(--action-height);
+}
+
+.administration-design .admin-table {
+  width: 100%;
+  max-width: 100%;
+  margin-block: var(--space-4) 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  overflow: auto;
+  overscroll-behavior-inline: contain;
+}
+
+.administration-design .admin-table table {
+  width: 100%;
+  margin: 0;
+}
+
+.administration-design .admin-table :is(th, td) {
+  padding: var(--space-3) var(--space-4);
+  vertical-align: middle;
+  text-align: start;
+}
+
+.administration-design .admin-table th {
+  background: var(--bg);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}
+
+.administration-design .admin-table tr:last-child td {
+  border-block-end: 0;
+}
+
+.administration-design
+  .admin-table
+  tr:has(.row-select[aria-pressed="true"])
+  td {
+  background: var(--admin-selected);
+}
+
+.administration-design .admin-table .row-select {
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.administration-design .metrics {
+  gap: var(--space-4);
+  margin-block-end: var(--space-6);
+}
+
+.administration-design .metrics .admin-panel {
+  padding: var(--space-4);
+  margin: 0;
+}
+
+.administration-design .administration-tool {
+  align-items: center;
+  min-height: 72px;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+
+.administration-design .administration-tool:hover {
+  border-color: var(--admin-accent);
+  background: var(--admin-soft);
+}
+
+.administration-design .administration-tool .workspace-tool-icon {
+  width: 40px;
+  height: 40px;
+  flex-basis: 40px;
+  border-radius: var(--radius-control);
+  background: var(--teal-soft);
+}
+
+.administration-design .administration-tool > svg {
+  align-self: center;
+}
+
+.administration-design .administration-tool strong {
+  line-height: var(--line-heading);
+  margin-block-end: var(--space-1);
+}
+
+.administration-design .administration-app-navigation {
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.administration-design .administration-app-navigation button {
+  min-height: var(--action-height);
+  border: 0;
+  border-radius: var(--radius-control);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--font-size-label);
+}
+
+.administration-design .administration-app-navigation button.active {
+  color: var(--admin-accent);
+  background: var(--teal-soft);
+}
+
+.admin-modal {
+  border-radius: var(--radius-card);
+}
+
+.admin-modal > .modal-heading {
+  padding: var(--space-4) var(--admin-padding);
+  background: var(--bg);
+}
+
+.admin-modal > .modal-content {
+  padding: var(--admin-padding);
+}
+
+.admin-modal .modal-content > .card {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  box-shadow: none;
+}
+
+.administration-design
+  :is(button, a, input, select, textarea, [tabindex]):focus-visible,
+.admin-modal :is(button, a, input, select, textarea, [tabindex]):focus-visible,
+.admin-form-actions button:focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 2px;
+}
+
+/* The search wrapper already provides the focus indicator. */
+.administration-design .administration-search input:focus-visible {
+  outline: none;
+}
+
+.administration-design .admin-table:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (max-width: 850px) {
+  .admin-editor-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+}
+
+@media (max-width: 600px) {
+  .administration-design {
+    --admin-gap: var(--space-4);
+  }
+
+  .administration-design .administration-app-content {
+    gap: var(--space-4);
+  }
+
+  .admin-toolbar {
+    padding: var(--space-3);
+  }
+
+  .admin-toolbar > .field {
+    flex-basis: 100%;
+  }
+
+  .administration-design .metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .administration-design .admin-table :is(th, td) {
+    padding: var(--space-3);
+  }
+
+  .admin-form-actions > button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .administration-design .administration-tool {
+    transition: none;
+  }
+}

@@ -1,188 +1,273 @@
+import {
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { CalendarDays, ExternalLink } from "lucide-react";
 import type { Row } from "./api";
-import { Badge, More, State, useApp, useResource } from "./ui";
+import { State, useApp, useResource } from "./ui";
 import { PatientFileEmpty, PatientFilePanel } from "./patient-file-panel";
-import { AppointmentSchedule } from "./appointment-schedule";
-import { fileDateTime } from "./patient-file-date";
-import { receptionCapabilities, receptionLabel } from "./reception-model";
+import { PatientAppointmentDetails } from "./patient-appointment-details";
+import { receptionCapabilities } from "./reception-model";
 import { hasPermission } from "./workspace-model";
+import { ReceptionPagination } from "./reception-pagination";
+import {
+  PatientVisitDetails,
+  usePatientVisitDetails,
+} from "./patient-visit-details";
 
 export function PatientFileTimeline({
   patientId,
   clinic,
   onVisit,
+  onFilterChange,
 }: {
   patientId: string;
   clinic: Row;
   onVisit?: (visit: Row) => void;
+  onFilterChange?: () => void;
 }) {
-  const { actor, lang, receptionAccessPending } = useApp();
+  const { actor, lang, receptionAccessPending, accessRevision } = useApp();
+  const [filter, setFilter] = useState<"all" | "visit" | "appointment">("all");
   const ar = lang === "ar",
     access = receptionCapabilities(actor);
   const canReadVisits =
     access.clinicalRead || hasPermission(actor, "visits.read");
-  const visits = useResource<Row[]>(
-    !receptionAccessPending && canReadVisits
-      ? `/staff/visits?patientId=${encodeURIComponent(patientId)}&limit=25`
+  const canFilter = canReadVisits && access.booking;
+  const activeFilter = canFilter ? filter : "all";
+  const pageSize = 10;
+  const identity = JSON.stringify([patientId, activeFilter, accessRevision]);
+  const countsIdentity = JSON.stringify([patientId, accessRevision]);
+  const [position, setPosition] = useState({ identity: "", page: 1 });
+  const [lastCounts, setLastCounts] = useState<{
+    identity: string;
+    value: Row;
+  } | null>(null);
+  const page = position.identity === identity ? position.page : 1;
+  const allowed = !receptionAccessPending && (canReadVisits || access.booking);
+  const timeline = useResource<Row>(
+    allowed
+      ? `/staff/patient-visit-history?patientId=${encodeURIComponent(patientId)}&kind=${activeFilter}&limit=${pageSize}&offset=${(page - 1) * pageSize}`
       : null,
   );
-  const appointments = useResource<Row[]>(
-    !receptionAccessPending && access.booking
-      ? `/staff/appointments?patientId=${encodeURIComponent(patientId)}&status=all&limit=25`
-      : null,
+  // Keep the committed, read-only page visible while a filter or page loads.
+  // Patient/access changes must never reuse another identity's records.
+  const previous = useRef<{
+    identity: string;
+    data: Row;
+    more: boolean;
+  } | null>(null);
+  const retained =
+    allowed &&
+    timeline.loading &&
+    !timeline.error &&
+    previous.current?.identity === countsIdentity
+      ? previous.current
+      : null;
+  const data = timeline.data || retained?.data;
+  const displayed: Row[] = data?.items || [];
+  // Stable booking props let unchanged detail tables skip layout measurement.
+  const linkedBookings = useMemo(
+    () =>
+      new Map(
+        displayed.map((row) => [
+          row,
+          row.appointmentId
+            ? {
+                bookingDay: row.bookingDay,
+                bookingOrder: row.bookingOrder,
+                startAt: row.bookingStartAt,
+                status: row.bookingStatus,
+              }
+            : undefined,
+        ]),
+      ),
+    [data?.items],
   );
-  const linked = new Set(
-    (visits.data || []).map((visit) => visit.appointmentId).filter(Boolean),
+  const details = usePatientVisitDetails(
+    displayed.filter((row) => row.kind === "visit"),
   );
-  const rows = [
-    ...(visits.data || []).map((visit) => ({
-      kind: "visit",
-      row: visit,
-      at: visit.arrivedAt || visit.slotAt || visit.createdAt || "",
-    })),
-    ...(appointments.data || [])
-      .filter(
-        (appointment) =>
-          !linked.has(appointment.id) &&
-          !(appointment.visitId && canReadVisits),
-      )
-      .map((appointment) => ({
-        kind: "appointment",
-        row: appointment,
-        at:
-          appointment.bookingDay ||
-          appointment.startAt ||
-          appointment.createdAt ||
-          "",
-      })),
-  ].sort(
-    (a, b) =>
-      String(b.at).localeCompare(String(a.at)) ||
-      a.row.id.localeCompare(b.row.id),
-  );
+  const loading = timeline.loading || details.loading;
+  useLayoutEffect(() => {
+    if (
+      !allowed ||
+      timeline.error ||
+      previous.current?.identity !== countsIdentity
+    )
+      previous.current = null;
+    if (allowed && timeline.data && !loading && !timeline.error)
+      previous.current = {
+        identity: countsIdentity,
+        data: timeline.data,
+        more: timeline.hasMore,
+      };
+  }, [
+    allowed,
+    countsIdentity,
+    timeline.data,
+    timeline.hasMore,
+    timeline.error,
+    loading,
+  ]);
+  const counts =
+    timeline.data?.counts ||
+    (lastCounts?.identity === countsIdentity ? lastCounts.value : null);
+  const list = useRef<HTMLDivElement>(null);
+  const scrollOnLoad = useRef(false);
+  useEffect(() => {
+    if (timeline.data?.counts)
+      setLastCounts({ identity: countsIdentity, value: timeline.data.counts });
+    if (!timeline.data || timeline.fetching || timeline.error) return;
+    const lastPage = Math.max(
+      1,
+      Math.ceil(Number(timeline.data.counts?.[activeFilter] || 0) / pageSize),
+    );
+    if (page > lastPage) {
+      setPosition({ identity, page: lastPage });
+      return;
+    }
+    if (scrollOnLoad.current) {
+      scrollOnLoad.current = false;
+      list.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+  }, [
+    timeline.data,
+    timeline.fetching,
+    timeline.error,
+    countsIdentity,
+    identity,
+    page,
+    activeFilter,
+  ]);
+  const changePage = (next: number) => {
+    if (timeline.fetching || timeline.error || next < 1 || next === page)
+      return;
+    scrollOnLoad.current = true;
+    setPosition({ identity, page: next });
+  };
+  const filters = [
+    { id: "all", label: ar ? "الكل" : "All", count: counts?.all },
+    {
+      id: "visit",
+      label: ar ? "الزيارات المسجلة" : "Registered visits",
+      count: counts?.visit,
+    },
+    {
+      id: "appointment",
+      label: ar ? "الزيارات المحجوزة" : "Booked visits",
+      count: counts?.appointment,
+    },
+  ] as const;
   return (
     <PatientFilePanel
+      className="file-timeline-panel"
       title={ar ? "زيارات المريض" : "Patient visits"}
       icon={CalendarDays}
       aside={
-        <span className="file-muted">
-          {ar ? "زيارات مسجلة وحجوزات" : "Registered visits and bookings"}
-        </span>
+        canFilter && (
+          <div
+            className="file-timeline-filters"
+            role="group"
+            aria-label={
+              ar ? "تصفية السجلات المعروضة" : "Filter displayed records"
+            }
+          >
+            {filters.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-label={item.label}
+                aria-pressed={activeFilter === item.id}
+                onClick={() => {
+                  if (activeFilter !== item.id) {
+                    onFilterChange?.();
+                    scrollOnLoad.current = false;
+                    setFilter(item.id);
+                  }
+                }}
+              >
+                {item.label}
+                <span aria-hidden="true">{item.count ?? "—"}</span>
+              </button>
+            ))}
+          </div>
+        )
       }
     >
-      <State resource={{ ...visits, hasMore: false }}>{null}</State>
-      <State resource={{ ...appointments, hasMore: false }}>{null}</State>
-      <>
-        {!rows.length &&
-          !visits.loading &&
-          !appointments.loading &&
-          !visits.error &&
-          !appointments.error && (
+      <div
+        className="file-timeline-content"
+        aria-busy={loading || timeline.fetching}
+      >
+        <State
+          resource={{
+            ...timeline,
+            loading: loading && !retained,
+            hasMore: false,
+          }}
+        >
+          {!displayed.length && Number(counts?.[activeFilter] || 0) === 0 && (
             <PatientFileEmpty>
-              {ar
-                ? "لا توجد زيارات أو حجوزات مسجلة للمريض"
-                : "No registered visits or bookings for this patient"}
+              {activeFilter === "visit"
+                ? ar
+                  ? "لا توجد زيارات مسجلة للمريض"
+                  : "No registered visits for this patient"
+                : activeFilter === "appointment"
+                  ? ar
+                    ? "لا توجد زيارات محجوزة للمريض"
+                    : "No booked visits for this patient"
+                  : ar
+                    ? "لا توجد زيارات أو حجوزات مسجلة للمريض"
+                    : "No registered visits or bookings for this patient"}
             </PatientFileEmpty>
           )}
-        <div className="file-timeline">
-          {rows.map(({ kind, row }) => (
-            <article
-              key={`${kind}:${row.id}`}
-              className="file-timeline-entry"
-              data-visit-id={kind === "visit" ? row.id : undefined}
-            >
-              <span className="file-timeline-icon">
-                <CalendarDays size={22} aria-hidden="true" />
-              </span>
-              <div className="file-timeline-main">
-                <header>
-                  <h3>
-                    {(clinic.visitTypes || []).find(
-                      (type: Row) => type.id === row.visitType,
-                    )?.[ar ? "nameAr" : "nameEn"] ||
-                      row.visitType ||
-                      "—"}
-                  </h3>
-                  <Badge status={row.status}>
-                    {receptionLabel(row.status, lang)}
-                  </Badge>
-                </header>
-                {kind === "appointment" ? (
-                  <AppointmentSchedule appointment={row} lang={lang} />
-                ) : (
-                  <time>
-                    {fileDateTime(
-                      row.arrivedAt || row.slotAt || row.createdAt,
-                      lang,
-                    )}
-                  </time>
-                )}
-                {kind === "visit" &&
-                  row.appointmentId &&
-                  (() => {
-                    const booking = (appointments.data || []).find(
-                      (item) => item.id === row.appointmentId,
-                    ) || {
-                      bookingDay: row.bookingDay,
-                      bookingOrder: row.bookingOrder,
-                      startAt: row.bookingStartAt,
-                      status: row.bookingStatus,
-                    };
-                    return (
-                      <div className="file-linked-booking">
-                        <span>{ar ? "الحجز المرتبط" : "Linked booking"}</span>
-                        <AppointmentSchedule
-                          appointment={booking}
-                          lang={lang}
-                        />
-                        {booking.status && (
-                          <span>{receptionLabel(booking.status, lang)}</span>
-                        )}
-                      </div>
-                    );
-                  })()}
-                <div className="file-timeline-tags">
-                  <span>
-                    {kind === "appointment"
-                      ? ar
-                        ? "حجز"
-                        : "Booking"
-                      : ar
-                        ? "زيارة مسجلة"
-                        : "Registered visit"}
-                  </span>
-                  {kind === "visit" && (
-                    <span>
-                      {row.lifecycle === "closed"
-                        ? ar
-                          ? "زيارة مغلقة"
-                          : "Closed visit"
-                        : ar
-                          ? "زيارة مفتوحة"
-                          : "Open visit"}
-                    </span>
+          <div className="file-timeline" ref={list}>
+            {displayed.map((row, index) => (
+              <Fragment key={`${row.kind}:${row.id}`}>
+                {index > 0 && <hr className="file-timeline-visit-separator" />}
+                <article
+                  className="file-timeline-entry"
+                  data-kind={row.kind}
+                  data-visit-id={row.kind === "visit" ? row.id : undefined}
+                  data-appointment-id={
+                    row.kind === "appointment" ? row.id : undefined
+                  }
+                >
+                  {row.kind === "visit" ? (
+                    <PatientVisitDetails
+                      visit={row}
+                      clinic={clinic}
+                      {...details}
+                      booking={linkedBookings.get(row)}
+                    />
+                  ) : (
+                    <PatientAppointmentDetails
+                      appointment={row}
+                      clinic={clinic}
+                    />
                   )}
-                  {kind === "visit" && row.appointmentId && (
-                    <span>{ar ? "مرتبطة بحجز" : "Linked booking"}</span>
+                  {row.kind === "visit" && onVisit && (
+                    <button type="button" onClick={() => onVisit(row)}>
+                      <ExternalLink size={16} aria-hidden="true" />
+                      {ar ? "تفاصيل الزيارة" : "Visit details"}
+                    </button>
                   )}
-                </div>
-                {row.chiefComplaint && <p>{row.chiefComplaint}</p>}
-                {row.notes && <p className="file-muted">{row.notes}</p>}
-              </div>
-              {kind === "visit" && onVisit && (
-                <button type="button" onClick={() => onVisit(row)}>
-                  <ExternalLink size={16} aria-hidden="true" />
-                  {ar ? "تفاصيل الزيارة" : "Visit details"}
-                </button>
-              )}
-            </article>
-          ))}
-        </div>
-        <div className="file-pagination-actions">
-          <More resource={visits} />
-          <More resource={appointments} />
-        </div>
-      </>
+                </article>
+              </Fragment>
+            ))}
+          </div>
+          <ReceptionPagination
+            page={page}
+            hasPrevious={page > 1}
+            hasMore={retained?.more ?? timeline.hasMore}
+            loading={loading || timeline.fetching}
+            onPrevious={() => changePage(page - 1)}
+            onNext={() => timeline.hasMore && changePage(page + 1)}
+          />
+        </State>
+      </div>
     </PatientFilePanel>
   );
 }

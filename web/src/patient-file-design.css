@@ -930,6 +930,9 @@
 .file-clinical-section {
   min-width: 0;
 }
+.patient-file .file-clinical-section > .clinical-history-section {
+  border-block-start: 0;
+}
 .file-clinical-section .clinical-previous-visits {
   border-radius: 12px;
 }

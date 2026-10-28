@@ -5,6 +5,8 @@ import { ReceptionFact } from "./reception-record";
 export function ReceptionEventTimeBadge({
   row,
   lang,
+  eventType,
+  hideEntry = false,
 }: {
   row: {
     status?: string;
@@ -14,9 +16,13 @@ export function ReceptionEventTimeBadge({
     cancelledAt?: string;
   };
   lang: Lang;
+  eventType?: "entry";
+  hideEntry?: boolean;
 }) {
   const ar = lang === "ar";
-  const status = row.operatingStatus || row.status;
+  const status =
+    eventType === "entry" ? "in_room" : row.operatingStatus || row.status;
+  if (hideEntry && status === "in_room") return null;
   const event =
     status === "in_room"
       ? {

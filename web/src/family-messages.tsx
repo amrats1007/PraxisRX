@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { useEffect, useRef, useState } from "react";
 import { useApplicationGate } from "./application-access";
 import { api, type Row } from "./api";
@@ -267,6 +268,10 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
                 <label>
                   {ar ? "عنوان المحادثة" : "Conversation title"}
                   <input
+                    placeholder={fieldPlaceholder(
+                      ar ? "عنوان المحادثة" : "Conversation title",
+                      "text",
+                    )}
                     required
                     maxLength={200}
                     value={fields.title || ""}

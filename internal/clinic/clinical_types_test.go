@@ -130,24 +130,28 @@ func TestFollowupSaveAndRevisionsAfterRoomExitPreserveMedicalRecord(t *testing.T
 	if _, err := h.db.Exec(`INSERT INTO room_sessions(id,visit_id,entered_at,entered_by,exited_at,exited_by) VALUES('room','v','2026-10-06T08:55:00Z','s','2026-10-06T09:00:00Z','s')`); err != nil {
 		t.Fatal(err)
 	}
-	original := h.create("records", `{"patientId":"p","visitId":"v","kind":"followup","body":{"type":"review","instructions":"Review breathing","targetDate":"2026-10-07","postTask":{"kind":"followup","title":"Historical coordination request"}}}`, "original-followup")
+	original := h.create("records", `{"patientId":"p","visitId":"v","kind":"followup","body":{"type":"review","instructions":"Review breathing","notes":"First notes\nSecond line","targetDate":"2026-10-07","postTask":{"kind":"followup","title":"Historical coordination request"}}}`, "original-followup")
 	h.savedRecord(original)
 	var originalBody string
 	if err := h.db.QueryRow("SELECT body FROM records WHERE id=?", original).Scan(&originalBody); err != nil {
 		t.Fatal(err)
 	}
-	child := h.update("records/"+original, `{"version":1,"reason":"Adjust review timing","body":{"type":"review","instructions":"Review symptoms and breathing","timeframe":"Within two days"}}`, "amend-followup")
+	child := h.update("records/"+original, `{"version":1,"reason":"Adjust review timing","body":{"type":"review","instructions":"Review symptoms and breathing","notes":"Updated notes\nPreserved line","timeframe":"Within two days"}}`, "amend-followup")
 	h.savedRecord(child)
 	h.savedRecord(child)
-	var preservedBody, status, source, instructions, timeframe string
+	var preservedBody, status, source, instructions, timeframe, notes string
 	if err := h.db.QueryRow("SELECT body FROM records WHERE id=?", original).Scan(&preservedBody); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.db.QueryRow("SELECT status,source_id,json_extract(body,'$.instructions'),json_extract(body,'$.timeframe') FROM records WHERE id=?", child).Scan(&status, &source, &instructions, &timeframe); err != nil {
+	if err := h.db.QueryRow("SELECT status,source_id,json_extract(body,'$.instructions'),json_extract(body,'$.timeframe'),json_extract(body,'$.notes') FROM records WHERE id=?", child).Scan(&status, &source, &instructions, &timeframe, &notes); err != nil {
 		t.Fatal(err)
 	}
-	if preservedBody != originalBody || status != "saved" || source != original || instructions != "Review symptoms and breathing" || timeframe != "Within two days" {
-		t.Fatal("followup revision changed its source or lost its instructions", preservedBody, status, source, instructions, timeframe)
+	if preservedBody != originalBody || status != "saved" || source != original || instructions != "Review symptoms and breathing" || timeframe != "Within two days" || notes != "Updated notes\nPreserved line" {
+		t.Fatal("followup revision changed its source or lost its instructions or notes", preservedBody, status, source, instructions, timeframe, notes)
+	}
+	cleared := h.update("records/"+child, `{"version":1,"reason":"Clear optional notes","body":{"type":"review","targetDate":"2026-10-08"}}`, "clear-followup-notes")
+	if err := h.db.QueryRow("SELECT COALESCE(json_extract(body,'$.notes'),'') FROM records WHERE id=?", cleared).Scan(&notes); err != nil || notes != "" {
+		t.Fatal("cleared followup notes were retained", notes, err)
 	}
 }
 

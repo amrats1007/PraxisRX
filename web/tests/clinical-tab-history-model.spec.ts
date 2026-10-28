@@ -1,10 +1,57 @@
 import { expect, test } from "@playwright/test";
 import {
   clinicalHistoryEntries,
+  clinicalHistoryRecordedAt,
   clinicalHistorySummary,
+  clinicalHistorySummaryFields,
+  currentHistoryRecords,
+  historyMeasurements,
 } from "../src/clinical-tab-history-model";
 
 const currentVisit = { id: "current", arrivedAt: "2026-10-20T09:00:00Z" };
+
+test("measurement history excludes complaints, complaint-only visits and legacy complaint observations", () => {
+  const visit = {
+    id: "measurements",
+    arrivedAt: "2026-10-10T09:00:00Z",
+    chiefComplaint: "Complaint belongs to its own history",
+    observations: {
+      chiefComplaint: { value: "Legacy complaint observation" },
+      weight: { value: 20, unit: "kg" },
+      customZero: { value: 0 },
+      customFalse: { value: false },
+    },
+  };
+  const original = structuredClone(visit);
+  const entries = clinicalHistoryEntries({
+    tab: "visitIntake",
+    currentVisit,
+    visits: [
+      visit,
+      {
+        id: "complaint-only",
+        arrivedAt: "2026-10-11T09:00:00Z",
+        chiefComplaint: "Complaint only",
+      },
+      {
+        id: "legacy-complaint-only",
+        arrivedAt: "2026-10-12T09:00:00Z",
+        observations: { chiefComplaint: { value: "Legacy complaint only" } },
+      },
+    ],
+  });
+  expect(entries.map((entry) => entry.id)).toEqual(["measurements"]);
+  expect(historyMeasurements(visit, "visitIntake").map(([key]) => key)).toEqual(
+    ["weight", "customFalse", "customZero"],
+  );
+  for (const ar of [true, false]) {
+    const summary = clinicalHistorySummary(entries[0], "visitIntake", ar);
+    expect(summary).not.toContain("Complaint belongs");
+    expect(summary).not.toContain("Legacy complaint");
+    expect(summary).toContain("20 kg");
+  }
+  expect(visit).toEqual(original);
+});
 const record = (id: string, visitId: string, extra = {}) => ({
   id,
   visitId,
@@ -13,6 +60,250 @@ const record = (id: string, visitId: string, extra = {}) => ({
   createdAt: "2026-10-10T09:00:00Z",
   body: { description: id },
   ...extra,
+});
+
+test("current history hides replaced versions while retaining independent records and saved data", () => {
+  const records = [
+    record("original", "old"),
+    record("middle", "old", {
+      sourceId: "original",
+      status: "superseded",
+    }),
+    record("latest", "old", {
+      body: JSON.stringify({
+        amendment: { sourceId: "middle" },
+        description: "Latest correction",
+      }),
+    }),
+    record("independent", "old"),
+    record("removed", "old", { status: "superseded" }),
+  ];
+  const original = structuredClone(records);
+  expect(currentHistoryRecords(records).map((row) => row.id)).toEqual([
+    "latest",
+    "independent",
+  ]);
+  expect(records).toEqual(original);
+});
+
+test("section recording times use saved records rather than the shared visit arrival", () => {
+  const visits = [{ id: "old", arrivedAt: "2026-10-10T09:45:00Z" }];
+  const records = [
+    record("plan", "old", {
+      kind: "treatment_plan",
+      createdAt: "2026-10-10T10:04:00Z",
+    }),
+    record("followup", "old", {
+      kind: "followup",
+      createdAt: "2026-10-10T10:17:00Z",
+    }),
+    record("old-diagnosis", "old", {
+      createdAt: "2026-10-10T10:05:00Z",
+      status: "superseded",
+    }),
+    record("new-diagnosis", "old", {
+      sourceId: "old-diagnosis",
+      createdAt: "2026-10-10T10:22:00Z",
+    }),
+  ];
+  for (const [tab, at] of [
+    ["treatmentPlan", "10:04"],
+    ["followup", "10:17"],
+    ["diagnosis", "10:22"],
+  ]) {
+    const [entry] = clinicalHistoryEntries({
+      tab,
+      currentVisit,
+      visits,
+      records,
+    });
+    expect(entry.date).toBe(visits[0].arrivedAt);
+    expect(clinicalHistoryRecordedAt(entry, tab)).toBe(`2026-10-10T${at}:00Z`);
+  }
+});
+
+test("measurement history uses its own recorded times and intake save history", () => {
+  const visit = {
+    id: "old",
+    arrivedAt: "2026-10-10T09:45:00Z",
+    observations: {
+      weight: { value: 20, measuredAt: "2026-10-10T10:01:00Z" },
+      height: { value: 110, measuredAt: "2026-10-10T10:03:00Z" },
+      temperature: { value: 37, measuredAt: "2026-10-10T10:07:00Z" },
+    },
+    observationHistory: JSON.stringify([
+      {
+        observations: {
+          weight: { value: 19, measuredAt: "2026-10-10T10:01:00Z" },
+        },
+        createdAt: "2026-10-10T10:10:00Z",
+      },
+    ]),
+  };
+  for (const [tab, at] of [
+    ["visitIntake", "10:10"],
+    ["growth", "10:03"],
+  ]) {
+    const [entry] = clinicalHistoryEntries({
+      tab,
+      currentVisit,
+      visits: [visit],
+    });
+    expect(clinicalHistoryRecordedAt(entry, tab)).toBe(`2026-10-10T${at}:00Z`);
+  }
+});
+
+test("complaint-only saves do not replace the measurement recording time", () => {
+  const observations = {
+    weight: { value: 20, unit: "kg", measuredAt: "2026-10-10T09:00:00Z" },
+  };
+  const visit = {
+    id: "old",
+    arrivedAt: "2026-10-10T08:00:00Z",
+    observations,
+    observationHistory: [
+      {
+        observations: {},
+        createdAt: "2026-10-10T09:10:00Z",
+        chiefComplaint: "Original complaint",
+      },
+      {
+        observations: {
+          weight: {
+            measuredAt: observations.weight.measuredAt,
+            unit: "kg",
+            value: 20,
+          },
+        },
+        createdAt: "2026-10-10T11:00:00Z",
+        chiefComplaint: "Corrected complaint",
+      },
+    ],
+  };
+  const original = structuredClone(visit);
+  const [entry] = clinicalHistoryEntries({
+    tab: "visitIntake",
+    currentVisit,
+    visits: [visit],
+  });
+  expect(clinicalHistoryRecordedAt(entry, "visitIntake")).toBe(
+    "2026-10-10T09:10:00Z",
+  );
+  expect(visit).toEqual(original);
+});
+
+test("test history compares actual instants across orders and results, ignoring invalid dates", () => {
+  const [entry] = clinicalHistoryEntries({
+    tab: "test",
+    currentVisit,
+    records: [
+      record("external", "old", {
+        kind: "external_test_result",
+        createdAt: "2026-10-10T13:05:00+03:00",
+      }),
+    ],
+    orders: [
+      { id: "order", visitId: "old", createdAt: "2026-10-10T11:04:00Z" },
+      { id: "invalid", visitId: "old", createdAt: "invalid" },
+    ],
+  });
+  expect(clinicalHistoryRecordedAt(entry, "test")).toBe("2026-10-10T11:04:00Z");
+});
+
+test("legacy records without recording metadata do not invent a recording time", () => {
+  const [entry] = clinicalHistoryEntries({
+    tab: "diagnosis",
+    currentVisit,
+    visits: [{ id: "old", arrivedAt: "2026-10-10T09:45:00Z" }],
+    records: [record("legacy", "old", { createdAt: "invalid" })],
+  });
+  expect(clinicalHistoryRecordedAt(entry, "diagnosis")).toBe("");
+  expect(entry.date).toBe("2026-10-10T09:45:00Z");
+});
+
+test("test history includes result saves and corrections after the order was requested", () => {
+  const [entry] = clinicalHistoryEntries({
+    tab: "test",
+    currentVisit,
+    visits: [{ id: "old", arrivedAt: "2026-10-10T08:00:00Z" }],
+    orders: [
+      { id: "order", visitId: "old", createdAt: "2026-10-10T09:00:00Z" },
+    ],
+    records: [
+      record("result", "old", {
+        kind: "test_result",
+        status: "superseded",
+        createdAt: "2026-10-10T10:05:00Z",
+        body: { testOrderId: "order", result: { text: "First result" } },
+      }),
+      record("corrected-result", "old", {
+        kind: "test_result",
+        sourceId: "result",
+        createdAt: "2026-10-10T10:25:00Z",
+        body: { testOrderId: "order", result: { text: "Corrected result" } },
+      }),
+    ],
+  });
+  expect(clinicalHistoryRecordedAt(entry, "test")).toBe("2026-10-10T10:25:00Z");
+});
+
+test("diagnosis history includes its type and complete saved identity, with a legacy category fallback", () => {
+  const entry = {
+    id: "old",
+    date: "2026-10-10",
+    records: [
+      record("diagnosis", "old", {
+        body: {
+          diagnosisId: "d1",
+          diagnosisType: "final",
+          diagnosisNameAr: "تشخيص محفوظ",
+          diagnosisNameEn: "Saved diagnosis",
+          diagnosisCode: "D-1",
+          diagnosisCategory: "Saved category",
+          description: "Saved details\nSecond line",
+        },
+      }),
+    ],
+    orders: [],
+  };
+  const catalog = [{ id: "d1", category: "Current category" }];
+  expect(clinicalHistorySummary(entry, "diagnosis", true, [], catalog)).toBe(
+    "نوع التشخيص: نهائى · التشخيص: تشخيص محفوظ · D-1 · Saved category · الوصف التفصيلي: Saved details\nSecond line",
+  );
+  expect(clinicalHistorySummary(entry, "diagnosis", false, [], catalog)).toBe(
+    "Diagnosis type: Final · Diagnosis: Saved diagnosis · D-1 · Saved category · Detailed description: Saved details\nSecond line",
+  );
+  const legacy = structuredClone(entry);
+  delete (legacy.records[0].body as Record<string, unknown>).diagnosisCategory;
+  expect(
+    clinicalHistorySummary(legacy, "diagnosis", false, [], catalog),
+  ).toContain("Current category");
+  expect(clinicalHistorySummary(legacy, "diagnosis", false)).not.toContain(
+    "undefined",
+  );
+  const emptyCategory = structuredClone(entry);
+  emptyCategory.records[0].body.diagnosisCategory = "";
+  expect(
+    clinicalHistorySummary(emptyCategory, "diagnosis", false, [], catalog),
+  ).not.toContain("Current category");
+  const emptyDescription = structuredClone(entry);
+  emptyDescription.records[0].body.description = "  ";
+  expect(
+    clinicalHistorySummary(emptyDescription, "diagnosis", false),
+  ).not.toContain("Detailed description:");
+  const legacyWithoutName = {
+    ...entry,
+    records: [
+      record("legacy-text", "old", {
+        body: { description: "Legacy description" },
+      }),
+    ],
+  };
+  expect(
+    clinicalHistorySummary(legacyWithoutName, "diagnosis", false).match(
+      /Legacy description/g,
+    ),
+  ).toHaveLength(1);
 });
 
 test("previous medical history previews every saved narrative field", () => {
@@ -90,9 +381,21 @@ test("previous configured medical history preserves saved labels, options, zero 
   expect(clinicalHistorySummary(entries[0], "clinicalProfile", true)).toBe(
     "التاريخ المسجل: Saved illness details · المرات السابقة: 0 · تعرض سابق: لا · النمط: متقطع",
   );
+  expect(
+    clinicalHistorySummaryFields(entries[0], "clinicalProfile", true),
+  ).toEqual([
+    {
+      key: "symptoms",
+      label: "التاريخ المسجل",
+      value: "Saved illness details",
+    },
+    { key: "count", label: "المرات السابقة", value: "0" },
+    { key: "exposure", label: "تعرض سابق", value: "لا" },
+    { key: "course", label: "النمط", value: "متقطع" },
+  ]);
 });
 
-test("previous diagnoses group by visit and retain every saved revision in details", () => {
+test("previous diagnoses group by visit and retain revision metadata for current selection", () => {
   const entries = clinicalHistoryEntries({
     tab: "diagnosis",
     currentVisit,
@@ -273,7 +576,7 @@ test("medical history revisions share one strip while independent recordings sta
   );
 });
 
-test("saved history corrections replace their source in the strip summary but retain full details", () => {
+test("saved history corrections replace their source in the strip summary without mutating stored versions", () => {
   const entries = clinicalHistoryEntries({
     tab: "clinicalProfile",
     currentVisit,

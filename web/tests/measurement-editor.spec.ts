@@ -127,11 +127,15 @@ async function fixture(
       },
     );
   }
-  await page.goto("/staff/admin/vitals");
+  await page.goto("/staff/admin/vitals?section=complaint");
   await expect(page.locator(".vitals-settings")).toBeVisible();
   await page
-    .getByRole("tab", {
-      name: lang === "ar" ? "القياسات" : "Measurements",
+    .locator(".administration-app-navigation")
+    .getByRole("button", {
+      name:
+        lang === "ar"
+          ? "القياسات والعلامات الحيوية"
+          : "Measurements & vital signs",
       exact: true,
     })
     .click();
@@ -239,7 +243,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(complaint).toBeDisabled();
     await expect(complaint).not.toBeChecked();
     await expect(
-      editor.getByRole("tab", {
+      page.locator(".administration-app-navigation").getByRole("button", {
         name: ar ? "الشكوى" : "Complaint",
         exact: true,
       }),
@@ -332,8 +336,9 @@ for (const lang of ["ar", "en"] as const) {
       ),
       fullPage: true,
     });
-    await editor
-      .getByRole("tab", {
+    await page
+      .locator(".administration-app-navigation")
+      .getByRole("button", {
         name: ar ? "الشكوى" : "Complaint",
         exact: true,
       })
@@ -358,8 +363,12 @@ for (const lang of ["ar", "en"] as const) {
       ),
       fullPage: true,
     });
-    await editor
-      .getByRole("tab", { name: ar ? "القياسات" : "Measurements", exact: true })
+    await page
+      .locator(".administration-app-navigation")
+      .getByRole("button", {
+        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs",
+        exact: true,
+      })
       .click();
     await editor
       .getByRole("button", {
@@ -440,8 +449,12 @@ for (const lang of ["ar", "en"] as const) {
     });
     await page.reload();
     await expect(editor).toBeVisible();
-    await editor
-      .getByRole("tab", { name: ar ? "القياسات" : "Measurements", exact: true })
+    await page
+      .locator(".administration-app-navigation")
+      .getByRole("button", {
+        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs",
+        exact: true,
+      })
       .click();
     await editor
       .locator("aside .vitals-settings-option")

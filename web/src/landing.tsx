@@ -147,7 +147,7 @@ export function Landing({ clinic }: { clinic: Row }) {
                 </span>
                 <span
                   id="landing-guardian-availability"
-                  className="landing-guardian-tooltip"
+                  className="landing-guardian-tooltip system-tooltip-surface"
                   role="tooltip"
                   hidden={!guardianTooltipOpen}
                 >

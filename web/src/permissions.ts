@@ -79,7 +79,6 @@ for (const application of [
   "allergy-conditions",
   "vaccinations",
   "diagnoses",
-  "allergens",
   "investigations",
   "policies",
   "notifications",

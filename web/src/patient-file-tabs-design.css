@@ -1,0 +1,385 @@
+.patient-file
+  :is(.file-details-layout, .file-timeline-panel, .file-account-layout) {
+  --file-tab-border: color-mix(in srgb, var(--border) 60%, transparent);
+  --file-tab-soft: color-mix(in srgb, var(--bg) 42%, var(--surface));
+}
+.patient-file .file-details-layout {
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 18px;
+}
+.patient-file .file-tab-content {
+  min-width: 0;
+  overflow-anchor: none;
+}
+.patient-file .file-tab-content > [hidden] {
+  display: none;
+}
+.patient-file :is(.file-details-layout, .file-account-layout) .file-section,
+.patient-file .file-timeline-panel {
+  border-color: var(--file-tab-border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.patient-file :is(.file-details-layout, .file-account-ledgers) .card-title,
+.patient-file .file-timeline-panel > .card-title {
+  border-block-end-color: var(--file-tab-border);
+}
+.patient-file
+  :is(.file-details-layout, .file-account-ledgers, .file-timeline-panel)
+  .card-title
+  h2
+  > svg {
+  box-sizing: content-box;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--teal-soft);
+}
+.patient-file .file-details-layout .file-details-facts {
+  gap: 12px;
+}
+.patient-file .file-details-layout .file-details-facts > div {
+  display: grid;
+  grid-template-columns: clamp(76px, 28%, 112px) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+  min-height: 54px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--border) 30%, transparent);
+  border-radius: 10px;
+  background: var(--file-tab-soft);
+}
+.patient-file
+  .file-details-facts
+  > :is([data-field="name"], [data-field="address"]) {
+  grid-column: 1 / -1;
+}
+.patient-file .file-details-layout dt {
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+.patient-file .file-details-layout dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  font-size: 0.95rem;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+.patient-file .file-details-facts [data-field="name"] dd {
+  color: var(--navy);
+  font-size: 1rem;
+  font-weight: 700;
+}
+.patient-file .file-details-facts [data-field="fileNumber"] dd {
+  color: var(--teal);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.patient-file .file-contact-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  color: var(--teal);
+  background: var(--teal-soft);
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.patient-file .file-details-layout .file-contact {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--file-tab-border);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.patient-file .file-contacts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+}
+.patient-file .file-contacts-grid > .file-contact:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.patient-file .file-details-layout .file-contact-facts {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.patient-file .file-details-layout .file-contact-facts > div {
+  display: grid;
+  grid-template-columns: clamp(76px, 28%, 112px) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+  min-height: 46px;
+  padding: 10px 14px;
+}
+.patient-file .file-details-layout .file-contact-facts > div + div {
+  border-block-start: 1px solid var(--file-tab-border);
+}
+.patient-file .file-contact-facts [data-field="name"] {
+  background: var(--file-tab-soft);
+}
+.patient-file
+  .file-contact-facts
+  > :is([data-field="name"], [data-field="address"]) {
+  grid-column: 1 / -1;
+}
+.patient-file .file-contact-facts [data-field="name"] dd {
+  color: var(--navy);
+  font-weight: 700;
+}
+.patient-file .file-contact-facts [data-field="phone"] dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.patient-file .file-timeline-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+  margin: 0;
+}
+.patient-file .file-timeline-filters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 7px 12px;
+  border: 1px solid var(--file-tab-border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.86rem;
+  white-space: normal;
+}
+.patient-file .file-timeline-filters button > span {
+  min-width: 22px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: var(--file-tab-soft);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+.patient-file .file-timeline-filters button[aria-pressed="true"] {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+  color: var(--teal);
+  font-weight: 700;
+}
+.patient-file .file-timeline-visit-separator {
+  width: 100%;
+  margin: 4px 0;
+  border: 0;
+  border-block-start: 2px solid var(--teal);
+  opacity: 0.8;
+}
+.patient-file .file-timeline-panel .file-timeline-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 18px;
+  border: 0;
+  border-radius: 0;
+  background: var(--surface);
+  box-shadow: none;
+}
+.patient-file .file-timeline-panel .file-timeline-entry > button {
+  align-self: start;
+  justify-self: end;
+  margin: 0;
+  color: var(--teal);
+  background: var(--surface);
+}
+.patient-file .file-timeline-entry > .patient-visit-details {
+  grid-column: 1 / -1;
+}
+.patient-file .file-account-layout {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.patient-file .file-account-layout .file-account-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.patient-file .file-account-layout .file-account-metric {
+  padding: 18px;
+  border-inline-start: 0;
+  border-block-start: 3px solid color-mix(in srgb, var(--teal) 65%, transparent);
+  background: var(--surface);
+}
+.patient-file .file-account-layout .file-account-metric > strong {
+  margin-block-start: 14px;
+  color: var(--navy);
+  font-size: clamp(1.2rem, 1.8vw, 1.6rem);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.patient-file .file-account-layout .file-metric-chargeOutstandingMinor {
+  background: var(--teal-soft);
+}
+.patient-file .file-account-ledgers {
+  gap: 18px;
+}
+.patient-file .file-account-ledgers :is(th, td) {
+  padding: 13px 14px;
+  font-size: 0.86rem;
+  line-height: 1.75;
+}
+.patient-file .file-account-ledgers table {
+  min-width: 760px;
+}
+.patient-file .file-account-ledgers th {
+  color: var(--muted);
+  background: var(--file-tab-soft);
+  font-weight: 600;
+}
+.patient-file .file-account-ledgers td {
+  border-block-end-color: var(--file-tab-border);
+}
+.patient-file .file-account-ledgers .localized-date-time {
+  min-width: 140px;
+}
+.patient-file .file-money {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.patient-file .file-ledger-cards {
+  display: grid;
+  gap: 12px;
+}
+.patient-file .file-ledger-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--file-tab-border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.patient-file .file-ledger-card dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.patient-file .file-ledger-card dl > div {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.patient-file
+  .file-ledger-card
+  [data-field]:is(
+    [data-field="createdAt"],
+    [data-field="description"],
+    [data-field="amountMinor"],
+    [data-field="visitId"],
+    [data-field="reference"],
+    [data-field="method"]
+  ) {
+  grid-column: 1 / -1;
+}
+.patient-file .file-ledger-card dt {
+  margin-block-end: 5px;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+.patient-file .file-ledger-card dd {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.patient-file .file-ledger-card [data-field="amountMinor"] {
+  padding-block: 8px;
+  border-block: 1px solid var(--file-tab-border);
+}
+.patient-file .file-ledger-card [data-field="amountMinor"] dd {
+  color: var(--navy);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.patient-file .file-ledger-card [data-field="description"] dd {
+  font-weight: 600;
+}
+.patient-file .file-ledger-card [data-field="createdAt"],
+.patient-file .file-ledger-card [data-field="method"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+.patient-file .file-ledger-card [data-field="createdAt"] dt,
+.patient-file .file-ledger-card [data-field="method"] dt {
+  margin: 0;
+}
+.patient-file .file-ledger-card [data-field="createdAt"] dd {
+  font-size: 0.8rem;
+}
+.patient-file .file-ledger-card .localized-date-time {
+  min-width: 0;
+}
+@media (max-width: 1100px) {
+  .patient-file .file-account-layout .file-account-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1050px) {
+  .patient-file .file-details-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .patient-file .file-timeline-panel .file-timeline-entry {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 14px;
+  }
+  .patient-file .file-timeline-panel .file-timeline-entry > button {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
+@media (max-width: 640px) {
+  .patient-file .file-contacts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .patient-file .file-details-layout .file-contact-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .patient-file .file-timeline-filters {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+  .patient-file .file-timeline-filters button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 7px 5px;
+    font-size: 0.76rem;
+  }
+  .patient-file .file-account-layout .file-account-metric {
+    padding: 14px;
+  }
+  .patient-file .file-details-facts > div {
+    padding: 10px 12px;
+  }
+}
+@media (max-width: 360px) {
+  .patient-file .file-account-layout .file-account-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

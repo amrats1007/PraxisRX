@@ -1,7 +1,20 @@
 import { emptyDataText } from "./i18n";
 import type { EmptyMessageContext } from "./empty-messages";
 import { useEffect, useState } from "react";
-import { CalendarDays, Eye, History, LockKeyhole } from "lucide-react";
+import {
+  BarChart3,
+  CalendarDays,
+  Check,
+  ClipboardCheck,
+  ClipboardList,
+  Eye,
+  FilePenLine,
+  FlaskConical,
+  History,
+  Pill,
+  Stethoscope,
+  Syringe,
+} from "lucide-react";
 import { api, parse, type Row } from "./api";
 import Modal from "./modal";
 import {
@@ -10,7 +23,7 @@ import {
 } from "./patient-record-card";
 import { Attachments } from "./communication";
 import { Badge, State, useApp, useResource } from "./ui";
-import { fileDateTime } from "./patient-file-date";
+import { LocalizedDateTime } from "./localized-date-time";
 import {
   formattedMeasurementValue,
   hasMeasurementValue,
@@ -20,7 +33,9 @@ import {
 import {
   clinicalHistoryEntries,
   clinicalHistoryKinds,
-  clinicalHistorySummary,
+  clinicalHistoryRecordedAt,
+  clinicalHistorySummaryFields,
+  currentHistoryRecords,
   historyMeasurements,
   type ClinicalHistoryEntry,
 } from "./clinical-tab-history-model";
@@ -28,6 +43,18 @@ import "./clinical-tab-history.css";
 import { resultStatusLabel } from "./result-history-card";
 
 type HistoryResource = ReturnType<typeof useResource<Row[]>>;
+const historyDetailIcons: Record<string, typeof History> = {
+  visitIntake: Stethoscope,
+  growth: BarChart3,
+  clinicalProfile: ClipboardList,
+  medicalExamination: Stethoscope,
+  diagnosis: ClipboardCheck,
+  treatmentPlan: FilePenLine,
+  prescription: Pill,
+  vaccine: Syringe,
+  followup: CalendarDays,
+  test: FlaskConical,
+};
 const historyEmptyContexts: Record<
   string,
   readonly [EmptyMessageContext, EmptyMessageContext]
@@ -70,13 +97,18 @@ export function ClinicalTabHistory({
   ordersResource: HistoryResource;
   allVisits?: boolean;
 }) {
-  const { lang } = useApp();
+  const { lang, t } = useApp();
   const ar = lang === "ar";
   const [selected, setSelected] = useState<ClinicalHistoryEntry | null>(null);
   const kinds = clinicalHistoryKinds[tab];
   const visitBased = tab === "visitIntake" || tab === "growth";
   const intakeFields = useResource<Row>(
     visitBased ? "/staff/reception/intake-settings" : null,
+  );
+  const diagnosisCatalog = useResource<Row>(
+    tab === "diagnosis"
+      ? "/staff/clinical-master-data?includeInactiveDiagnoses=true"
+      : null,
   );
   const records = useResource<Row[]>(
     kinds?.length
@@ -108,68 +140,94 @@ export function ClinicalTabHistory({
   const hasMoreHistory = visitBased
     ? visitResource.hasMore
     : records.hasMore || (tab === "test" && ordersResource.hasMore);
-  const strip = (entry: ClinicalHistoryEntry) => (
-    <article
-      key={entry.id}
-      className="clinical-history-strip"
-      data-visit-id={entry.visitId}
-    >
-      <span className="clinical-history-date">
-        <CalendarDays size={16} aria-hidden="true" />
-        <bdi dir="ltr">{fileDateTime(entry.date, lang)}</bdi>
-      </span>
-      {allVisits && (
-        <span className="file-history-lifecycle">
-          {entry.visitId
-            ? !entry.visit
-              ? ar
-                ? "زيارة مسجلة"
-                : "Recorded visit"
-              : entry.visit.lifecycle === "closed"
-                ? ar
-                  ? "زيارة مغلقة"
-                  : "Closed visit"
-                : ar
-                  ? "زيارة مفتوحة"
-                  : "Open visit"
-            : ar
-              ? "سجل غير مرتبط بزيارة"
-              : "Record without a linked visit"}
-        </span>
-      )}
-      <p>
-        {clinicalHistorySummary(
-          entry,
-          tab,
-          ar,
-          intakeFields.data?.fields || [],
-        )}
-      </p>
-      <button
-        type="button"
-        onClick={(event) => {
-          event.currentTarget.focus({ preventScroll: true });
-          setSelected(entry);
-        }}
+  const strip = (entry: ClinicalHistoryEntry) => {
+    const recordedAt = clinicalHistoryRecordedAt(entry, tab);
+    const summaryFields = clinicalHistorySummaryFields(
+      entry,
+      tab,
+      ar,
+      intakeFields.data?.fields || [],
+      Array.isArray(diagnosisCatalog.data?.value?.diagnoses)
+        ? diagnosisCatalog.data.value.diagnoses
+        : [],
+    );
+    return (
+      <article
+        key={entry.id}
+        className={`clinical-history-strip${tab === "followup" ? " clinical-history-strip-followup" : tab === "diagnosis" ? " clinical-history-strip-diagnosis" : ""}`}
+        data-visit-id={entry.visitId}
       >
-        <Eye size={16} aria-hidden="true" />
-        {ar ? "عرض التفاصيل" : "View details"}
-      </button>
-    </article>
-  );
+        <span
+          className="clinical-history-date"
+          data-tooltip={
+            recordedAt ? undefined : ar ? "وقت الزيارة" : "Visit time"
+          }
+          aria-description={
+            recordedAt ? undefined : ar ? "وقت الزيارة" : "Visit time"
+          }
+        >
+          <CalendarDays size={16} aria-hidden="true" />
+          <LocalizedDateTime value={recordedAt || entry.date} lang={lang} />
+        </span>
+        {tab === "followup" ? (
+          <div className="clinical-history-strip-data clinical-history-followup-data">
+            {currentHistoryRecords(entry.records).map((record) => (
+              <PatientRecordBody key={record.id} record={record} />
+            ))}
+          </div>
+        ) : (
+          <div className="clinical-history-strip-data">
+            {summaryFields.length ? (
+              <dl>
+                {summaryFields.map((field, index) => (
+                  <div
+                    key={`${field.key}-${index}`}
+                    className={
+                      field.value.includes("\n")
+                        ? "clinical-history-strip-field-wide"
+                        : undefined
+                    }
+                  >
+                    <dt>{field.label || t(field.key)}</dt>
+                    <dd>
+                      <bdi dir="auto">{field.value}</bdi>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="muted">
+                {ar
+                  ? "بيانات مسجلة — عرض التفاصيل"
+                  : "Recorded data — view details"}
+              </p>
+            )}
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={(event) => {
+            event.currentTarget.focus({ preventScroll: true });
+            setSelected(entry);
+          }}
+        >
+          <Eye size={16} aria-hidden="true" />
+          {ar ? "عرض التفاصيل" : "View details"}
+        </button>
+      </article>
+    );
+  };
   return (
     <div className="clinical-history-section">
       <section className="clinical-previous-visits" aria-label={title}>
-        <header className="clinical-history-heading">
-          <h3>
-            <History size={18} aria-hidden="true" />
-            {title}
-          </h3>
-          <span>
-            <LockKeyhole size={14} aria-hidden="true" />
-            {ar ? "للعرض فقط" : "Read only"}
-          </span>
-        </header>
+        {!allVisits && (
+          <header className="clinical-history-heading">
+            <h3>
+              <History size={18} aria-hidden="true" />
+              {title}
+            </h3>
+          </header>
+        )}
         <State
           resource={visitBased ? visitResource : records}
           moreLabel={ar ? "تحميل بيانات أقدم" : "Load older data"}
@@ -198,8 +256,27 @@ export function ClinicalTabHistory({
                     )}
                   </p>
                 )}
-              <div className="clinical-history-strips">
-                {visitEntries.map((entry) => strip(entry))}
+              <div
+                className={
+                  allVisits
+                    ? "clinical-history-visits"
+                    : "clinical-history-strips"
+                }
+              >
+                {visitEntries.map((entry) =>
+                  allVisits ? (
+                    <HistoryDetails
+                      key={entry.id}
+                      entry={entry}
+                      tab={tab}
+                      patientId={patientId}
+                      fields={intakeFields.data?.fields || []}
+                      inline
+                    />
+                  ) : (
+                    strip(entry)
+                  ),
+                )}
               </div>
             </State>
           </State>
@@ -298,13 +375,17 @@ function HistoryDetails({
   patientId,
   onClose,
   allVisits = false,
+  inline,
+  fields,
 }: {
   entry: ClinicalHistoryEntry;
   tab: string;
   patientId: string;
-  onClose: () => void;
   allVisits?: boolean;
-}) {
+  fields?: Row[];
+} & (
+  { inline: true; onClose?: never } | { inline?: false; onClose: () => void }
+)) {
   const { lang, t } = useApp();
   const ar = lang === "ar";
   const kinds = clinicalHistoryKinds[tab];
@@ -333,10 +414,29 @@ function HistoryDetails({
   // Historical visits can be completed or outside today's reception queue.
   // Read their saved observations through the patient visit history instead.
   const intakeFields = useResource<Row>(
-    entry.visitId && visitBased ? "/staff/reception/intake-settings" : null,
+    entry.visitId && visitBased && !fields
+      ? "/staff/reception/intake-settings"
+      : null,
   );
-  const allRecords = entry.visitId ? records.data || [] : entry.records;
-  const allOrders = entry.visitId ? orders.data || [] : entry.orders;
+  const allRecords = (
+    entry.visitId ? records.data || [] : entry.records
+  ).filter((record) => !entry.visitId || record.visitId === entry.visitId);
+  const allOrders = (entry.visitId ? orders.data || [] : entry.orders).filter(
+    (order) => !entry.visitId || order.visitId === entry.visitId,
+  );
+  // The order already renders its current result. Keep result-record metadata
+  // for timestamps without repeating that body; retain unmatched records.
+  const detailRecords = currentHistoryRecords(allRecords).filter(
+    (record) =>
+      record.kind !== "test_result" ||
+      !allOrders.some((order) => order.id === parse(record.body)?.testOrderId),
+  );
+  const recordedAt =
+    clinicalHistoryRecordedAt(
+      { ...entry, visit, records: allRecords, orders: allOrders },
+      tab,
+    ) || clinicalHistoryRecordedAt(entry, tab);
+  const DetailIcon = historyDetailIcons[tab] || History;
   const sectionTitle =
     tab === "visitIntake"
       ? ar
@@ -354,53 +454,16 @@ function HistoryDetails({
             ? ar
               ? "النمو"
               : "Growth"
-            : t(tab);
-  return (
-    <Modal
-      title={sectionTitle}
-      subtitle={
-        <>
-          <span className="clinical-history-dialog-date">
-            <CalendarDays size={15} aria-hidden="true" />
-            <bdi dir="ltr">{fileDateTime(entry.date, lang)}</bdi>
-          </span>
-          <span className="clinical-history-readonly">
-            <LockKeyhole size={13} aria-hidden="true" />
-            {ar ? "للعرض فقط" : "Read only"}
-          </span>
-        </>
-      }
-      closeLabel={ar ? "إغلاق" : "Close"}
-      onClose={onClose}
-      className="clinical-history-dialog"
-      footer={
-        <footer className="clinical-history-dialog-footer">
-          <span>
-            {entry.visitId
-              ? ar
-                ? allVisits
-                  ? "بيانات الزيارة"
-                  : "بيانات الزيارة السابقة"
-                : allVisits
-                  ? "Visit data"
-                  : "Previous visit data"
-              : ar
-                ? "سجل سابق غير مرتبط بزيارة"
-                : "Previous record without a linked visit"}
-          </span>
-          <button type="button" onClick={onClose}>
-            {ar ? "تم" : "Done"}
-          </button>
-        </footer>
-      }
-    >
+            : t(tab === "treatmentPlan" ? "treatment_plan" : tab);
+  const content = (
+    <div className="clinical-history-dialog-body">
       <State resource={exactVisit}>
         {visitBased && (
           <State resource={intakeFields}>
             {visit ? (
               <HistoricalMeasurements
                 visit={visit}
-                fields={intakeFields.data?.fields || []}
+                fields={fields || intakeFields.data?.fields || []}
                 tab={tab}
               />
             ) : (
@@ -415,63 +478,86 @@ function HistoryDetails({
         resource={records}
         moreLabel={ar ? "تحميل بقية السجلات" : "Load remaining records"}
       >
-        {allRecords
-          .filter(
-            (record) => !entry.visitId || record.visitId === entry.visitId,
-          )
-          .map((record) => (
-            <article key={record.id} className="clinical-history-detail-record">
+        {detailRecords.map((record) => (
+          <article
+            key={record.id}
+            className="clinical-history-detail-record"
+            data-record-kind={record.kind}
+          >
+            {(detailRecords.length > 1 ||
+              (record.kind !== "longitudinal_history" &&
+                t(record.kind) !== sectionTitle)) && (
               <header>
-                <strong>
-                  {record.kind === "external_test_result"
-                    ? ar
-                      ? "نتيجة فحص خارجي"
-                      : "External test result"
-                    : t(record.kind)}
-                </strong>
+                {record.kind !== "longitudinal_history" && (
+                  <strong>
+                    {record.kind === "external_test_result"
+                      ? ar
+                        ? "نتيجة فحص خارجي"
+                        : "External test result"
+                      : t(record.kind)}
+                  </strong>
+                )}
+                {detailRecords.length > 1 && (
+                  <LocalizedDateTime value={record.createdAt} lang={lang} />
+                )}
               </header>
-              {record.kind === "external_test_result" &&
-              parse(record.body)?.externalResultId ? (
-                <>
-                  <PatientRecordBody
-                    record={{
-                      ...record,
-                      body: Object.fromEntries(
-                        Object.entries(parse(record.body) || {}).filter(
-                          ([key]) =>
-                            !["externalResultId", "attachmentIds"].includes(
-                              key,
-                            ),
-                        ),
+            )}
+            {record.kind === "external_test_result" &&
+            parse(record.body)?.externalResultId ? (
+              <>
+                <PatientRecordBody
+                  record={{
+                    ...record,
+                    body: Object.fromEntries(
+                      Object.entries(parse(record.body) || {}).filter(
+                        ([key]) =>
+                          !["externalResultId", "attachmentIds"].includes(key),
                       ),
-                    }}
-                  />
-                  <PatientExternalResult
-                    id={parse(record.body).externalResultId}
-                    attachmentsOnly
-                  />
-                </>
-              ) : (
-                <PatientRecordBody record={record} />
-              )}
+                    ),
+                  }}
+                />
+                <PatientExternalResult
+                  id={parse(record.body).externalResultId}
+                  attachmentsOnly
+                />
+              </>
+            ) : (
+              <PatientRecordBody
+                record={record}
+                hideLabels={
+                  record.kind === "treatment_plan" ? ["instructions"] : []
+                }
+              />
+            )}
+            {tab === "test" && (
               <Attachments
                 patientId={record.patientId || patientId}
                 recordId={record.id}
                 readOnly
               />
-            </article>
-          ))}
+            )}
+          </article>
+        ))}
       </State>
       {tab === "test" && (
         <State
           resource={orders}
           moreLabel={ar ? "تحميل بقية الفحوصات" : "Load remaining tests"}
         >
-          {allOrders
-            .filter(
-              (order) => !entry.visitId || order.visitId === entry.visitId,
-            )
-            .map((order) => (
+          {allOrders.map((order) => {
+            const resultRecordedAt = clinicalHistoryRecordedAt(
+              {
+                ...entry,
+                records: allRecords.filter(
+                  (record) =>
+                    record.kind === "test_result" &&
+                    parse(record.body)?.testOrderId === order.id,
+                ),
+                orders: [],
+              },
+              "test",
+            );
+            return (
               <article
                 key={order.id}
                 className="clinical-history-detail-record"
@@ -497,17 +583,89 @@ function HistoryDetails({
                 />
                 <p className="muted">
                   {ar ? "تاريخ الطلب: " : "Requested at: "}
-                  {fileDateTime(order.createdAt, lang)}
+                  <LocalizedDateTime value={order.createdAt} lang={lang} />
                 </p>
+                {resultRecordedAt && (
+                  <p className="muted">
+                    {ar ? "وقت تسجيل النتيجة: " : "Result recorded at: "}
+                    <LocalizedDateTime value={resultRecordedAt} lang={lang} />
+                  </p>
+                )}
                 <Attachments
                   patientId={order.patientId || patientId}
                   testOrderId={order.id}
                   readOnly
                 />
               </article>
-            ))}
+            );
+          })}
         </State>
       )}
+    </div>
+  );
+  if (inline)
+    return (
+      <article
+        className="clinical-history-visit clinical-history-details"
+        data-visit-id={entry.visitId}
+      >
+        <header className="clinical-history-visit-heading">
+          <h4 className="clinical-history-date">
+            <CalendarDays size={18} aria-hidden="true" />
+            <LocalizedDateTime value={entry.date} lang={lang} />
+          </h4>
+          {(!entry.visitId || !(visit || entry.visit)) && (
+            <span className="file-history-lifecycle">
+              {entry.visitId
+                ? ar
+                  ? "زيارة مسجلة"
+                  : "Recorded visit"
+                : ar
+                  ? "سجل غير مرتبط بزيارة"
+                  : "Record without a linked visit"}
+            </span>
+          )}
+        </header>
+        {content}
+      </article>
+    );
+  return (
+    <Modal
+      title={sectionTitle}
+      titleIcon={<DetailIcon size={22} aria-hidden="true" />}
+      subtitle={
+        <span className="clinical-history-dialog-date">
+          {!recordedAt && <span>{ar ? "وقت الزيارة" : "Visit time"}</span>}
+          <CalendarDays size={15} aria-hidden="true" />
+          <LocalizedDateTime value={recordedAt || entry.date} lang={lang} />
+        </span>
+      }
+      closeLabel={ar ? "إغلاق" : "Close"}
+      onClose={onClose}
+      className={`clinical-history-dialog clinical-history-details clinical-history-dialog-${tab}`}
+      footer={
+        <footer className="clinical-history-dialog-footer">
+          <span>
+            {entry.visitId
+              ? ar
+                ? allVisits
+                  ? "بيانات الزيارة"
+                  : "بيانات الزيارة السابقة"
+                : allVisits
+                  ? "Visit data"
+                  : "Previous visit data"
+              : ar
+                ? "سجل سابق غير مرتبط بزيارة"
+                : "Previous record without a linked visit"}
+          </span>
+          <button type="button" className="primary" onClick={onClose}>
+            <Check size={16} aria-hidden="true" />
+            {ar ? "تم" : "Done"}
+          </button>
+        </footer>
+      }
+    >
+      {content}
     </Modal>
   );
 }
@@ -525,12 +683,6 @@ export function HistoricalMeasurements({
   const ar = lang === "ar";
   return (
     <div className="clinical-history-measurements">
-      {tab === "visitIntake" && visit.chiefComplaint && (
-        <div>
-          <strong>{ar ? "الشكوى الرئيسية" : "Chief complaint"}</strong>
-          <p className="preserve-lines">{visit.chiefComplaint}</p>
-        </div>
-      )}
       <dl>
         {historyMeasurements(visit, tab, fields).map(([key, observation]) => {
           const field: Row = {
@@ -547,20 +699,14 @@ export function HistoricalMeasurements({
               </dt>
               <dd>
                 <p>
-                  {formattedMeasurementValue(field, observation.value, lang)}{" "}
-                  {observation.unit || ""}
+                  <bdi dir="auto">
+                    {formattedMeasurementValue(field, observation.value, lang)}{" "}
+                    {observation.unit || ""}
+                  </bdi>
                 </p>
-                {observation.measuredAt && (
-                  <p className="muted">
-                    {ar ? "وقت القياس: " : "Measured at: "}
-                    <bdi dir="ltr">
-                      {fileDateTime(observation.measuredAt, lang)}
-                    </bdi>
-                  </p>
-                )}
                 {observation.posture && (
                   <p>
-                    {ar ? "الوضعية: " : "Posture: "}
+                    {ar ? "وضع قياس الطول: " : "Height posture: "}
                     {observation.posture === "standing"
                       ? ar
                         ? "واقف"

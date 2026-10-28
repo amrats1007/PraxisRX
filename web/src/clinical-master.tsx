@@ -1,29 +1,34 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { useApplicationOperation } from "./application-access";
 import { useState } from "react";
 import { api, type Row, list } from "./api";
 import { Card, CommandForm, useApp, useResource } from "./ui";
+import {
+  AdministrationSection,
+  AdministrationStatus,
+  AdministrationSummary,
+  AdministrationToolbar,
+} from "./administration-design";
+import "./administration-catalogs.css";
 export function ClinicalDatalists() {
   const { lang } = useApp();
   const r = useResource<Row>("/staff/clinical-master-data");
   return (
     <>
-      {["medications", "diagnoses", "allergens", "investigations"].map(
-        (category) => (
-          <datalist id={"praxisrx-" + category} key={category}>
-            {list(r.data?.value?.[category])
-              .filter((item) => item.enabled)
-              .map((item) => (
-                <option
-                  key={item.id}
-                  value={lang === "ar" ? item.nameAr : item.nameEn}
-                >
-                  {item.code || ""} ·{" "}
-                  {lang === "ar" ? item.nameEn : item.nameAr}
-                </option>
-              ))}
-          </datalist>
-        ),
-      )}
+      {["medications", "diagnoses", "investigations"].map((category) => (
+        <datalist id={"praxisrx-" + category} key={category}>
+          {list(r.data?.value?.[category])
+            .filter((item) => item.enabled)
+            .map((item) => (
+              <option
+                key={item.id}
+                value={lang === "ar" ? item.nameAr : item.nameEn}
+              >
+                {item.code || ""} · {lang === "ar" ? item.nameEn : item.nameAr}
+              </option>
+            ))}
+        </datalist>
+      ))}
     </>
   );
 }
@@ -36,13 +41,15 @@ export function MasterDataSettings({
   initialCategory?: string;
   isolated?: boolean;
 }) {
-  const { lang, t, actor } = useApp();
+  const { lang, t } = useApp();
   const canAdd = useApplicationOperation("settings.create"),
     canEdit = useApplicationOperation("settings.manage"),
     canDelete = useApplicationOperation("settings.delete");
   const [catalog, setCatalog] = useState<Row>(values.clinicalMasterData || {});
+  const [search, setSearch] = useState("");
+  const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set());
   const [category, setCategory] = useState(
-    ["medications", "diagnoses", "allergens", "investigations"].includes(
+    ["medications", "diagnoses", "investigations"].includes(
       initialCategory || "",
     )
       ? initialCategory!
@@ -51,21 +58,37 @@ export function MasterDataSettings({
   const names: Row = {
     medications: ["الأدوية", "Medications"],
     diagnoses: ["التشخيصات", "Diagnoses"],
-    allergens: ["مسببات الحساسية", "Allergens"],
     investigations: ["الفحوص والتحاليل", "Investigations"],
   };
   const activeCategory =
     isolated && names[initialCategory || ""] ? initialCategory! : category;
   const items = list(catalog[activeCategory]);
-  const update = (index: number, key: string, value: any) =>
+  const query = search.trim().toLocaleLowerCase();
+  // Keep incomplete and edited entries visible so validation and editing stay usable.
+  // Filtering affects presentation only; every row remains in this form and payload.
+  const visible = (item: Row) =>
+    pinnedIds.has(item.id) ||
+    !item.nameAr?.trim() ||
+    !item.nameEn?.trim() ||
+    [item.nameAr, item.nameEn, item.code, item.category].some((value) =>
+      String(value || "")
+        .toLocaleLowerCase()
+        .includes(query),
+    );
+  const pin = (id: string) =>
+    setPinnedIds((current) => new Set(current).add(id));
+  const update = (index: number, key: string, value: any) => {
+    pin(items[index].id);
     setCatalog({
       ...catalog,
       [activeCategory]: items.map((item, i) =>
         i === index ? { ...item, [key]: value } : item,
       ),
     });
+  };
   return (
     <Card
+      className="administration-catalog-collection"
       title={
         isolated
           ? names[activeCategory][lang === "ar" ? 0 : 1]
@@ -96,12 +119,57 @@ export function MasterDataSettings({
           ))}
         </div>
       )}
+      <AdministrationSummary>
+        <span>
+          <strong>{items.length}</strong>{" "}
+          {lang === "ar" ? "إجمالي البنود" : "total entries"}
+        </span>
+        <span>
+          <strong>{items.filter((item) => item.enabled).length}</strong>{" "}
+          {lang === "ar" ? "بنود مفعّلة" : "enabled entries"}
+        </span>
+      </AdministrationSummary>
+      <AdministrationToolbar>
+        <label className="field administration-catalog-search">
+          <span>{lang === "ar" ? "البحث في القائمة" : "Search catalog"}</span>
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={
+              lang === "ar"
+                ? "الاسم أو الرمز أو التصنيف"
+                : "Name, code or category"
+            }
+          />
+        </label>
+        <span className="muted" role="status">
+          {items.filter(visible).length} / {items.length}
+        </span>
+      </AdministrationToolbar>
+      {query &&
+        items.some(
+          (item) =>
+            pinnedIds.has(item.id) ||
+            !item.nameAr?.trim() ||
+            !item.nameEn?.trim(),
+        ) && (
+          <p className="muted">
+            {lang === "ar"
+              ? "تظل البنود التي تعدّلها أو ذات الأسماء غير المكتملة ظاهرة حتى الحفظ أو الإلغاء."
+              : "Edited entries and entries with incomplete names stay visible until you save or cancel."}
+          </p>
+        )}
       <CommandForm
         editFirst={canEdit}
         editKey={
           activeCategory + ":" + (values._versions?.clinicalMasterData ?? 0)
         }
         reset={false}
+        onCancel={() => {
+          setCatalog(values.clinicalMasterData || {});
+          setPinnedIds(new Set());
+        }}
         onSubmit={() =>
           api("/staff/settings/clinicalMasterData", "PUT", {
             version: values._versions?.clinicalMasterData ?? 0,
@@ -119,93 +187,168 @@ export function MasterDataSettings({
           })
         }
       >
-        <div className="wide">
+        <div className="wide administration-catalog-entries">
           {items.map((item, index) => (
-            <div className="clinical-history-row" key={item.id}>
-              {["nameAr", "nameEn", "code", "category"].map((key) => (
-                <label className="field" key={key}>
-                  <span>
-                    {key === "nameAr"
-                      ? lang === "ar"
-                        ? "الاسم بالعربية"
-                        : "Arabic name"
-                      : key === "nameEn"
-                        ? lang === "ar"
-                          ? "الاسم بالإنجليزية"
-                          : "English name"
-                        : key === "code"
-                          ? lang === "ar"
-                            ? "الرمز الاختياري"
-                            : "Optional code"
-                          : lang === "ar"
-                            ? "التصنيف الاختياري"
-                            : "Optional category"}
+            <div key={item.id} hidden={!visible(item)}>
+              <AdministrationSection
+                className="administration-catalog-entry"
+                title={
+                  <span dir="auto">
+                    {index + 1}.{" "}
+                    {item[lang === "ar" ? "nameAr" : "nameEn"] ||
+                      item[lang === "ar" ? "nameEn" : "nameAr"] ||
+                      (lang === "ar" ? "بند جديد" : "New entry")}
                   </span>
-                  <input
+                }
+                actions={
+                  <AdministrationStatus
+                    tone={item.enabled ? "success" : "neutral"}
+                  >
+                    {item.enabled
+                      ? lang === "ar"
+                        ? "مفعّل"
+                        : "Enabled"
+                      : lang === "ar"
+                        ? "غير مفعّل"
+                        : "Disabled"}
+                  </AdministrationStatus>
+                }
+              >
+                <div className="administration-catalog-entry-fields">
+                  {["nameAr", "nameEn", "code", "category"].map((key) => (
+                    <label className="field" key={key}>
+                      <span>
+                        {key === "nameAr"
+                          ? lang === "ar"
+                            ? "الاسم بالعربية"
+                            : "Arabic name"
+                          : key === "nameEn"
+                            ? lang === "ar"
+                              ? "الاسم بالإنجليزية"
+                              : "English name"
+                            : key === "code"
+                              ? lang === "ar"
+                                ? "الرمز الاختياري"
+                                : "Optional code"
+                              : lang === "ar"
+                                ? "التصنيف الاختياري"
+                                : "Optional category"}
+                      </span>
+                      <input
+                        placeholder={fieldPlaceholder(
+                          key === "nameAr"
+                            ? lang === "ar"
+                              ? "الاسم بالعربية"
+                              : "Arabic name"
+                            : key === "nameEn"
+                              ? lang === "ar"
+                                ? "الاسم بالإنجليزية"
+                                : "English name"
+                              : key === "code"
+                                ? lang === "ar"
+                                  ? "الرمز الاختياري"
+                                  : "Optional code"
+                                : lang === "ar"
+                                  ? "التصنيف الاختياري"
+                                  : "Optional category",
+                          "text",
+                        )}
+                        dir={
+                          key === "nameAr"
+                            ? "rtl"
+                            : key === "nameEn" || key === "code"
+                              ? "ltr"
+                              : "auto"
+                        }
+                        disabled={
+                          !canEdit &&
+                          list(
+                            values.clinicalMasterData?.[activeCategory],
+                          ).some((v) => v.id === item.id)
+                        }
+                        value={item[key] || ""}
+                        required={key === "nameAr" || key === "nameEn"}
+                        onFocus={() => pin(item.id)}
+                        onChange={(event) =>
+                          update(index, key, event.target.value)
+                        }
+                      />
+                    </label>
+                  ))}
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      disabled={
+                        !canEdit &&
+                        list(values.clinicalMasterData?.[activeCategory]).some(
+                          (v) => v.id === item.id,
+                        )
+                      }
+                      checked={!!item.enabled}
+                      onFocus={() => pin(item.id)}
+                      onChange={(event) =>
+                        update(index, "enabled", event.target.checked)
+                      }
+                    />
+                    {lang === "ar" ? "مفعل" : "Enabled"}
+                  </label>
+                  <button
+                    type="button"
+                    className="danger"
                     disabled={
-                      !canEdit &&
+                      !canDelete &&
                       list(values.clinicalMasterData?.[activeCategory]).some(
                         (v) => v.id === item.id,
                       )
                     }
-                    value={item[key] || ""}
-                    required={key === "nameAr" || key === "nameEn"}
-                    onChange={(event) => update(index, key, event.target.value)}
-                  />
-                </label>
-              ))}
-              <label className="check">
-                <input
-                  type="checkbox"
-                  disabled={
-                    !canEdit &&
-                    list(values.clinicalMasterData?.[activeCategory]).some(
-                      (v) => v.id === item.id,
-                    )
-                  }
-                  checked={!!item.enabled}
-                  onChange={(event) =>
-                    update(index, "enabled", event.target.checked)
-                  }
-                />
-                {lang === "ar" ? "مفعل" : "Enabled"}
-              </label>
-              <button
-                type="button"
-                disabled={
-                  !canDelete &&
-                  list(values.clinicalMasterData?.[activeCategory]).some(
-                    (v) => v.id === item.id,
-                  )
-                }
-                onClick={() =>
-                  setCatalog({
-                    ...catalog,
-                    [activeCategory]: items.filter((_, i) => i !== index),
-                  })
-                }
-              >
-                {lang === "ar" ? "حذف" : "Remove"}
-              </button>
+                    onClick={() => {
+                      setPinnedIds((current) => {
+                        const next = new Set(current);
+                        next.delete(item.id);
+                        return next;
+                      });
+                      setCatalog({
+                        ...catalog,
+                        [activeCategory]: items.filter((_, i) => i !== index),
+                      });
+                    }}
+                  >
+                    {lang === "ar" ? "حذف" : "Remove"}
+                  </button>
+                </div>
+              </AdministrationSection>
             </div>
           ))}
+          {!items.filter(visible).length && (
+            <p className="empty" data-empty-state="true">
+              {lang === "ar"
+                ? query
+                  ? "لا توجد بنود مطابقة للبحث."
+                  : "أضف بندًا لبدء إعداد القائمة."
+                : query
+                  ? "No entries match your search."
+                  : "Add an entry to start this catalog."}
+            </p>
+          )}
           <button
             type="button"
             disabled={!canAdd}
-            onClick={() =>
+            onClick={() => {
+              const id = crypto.randomUUID();
+              pin(id);
               setCatalog({
                 ...catalog,
                 [activeCategory]: [
                   ...items,
                   {
-                    id: crypto.randomUUID(),
+                    id,
                     nameAr: "",
                     nameEn: "",
                     enabled: true,
                   },
                 ],
-              })
-            }
+              });
+            }}
           >
             {t("new")}
           </button>

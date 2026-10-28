@@ -12,12 +12,13 @@ export function fileDate(value: string) {
 export function fileDateTime(value: string, lang: string) {
   const date = fileDate(value);
   if (date === "—") return date;
-  return `${date} ${new Intl.DateTimeFormat(
-    lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB",
-    {
-      timeZone: "Africa/Cairo",
-      hour: "2-digit",
-      minute: "2-digit",
-    },
-  ).format(new Date(value))}`;
+  return `${date} ${fileTime(value, lang)}`;
+}
+export function fileTime(value: string, lang: string) {
+  if (!value || Number.isNaN(new Date(value).getTime())) return "—";
+  return new Intl.DateTimeFormat(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
+    timeZone: "Africa/Cairo",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(value));
 }

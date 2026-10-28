@@ -1,11 +1,67 @@
 import { expect, test } from "@playwright/test";
-import { roomDuration } from "../src/room-duration";
+import { roomDuration, roomWaitDuration } from "../src/room-duration";
 
 const now = Date.parse("2026-10-23T10:00:00Z");
 const first = {
   enteredAt: "2026-10-23T09:00:00Z",
   exitedAt: "2026-10-23T09:15:00Z",
 };
+
+test("a closed in-room visit uses closure for a missing exit and stays frozen", () => {
+  const visit = {
+    status: "in_room",
+    lifecycle: "closed",
+    closedAt: "2026-10-23T09:45:00Z",
+    roomSessions: [
+      first,
+      { enteredAt: "2026-10-23T09:30:00Z", exitedAt: null },
+    ],
+  };
+  expect(roomDuration(visit, now)).toBe("00:30:00");
+  expect(roomDuration(visit, now + 86400000)).toBe("00:30:00");
+  expect(roomDuration({ ...visit, closedAt: "invalid" }, now)).toBe("00:15:00");
+  expect(
+    roomDuration({ ...visit, closedAt: "2026-10-23T08:00:00Z" }, now),
+  ).toBe("00:15:00");
+  expect(roomDuration({ ...visit, status: "waiting" }, now)).toBe("00:15:00");
+  expect(
+    roomDuration(
+      {
+        ...visit,
+        roomSessions: [{ ...first, exitedAt: "2026-10-23T09:10:00Z" }],
+      },
+      now,
+    ),
+  ).toBe("00:10:00");
+});
+
+test("waiting time ends at the first room entry regardless of re-entry or session order", () => {
+  expect(
+    roomWaitDuration("2026-10-23T08:45:00Z", [
+      { enteredAt: "2026-10-23T09:30:00Z" },
+      { enteredAt: "invalid" },
+      { enteredAt: "2026-10-23T12:10:00+03:00" },
+    ]),
+  ).toBe("00:25:00");
+});
+
+test("waiting time preserves zero and durations longer than a day", () => {
+  expect(roomWaitDuration("2026-10-23T09:00:00Z", [first])).toBe("00:00:00");
+  expect(
+    roomWaitDuration("2026-10-21T23:00:00Z", [
+      { enteredAt: "2026-10-23T01:02:03Z" },
+    ]),
+  ).toBe("26:02:03");
+});
+
+test("waiting time omits missing, malformed and reversed timestamps", () => {
+  expect(roomWaitDuration("2026-10-23T08:45:00Z", [])).toBe("—");
+  expect(roomWaitDuration("invalid", [first])).toBe("—");
+  expect(
+    roomWaitDuration("2026-10-23T08:45:00Z", [{ enteredAt: "invalid" }]),
+  ).toBe("—");
+  expect(roomWaitDuration("2026-10-23T10:00:00Z", [first])).toBe("—");
+});
 
 test("room duration totals completed sessions without counting the time outside the room", () => {
   const visit = {

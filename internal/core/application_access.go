@@ -45,7 +45,6 @@ func Applications() []Application {
 		settings("allergy-conditions", "الحساسية والأمراض المزمنة", "Allergies & chronic conditions"),
 		settings("vaccinations", "التطعيمات", "Vaccinations"),
 		settings("diagnoses", "دليل التشخيصات", "Diagnosis catalog"),
-		settings("allergens", "مسببات الحساسية", "Allergen catalog"),
 		settings("investigations", "الفحوص والتحاليل", "Investigation catalog"),
 		settings("policies", "سياسات العيادة", "Clinic policies"),
 		settings("payment-channels", "قنوات الدفع", "Payment channels"),
@@ -236,7 +235,7 @@ func legacyApplicationScopes(ctx context.Context, a Actor, action, resource stri
 		case "schedule":
 			return []string{"hours", "visit-types", "daily-capacity", "portal-capacity"}, nil
 		case "clinicalMasterData":
-			return []string{"medications", "diagnoses", "allergens", "investigations", "examination", "medical-history", "allergy-conditions", "vaccinations"}, nil
+			return []string{"medications", "diagnoses", "investigations", "examination", "medical-history", "allergy-conditions", "vaccinations"}, nil
 		}
 	}
 	return CommandApplications(ctx, nil, a, action, resource, payload)

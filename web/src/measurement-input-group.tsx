@@ -1,6 +1,7 @@
 import { type ReactNode, type ChangeEvent } from "react";
 import { type Row } from "./api";
 import { useApp } from "./ui";
+import { fieldPlaceholder } from "./field-placeholder";
 import {
   linkedMeasurementFields,
   linkedMeasurementName,
@@ -76,7 +77,7 @@ export function MeasurementFieldInput({
       </span>
       {type === "select" || type === "boolean" ? (
         <select {...props}>
-          <option value="">—</option>
+          <option value="">{fieldPlaceholder(title, "select", lang)}</option>
           {(type === "select" ||
             (type === "boolean" &&
               !["true", "false"].includes(displayedValue))) &&
@@ -98,7 +99,11 @@ export function MeasurementFieldInput({
           )}
         </select>
       ) : type === "textarea" ? (
-        <textarea {...props} rows={3} />
+        <textarea
+          {...props}
+          rows={3}
+          placeholder={fieldPlaceholder(title, "textarea", lang)}
+        />
       ) : (
         <input
           {...props}
@@ -124,7 +129,7 @@ export function MeasurementFieldInput({
           max={
             type === "number" ? measurementRanges[field.key]?.max : undefined
           }
-          placeholder={field.unit || undefined}
+          placeholder={field.unit || fieldPlaceholder(title, type, lang)}
         />
       )}
       {help && <small>{help}</small>}
@@ -200,7 +205,12 @@ export function MeasurementInputGroup({
                 }
               : { defaultValue: fallback })}
           >
-            <option value="" hidden disabled />
+            <option value="" hidden disabled>
+              {fieldPlaceholder(
+                ar ? "وضع قياس الطول" : "Height posture",
+                "select",
+              )}
+            </option>
             <option value="standing">{ar ? "واقف" : "Standing"}</option>
             <option value="recumbent">{ar ? "مستلقي" : "Recumbent"}</option>
           </select>

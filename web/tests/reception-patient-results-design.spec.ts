@@ -190,7 +190,7 @@ for (const lang of ["ar", "en"] as const) {
         first.locator(`.patient-search-result-meta [data-field="${field}"]`),
       ).toHaveCount(1);
     await expect(first.locator('[data-field="dob"]')).toHaveAttribute(
-      "title",
+      "data-tooltip",
       ar ? /^تاريخ الميلاد:/ : /^Birth date:/,
     );
     await expect(first.locator('[data-field="dob"]')).toContainText(

@@ -149,6 +149,21 @@ for (const lang of ["ar", "en"]) {
       .click();
     await expect(page).toHaveURL(/\/staff\/collections$/);
     await expect(page.getByTestId("collections-net")).toContainText("350");
+    const typeFilter = page.locator(".collections-types").getByRole("button", {
+      name: lang === "ar" ? "كشف" : "Examination",
+      exact: true,
+    });
+    await typeFilter.click();
+    await expect(typeFilter).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".collections-visit-row")).toHaveCount(2);
+    await page
+      .getByRole("button", {
+        name: lang === "ar" ? "مسح الفلاتر" : "Clear filters",
+        exact: true,
+      })
+      .click();
+    await expect(typeFilter).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator(".collections-visit-row")).toHaveCount(3);
     await page
       .getByRole("tab", { name: lang === "ar" ? /غير المدفوع/ : /Unpaid/ })
       .click();
@@ -239,6 +254,9 @@ for (const width of [390, 1440])
       .getByRole("button", { name: "التحصيل والزيارات", exact: true })
       .click();
     await expect(page.getByTestId("collections-net")).toBeVisible();
+    const actions = await page.locator(".collections-actions").boundingBox();
+    const period = await page.locator(".collections-period").boundingBox();
+    expect(actions!.y + actions!.height).toBeLessThanOrEqual(period!.y);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

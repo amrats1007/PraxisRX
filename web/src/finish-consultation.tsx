@@ -67,7 +67,8 @@ export function FinishConsultation({
         aria-label={
           (ar ? "إنهاء الكشف: " : "Finish consultation: ") + visit.patientName
         }
-        title={ar ? "إنهاء الكشف" : "Finish consultation"}
+        data-tooltip={ar ? "إنهاء الكشف" : "Finish consultation"}
+        aria-description={ar ? "إنهاء الكشف" : "Finish consultation"}
         disabled={!online || busy || !visitsWritable}
         onClick={(e) => {
           e.stopPropagation();

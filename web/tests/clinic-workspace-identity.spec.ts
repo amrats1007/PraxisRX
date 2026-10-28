@@ -167,26 +167,15 @@ for (const lang of ["ar", "en"] as const) {
   }) => {
     const f = await registrationDesignFixture(page, {
       lang,
-      extraPermissions: ["visits.intake"],
+      extraPermissions: ["visits.intake", "visits.intake.create"],
     });
-    await page
-      .getByRole("button", {
-        name: lang === "ar" ? "تسجيل/حجز زيارة" : "Register / book visit",
-        exact: true,
-      })
-      .click();
-    const dialog = page.getByRole("dialog");
-    await dialog
-      .getByRole("combobox", {
-        name: lang === "ar" ? "البحث عن المريض" : "Search patient",
-        exact: true,
-      })
-      .fill("Nour");
-    await dialog
-      .getByRole("listbox")
+    const search = page.locator(".reception-patient-search");
+    await search.getByRole("combobox").fill("Nour");
+    await search
       .getByRole("option")
       .filter({ hasText: f.patient.name })
       .click();
+    const dialog = page.getByRole("dialog");
     const intake = dialog.locator(".registration-intake-details");
     await expect(intake).toHaveCount(1);
     await expect(intake.locator(":scope > summary")).toContainText(
@@ -212,7 +201,7 @@ for (const lang of ["ar", "en"] as const) {
       })
       .click();
     await expect(complaint).toHaveValue("Synthetic complaint");
-    await expect(intake.locator("input, select")).toHaveCount(1);
+    await expect(intake.locator("input, select, textarea")).toHaveCount(1);
     if (test.info().project.name === "chromium")
       await intake.screenshot({
         path: test.info().outputPath(`intake-booking-${lang}.png`),

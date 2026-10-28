@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { growthMetrics, type GrowthMetric } from "./growth-model";
@@ -146,6 +147,10 @@ export function GrowthStandardsTable({
                 {columns.map((key) => (
                   <td key={key}>
                     <input
+                      placeholder={fieldPlaceholder(
+                        `${columnLabel(key)} · ${ar ? "الصف" : "row"} ${offset + index + 1}`,
+                        "number",
+                      )}
                       type="number"
                       step="any"
                       min={key === "age" ? 0 : undefined}

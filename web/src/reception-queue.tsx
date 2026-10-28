@@ -74,6 +74,7 @@ const labels: Record<string, [string, string]> = {
   name: ["المريض", "Patient"],
   status: ["الحالة", "Status"],
   slot: ["وقت التسجيل / الحضور", "Registration / arrival time"],
+  roomEntry: ["وقت دخول الغرفة", "Room entry time"],
   visitType: ["نوع الزيارة", "Visit type"],
   source: ["المصدر", "Source"],
   queueOrder: ["الدور", "Queue"],
@@ -223,7 +224,11 @@ export function QueuePanel({
   const heading = (row: ReceptionRow) => (
     <div className="reception-child-heading">
       {reorder.grip(row.visitId || "")}
-      <span className="reception-child" title={row.patientName}>
+      <span
+        className="reception-child"
+        data-tooltip={row.patientName}
+        aria-description={row.patientName}
+      >
         <PatientName>{row.patientName}</PatientName>
       </span>
     </div>
@@ -285,8 +290,14 @@ export function QueuePanel({
     ) : column === "slot" ? (
       <span className="reception-time-badges">
         {visitTimeBadge(row) || "—"}
-        <ReceptionEventTimeBadge row={row} lang={lang} />
+        <ReceptionEventTimeBadge row={row} lang={lang} hideEntry />
       </span>
+    ) : column === "roomEntry" ? (
+      row.roomEnteredAt ? (
+        <ReceptionEventTimeBadge row={row} lang={lang} eventType="entry" />
+      ) : (
+        "—"
+      )
     ) : column === "status" ? (
       ["waiting", "in_room", "post_consultation", "cancelled"].includes(
         row.status,
@@ -339,6 +350,7 @@ export function QueuePanel({
         "name",
         "status",
         "slot",
+        "roomEntry",
         "identity",
         "age",
         "gender",
@@ -357,6 +369,7 @@ export function QueuePanel({
           "phone",
           "payment",
           "slot",
+          "roomEntry",
           ...["visitType", "source"].filter((column) =>
             visible.includes(column),
           ),
@@ -394,7 +407,7 @@ export function QueuePanel({
           type="button"
           className={`reception-menu-action${action === "cancel" ? " reception-icon-action-danger" : ""}`}
           aria-label={label}
-          title={label}
+          data-tooltip={label}
           disabled={
             receptionAccessPending ||
             (row.status === "cancelled" &&
@@ -442,7 +455,7 @@ export function QueuePanel({
                       row.readiness.preparationStatus === "complete")
                   ))
               }
-              title={roomLabel}
+              data-tooltip={roomLabel}
               onClick={(event) => {
                 event.currentTarget.focus();
                 onAction?.(row, roomAction);

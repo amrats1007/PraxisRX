@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { loadingDataText } from "./i18n";
 import { ResourceLoadingText } from "./resource-loading-boundary";
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
@@ -132,10 +133,11 @@ export function GrowthPlot({
         style={{ direction: "ltr" }}
         role="group"
         aria-label={ar ? "منحنى النمو" : "Growth chart"}
+        data-tooltip={ar ? "منحنى النمو حسب العمر" : "Growth by age"}
         onClick={choose}
         className={onValue ? "growth-chart-editable" : ""}
       >
-        <title>{ar ? "منحنى النمو حسب العمر" : "Growth by age"}</title>
+        <desc>{ar ? "منحنى النمو حسب العمر" : "Growth by age"}</desc>
         {[0, 1, 2, 3, 4].map((i) => {
           const value = yMin + (i / 4) * (yMax - yMin);
           return (
@@ -186,9 +188,9 @@ export function GrowthPlot({
                 p === 50 ? "growth-centile growth-median" : "growth-centile"
               }
               data-percentile={p}
-            >
-              <title>{`${table.edition} · P${p}`}</title>
-            </path>
+              data-tooltip={`${table.edition} · P${p}`}
+              aria-description={`${table.edition} · P${p}`}
+            />
           )),
         )}
         {age >= xMin && age <= xMax && (
@@ -222,6 +224,7 @@ export function GrowthPlot({
             tabIndex={0}
             role="button"
             aria-label={`${date(p.measuredAt, lang as "ar" | "en")} · ${p.value} ${growthMetrics[metric].unit}`}
+            data-tooltip={`${date(p.measuredAt, lang as "ar" | "en")} · ${p.value} ${growthMetrics[metric].unit}`}
             onClick={(e) => {
               e.stopPropagation();
               onSelect?.(p);
@@ -232,9 +235,7 @@ export function GrowthPlot({
                 onSelect?.(p);
               }
             }}
-          >
-            <title>{`${date(p.measuredAt, lang as "ar" | "en")} · ${p.value} ${growthMetrics[metric].unit}`}</title>
-          </circle>
+          />
         ))}
       </svg>
       <div className="growth-legend" dir="ltr">
@@ -718,6 +719,7 @@ function GrowthMeasurement({
               {m[ar ? "ar" : "en"]} · {m.unit}
             </span>
             <input
+              placeholder={fieldPlaceholder(m[ar ? "ar" : "en"], "number")}
               name="growthValue"
               lang="en"
               type="number"

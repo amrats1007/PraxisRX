@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
 import { useEffect, useState } from "react";
 import { CalendarDays, Plus, Trash2 } from "lucide-react";
@@ -5,6 +6,11 @@ import { api, ApiError, type Row } from "./api";
 import { useApplicationOperation } from "./application-access";
 import { hasOperation } from "./permissions";
 import { Card, CommandForm, date, day, State, useApp, useResource } from "./ui";
+import {
+  AdministrationSection,
+  AdministrationStatus,
+  AdministrationSummary,
+} from "./administration-design";
 import "./clinic-holiday-settings.css";
 
 type Action =
@@ -241,6 +247,25 @@ export function ClinicHolidaySettings({
         className="clinic-holiday-settings"
         title={ar ? "أجازات العيادة" : "Clinic holidays"}
       >
+        <AdministrationSummary>
+          <AdministrationStatus tone={stale ? "warning" : "neutral"}>
+            {stale
+              ? ar
+                ? "توجد نسخة أحدث"
+                : "Newer version available"
+              : ar
+                ? "الإعدادات الحالية"
+                : "Current settings"}
+          </AdministrationStatus>
+          <span>
+            {ar ? "الأجازات المسجلة" : "Registered holidays"}:{" "}
+            <strong>{draft.entries.length}</strong>
+          </span>
+          <span>
+            {ar ? "الإصدار المحفوظ" : "Saved version"}:{" "}
+            <strong>{snapshot.version}</strong>
+          </span>
+        </AdministrationSummary>
         <p className="muted">
           {ar
             ? "حدّد أيام الأجازة وما يمكن تنفيذه خلالها. السماح هنا يرفع قيد الأجازة فقط؛ تبقى الصلاحيات وساعات الحجز والسعة وبقية شروط الإجراء سارية."
@@ -318,8 +343,10 @@ export function ClinicHolidaySettings({
             }
           }}
         >
-          <section className="holiday-settings-section wide">
-            <h3>{ar ? "القواعد العامة" : "General rules"}</h3>
+          <AdministrationSection
+            className="holiday-settings-section wide"
+            title={ar ? "القواعد العامة" : "General rules"}
+          >
             <fieldset disabled={!canChangeGeneral}>
               <label className="field">
                 <span>
@@ -393,12 +420,12 @@ export function ClinicHolidaySettings({
                 ))}
               </div>
             </fieldset>
-          </section>
-          <section className="holiday-settings-section wide">
-            <div className="holiday-section-heading">
-              <h3>{ar ? "الأجازات المسجلة" : "Registered holidays"}</h3>
-              <span className="muted">{draft.entries.length}</span>
-            </div>
+          </AdministrationSection>
+          <AdministrationSection
+            className="holiday-settings-section wide"
+            title={ar ? "الأجازات المسجلة" : "Registered holidays"}
+            actions={<span className="muted">{draft.entries.length}</span>}
+          >
             {!draft.entries.length && (
               <p data-empty-state="true" className="muted">
                 {emptyDataText(ar, "registeredHolidays")}
@@ -439,6 +466,10 @@ export function ClinicHolidaySettings({
                         <label className="field">
                           <span>{ar ? "اسم الأجازة" : "Holiday name"}</span>
                           <input
+                            placeholder={fieldPlaceholder(
+                              ar ? "اسم الأجازة" : "Holiday name",
+                              "text",
+                            )}
                             aria-label={ar ? "اسم الأجازة" : "Holiday name"}
                             value={entry.name}
                             maxLength={200}
@@ -726,7 +757,7 @@ export function ClinicHolidaySettings({
               <Plus size={18} aria-hidden="true" />
               {ar ? "إضافة أجازة" : "Add holiday"}
             </button>
-          </section>
+          </AdministrationSection>
         </CommandForm>
       </Card>
       <HolidayPreview />

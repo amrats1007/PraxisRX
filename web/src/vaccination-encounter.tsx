@@ -479,20 +479,6 @@ function VaccinationEncounterEditor({
                   <span>{ar ? "اختياري" : "Optional"}</span>
                 )}
               </header>
-              {mode === "recommendation" && (
-                <p className="muted">
-                  {ar
-                    ? "يمكنك ترك بيانات التطعيم القادم فارغة أو تسجيل البيانات المتاحة فقط."
-                    : "Leave the next vaccination blank or enter only the available details."}
-                </p>
-              )}
-              {mode === "history" && (
-                <p className="muted">
-                  {ar
-                    ? "سجّل التطعيم الذي أُعطي للمريض خلال الزيارة الحالية. يُسجّل تاريخ الإعطاء تلقائيًا."
-                    : "Record the vaccine given to the patient during this visit. The administration date is recorded automatically."}
-                </p>
-              )}
               {fields(mode).length ? (
                 <VaccinationFields
                   fields={fields(mode)}

@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { useEffect, useState } from "react";
 import { LockKeyhole, UserRound } from "lucide-react";
 import { api, type Row } from "./api";
@@ -253,6 +254,10 @@ function PersonalDetails({
             </b>
           </span>
           <input
+            placeholder={fieldPlaceholder(
+              ar ? "الاسم الكامل" : "Full name",
+              "text",
+            )}
             name="name"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -269,6 +274,10 @@ function PersonalDetails({
             </b>
           </span>
           <input
+            placeholder={fieldPlaceholder(
+              ar ? "رقم الهاتف" : "Phone number",
+              "tel",
+            )}
             name="phone"
             type="tel"
             dir="ltr"
@@ -283,6 +292,10 @@ function PersonalDetails({
           <span className="account-locked-field">
             <LockKeyhole size={17} aria-hidden="true" />
             <input
+              placeholder={fieldPlaceholder(
+                ar ? "اسم المستخدم" : "Username",
+                "text",
+              )}
               name="username"
               dir="ltr"
               value={profile.username || "—"}
@@ -302,7 +315,21 @@ function PersonalDetails({
           </span>
           <span className="account-locked-field">
             <LockKeyhole size={17} aria-hidden="true" />
-            <input name="role" value={role} readOnly />
+            <input
+              placeholder={fieldPlaceholder(
+                guardian
+                  ? ar
+                    ? "نوع الحساب"
+                    : "Account type"
+                  : ar
+                    ? "الدور الوظيفي"
+                    : "Role",
+                "text",
+              )}
+              name="role"
+              value={role}
+              readOnly
+            />
           </span>
         </label>
         <p className="account-profile-help">

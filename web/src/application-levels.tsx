@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { useState } from "react";
 import { useApp, useResource, State } from "./ui";
 import { api, ApiError, type Row } from "./api";
@@ -130,6 +131,10 @@ export function ApplicationLevelMatrix({
       <label className="field">
         <span>{ar ? "بحث التطبيقات" : "Search applications"}</span>
         <input
+          placeholder={fieldPlaceholder(
+            ar ? "بحث التطبيقات" : "Search applications",
+            "search",
+          )}
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}

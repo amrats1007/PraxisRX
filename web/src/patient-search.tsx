@@ -18,6 +18,7 @@ import { westernDigits } from "./i18n";
 import { PatientName } from "./patient-name";
 import { api, list, parse, type Row } from "./api";
 import { day, useApp } from "./ui";
+import { fieldPlaceholder } from "./field-placeholder";
 import {
   receptionAge,
   receptionCapabilities,
@@ -207,7 +208,8 @@ export function PatientSearchResult({ patient }: { patient: Row }) {
                 className="patient-search-result-detail"
                 data-field={field}
                 key={field}
-                title={`${label}: ${value}`}
+                data-tooltip={`${label}: ${value}`}
+                aria-description={`${label}: ${value}`}
               >
                 <Icon size={13} aria-hidden="true" />
                 <bdi
@@ -362,7 +364,15 @@ export function PatientSearch({
           role="combobox"
           type="search"
           autoComplete="off"
-          placeholder={placeholder}
+          placeholder={
+            placeholder?.trim()
+              ? placeholder
+              : fieldPlaceholder(
+                  label || (ar ? "البحث عن المريض" : "Search patient"),
+                  "search",
+                  lang,
+                )
+          }
           value={query}
           disabled={!c.registryRead}
           aria-autocomplete="list"

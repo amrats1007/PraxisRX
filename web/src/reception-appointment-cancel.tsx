@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { useEffect, useRef, useState } from "react";
 import type { Row } from "./api";
 import Modal from "./modal";
@@ -137,6 +138,10 @@ export function ReceptionAppointmentCancel({
               </b>
             </span>
             <input
+              placeholder={fieldPlaceholder(
+                ar ? "سبب إلغاء الزيارة" : "Cancellation reason",
+                "text",
+              )}
               name="reason"
               type="text"
               aria-label={ar ? "سبب إلغاء الزيارة" : "Cancellation reason"}

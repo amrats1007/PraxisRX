@@ -24,26 +24,12 @@ const applicationIds = [
   "allergy-conditions",
   "vaccinations",
   "diagnoses",
-  "allergens",
   "investigations",
   "policies",
   "notifications",
-  "payment-channels",
-  "payments",
-  "charges",
-  "refunds",
-  "refund-policy",
-  "products",
-  "stock-receipts",
-  "containers",
-  "stock-reconciliation",
-  "stock-movements",
-  "expiry-alerts",
   "report-visits",
   "report-queue",
-  "report-finance",
   "report-clinical",
-  "report-stock",
   "print-templates",
   "backups-local",
   "backups-cloud",
@@ -62,6 +48,7 @@ const applicationChildren: Record<string, string[]> = {
   clinic: ["Home", "Identity & details", "Services", "Contact & location"],
   team: ["Home", "Accounts & access", "New account"],
   administrators: ["Home", "Accounts & access", "New account"],
+  vitals: ["Home", "Complaint", "Measurements & vital signs"],
   policies: ["Home", "Policy versions", "New policy version"],
   vaccinations: [
     "Home",
@@ -69,6 +56,16 @@ const applicationChildren: Record<string, string[]> = {
     "Next vaccination fields",
     "Vaccination schedule",
   ],
+};
+
+const applicationSectionIds: Record<string, string[]> = {
+  clinic: ["identity", "services", "contact"],
+  hours: ["workday", "booking-hours", "holidays"],
+  team: ["accounts", "new"],
+  administrators: ["accounts", "new"],
+  vitals: ["complaint", "measurements"],
+  policies: ["versions", "new"],
+  vaccinations: ["administration", "recommendation", "schedule"],
 };
 
 const clinic = {
@@ -145,6 +142,9 @@ async function administration(
     role?: "doctor" | "assistant" | "admin";
     lang?: "ar" | "en";
     path?: string;
+    medicationCatalog?: boolean;
+    lockControls?: boolean;
+    vitalsCatalog?: boolean;
   } = {},
 ) {
   await serveRegistrationBuild(page);
@@ -166,6 +166,57 @@ async function administration(
     "growth.optionalMetrics": [],
     _versions: { clinic: 7, schedule: 11, security: 2 },
   });
+  if (options.medicationCatalog) {
+    settings.clinicalMasterData = {
+      medications: [
+        {
+          id: "medicine-a",
+          nameAr: "دواء الاختبار",
+          nameEn: "Test medicine",
+          enabled: true,
+          doses: [],
+        },
+      ],
+    };
+    settings._versions.clinicalMasterData = 4;
+  }
+  if (options.vitalsCatalog) {
+    settings.vitals = {
+      allowRoomEntryWithoutMeasurements: true,
+      allowRoomEntryWithoutComplaint: false,
+      retainedVitalsExtension: "keep shared setting metadata",
+      fields: [
+        {
+          key: "chiefComplaint",
+          nameAr: "الشكوى الرئيسية",
+          nameEn: "Chief complaint",
+          type: "textarea",
+          required: true,
+        },
+        {
+          key: "height",
+          nameAr: "الطول",
+          nameEn: "Height",
+          type: "number",
+          unit: "cm",
+          protected: true,
+          defaultPosture: "standing",
+        },
+        {
+          key: "temperature",
+          nameAr: "الحرارة",
+          nameEn: "Temperature",
+          type: "number",
+          unit: "°C",
+          required: false,
+          retainedFieldExtension: "keep field metadata",
+        },
+      ],
+    };
+    settings._versions.vitals = 7;
+  }
+  const lockStates = new Map<string, { closed: boolean; version: number }>();
+  await page.routeWebSocket("**/api/v1/staff/events", () => {});
   await page.addInitScript(
     (lang) => localStorage.setItem("praxisrx-language", lang),
     options.lang || "en",
@@ -177,9 +228,28 @@ async function administration(
     const body = request.postData() ? request.postDataJSON() : undefined;
     requests.push({ path, method, body });
     let data: unknown = [];
-    if (path.endsWith("/data-access"))
-      data = { closed: false, version: 0, canClose: false, canOpen: false };
-    else if (path.endsWith("/application-access"))
+    if (path.endsWith("/data-access")) {
+      const target =
+        method === "POST"
+          ? body
+          : Object.fromEntries(new URL(request.url()).searchParams);
+      const key = JSON.stringify([
+        target.resourceType,
+        target.resourceId,
+        target.itemKey || "",
+      ]);
+      const prior = lockStates.get(key) || { closed: false, version: 0 };
+      const state =
+        method === "POST"
+          ? { closed: body.closed, version: prior.version + 1 }
+          : prior;
+      if (method === "POST") lockStates.set(key, state);
+      data = {
+        ...state,
+        canClose: !!options.lockControls && !state.closed,
+        canOpen: !!options.lockControls && state.closed,
+      };
+    } else if (path.endsWith("/application-access"))
       data = openApplicationStates(options.permissions || ["*"]);
     else if (path.endsWith("/setup"))
       data = { required: false, development: true };
@@ -263,6 +333,15 @@ async function administration(
           version: 1,
         },
       ];
+    else if (path.endsWith("/staff/holidays/availability"))
+      data = {
+        action: "receptionBooking",
+        dayBasis: "workday",
+        workdayConfigured: true,
+        today: "2026-10-26",
+        operatingDay: "2026-10-26",
+        days: [],
+      };
     else if (path.endsWith("/staff/stock"))
       data = {
         products: [],
@@ -283,6 +362,145 @@ async function administration(
 
 function cards(page: Page) {
   return page.locator(".administration-tool[data-application-id]");
+}
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} vitals application has a home with icon sections and direct navigation`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const f = await administration(page, {
+      lang,
+      path: "/staff/admin/vitals",
+      vitalsCatalog: true,
+    });
+    const navigation = page.locator(".administration-app-navigation");
+    const measurements = ar
+      ? "القياسات والعلامات الحيوية"
+      : "Measurements & vital signs";
+    const complaint = ar ? "الشكوى" : "Complaint";
+    await expect(navigation.getByRole("button")).toHaveText([
+      ar ? "الرئيسية" : "Home",
+      complaint,
+      measurements,
+    ]);
+    await expect(
+      navigation
+        .getByRole("button", { name: complaint, exact: true })
+        .locator("svg.lucide-clipboard-list"),
+    ).toBeVisible();
+    await expect(
+      navigation
+        .getByRole("button", { name: measurements, exact: true })
+        .locator("svg.lucide-heart-pulse"),
+    ).toBeVisible();
+    await expect(
+      page.locator(".administration-sections-grid .administration-tool strong"),
+    ).toHaveText([complaint, measurements]);
+    await expect(page.locator("main form")).toHaveCount(0);
+    expect(
+      f.requests.filter((r) => r.path === "/api/v1/staff/settings"),
+    ).toEqual([]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    ).toBe(true);
+    await page
+      .locator(".administration-application")
+      .screenshot({ path: test.info().outputPath(`vitals-home-${lang}.png`) });
+    await page
+      .locator(".administration-sections-grid")
+      .getByRole("button", { name: new RegExp(complaint) })
+      .click();
+    await expect(page).toHaveURL(/\/admin\/vitals\?section=complaint$/);
+    await expect(page.locator(".vitals-settings-form")).toBeVisible();
+    await expect(page.locator(".vitals-settings-tabs")).toHaveCount(0);
+    await navigation
+      .getByRole("button", { name: measurements, exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/admin\/vitals\?section=measurements$/);
+    await expect(page.locator(".vitals-settings-option strong")).toHaveText(
+      ar ? "الحرارة" : "Temperature",
+    );
+    await page.reload();
+    await expect(page.locator(".vitals-settings-option strong")).toHaveText(
+      ar ? "الحرارة" : "Temperature",
+    );
+    await page.goBack();
+    await expect(page).toHaveURL(/\/admin\/vitals\?section=complaint$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/admin\/vitals$/);
+    await expect(page.locator("main form")).toHaveCount(0);
+    expect(f.requests.filter((r) => r.method === "PUT")).toEqual([]);
+  });
+
+  test(`${lang} vitals sections retain a shared edit draft and save both sections together`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const f = await administration(page, {
+      lang,
+      path: "/staff/admin/vitals?section=measurements",
+      vitalsCatalog: true,
+    });
+    const original = structuredClone(f.settings.vitals);
+    const navigation = page.locator(".administration-app-navigation");
+    const editor = page.locator(".vitals-settings");
+    await editor
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await editor.locator('[name="nameEn"]').fill("Edited temperature");
+    await navigation
+      .getByRole("button", { name: ar ? "الشكوى" : "Complaint", exact: true })
+      .click();
+    await editor.locator('[name="nameEn"]').fill("Edited chief complaint");
+    await navigation
+      .getByRole("button", {
+        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs",
+        exact: true,
+      })
+      .click();
+    await expect(editor.locator('[name="nameEn"]')).toHaveValue(
+      "Edited temperature",
+    );
+    await editor.locator('[name="nameEn"]').fill("");
+    await navigation
+      .getByRole("button", { name: ar ? "الشكوى" : "Complaint", exact: true })
+      .click();
+    await editor
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/admin\/vitals\?section=measurements$/);
+    await expect(editor.getByRole("alert")).toBeVisible();
+    await editor.locator('[name="nameEn"]').fill("Edited temperature");
+    await editor
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect
+      .poll(
+        () =>
+          f.requests.filter(
+            (r) => r.method === "PUT" && r.path.endsWith("/settings/vitals"),
+          ).length,
+      )
+      .toBe(1);
+    const write = f.requests.find(
+      (r) => r.method === "PUT" && r.path.endsWith("/settings/vitals"),
+    )!;
+    expect(write.body).toEqual({
+      version: 7,
+      value: {
+        ...original,
+        fields: [
+          { ...original.fields[0], nameEn: "Edited chief complaint" },
+          original.fields[1],
+          { ...original.fields[2], nameEn: "Edited temperature" },
+        ],
+      },
+    });
+  });
 }
 
 for (const lang of ["ar", "en"] as const) {
@@ -360,17 +578,107 @@ function protectedRequests(requests: Request[]) {
   );
 }
 
-test("the authorized administration directory contains exactly 44 applications in eight groups", async ({
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} medication actions separate catalog and medicine locks without a visible scope caption`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const f = await administration(page, {
+      lang,
+      path: "/staff/admin/medications",
+      medicationCatalog: true,
+      lockControls: true,
+    });
+    const card = page.locator(".medication-settings");
+    const actions = card.locator(".medication-form-actions");
+    const itemActions = card.locator(".medication-item-actions");
+    const edit = actions.getByRole("button", {
+      name: ar ? "تعديل" : "Edit",
+      exact: true,
+    });
+    const closeAll = actions.getByRole("button", {
+      name: ar ? "إغلاق كل إعدادات الأدوية" : "Close all medication settings",
+      exact: true,
+    });
+    const closeItem = itemActions.getByRole("button", {
+      name: ar ? "إغلاق دواء الاختبار" : "Close Test medicine",
+      exact: true,
+    });
+    await expect(closeAll).toBeEnabled();
+    await expect(closeItem).toBeEnabled();
+    await expect(
+      card.getByText(ar ? "كل إعدادات الأدوية" : "all medication settings", {
+        exact: true,
+      }),
+    ).not.toBeVisible();
+    const editBox = (await edit.boundingBox())!;
+    const closeBox = (await closeAll.boundingBox())!;
+    expect(Math.abs(editBox.y - closeBox.y)).toBeLessThan(2);
+    expect(ar ? editBox.x > closeBox.x : editBox.x < closeBox.x).toBe(true);
+    await closeItem.click();
+    await expect(
+      itemActions.getByRole("button", {
+        name: ar ? "فتح دواء الاختبار" : "Reopen Test medicine",
+        exact: true,
+      }),
+    ).toBeEnabled();
+    expect(
+      f.requests
+        .filter((r) => r.path.endsWith("/data-access") && r.method === "POST")
+        .at(-1)?.body,
+    ).toMatchObject({
+      resourceType: "setting-item",
+      itemKey: "medications/medicine-a",
+      closed: true,
+    });
+    await itemActions
+      .getByRole("button", {
+        name: ar ? "فتح دواء الاختبار" : "Reopen Test medicine",
+        exact: true,
+      })
+      .click();
+    await expect(edit).toBeEnabled();
+    await closeAll.click();
+    const catalogWrite = f.requests
+      .filter((r) => r.path.endsWith("/data-access") && r.method === "POST")
+      .at(-1)?.body;
+    expect(catalogWrite).toMatchObject({
+      resourceType: "setting",
+      resourceId: "clinicalMasterData",
+      closed: true,
+    });
+    expect(catalogWrite.itemKey).toBeUndefined();
+    await actions
+      .getByRole("button", {
+        name: ar ? "فتح كل إعدادات الأدوية" : "Reopen all medication settings",
+        exact: true,
+      })
+      .click();
+    await expect(edit).toBeEnabled();
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    ).toBe(true);
+    await card.screenshot({
+      path: test.info().outputPath(`medication-actions-${lang}.png`),
+    });
+  });
+}
+
+test("the authorized administration directory contains exactly 30 applications in six groups", async ({
   page,
 }) => {
   const { requests } = await administration(page);
-  await expect(cards(page)).toHaveCount(44);
-  await expect(page.locator(".administration-group")).toHaveCount(8);
+  await expect(cards(page)).toHaveCount(30);
+  await expect(page.locator(".administration-group")).toHaveCount(6);
   const ids = await cards(page).evaluateAll((elements) =>
     elements.map((element) => element.getAttribute("data-application-id")),
   );
   expect(ids.slice().sort()).toEqual(applicationIds.slice().sort());
-  expect(new Set(ids).size).toBe(44);
+  expect(new Set(ids).size).toBe(30);
   await expect(page.getByRole("banner")).toContainText("Synthetic clinic");
   await expect(page.getByRole("banner")).toContainText(
     "Administration workspace",
@@ -395,13 +703,53 @@ test("directory search filters applications and clearing it restores the full di
   });
   await search.fill("portal");
   await expect(application(page, "portal-capacity")).toBeVisible();
-  expect(await cards(page).count()).toBeLessThan(44);
-  await expect(application(page, "products")).toHaveCount(0);
+  expect(await cards(page).count()).toBeLessThan(30);
+  await expect(application(page, "print-templates")).toHaveCount(0);
   await search.fill("synthetic-no-matching-application");
   await expect(cards(page)).toHaveCount(0);
   await search.fill("");
-  await expect(cards(page)).toHaveCount(44);
+  await expect(cards(page)).toHaveCount(30);
 });
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} retired financial administration links return home without loading financial resources`, async ({
+    page,
+  }) => {
+    test.setTimeout(120000);
+    const { requests } = await administration(page, { lang });
+    await expect(page.locator("#administration-group-finance")).toHaveCount(0);
+    await expect(application(page, "visit-types")).toBeVisible();
+    const search = page.getByRole("searchbox", {
+      name: lang === "ar" ? "البحث في تطبيقات الإدارة" : "Search applications",
+      exact: true,
+    });
+    await search.fill(lang === "ar" ? "الإدارة المالية" : "financial");
+    await expect(cards(page)).toHaveCount(0);
+    requests.length = 0;
+    for (const path of [
+      "payment-channels",
+      "payments",
+      "charges",
+      "refunds",
+      "refund-policy",
+      "report-finance",
+      "finance",
+      "settings?section=paymentChannels",
+      "settings?section=refundPolicy",
+    ]) {
+      await page.goto(`/staff/admin/${path}`);
+      await expect(page.locator(".administration-home")).toBeVisible({
+        timeout: 15000,
+      });
+      await expect(page).toHaveURL(/\/staff\/admin$/);
+      await expect(cards(page)).toHaveCount(30);
+    }
+    expect(protectedRequests(requests)).toEqual([]);
+    await page.reload();
+    await expect(page).toHaveURL(/\/staff\/admin$/);
+    await expect(cards(page)).toHaveCount(30);
+  });
+}
 
 test("every directory card opens its own canonical application", async ({
   page,
@@ -431,9 +779,48 @@ test("every directory card opens its own canonical application", async ({
     } else await expect(navigation).toHaveCount(0);
     await page.goBack();
     await expect(page).toHaveURL(/\/staff\/admin$/);
-    await expect(cards(page)).toHaveCount(44);
+    await expect(cards(page)).toHaveCount(30);
   }
 });
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} retired inventory administration links return home without loading inventory resources`, async ({
+    page,
+  }) => {
+    test.setTimeout(120000);
+    const { requests } = await administration(page, { lang });
+    await expect(page.locator("#administration-group-stock")).toHaveCount(0);
+    const search = page.getByRole("searchbox", {
+      name: lang === "ar" ? "البحث في تطبيقات الإدارة" : "Search applications",
+      exact: true,
+    });
+    await search.fill(lang === "ar" ? "المخزون" : "inventory");
+    await expect(cards(page)).toHaveCount(0);
+    requests.length = 0;
+    for (const path of [
+      "products",
+      "stock-receipts",
+      "containers",
+      "stock-reconciliation",
+      "stock-movements",
+      "expiry-alerts",
+      "report-stock",
+      "stock",
+      "settings?section=stock",
+    ]) {
+      await page.goto(`/staff/admin/${path}`);
+      await expect(page.locator(".administration-home")).toBeVisible({
+        timeout: 15000,
+      });
+      await expect(page).toHaveURL(/\/staff\/admin$/);
+      await expect(cards(page)).toHaveCount(30);
+    }
+    expect(protectedRequests(requests)).toEqual([]);
+    await page.reload();
+    await expect(page).toHaveURL(/\/staff\/admin$/);
+    await expect(cards(page)).toHaveCount(30);
+  });
+}
 
 test("clinic navigation exposes only its own children and browser back restores each location", async ({
   page,
@@ -470,7 +857,7 @@ test("clinic navigation exposes only its own children and browser back restores 
   await expect(page).toHaveURL(/\/staff\/admin\/clinic$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/staff\/admin$/);
-  await expect(cards(page)).toHaveCount(44);
+  await expect(cards(page)).toHaveCount(30);
 });
 
 test("opening an application from the bottom of the directory starts at its header", async ({
@@ -636,6 +1023,18 @@ test("a child section from another application cannot reach protected account da
   expect(protectedRequests(requests)).toEqual([]);
 });
 
+test("the retired allergen application cannot reopen through a deep link", async ({
+  page,
+}) => {
+  const { requests } = await administration(page, {
+    permissions: ["settings.manage"],
+    path: "/staff/admin/allergens",
+  });
+  await expect(page).toHaveURL(/\/staff\/admin$/);
+  await expect(application(page, "allergens")).toHaveCount(0);
+  expect(protectedRequests(requests)).toEqual([]);
+});
+
 for (const id of ["growth-metrics", "growth-references"]) {
   test(`retired ${id} redirects to integrated vitals without widening access`, async ({
     page,
@@ -645,7 +1044,7 @@ for (const id of ["growth-metrics", "growth-references"]) {
       path: `/staff/admin/${id}`,
     });
     await expect(page).toHaveURL(/\/staff\/admin\/vitals$/);
-    await expect(page.locator(".vitals-settings")).toBeVisible();
+    await expect(page.locator(".administration-sections-grid")).toBeVisible();
     expect(
       requests.some((request) => request.path.includes("/growth-packs")),
     ).toBe(false);
@@ -703,9 +1102,7 @@ test("a work-only assistant cannot open a new administration application", async
 
 for (const [legacy, canonical] of [
   ["settings?section=clinic", "clinic"],
-  ["stock", "products"],
   ["reports", "report-visits"],
-  ["finance", "refunds"],
 ]) {
   test(`the legacy ${legacy} link canonicalizes to ${canonical} and survives refresh`, async ({
     page,
@@ -730,7 +1127,7 @@ for (const lang of ["ar", "en"] as const) {
         "dir",
         lang === "ar" ? "rtl" : "ltr",
       );
-      await expect(cards(page)).toHaveCount(44);
+      await expect(cards(page)).toHaveCount(30);
       const capture =
         test.info().project.name === "chromium" &&
         [390, 1440].includes(width) &&
@@ -763,4 +1160,272 @@ for (const lang of ["ar", "en"] as const) {
       await screenshot("clinic-contact");
     });
   }
+}
+
+test("a stock-only manager has no remaining administration applications", async ({
+  page,
+}) => {
+  const { requests } = await administration(page, {
+    path: "/staff/admin/products",
+    permissions: ["stock.manage", "stock.create"],
+  });
+  await expect(page).toHaveURL(/\/staff\/admin$/);
+  await expect(cards(page)).toHaveCount(0);
+  await expect(
+    page.getByText(
+      "This account has no available administrative tasks. Contact the clinic administrator.",
+    ),
+  ).toBeVisible();
+  expect(protectedRequests(requests)).toEqual([]);
+});
+
+test("catalog search keeps incomplete entries reachable and retains filtered records when saving", async ({
+  page,
+}) => {
+  const fixture = await administration(page);
+  const existing = [
+    {
+      id: "diagnosis-one",
+      nameAr: "تشخيص أول",
+      nameEn: "First diagnosis",
+      enabled: true,
+      extension: { retained: 1 },
+    },
+    {
+      id: "diagnosis-two",
+      nameAr: "تشخيص ثان",
+      nameEn: "Second diagnosis",
+      enabled: false,
+      extension: { retained: 2 },
+    },
+  ];
+  const sibling = [
+    {
+      id: "allergen-one",
+      nameAr: "مسبب حساسية",
+      nameEn: "Allergen",
+      enabled: true,
+    },
+  ];
+  fixture.settings.clinicalMasterData = {
+    diagnoses: existing,
+    allergens: sibling,
+    retainedCatalogExtension: { keep: true },
+  };
+  fixture.settings._versions.clinicalMasterData = 4;
+  await page.goto("/staff/admin/diagnoses");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page
+    .getByRole("searchbox", { name: "Search catalog", exact: true })
+    .fill("no-matching-diagnosis");
+  await expect(
+    page.getByText("No entries match your search.", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  const arabicName = page.getByRole("textbox", {
+    name: "Arabic name",
+    exact: true,
+  });
+  const englishName = page.getByRole("textbox", {
+    name: "English name",
+    exact: true,
+  });
+  await expect(arabicName).toBeVisible();
+  await expect(englishName).toBeVisible();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(
+    fixture.requests.filter((request) => request.method === "PUT"),
+  ).toHaveLength(0);
+  await arabicName.fill("تشخيص جديد");
+  await englishName.pressSequentially("Fresh diagnosis");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect
+    .poll(
+      () =>
+        fixture.requests.filter((request) => request.method === "PUT").length,
+    )
+    .toBe(1);
+  const saved = fixture.requests.find(
+    (request) => request.method === "PUT",
+  )!.body;
+  expect(saved.version).toBe(4);
+  expect(saved.value.diagnoses.slice(0, 2)).toEqual(existing);
+  expect(saved.value.diagnoses[2]).toMatchObject({
+    nameAr: "تشخيص جديد",
+    nameEn: "Fresh diagnosis",
+    enabled: true,
+  });
+  expect(saved.value.allergens).toEqual(sibling);
+  expect(saved.value.retainedCatalogExtension).toEqual({ keep: true });
+});
+
+for (const width of [320, 1440]) {
+  test(`account and role names remain visible with selected details at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 950 });
+    await administration(page, { path: "/staff/admin/team?section=accounts" });
+    await expect(
+      page.getByText("Synthetic doctor account", { exact: true }),
+    ).toBeVisible();
+    const account = page.getByRole("button", {
+      name: "Synthetic doctor account",
+      exact: true,
+    });
+    await account.click();
+    await expect(account).toHaveAttribute("aria-pressed", "true");
+    await page.route("**/api/v1/staff/access-roles", (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              id: "role-one",
+              nameAr: "دور العيادة",
+              nameEn: "Clinic role",
+              description: "Synthetic access role",
+              levels: { clinic: 1 },
+              version: 2,
+              assignedAccounts: [],
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto("/staff/admin/roles");
+    await expect(page.getByText("Clinic role", { exact: true })).toBeVisible();
+    const role = page.getByRole("button", { name: "Clinic role", exact: true });
+    await role.click();
+    await expect(role).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      page.getByRole("heading", { name: "Role: Clinic role", exact: true }),
+    ).toBeVisible();
+    const dimensions = await page.evaluate(() => ({
+      actual: document.documentElement.scrollWidth,
+      available: document.documentElement.clientWidth,
+    }));
+    expect(dimensions.actual).toBeLessThanOrEqual(dimensions.available + 1);
+  });
+}
+
+for (const scenario of [
+  { lang: "ar", width: 1440, theme: "light" },
+  { lang: "en", width: 1440, theme: "dark" },
+  { lang: "ar", width: 390, theme: "dark" },
+  { lang: "en", width: 320, theme: "light" },
+] as const) {
+  test(`vitals actions follow the shared form reading edge: ${scenario.lang} ${scenario.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: scenario.width, height: 950 });
+    await page.addInitScript(
+      (theme) => localStorage.setItem("praxisrx-theme", theme),
+      scenario.theme,
+    );
+    await administration(page, { lang: scenario.lang, vitalsCatalog: true });
+    for (const section of ["complaint", "measurements"]) {
+      await page.goto(`/staff/admin/vitals?section=${section}`);
+      await page.waitForLoadState("networkidle");
+      const form = page.locator(".vitals-settings-form");
+      const edit = form.getByRole("button", {
+        name: scenario.lang === "ar" ? "تعديل" : "Edit",
+        exact: true,
+      });
+      await expect(edit).toBeVisible();
+      const formBounds = (await form.boundingBox())!;
+      const actionBounds = (await edit.boundingBox())!;
+      const gap =
+        scenario.lang === "ar"
+          ? formBounds.x +
+            formBounds.width -
+            actionBounds.x -
+            actionBounds.width
+          : actionBounds.x - formBounds.x;
+      expect(gap, section).toBeLessThanOrEqual(16);
+      await page.screenshot({
+        path: test.info().outputPath(`vitals--${section}.png`),
+        fullPage: true,
+      });
+    }
+    for (const id of ["visit-types"]) {
+      await page.goto(`/staff/admin/${id}`);
+      await page.waitForLoadState("networkidle");
+      await page.screenshot({
+        path: test.info().outputPath(`${id}.png`),
+        fullPage: true,
+      });
+    }
+  });
+}
+
+for (const scenario of [
+  { lang: "ar", width: 1440, theme: "light" },
+  { lang: "en", width: 1440, theme: "dark" },
+  { lang: "ar", width: 390, theme: "dark" },
+  { lang: "en", width: 320, theme: "light" },
+] as const) {
+  test(`all administration applications and children contain their content: ${scenario.lang} ${scenario.width}px ${scenario.theme}`, async ({
+    page,
+  }) => {
+    test.setTimeout(240000);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: scenario.width, height: 950 });
+    await page.addInitScript(
+      (theme) => localStorage.setItem("praxisrx-theme", theme),
+      scenario.theme,
+    );
+    const fixture = await administration(page, {
+      lang: scenario.lang,
+      medicationCatalog: true,
+      vitalsCatalog: true,
+    });
+    const evidence: {
+      id: string;
+      path: string;
+      width: number;
+      documentWidth: number;
+    }[] = [];
+    for (const id of applicationIds) {
+      for (const section of [undefined, ...(applicationSectionIds[id] || [])]) {
+        const path = `/staff/admin/${id}${section ? `?section=${section}` : ""}`;
+        await page.goto(path);
+        await page.waitForLoadState("networkidle");
+        await expect(page.locator(".administration-app-header")).toBeVisible();
+        await expect(
+          page.locator(".administration-application .admin-summary"),
+          path,
+        ).toHaveCount(0);
+        if (section) {
+          await expect(
+            page.locator(".administration-app-content"),
+            path,
+          ).toBeVisible();
+        }
+        const bounds = await page.evaluate(() => ({
+          width: document.documentElement.clientWidth,
+          documentWidth: document.documentElement.scrollWidth,
+        }));
+        expect(bounds.documentWidth, path).toBeLessThanOrEqual(
+          bounds.width + 1,
+        );
+        evidence.push({ id, path, ...bounds });
+        if (test.info().project.name === "chromium") {
+          await page.screenshot({
+            path: test
+              .info()
+              .outputPath(`${id}${section ? `--${section}` : ""}.png`),
+            fullPage: true,
+          });
+        }
+      }
+    }
+    expect(errors).toEqual([]);
+    expect(
+      fixture.requests.filter((request) => request.method !== "GET"),
+    ).toEqual([]);
+    await test.info().attach("administration-coverage", {
+      body: JSON.stringify(evidence, null, 2),
+      contentType: "application/json",
+    });
+  });
 }

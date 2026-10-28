@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import {
   useEffect,
   useLayoutEffect,
@@ -751,6 +752,10 @@ export function ReceptionDesk({
                 <label>
                   {ar ? "بحث" : "Search"}
                   <input
+                    placeholder={fieldPlaceholder(
+                      ar ? "بحث" : "Search",
+                      "search",
+                    )}
                     type="search"
                     maxLength={200}
                     value={filters.search || ""}

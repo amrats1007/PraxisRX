@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { type Row } from "./api";
-import { fileDateTime } from "./patient-file-date";
+import { LocalizedDateTime } from "./localized-date-time";
 import { State, useApp, type useResource } from "./ui";
 import Modal from "./modal";
 
@@ -54,7 +54,8 @@ export function ClinicalSummaryHistory({
         <button
           type="button"
           className="clinical-overview-link"
-          title={resource.error}
+          data-tooltip={resource.error}
+          aria-description={resource.error}
           onClick={resource.reload}
         >
           {ar ? "إعادة تحميل السجل" : "Retry history"}
@@ -63,7 +64,8 @@ export function ClinicalSummaryHistory({
         <button
           type="button"
           className="clinical-overview-link clinical-summary-history-trigger"
-          title={label}
+          data-tooltip={label}
+          aria-description={label}
           aria-haspopup="dialog"
           aria-expanded={opened}
           aria-controls={opened ? id : undefined}
@@ -79,7 +81,6 @@ export function ClinicalSummaryHistory({
         <Modal
           id={id}
           title={label}
-          subtitle={ar ? "للعرض فقط" : "Read only"}
           closeLabel={ar ? "إغلاق" : "Close"}
           className="clinical-summary-dialog clinical-summary-history-dialog"
           onClose={() => setOpened(false)}
@@ -95,9 +96,7 @@ export function ClinicalSummaryHistory({
                   key={entry.id}
                 >
                   <header>
-                    <time dateTime={dateOf(entry) || undefined} dir="ltr">
-                      {fileDateTime(dateOf(entry), lang)}
-                    </time>
+                    <LocalizedDateTime value={dateOf(entry)} lang={lang} />
                     {entry.kind && (
                       <span className="clinical-history-source">
                         {t(entry.status)}

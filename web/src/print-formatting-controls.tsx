@@ -1,5 +1,7 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { type Row } from "./api";
 import { useApp } from "./ui";
+import { FileText, Move, Pill, Ruler } from "lucide-react";
 
 export function newPrescriptionLayout(): Row {
   return {
@@ -120,6 +122,7 @@ export function PrintFormattingControls({
     <label className="field">
       <span>{label}</span>
       <input
+        placeholder={fieldPlaceholder(label, "number")}
         type="number"
         lang="en"
         min={min}
@@ -149,258 +152,284 @@ export function PrintFormattingControls({
   );
   return (
     <div className="wide print-formatting">
-      <h3>{ar ? "تنسيق الأدوية" : "Medicine formatting"}</h3>
-      <div className="print-format-grid">
-        {select(
-          ar ? "لغة اسم الدواء" : "Medicine name language",
-          style.medicineLanguage || "",
-          [
-            ["", ar ? "لغة العرض" : "Display language"],
-            ["ar", ar ? "العربية" : "Arabic"],
-            ["en", ar ? "الإنجليزية" : "English"],
-          ],
-          (v) => updateStyle("medicineLanguage", v),
-        )}
-        {select(
-          ar ? "لغة الجرعة" : "Dose language",
-          style.doseLanguage || "",
-          [
-            ["", ar ? "لغة العرض" : "Display language"],
-            ["ar", ar ? "العربية" : "Arabic"],
-            ["en", ar ? "الإنجليزية" : "English"],
-          ],
-          (v) => updateStyle("doseLanguage", v),
-        )}
-        {select(
-          ar ? "عدد الأدوية في الصف" : "Medicines per row",
-          String(flow.medicinesPerRow),
-          [
-            ["1", ar ? "دواء واحد" : "One medicine"],
-            ["2", ar ? "دواءان" : "Two medicines"],
-          ],
-          (v) => updateFlow({ medicinesPerRow: Number(v) }),
-        )}
-        {number(
-          ar ? "حجم خط الأدوية" : "Medicine font size",
-          content("medicines").fontSize,
-          6,
-          40,
-          (v) => updateField("medicines", { fontSize: v }),
-        )}
-        {number(
-          ar ? "تباعد سطور الأدوية (مم)" : "Medicine line spacing (mm)",
-          content("medicines").lineSpacing || 0,
-          0,
-          12,
-          (v) => updateField("medicines", { lineSpacing: v }),
-        )}
-        {number(
-          ar ? "المسافة بين الأدوية (مم)" : "Space between medicines (mm)",
-          style.medicineSpacing,
-          style.separator && style.separator !== "none" ? 1 : 0,
-          25,
-          (v) => updateStyle("medicineSpacing", v),
-        )}
-        {select(
-          ar ? "علامة بداية الدواء" : "Medicine marker",
-          style.marker || "none",
-          [
-            ["none", ar ? "بدون علامة" : "None"],
-            ["bullet", ar ? "نقطة •" : "Bullet •"],
-            ["number", ar ? "ترقيم 1، 2، 3" : "Numbers 1, 2, 3"],
-            ["rx", "Rx"],
-          ],
-          (v) => updateStyle("marker", v),
-        )}
-        {select(
-          ar ? "الفاصل بين الأدوية" : "Medicine separator",
-          style.separator || "none",
-          [
-            ["none", ar ? "بدون فاصل" : "None"],
-            ["solid", ar ? "خط متصل" : "Solid line"],
-            ["dashed", ar ? "خط متقطع" : "Dashed line"],
-          ],
-          (v) =>
-            onChange({
-              ...layout,
-              prescriptionStyle: {
-                ...style,
-                separator: v,
-                medicineSpacing:
-                  v !== "none"
-                    ? Math.max(1, style.medicineSpacing)
-                    : style.medicineSpacing,
-              },
-            }),
-        )}
-        {select(
-          ar ? "خط الأدوية" : "Medicine font",
-          content("medicines").font,
-          [
-            ["Amiri", ar ? "أميري" : "Amiri"],
-            ["NotoSans", "Noto Sans"],
-          ],
-          (v) => updateField("medicines", { font: v }),
-        )}
-        {select(
-          ar ? "محاذاة الأدوية" : "Medicine alignment",
-          content("medicines").alignment,
-          [
-            ["left", ar ? "يسار" : "Left"],
-            ["right", ar ? "يمين" : "Right"],
-            ["center", ar ? "وسط" : "Center"],
-          ],
-          (v) => updateField("medicines", { alignment: v }),
-        )}
-      </div>
-      <p className="muted">
-        {ar
-          ? "تُستخدم الأسماء المسجلة للدواء والجرعة باللغة المختارة. تبقى المقادير والتعليمات كما تم تسجيلها."
-          : "Uses the saved medicine and dose names in the selected languages. Amounts and instructions remain as recorded."}
-      </p>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={!!style.detailsOnNewLine}
-          onChange={(e) => updateStyle("detailsOnNewLine", e.target.checked)}
-        />
-        {ar ? "الجرعة في سطر مستقل" : "Dose on a separate line"}
-      </label>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={!!content("medicines").rtl}
-          onChange={(e) => updateField("medicines", { rtl: e.target.checked })}
-        />
-        {ar
-          ? "اتجاه الأدوية من اليمين إلى اليسار"
-          : "Right-to-left medicine text"}
-      </label>
-      <h3>{ar ? "تنسيق التعليمات" : "Instruction formatting"}</h3>
-      <div className="print-format-grid">
-        {select(
-          ar ? "الفاصل قبل التعليمات" : "Divider before instructions",
-          flow.instructionSeparator,
-          [
-            ["none", ar ? "بدون فاصل" : "None"],
-            ["solid", ar ? "خط متصل" : "Solid line"],
-            ["dashed", ar ? "خط متقطع" : "Dashed line"],
-          ],
-          (v) => updateFlow({ instructionSeparator: v }),
-        )}
-        {number(
-          ar ? "حجم خط التعليمات" : "Instruction font size",
-          content("instructions").fontSize,
-          6,
-          40,
-          (v) => updateField("instructions", { fontSize: v }),
-        )}
-        {number(
-          ar ? "تباعد سطور التعليمات (مم)" : "Instruction line spacing (mm)",
-          content("instructions").lineSpacing || 0,
-          0,
-          12,
-          (v) => updateField("instructions", { lineSpacing: v }),
-        )}
-        {select(
-          ar ? "محاذاة التعليمات" : "Instruction alignment",
-          content("instructions").alignment,
-          [
-            ["right", ar ? "يمين" : "Right"],
-            ["left", ar ? "يسار" : "Left"],
-            ["center", ar ? "وسط" : "Center"],
-          ],
-          (v) => updateField("instructions", { alignment: v }),
-        )}
-      </div>
-      <p className="muted">
-        {ar
-          ? "تبدأ التعليمات بعد آخر دواء مباشرة. عند امتلاء الورقة، تكمل الروشتة في ورقة جديدة بنفس الإعدادات."
-          : "Instructions follow the last medicine. When the paper fills, the prescription continues on another sheet with the same settings."}
-      </p>
-      <details>
-        <summary>
-          {ar ? "بداية الطباعة وهوامش الورق" : "Print start and paper margins"}
-        </summary>
+      <section className="print-format-section">
+        <h3>
+          <Pill size={19} aria-hidden="true" />
+          {ar ? "تنسيق الأدوية" : "Medicine formatting"}
+        </h3>
         <div className="print-format-grid">
-          {number(
-            ar ? "بداية الطباعة من اليسار (مم)" : "Print start from left (mm)",
-            flow.startX,
-            layout.margins.left,
-            layout.widthMm - layout.margins.right,
-            (v) => updateFlow({ startX: v }),
-          )}
-          {number(
-            ar ? "بداية الطباعة من أعلى (مم)" : "Print start from top (mm)",
-            flow.startY,
-            layout.margins.top,
-            layout.heightMm - layout.margins.bottom,
-            (v) => updateFlow({ startY: v }),
-          )}
-          {(
+          {select(
+            ar ? "لغة اسم الدواء" : "Medicine name language",
+            style.medicineLanguage || "",
             [
+              ["", ar ? "لغة العرض" : "Display language"],
+              ["ar", ar ? "العربية" : "Arabic"],
+              ["en", ar ? "الإنجليزية" : "English"],
+            ],
+            (v) => updateStyle("medicineLanguage", v),
+          )}
+          {select(
+            ar ? "لغة الجرعة" : "Dose language",
+            style.doseLanguage || "",
+            [
+              ["", ar ? "لغة العرض" : "Display language"],
+              ["ar", ar ? "العربية" : "Arabic"],
+              ["en", ar ? "الإنجليزية" : "English"],
+            ],
+            (v) => updateStyle("doseLanguage", v),
+          )}
+          {select(
+            ar ? "عدد الأدوية في الصف" : "Medicines per row",
+            String(flow.medicinesPerRow),
+            [
+              ["1", ar ? "دواء واحد" : "One medicine"],
+              ["2", ar ? "دواءان" : "Two medicines"],
+            ],
+            (v) => updateFlow({ medicinesPerRow: Number(v) }),
+          )}
+          {number(
+            ar ? "حجم خط الأدوية" : "Medicine font size",
+            content("medicines").fontSize,
+            6,
+            40,
+            (v) => updateField("medicines", { fontSize: v }),
+          )}
+          {number(
+            ar ? "تباعد سطور الأدوية (مم)" : "Medicine line spacing (mm)",
+            content("medicines").lineSpacing || 0,
+            0,
+            12,
+            (v) => updateField("medicines", { lineSpacing: v }),
+          )}
+          {number(
+            ar ? "المسافة بين الأدوية (مم)" : "Space between medicines (mm)",
+            style.medicineSpacing,
+            style.separator && style.separator !== "none" ? 1 : 0,
+            25,
+            (v) => updateStyle("medicineSpacing", v),
+          )}
+          {select(
+            ar ? "علامة بداية الدواء" : "Medicine marker",
+            style.marker || "none",
+            [
+              ["none", ar ? "بدون علامة" : "None"],
+              ["bullet", ar ? "نقطة •" : "Bullet •"],
+              ["number", ar ? "ترقيم 1، 2، 3" : "Numbers 1, 2, 3"],
+              ["rx", "Rx"],
+            ],
+            (v) => updateStyle("marker", v),
+          )}
+          {select(
+            ar ? "الفاصل بين الأدوية" : "Medicine separator",
+            style.separator || "none",
+            [
+              ["none", ar ? "بدون فاصل" : "None"],
+              ["solid", ar ? "خط متصل" : "Solid line"],
+              ["dashed", ar ? "خط متقطع" : "Dashed line"],
+            ],
+            (v) =>
+              onChange({
+                ...layout,
+                prescriptionStyle: {
+                  ...style,
+                  separator: v,
+                  medicineSpacing:
+                    v !== "none"
+                      ? Math.max(1, style.medicineSpacing)
+                      : style.medicineSpacing,
+                },
+              }),
+          )}
+          {select(
+            ar ? "خط الأدوية" : "Medicine font",
+            content("medicines").font,
+            [
+              ["Amiri", ar ? "أميري" : "Amiri"],
+              ["NotoSans", "Noto Sans"],
+            ],
+            (v) => updateField("medicines", { font: v }),
+          )}
+          {select(
+            ar ? "محاذاة الأدوية" : "Medicine alignment",
+            content("medicines").alignment,
+            [
+              ["left", ar ? "يسار" : "Left"],
+              ["right", ar ? "يمين" : "Right"],
+              ["center", ar ? "وسط" : "Center"],
+            ],
+            (v) => updateField("medicines", { alignment: v }),
+          )}
+        </div>
+        <p className="muted">
+          {ar
+            ? "تُستخدم الأسماء المسجلة للدواء والجرعة باللغة المختارة. تبقى المقادير والتعليمات كما تم تسجيلها."
+            : "Uses the saved medicine and dose names in the selected languages. Amounts and instructions remain as recorded."}
+        </p>
+        <div className="print-format-switches">
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={!!style.detailsOnNewLine}
+              onChange={(e) =>
+                updateStyle("detailsOnNewLine", e.target.checked)
+              }
+            />
+            {ar ? "الجرعة في سطر مستقل" : "Dose on a separate line"}
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={!!content("medicines").rtl}
+              onChange={(e) =>
+                updateField("medicines", { rtl: e.target.checked })
+              }
+            />
+            {ar
+              ? "اتجاه الأدوية من اليمين إلى اليسار"
+              : "Right-to-left medicine text"}
+          </label>
+        </div>
+      </section>
+      <section className="print-format-section">
+        <h3>
+          <FileText size={19} aria-hidden="true" />
+          {ar ? "تنسيق التعليمات" : "Instruction formatting"}
+        </h3>
+        <div className="print-format-grid">
+          {select(
+            ar ? "الفاصل قبل التعليمات" : "Divider before instructions",
+            flow.instructionSeparator,
+            [
+              ["none", ar ? "بدون فاصل" : "None"],
+              ["solid", ar ? "خط متصل" : "Solid line"],
+              ["dashed", ar ? "خط متقطع" : "Dashed line"],
+            ],
+            (v) => updateFlow({ instructionSeparator: v }),
+          )}
+          {number(
+            ar ? "حجم خط التعليمات" : "Instruction font size",
+            content("instructions").fontSize,
+            6,
+            40,
+            (v) => updateField("instructions", { fontSize: v }),
+          )}
+          {number(
+            ar ? "تباعد سطور التعليمات (مم)" : "Instruction line spacing (mm)",
+            content("instructions").lineSpacing || 0,
+            0,
+            12,
+            (v) => updateField("instructions", { lineSpacing: v }),
+          )}
+          {select(
+            ar ? "محاذاة التعليمات" : "Instruction alignment",
+            content("instructions").alignment,
+            [
+              ["right", ar ? "يمين" : "Right"],
+              ["left", ar ? "يسار" : "Left"],
+              ["center", ar ? "وسط" : "Center"],
+            ],
+            (v) => updateField("instructions", { alignment: v }),
+          )}
+        </div>
+        <p className="muted">
+          {ar
+            ? "تبدأ التعليمات بعد آخر دواء مباشرة. عند امتلاء الورقة، تكمل الروشتة في ورقة جديدة بنفس الإعدادات."
+            : "Instructions follow the last medicine. When the paper fills, the prescription continues on another sheet with the same settings."}
+        </p>
+      </section>
+      <div className="print-paper-settings">
+        <details>
+          <summary>
+            <Move size={18} aria-hidden="true" />
+            {ar
+              ? "بداية الطباعة وهوامش الورق"
+              : "Print start and paper margins"}
+          </summary>
+          <div className="print-format-grid">
+            {number(
+              ar
+                ? "بداية الطباعة من اليسار (مم)"
+                : "Print start from left (mm)",
+              flow.startX,
+              layout.margins.left,
+              layout.widthMm - layout.margins.right,
+              (v) => updateFlow({ startX: v }),
+            )}
+            {number(
+              ar ? "بداية الطباعة من أعلى (مم)" : "Print start from top (mm)",
+              flow.startY,
+              layout.margins.top,
+              layout.heightMm - layout.margins.bottom,
+              (v) => updateFlow({ startY: v }),
+            )}
+            {(
               [
-                "top",
-                ar ? "هامش الورق العلوي (مم)" : "Top paper margin (mm)",
-                layout.heightMm,
-              ],
-              [
-                "right",
-                ar ? "هامش الورق الأيمن (مم)" : "Right paper margin (mm)",
-                layout.widthMm,
-              ],
-              [
-                "bottom",
-                ar ? "هامش الورق السفلي (مم)" : "Bottom paper margin (mm)",
-                layout.heightMm,
-              ],
-              [
-                "left",
-                ar ? "هامش الورق الأيسر (مم)" : "Left paper margin (mm)",
-                layout.widthMm,
-              ],
-            ] as const
-          ).map(([key, label, max]) => (
-            <div key={key}>
-              {number(label, layout.margins[key], 0, max, (v) =>
+                [
+                  "top",
+                  ar ? "هامش الورق العلوي (مم)" : "Top paper margin (mm)",
+                  layout.heightMm,
+                ],
+                [
+                  "right",
+                  ar ? "هامش الورق الأيمن (مم)" : "Right paper margin (mm)",
+                  layout.widthMm,
+                ],
+                [
+                  "bottom",
+                  ar ? "هامش الورق السفلي (مم)" : "Bottom paper margin (mm)",
+                  layout.heightMm,
+                ],
+                [
+                  "left",
+                  ar ? "هامش الورق الأيسر (مم)" : "Left paper margin (mm)",
+                  layout.widthMm,
+                ],
+              ] as const
+            ).map(([key, label, max]) => (
+              <div key={key}>
+                {number(label, layout.margins[key], 0, max, (v) =>
+                  onChange({
+                    ...layout,
+                    margins: { ...layout.margins, [key]: v },
+                  }),
+                )}
+              </div>
+            ))}
+          </div>
+        </details>
+        <details>
+          <summary>
+            <Ruler size={18} aria-hidden="true" />
+            {ar ? "مقاس ورق الروشتة" : "Prescription paper size"}
+          </summary>
+          <div className="print-format-grid">
+            {number(
+              ar ? "عرض الورق (مم)" : "Paper width (mm)",
+              layout.widthMm,
+              50,
+              500,
+              (v) =>
                 onChange({
                   ...layout,
-                  margins: { ...layout.margins, [key]: v },
+                  widthMm: v,
+                  orientation: v > layout.heightMm ? "landscape" : "portrait",
                 }),
-              )}
-            </div>
-          ))}
-        </div>
-      </details>
-      <details>
-        <summary>{ar ? "مقاس ورق الروشتة" : "Prescription paper size"}</summary>
-        <div className="print-format-grid">
-          {number(
-            ar ? "عرض الورق (مم)" : "Paper width (mm)",
-            layout.widthMm,
-            50,
-            500,
-            (v) =>
-              onChange({
-                ...layout,
-                widthMm: v,
-                orientation: v > layout.heightMm ? "landscape" : "portrait",
-              }),
-          )}
-          {number(
-            ar ? "ارتفاع الورق (مم)" : "Paper height (mm)",
-            layout.heightMm,
-            50,
-            500,
-            (v) =>
-              onChange({
-                ...layout,
-                heightMm: v,
-                orientation: layout.widthMm > v ? "landscape" : "portrait",
-              }),
-          )}
-        </div>
-      </details>
+            )}
+            {number(
+              ar ? "ارتفاع الورق (مم)" : "Paper height (mm)",
+              layout.heightMm,
+              50,
+              500,
+              (v) =>
+                onChange({
+                  ...layout,
+                  heightMm: v,
+                  orientation: layout.widthMm > v ? "landscape" : "portrait",
+                }),
+            )}
+          </div>
+        </details>
+      </div>
     </div>
   );
 }

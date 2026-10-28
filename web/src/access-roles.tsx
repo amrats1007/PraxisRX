@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { useState } from "react";
 import { api } from "./api";
 import { hasOperation } from "./permissions";
@@ -9,11 +10,19 @@ import {
   accessCommand,
 } from "./application-levels";
 import { DataLockControl, useDataLock } from "./data-lock";
+import {
+  AdministrationEditorLayout,
+  AdministrationSection,
+  AdministrationToolbar,
+  useAdministrationDesign,
+} from "./administration-design";
 import { Card, CommandForm, Field, Rows, State, useApp } from "./ui";
+import "./administration-settings.css";
 
 export function AccessRoles() {
   const { actor, lang } = useApp();
   const ar = lang === "ar";
+  const administrative = useAdministrationDesign();
   const catalog = useAccessCatalog();
   const [selected, setSelected] = useState<AccessRole | null>(null);
   const [creating, setCreating] = useState(false);
@@ -30,12 +39,16 @@ export function AccessRoles() {
     setCreating(false);
     catalog.roles.reload();
   };
-  return (
-    <>
-      <Card title={ar ? "إدارة الأدوار" : "Role management"}>
+  const roleNavigation = (
+    <Card title={ar ? "إدارة الأدوار" : "Role management"}>
+      <AdministrationToolbar>
         <label className="field">
           <span>{ar ? "بحث الأدوار" : "Search roles"}</span>
           <input
+            placeholder={fieldPlaceholder(
+              ar ? "بحث الأدوار" : "Search roles",
+              "search",
+            )}
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -52,48 +65,94 @@ export function AccessRoles() {
             {ar ? "دور جديد" : "New role"}
           </button>
         )}
-        <State resource={catalog.roles}>
-          <Rows
-            emptyContext={search ? "accessRoleSearch" : "accessRoles"}
-            rows={(catalog.roles.data || [])
-              .filter((role) =>
-                `${role.nameAr} ${role.nameEn} ${role.description}`
-                  .toLowerCase()
-                  .includes(search.toLowerCase()),
-              )
-              .map((role) => ({
-                ...role,
-                name: ar ? role.nameAr : role.nameEn || role.nameAr,
-              }))}
-            onSelect={(role) => {
-              setSelected(role as AccessRole);
-              setCreating(false);
-            }}
-            columns={[
-              {
-                key: "name",
-                title: ar ? "الاسم" : "Name",
-                render: (role) =>
-                  ar ? role.nameAr : role.nameEn || role.nameAr,
-              },
-              { key: "description", title: ar ? "الوصف" : "Description" },
-              {
-                key: "assignedAccounts",
-                title: ar ? "الحسابات المرتبطة" : "Linked accounts",
-                render: (role) => role.assignedAccounts?.length || 0,
-              },
-            ]}
-          />
-        </State>
-      </Card>
-      {(selected || creating) && (
-        <RoleDetails
-          key={selected ? `${selected.id}:${selected.version}` : "new"}
-          role={selected}
-          catalog={catalog}
-          onSaved={saved}
-          onCancel={() => setCreating(false)}
+      </AdministrationToolbar>
+      <State resource={catalog.roles}>
+        <Rows
+          emptyContext={search ? "accessRoleSearch" : "accessRoles"}
+          selectedId={administrative ? selected?.id : undefined}
+          rows={(catalog.roles.data || [])
+            .filter((role) =>
+              `${role.nameAr} ${role.nameEn} ${role.description}`
+                .toLowerCase()
+                .includes(search.toLowerCase()),
+            )
+            .map((role) => ({
+              ...role,
+              name: ar ? role.nameAr : role.nameEn || role.nameAr,
+            }))}
+          onSelect={(role) => {
+            setSelected(role as AccessRole);
+            setCreating(false);
+          }}
+          columns={
+            administrative
+              ? [
+                  {
+                    key: "name",
+                    title: ar ? "الاسم" : "Name",
+                    render: (role) => (
+                      <span className="admin-account-row-name">
+                        <strong>
+                          {ar ? role.nameAr : role.nameEn || role.nameAr}
+                        </strong>
+                        <small>{role.description}</small>
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "assignedAccounts",
+                    title: ar ? "الحسابات" : "Accounts",
+                    render: (role) => role.assignedAccounts?.length || 0,
+                  },
+                ]
+              : [
+                  {
+                    key: "name",
+                    title: ar ? "الاسم" : "Name",
+                    render: (role) =>
+                      ar ? role.nameAr : role.nameEn || role.nameAr,
+                  },
+                  { key: "description", title: ar ? "الوصف" : "Description" },
+                  {
+                    key: "assignedAccounts",
+                    title: ar ? "الحسابات المرتبطة" : "Linked accounts",
+                    render: (role) => role.assignedAccounts?.length || 0,
+                  },
+                ]
+          }
         />
+      </State>
+    </Card>
+  );
+  const roleEditor =
+    selected || creating ? (
+      <RoleDetails
+        key={selected ? `${selected.id}:${selected.version}` : "new"}
+        role={selected}
+        catalog={catalog}
+        onSaved={saved}
+        onCancel={() => setCreating(false)}
+      />
+    ) : null;
+  return (
+    <>
+      {administrative ? (
+        <AdministrationEditorLayout navigation={roleNavigation}>
+          {roleEditor || (
+            <Card title={ar ? "تفاصيل الدور" : "Role details"}>
+              <p className="muted" role="status">
+                {ar
+                  ? "اختر دورًا من القائمة لعرض مستوياته والحسابات المرتبطة به."
+                  : "Select a role from the list to view its levels and linked accounts."}
+              </p>
+            </Card>
+          )}
+        </AdministrationEditorLayout>
+      ) : (
+        <>
+          {roleNavigation}
+          {roleEditor}
+        </>
       )}
     </>
   );
@@ -139,21 +198,23 @@ function RoleDetails({
       }
     >
       {role && (
-        <button
-          type="button"
-          disabled={!online}
-          onClick={async () => {
-            try {
-              await onSaved(role.id);
-              setLevels(role.levels || {});
-              setFormKey((value) => value + 1);
-            } catch (error) {
-              notify((error as Error).message, true);
-            }
-          }}
-        >
-          {ar ? "إعادة تحميل القيم المحفوظة" : "Reload saved values"}
-        </button>
+        <AdministrationToolbar>
+          <button
+            type="button"
+            disabled={!online}
+            onClick={async () => {
+              try {
+                await onSaved(role.id);
+                setLevels(role.levels || {});
+                setFormKey((value) => value + 1);
+              } catch (error) {
+                notify((error as Error).message, true);
+              }
+            }}
+          >
+            {ar ? "إعادة تحميل القيم المحفوظة" : "Reload saved values"}
+          </button>
+        </AdministrationToolbar>
       )}
       {role && (
         <div className="account-impact">
@@ -209,29 +270,39 @@ function RoleDetails({
           setFormKey((value) => value + 1);
         }}
       >
-        <Field
-          name="nameAr"
-          label={ar ? "الاسم العربي" : "Arabic name"}
-          defaultValue={role?.nameAr || ""}
-          required
-        />
-        <Field
-          name="nameEn"
-          label={ar ? "الاسم الإنجليزي" : "English name"}
-          defaultValue={role?.nameEn || ""}
-        />
-        <Field
-          name="description"
-          label={ar ? "الوصف" : "Description"}
-          defaultValue={role?.description || ""}
-        />
-        <State resource={catalog.applications}>
-          <ApplicationLevelMatrix
-            applications={catalog.applications.data || []}
-            levels={levels}
-            onChange={setLevels}
+        <AdministrationSection
+          className="wide administration-settings-group"
+          title={ar ? "بيانات الدور" : "Role details"}
+        >
+          <Field
+            name="nameAr"
+            label={ar ? "الاسم العربي" : "Arabic name"}
+            defaultValue={role?.nameAr || ""}
+            required
           />
-        </State>
+          <Field
+            name="nameEn"
+            label={ar ? "الاسم الإنجليزي" : "English name"}
+            defaultValue={role?.nameEn || ""}
+          />
+          <Field
+            name="description"
+            label={ar ? "الوصف" : "Description"}
+            defaultValue={role?.description || ""}
+          />
+        </AdministrationSection>
+        <AdministrationSection
+          className="wide administration-settings-group"
+          title={ar ? "مستويات التطبيقات" : "Application levels"}
+        >
+          <State resource={catalog.applications}>
+            <ApplicationLevelMatrix
+              applications={catalog.applications.data || []}
+              levels={levels}
+              onChange={setLevels}
+            />
+          </State>
+        </AdministrationSection>
       </CommandForm>
       {role && may(5, "users.delete") && (
         <>

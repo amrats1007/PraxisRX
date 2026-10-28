@@ -1,0 +1,14 @@
+/* Shared presentation preference: keep native scrolling and hide only its bars.
+   Important overrides component-specific thin bars, including portal content. */
+@media screen {
+  * {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+  }
+
+  *::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+}

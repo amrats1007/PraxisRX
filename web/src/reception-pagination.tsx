@@ -36,7 +36,7 @@ export function ReceptionPagination({
       <button
         type="button"
         aria-label={previous}
-        title={previous}
+        data-tooltip={previous}
         disabled={!hasPrevious || loading}
         onClick={onPrevious}
       >
@@ -53,7 +53,7 @@ export function ReceptionPagination({
       <button
         type="button"
         aria-label={next}
-        title={next}
+        data-tooltip={next}
         disabled={!hasMore || loading}
         onClick={onNext}
       >

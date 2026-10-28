@@ -212,12 +212,12 @@ export const clinicalEmptyMessages = {
     "No details for this section have been recorded in this patient's visits.",
   ],
   clinicalPreviousIntake: [
-    "لا توجد شكاوى أو قياسات مسجلة في الزيارات السابقة.",
-    "No complaints or measurements are recorded in previous visits.",
+    "لا توجد قياسات أو علامات حيوية مسجلة في الزيارات السابقة.",
+    "No measurements or vital signs are recorded in previous visits.",
   ],
   clinicalAllVisitsIntake: [
-    "لا توجد شكاوى أو قياسات مسجلة في زيارات هذا المريض.",
-    "No complaints or measurements are recorded in this patient's visits.",
+    "لا توجد قياسات أو علامات حيوية مسجلة في زيارات هذا المريض.",
+    "No measurements or vital signs are recorded in this patient's visits.",
   ],
   clinicalPreviousGrowth: [
     "لا توجد قياسات نمو مسجلة في الزيارات السابقة.",

@@ -139,7 +139,12 @@ for (const viewport of [
       page,
     }) => {
       await page.setViewportSize(viewport);
-      await registrationDesignFixture(page, { patientOnly });
+      await registrationDesignFixture(page, {
+        patientOnly,
+        extraPermissions: patientOnly
+          ? []
+          : ["visits.intake", "visits.intake.create"],
+      });
       const dialog = await openCreation(page, patientOnly);
       const fields = dialog.locator("#registration-new-patient-fields");
       const phone = fields.locator('input[name="phone"]');
@@ -197,6 +202,16 @@ for (const viewport of [
         await fields.locator('select[name="gender"]').selectOption("female");
         await expect(fields.locator('select[name="gender"]')).toHaveValue(
           "female",
+        );
+        await dialog.locator(".registration-intake-details > summary").click();
+        const complaint = dialog.getByLabel("الشكوى الرئيسية", { exact: true });
+        const text =
+          "شكوى الطفل كما أفاد بها ولي الأمر\nتفاصيل إضافية في سطر مستقل";
+        await complaint.fill(text);
+        await expect(complaint).toHaveValue(text);
+        await expectReachable(complaint);
+        expect((await complaint.boundingBox())!.height).toBeGreaterThanOrEqual(
+          112,
         );
       }
       const contacts = dialog.locator(".registration-contact-details");

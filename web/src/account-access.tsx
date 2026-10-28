@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { useState } from "react";
 import { api, parse, type Row } from "./api";
 import { hasOperation, isRetiredPermission } from "./permissions";
@@ -23,6 +24,14 @@ import {
   accessCommand,
 } from "./application-levels";
 import { DataLockControl, useDataLock } from "./data-lock";
+import {
+  AdministrationEditorLayout,
+  AdministrationSection,
+  AdministrationStatus,
+  AdministrationSummary,
+  AdministrationToolbar,
+  useAdministrationDesign,
+} from "./administration-design";
 
 type WorkspaceRole = "" | "doctor" | "assistant" | "admin";
 type AccountGroup = "team" | "administrators";
@@ -97,6 +106,7 @@ export function AccountAccess({
 }: { accountGroup?: AccountGroup; view?: "accounts" | "new" } = {}) {
   const { t, lang, actor, notify } = useApp();
   const ar = lang === "ar";
+  const administrative = useAdministrationDesign();
   const app = accountGroup === "administrators" ? "administrators" : "team";
   const applicationMutable = useApplicationMutation(app);
   const resource = useResource<Row[]>(view === "new" ? null : "/staff/users");
@@ -132,109 +142,157 @@ export function AccountAccess({
     setSelected(rows.find((row) => row.id === id) || null);
     resource.reload();
   };
+  const accountNavigation =
+    view !== "new" ? (
+      <Card
+        title={
+          accountGroup === "administrators"
+            ? ar
+              ? "حسابات إدارة النظام"
+              : "System administrator accounts"
+            : ar
+              ? "فريق العيادة"
+              : "Clinic team"
+        }
+      >
+        <AdministrationToolbar className="account-search">
+          <label className="field">
+            <span>{ar ? "بحث الحسابات" : "Search accounts"}</span>
+            <input
+              placeholder={fieldPlaceholder(
+                ar ? "بحث الحسابات" : "Search accounts",
+                "search",
+              )}
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>{t("status")}</span>
+            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="">{ar ? "الكل" : "All"}</option>
+              <option value="true">{ar ? "نشط" : "Active"}</option>
+              <option value="false">{ar ? "موقوف" : "Inactive"}</option>
+            </select>
+          </label>
+        </AdministrationToolbar>
+        <State resource={resource}>
+          <Rows
+            emptyContext={search || status ? "accountSearch" : "accounts"}
+            rows={accounts}
+            onSelect={setSelected}
+            selectedId={administrative ? selected?.id : undefined}
+            columns={
+              administrative
+                ? [
+                    {
+                      key: "name",
+                      title: t("name"),
+                      render: (row) => (
+                        <span className="admin-account-row-name">
+                          <strong>{row.name}</strong>
+                          {row.nameEn && row.nameEn !== row.name && (
+                            <small dir="auto">{row.nameEn}</small>
+                          )}
+                          <small dir="auto">{row.username}</small>
+                        </span>
+                      ),
+                    },
+                    {
+                      key: "active",
+                      title: t("status"),
+                      render: (row) => (
+                        <Badge>{row.active ? "open" : "closed"}</Badge>
+                      ),
+                    },
+                  ]
+                : [
+                    { key: "name", title: t("name") },
+                    ...(accountGroup === "administrators"
+                      ? [
+                          {
+                            key: "nameEn",
+                            title: ar ? "الاسم بالإنجليزية" : "Name in English",
+                          },
+                        ]
+                      : []),
+                    { key: "username", title: t("username") },
+                    {
+                      key: "workspaceRole",
+                      title: ar ? "مساحة العمل" : "Workspace",
+                      render: (row) => workspaceLabel(row.workspaceRole, ar),
+                    },
+                    {
+                      key: "role",
+                      title: ar ? "الدور والتطبيقات" : "Role and applications",
+                      render: (row) => {
+                        const access = accountAccess(row);
+                        return access.managed
+                          ? `${access.roleName || (ar ? "بدون دور" : "No role")} · ${Object.values(access.levels || {}).filter((level) => level > 0).length}`
+                          : ar
+                            ? "صلاحيات سابقة مخصصة"
+                            : "Legacy custom permissions";
+                      },
+                    },
+                    {
+                      key: "active",
+                      title: t("status"),
+                      render: (row) => (
+                        <Badge>{row.active ? "open" : "closed"}</Badge>
+                      ),
+                    },
+                    {
+                      key: "lock",
+                      title: ar ? "حالة البيانات" : "Data state",
+                      render: (row) =>
+                        !row.lock
+                          ? "—"
+                          : row.lock.closed
+                            ? ar
+                              ? "مغلقة للتعديل"
+                              : "Closed for editing"
+                            : ar
+                              ? "مفتوحة للتعديل"
+                              : "Open for editing",
+                    },
+                  ]
+            }
+          />
+        </State>
+      </Card>
+    ) : null;
+  const accountEditor =
+    view !== "new" && selected ? (
+      <AccountDetails
+        key={`${selected.id}:${selected.accessVersion ?? accountAccess(selected).version}`}
+        selected={selected}
+        group={accountGroup}
+        catalog={catalog}
+        onSaved={refreshSelected}
+      />
+    ) : null;
   return (
     <>
-      {view !== "new" && (
-        <Card
-          title={
-            accountGroup === "administrators"
-              ? ar
-                ? "حسابات إدارة النظام"
-                : "System administrator accounts"
-              : ar
-                ? "فريق العيادة"
-                : "Clinic team"
-          }
-        >
-          <div className="form-grid account-search">
-            <label className="field">
-              <span>{ar ? "بحث الحسابات" : "Search accounts"}</span>
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </label>
-            <label className="field">
-              <span>{t("status")}</span>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-              >
-                <option value="">{ar ? "الكل" : "All"}</option>
-                <option value="true">{ar ? "نشط" : "Active"}</option>
-                <option value="false">{ar ? "موقوف" : "Inactive"}</option>
-              </select>
-            </label>
-          </div>
-          <State resource={resource}>
-            <Rows
-              emptyContext={search || status ? "accountSearch" : "accounts"}
-              rows={accounts}
-              onSelect={setSelected}
-              columns={[
-                { key: "name", title: t("name") },
-                ...(accountGroup === "administrators"
-                  ? [
-                      {
-                        key: "nameEn",
-                        title: ar ? "الاسم بالإنجليزية" : "Name in English",
-                      },
-                    ]
-                  : []),
-                { key: "username", title: t("username") },
-                {
-                  key: "workspaceRole",
-                  title: ar ? "مساحة العمل" : "Workspace",
-                  render: (row) => workspaceLabel(row.workspaceRole, ar),
-                },
-                {
-                  key: "role",
-                  title: ar ? "الدور والتطبيقات" : "Role and applications",
-                  render: (row) => {
-                    const access = accountAccess(row);
-                    return access.managed
-                      ? `${access.roleName || (ar ? "بدون دور" : "No role")} · ${Object.values(access.levels || {}).filter((level) => level > 0).length}`
-                      : ar
-                        ? "صلاحيات سابقة مخصصة"
-                        : "Legacy custom permissions";
-                  },
-                },
-                {
-                  key: "active",
-                  title: t("status"),
-                  render: (row) => (
-                    <Badge>{row.active ? "open" : "closed"}</Badge>
-                  ),
-                },
-                {
-                  key: "lock",
-                  title: ar ? "حالة البيانات" : "Data state",
-                  render: (row) =>
-                    !row.lock
-                      ? "—"
-                      : row.lock.closed
-                        ? ar
-                          ? "مغلقة للتعديل"
-                          : "Closed for editing"
-                        : ar
-                          ? "مفتوحة للتعديل"
-                          : "Open for editing",
-                },
-              ]}
-            />
-          </State>
-        </Card>
-      )}
-      {view !== "new" && selected && (
-        <AccountDetails
-          key={`${selected.id}:${selected.accessVersion ?? accountAccess(selected).version}`}
-          selected={selected}
-          group={accountGroup}
-          catalog={catalog}
-          onSaved={refreshSelected}
-        />
-      )}
+      {view !== "new" &&
+        (administrative ? (
+          <AdministrationEditorLayout navigation={accountNavigation}>
+            {accountEditor || (
+              <Card title={ar ? "تفاصيل الحساب" : "Account details"}>
+                <p className="muted" role="status">
+                  {ar
+                    ? "اختر حسابًا من القائمة لعرض بياناته وصلاحياته."
+                    : "Select an account from the list to view its details and access."}
+                </p>
+              </Card>
+            )}
+          </AdministrationEditorLayout>
+        ) : (
+          <>
+            {accountNavigation}
+            {accountEditor}
+          </>
+        ))}
       {view !== "accounts" && canCreate && (
         <Card title={ar ? "حساب جديد" : "New account"}>
           <CommandForm
@@ -277,39 +335,49 @@ export function AccountAccess({
                 ? "مساحة العمل تحدد واجهة الحساب. الدور ومستويات التطبيقات تحدد صلاحياته الفعلية."
                 : "The workspace selects the account interface. Its role and application levels determine access."}
             </p>
-            <WorkspaceField
-              group={accountGroup}
-              value={newRole}
-              onChange={setNewRole}
-            />
-            <Field name="name" label={t("name")} required />
-            <Field name="username" label={t("username")} required />
-            <Field name="phone" label={t("phone")} />
-            <Field
-              name="password"
-              label={t("password")}
-              type="password"
-              help={
-                ar
-                  ? "اتركها فارغة لتوليد كلمة مؤقتة لمدة 24 ساعة"
-                  : "Leave empty for a temporary password valid for 24 hours"
-              }
-            />
-            <AccessCatalogState catalog={catalog}>
-              {catalog.canReadRoles && (
-                <AccessRoleField
-                  roles={catalog.roles.data || []}
-                  value={roleId}
-                  onChange={setRoleId}
-                />
-              )}
-              <ApplicationLevelMatrix
-                applications={catalog.applications.data || []}
-                levels={overrides}
-                inherited={roleLevels(catalog.roles.data || [], roleId)}
-                onChange={setOverrides}
+            <AdministrationSection
+              className="wide administration-settings-group"
+              title={ar ? "هوية الحساب" : "Account identity"}
+            >
+              <WorkspaceField
+                group={accountGroup}
+                value={newRole}
+                onChange={setNewRole}
               />
-            </AccessCatalogState>
+              <Field name="name" label={t("name")} required />
+              <Field name="username" label={t("username")} required />
+              <Field name="phone" label={t("phone")} />
+              <Field
+                name="password"
+                label={t("password")}
+                type="password"
+                help={
+                  ar
+                    ? "اتركها فارغة لتوليد كلمة مؤقتة لمدة 24 ساعة"
+                    : "Leave empty for a temporary password valid for 24 hours"
+                }
+              />
+            </AdministrationSection>
+            <AdministrationSection
+              className="wide administration-settings-group"
+              title={ar ? "الصلاحيات والتطبيقات" : "Access and applications"}
+            >
+              <AccessCatalogState catalog={catalog}>
+                {catalog.canReadRoles && (
+                  <AccessRoleField
+                    roles={catalog.roles.data || []}
+                    value={roleId}
+                    onChange={setRoleId}
+                  />
+                )}
+                <ApplicationLevelMatrix
+                  applications={catalog.applications.data || []}
+                  levels={overrides}
+                  inherited={roleLevels(catalog.roles.data || [], roleId)}
+                  onChange={setOverrides}
+                />
+              </AccessCatalogState>
+            </AdministrationSection>
           </CommandForm>
           {temporary && (
             <div className="callout">
@@ -393,20 +461,37 @@ function AccountDetails({
     <Card
       title={(ar ? "صلاحيات الحساب: " : "Account access: ") + selected.name}
     >
-      <button
-        type="button"
-        disabled={!online}
-        onClick={async () => {
-          try {
-            await onSaved(selected.id);
-            reset();
-          } catch (error) {
-            notify((error as Error).message, true);
-          }
-        }}
-      >
-        {ar ? "إعادة تحميل القيم المحفوظة" : "Reload saved values"}
-      </button>
+      <AdministrationToolbar>
+        <button
+          type="button"
+          disabled={!online}
+          onClick={async () => {
+            try {
+              await onSaved(selected.id);
+              reset();
+            } catch (error) {
+              notify((error as Error).message, true);
+            }
+          }}
+        >
+          {ar ? "إعادة تحميل القيم المحفوظة" : "Reload saved values"}
+        </button>
+      </AdministrationToolbar>
+      <AdministrationSummary>
+        <AdministrationStatus tone={selected.active ? "success" : "warning"}>
+          {selected.active
+            ? ar
+              ? "نشط"
+              : "Active"
+            : ar
+              ? "موقوف"
+              : "Inactive"}
+        </AdministrationStatus>
+        <span>
+          {ar ? "إصدار الوصول" : "Access version"}:{" "}
+          <strong>{selected.accessVersion ?? saved.version}</strong>
+        </span>
+      </AdministrationSummary>
       <CommandForm
         key={`${selected.id}-${formKey}`}
         editFirst
@@ -441,118 +526,132 @@ function AccountDetails({
           setFormKey((value) => value + 1);
         }}
       >
-        <Field
-          name="name"
-          label={t("name")}
-          defaultValue={selected.name}
-          required
-        />
-        {group === "administrators" && (
+        <AdministrationSection
+          className="wide administration-settings-group"
+          title={
+            ar ? "هوية الحساب ومساحة العمل" : "Account identity and workspace"
+          }
+        >
           <Field
-            name="nameEn"
-            label={ar ? "الاسم بالإنجليزية" : "Name in English"}
-            defaultValue={selected.nameEn || ""}
+            name="name"
+            label={t("name")}
+            defaultValue={selected.name}
+            required
           />
-        )}
-        <Field
-          name="username"
-          label={t("username")}
-          defaultValue={selected.username}
-          required
-        />
-        <Field
-          name="phone"
-          label={t("phone")}
-          defaultValue={selected.phone || ""}
-        />
-        <WorkspaceField
-          group={group}
-          value={workspace}
-          onChange={setWorkspace}
-          legacy
-        />
-        <Field
-          name="active"
-          label={t("status")}
-          defaultValue={String(!!selected.active)}
-          options={[
-            { value: "true", label: ar ? "نشط" : "Active" },
-            { value: "false", label: ar ? "موقوف" : "Inactive" },
-          ]}
-        />
-        {!managed ? (
-          <div className="wide callout">
-            <strong>
-              {ar ? "صلاحيات سابقة مخصصة" : "Legacy custom permissions"}
-            </strong>
-            <p>
-              {ar
-                ? "حفظ بيانات الهوية ومساحة العمل لا يغير الصلاحيات السابقة. التحويل يستبدلها بمصفوفة التطبيقات المختارة."
-                : "Identity and workspace changes preserve existing permissions. Conversion replaces them with the selected application matrix."}
-            </p>
-            <p className="account-legacy-grants">
-              <bdi>{accountPermissions(selected).join(", ")}</bdi>
-            </p>
-            <button type="button" onClick={() => setManaged(true)}>
-              {ar
-                ? "تحويل إلى مستويات التطبيقات"
-                : "Convert to application levels"}
-            </button>
-          </div>
-        ) : (
-          <>
-            {!saved.managed && (
-              <p className="wide callout">
+          {group === "administrators" && (
+            <Field
+              name="nameEn"
+              label={ar ? "الاسم بالإنجليزية" : "Name in English"}
+              defaultValue={selected.nameEn || ""}
+            />
+          )}
+          <Field
+            name="username"
+            label={t("username")}
+            defaultValue={selected.username}
+            required
+          />
+          <Field
+            name="phone"
+            label={t("phone")}
+            defaultValue={selected.phone || ""}
+          />
+          <WorkspaceField
+            group={group}
+            value={workspace}
+            onChange={setWorkspace}
+            legacy
+          />
+          <Field
+            name="active"
+            label={t("status")}
+            defaultValue={String(!!selected.active)}
+            options={[
+              { value: "true", label: ar ? "نشط" : "Active" },
+              { value: "false", label: ar ? "موقوف" : "Inactive" },
+            ]}
+          />
+        </AdministrationSection>
+        <AdministrationSection
+          className="wide administration-settings-group"
+          title={
+            ar ? "الدور ومستويات التطبيقات" : "Role and application levels"
+          }
+        >
+          {!managed ? (
+            <div className="wide callout">
+              <strong>
+                {ar ? "صلاحيات سابقة مخصصة" : "Legacy custom permissions"}
+              </strong>
+              <p>
                 {ar
-                  ? "الحفظ سيستبدل الصلاحيات السابقة بالمستويات المعروضة. راجع التطبيقات قبل الحفظ."
-                  : "Saving replaces legacy permissions with these levels. Review applications before saving."}
+                  ? "حفظ بيانات الهوية ومساحة العمل لا يغير الصلاحيات السابقة. التحويل يستبدلها بمصفوفة التطبيقات المختارة."
+                  : "Identity and workspace changes preserve existing permissions. Conversion replaces them with the selected application matrix."}
               </p>
-            )}
-            <AccessCatalogState catalog={catalog}>
-              {catalog.canReadRoles ? (
-                <AccessRoleField
-                  roles={catalog.roles.data || []}
-                  value={roleId}
-                  onChange={setRoleId}
-                />
-              ) : roleId ? (
+              <p className="account-legacy-grants">
+                <bdi>{accountPermissions(selected).join(", ")}</bdi>
+              </p>
+              <button type="button" onClick={() => setManaged(true)}>
+                {ar
+                  ? "تحويل إلى مستويات التطبيقات"
+                  : "Convert to application levels"}
+              </button>
+            </div>
+          ) : (
+            <>
+              {!saved.managed && (
                 <p className="wide callout">
-                  {ar ? "الدور المرتبط: " : "Access role: "}
-                  {saved.roleName || (ar ? "دور محفوظ" : "Saved role")}.{" "}
                   {ar
-                    ? "اختيار مستوى يخصص هذا التطبيق فقط مع الاحتفاظ بالدور."
-                    : "Changing a level overrides only that application and retains the role."}
+                    ? "الحفظ سيستبدل الصلاحيات السابقة بالمستويات المعروضة. راجع التطبيقات قبل الحفظ."
+                    : "Saving replaces legacy permissions with these levels. Review applications before saving."}
                 </p>
-              ) : null}
-              <ApplicationLevelMatrix
-                applications={catalog.applications.data || []}
-                levels={
-                  !catalog.canReadRoles && roleId
-                    ? { ...saved.levels, ...overrides }
-                    : overrides
-                }
-                inherited={
-                  !catalog.canReadRoles && roleId
-                    ? undefined
-                    : roleLevels(catalog.roles.data || [], roleId)
-                }
-                onChange={(next) => {
-                  if (catalog.canReadRoles || !roleId) {
-                    setOverrides(next);
-                    return;
+              )}
+              <AccessCatalogState catalog={catalog}>
+                {catalog.canReadRoles ? (
+                  <AccessRoleField
+                    roles={catalog.roles.data || []}
+                    value={roleId}
+                    onChange={setRoleId}
+                  />
+                ) : roleId ? (
+                  <p className="wide callout">
+                    {ar ? "الدور المرتبط: " : "Access role: "}
+                    {saved.roleName || (ar ? "دور محفوظ" : "Saved role")}.{" "}
+                    {ar
+                      ? "اختيار مستوى يخصص هذا التطبيق فقط مع الاحتفاظ بالدور."
+                      : "Changing a level overrides only that application and retains the role."}
+                  </p>
+                ) : null}
+                <ApplicationLevelMatrix
+                  applications={catalog.applications.data || []}
+                  levels={
+                    !catalog.canReadRoles && roleId
+                      ? { ...saved.levels, ...overrides }
+                      : overrides
                   }
-                  const effective = { ...saved.levels, ...overrides };
-                  const changed = Object.fromEntries(
-                    Object.entries(next).filter(
-                      ([id, level]) => level !== (effective[id] || 0),
-                    ),
-                  );
-                  setOverrides((current) => ({ ...current, ...changed }));
-                }}
-              />
-            </AccessCatalogState>
-          </>
-        )}
+                  inherited={
+                    !catalog.canReadRoles && roleId
+                      ? undefined
+                      : roleLevels(catalog.roles.data || [], roleId)
+                  }
+                  onChange={(next) => {
+                    if (catalog.canReadRoles || !roleId) {
+                      setOverrides(next);
+                      return;
+                    }
+                    const effective = { ...saved.levels, ...overrides };
+                    const changed = Object.fromEntries(
+                      Object.entries(next).filter(
+                        ([id, level]) => level !== (effective[id] || 0),
+                      ),
+                    );
+                    setOverrides((current) => ({ ...current, ...changed }));
+                  }}
+                />
+              </AccessCatalogState>
+            </>
+          )}
+        </AdministrationSection>
       </CommandForm>
       {selected.id === actor?.id && (
         <p className="callout">

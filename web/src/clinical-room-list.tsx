@@ -63,7 +63,14 @@ export function ClinicalRoomList({
         {selectedVisit && (
           <span
             className="clinical-room-duration"
-            title={
+            data-tooltip={
+              selectedVisit
+                ? `${field(selectedVisit, "patientName")} · ${ar ? "الوقت بالغرفة" : "Time in room"}`
+                : ar
+                  ? "اختر مريضًا لعرض وقته بالغرفة"
+                  : "Select a patient to view their time in the room"
+            }
+            aria-description={
               selectedVisit
                 ? `${field(selectedVisit, "patientName")} · ${ar ? "الوقت بالغرفة" : "Time in room"}`
                 : ar
@@ -125,7 +132,10 @@ export function ClinicalRoomList({
                     >
                       <span className="clinical-room-name">
                         <PatientNameIcon className="clinical-room-avatar" />
-                        <strong title={field(visit, "patientName")}>
+                        <strong
+                          data-tooltip={field(visit, "patientName")}
+                          aria-description={field(visit, "patientName")}
+                        >
                           {field(visit, "patientName")}
                         </strong>
                         {selected && (

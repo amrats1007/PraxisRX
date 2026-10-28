@@ -17,7 +17,7 @@ func (a *App) masters(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	m := config.ClinicalMasters{Medications: []config.MasterItem{}, Diagnoses: []config.MasterItem{}, Allergens: []config.MasterItem{}, Investigations: []config.MasterItem{}}
+	m := config.ClinicalMasters{Medications: []config.MasterItem{}, Diagnoses: []config.MasterItem{}, Investigations: []config.MasterItem{}}
 	if raw != "" && (json.Unmarshal([]byte(raw), &m) != nil || !m.Valid()) {
 		core.Fail(w, r, core.E("invalid_configuration", 409))
 		return
@@ -41,8 +41,13 @@ func (a *App) masters(w http.ResponseWriter, r *http.Request) {
 		}
 		m.Medications[i].Doses = doses
 	}
-	m.Diagnoses = filter(m.Diagnoses)
-	m.Allergens = filter(m.Allergens)
+	// Historical records may reference inactive diagnoses. Callers still keep
+	// those entries out of new selections by checking their Enabled flag.
+	if r.URL.Query().Get("includeInactiveDiagnoses") != "true" {
+		m.Diagnoses = filter(m.Diagnoses)
+	}
+	// Allergy sources are free text; retain legacy settings only in storage.
+	m.Allergens = nil
 	m.Investigations = filter(m.Investigations)
 	fields := []config.ExaminationField{}
 	for _, field := range m.ExaminationFields {

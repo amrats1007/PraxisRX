@@ -189,7 +189,7 @@ const receptionCandidates = `WITH candidates AS (
  COALESCE((SELECT phone FROM patients WHERE id=c.canonical_patient_id),''),
  CASE WHEN c.occupied=1 THEN COALESCE((SELECT address FROM patients WHERE id=c.patient_id),'') ELSE '' END,
  CASE WHEN c.visit_id<>'' THEN COALESCE((SELECT note FROM visit_doctor_notes WHERE visit_id=c.visit_id),'') ELSE COALESCE((SELECT note FROM appointment_doctor_notes WHERE appointment_id=c.appointment_id),'') END AS doctor_note,
- CASE WHEN c.status='in_room' THEN COALESCE((SELECT entered_at FROM room_sessions WHERE visit_id=c.visit_id AND exited_at IS NULL ORDER BY julianday(entered_at) DESC,id DESC LIMIT 1),'') ELSE '' END AS room_entered_at,
+ COALESCE((SELECT entered_at FROM room_sessions WHERE visit_id=c.visit_id AND (c.status<>'in_room' OR exited_at IS NULL) ORDER BY julianday(entered_at) DESC,id DESC LIMIT 1),'') AS room_entered_at,
  CASE WHEN c.status='post_consultation' THEN COALESCE((SELECT exited_at FROM room_sessions WHERE visit_id=c.visit_id AND exited_at IS NOT NULL ORDER BY julianday(exited_at) DESC,id DESC LIMIT 1),'') ELSE '' END AS room_exited_at,
  CASE WHEN c.status='cancelled' THEN COALESCE((SELECT cancelled_at FROM visits WHERE id=c.visit_id),'') ELSE '' END AS cancelled_at,
  CASE WHEN c.kind='visit' THEN COALESCE((SELECT vl.lifecycle FROM visit_lifecycle vl WHERE vl.visit_id=c.visit_id),'open') ELSE '' END AS lifecycle,

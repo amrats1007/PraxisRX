@@ -2,10 +2,12 @@ import { emptyDataText } from "./i18n";
 import { useState } from "react";
 import {
   CalendarDays,
+  CreditCard,
   Download,
   FileText,
   FlaskConical,
   MessageSquare,
+  ReceiptText,
   UsersRound,
   UserRound,
   Wallet,
@@ -13,7 +15,6 @@ import {
 import { download, list, parse, type Row } from "./api";
 import {
   Badge,
-  Rows,
   State,
   More,
   date,
@@ -36,19 +37,33 @@ import {
 import { doctorAge } from "./doctor-patient-details";
 import { patientBirthDate } from "./patient-birth";
 import { patientNationalId } from "./patient-national-id-badge";
+import { PatientFileLedger } from "./patient-file-ledger";
+import { LocalizedDateTime } from "./localized-date-time";
 
 export function PatientDetails({ patient }: { patient: Row }) {
   const { lang, t } = useApp(),
     ar = lang === "ar";
   const facts = [
-    [t("name"), patient.name],
-    [ar ? "رقم الملف" : "File number", receptionPatientReference(patient)],
-    [ar ? "الرقم القومى" : "National ID", patientNationalId(patient)],
-    [ar ? "السن" : "Age", patient.dob ? doctorAge(patient, day(), lang) : ""],
-    [t("dob"), patientBirthDate(patient, lang)],
-    [t("gender"), patient.gender ? t(String(patient.gender)) : ""],
-    [t("phone"), patient.phone],
-    [t("address"), patient.address],
+    ["name", t("name"), patient.name],
+    [
+      "fileNumber",
+      ar ? "رقم الملف" : "File number",
+      receptionPatientReference(patient),
+    ],
+    [
+      "nationalId",
+      ar ? "الرقم القومى" : "National ID",
+      patientNationalId(patient),
+    ],
+    [
+      "age",
+      ar ? "السن" : "Age",
+      patient.dob ? doctorAge(patient, day(), lang) : "",
+    ],
+    ["dob", t("dob"), patientBirthDate(patient, lang)],
+    ["gender", t("gender"), patient.gender ? t(String(patient.gender)) : ""],
+    ["phone", t("phone"), patient.phone],
+    ["address", t("address"), patient.address],
   ];
   const contacts: Row[] = [
     ...list(parse(patient.contacts)),
@@ -63,11 +78,19 @@ export function PatientDetails({ patient }: { patient: Row }) {
         icon={UserRound}
       >
         <dl className="patient-file-facts file-details-facts">
-          {facts.map(([label, value]) => (
-            <div key={label}>
+          {facts.map(([key, label, value]) => (
+            <div key={key} data-field={key}>
               <dt>{label}</dt>
               <dd>
-                <bdi>{value || "—"}</bdi>
+                <bdi
+                  dir={
+                    ["fileNumber", "nationalId", "dob", "phone"].includes(key)
+                      ? "ltr"
+                      : "auto"
+                  }
+                >
+                  {value || "—"}
+                </bdi>
               </dd>
             </div>
           ))}
@@ -76,24 +99,34 @@ export function PatientDetails({ patient }: { patient: Row }) {
       <PatientFilePanel
         title={ar ? "جهات الاتصال والأسرة" : "Contacts and family"}
         icon={UsersRound}
+        aside={
+          <span
+            className="file-contact-count"
+            aria-label={ar ? "عدد جهات الاتصال" : "Contact count"}
+          >
+            {contacts.length}
+          </span>
+        }
       >
         {contacts.length ? (
-          contacts.map((contact, index) => (
-            <article className="file-contact" key={contact.id || index}>
-              <dl className="patient-file-facts file-contact-facts">
-                {["name", "relationship", "phone", "address"].map((key) => (
-                  <div key={key}>
-                    <dt>{t(key)}</dt>
-                    <dd>
-                      <bdi dir={key === "phone" ? "ltr" : undefined}>
-                        {contact[key] || "—"}
-                      </bdi>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </article>
-          ))
+          <div className="file-contacts-grid">
+            {contacts.map((contact, index) => (
+              <article className="file-contact" key={contact.id || index}>
+                <dl className="patient-file-facts file-contact-facts">
+                  {["name", "relationship", "phone", "address"].map((key) => (
+                    <div key={key} data-field={key}>
+                      <dt>{t(key)}</dt>
+                      <dd>
+                        <bdi dir={key === "phone" ? "ltr" : undefined}>
+                          {contact[key] || "—"}
+                        </bdi>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </article>
+            ))}
+          </div>
         ) : (
           <PatientFileEmpty>
             {emptyDataText(ar, "patientContacts")}
@@ -108,16 +141,19 @@ export function PatientAppointments({
   patientId,
   clinic,
   onVisit,
+  onFilterChange,
 }: {
   patientId: string;
   clinic: Row;
   onVisit?: (visit: Row) => void;
+  onFilterChange?: () => void;
 }) {
   return (
     <PatientFileTimeline
       patientId={patientId}
       clinic={clinic}
       onVisit={onVisit}
+      onFilterChange={onFilterChange}
     />
   );
 }
@@ -333,7 +369,7 @@ export function PatientAccount({ patientId }: { patientId: string }) {
       : null,
   );
   return (
-    <>
+    <div className="file-account-layout">
       <State resource={summary}>
         {summary.data && (
           <div className="patient-file-metrics file-account-metrics">
@@ -346,7 +382,13 @@ export function PatientAccount({ patientId }: { patientId: string }) {
               <PatientFilePanel
                 key={key}
                 className={`file-account-metric file-metric-${key}`}
-                icon={Wallet}
+                icon={
+                  key === "chargesMinor"
+                    ? ReceiptText
+                    : key === "receiptsMinor"
+                      ? CreditCard
+                      : Wallet
+                }
                 title={
                   (
                     {
@@ -362,7 +404,9 @@ export function PatientAccount({ patientId }: { patientId: string }) {
                   )[key]
                 }
               >
-                <strong>{money(summary.data![key], lang)}</strong>
+                <strong>
+                  <bdi dir="auto">{money(summary.data![key], lang)}</bdi>
+                </strong>
               </PatientFilePanel>
             ))}
           </div>
@@ -372,9 +416,11 @@ export function PatientAccount({ patientId }: { patientId: string }) {
         <PatientFilePanel
           title={ar ? "سجل رسوم الزيارات" : "Visit charge history"}
           icon={FileText}
+          className="file-charge-panel"
         >
           <State resource={charges}>
-            <Rows
+            <PatientFileLedger
+              cardLabel={ar ? "رسوم الزيارات" : "Visit charges"}
               emptyContext="patientChargeHistory"
               rows={charges.data || []}
               scrollLabel={
@@ -384,7 +430,9 @@ export function PatientAccount({ patientId }: { patientId: string }) {
                 {
                   key: "createdAt",
                   title: ar ? "التاريخ" : "Date",
-                  render: (r) => date(r.createdAt, lang),
+                  render: (r) => (
+                    <LocalizedDateTime value={r.createdAt || ""} lang={lang} />
+                  ),
                 },
                 {
                   key: "description",
@@ -401,15 +449,23 @@ export function PatientAccount({ patientId }: { patientId: string }) {
                 {
                   key: "amountMinor",
                   title: ar ? "المبلغ" : "Amount",
-                  render: (r) => money(r.adjustedMinor ?? r.amountMinor, lang),
+                  render: (r) => (
+                    <bdi className="file-money" dir="auto">
+                      {money(r.adjustedMinor ?? r.amountMinor, lang)}
+                    </bdi>
+                  ),
                 },
                 {
                   key: "allocatedMinor",
                   title: ar ? "المسدد" : "Paid",
                   render: (r) =>
-                    r.allocatedMinor == null
-                      ? "—"
-                      : money(r.allocatedMinor, lang),
+                    r.allocatedMinor == null ? (
+                      "—"
+                    ) : (
+                      <bdi className="file-money" dir="auto">
+                        {money(r.allocatedMinor, lang)}
+                      </bdi>
+                    ),
                 },
                 {
                   key: "outstandingMinor",
@@ -419,7 +475,9 @@ export function PatientAccount({ patientId }: { patientId: string }) {
                       "—"
                     ) : (
                       <strong className="file-fee-outstanding">
-                        {money(r.outstandingMinor, lang)}
+                        <bdi className="file-money" dir="auto">
+                          {money(r.outstandingMinor, lang)}
+                        </bdi>
                       </strong>
                     ),
                 },
@@ -435,9 +493,11 @@ export function PatientAccount({ patientId }: { patientId: string }) {
         <PatientFilePanel
           title={ar ? "سجل المدفوعات" : "Payment history"}
           icon={Wallet}
+          className="file-payment-panel"
         >
           <State resource={payments}>
-            <Rows
+            <PatientFileLedger
+              cardLabel={ar ? "المدفوعات" : "Payments"}
               emptyContext="patientPaymentHistory"
               rows={payments.data || []}
               scrollLabel={ar ? "جدول المدفوعات" : "Payment history table"}
@@ -445,12 +505,18 @@ export function PatientAccount({ patientId }: { patientId: string }) {
                 {
                   key: "createdAt",
                   title: ar ? "التاريخ" : "Date",
-                  render: (r) => date(r.createdAt, lang),
+                  render: (r) => (
+                    <LocalizedDateTime value={r.createdAt || ""} lang={lang} />
+                  ),
                 },
                 {
                   key: "amountMinor",
                   title: ar ? "المبلغ" : "Amount",
-                  render: (r) => money(r.amountMinor, lang),
+                  render: (r) => (
+                    <bdi className="file-money" dir="auto">
+                      {money(r.amountMinor, lang)}
+                    </bdi>
+                  ),
                 },
                 {
                   key: "method",
@@ -468,17 +534,25 @@ export function PatientAccount({ patientId }: { patientId: string }) {
                   key: "allocatedMinor",
                   title: ar ? "المخصص للرسوم" : "Allocated",
                   render: (r) =>
-                    r.allocatedMinor == null
-                      ? "—"
-                      : money(r.allocatedMinor, lang),
+                    r.allocatedMinor == null ? (
+                      "—"
+                    ) : (
+                      <bdi className="file-money" dir="auto">
+                        {money(r.allocatedMinor, lang)}
+                      </bdi>
+                    ),
                 },
                 {
                   key: "refundedMinor",
                   title: ar ? "المسترد" : "Refunded",
                   render: (r) =>
-                    r.refundedMinor == null
-                      ? "—"
-                      : money(r.refundedMinor, lang),
+                    r.refundedMinor == null ? (
+                      "—"
+                    ) : (
+                      <bdi className="file-money" dir="auto">
+                        {money(r.refundedMinor, lang)}
+                      </bdi>
+                    ),
                 },
                 {
                   key: "reference",
@@ -490,7 +564,7 @@ export function PatientAccount({ patientId }: { patientId: string }) {
           </State>
         </PatientFilePanel>
       </div>
-    </>
+    </div>
   );
 }
 

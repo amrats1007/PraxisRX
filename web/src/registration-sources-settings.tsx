@@ -1,8 +1,14 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { api, type Row } from "./api";
 import { useApplicationOperation } from "./application-access";
 import { Card, CommandForm, useApp } from "./ui";
+import {
+  AdministrationSection,
+  AdministrationStatus,
+  AdministrationSummary,
+} from "./administration-design";
 import {
   defaultRegistrationSources,
   type RegistrationSources,
@@ -67,6 +73,26 @@ export function RegistrationSourcesSettings({
     <Card
       title={ar ? "مصادر التسجيل والحجز" : "Registration and booking sources"}
     >
+      <AdministrationSummary>
+        <AdministrationStatus
+          tone={stale ? "warning" : dirty ? "warning" : "success"}
+        >
+          {stale
+            ? ar
+              ? "توجد نسخة أحدث"
+              : "Newer version available"
+            : dirty
+              ? ar
+                ? "تغييرات غير محفوظة"
+                : "Unsaved changes"
+              : ar
+                ? "الإعدادات محفوظة"
+                : "Settings saved"}
+        </AdministrationStatus>
+        <span>
+          {ar ? "المصادر" : "Sources"}: <strong>{draft.sources.length}</strong>
+        </span>
+      </AdministrationSummary>
       <p className="registration-sources-description">
         {ar
           ? "حدّد الخيارات المتاحة للاستقبال ومصدر التسجيل والحجز الافتراضي. تعطيل مصدر يُخفيه من الاختيارات الجديدة ويحتفظ به في الزيارات السابقة."
@@ -115,7 +141,10 @@ export function RegistrationSourcesSettings({
           setDraft(structuredClone(result.value));
         }}
       >
-        <div className="registration-sources-defaults wide">
+        <AdministrationSection
+          className="registration-sources-defaults wide administration-settings-group"
+          title={ar ? "المصادر الافتراضية" : "Default sources"}
+        >
           {(["defaultRegistration", "defaultBooking"] as const).map((key) => (
             <label className="field" key={key}>
               <span>
@@ -144,7 +173,18 @@ export function RegistrationSourcesSettings({
                   setDraft({ ...draft, [key]: event.target.value })
                 }
               >
-                <option value="">—</option>
+                <option value="">
+                  {fieldPlaceholder(
+                    key === "defaultRegistration"
+                      ? ar
+                        ? "مصدر التسجيل الافتراضي"
+                        : "Default registration source"
+                      : ar
+                        ? "مصدر الحجز الافتراضي"
+                        : "Default booking source",
+                    "select",
+                  )}
+                </option>
                 {draft.sources
                   .filter((source) => source.enabled)
                   .map((source) => (
@@ -155,8 +195,12 @@ export function RegistrationSourcesSettings({
               </select>
             </label>
           ))}
-        </div>
-        <div className="registration-sources-list wide">
+        </AdministrationSection>
+        <AdministrationSection
+          className="registration-sources-list wide administration-settings-collection"
+          title={ar ? "المصادر المتاحة" : "Available sources"}
+          actions={<span className="muted">{draft.sources.length}</span>}
+        >
           {draft.sources.map((source, index) => {
             const existing = snapshot.value.sources.some(
               (old) => old.id === source.id,
@@ -189,6 +233,16 @@ export function RegistrationSourcesSettings({
                           : "English name"}
                     </span>
                     <input
+                      placeholder={fieldPlaceholder(
+                        key === "nameAr"
+                          ? ar
+                            ? "الاسم بالعربية"
+                            : "Arabic name"
+                          : ar
+                            ? "الاسم بالإنجليزية"
+                            : "English name",
+                        "text",
+                      )}
                       required
                       maxLength={100}
                       dir={key === "nameAr" ? "rtl" : "ltr"}
@@ -250,7 +304,7 @@ export function RegistrationSourcesSettings({
               </section>
             );
           })}
-        </div>
+        </AdministrationSection>
         <div className="wide">
           <button
             type="button"

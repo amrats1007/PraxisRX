@@ -150,6 +150,9 @@ func (s *Service) validateMeasurements(values map[string]Measurement) error {
 func visitRow(ctx context.Context, q queryer, id string) (map[string]any, error) {
 	return one(ctx, q, "SELECT v.*,"+core.VisitLifecycleFields("v")+",COALESCE((SELECT note FROM visit_doctor_notes WHERE visit_id=v.id),'') AS doctor_note,COALESCE(origin.origin,'') AS registration_origin,bp.booking_day,bp.booking_order,p.name AS patient_name,"+patientNumberFields+visitPaymentFields+" FROM visits v JOIN patients p ON p.id=v.patient_id LEFT JOIN visit_registration_origins origin ON origin.visit_id=v.id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=v.appointment_id WHERE v.id=?", id)
 }
+
+var visitHistoryProjection = "SELECT v.*," + core.VisitLifecycleFields("v") + ",COALESCE((SELECT note FROM visit_doctor_notes WHERE visit_id=v.id),'') AS doctor_note,p.name AS patient_name,p.dob AS patient_dob,p.dob_estimated AS patient_dob_estimated,p.gender AS patient_gender,p.address AS patient_address,bp.booking_day,bp.booking_order,a.start_at AS booking_start_at,a.status AS booking_status,CASE WHEN origin.origin='booking' THEN a.created_at END AS booking_created_at,COALESCE(reg.source,a.source,'') AS source,COALESCE(reg.notes,a.notes,'') AS notes,COALESCE(origin.origin,'') AS registration_origin," + patientNumberFields + visitPaymentFields + " FROM visits v JOIN patients p ON p.id=v.patient_id LEFT JOIN visit_registration reg ON reg.visit_id=v.id LEFT JOIN appointments a ON a.id=v.appointment_id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id LEFT JOIN visit_registration_origins origin ON origin.visit_id=v.id"
+
 func (s *Service) visitList(w http.ResponseWriter, r *http.Request) {
 	if err := s.e.SyncWorkday(r.Context()); err != nil {
 		core.Fail(w, r, err)
@@ -182,7 +185,13 @@ func (s *Service) visitList(w http.ResponseWriter, r *http.Request) {
 			args = append(args, v)
 		}
 	}
-	out, err := pageRows(w, r, s.e.DB, "SELECT v.*,"+core.VisitLifecycleFields("v")+",COALESCE((SELECT note FROM visit_doctor_notes WHERE visit_id=v.id),'') AS doctor_note,p.name AS patient_name,p.dob AS patient_dob,p.dob_estimated AS patient_dob_estimated,p.gender AS patient_gender,p.address AS patient_address,bp.booking_day,bp.booking_order,a.start_at AS booking_start_at,a.status AS booking_status,COALESCE(reg.source,a.source,'') AS source,COALESCE(reg.notes,a.notes,'') AS notes,COALESCE(origin.origin,'') AS registration_origin,"+patientNumberFields+visitPaymentFields+" FROM visits v JOIN patients p ON p.id=v.patient_id LEFT JOIN visit_registration reg ON reg.visit_id=v.id LEFT JOIN appointments a ON a.id=v.appointment_id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id LEFT JOIN visit_registration_origins origin ON origin.visit_id=v.id WHERE "+where+" ORDER BY v.created_at DESC,v.id DESC", args...)
+	if r.URL.Query().Get("view") == "count" {
+		var count int64
+		err := s.e.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM visits v WHERE "+where, args...).Scan(&count)
+		core.Handle(w, r, map[string]any{"count": count}, err)
+		return
+	}
+	out, err := pageRows(w, r, s.e.DB, visitHistoryProjection+" WHERE "+where+" ORDER BY v.created_at DESC,v.id DESC", args...)
 	if err == nil {
 		err = addVisitRoomSessions(r.Context(), s.e.DB, out)
 	}

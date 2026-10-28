@@ -2,9 +2,11 @@ import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import "./modal.css";
 import { DataLoadingIndicator } from "./data-loading-indicator";
+import { useAdministrationDesign } from "./administration-design";
 
 export interface ModalProps {
   title: string;
+  titleIcon?: ReactNode;
   subtitle?: ReactNode;
   children: ReactNode;
   onClose: () => void;
@@ -16,6 +18,7 @@ export interface ModalProps {
 
 export default function Modal({
   title,
+  titleIcon,
   subtitle,
   children,
   onClose,
@@ -24,6 +27,7 @@ export default function Modal({
   className,
   footer,
 }: ModalProps) {
+  const administrative = useAdministrationDesign();
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -42,7 +46,7 @@ export default function Modal({
     <dialog
       ref={dialog}
       id={id}
-      className={className ? `app-modal ${className}` : "app-modal"}
+      className={`app-modal${administrative ? " admin-modal" : ""}${className ? ` ${className}` : ""}`}
       aria-modal="true"
       aria-labelledby={titleId}
       onCancel={(event) => {
@@ -83,12 +87,16 @@ export default function Modal({
         {subtitle ? (
           <div className="modal-title-meta">
             <h2 id={titleId} dir="auto">
+              {titleIcon && (
+                <span className="modal-title-icon">{titleIcon}</span>
+              )}
               {title}
             </h2>
             <p className="modal-subtitle">{subtitle}</p>
           </div>
         ) : (
           <h2 id={titleId} dir="auto">
+            {titleIcon && <span className="modal-title-icon">{titleIcon}</span>}
             {title}
           </h2>
         )}

@@ -63,9 +63,14 @@ export function ReceptionApplications({ exclude }: { exclude?: string } = {}) {
               <item.icon size={24} aria-hidden="true" />
               <span className="reception-app-card-copy home-app-card-copy">
                 <strong>
-                  <span title={title}>{title}</span>
+                  <span data-tooltip={title} aria-description={title}>
+                    {title}
+                  </span>
                 </strong>
-                <small title={descriptions[item.id]?.[ar ? 0 : 1]}>
+                <small
+                  data-tooltip={descriptions[item.id]?.[ar ? 0 : 1]}
+                  aria-description={descriptions[item.id]?.[ar ? 0 : 1]}
+                >
                   {descriptions[item.id]?.[ar ? 0 : 1]}
                 </small>
               </span>

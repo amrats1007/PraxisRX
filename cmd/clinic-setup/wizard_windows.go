@@ -211,36 +211,37 @@ type update struct {
 	Finished bool
 }
 type wizard struct {
-	window         uintptr
-	theme          *wizardTheme
-	dpi            int
-	preview        bool
-	controls       map[int]uintptr
-	labels         map[int]uintptr
-	lang           string
-	dark           bool
-	failed         bool
-	statusKind     string
-	statusRaw      string
-	fingerprint    string
-	updates        chan update
-	plan           setup.Plan
-	locations      setup.Locations
-	hostname       string
-	ips            []string
-	network        *setup.NetworkPlan
-	existing       bool
-	hostCompleted  bool
-	busy           bool
-	complete       bool
-	result         setup.Result
-	phraseVisible  bool
-	tips           *wizardTooltips
-	releaseVersion string
-	updateSummary  *setup.UpdateSummary
-	updateResult   *setup.UpdateResult
-	updateErr      error
-	updateCanOpen  bool
+	window            uintptr
+	theme             *wizardTheme
+	dpi               int
+	preview           bool
+	controls          map[int]uintptr
+	labels            map[int]uintptr
+	lang              string
+	dark              bool
+	failed            bool
+	statusKind        string
+	statusRaw         string
+	fingerprint       string
+	updates           chan update
+	plan              setup.Plan
+	locations         setup.Locations
+	hostname          string
+	ips               []string
+	network           *setup.NetworkPlan
+	existing          bool
+	hostCompleted     bool
+	busy              bool
+	complete          bool
+	result            setup.Result
+	phraseVisible     bool
+	tips              *wizardTooltips
+	releaseVersion    string
+	updateSummary     *setup.UpdateSummary
+	updateResult      *setup.UpdateResult
+	updateErr         error
+	updateCanOpen     bool
+	statusExtraHeight int
 }
 
 type hostNetworkSelector func(*wizard, *setup.NetworkPlan) (*setup.NetworkPlan, bool, error)
@@ -755,6 +756,7 @@ func (w *wizard) refresh() {
 	w.tips.Update(w.theme, w.controls)
 	w.updateUninstallAvailability()
 	w.refreshUpdateActions()
+	w.updateStatusLayout()
 	w.updateCompletionLayout()
 	centerWizardStatusText(w.controls[controlStatus])
 	SyncStatusScroll(w.controls[controlStatus], w.controls[controlStatusScroll])
@@ -783,7 +785,7 @@ func (w *wizard) contentHeight() int {
 	if !w.statusCardVisible() {
 		return wizardCompleteHeight
 	}
-	return wizardHeight
+	return wizardHeight + w.statusExtraHeight
 }
 
 func (w *wizard) statusCardVisible() bool {
@@ -808,6 +810,8 @@ func (w *wizard) updateCompletionLayout() {
 		if f.ID == controlInstall || f.ID == controlOpen || f.ID == controlInformation || f.ID == controlUninstall {
 			if !w.statusCardVisible() {
 				f.Y -= wizardHeight - wizardCompleteHeight
+			} else {
+				f.Y += w.statusExtraHeight
 			}
 			procMoveWindow.Call(w.controls[f.ID], uintptr(w.theme.px(f.X)), uintptr(w.theme.px(f.Y)), uintptr(w.theme.px(f.W)), uintptr(w.theme.px(f.H)), 1)
 		}
@@ -821,10 +825,16 @@ func (w *wizard) updateCompletionLayout() {
 	}
 	height := w.theme.px(w.contentHeight()) + outer.Bottom - outer.Top - (client.Bottom - client.Top)
 	flags := uintptr(0x0016) // NOACTIVATE | NOMOVE | NOZORDER
+	x, y := int(outer.Left), int(outer.Top)
+	if !w.preview && w.statusExtraHeight > 0 {
+		work := errorDialogWorkArea(w.window)
+		y = max(int(work.Top), min(y, int(work.Bottom-height)))
+		flags &^= 0x0002 // Keep the expanded footer inside its monitor's work area.
+	}
 	if w.preview {
 		flags |= 0x0600 // NOOWNERZORDER | NOSENDCHANGING: preserve preview DPI.
 	}
-	snapshotSetWindowPos.Call(w.window, 0, 0, 0, uintptr(outer.Right-outer.Left), uintptr(height), flags)
+	snapshotSetWindowPos.Call(w.window, 0, uintptr(x), uintptr(y), uintptr(outer.Right-outer.Left), uintptr(height), flags)
 }
 
 func (w *wizard) completionDialog(preview bool) (*setupErrorDialog, error) {
@@ -1067,7 +1077,7 @@ func (w *wizard) paint(dc uintptr) {
 		label("tokenPending", 114, 473, 294, 34, t.SmallTextFont(), c.Muted)
 	}
 	if w.statusCardVisible() {
-		t.rounded(dc, rect(24, 556, 852, 88), 12, c.Soft, c.Border, 1)
+		t.rounded(dc, rect(24, 556, 852, 88+w.statusExtraHeight), 12, c.Soft, c.Border, 1)
 	}
 }
 

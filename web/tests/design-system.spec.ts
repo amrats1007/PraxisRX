@@ -578,7 +578,10 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 960 });
     const f = await fixture(page);
     await page.goto("/staff/admin/vitals");
-    await page.getByRole("tab", { name: "القياسات", exact: true }).click();
+    await page
+      .locator(".administration-app-navigation")
+      .getByRole("button", { name: "القياسات والعلامات الحيوية", exact: true })
+      .click();
     await page.getByRole("button", { name: "إضافة قياس", exact: true }).click();
     await page
       .getByRole("button", { name: "إضافة حقل مرتبط", exact: true })

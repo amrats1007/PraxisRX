@@ -1,3 +1,4 @@
+import { fieldPlaceholder } from "./field-placeholder";
 import { useEffect, useState } from "react";
 import { ApplicationScope, useApplicationMutation } from "./application-access";
 import { FamilyMessageComposer } from "./family-message-composer";
@@ -7,6 +8,12 @@ import { hasPermission } from "./workspace-model";
 import { useActiveWorkspaceRole } from "./active-workspace";
 import { api, download, field, list, children, type Row } from "./api";
 import {
+  AdministrationSection,
+  AdministrationToolbar,
+  useAdministrationDesign,
+} from "./administration-design";
+import "./administration-operations.css";
+import {
   Action,
   Badge,
   Card,
@@ -15,7 +22,6 @@ import {
   day,
   Empty,
   Field,
-  money,
   Rows,
   SelectPatient,
   State,
@@ -154,6 +160,12 @@ export function Chat({ guardian = false }: { guardian?: boolean }) {
                     : "Search conversations"}
                 </span>
                 <input
+                  placeholder={fieldPlaceholder(
+                    lang === "ar"
+                      ? "البحث في المحادثات"
+                      : "Search conversations",
+                    "search",
+                  )}
                   type="search"
                   value={threadSearch}
                   onChange={(e) => setThreadSearch(e.target.value)}
@@ -442,12 +454,11 @@ export function Attachments({
     </details>
   );
 }
-export function Reports({
-  view,
-}: {
-  view?: "visits" | "queue" | "finance" | "clinical" | "stock";
-}) {
+export function Reports({ view }: { view?: "visits" | "queue" | "clinical" }) {
   const { t, lang, notify, actor } = useApp();
+  const administrationDesign = useAdministrationDesign();
+  const Panel = administrationDesign ? AdministrationSection : Card;
+  const Toolbar = administrationDesign ? AdministrationToolbar : "div";
   const [from, setFrom] = useState(day());
   const [to, setTo] = useState(day());
   const permitted = actor?.permissions.some(
@@ -460,13 +471,9 @@ export function Reports({
   const metricKeys = [
     ...(show("visits") ? ["visits", "noShows"] : []),
     ...(show("queue") ? ["roomMinutes"] : []),
-    ...(show("finance") ? ["receiptsMinor", "refundsMinor", "netMinor"] : []),
   ];
   const exportOptions: [string, string][] = !view
-    ? ["appointments", "payments", "charges", "visits"].map((key) => [
-        key,
-        t(key),
-      ])
+    ? ["appointments", "visits"].map((key) => [key, t(key)])
     : (
         {
           visits: [
@@ -483,54 +490,16 @@ export function Reports({
                 : "Queue and room occupancy",
             ],
           ],
-          finance: [
-            [
-              "financial",
-              lang === "ar" ? "الملخص المالي" : "Financial summary",
-            ],
-            ["payments", lang === "ar" ? "المدفوعات" : "Payments"],
-            ["charges", lang === "ar" ? "الرسوم" : "Charges"],
-            [
-              "refunds",
-              lang === "ar" ? "الاستردادات المنفذة" : "Executed refunds",
-            ],
-            [
-              "outstanding",
-              lang === "ar" ? "المستحقات المتبقية" : "Outstanding charges",
-            ],
-            [
-              "allocations",
-              lang === "ar" ? "تخصيصات المدفوعات" : "Payment allocations",
-            ],
-          ],
           clinical: [
             ["diagnoses", lang === "ar" ? "التشخيصات" : "Diagnoses"],
             ["workload", lang === "ar" ? "عمل الأطباء" : "Physician workload"],
             ["vaccinations", lang === "ar" ? "التطعيمات" : "Vaccinations"],
           ],
-          stock: [
-            [
-              "inventory",
-              lang === "ar" ? "المخزون الحالي" : "Current inventory",
-            ],
-            [
-              "stock-movements",
-              lang === "ar" ? "حركة المخزون" : "Inventory movements",
-            ],
-            [
-              "stock-flow",
-              lang === "ar" ? "حركة وحدات المخزون" : "Inventory unit flow",
-            ],
-            [
-              "discrepancies",
-              lang === "ar" ? "فروق المخزون" : "Stock discrepancies",
-            ],
-          ],
         } satisfies Record<NonNullable<typeof view>, [string, string][]>
       )[view];
-  return (
+  const content = (
     <>
-      <div className="toolbar">
+      <Toolbar className="toolbar report-period-toolbar">
         <label className="field">
           <span>{lang === "ar" ? "من" : "From"}</span>
           <input
@@ -549,7 +518,14 @@ export function Reports({
             onChange={(e) => setTo(e.target.value)}
           />
         </label>
-      </div>
+        {administrationDesign && (
+          <p className="administration-operation-guidance">
+            {lang === "ar"
+              ? "تُحدّث النتائج تلقائيًا عند تغيير الفترة."
+              : "Results update automatically when the period changes."}
+          </p>
+        )}
+      </Toolbar>
       <State resource={r}>
         {metricKeys.length > 0 && (
           <div className="metrics">
@@ -565,26 +541,22 @@ export function Reports({
                           lang === "ar"
                             ? "دقائق استخدام الغرفة"
                             : "Room minutes",
-                        receiptsMinor: lang === "ar" ? "المقبوضات" : "Receipts",
-                        refundsMinor: lang === "ar" ? "الاستردادات" : "Refunds",
-                        netMinor:
-                          lang === "ar" ? "صافي المقبوضات" : "Net receipts",
                       } as Row
                     )[k]
                   }
                 </p>
-                <strong>
-                  {k.endsWith("Minor")
-                    ? money(r.data?.[k], lang)
-                    : (r.data?.[k] ?? "—")}
-                </strong>
+                <strong>{r.data?.[k] ?? "—"}</strong>
               </Card>
             ))}
           </div>
         )}
-        <div className="grid two">
+        <div
+          className={
+            administrationDesign ? "administration-report-results" : "grid two"
+          }
+        >
           {show("queue") && (
-            <Card
+            <Panel
               title={
                 lang === "ar"
                   ? "الانتظار واستخدام الغرفة"
@@ -615,44 +587,10 @@ export function Reports({
                   />
                 ))}
               </dl>
-            </Card>
-          )}
-          {show("finance") && (
-            <Card
-              title={
-                lang === "ar"
-                  ? "الرسوم والرصيد المقدم"
-                  : "Charges and advance credits"
-              }
-            >
-              <dl className="details">
-                {[
-                  ["netAllocatedMinor", "مخصص للرسوم", "Allocated to charges"],
-                  ["unallocatedMinor", "رصيد مقدم", "Advance credit"],
-                  ["outstandingMinor", "رسوم غير مسددة", "Outstanding charges"],
-                  ["accountBalanceMinor", "رصيد الحساب", "Account balance"],
-                ].map(([key, ar, en]) => (
-                  <ReactMetric
-                    key={key}
-                    label={lang === "ar" ? ar : en}
-                    value={
-                      r.data?.financial
-                        ? money(r.data.financial[key], lang)
-                        : "—"
-                    }
-                  />
-                ))}
-              </dl>
-              <p className="muted">
-                {lang === "ar"
-                  ? "الأرصدة لقطة حالية وقت التقرير؛ حركة المقبوضات والاسترداد ضمن الفترة المختارة."
-                  : "Balances are a current snapshot; receipts and refunds use the selected period."}{" "}
-                {date(r.data?.asOf, lang)}
-              </p>
-            </Card>
+            </Panel>
           )}
           {show("clinical") && (
-            <Card
+            <Panel
               title={lang === "ar" ? "التشخيصات المسجلة" : "Saved diagnoses"}
             >
               <Rows
@@ -667,10 +605,10 @@ export function Reports({
                   },
                 ]}
               />
-            </Card>
+            </Panel>
           )}
           {show("clinical") && (
-            <Card title={lang === "ar" ? "عمل الأطباء" : "Physician workload"}>
+            <Panel title={lang === "ar" ? "عمل الأطباء" : "Physician workload"}>
               <Rows
                 emptyContext="reportDoctorWorkload"
                 rows={list(r.data?.doctorWorkload)}
@@ -687,10 +625,10 @@ export function Reports({
                   },
                 ]}
               />
-            </Card>
+            </Panel>
           )}
           {show("clinical") && (
-            <Card
+            <Panel
               title={
                 lang === "ar"
                   ? "التطعيمات المنفذة في العيادة"
@@ -713,57 +651,11 @@ export function Reports({
                 {lang === "ar" ? "سجلات تاريخية" : "Historical entries"}:{" "}
                 {r.data?.vaccinations?.historyEntries ?? "—"}
               </p>
-            </Card>
-          )}
-          {show("stock") && (
-            <Card
-              title={
-                lang === "ar" ? "حركة وحدات المخزون" : "Inventory unit flow"
-              }
-            >
-              <Rows
-                emptyContext="reportStockFlow"
-                rows={list(r.data?.stockFlow)}
-                columns={[
-                  { key: "productName", title: t("name") },
-                  { key: "unit", title: t("unit") },
-                  {
-                    key: "receipts",
-                    title: lang === "ar" ? "مستلم" : "Received",
-                  },
-                  { key: "used", title: lang === "ar" ? "مستخدم" : "Used" },
-                  { key: "wasted", title: lang === "ar" ? "هالك" : "Wasted" },
-                  {
-                    key: "adjusted",
-                    title: lang === "ar" ? "تسوية" : "Adjusted",
-                  },
-                ]}
-              />
-            </Card>
+            </Panel>
           )}
         </div>
-        {show("stock") && (
-          <Card title={lang === "ar" ? "حركة المخزون" : "Inventory movements"}>
-            <Rows
-              emptyContext="reportInventory"
-              rows={list(r.data?.inventory)}
-              columns={[
-                { key: "name", title: t("name") },
-                {
-                  key: "totalBalance",
-                  title: lang === "ar" ? "الرصيد الفعلي" : "Physical balance",
-                },
-                {
-                  key: "balance",
-                  title: lang === "ar" ? "متاح للاستخدام" : "Usable balance",
-                },
-                { key: "unit", title: t("unit") },
-              ]}
-            />
-          </Card>
-        )}
       </State>
-      <Card title={lang === "ar" ? "تصدير التقرير" : "Export report"}>
+      <Panel title={lang === "ar" ? "تصدير التقرير" : "Export report"}>
         <CommandForm
           key={view || "all"}
           submitLabel={lang === "ar" ? "تنزيل" : "Download"}
@@ -798,8 +690,13 @@ export function Reports({
             }))}
           />
         </CommandForm>
-      </Card>
+      </Panel>
     </>
+  );
+  return administrationDesign ? (
+    <div className="administration-reports">{content}</div>
+  ) : (
+    content
   );
 }
 export function GuardianChildren() {

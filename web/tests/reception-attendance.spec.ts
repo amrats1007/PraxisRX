@@ -145,7 +145,7 @@ for (const bookingDay of ["2026-10-12", "2026-10-14"])
       .getByRole("button", { name: "Record attendance", exact: true });
     await expect(attendance).toBeDisabled();
     await expect(attendance).toHaveAttribute(
-      "title",
+      "data-tooltip",
       /current clinic workday/i,
     );
     expect(f.writes).toHaveLength(0);
