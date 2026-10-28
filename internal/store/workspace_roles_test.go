@@ -31,9 +31,18 @@ func TestExistingSchemaOnePreservesIdentityAndExpandsBundledOperationGrants(t *t
 	var hash, permissions, role string
 	var schema int
 	err = db.QueryRow("SELECT password_hash,permissions,COALESCE(w.workspace_role,'') FROM users u LEFT JOIN staff_workspace_roles w ON w.user_id=u.id WHERE u.id='doctor'").Scan(&hash, &permissions, &role)
-	expected := core.JSON(core.UpgradeApplicationPermissions(core.UpgradeReadPermissions(core.UpgradePermissions([]string{"clinical.write", "users.manage", "settings.manage"}))))
+	expectedGrants := core.UpgradeApplicationPermissions(core.UpgradeReadPermissions(core.UpgradePermissions([]string{"clinical.write", "users.manage", "settings.manage"})))
+	// The history split retains its compatibility grant in storage after the
+	// application retires; this must not restore active application authority.
+	expectedGrants = append(expectedGrants, "applications.allergy-conditions.open")
+	expected := core.JSON(expectedGrants)
 	if err != nil || hash != "unchanged-hash" || permissions != expected || role != "" {
 		t.Fatalf("legacy authority or identity changed: hash=%q permissions=%q role=%q error=%v", hash, permissions, role, err)
+	}
+	for _, id := range []string{"allergens", "allergy-conditions"} {
+		if core.ApplicationLevel(core.Actor{Permissions: expectedGrants}, id) != 0 {
+			t.Fatalf("retained migration grants revived retired application %s", id)
+		}
 	}
 	if err = db.QueryRow("SELECT MAX(version) FROM schema_version").Scan(&schema); err != nil || schema != 1 {
 		t.Fatalf("compatible metadata changed persisted schema contract: %d %v", schema, err)

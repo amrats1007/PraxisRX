@@ -53,8 +53,23 @@ func TestVisitVaccinationAdministrationIsDistinctFromHistoricalDocumentation(t *
 		t.Fatal(code, out)
 	}
 	vaccinations := out["data"].(map[string]any)["vaccinations"].(map[string]any)
-	if vaccinations["clinicAdministrations"] != float64(1) || vaccinations["historyEntries"] != float64(0) || len(vaccinations["byProduct"].([]any)) != 0 {
-		t.Fatal("visit administration missing or counted as historical/stock usage", vaccinations)
+	if vaccinations["clinicAdministrations"] != float64(1) || vaccinations["historyEntries"] != float64(0) {
+		t.Fatal("visit administration missing or counted as historical", vaccinations)
+	}
+	breakdown := vaccinations["byProduct"].([]any)
+	if len(breakdown) != 1 {
+		t.Fatal("visit administration missing from clinical breakdown", breakdown)
+	}
+	row := breakdown[0].(map[string]any)
+	if row["vaccineName"] != "Given during visit" || row["doseAmount"] != 0.5 || row["doseUnit"] != "ml" || row["administrations"] != float64(1) || row["units"] != nil || row["productId"] != nil {
+		t.Fatal("visit administration breakdown lost clinical details or fabricated stock usage", row)
+	}
+	var movements int
+	if err := h.db.QueryRow(`SELECT COUNT(*) FROM stock_movements`).Scan(&movements); err != nil {
+		t.Fatal(err)
+	}
+	if movements != 0 {
+		t.Fatal("visit administration altered stock", movements)
 	}
 }
 
