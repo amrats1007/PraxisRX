@@ -4,6 +4,113 @@ import {
   vaccinationTemplateAnswer,
   configuredVaccinationFields,
 } from "../src/vaccination-model";
+import * as vaccinationModel from "../src/vaccination-model";
+
+test("the next schedule vaccination skips administered, disabled and previous doses and includes today", () => {
+  const rows = [
+    { id: "past", age: 0, ageUnit: "days" },
+    { id: "off", age: 1, ageUnit: "days", enabled: false },
+    { id: "today", age: 16, ageUnit: "days" },
+    { id: "future-a", age: 1, ageUnit: "months" },
+    { id: "future-b", targetAge: { years: 0, months: 1, days: 0 } },
+  ];
+  const given = (doseId: string) => ({
+    id: "given-" + doseId,
+    kind: "vaccination_administration",
+    status: "saved",
+    body: { scheduleDoseId: doseId },
+  });
+  expect(
+    vaccinationModel.nextScheduledVaccination(
+      rows,
+      "2026-10-01",
+      "2026-10-17",
+      [],
+    )?.id,
+  ).toBe("today");
+  expect(
+    vaccinationModel.nextScheduledVaccination(
+      rows,
+      "2026-10-01",
+      "2026-10-17",
+      [given("today"), given("future-a")],
+    )?.id,
+  ).toBe("future-b");
+  expect(
+    vaccinationModel.nextScheduledVaccination(
+      rows,
+      "2026-10-01",
+      "2026-10-17",
+      [given("today"), given("future-a"), given("future-b")],
+    ),
+  ).toBeUndefined();
+  for (const birth of ["", "2026-02-30", "2027-01-01"])
+    expect(
+      vaccinationModel.nextScheduledVaccination(rows, birth, "2026-10-17", []),
+    ).toBeUndefined();
+});
+
+test("schedule rows sort composite and legacy ages chronologically with stable ties and no source mutation", () => {
+  const rows = [
+    { id: "year", age: 1, ageUnit: "years" },
+    { id: "fourteen", age: 14, ageUnit: "months" },
+    { id: "six-days", targetAge: { years: 0, months: 0, days: 42 } },
+    { id: "month", targetAge: { years: 0, months: 1, days: 0 } },
+    { id: "six-weeks", age: 6, ageUnit: "weeks" },
+    { id: "birth", age: 0, ageUnit: "days" },
+    { id: "two", age: 2, ageUnit: "months" },
+  ];
+  const before = structuredClone(rows);
+  for (const birthDate of ["2026-08-31", ""]) {
+    const result = vaccinationModel.vaccinationScheduleRows(
+      rows,
+      birthDate,
+      "2026-10-17",
+      [],
+    );
+    expect(result.map((row) => row.id)).toEqual([
+      "birth",
+      "month",
+      "six-days",
+      "six-weeks",
+      "two",
+      "year",
+      "fourteen",
+    ]);
+  }
+  expect(rows).toEqual(before);
+  expect(
+    vaccinationModel
+      .sortVaccinationDoses([
+        { id: "draft", targetAge: { years: "", months: 0, days: 0 } },
+        { id: "large", targetAge: { years: 50000, months: 11, days: 350000 } },
+        ...rows,
+      ])
+      .map((row) => row.id),
+  ).toEqual([
+    "birth",
+    "month",
+    "six-days",
+    "six-weeks",
+    "two",
+    "year",
+    "fourteen",
+    "large",
+    "draft",
+  ]);
+});
+
+test("clinical sorting uses actual calendar target dates when month and day ages cross", () => {
+  const rows = [
+    { id: "days", targetAge: { years: 0, months: 0, days: 31 } },
+    { id: "month", targetAge: { years: 0, months: 1, days: 1 } },
+  ];
+  expect(
+    vaccinationModel
+      .vaccinationScheduleRows(rows, "2026-02-01", "2026-10-17", [])
+      .map((row) => row.id),
+  ).toEqual(["month", "days"]);
+});
 
 test("visit vaccination fields keep clinic customization and omit legacy historical source fields", () => {
   const legacy = [
@@ -57,4 +164,82 @@ test("schedule prefill omits values incompatible with the configured input type"
       "B",
     ),
   ).toBeUndefined();
+});
+
+test("composite vaccination ages clamp months before adding exact days and retain legacy weeks", () => {
+  const mixedAge = { targetAge: { years: 3, months: 0, days: 3 } };
+  expect(vaccinationModel.vaccinationAgeLabel(mixedAge, true, true)).toBe(
+    "3 سنوات و3 أيام",
+  );
+  expect(vaccinationModel.vaccinationAgeLabel(mixedAge, false, true)).toBe(
+    "3 years · 3 days",
+  );
+  expect(
+    vaccinationModel.vaccinationAgeLabel(
+      { targetAge: { years: 3, months: 5, days: 3 } },
+      true,
+      true,
+    ),
+  ).toBe("3 سنوات و5 شهور و3 أيام");
+  expect(
+    vaccinationTargetDate("2024-02-29", {
+      targetAge: { years: 1, months: 1, days: 2 },
+    }),
+  ).toBe("2025-03-31");
+  expect(
+    vaccinationTargetDate("2026-01-31", {
+      targetAge: { years: 0, months: 1, days: 2 },
+    }),
+  ).toBe("2026-03-02");
+  expect(vaccinationModel.vaccinationAge({ age: 6, ageUnit: "weeks" })).toEqual(
+    { years: 0, months: 0, days: 42 },
+  );
+  expect(
+    vaccinationModel.vaccinationAge({ age: 14, ageUnit: "months" }),
+  ).toEqual({ years: 1, months: 2, days: 0 });
+  expect(
+    vaccinationTargetDate("2026-01-01", {
+      targetAge: { years: 0, months: 1.5, days: 0 },
+    }),
+  ).toBe("");
+});
+
+test("only unrecorded doses in the current age stage are highlighted, including all matching-age rows", () => {
+  const rows = [
+    { id: "birth", age: 0, ageUnit: "days", enabled: true },
+    { id: "two-a", targetAge: { years: 0, months: 2, days: 0 }, enabled: true },
+    { id: "two-b", age: 2, ageUnit: "months", enabled: true },
+    { id: "four", age: 4, ageUnit: "months", enabled: true },
+    { id: "off", age: 3, ageUnit: "months", enabled: false },
+  ];
+  const records = [
+    {
+      id: "given",
+      status: "saved",
+      kind: "vaccination_administration",
+      body: { scheduleDoseId: "two-a" },
+    },
+  ];
+  const result = vaccinationModel.vaccinationScheduleRows(
+    rows,
+    "2026-01-31",
+    "2026-04-10",
+    records,
+  );
+  expect(result.map((row) => [row.id, row.current, !!row.record])).toEqual([
+    ["birth", false, false],
+    ["two-a", false, true],
+    ["two-b", true, false],
+    ["four", false, false],
+  ]);
+  expect(
+    vaccinationModel
+      .vaccinationScheduleRows(rows, "", "2026-04-10", records)
+      .some((row) => row.current),
+  ).toBe(false);
+  expect(
+    vaccinationModel
+      .vaccinationScheduleRows(rows, "2027-01-01", "2026-04-10", records)
+      .some((row) => row.current),
+  ).toBe(false);
 });

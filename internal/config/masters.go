@@ -16,6 +16,7 @@ type ClinicalMasters struct {
 	Diagnoses                       []MasterItem         `json:"diagnoses"`
 	Allergens                       []MasterItem         `json:"allergens,omitempty"` // Retained for legacy shared settings only.
 	Investigations                  []MasterItem         `json:"investigations"`
+	InvestigationCategories         []string             `json:"investigationCategories,omitempty"`
 	ExaminationFields               []ExaminationField   `json:"examinationFields,omitempty"`
 	MedicalHistoryFields            []ExaminationField   `json:"medicalHistoryFields"`
 	VaccinationHistoryFields        []ExaminationField   `json:"vaccinationHistoryFields"`
@@ -25,6 +26,17 @@ type ClinicalMasters struct {
 }
 
 func (m ClinicalMasters) Valid() bool {
+	if len(m.InvestigationCategories) > 200 {
+		return false
+	}
+	categoryNames := map[string]bool{}
+	for _, category := range m.InvestigationCategories {
+		name := strings.ToLower(strings.TrimSpace(category))
+		if name == "" || len(category) > 200 || category != strings.TrimSpace(category) || categoryNames[name] {
+			return false
+		}
+		categoryNames[name] = true
+	}
 	for _, list := range [][]MasterItem{m.Medications, m.Diagnoses, m.Allergens, m.Investigations} {
 		if len(list) > 2000 {
 			return false

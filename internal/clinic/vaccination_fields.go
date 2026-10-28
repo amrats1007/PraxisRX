@@ -60,6 +60,9 @@ func normalizeVaccination(ctx context.Context, tx *sql.Tx, kind string, raw json
 	if catalogRaw != "" && (json.Unmarshal([]byte(catalogRaw), &catalog) != nil || !catalog.Valid()) {
 		return nil, core.E("invalid_configuration", 409)
 	}
+	if body["scheduleConfirmation"] == true || previous["scheduleConfirmation"] == true {
+		return normalizeScheduleConfirmation(kind, body, previous, catalog, version)
+	}
 	if !configured {
 		definitions := catalog.VaccinationFields(kind)
 		if definitions != nil {

@@ -322,55 +322,17 @@ export const administrationApplications: AdministrationApplication[] = [
     FileText,
   ),
   app(
-    "allergy-conditions",
-    "clinical",
-    ["الحساسية والأمراض المزمنة", "Allergies & chronic conditions"],
-    [
-      "إعداد قسمَي الحساسية والأمراض المزمنة",
-      "Configure allergy and chronic-condition assessments",
-    ],
-    ShieldCheck,
-  ),
-  app(
     "vaccinations",
     "clinical",
-    ["التطعيمات", "Vaccinations"],
+    ["جدول التطعيمات", "Vaccination schedule"],
     [
-      "بنود التسجيل والتطعيم القادم وجدول الطبيب",
-      "Recording fields, next vaccination and doctor schedule",
+      "أسماء التطعيمات والجرعات والأعمار المستهدفة",
+      "Vaccine names, doses and target ages",
     ],
     Syringe,
     undefined,
-    [
-      section(
-        "administration",
-        ["بنود تسجيل التطعيم", "Vaccination recording fields"],
-        [
-          "إعداد الحقول وأنواع الإدخال المستخدمة لتسجيل التطعيمات",
-          "Configure fields and input types for vaccination records",
-        ],
-        Syringe,
-      ),
-      section(
-        "recommendation",
-        ["بنود التطعيم القادم", "Next vaccination fields"],
-        [
-          "إعداد حقول نموذج التطعيم القادم",
-          "Configure the next vaccination form fields",
-        ],
-        CalendarClock,
-      ),
-      section(
-        "schedule",
-        ["جدول التطعيمات", "Vaccination schedule"],
-        [
-          "أسماء التطعيمات والجرعات والأعمار المستهدفة",
-          "Manage vaccine names, doses and target ages",
-        ],
-        CalendarDays,
-      ),
-    ],
-    ["إعداد التطعيمات", "Manage vaccination settings"],
+    [],
+    ["جدول التطعيمات", "Vaccination schedule"],
   ),
   app(
     "diagnoses",

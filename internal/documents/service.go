@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/misktech/praxisrx/internal/clinic"
 	"github.com/misktech/praxisrx/internal/config"
 	"github.com/misktech/praxisrx/internal/core"
 	"net/http"
@@ -568,7 +569,7 @@ func (s *Service) report(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	to, err := time.Parse("2006-01-02", r.URL.Query().Get("to"))
-	if err != nil || to.Before(from) || to.Sub(from) > 365*24*time.Hour {
+	if err != nil || to.Before(from) || to.Sub(from) > (clinic.ReportMaxDays-1)*24*time.Hour {
 		core.Fail(w, r, core.E("bounded_date_range_required", 400))
 		return
 	}

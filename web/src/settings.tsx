@@ -88,7 +88,6 @@ const applicationSettings: Record<string, string> = {
   diagnoses: "clinicalMasterData",
   examination: "clinicalMasterData",
   "medical-history": "clinicalMasterData",
-  "allergy-conditions": "clinicalMasterData",
   vaccinations: "clinicalMasterData",
   investigations: "clinicalMasterData",
   policies: "policies",
@@ -287,11 +286,9 @@ export function Settings({
                   values={r.data}
                   section={applicationSection}
                 />
-              ) : [
-                  "examination",
-                  "medical-history",
-                  "allergy-conditions",
-                ].includes(applicationId || "") ? (
+              ) : ["examination", "medical-history"].includes(
+                  applicationId || "",
+                ) ? (
                 <ExaminationSettings
                   key={
                     (applicationId || "examination") +
@@ -299,15 +296,7 @@ export function Settings({
                     (r.data._versions?.clinicalMasterData ?? 0)
                   }
                   values={r.data}
-                  medicalHistory={[
-                    "medical-history",
-                    "allergy-conditions",
-                  ].includes(applicationId || "")}
-                  historyScope={
-                    applicationId === "allergy-conditions"
-                      ? "assessments"
-                      : "history"
-                  }
+                  medicalHistory={applicationId === "medical-history"}
                 />
               ) : (
                 <MasterDataSettings

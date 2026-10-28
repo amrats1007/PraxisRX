@@ -10,6 +10,7 @@
   h2,
   h3,
   .field > span,
+  .vaccination-target-age > legend,
   .holiday-date-field > label {
     font-weight: 700;
   }

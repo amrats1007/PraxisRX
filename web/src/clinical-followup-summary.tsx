@@ -1,5 +1,5 @@
 import { emptyDataText } from "./i18n";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FlaskConical, Syringe } from "lucide-react";
 import { parse, type Row } from "./api";
 import { State, useApp, useResource } from "./ui";
@@ -25,6 +25,11 @@ import { fileDate } from "./patient-file-date";
 import { LocalizedDateTime } from "./localized-date-time";
 import { resultStatusLabel } from "./result-history-card";
 import Modal from "./modal";
+import {
+  nextScheduledVaccination,
+  vaccinationAgeLabel,
+  vaccinationTargetDate,
+} from "./vaccination-model";
 
 function useCompletePages(resource: SummaryHistoryResource, enabled: boolean) {
   useEffect(() => {
@@ -49,12 +54,14 @@ function useCompletePages(resource: SummaryHistoryResource, enabled: boolean) {
 export function ClinicalFollowupSummary({
   patientId,
   visit,
+  birthDate = "",
   visitHistory,
   tests,
   onOpenOrder,
 }: {
   patientId: string;
   visit?: Row;
+  birthDate?: string;
   visitHistory: SummaryHistoryResource;
   tests: SummaryHistoryResource;
   onOpenOrder: (order: Row) => void;
@@ -70,6 +77,21 @@ export function ClinicalFollowupSummary({
       ? `/staff/records?patientId=${encodeURIComponent(patientId)}&kind=${vaccinationKinds.join(",")}&status=saved&limit=200`
       : null,
   );
+  const vaccinationCatalog = useResource<Row>(
+    clinicalRead ? "/staff/clinical-master-data" : null,
+  );
+  const refreshVaccinationCatalog = useRef(vaccinationCatalog.reload);
+  refreshVaccinationCatalog.current = vaccinationCatalog.reload;
+  useEffect(() => {
+    if (!clinicalRead) return;
+    const refresh = () => refreshVaccinationCatalog.current();
+    const timer = window.setInterval(refresh, 30000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [clinicalRead]);
   const external = useResource<Row[]>(
     ["clinical.read", "results.read", "results.create", "results.capture"].some(
       can,
@@ -103,7 +125,56 @@ export function ClinicalFollowupSummary({
   useCompletePages(tests, history === "tests");
   useCompletePages(external, history === "tests");
   const allVaccines = vaccinationEntries(vaccines.data || [], today);
-  const next = vaccinationPreview(vaccines.data || [], today)[0];
+  const schedule = vaccinationCatalog.data?.value?.vaccinationSchedule;
+  const hasSchedule = schedule !== undefined && schedule !== null;
+  const scheduleToday = vaccinationCatalog.data?.today || today;
+  const nextDose = hasSchedule
+    ? nextScheduledVaccination(
+        schedule.rows || [],
+        birthDate,
+        scheduleToday,
+        vaccines.data || [],
+      )
+    : undefined;
+  const next = !hasSchedule
+    ? vaccinationPreview(vaccines.data || [], today)[0]
+    : undefined;
+  const nextDoseText = nextDose
+    ? [
+        nextDose[ar ? "nameAr" : "nameEn"] ||
+          nextDose.nameAr ||
+          nextDose.nameEn,
+        nextDose[ar ? "doseAr" : "doseEn"] ||
+          nextDose.doseAr ||
+          nextDose.doseEn,
+        vaccinationAgeLabel(nextDose, ar, true),
+        nextDose.doseAmount != null && nextDose.doseUnit
+          ? `${nextDose.doseAmount} ${nextDose.doseUnit}`
+          : "",
+        fileDate(nextDose.targetDate),
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+  const ageUnavailable =
+    hasSchedule &&
+    schedule.rows?.some((row: Row) => row.enabled !== false) &&
+    (!birthDate ||
+      birthDate > scheduleToday ||
+      !vaccinationTargetDate(birthDate, { age: 0, ageUnit: "days" }));
+  const vaccinesState = {
+    ...vaccines,
+    loading:
+      vaccines.loading ||
+      vaccinationCatalog.loading ||
+      (!vaccines.error && (vaccines.hasMore || vaccines.loadingMore)),
+    error: vaccines.error || vaccinationCatalog.error,
+    hasMore: false,
+    reload: () => {
+      vaccines.reload();
+      vaccinationCatalog.reload();
+    },
+  };
   const nextSummary = next
     ? clinicalHistorySummary(
         {
@@ -119,20 +190,29 @@ export function ClinicalFollowupSummary({
         .filter((part) => part !== next.date && part !== next.name)
         .join(" · ")
     : "";
-  const nextText = next
-    ? [
-        next.name || (ar ? "تطعيم موصى به" : "Recommended vaccination"),
-        next.date
-          ? fileDate(next.date)
-          : next.body.timeframe ||
-            (ar ? "موعد غير محدد" : "Date not specified"),
-        nextSummary,
-      ]
-        .filter(
-          (value, index, values) => value && values.indexOf(value) === index,
-        )
-        .join(" · ")
-    : emptyDataText(ar, "clinicalNextVaccination");
+  const nextText = nextDose
+    ? nextDoseText
+    : hasSchedule
+      ? ageUnavailable
+        ? ar
+          ? "تعذّر تحديد التطعيم القادم؛ راجع تاريخ ميلاد المريض."
+          : "The next vaccination cannot be determined; review the patient's birth date."
+        : emptyDataText(ar, "clinicalNoUnrecordedNextVaccination")
+      : next
+        ? [
+            next.name || (ar ? "تطعيم موصى به" : "Recommended vaccination"),
+            next.date
+              ? fileDate(next.date)
+              : next.body.timeframe ||
+                (ar ? "موعد غير محدد" : "Date not specified"),
+            nextSummary,
+          ]
+            .filter(
+              (value, index, values) =>
+                value && values.indexOf(value) === index,
+            )
+            .join(" · ")
+        : emptyDataText(ar, "clinicalNextVaccination");
   const orderText = (order: Row) => {
     const result = parse(order.result);
     return [
@@ -273,12 +353,22 @@ export function ClinicalFollowupSummary({
               : "Clinical history is not available to this account"}
           </p>
         ) : (
-          <State resource={vaccines}>
+          <State resource={vaccinesState}>
             <ClinicalSummaryValue
               title={ar ? "التطعيم القادم" : "Next vaccination"}
               text={nextText}
+              forceDetails={!!nextDose}
               details={
-                next ? (
+                nextDose ? (
+                  <>
+                    <p className="clinical-summary-full-text">{nextDoseText}</p>
+                    {nextDose.notes && (
+                      <p className="clinical-summary-full-text preserve-lines">
+                        {nextDose.notes}
+                      </p>
+                    )}
+                  </>
+                ) : next ? (
                   <>
                     <p className="clinical-summary-full-text">{nextText}</p>
                     <PatientRecordBody record={next.record} />

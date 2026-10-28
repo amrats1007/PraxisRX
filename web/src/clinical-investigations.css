@@ -115,10 +115,6 @@
   border-radius: 10px;
   background: var(--surface);
 }
-.clinical-investigations-empty > svg {
-  color: var(--teal);
-  opacity: 0.75;
-}
 .clinical-investigation-order {
   min-width: 0;
   overflow-wrap: anywhere;

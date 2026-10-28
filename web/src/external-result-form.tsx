@@ -3,6 +3,10 @@ import { Upload } from "lucide-react";
 import { ResultHistoryCard, resultStatusLabel } from "./result-history-card";
 import { useApplicationGate } from "./application-access";
 import { api, download, field, parse, type Row } from "./api";
+import {
+  investigationCategories,
+  investigationCategoryLabel,
+} from "./investigation-categories";
 import { Field, State, useApp, useResource } from "./ui";
 import { receptionPatientReference } from "./reception-model";
 import { commandAttempt, receptionCommandPermissions } from "./reception-state";
@@ -48,6 +52,7 @@ export function ExternalResultForm({
 }) {
   const { lang } = useApp(),
     ar = lang === "ar";
+  const catalog = useResource<Row>("/staff/clinical-master-data");
   return (
     <PreparationForm
       editFirst={!!result}
@@ -110,19 +115,12 @@ export function ExternalResultForm({
         name="category"
         label={ar ? "الفئة" : "Category"}
         required
-        options={Array.from(
-          new Set([
-            ...(result?.category?.trim() ? [result.category] : []),
-            "laboratory",
-            "imaging",
-            "other",
-          ]),
+        options={investigationCategories(
+          catalog.data?.value,
+          result?.category,
         ).map((value) => ({
           value,
-          label: ar
-            ? { laboratory: "معمل", imaging: "أشعة", other: "أخرى" }[value] ||
-              value
-            : value,
+          label: investigationCategoryLabel(value, ar),
         }))}
       />
       <Field

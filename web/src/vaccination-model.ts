@@ -1,6 +1,171 @@
-import type { Row } from "./api";
+import { parse, type Row } from "./api";
+
+export type VaccinationAge = { years: number; months: number; days: number };
+export function vaccinationAge(row: Row): VaccinationAge {
+  if (row.targetAge)
+    return {
+      years: row.targetAge.years ?? 0,
+      months: row.targetAge.months ?? 0,
+      days: row.targetAge.days ?? 0,
+    };
+  const age = Number(row.age);
+  return {
+    years:
+      row.ageUnit === "years"
+        ? age
+        : row.ageUnit === "months"
+          ? Math.floor(age / 12)
+          : 0,
+    months: row.ageUnit === "months" ? age % 12 : 0,
+    days: row.ageUnit === "weeks" ? age * 7 : row.ageUnit === "days" ? age : 0,
+  };
+}
+
+export function sortVaccinationDoses(rows: Row[]): Row[] {
+  const order = (row: Row) => {
+    if (
+      !row.targetAge &&
+      (!Number.isInteger(row.age) ||
+        row.age < 0 ||
+        !vaccinationAgeUnits[row.ageUnit])
+    )
+      return Infinity;
+    const age = vaccinationAge(row);
+    if (
+      !Object.values(age).every(
+        (value) =>
+          String(value).trim() !== "" &&
+          Number.isInteger(Number(value)) &&
+          Number(value) >= 0,
+      ) ||
+      Number(age.months) > 11
+    )
+      return Infinity;
+    // A common calendar origin orders mixed month/week/day definitions without
+    // approximating every month as a fixed number of days. Clinical rows also
+    // use the patient's actual target dates below when a birth date is known.
+    const instant = Date.UTC(
+      2000 + Number(age.years),
+      Number(age.months),
+      1 + Number(age.days),
+    );
+    return Number.isFinite(instant) ? instant : Infinity;
+  };
+  return rows
+    .map((row) => ({ row, order: order(row) }))
+    .sort((a, b) => a.order - b.order || 0)
+    .map(({ row }) => row);
+}
+export function vaccinationAgeLabel(
+  row: Row,
+  ar: boolean,
+  compact = false,
+): string {
+  const age = vaccinationAge(row);
+  if (compact) {
+    const units = [
+      ["years", "سنة", "سنتان", "سنوات", "year"],
+      ["months", "شهر", "شهران", "شهور", "month"],
+      ["days", "يوم", "يومان", "أيام", "day"],
+    ] as const;
+    return (
+      units
+        .flatMap(([part, singular, dual, plural, english]) => {
+          const value = Number(age[part]);
+          if (!value) return [];
+          if (ar && value === 2) return [dual];
+          const label = ar
+            ? value >= 3 && value <= 10
+              ? plural
+              : singular
+            : english + (value === 1 ? "" : "s");
+          return [`${value} ${label}`];
+        })
+        .join(ar ? " و" : " · ") || (ar ? "عند الولادة" : "At birth")
+    );
+  }
+  return `${age.years} ${ar ? "سنة" : "years"} · ${age.months} ${ar ? "شهر" : "months"} · ${age.days} ${ar ? "يوم" : "days"}`;
+}
+
+export type VaccinationScheduleEntry = Row & {
+  targetDate: string;
+  record?: Row;
+  current: boolean;
+};
+export function vaccinationStatusLabel(
+  entry: VaccinationScheduleEntry,
+  today: string,
+  ar: boolean,
+): string {
+  if (entry.record) return ar ? "مسجّلة" : "Recorded";
+  if (entry.current) return ar ? "مناسبة للعمر الحالي" : "Current age stage";
+  if (entry.targetDate && today && entry.targetDate > today)
+    return ar ? "قادمة" : "Upcoming";
+  return ar ? "غير مسجّلة" : "Unrecorded";
+}
+export function vaccinationScheduleRows(
+  rows: Row[],
+  birthDate: string,
+  today: string,
+  records: Row[],
+): VaccinationScheduleEntry[] {
+  const replaced = new Set(
+    records.map((record) => record.sourceId).filter(Boolean),
+  );
+  const currentRecords = records.filter(
+    (record) =>
+      record.status === "saved" &&
+      !replaced.has(record.id) &&
+      [
+        "vaccination_administration",
+        "vaccination_history",
+        "vaccination",
+      ].includes(record.kind),
+  );
+  const entries: VaccinationScheduleEntry[] = sortVaccinationDoses(rows)
+    .filter((row) => row.enabled !== false)
+    .map((row) => {
+      const targetDate = vaccinationTargetDate(birthDate, row);
+      const record = currentRecords.find((record) => {
+        const body = parse(record.body) || {};
+        return (body.scheduleDoseId || body.scheduleDose?.id) === row.id;
+      });
+      return { ...row, targetDate, record, current: false };
+    })
+    .sort((a, b) =>
+      a.targetDate && b.targetDate
+        ? a.targetDate.localeCompare(b.targetDate)
+        : Number(!!b.targetDate) - Number(!!a.targetDate),
+    );
+  const reached =
+    birthDate && birthDate <= today
+      ? entries
+          .map((entry) => entry.targetDate)
+          .filter((date) => date && date <= today)
+          .sort()
+          .at(-1)
+      : undefined;
+  return entries.map((entry) => ({
+    ...entry,
+    current: !!reached && entry.targetDate === reached && !entry.record,
+  }));
+}
 
 export type VaccinationMode = "history" | "administration" | "recommendation";
+export function nextScheduledVaccination(
+  rows: Row[],
+  birthDate: string,
+  today: string,
+  records: Row[],
+): VaccinationScheduleEntry | undefined {
+  const birth = vaccinationTargetDate(birthDate, { age: 0, ageUnit: "days" });
+  const day = vaccinationTargetDate(today, { age: 0, ageUnit: "days" });
+  if (!birth || !day || birth > day) return undefined;
+  return vaccinationScheduleRows(rows, birth, day, records).find(
+    (entry) => !entry.record && entry.targetDate && entry.targetDate >= day,
+  );
+}
+
 export const vaccinationFieldKey = (mode: VaccinationMode) =>
   mode === "administration"
     ? "vaccinationAdministrationFields"
@@ -117,9 +282,10 @@ export function vaccinationTargetDate(
   if (
     !birthDate ||
     !/^\d{4}-\d{2}-\d{2}$/.test(birthDate) ||
-    !Number.isInteger(row.age) ||
-    row.age < 0 ||
-    !vaccinationAgeUnits[row.ageUnit]
+    (!row.targetAge &&
+      (!Number.isInteger(row.age) ||
+        row.age < 0 ||
+        !vaccinationAgeUnits[row.ageUnit]))
   )
     return "";
   const date = new Date(birthDate + "T00:00:00Z");
@@ -128,22 +294,27 @@ export function vaccinationTargetDate(
     date.toISOString().slice(0, 10) !== birthDate
   )
     return "";
-  if (row.ageUnit === "days" || row.ageUnit === "weeks")
-    date.setUTCDate(
-      date.getUTCDate() + row.age * (row.ageUnit === "weeks" ? 7 : 1),
-    );
-  else {
+  const age = vaccinationAge(row);
+  if (
+    !Object.values(age).every(
+      (value) => Number.isInteger(value) && value >= 0,
+    ) ||
+    age.months > 11
+  )
+    return "";
+  {
     const day = date.getUTCDate();
     date.setUTCDate(1);
-    date.setUTCMonth(
-      date.getUTCMonth() + row.age * (row.ageUnit === "years" ? 12 : 1),
-    );
+    date.setUTCMonth(date.getUTCMonth() + age.years * 12 + age.months);
     const end = new Date(
       Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0),
     ).getUTCDate();
     date.setUTCDate(Math.min(day, end));
   }
-  return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : "";
+  date.setUTCDate(date.getUTCDate() + age.days);
+  return Number.isFinite(date.getTime()) && date.getUTCFullYear() <= 9999
+    ? date.toISOString().slice(0, 10)
+    : "";
 }
 
 export function vaccinationTemplateAnswer(

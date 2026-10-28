@@ -50,6 +50,9 @@ func (s *Service) visitVaccinationBody(ctx context.Context, tx *sql.Tx, in recor
 	if json.Unmarshal(in.Body, &body) != nil {
 		return nil, core.E("invalid_input", 400)
 	}
+	if err := checkScheduledVaccinationDuplicate(ctx, tx, in, source); err != nil {
+		return nil, err
+	}
 	if _, hasAmount := body["doseAmount"]; hasAmount || required(textField(body, "doseUnit")) {
 		if !positiveField(body, "doseAmount") || !required(textField(body, "doseUnit")) {
 			return nil, core.E("administration_dose_required", 400)
@@ -80,7 +83,33 @@ func (s *Service) visitVaccinationBody(ctx context.Context, tx *sql.Tx, in recor
 		return nil, core.E("invalid_date", 400)
 	}
 	body["administeredAt"], body["administeredDate"] = stamp, date
+	if body["scheduleConfirmation"] == true {
+		if answers, ok := body["answers"].(map[string]any); ok {
+			answers["administeredDate"] = date
+		}
+	}
 	return json.RawMessage(core.JSON(body)), nil
+}
+
+func checkScheduledVaccinationDuplicate(ctx context.Context, tx *sql.Tx, in recordInput, source string) error {
+	var body map[string]any
+	if json.Unmarshal(in.Body, &body) != nil {
+		return core.E("invalid_input", 400)
+	}
+	if dose := textField(body, "scheduleDoseId"); dose != "" {
+		root, err := staffFamilyRoot(ctx, tx, in.PatientID)
+		if err != nil {
+			return err
+		}
+		var duplicate bool
+		if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM records WHERE patient_id IN `+staffPatientFamily+` AND kind IN ('vaccination_administration','vaccination_history','vaccination') AND status='saved' AND id<>? AND COALESCE(NULLIF(json_extract(CASE WHEN json_valid(body) THEN body ELSE '{}' END,'$.scheduleDoseId'),''),json_extract(CASE WHEN json_valid(body) THEN body ELSE '{}' END,'$.scheduleDose.id'))=?)`, root, source, dose).Scan(&duplicate); err != nil {
+			return err
+		}
+		if duplicate {
+			return core.E("vaccination_already_recorded", 409)
+		}
+	}
+	return nil
 }
 
 func (s *Service) registerVaccinationEncounters(mux *http.ServeMux, mw core.Middleware) {

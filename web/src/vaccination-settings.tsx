@@ -3,56 +3,112 @@ import {
   AdministrationEditorLayout,
   AdministrationSummary,
   AdministrationStatus,
-  AdministrationSection,
 } from "./administration-design";
 import "./administration-catalogs.css";
 import { emptyDataText } from "./i18n";
 import { FormActionControls } from "./form-action-controls";
-import { useRef, useState, type FormEvent } from "react";
-import { ArrowDown, ArrowUp, Plus, Trash2, Syringe, Save } from "lucide-react";
-import { api, type Row } from "./api";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Plus, Trash2, Save } from "lucide-react";
+import { api, ApiError, type Row } from "./api";
 import { Card, useApp } from "./ui";
 import { useApplicationOperation } from "./application-access";
 import { useApplicationMutation } from "./application-access";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
-import { ExaminationSettings } from "./examination-settings";
-import { vaccinationAgeUnits } from "./vaccination-model";
+import {
+  vaccinationAge,
+  vaccinationAgeLabel,
+  sortVaccinationDoses,
+} from "./vaccination-model";
 import {
   FormRecordStateProvider,
   useFormRecordState,
 } from "./form-record-state";
 import "./vaccination.css";
 
+const doseUnits = [
+  ["ml", "ملليلتر (ml)", "Milliliter (ml)"],
+  ["mg", "مليجرام (mg)", "Milligram (mg)"],
+  ["mcg", "ميكروجرام (mcg)", "Microgram (mcg)"],
+  ["IU", "وحدة دولية (IU)", "International unit (IU)"],
+  ["unit", "وحدة", "Unit"],
+  ["drop", "نقطة", "Drop"],
+  ["dose", "جرعة", "Dose"],
+] as const;
+
+function doseUnitText(unit: string, ar: boolean): string {
+  const value = unit.trim();
+  if (!ar) return value;
+  const configured = doseUnits.find(
+    ([code]) => code.toLowerCase() === value.toLowerCase(),
+  );
+  return configured
+    ? configured[1].replace(/\s*\([^)]*\)$/, "")
+    : value.toLowerCase() === "cm"
+      ? "سنتيمتر"
+      : value;
+}
+
+function editableSchedule(schedule: Row): Row {
+  return {
+    ...schedule,
+    rows: (schedule.rows || []).map((row: Row) => ({
+      ...row,
+      targetAge: { ...vaccinationAge(row) },
+    })),
+  };
+}
+
+function storedDose(row: Row): Row {
+  const {
+    age: _age,
+    ageUnit: _unit,
+    targetAge: _target,
+    doseAmount,
+    doseUnit,
+    ...rest
+  } = row;
+  const age = vaccinationAge(row);
+  return {
+    ...rest,
+    targetAge: {
+      years: Number(age.years),
+      months: Number(age.months),
+      days: Number(age.days),
+    },
+    doseAmount:
+      doseAmount === "" || doseAmount == null ? undefined : Number(doseAmount),
+    doseUnit: doseUnit?.trim() || undefined,
+  };
+}
+
+function orderedDraftRows(
+  saved: Row[],
+  drafts: Row[],
+  committedId?: string,
+): Row[] {
+  const draftById = new Map(drafts.map((row) => [row.id, row]));
+  const savedIds = new Set(saved.map((row) => row.id));
+  return [
+    ...editableSchedule({ rows: saved }).rows.map((row: Row) =>
+      row.id === committedId ? row : draftById.get(row.id) || row,
+    ),
+    ...drafts.filter((row) => !savedIds.has(row.id)),
+  ];
+}
+
 export function VaccinationSettings({
   values,
-  section,
 }: {
   values: Row;
   section?: string;
 }) {
-  const { lang } = useApp(),
-    ar = lang === "ar";
-  const tab =
-    section === "schedule" || section === "recommendation"
-      ? section
-      : "administration";
   const version = values._versions?.clinicalMasterData || 0;
+  const { actor } = useApp();
   const parentRecord = useFormRecordState();
-  const tabKey =
-    tab === "schedule"
-      ? "vaccinationSchedule"
-      : tab === "administration"
-        ? "vaccinationAdministrationFields"
-        : "vaccinationRecommendationFields";
   const saved =
-    version > 0 && values.clinicalMasterData?.[tabKey] !== undefined;
+    version > 0 && values.clinicalMasterData?.vaccinationSchedule !== undefined;
   return (
     <div className="vaccination-settings">
-      <p className="muted">
-        {ar
-          ? "تحكّم في حقول النموذجين وأسماء التطعيمات والجرعات والأعمار في الجدول الذي يتبعه الطبيب. تحتفظ السجلات المحفوظة ببنودها الأصلية."
-          : "Configure both forms and the vaccines, doses and ages in the doctor's schedule. Saved records retain their original definitions."}
-      </p>
       <FormRecordStateProvider
         value={{
           saved,
@@ -60,20 +116,7 @@ export function VaccinationSettings({
           cancel: parentRecord?.cancel || (() => {}),
         }}
       >
-        {tab === "schedule" ? (
-          <VaccinationScheduleSettings
-            key={"schedule:" + version}
-            values={values}
-          />
-        ) : (
-          <ExaminationSettings
-            key={tab + ":" + version}
-            values={values}
-            vaccinationMode={
-              tab === "administration" ? "administration" : "recommendation"
-            }
-          />
-        )}
+        <VaccinationScheduleSettings key={actor?.id} values={values} />
       </FormRecordStateProvider>
     </div>
   );
@@ -86,26 +129,56 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
   const canAdd = useApplicationOperation("settings.create"),
     canEdit = useApplicationOperation("settings.manage"),
     canDelete = useApplicationOperation("settings.delete");
-  const original = values.clinicalMasterData?.vaccinationSchedule || {
-    nameAr: "",
-    nameEn: "",
-    notes: "",
-    rows: [],
-  };
-  const [schedule, setSchedule] = useState<Row>(original),
-    [selected, setSelected] = useState(original.rows?.[0]?.id),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  const submitting = useRef(false),
-    version = values._versions?.clinicalMasterData || 0;
-  const edit = useFormEditMode(
-    canEdit && version > 0,
-    JSON.stringify([actor?.id, accessRevision, version]),
-  );
-  const disabled = !writable || !online || busy || edit.locked;
+  const [stored, setStored] = useState(() => ({
+    value: values.clinicalMasterData || {},
+    version: values._versions?.clinicalMasterData || 0,
+  }));
+  const original = stored.value.vaccinationSchedule
+    ? {
+        ...stored.value.vaccinationSchedule,
+        rows: stored.value.vaccinationSchedule.rows || [],
+      }
+    : { nameAr: "", nameEn: "", notes: "", rows: [] };
+  const scheduleSaved =
+    stored.version > 0 && stored.value.vaccinationSchedule !== undefined;
+  const [schedule, setSchedule] = useState<Row>(() =>
+      editableSchedule(original),
+    ),
+    [selected, setSelected] = useState(
+      sortVaccinationDoses(original.rows)[0]?.id,
+    ),
+    [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
   const rows: Row[] = schedule.rows || [],
     row = rows.find((r) => r.id === selected);
   const existing = !!original.rows?.some((r: Row) => r.id === selected);
+  const doseEdit = useFormEditMode(
+    existing,
+    JSON.stringify([actor?.id, accessRevision, selected]),
+    undefined,
+    false,
+  );
+  const disabled = !writable || !online || busy;
+  const doseDisabled =
+    disabled || doseEdit.locked || (existing ? !canEdit : !canAdd);
+  const deleteDisabled =
+    disabled || doseEdit.closed || (existing ? !canDelete : !canAdd);
+  const dirty =
+    JSON.stringify(rows) !== JSON.stringify(editableSchedule(original).rows);
+  const incomingVersion = values._versions?.clinicalMasterData || 0;
+  useEffect(() => {
+    // Keep pending drafts on refresh. Their original version must still detect
+    // concurrent writes instead of silently overwriting another editor's work.
+    if (incomingVersion <= stored.version || busy || dirty) return;
+    const next = values.clinicalMasterData || {};
+    setStored({ value: next, version: incomingVersion });
+    setSchedule(editableSchedule(next.vaccinationSchedule || { rows: [] }));
+    setSelected((id: string) =>
+      next.vaccinationSchedule?.rows?.some((r: Row) => r.id === id)
+        ? id
+        : sortVaccinationDoses(next.vaccinationSchedule?.rows || [])[0]?.id,
+    );
+  }, [incomingVersion, values.clinicalMasterData, stored.version, busy, dirty]);
   const update = (key: string, value: any) =>
     setSchedule((s) => ({
       ...s,
@@ -115,15 +188,13 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
     }));
   const add = () => {
     if (!canAdd || busy || !online) return;
-    edit.begin();
     const next = {
       id: crypto.randomUUID(),
       nameAr: "",
       nameEn: "",
       doseAr: "",
       doseEn: "",
-      age: 0,
-      ageUnit: "months",
+      targetAge: { years: 0, months: 0, days: 0 },
       doseAmount: "",
       doseUnit: "",
       notes: "",
@@ -132,83 +203,135 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
     setSchedule((s) => ({ ...s, rows: [...s.rows, next] }));
     setSelected(next.id);
   };
-  const move = (offset: number) => {
-    const index = rows.findIndex((r) => r.id === selected);
-    if (
-      disabled ||
-      !canEdit ||
-      index < 0 ||
-      index + offset < 0 ||
-      index + offset >= rows.length
-    )
-      return;
-    const next = [...rows];
-    [next[index], next[index + offset]] = [next[index + offset], next[index]];
-    setSchedule((s) => ({ ...s, rows: next }));
-  };
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
-    if (disabled || submitting.current) return;
-    const invalid = rows.find(
-      (r) =>
-        !r.nameAr?.trim() ||
-        !r.nameEn?.trim() ||
-        !r.doseAr?.trim() ||
-        !r.doseEn?.trim() ||
-        !Number.isInteger(Number(r.age)) ||
-        Number(r.age) < 0 ||
-        Number(r.age) > 50000 ||
-        !vaccinationAgeUnits[r.ageUnit] ||
-        (r.doseAmount !== "" &&
-          r.doseAmount != null &&
-          (!(Number(r.doseAmount) > 0) || !r.doseUnit?.trim())) ||
-        ((r.doseAmount === "" || r.doseAmount == null) && r.doseUnit?.trim()),
+  const validDose = (r: Row) =>
+    !(
+      !r.nameAr?.trim() ||
+      !r.nameEn?.trim() ||
+      !r.doseAr?.trim() ||
+      !r.doseEn?.trim() ||
+      !["years", "months", "days"].every(
+        (part) =>
+          Number.isInteger(Number(r.targetAge[part])) &&
+          Number(r.targetAge[part]) >= 0,
+      ) ||
+      Number(r.targetAge.years) > 50000 ||
+      Number(r.targetAge.months) > 11 ||
+      Number(r.targetAge.days) > 350000 ||
+      (r.doseAmount !== "" &&
+        r.doseAmount != null &&
+        (!(Number(r.doseAmount) > 0) || !r.doseUnit?.trim())) ||
+      ((r.doseAmount === "" || r.doseAmount == null) && r.doseUnit?.trim())
     );
-    if (invalid) {
-      setSelected(invalid.id);
-      setError(
-        ar
-          ? "أكمل أسماء التطعيم والجرعة والعمر. عند إدخال مقدار الجرعة، أدخل مقدارًا موجبًا ووحدته."
-          : "Complete vaccine, dose and age fields. A dose amount must be positive and include its unit.",
-      );
-      return;
-    }
+  const persist = async (
+    next: Row,
+    message: string,
+  ): Promise<Row | undefined> => {
+    if (disabled || submitting.current) return;
     submitting.current = true;
     setBusy(true);
-    setError("");
     try {
-      const next = {
-        ...schedule,
-        rows: rows.map((r) => ({
-          ...r,
-          age: Number(r.age),
-          doseAmount:
-            r.doseAmount === "" || r.doseAmount == null
-              ? undefined
-              : Number(r.doseAmount),
-          doseUnit: r.doseUnit?.trim() || undefined,
-        })),
-      };
-      await api("/staff/settings/clinicalMasterData", "PUT", {
-        version,
-        value: { ...values.clinicalMasterData, vaccinationSchedule: next },
-      });
-      edit.end();
-      notify(ar ? "تم حفظ جدول التطعيمات" : "Vaccination schedule saved");
+      const result = await api<Row>(
+        "/staff/settings/clinicalMasterData",
+        "PUT",
+        {
+          version: stored.version,
+          value: { ...stored.value, vaccinationSchedule: next },
+        },
+      );
+      setStored({ value: result.value, version: result.version });
+      notify(message);
       changed();
+      return result.value.vaccinationSchedule;
     } catch (e) {
-      setError((e as Error).message);
+      const invalidData =
+        e instanceof ApiError &&
+        [
+          "invalid_configuration",
+          "invalid_settings",
+          "settings_invalid",
+        ].includes(e.code);
+      notify(
+        invalidData
+          ? ar
+            ? "تعذّر حفظ جدول التطعيمات. راجع بيانات الجرعات والأعمار المستهدفة، وتأكد من صحة مقدار الجرعة ووحدتها، ثم أعد الحفظ."
+            : "Could not save the vaccination schedule. Review the dose details and target ages, and check dose amounts and units, then try saving again."
+          : (e as Error).message,
+        true,
+      );
     } finally {
       submitting.current = false;
       setBusy(false);
     }
+  };
+  const saveDose = async (event: FormEvent) => {
+    event.preventDefault();
+    if (doseDisabled || !row) return;
+    if (!validDose(row)) {
+      notify(
+        ar
+          ? "لم يُحفظ التطعيم. أكمل أسماء التطعيم والجرعة بالعربية والإنجليزية، وأدخل عمرًا صحيحًا. عند إدخال مقدار الجرعة، يجب أن يكون موجبًا مع تحديد وحدتها."
+          : "The vaccine was not saved. Complete vaccine and dose names in Arabic and English and enter a valid target age. When specifying a dose amount, use a positive value and include its unit.",
+        true,
+      );
+      return;
+    }
+    const nextDose = storedDose(row);
+    const previous = original.rows?.find((r: Row) => r.id === row.id);
+    const savedDose =
+      previous &&
+      JSON.stringify(storedDose(previous)) === JSON.stringify(nextDose)
+        ? previous
+        : nextDose;
+    const next = await persist(
+      {
+        ...original,
+        rows: existing
+          ? original.rows.map((r: Row) => (r.id === row.id ? savedDose : r))
+          : [...original.rows, savedDose],
+      },
+      ar ? "تم حفظ بيانات التطعيم" : "Vaccine details saved",
+    );
+    if (!next) return;
+    setSchedule((draft) => ({
+      ...draft,
+      rows: orderedDraftRows(next.rows, draft.rows, row.id),
+    }));
+    doseEdit.end();
+  };
+  const cancelDose = () => {
+    const previous = editableSchedule(original).rows.find(
+      (r: Row) => r.id === selected,
+    );
+    const next = previous
+      ? rows.map((r) => (r.id === selected ? previous : r))
+      : rows.filter((r) => r.id !== selected);
+    setSchedule((draft) => ({ ...draft, rows: next }));
+    if (!previous) setSelected(sortVaccinationDoses(next)[0]?.id);
+    doseEdit.end();
+  };
+  const removeDose = async () => {
+    if (deleteDisabled) return;
+    if (
+      existing &&
+      !(await persist(
+        {
+          ...original,
+          rows: original.rows.filter((r: Row) => r.id !== selected),
+        },
+        ar ? "تم حذف التطعيم من الجدول" : "Vaccine removed from schedule",
+      ))
+    )
+      return;
+    const next = rows.filter((r) => r.id !== selected);
+    setSchedule((draft) => ({ ...draft, rows: next }));
+    setSelected(sortVaccinationDoses(next)[0]?.id);
+    doseEdit.end();
   };
   const text = (
     key: string,
     arLabel: string,
     enLabel: string,
     required = false,
-    root = false,
   ) => {
     const label = ar ? arLabel : enLabel;
     return (
@@ -220,45 +343,17 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
         <input
           placeholder={fieldPlaceholder(label, "text")}
           aria-label={label}
-          value={(root ? schedule : row)?.[key] || ""}
+          value={row?.[key] || ""}
           required={required}
           maxLength={300}
-          disabled={
-            disabled ||
-            (!canEdit &&
-              (root
-                ? !!values.clinicalMasterData?.vaccinationSchedule
-                : existing))
-          }
-          onChange={(e) =>
-            root
-              ? setSchedule((s) => ({ ...s, [key]: e.target.value }))
-              : update(key, e.target.value)
-          }
+          disabled={doseDisabled}
+          onChange={(e) => update(key, e.target.value)}
         />
       </label>
     );
   };
   return (
-    <Card
-      className="vaccination-schedule-settings"
-      title={
-        <>
-          <Syringe size={22} />
-          {ar ? "جدول التطعيمات" : "Vaccination schedule"}
-        </>
-      }
-    >
-      <p className="muted">
-        {ar
-          ? "أدخل الجدول الذي يعتمد عليه الطبيب. كل بند يمثل تطعيمًا وجرعة أو مرحلة في عمر محدد، ويمكن اختياره أثناء تسجيل التطعيم أو تحديد التطعيم القادم."
-          : "Enter the doctor's adopted schedule. Each entry defines a vaccine, dose or stage and target age, and can be selected in either vaccination form."}
-      </p>
-      {error && (
-        <div className="callout" role="alert">
-          {error}
-        </div>
-      )}
+    <Card className="vaccination-schedule-settings">
       <AdministrationSummary>
         <span>
           <strong>{rows.length}</strong>{" "}
@@ -269,112 +364,113 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
           {ar ? "مفعّلة" : "enabled"}
         </span>
       </AdministrationSummary>
-      <form className="admin-form" onSubmit={save}>
-        <div className="examination-definition-grid">
-          {text(
-            "nameAr",
-            "اسم الجدول بالعربية",
-            "Arabic schedule name",
-            false,
-            true,
-          )}
-          {text(
-            "nameEn",
-            "اسم الجدول بالإنجليزية",
-            "English schedule name",
-            false,
-            true,
-          )}
-        </div>
-        <label className="field">
-          <span>{ar ? "ملاحظات الجدول" : "Schedule notes"}</span>
-          <textarea
-            placeholder={fieldPlaceholder(
-              ar ? "ملاحظات الجدول" : "Schedule notes",
-              "textarea",
-            )}
-            aria-label={ar ? "ملاحظات الجدول" : "Schedule notes"}
-            value={schedule.notes || ""}
-            maxLength={20000}
-            disabled={
-              disabled ||
-              (!canEdit && !!values.clinicalMasterData?.vaccinationSchedule)
-            }
-            onChange={(e) =>
-              setSchedule((s) => ({ ...s, notes: e.target.value }))
-            }
-          />
-        </label>
+      <div className="admin-form">
         <AdministrationEditorLayout
           className="examination-builder"
           navigation={
-            <aside
-              className="examination-field-list"
-              aria-label={ar ? "جرعات الجدول" : "Schedule doses"}
-            >
-              {rows.map((r) => (
-                <button
-                  type="button"
-                  key={r.id}
-                  className={
-                    "vaccination-dose-choice" +
-                    (selected === r.id ? " active" : "")
-                  }
-                  aria-pressed={selected === r.id}
-                  onClick={() => setSelected(r.id)}
-                >
-                  <strong>
-                    {r[ar ? "nameAr" : "nameEn"] ||
-                      (ar ? "تطعيم جديد" : "New vaccine")}
-                  </strong>
-                  <span>
-                    {r[ar ? "doseAr" : "doseEn"] || "—"} · {r.age}{" "}
-                    {vaccinationAgeUnits[r.ageUnit]?.[ar ? 0 : 1]}
-                    {!r.enabled ? (ar ? " · غير مفعّل" : " · Disabled") : ""}
-                  </span>
-                </button>
-              ))}
+            <>
               <button
                 type="button"
+                className="primary vaccination-add-dose"
                 onClick={add}
                 disabled={!canAdd || busy || !online}
               >
-                <Plus size={17} />
+                <Plus size={18} aria-hidden="true" />
                 {ar ? "إضافة جرعة" : "Add dose"}
               </button>
-            </aside>
+              <aside
+                className="examination-field-list"
+                aria-label={ar ? "جرعات الجدول" : "Schedule doses"}
+                tabIndex={0}
+              >
+                {sortVaccinationDoses(rows).map((r) => {
+                  const name =
+                    r[ar ? "nameAr" : "nameEn"] ||
+                    (ar ? "تطعيم جديد" : "New vaccine");
+                  const stage = r[ar ? "doseAr" : "doseEn"] || "—";
+                  const age = vaccinationAgeLabel(r, ar, true);
+                  const amount =
+                    r.doseAmount !== "" &&
+                    r.doseAmount != null &&
+                    r.doseUnit?.trim()
+                      ? `${r.doseAmount} ${doseUnitText(r.doseUnit, ar)}`
+                      : "";
+                  const savedDose = original.rows.find(
+                    (item: Row) => item.id === r.id,
+                  );
+                  const unsaved =
+                    !savedDose ||
+                    JSON.stringify(storedDose(r)) !==
+                      JSON.stringify(storedDose(savedDose));
+                  return (
+                    <div
+                      key={r.id}
+                      className={
+                        "vaccination-dose-card" +
+                        (selected === r.id ? " active" : "")
+                      }
+                      data-dose-id={r.id}
+                    >
+                      <button
+                        type="button"
+                        className="vaccination-dose-choice"
+                        title={`${name}\n${[stage, age, amount].filter(Boolean).join(" · ")}`}
+                        aria-pressed={selected === r.id}
+                        disabled={busy}
+                        onClick={() => setSelected(r.id)}
+                      >
+                        <span className="vaccination-dose-card-title">
+                          <strong>{name}</strong>
+                          {unsaved && (
+                            <span
+                              className="vaccination-dose-unsaved"
+                              role="img"
+                              aria-label={ar ? "غير محفوظ" : "Unsaved"}
+                              title={
+                                ar ? "تغييرات غير محفوظة" : "Unsaved changes"
+                              }
+                            />
+                          )}
+                        </span>
+                        <span className="vaccination-dose-card-facts">
+                          <span>
+                            {stage} · {age}
+                          </span>
+                          {amount && (
+                            <>
+                              {" "}
+                              · <bdi dir="auto">{amount}</bdi>
+                            </>
+                          )}
+                        </span>
+                      </button>
+                      <div className="vaccination-dose-card-footer">
+                        <AdministrationStatus
+                          tone={r.enabled ? "success" : "neutral"}
+                        >
+                          {r.enabled
+                            ? ar
+                              ? "مفعّل"
+                              : "Enabled"
+                            : ar
+                              ? "غير مفعّل"
+                              : "Disabled"}
+                        </AdministrationStatus>
+                      </div>
+                    </div>
+                  );
+                })}
+              </aside>
+            </>
           }
         >
-          <div className="examination-definition">
+          <form
+            className="examination-definition"
+            onSubmit={saveDose}
+            aria-label={ar ? "بيانات التطعيم" : "Vaccine details"}
+          >
             {row ? (
               <>
-                <AdministrationSection
-                  className="administration-catalog-selected-heading"
-                  title={
-                    <span dir="auto">
-                      {row[ar ? "nameAr" : "nameEn"] ||
-                        (ar ? "تطعيم جديد" : "New vaccine")}
-                    </span>
-                  }
-                  actions={
-                    <AdministrationStatus
-                      tone={row.enabled ? "success" : "neutral"}
-                    >
-                      {row.enabled
-                        ? ar
-                          ? "مفعّل"
-                          : "Enabled"
-                        : ar
-                          ? "غير مفعّل"
-                          : "Disabled"}
-                    </AdministrationStatus>
-                  }
-                >
-                  <span className="muted">
-                    {row[ar ? "doseAr" : "doseEn"] || "—"} · {row.age}{" "}
-                    {vaccinationAgeUnits[row.ageUnit]?.[ar ? 0 : 1]}
-                  </span>
-                </AdministrationSection>
                 <div className="examination-definition-grid">
                   {text(
                     "nameAr",
@@ -400,41 +496,45 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                     "English dose / stage",
                     true,
                   )}
-                  <label className="field">
-                    <span>{ar ? "العمر المستهدف" : "Target age"}</span>
-                    <input
-                      placeholder={fieldPlaceholder(
-                        ar ? "العمر المستهدف" : "Target age",
-                        "number",
-                      )}
-                      aria-label={ar ? "العمر المستهدف" : "Target age"}
-                      type="number"
-                      min="0"
-                      max="50000"
-                      step="1"
-                      value={row.age}
-                      required
-                      disabled={disabled || (!canEdit && existing)}
-                      onChange={(e) => update("age", e.target.value)}
-                    />
-                  </label>
-                  <label className="field">
-                    <span>{ar ? "وحدة العمر" : "Age unit"}</span>
-                    <select
-                      aria-label={ar ? "وحدة العمر" : "Age unit"}
-                      value={row.ageUnit}
-                      disabled={disabled || (!canEdit && existing)}
-                      onChange={(e) => update("ageUnit", e.target.value)}
-                    >
-                      {Object.entries(vaccinationAgeUnits).map(
-                        ([id, names]) => (
-                          <option key={id} value={id}>
-                            {names[ar ? 0 : 1]}
-                          </option>
-                        ),
-                      )}
-                    </select>
-                  </label>
+                  <fieldset
+                    className="vaccination-target-age"
+                    disabled={doseDisabled}
+                  >
+                    <legend>
+                      {ar ? "العمر المستهدف" : "Target age"}
+                      <b className="required"> *</b>
+                    </legend>
+                    {(
+                      [
+                        ["years", "سنوات", "Years", 50000],
+                        ["months", "شهور", "Months", 11],
+                        ["days", "أيام", "Days", 350000],
+                      ] as const
+                    ).map(([part, arabic, english, max]) => (
+                      <label className="field" key={part}>
+                        <span>{ar ? arabic : english}</span>
+                        <input
+                          aria-label={ar ? arabic : english}
+                          placeholder={fieldPlaceholder(
+                            ar ? arabic : english,
+                            "number",
+                          )}
+                          type="number"
+                          min="0"
+                          max={max}
+                          step="1"
+                          required
+                          value={row.targetAge[part]}
+                          onChange={(event) =>
+                            update("targetAge", {
+                              ...row.targetAge,
+                              [part]: event.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                    ))}
+                  </fieldset>
                   <label className="field">
                     <span>{ar ? "مقدار الجرعة" : "Dose amount"}</span>
                     <input
@@ -447,11 +547,44 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                       min="0.0001"
                       step="any"
                       value={row.doseAmount ?? ""}
-                      disabled={disabled || (!canEdit && existing)}
+                      disabled={doseDisabled}
                       onChange={(e) => update("doseAmount", e.target.value)}
                     />
                   </label>
-                  {text("doseUnit", "وحدة الجرعة", "Dose unit")}
+                  <label className="field">
+                    <span>{ar ? "وحدة الجرعة" : "Dose unit"}</span>
+                    <select
+                      aria-label={ar ? "وحدة الجرعة" : "Dose unit"}
+                      value={row.doseUnit || ""}
+                      disabled={doseDisabled}
+                      required={row.doseAmount !== "" && row.doseAmount != null}
+                      onChange={(event) =>
+                        update("doseUnit", event.target.value)
+                      }
+                    >
+                      <option value="">
+                        {fieldPlaceholder(
+                          ar ? "وحدة الجرعة" : "Dose unit",
+                          "select",
+                        )}
+                      </option>
+                      {row.doseUnit &&
+                        !doseUnits.some(
+                          ([value]) => value === row.doseUnit,
+                        ) && (
+                          <option value={row.doseUnit}>
+                            {ar && row.doseUnit.trim().toLowerCase() === "cm"
+                              ? "سنتيمتر (cm)"
+                              : row.doseUnit}
+                          </option>
+                        )}
+                      {doseUnits.map(([value, arabic, english]) => (
+                        <option key={value} value={value}>
+                          {ar ? arabic : english}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 </div>
                 <label className="field">
                   <span>{ar ? "ملاحظات الجرعة" : "Dose notes"}</span>
@@ -463,51 +596,66 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                     aria-label={ar ? "ملاحظات الجرعة" : "Dose notes"}
                     value={row.notes || ""}
                     maxLength={20000}
-                    disabled={disabled || (!canEdit && existing)}
+                    disabled={doseDisabled}
                     onChange={(e) => update("notes", e.target.value)}
                   />
                 </label>
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={!!row.enabled}
-                    disabled={disabled || (!canEdit && existing)}
-                    onChange={(e) => update("enabled", e.target.checked)}
+                <button
+                  type="button"
+                  role="switch"
+                  className="vaccination-enabled-toggle"
+                  aria-label={ar ? "تفعيل التطعيم" : "Enable vaccine"}
+                  aria-checked={!!row.enabled}
+                  disabled={doseDisabled}
+                  onClick={() => update("enabled", !row.enabled)}
+                >
+                  <span
+                    className="vaccination-enabled-track"
+                    aria-hidden="true"
                   />
-                  {ar ? "مفعّل" : "Enabled"}
-                </label>
+                  <span>
+                    {row.enabled
+                      ? ar
+                        ? "مفعّل"
+                        : "Enabled"
+                      : ar
+                        ? "غير مفعّل"
+                        : "Disabled"}
+                  </span>
+                </button>
                 <div className="row-actions">
+                  {doseEdit.closed ? null : doseEdit.locked ? (
+                    <FormEditButton
+                      lang={lang}
+                      onClick={doseEdit.begin}
+                      disabled={!canEdit || disabled}
+                    />
+                  ) : (
+                    <>
+                      <button
+                        className="primary"
+                        type="submit"
+                        disabled={doseDisabled}
+                      >
+                        <Save size={17} />
+                        {ar ? "حفظ" : "Save"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={cancelDose}
+                      >
+                        {ar ? "إلغاء" : "Cancel"}
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
-                    disabled={disabled || !canEdit || rows[0]?.id === selected}
-                    onClick={() => move(-1)}
-                  >
-                    <ArrowUp size={17} />
-                    {ar ? "لأعلى" : "Move up"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={
-                      disabled ||
-                      !canEdit ||
-                      rows[rows.length - 1]?.id === selected
-                    }
-                    onClick={() => move(1)}
-                  >
-                    <ArrowDown size={17} />
-                    {ar ? "لأسفل" : "Move down"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={disabled || (!canDelete && existing)}
-                    onClick={() => {
-                      const next = rows.filter((r) => r.id !== selected);
-                      setSchedule((s) => ({ ...s, rows: next }));
-                      setSelected(next[0]?.id);
-                    }}
+                    disabled={deleteDisabled}
+                    onClick={removeDose}
                   >
                     <Trash2 size={17} />
-                    {ar ? "حذف الجرعة" : "Delete dose"}
+                    {ar ? "حذف" : "Delete"}
                   </button>
                 </div>
               </>
@@ -521,40 +669,15 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                 )}
               </p>
             )}
-          </div>
+          </form>
         </AdministrationEditorLayout>
         <div className="form-actions admin-form-actions">
-          <FormActionControls editing={!edit.locked} saved={edit.saved} />
-          {edit.closed ? null : edit.locked ? (
-            <FormEditButton
-              lang={lang}
-              onClick={edit.begin}
-              disabled={!canEdit || busy || !online}
-            />
-          ) : (
-            <>
-              <button className="primary" type="submit" disabled={disabled}>
-                <Save size={17} />
-                {ar ? "حفظ" : "Save"}
-              </button>
-              {edit.saved && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    setSchedule(original);
-                    setSelected(original.rows?.[0]?.id);
-                    setError("");
-                    edit.end();
-                  }}
-                >
-                  {ar ? "إلغاء" : "Cancel"}
-                </button>
-              )}
-            </>
-          )}
+          <FormActionControls
+            editing={!!row && !doseEdit.locked}
+            saved={scheduleSaved}
+          />
         </div>
-      </form>
+      </div>
     </Card>
   );
 }

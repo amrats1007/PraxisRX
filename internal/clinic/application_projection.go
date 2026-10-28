@@ -54,7 +54,7 @@ func projectReportApplications(actor core.Actor, data map[string]any) map[string
 	}
 	allowed := map[string]bool{"from": true, "to": true, "asOf": true, "sourceEventSequence": true}
 	groups := map[string][]string{
-		"report-visits":   {"visits", "patientVolume", "patientsRegistered", "appointmentCount", "cancelledAppointments", "noShows", "lateArrivals", "noShowRate", "unarrivedNoShows", "cancelledVisits"},
+		"report-visits":   {"visits", "patientVolume", "patientsRegistered", "appointmentCount", "cancelledAppointments", "noShows", "lateArrivals", "noShowRate", "unarrivedNoShows", "cancelledVisits", "visitsByDay", "visitsByStatus", "visitsByType", "appointmentsByStatus"},
 		"report-queue":    {"queue", "roomMinutes", "queueWaitMinutes", "waitingCount"},
 		"report-finance":  {"financial", "receiptsMinor", "refundsMinor", "chargesMinor", "allocationsMinor", "netAllocatedMinor", "outstandingMinor", "accountBalanceMinor", "unallocatedMinor", "netMinor"},
 		"report-clinical": {"diagnoses", "doctorWorkload", "vaccinations", "clinicAdministrations", "historyEntries", "recommendations"},

@@ -21,7 +21,6 @@ const applicationIds = [
   "medications",
   "examination",
   "medical-history",
-  "allergy-conditions",
   "vaccinations",
   "diagnoses",
   "investigations",
@@ -50,12 +49,6 @@ const applicationChildren: Record<string, string[]> = {
   administrators: ["Home", "Accounts & access", "New account"],
   vitals: ["Home", "Complaint", "Measurements & vital signs"],
   policies: ["Home", "Policy versions", "New policy version"],
-  vaccinations: [
-    "Home",
-    "Vaccination recording fields",
-    "Next vaccination fields",
-    "Vaccination schedule",
-  ],
 };
 
 const applicationSectionIds: Record<string, string[]> = {
@@ -65,7 +58,6 @@ const applicationSectionIds: Record<string, string[]> = {
   administrators: ["accounts", "new"],
   vitals: ["complaint", "measurements"],
   policies: ["versions", "new"],
-  vaccinations: ["administration", "recommendation", "schedule"],
 };
 
 const clinic = {
@@ -668,17 +660,17 @@ for (const lang of ["ar", "en"] as const) {
   });
 }
 
-test("the authorized administration directory contains exactly 30 applications in six groups", async ({
+test("the authorized administration directory contains exactly 29 applications in six groups", async ({
   page,
 }) => {
   const { requests } = await administration(page);
-  await expect(cards(page)).toHaveCount(30);
+  await expect(cards(page)).toHaveCount(29);
   await expect(page.locator(".administration-group")).toHaveCount(6);
   const ids = await cards(page).evaluateAll((elements) =>
     elements.map((element) => element.getAttribute("data-application-id")),
   );
   expect(ids.slice().sort()).toEqual(applicationIds.slice().sort());
-  expect(new Set(ids).size).toBe(30);
+  expect(new Set(ids).size).toBe(29);
   await expect(page.getByRole("banner")).toContainText("Synthetic clinic");
   await expect(page.getByRole("banner")).toContainText(
     "Administration workspace",
@@ -703,12 +695,12 @@ test("directory search filters applications and clearing it restores the full di
   });
   await search.fill("portal");
   await expect(application(page, "portal-capacity")).toBeVisible();
-  expect(await cards(page).count()).toBeLessThan(30);
+  expect(await cards(page).count()).toBeLessThan(29);
   await expect(application(page, "print-templates")).toHaveCount(0);
   await search.fill("synthetic-no-matching-application");
   await expect(cards(page)).toHaveCount(0);
   await search.fill("");
-  await expect(cards(page)).toHaveCount(30);
+  await expect(cards(page)).toHaveCount(29);
 });
 
 for (const lang of ["ar", "en"] as const) {
@@ -742,12 +734,12 @@ for (const lang of ["ar", "en"] as const) {
         timeout: 15000,
       });
       await expect(page).toHaveURL(/\/staff\/admin$/);
-      await expect(cards(page)).toHaveCount(30);
+      await expect(cards(page)).toHaveCount(29);
     }
     expect(protectedRequests(requests)).toEqual([]);
     await page.reload();
     await expect(page).toHaveURL(/\/staff\/admin$/);
-    await expect(cards(page)).toHaveCount(30);
+    await expect(cards(page)).toHaveCount(29);
   });
 }
 
@@ -779,7 +771,7 @@ test("every directory card opens its own canonical application", async ({
     } else await expect(navigation).toHaveCount(0);
     await page.goBack();
     await expect(page).toHaveURL(/\/staff\/admin$/);
-    await expect(cards(page)).toHaveCount(30);
+    await expect(cards(page)).toHaveCount(29);
   }
 });
 
@@ -813,12 +805,12 @@ for (const lang of ["ar", "en"] as const) {
         timeout: 15000,
       });
       await expect(page).toHaveURL(/\/staff\/admin$/);
-      await expect(cards(page)).toHaveCount(30);
+      await expect(cards(page)).toHaveCount(29);
     }
     expect(protectedRequests(requests)).toEqual([]);
     await page.reload();
     await expect(page).toHaveURL(/\/staff\/admin$/);
-    await expect(cards(page)).toHaveCount(30);
+    await expect(cards(page)).toHaveCount(29);
   });
 }
 
@@ -857,7 +849,7 @@ test("clinic navigation exposes only its own children and browser back restores 
   await expect(page).toHaveURL(/\/staff\/admin\/clinic$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/staff\/admin$/);
-  await expect(cards(page)).toHaveCount(30);
+  await expect(cards(page)).toHaveCount(29);
 });
 
 test("opening an application from the bottom of the directory starts at its header", async ({
@@ -1023,17 +1015,20 @@ test("a child section from another application cannot reach protected account da
   expect(protectedRequests(requests)).toEqual([]);
 });
 
-test("the retired allergen application cannot reopen through a deep link", async ({
-  page,
-}) => {
-  const { requests } = await administration(page, {
-    permissions: ["settings.manage"],
-    path: "/staff/admin/allergens",
-  });
-  await expect(page).toHaveURL(/\/staff\/admin$/);
-  await expect(application(page, "allergens")).toHaveCount(0);
-  expect(protectedRequests(requests)).toEqual([]);
-});
+for (const id of ["allergens", "allergy-conditions"])
+  for (const lang of ["ar", "en"] as const)
+    test(`${lang} retired ${id} application cannot reopen through a deep link`, async ({
+      page,
+    }) => {
+      const { requests } = await administration(page, {
+        permissions: ["settings.manage", `applications.${id}.open`],
+        lang,
+        path: `/staff/admin/${id}`,
+      });
+      await expect(page).toHaveURL(/\/staff\/admin$/);
+      await expect(application(page, id)).toHaveCount(0);
+      expect(protectedRequests(requests)).toEqual([]);
+    });
 
 for (const id of ["growth-metrics", "growth-references"]) {
   test(`retired ${id} redirects to integrated vitals without widening access`, async ({
@@ -1127,7 +1122,7 @@ for (const lang of ["ar", "en"] as const) {
         "dir",
         lang === "ar" ? "rtl" : "ltr",
       );
-      await expect(cards(page)).toHaveCount(30);
+      await expect(cards(page)).toHaveCount(29);
       const capture =
         test.info().project.name === "chromium" &&
         [390, 1440].includes(width) &&
@@ -1178,6 +1173,105 @@ test("a stock-only manager has no remaining administration applications", async 
   ).toBeVisible();
   expect(protectedRequests(requests)).toEqual([]);
 });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} investigation catalog shares categories and retains hidden legacy codes`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await page.setViewportSize({ width: ar ? 390 : 1440, height: 1000 });
+    const f = await administration(page, { lang });
+    f.settings.clinicalMasterData = {
+      investigations: [
+        {
+          id: "cbc",
+          nameAr: "صورة دم",
+          nameEn: "Blood count",
+          code: "OLD-CBC",
+          category: "Legacy category",
+          enabled: true,
+        },
+      ],
+      diagnoses: [
+        { id: "d", nameAr: "تشخيص", nameEn: "Diagnosis", enabled: true },
+      ],
+    };
+    f.settings._versions.clinicalMasterData = 2;
+    const retainedDiagnoses = structuredClone(
+      f.settings.clinicalMasterData.diagnoses,
+    );
+    await page.goto("/staff/admin/investigations");
+    await page
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await expect(
+      page.getByLabel(ar ? "الرمز الاختياري" : "Optional code", {
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByLabel(ar ? "التصنيف الاختياري" : "Optional category", {
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    const category = page.getByLabel(ar ? "الفئة" : "Category", {
+      exact: true,
+    });
+    await expect(category).toHaveValue("Legacy category");
+    await page
+      .getByRole("button", {
+        name: ar ? "إضافة فئة" : "Add category",
+        exact: true,
+      })
+      .click();
+    const dialog = page.getByRole("dialog");
+    await dialog
+      .getByLabel(ar ? "اسم الفئة" : "Category name", { exact: true })
+      .fill("وظائف القلب");
+    await dialog
+      .getByRole("button", { name: ar ? "إضافة" : "Add", exact: true })
+      .click();
+    await expect(dialog).toHaveCount(0);
+    await expect(category).toHaveValue("وظائف القلب");
+    await page
+      .getByRole("button", {
+        name: ar ? "إضافة فئة" : "Add category",
+        exact: true,
+      })
+      .click();
+    await dialog
+      .getByLabel(ar ? "اسم الفئة" : "Category name", { exact: true })
+      .fill("وظائف القلب");
+    await dialog
+      .getByRole("button", { name: ar ? "إضافة" : "Add", exact: true })
+      .click();
+    await expect(category.locator('option[value="وظائف القلب"]')).toHaveCount(
+      1,
+    );
+    await page
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect
+      .poll(() => f.requests.filter((r) => r.method === "PUT").length)
+      .toBe(1);
+    const saved = f.requests.find((r) => r.method === "PUT")!.body.value;
+    expect(saved.investigationCategories).toEqual(["وظائف القلب"]);
+    expect(saved.investigations[0]).toMatchObject({
+      code: "OLD-CBC",
+      category: "وظائف القلب",
+    });
+    expect(saved.diagnoses).toEqual(retainedDiagnoses);
+    await page.reload();
+    await expect(category).toHaveValue("وظائف القلب");
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.locator(".administration-application").screenshot({
+      path: test.info().outputPath(`investigation-categories-${lang}.png`),
+    });
+  });
 
 test("catalog search keeps incomplete entries reachable and retains filtered records when saving", async ({
   page,

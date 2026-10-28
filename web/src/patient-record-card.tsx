@@ -45,7 +45,11 @@ export function PatientRecordBody({
     return (
       <div className="record-body record-body-fields">
         {body.fields.map((field: Row) => (
-          <div key={field.id} data-field-type={field.type}>
+          <div
+            key={field.id}
+            data-field-type={field.type}
+            data-field-id={field.id}
+          >
             <strong>{examinationLabel(field, lang === "ar")}</strong>
             <p className="preserve-lines">
               {examinationAnswer(

@@ -92,7 +92,7 @@ func (s *Service) checkProposedAccess(ctx context.Context, q core.AccessQueryer,
 				rows.Close()
 				return nil, err
 			}
-			if id != "allergens" {
+			if id != "allergens" && id != "allergy-conditions" {
 				levels[id] = level
 			}
 		}

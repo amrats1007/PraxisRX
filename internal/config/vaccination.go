@@ -13,17 +13,24 @@ type VaccinationSchedule struct {
 }
 
 type VaccinationScheduleDose struct {
-	ID         string   `json:"id"`
-	NameAr     string   `json:"nameAr"`
-	NameEn     string   `json:"nameEn"`
-	DoseAr     string   `json:"doseAr"`
-	DoseEn     string   `json:"doseEn"`
-	Age        int      `json:"age"`
-	AgeUnit    string   `json:"ageUnit"`
-	DoseAmount *float64 `json:"doseAmount,omitempty"`
-	DoseUnit   string   `json:"doseUnit,omitempty"`
-	Notes      string   `json:"notes"`
-	Enabled    bool     `json:"enabled"`
+	ID         string          `json:"id"`
+	NameAr     string          `json:"nameAr"`
+	NameEn     string          `json:"nameEn"`
+	DoseAr     string          `json:"doseAr"`
+	DoseEn     string          `json:"doseEn"`
+	Age        int             `json:"age"`
+	AgeUnit    string          `json:"ageUnit,omitempty"`
+	TargetAge  *VaccinationAge `json:"targetAge,omitempty"`
+	DoseAmount *float64        `json:"doseAmount,omitempty"`
+	DoseUnit   string          `json:"doseUnit,omitempty"`
+	Notes      string          `json:"notes"`
+	Enabled    bool            `json:"enabled"`
+}
+
+type VaccinationAge struct {
+	Years  int `json:"years"`
+	Months int `json:"months"`
+	Days   int `json:"days"`
 }
 
 func (s VaccinationSchedule) Valid() bool {
@@ -36,10 +43,17 @@ func (s VaccinationSchedule) Valid() bool {
 			return false
 		}
 		seen[r.ID] = true
-		switch r.AgeUnit {
-		case "days", "weeks", "months", "years":
-		default:
-			return false
+		if r.TargetAge != nil {
+			a := r.TargetAge
+			if a.Years < 0 || a.Years > 50000 || a.Months < 0 || a.Months > 11 || a.Days < 0 || a.Days > 350000 {
+				return false
+			}
+		} else {
+			switch r.AgeUnit {
+			case "days", "weeks", "months", "years":
+			default:
+				return false
+			}
 		}
 		if r.DoseAmount != nil && (*r.DoseAmount <= 0 || math.IsNaN(*r.DoseAmount) || math.IsInf(*r.DoseAmount, 0) || strings.TrimSpace(r.DoseUnit) == "") {
 			return false

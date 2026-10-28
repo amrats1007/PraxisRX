@@ -40,7 +40,7 @@ func TestAllergenCatalogCannotChangeButSiblingSettingsPreserveIt(t *testing.T) {
 	}
 }
 
-func TestRetainedAllergenGrantsDoNotBreakAccountsOrRoles(t *testing.T) {
+func TestRetainedAllergyApplicationGrantsDoNotBreakAccountsOrRoles(t *testing.T) {
 	f := fixture(t)
 	owner := f.actor("owner", "staff", []string{"*"})
 	role := f.request(owner, "POST", "/api/v1/staff/access-roles", "role", `{"nameAr":"دور محفوظ","levels":{"patients":3}}`)
@@ -49,11 +49,13 @@ func TestRetainedAllergenGrantsDoNotBreakAccountsOrRoles(t *testing.T) {
 	created := f.request(owner, "POST", "/api/v1/staff/users", "worker", core.JSON(map[string]any{"portal": "staff", "username": "worker", "name": "Worker", "password": "OriginalPassword123!", "applicationAccess": map[string]any{"version": 0, "roleId": roleID, "overrides": map[string]int{}}}))
 	wantStatus(t, created, 200)
 	workerID := data(t, created)["user"].(map[string]any)["id"].(string)
-	if _, err := f.db.Exec(`INSERT INTO access_role_grants(role_id,application_id,level) VALUES(?,'allergens',5)`, roleID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.db.Exec(`INSERT INTO account_application_overrides(user_id,application_id,level) VALUES(?,'allergens',0)`, workerID); err != nil {
-		t.Fatal(err)
+	for _, id := range []string{"allergens", "allergy-conditions"} {
+		if _, err := f.db.Exec(`INSERT INTO access_role_grants(role_id,application_id,level) VALUES(?,?,5)`, roleID, id); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.db.Exec(`INSERT INTO account_application_overrides(user_id,application_id,level) VALUES(?,?,0)`, workerID, id); err != nil {
+			t.Fatal(err)
+		}
 	}
 	login := f.request(authClient{}, "POST", "/api/v1/staff/auth/login", "", `{"username":"worker","password":"OriginalPassword123!"}`)
 	wantStatus(t, login, 200)
@@ -71,7 +73,7 @@ func TestRetainedAllergenGrantsDoNotBreakAccountsOrRoles(t *testing.T) {
 		t.Fatal("role editor receives retired grants", levels, err)
 	}
 	var retained int
-	if err := f.db.QueryRow(`SELECT (SELECT COUNT(*) FROM access_role_grants WHERE application_id='allergens')+(SELECT COUNT(*) FROM account_application_overrides WHERE application_id='allergens')`).Scan(&retained); err != nil || retained != 2 {
+	if err := f.db.QueryRow(`SELECT (SELECT COUNT(*) FROM access_role_grants WHERE application_id IN ('allergens','allergy-conditions'))+(SELECT COUNT(*) FROM account_application_overrides WHERE application_id IN ('allergens','allergy-conditions'))`).Scan(&retained); err != nil || retained != 4 {
 		t.Fatal("reading access rewrote saved grants", retained, err)
 	}
 	// Existing roles remain assignable without reviving their retired grants.
@@ -79,4 +81,6 @@ func TestRetainedAllergenGrantsDoNotBreakAccountsOrRoles(t *testing.T) {
 	wantStatus(t, assigned, 200)
 	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/access-roles/"+roleID, "edit-role", core.JSON(map[string]any{"version": 1, "nameAr": "دور محدث", "levels": levels})), 200)
 	wantStatus(t, f.request(owner, "POST", "/api/v1/staff/access-roles", "retired-role", `{"nameAr":"غير صالح","levels":{"allergens":3}}`), 400)
+	wantStatus(t, f.request(owner, "POST", "/api/v1/staff/access-roles", "retired-assessments-role", `{"nameAr":"غير صالح","levels":{"allergy-conditions":3}}`), 400)
+	wantStatus(t, f.request(owner, "POST", "/api/v1/staff/application-access/allergy-conditions/close", "retired-assessments-close", `{"version":0}`), 404)
 }

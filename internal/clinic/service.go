@@ -315,6 +315,13 @@ func (s *Service) insertRecord(ctx context.Context, tx *sql.Tx, a core.Actor, in
 		if err := configuredVaccinationDate(in.Body, s.E.Now()); err != nil {
 			return nil, err
 		}
+		var body map[string]any
+		json.Unmarshal(in.Body, &body)
+		if body["scheduleConfirmation"] == true {
+			if err := checkScheduledVaccinationDuplicate(ctx, tx, in, source); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if in.Kind == "vaccination_administration" {
 		in.Body, normalizeErr = s.visitVaccinationBody(ctx, tx, in, source)
@@ -324,6 +331,11 @@ func (s *Service) insertRecord(ctx context.Context, tx *sql.Tx, a core.Actor, in
 	}
 	if err := validateClinical(in.Kind, string(in.Body)); err != nil {
 		return nil, err
+	}
+	if in.Kind == "followup" {
+		if err := validateFollowupDate(in.Body, s.E.Now()); err != nil {
+			return nil, err
+		}
 	}
 	restricted := false
 	if source != "" {

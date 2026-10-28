@@ -16,6 +16,31 @@ func positiveField(b map[string]any, k string) bool {
 	return ok && v > 0 && !math.IsNaN(v) && !math.IsInf(v, 0)
 }
 func clinicalDate(v string) bool { _, e := time.Parse("2006-01-02", v); return e == nil }
+func validateFollowupDate(raw json.RawMessage, now time.Time) error {
+	var body map[string]any
+	if err := json.Unmarshal(raw, &body); err != nil {
+		return core.E("invalid_clinical_body", 409)
+	}
+	date := textField(body, "targetDate")
+	if date == "" {
+		date = textField(body, "date")
+	}
+	// Legacy timeframe-only records remain readable and editable.
+	if date == "" {
+		return nil
+	}
+	if !clinicalDate(date) {
+		return core.E("invalid_date", 400)
+	}
+	loc, err := time.LoadLocation("Africa/Cairo")
+	if err != nil {
+		return err
+	}
+	if date <= now.In(loc).Format("2006-01-02") {
+		return core.E("followup_date_must_be_future", 400)
+	}
+	return nil
+}
 func validateProfile(p map[string]any) error {
 	if p == nil {
 		return core.E("invalid_profile", 400)

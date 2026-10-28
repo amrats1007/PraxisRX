@@ -1,11 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
+import { allAllowedHolidayAvailability } from "./helpers/holiday-availability-fixture";
 import {
   vaccinationEntries,
   vaccinationPreview,
 } from "../src/clinical-overview-model";
-import { defaultVaccinationFields } from "../src/vaccination-model";
 import {
   startLayoutSampling,
   finishLayoutSampling,
@@ -583,12 +583,14 @@ for (const lang of ["ar", "en"] as const)
       await page.setViewportSize({ width, height: 900 });
       const f = await fixture(page, {
         lang,
+        investigationCategories: ["وظائف القلب", "اختبارات الحساسية"],
         investigations: [
           {
             id: "cbc",
             nameAr: "صورة دم كاملة",
             nameEn: "Complete blood count",
             code: "CBC-5005",
+            category: "وظائف القلب",
             enabled: true,
           },
           {
@@ -703,9 +705,16 @@ for (const lang of ["ar", "en"] as const)
       );
       await expect(menu).toBeHidden();
       expect(f.writes).toHaveLength(0);
+      const category = request.getByLabel(ar ? "الفئة" : "Category", {
+        exact: true,
+      });
+      await expect(category).toHaveValue("وظائف القلب");
+      await expect(
+        category.locator('option[value="اختبارات الحساسية"]'),
+      ).toHaveCount(1);
       await request
         .getByLabel(ar ? "الفئة" : "Category", { exact: true })
-        .selectOption("laboratory");
+        .selectOption("اختبارات الحساسية");
       await request
         .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
         .click();
@@ -716,10 +725,11 @@ for (const lang of ["ar", "en"] as const)
           patientId: "p1",
           visitId: "v1",
           name: ar ? "صورة دم كاملة" : "Complete blood count",
-          category: "laboratory",
+          category: "اختبارات الحساسية",
         },
       });
       await expect(name).toHaveValue("");
+      await expect(category).toHaveValue("");
       await name.fill("Manually entered test");
       await expect(menu.getByRole("option")).toHaveCount(0);
       await expect(menu).toContainText(
@@ -3762,146 +3772,6 @@ for (const lang of ["ar", "en"] as const) {
     expect(f.writes).toEqual([]);
     expect(f.runtimeErrors).toEqual([]);
   });
-
-  test(`${lang} one vaccination form retains both sections across clinical tabs`, async ({
-    page,
-  }) => {
-    const ar = lang === "ar";
-    const f = await fixture(page, {
-      lang,
-      permissions: [
-        "patients.read",
-        "clinical.read",
-        "clinical.write",
-        "clinical.create",
-        "visits.finish",
-      ],
-    });
-    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
-    const vaccinationTab = page
-      .locator(".clinical-workflow-tabs")
-      .getByRole("button", { name: ar ? "تطعيم" : "Vaccination", exact: true });
-    await vaccinationTab.click();
-    const panel = page.locator("#clinical-tab-panel"),
-      given = panel.getByRole("region", {
-        name: ar ? "التطعيم المعطى" : "Given vaccination",
-        exact: true,
-      }),
-      next = panel.getByRole("region", {
-        name: ar ? "التطعيم القادم" : "Next vaccination",
-        exact: true,
-      });
-    await expect(panel.locator(".tabs")).toHaveCount(0);
-    await expect(panel.locator("form")).toHaveCount(1);
-    await given.locator('[name="history-vaccineName"]').fill("Given vaccine");
-    await expect(
-      given.locator('[name="history-source"], [name="history-evidenceNote"]'),
-    ).toHaveCount(0);
-    await expect(
-      given.locator('[name="history-administeredDate"]'),
-    ).toHaveValue("2026-10-17");
-    await expect(
-      given.locator('[name="history-administeredDate"]'),
-    ).toBeDisabled();
-    await next
-      .locator('[name="next-vaccineName"]')
-      .fill("Retained upcoming vaccine");
-    await next.locator('[name="next-doseAmount"]').fill("0.5");
-    await next.locator('[name="next-doseUnit"]').fill("ml");
-    await next.locator('[name="next-targetDate"]').fill("2026-11-17");
-    await next
-      .locator('[name="next-instructions"]')
-      .fill("Physician-entered recommendation");
-    await page
-      .locator(".clinical-workflow-tabs")
-      .getByRole("button", { name: ar ? "التشخيص" : "Diagnosis", exact: true })
-      .click();
-    await page.clock.setFixedTime(new Date("2026-10-18T07:30:00Z"));
-    await vaccinationTab.click();
-    await expect(
-      given.locator('[name="history-administeredDate"]'),
-    ).toHaveValue("2026-10-18");
-    await expect(given.locator('[name="history-vaccineName"]')).toHaveValue(
-      "Given vaccine",
-    );
-    await expect(next.locator('[name="next-vaccineName"]')).toHaveValue(
-      "Retained upcoming vaccine",
-    );
-    await expect(next.locator('[name="next-doseAmount"]')).toHaveValue("0.5");
-    await expect(next.locator('[name="next-targetDate"]')).toHaveValue(
-      "2026-11-17",
-    );
-    expect(f.writes).toEqual([]);
-    await page.route(
-      "**/api/v1/staff/vaccination-encounters",
-      async (route) => {
-        const body = route.request().postDataJSON();
-        f.writes.push({ path: "/staff/vaccination-encounters", body });
-        const record = (mode: "history" | "recommendation", part: any) => ({
-          id: "combined-" + mode,
-          patientId: "p1",
-          visitId: "v1",
-          kind:
-            mode === "history"
-              ? "vaccination_administration"
-              : "vaccination_recommendation",
-          status: "saved",
-          version: 1,
-          body: {
-            fields: defaultVaccinationFields(
-              mode === "history" ? "administration" : mode,
-            ).map((f) =>
-              mode === "recommendation" ? { ...f, required: false } : f,
-            ),
-            answers: part.body.answers,
-            ...part.body.answers,
-            vaccinationEncounterId: "combined",
-          },
-        });
-        await route.fulfill({
-          json: {
-            data: {
-              history: record("history", body.history),
-              next: record("recommendation", body.next),
-            },
-          },
-        });
-      },
-    );
-    await panel
-      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
-      .click();
-    await expect(
-      panel.getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true }),
-    ).toBeVisible();
-    expect(f.writes).toHaveLength(1);
-    expect(f.writes[0]).toMatchObject({
-      path: "/staff/vaccination-encounters",
-      body: {
-        mode: "administration",
-        history: { body: { answers: { vaccineName: "Given vaccine" } } },
-        next: {
-          body: {
-            answers: {
-              vaccineName: "Retained upcoming vaccine",
-              targetDate: "2026-11-17",
-              doseAmount: 0.5,
-            },
-          },
-        },
-      },
-    });
-    await expect(
-      panel.getByRole("button", {
-        name: ar ? "توقيع السجل" : "Sign record",
-        exact: true,
-      }),
-    ).toHaveCount(0);
-    await panel.screenshot({
-      path: test.info().outputPath(`combined-vaccination-${lang}.png`),
-    });
-    expect(f.runtimeErrors).toEqual([]);
-  });
 }
 
 test("room header timer does not substitute arrival time for missing or invalid room entry", async ({
@@ -3986,6 +3856,14 @@ for (const width of [390, 768, 1440])
     await page.setViewportSize({ width, height: 1100 });
     await fixture(page, { savedEncounters: true });
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    await expect(
+      page.locator('.clinical-room-list [data-visit-id="v1"]'),
+    ).toHaveAttribute("aria-pressed", "true", { timeout: 15000 });
+    await expect(page.locator("#clinical-tab-panel")).toHaveAttribute(
+      "aria-busy",
+      "false",
+      { timeout: 15000 },
+    );
     for (const name of ["الفحص الطبى", "التشخيص"]) {
       await page.getByRole("button", { name, exact: true }).click();
       await expect(
@@ -6092,6 +5970,13 @@ for (const width of [390, 1440])
         await expect(page.locator(".growth-panel")).toBeVisible();
         continue;
       }
+      if (tab === "تطعيم") {
+        await expect(history).toHaveCount(0);
+        await expect(
+          page.locator(".vaccination-patient-schedule"),
+        ).toBeVisible();
+        continue;
+      }
       await expect(history).not.toContainText("للعرض فقط");
       const strip = history
         .locator(".clinical-history-strip")
@@ -6905,6 +6790,89 @@ for (const lang of ["ar", "en"] as const)
     await rooms.locator('[data-visit-id="v1"]').click();
     await followup.click();
     await expect(notes).toHaveValue("");
+    expect(f.runtimeErrors).toEqual([]);
+  });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} follow-up rejects today and past dates and accepts tomorrow across a month boundary`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const f = await fixture(page, {
+      lang,
+      visitTypes: [
+        {
+          id: "review",
+          nameAr: "متابعة",
+          nameEn: "Review",
+          enabled: true,
+          doctorFollowup: true,
+        },
+      ],
+    });
+    // The server civil day wins over both the workstation and operating day.
+    await page.route("**/api/v1/staff/holidays/availability?**", (route) => {
+      const data = allAllowedHolidayAvailability(
+        new URL(route.request().url()),
+        "2026-10-31",
+      );
+      Object.assign(data, {
+        operatingDay: "2026-10-30",
+        dayBasis: "workday",
+        workdayConfigured: true,
+      });
+      return route.fulfill({ json: { data } });
+    });
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    await page
+      .getByRole("button", { name: ar ? "متابعة" : "Follow-up", exact: true })
+      .click();
+    const panel = page.locator("#clinical-tab-panel");
+    const date = panel.locator('[name="followupDate"]');
+    await panel
+      .getByRole("combobox", {
+        name: ar ? "نوع الزيارة" : "Visit type",
+        exact: true,
+      })
+      .selectOption("review");
+    await expect(date).toHaveAttribute("min", "2026-11-01");
+    for (const day of ["2026-10-30", "2026-10-31"]) {
+      await date.fill(day);
+      await expect(date).toHaveAttribute("aria-invalid", "true");
+      await panel
+        .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+        .click();
+      expect(f.writes).toHaveLength(0);
+    }
+    await panel
+      .getByRole("button", {
+        name: ar ? "فتح تقويم التاريخ" : "Open Date calendar",
+        exact: true,
+      })
+      .click();
+    await expect(page.locator('[data-day="2026-10-30"]')).toBeDisabled();
+    await expect(page.locator('[data-day="2026-10-31"]')).toBeDisabled();
+    await page.locator('[data-day="2026-11-01"]').click();
+    await panel
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect.poll(() => f.writes.length).toBe(1);
+    expect(f.writes[0].body.body.targetDate).toBe("2026-11-01");
+    await panel
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await date.fill("2026-10-31");
+    await expect(date).toHaveAttribute("aria-invalid", "true");
+    await panel
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    expect(f.writes).toHaveLength(1);
+    await date.fill("2026-11-02");
+    await panel
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect.poll(() => f.writes.length).toBe(2);
+    expect(f.writes[1].body.body.targetDate).toBe("2026-11-02");
     expect(f.runtimeErrors).toEqual([]);
   });
 
@@ -8136,6 +8104,7 @@ async function fixture(
     summaryProfile?: any;
     visitTypes?: any[];
     investigations?: any[];
+    investigationCategories?: string[];
     diagnosisCatalog?: any[];
   } = {},
 ) {
@@ -8889,6 +8858,7 @@ async function fixture(
             examinationFields: examinationFields.filter((x) => x.enabled),
             medicalHistoryFields: options.medicalHistoryFields,
             investigations: options.investigations,
+            investigationCategories: options.investigationCategories,
           },
         };
       else if (path === "/staff/reception/intake-settings")

@@ -7,11 +7,6 @@ import { PatientName } from "./patient-name";
 import { hasPermission } from "./workspace-model";
 import { useActiveWorkspaceRole } from "./active-workspace";
 import { api, download, field, list, children, type Row } from "./api";
-import {
-  AdministrationSection,
-  AdministrationToolbar,
-  useAdministrationDesign,
-} from "./administration-design";
 import "./administration-operations.css";
 import {
   Action,
@@ -19,7 +14,6 @@ import {
   Card,
   CommandForm,
   date,
-  day,
   Empty,
   Field,
   Rows,
@@ -28,14 +22,6 @@ import {
   useApp,
   useResource,
 } from "./ui";
-function ReactMetric({ label, value }: { label: string; value: any }) {
-  return (
-    <div>
-      <dt>{label}</dt>
-      <dd>{value ?? "—"}</dd>
-    </div>
-  );
-}
 export function Chat({ guardian = false }: { guardian?: boolean }) {
   const applicationWritable = useApplicationMutation("chat");
   const { t, lang, actor, accessRevision } = useApp();
@@ -454,251 +440,7 @@ export function Attachments({
     </details>
   );
 }
-export function Reports({ view }: { view?: "visits" | "queue" | "clinical" }) {
-  const { t, lang, notify, actor } = useApp();
-  const administrationDesign = useAdministrationDesign();
-  const Panel = administrationDesign ? AdministrationSection : Card;
-  const Toolbar = administrationDesign ? AdministrationToolbar : "div";
-  const [from, setFrom] = useState(day());
-  const [to, setTo] = useState(day());
-  const permitted = actor?.permissions.some(
-    (permission) => permission === "*" || permission === "reports.read",
-  );
-  const r = useResource<Row>(
-    !view || permitted ? "/staff/reports?from=" + from + "&to=" + to : null,
-  );
-  const show = (section: typeof view) => !view || view === section;
-  const metricKeys = [
-    ...(show("visits") ? ["visits", "noShows"] : []),
-    ...(show("queue") ? ["roomMinutes"] : []),
-  ];
-  const exportOptions: [string, string][] = !view
-    ? ["appointments", "visits"].map((key) => [key, t(key)])
-    : (
-        {
-          visits: [
-            ["appointments", lang === "ar" ? "المواعيد" : "Appointments"],
-            ["no-shows", lang === "ar" ? "عدم الحضور" : "No shows"],
-            ["visits", lang === "ar" ? "الزيارات" : "Visits"],
-            ["patient-volume", lang === "ar" ? "حجم المرضى" : "Patient volume"],
-          ],
-          queue: [
-            [
-              "queue",
-              lang === "ar"
-                ? "الانتظار واستخدام الغرفة"
-                : "Queue and room occupancy",
-            ],
-          ],
-          clinical: [
-            ["diagnoses", lang === "ar" ? "التشخيصات" : "Diagnoses"],
-            ["workload", lang === "ar" ? "عمل الأطباء" : "Physician workload"],
-            ["vaccinations", lang === "ar" ? "التطعيمات" : "Vaccinations"],
-          ],
-        } satisfies Record<NonNullable<typeof view>, [string, string][]>
-      )[view];
-  const content = (
-    <>
-      <Toolbar className="toolbar report-period-toolbar">
-        <label className="field">
-          <span>{lang === "ar" ? "من" : "From"}</span>
-          <input
-            type="date"
-            lang="en"
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          <span>{lang === "ar" ? "إلى" : "To"}</span>
-          <input
-            type="date"
-            lang="en"
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-          />
-        </label>
-        {administrationDesign && (
-          <p className="administration-operation-guidance">
-            {lang === "ar"
-              ? "تُحدّث النتائج تلقائيًا عند تغيير الفترة."
-              : "Results update automatically when the period changes."}
-          </p>
-        )}
-      </Toolbar>
-      <State resource={r}>
-        {metricKeys.length > 0 && (
-          <div className="metrics">
-            {metricKeys.map((k) => (
-              <Card key={k}>
-                <p>
-                  {
-                    (
-                      {
-                        visits: lang === "ar" ? "عدد الزيارات" : "Visits",
-                        noShows: lang === "ar" ? "عدم الحضور" : "No shows",
-                        roomMinutes:
-                          lang === "ar"
-                            ? "دقائق استخدام الغرفة"
-                            : "Room minutes",
-                      } as Row
-                    )[k]
-                  }
-                </p>
-                <strong>{r.data?.[k] ?? "—"}</strong>
-              </Card>
-            ))}
-          </div>
-        )}
-        <div
-          className={
-            administrationDesign ? "administration-report-results" : "grid two"
-          }
-        >
-          {show("queue") && (
-            <Panel
-              title={
-                lang === "ar"
-                  ? "الانتظار واستخدام الغرفة"
-                  : "Queue and room occupancy"
-              }
-            >
-              <dl className="details">
-                {[
-                  ["enteredCount", "دخل الغرفة", "Entered"],
-                  ["completedCount", "خرج من الغرفة", "Exited"],
-                  ["waitingCount", "ينتظر", "Waiting"],
-                  [
-                    "averageWaitMinutes",
-                    "متوسط الانتظار بالدقائق",
-                    "Average wait minutes",
-                  ],
-                  [
-                    "p95WaitMinutes",
-                    "المئين 95 للانتظار",
-                    "95th percentile wait",
-                  ],
-                  ["invalidIntervals", "فترات غير صحيحة", "Invalid intervals"],
-                ].map(([key, ar, en]) => (
-                  <ReactMetric
-                    key={key}
-                    label={lang === "ar" ? ar : en}
-                    value={r.data?.queue?.[key]}
-                  />
-                ))}
-              </dl>
-            </Panel>
-          )}
-          {show("clinical") && (
-            <Panel
-              title={lang === "ar" ? "التشخيصات المسجلة" : "Saved diagnoses"}
-            >
-              <Rows
-                emptyContext="reportDiagnoses"
-                rows={list(r.data?.diagnoses)}
-                columns={[
-                  { key: "label", title: t("diagnosis") },
-                  { key: "stage", title: lang === "ar" ? "المرحلة" : "Stage" },
-                  {
-                    key: "count",
-                    title: lang === "ar" ? "عدد الزيارات" : "Visit count",
-                  },
-                ]}
-              />
-            </Panel>
-          )}
-          {show("clinical") && (
-            <Panel title={lang === "ar" ? "عمل الأطباء" : "Physician workload"}>
-              <Rows
-                emptyContext="reportDoctorWorkload"
-                rows={list(r.data?.doctorWorkload)}
-                columns={[
-                  { key: "actorName", title: t("name") },
-                  {
-                    key: "finishedVisits",
-                    title:
-                      lang === "ar" ? "كشوف منتهية" : "Finished consultations",
-                  },
-                  {
-                    key: "savedRecords",
-                    title: lang === "ar" ? "سجلات محفوظة" : "Saved records",
-                  },
-                ]}
-              />
-            </Panel>
-          )}
-          {show("clinical") && (
-            <Panel
-              title={
-                lang === "ar"
-                  ? "التطعيمات المنفذة في العيادة"
-                  : "Clinic vaccinations"
-              }
-            >
-              <Rows
-                emptyContext="reportVaccinations"
-                rows={list(r.data?.vaccinations?.byProduct)}
-                columns={[
-                  { key: "productName", title: t("name") },
-                  {
-                    key: "administrations",
-                    title: lang === "ar" ? "مرات التطعيم" : "Administrations",
-                  },
-                  { key: "units", title: lang === "ar" ? "الوحدات" : "Units" },
-                ]}
-              />
-              <p className="muted">
-                {lang === "ar" ? "سجلات تاريخية" : "Historical entries"}:{" "}
-                {r.data?.vaccinations?.historyEntries ?? "—"}
-              </p>
-            </Panel>
-          )}
-        </div>
-      </State>
-      <Panel title={lang === "ar" ? "تصدير التقرير" : "Export report"}>
-        <CommandForm
-          key={view || "all"}
-          submitLabel={lang === "ar" ? "تنزيل" : "Download"}
-          onSubmit={async (v) => {
-            await download(
-              "/staff/reports/export?format=" +
-                v.format +
-                "&report=" +
-                v.report +
-                "&from=" +
-                from +
-                "&to=" +
-                to,
-              `PraxisRX-${v.report}-${from}.${v.format}`,
-            );
-            notify(t("success"));
-          }}
-        >
-          <Field
-            name="report"
-            label={t("reports")}
-            required
-            options={exportOptions.map(([value, label]) => ({ value, label }))}
-          />
-          <Field
-            name="format"
-            label={lang === "ar" ? "صيغة الملف" : "File format"}
-            required
-            options={["pdf", "docx", "xlsx"].map((k) => ({
-              value: k,
-              label: k.toUpperCase(),
-            }))}
-          />
-        </CommandForm>
-      </Panel>
-    </>
-  );
-  return administrationDesign ? (
-    <div className="administration-reports">{content}</div>
-  ) : (
-    content
-  );
-}
+export { Reports } from "./reports";
 export function GuardianChildren() {
   const { t, lang, navigate, workflowContext } = useApp();
   const r = useResource<any>("/guardian/children");

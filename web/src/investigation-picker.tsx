@@ -11,7 +11,13 @@ const searchable = (value: string) =>
     .replace(/ى/g, "ي")
     .toLocaleLowerCase();
 
-export function InvestigationPicker() {
+export function InvestigationPicker({
+  onSelect,
+  onReset,
+}: {
+  onSelect?: (item: Row) => void;
+  onReset?: () => void;
+}) {
   const { lang, t } = useApp(),
     ar = lang === "ar";
   const catalog = useResource<Row>("/staff/clinical-master-data");
@@ -41,6 +47,7 @@ export function InvestigationPicker() {
         "",
     );
   const choose = (item: Row) => {
+    onSelect?.(item);
     setQuery(displayName(item));
     setActive(-1);
     setOpen(false);
@@ -49,13 +56,14 @@ export function InvestigationPicker() {
   useEffect(() => {
     const form = input.current?.form;
     const reset = () => {
+      onReset?.();
       setQuery("");
       setOpen(false);
       setActive(-1);
     };
     form?.addEventListener("reset", reset);
     return () => form?.removeEventListener("reset", reset);
-  }, []);
+  }, [onReset]);
   useEffect(() => {
     if (!open) return;
     const dismiss = (event: PointerEvent) => {

@@ -183,6 +183,10 @@ export const clinicalEmptyMessages = {
     "لم يُسجل تطعيم قادم.",
     "No next vaccination has been recorded.",
   ],
+  clinicalNoUnrecordedNextVaccination: [
+    "لا يوجد تطعيم قادم غير مسجّل الإعطاء.",
+    "No upcoming vaccination remains unrecorded.",
+  ],
   clinicalFollowupTypes: [
     "لا توجد أنواع زيارات متاحة لمتابعة الطبيب. فعّل «متاح لمتابعة الطبيب» في «أنواع الزيارات».",
     "No visit types are available for doctor follow-up. Enable “Available for doctor follow-up” in “Visit types”.",

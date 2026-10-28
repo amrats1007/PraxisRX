@@ -87,7 +87,6 @@
   :is(
     .medication-catalog-item.active,
     .examination-field-card.active,
-    .vaccination-dose-choice[aria-pressed="true"],
     .growth-standards-reference-list > button[aria-pressed="true"],
     .vitals-settings-list li[data-selected="true"]
   ) {
@@ -102,7 +101,6 @@
   :is(
     .medication-catalog-item.active,
     .examination-field-card.active,
-    .vaccination-dose-choice[aria-pressed="true"],
     .growth-standards-reference-list > button[aria-pressed="true"],
     .vitals-settings-list li[data-selected="true"]
   ) {
@@ -244,4 +242,20 @@
   .administration-application .growth-standards-table-select .field {
     min-inline-size: 0;
   }
+}
+.investigation-category-field {
+  grid-column: 1 / -1;
+}
+.investigation-category-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.investigation-category-control select {
+  flex: 1;
+  min-width: 0;
+}
+.investigation-category-control button {
+  flex-shrink: 0;
 }

@@ -3,7 +3,7 @@ import { emptyDataText } from "./i18n";
 import { hasOperation, resourceAccess } from "./permissions";
 import { useEffect, useRef, useState } from "react";
 import { ConfiguredVaccination } from "./vaccination-documentation";
-import { VaccinationEncounter } from "./vaccination-encounter";
+import { VaccinationScheduleEncounter } from "./vaccination-schedule-encounter";
 import {
   CirclePlus,
   ClipboardList,
@@ -1005,11 +1005,15 @@ export function VaccineDocumentation({
   patientId,
   visitId,
   birthDate,
+  patientName,
+  patientNumber,
   showTitle = true,
 }: {
   patientId: string;
   visitId: string;
   birthDate?: string;
+  patientName?: string;
+  patientNumber?: string | number;
   showTitle?: boolean;
 }) {
   const { lang } = useApp();
@@ -1019,11 +1023,13 @@ export function VaccineDocumentation({
         showTitle ? (lang === "ar" ? "التطعيمات" : "Vaccinations") : undefined
       }
     >
-      <VaccinationEncounter
+      <VaccinationScheduleEncounter
         key={patientId + "|" + visitId}
         patientId={patientId}
         visitId={visitId}
         birthDate={birthDate}
+        patientName={patientName}
+        patientNumber={patientNumber}
       />
     </Card>
   );

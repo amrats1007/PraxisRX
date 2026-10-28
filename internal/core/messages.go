@@ -6,6 +6,7 @@ func init() {
 		codes  []string
 		ar, en string
 	}{
+		{[]string{"report_invalid_timestamps"}, "تعذر إعداد التقرير لوجود توقيت غير صالح في البيانات المسجلة", "The report could not be prepared because saved data contains an invalid timestamp"},
 		{[]string{"clinic_holiday"}, "هذا الإجراء غير مسموح في يوم أجازة العيادة", "This action is unavailable on a clinic holiday"},
 		{[]string{"guardian_portal_disabled"}, "بوابة ولي الأمر غير متاحة حاليًا", "Guardian portal is currently unavailable"},
 		{[]string{"application_access_required"}, "حدد التطبيقات ومستوى الصلاحية لكل تطبيق للحساب الجديد", "Choose the applications and each application's access level for this new account"},
@@ -65,6 +66,9 @@ func init() {
 		{[]string{"slot_unavailable", "appointment_unavailable"}, "الموعد لم يعد متاحاً؛ حدّث القائمة واختر فترة أخرى", "Refresh availability and choose another time slot"},
 		{[]string{"daily_visit_limit"}, "اكتمل العدد المحدد للزيارات في هذا اليوم أو لهذا النوع من الزيارات؛ اختر يوماً آخر أو تواصل مع فريق العيادة", "The daily or visit-type booking count is full; choose another day or contact the clinic"},
 		{[]string{"portal_booking_limit"}, "اكتمل العدد المحدد لحجوزات البوابة لهذا اليوم أو نوع الزيارة، أو للحجوزات القادمة؛ اختر يوماً آخر أو تواصل مع فريق العيادة", "The portal daily, visit-type, or upcoming booking limit has been reached; choose another day or contact the clinic"},
+		{[]string{"followup_date_must_be_future"}, "اختر تاريخًا بعد اليوم لموعد المتابعة؛ أقرب موعد هو غدًا بتوقيت القاهرة", "Choose a follow-up date after today; the earliest date is tomorrow in Cairo"},
+		{[]string{"vaccination_product_lot_required"}, "أدخل نوع التطعيم أو اسمه التجاري ورقم التشغيلة", "Enter the actual vaccine type or trade name and lot number"},
+		{[]string{"vaccination_already_recorded"}, "هذه الجرعة مسجّلة للمريض بالفعل؛ راجع سجل التطعيمات", "This schedule dose is already recorded for this patient; review vaccination history"},
 		{[]string{"slot_grid", "invalid_time", "past_appointment", "clinic_closed", "walkin_same_day_required"}, "اختر وقتاً متاحاً ضمن مواعيد عمل العيادة؛ تسجيل الحضور المباشر يكون لليوم الحالي", "Choose an available clinic session; walk-in attendance must be recorded for today"},
 		{[]string{"booking_review_required"}, "أرسل طلب حجز لمراجعة الاستقبال؛ الوقت لا يتأكد قبل الموافقة", "Submit a booking request for reception review; the time is confirmed only after approval"},
 		{[]string{"booking_request_not_pending"}, "الطلب لم يعد معلقًا؛ راجع حالته الحالية والموعد المرتبط به", "Review the current request and linked appointment; this request is no longer pending"},

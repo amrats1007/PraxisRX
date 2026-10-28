@@ -76,7 +76,6 @@ for (const application of [
   "medications",
   "examination",
   "medical-history",
-  "allergy-conditions",
   "vaccinations",
   "diagnoses",
   "investigations",

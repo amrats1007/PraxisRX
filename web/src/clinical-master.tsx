@@ -2,7 +2,12 @@ import { fieldPlaceholder } from "./field-placeholder";
 import { useApplicationOperation } from "./application-access";
 import { useState } from "react";
 import { api, type Row, list } from "./api";
-import { Card, CommandForm, useApp, useResource } from "./ui";
+import { Card, CommandForm, Field, useApp, useResource } from "./ui";
+import Modal from "./modal";
+import {
+  investigationCategories,
+  investigationCategoryLabel,
+} from "./investigation-categories";
 import {
   AdministrationSection,
   AdministrationStatus,
@@ -47,6 +52,8 @@ export function MasterDataSettings({
     canDelete = useApplicationOperation("settings.delete");
   const [catalog, setCatalog] = useState<Row>(values.clinicalMasterData || {});
   const [search, setSearch] = useState("");
+  const [newCategoryFor, setNewCategoryFor] = useState<string | null>(null);
+  const [newCategoryName, setNewCategoryName] = useState("");
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set());
   const [category, setCategory] = useState(
     ["medications", "diagnoses", "investigations"].includes(
@@ -63,6 +70,9 @@ export function MasterDataSettings({
   const activeCategory =
     isolated && names[initialCategory || ""] ? initialCategory! : category;
   const items = list(catalog[activeCategory]);
+  const categorySettings = Array.isArray(catalog.investigationCategories)
+    ? { investigationCategories: catalog.investigationCategories }
+    : {};
   const query = search.trim().toLocaleLowerCase();
   // Keep incomplete and edited entries visible so validation and editing stay usable.
   // Filtering affects presentation only; every row remains in this form and payload.
@@ -138,8 +148,12 @@ export function MasterDataSettings({
             onChange={(event) => setSearch(event.target.value)}
             placeholder={
               lang === "ar"
-                ? "الاسم أو الرمز أو التصنيف"
-                : "Name, code or category"
+                ? activeCategory === "investigations"
+                  ? "الاسم أو الفئة"
+                  : "الاسم أو الرمز أو التصنيف"
+                : activeCategory === "investigations"
+                  ? "Name or category"
+                  : "Name, code or category"
             }
           />
         </label>
@@ -176,10 +190,14 @@ export function MasterDataSettings({
             value: isolated
               ? {
                   ...values.clinicalMasterData,
+                  ...(activeCategory === "investigations"
+                    ? categorySettings
+                    : {}),
                   [activeCategory]: list(catalog[activeCategory]),
                 }
               : {
                   ...values.clinicalMasterData,
+                  ...categorySettings,
                   ...Object.fromEntries(
                     Object.keys(names).map((key) => [key, list(catalog[key])]),
                   ),
@@ -215,7 +233,10 @@ export function MasterDataSettings({
                 }
               >
                 <div className="administration-catalog-entry-fields">
-                  {["nameAr", "nameEn", "code", "category"].map((key) => (
+                  {(activeCategory === "investigations"
+                    ? ["nameAr", "nameEn"]
+                    : ["nameAr", "nameEn", "code", "category"]
+                  ).map((key) => (
                     <label className="field" key={key}>
                       <span>
                         {key === "nameAr"
@@ -275,6 +296,57 @@ export function MasterDataSettings({
                       />
                     </label>
                   ))}
+                  {activeCategory === "investigations" && (
+                    <div className="field investigation-category-field">
+                      <span>{lang === "ar" ? "الفئة" : "Category"}</span>
+                      <div className="investigation-category-control">
+                        <select
+                          aria-label={lang === "ar" ? "الفئة" : "Category"}
+                          value={item.category || ""}
+                          disabled={
+                            !canEdit &&
+                            list(
+                              values.clinicalMasterData?.investigations,
+                            ).some((v) => v.id === item.id)
+                          }
+                          onFocus={() => pin(item.id)}
+                          onChange={(event) =>
+                            update(index, "category", event.target.value)
+                          }
+                        >
+                          <option value="">
+                            {lang === "ar" ? "اختر الفئة" : "Select category"}
+                          </option>
+                          {investigationCategories(catalog, item.category).map(
+                            (value) => (
+                              <option key={value} value={value}>
+                                {investigationCategoryLabel(
+                                  value,
+                                  lang === "ar",
+                                )}
+                              </option>
+                            ),
+                          )}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={
+                            !canAdd ||
+                            (!canEdit &&
+                              list(
+                                values.clinicalMasterData?.investigations,
+                              ).some((v) => v.id === item.id))
+                          }
+                          onClick={() => {
+                            setNewCategoryName("");
+                            setNewCategoryFor(item.id);
+                          }}
+                        >
+                          {lang === "ar" ? "إضافة فئة" : "Add category"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   <label className="check">
                     <input
                       type="checkbox"
@@ -354,6 +426,62 @@ export function MasterDataSettings({
           </button>
         </div>
       </CommandForm>
+      {newCategoryFor !== null && (
+        <Modal
+          title={lang === "ar" ? "إضافة فئة" : "Add category"}
+          closeLabel={lang === "ar" ? "إغلاق" : "Close"}
+          onClose={() => setNewCategoryFor(null)}
+        >
+          <form
+            className="form-grid"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const name = newCategoryName.trim();
+              if (!name || !canAdd) return;
+              const existing = investigationCategories(catalog).find(
+                (value) =>
+                  value.toLocaleLowerCase() === name.toLocaleLowerCase(),
+              );
+              setCatalog((current) => ({
+                ...current,
+                ...(existing
+                  ? {}
+                  : {
+                      investigationCategories: [
+                        ...(current.investigationCategories || []),
+                        name,
+                      ],
+                    }),
+                investigations: list(current.investigations).map((item) =>
+                  item.id === newCategoryFor
+                    ? { ...item, category: existing || name }
+                    : item,
+                ),
+              }));
+              pin(newCategoryFor);
+              setNewCategoryFor(null);
+            }}
+          >
+            <Field
+              name="categoryName"
+              label={lang === "ar" ? "اسم الفئة" : "Category name"}
+              required
+              maxLength={100}
+              onValue={setNewCategoryName}
+            />
+            <p className="muted wide">
+              {lang === "ar"
+                ? "تُحفظ الفئة الجديدة عند حفظ القائمة."
+                : "The new category is saved with the catalog."}
+            </p>
+            <div className="form-actions wide">
+              <button type="submit" className="primary">
+                {lang === "ar" ? "إضافة" : "Add"}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </Card>
   );
 }

@@ -10,6 +10,10 @@ import {
 } from "./external-result-form";
 import { ClinicalTestOrder } from "./clinical-test-order";
 import { InvestigationPicker } from "./investigation-picker";
+import {
+  investigationCategories,
+  investigationCategoryLabel,
+} from "./investigation-categories";
 import { Card, CommandForm, Field, State, useApp, useResource } from "./ui";
 import { LocalizedDateTime } from "./localized-date-time";
 import { previousVisitTestOrders } from "./test-order-history";
@@ -69,7 +73,6 @@ export function ClinicalInvestigations({
                 data-empty-state="true"
                 className="clinical-investigations-empty muted"
               >
-                <FlaskConical size={28} aria-hidden="true" />
                 <p>
                   {emptyDataText(
                     ar,
@@ -184,7 +187,6 @@ export function ClinicalInvestigations({
                 data-empty-state="true"
                 className="clinical-investigations-empty muted"
               >
-                <FileText size={28} aria-hidden="true" />
                 <p>{emptyDataText(ar, "clinicalPatientExternalResults")}</p>
               </div>
             )}
@@ -209,6 +211,12 @@ export function TestRequestForm({
 }) {
   const { actor, lang, t } = useApp(),
     ar = lang === "ar";
+  const [category, setCategory] = useState("");
+  const catalog = useResource<Row>(
+    hasPermission(actor, "clinical.create")
+      ? "/staff/clinical-master-data"
+      : null,
+  );
   if (!hasPermission(actor, "clinical.create")) return null;
   return (
     <Card
@@ -244,16 +252,34 @@ export function TestRequestForm({
           })
         }
       >
-        <InvestigationPicker />
-        <Field
-          name="category"
-          label={ar ? "الفئة" : "Category"}
-          required
-          options={["laboratory", "imaging", "other"].map((value) => ({
-            value,
-            label: t(value),
-          }))}
+        <InvestigationPicker
+          onSelect={(item) => setCategory(item.category || "")}
+          onReset={() => setCategory("")}
         />
+        <label className="field">
+          <span>
+            {ar ? "الفئة" : "Category"}{" "}
+            <b className="required" aria-hidden="true">
+              *
+            </b>
+          </span>
+          <select
+            name="category"
+            aria-label={ar ? "الفئة" : "Category"}
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+            required
+          >
+            <option value="">{ar ? "اختر الفئة" : "Select category"}</option>
+            {investigationCategories(catalog.data?.value, category).map(
+              (value) => (
+                <option key={value} value={value}>
+                  {investigationCategoryLabel(value, ar)}
+                </option>
+              ),
+            )}
+          </select>
+        </label>
         <Field name="instructions" label={t("notes")} type="textarea" />
       </CommandForm>
     </Card>

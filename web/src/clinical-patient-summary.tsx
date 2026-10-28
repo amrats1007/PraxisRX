@@ -131,11 +131,13 @@ export function EmptyClinicalPatientSummary() {
 export function ClinicalPatientSummary({
   patientId,
   visit,
+  birthDate = "",
   visitHistory,
   tests,
 }: {
   patientId: string;
   visit?: Row;
+  birthDate?: string;
   visitHistory: SummaryHistoryResource;
   tests: ReturnType<typeof useResource<Row[]>>;
 }) {
@@ -374,6 +376,7 @@ export function ClinicalPatientSummary({
       <ClinicalFollowupSummary
         patientId={patientId}
         visit={currentVisit}
+        birthDate={birthDate}
         visitHistory={visitHistory}
         tests={tests}
         onOpenOrder={setOrder}

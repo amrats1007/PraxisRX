@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/misktech/praxisrx/internal/clinic"
 	"github.com/misktech/praxisrx/internal/core"
+	"strconv"
 	"time"
 )
 
@@ -15,7 +16,7 @@ func (s *Service) exportReport(ctx context.Context, kind string, start, end time
 	if actor := core.ActorFrom(ctx); actor.ApplicationLevels != nil {
 		application := ""
 		switch kind {
-		case "visits", "appointments", "no-shows", "noShows", "patient-volume", "patientVolume":
+		case "visits", "appointments", "no-shows", "noShows", "patient-volume", "patientVolume", "daily-visits":
 			application = "report-visits"
 		case "queue":
 			application = "report-queue"
@@ -94,7 +95,7 @@ func (s *Service) exportReport(ctx context.Context, kind string, start, end time
 		}
 		return title + " (" + from + " - " + to + ")", heads, data, rows.Err()
 	}
-	known := map[string]bool{"diagnoses": true, "vaccinations": true, "inventory": true, "stock-movements": true, "stockMovements": true, "stock-flow": true, "discrepancies": true, "workload": true, "doctorWorkload": true, "patient-volume": true, "patientVolume": true, "queue": true, "financial": true}
+	known := map[string]bool{"daily-visits": true, "diagnoses": true, "vaccinations": true, "inventory": true, "stock-movements": true, "stockMovements": true, "stock-flow": true, "discrepancies": true, "workload": true, "doctorWorkload": true, "patient-volume": true, "patientVolume": true, "queue": true, "financial": true}
 	if !known[kind] {
 		return "", nil, nil, core.E("invalid_report", 400)
 	}
@@ -108,6 +109,12 @@ func (s *Service) exportReport(ctx context.Context, kind string, start, end time
 		for _, item := range list {
 			row := []string{}
 			for _, key := range keys {
+				if key == "doseAmount" {
+					if amount, ok := item[key].(float64); ok {
+						row = append(row, strconv.FormatFloat(amount, 'f', -1, 64))
+						continue
+					}
+				}
 				row = append(row, reportValue(item[key]))
 			}
 			data = append(data, row)
@@ -115,13 +122,17 @@ func (s *Service) exportReport(ctx context.Context, kind string, start, end time
 	}
 	metric := func(label string, value any) { data = append(data, []string{label, reportValue(value)}) }
 	switch kind {
+	case "daily-visits":
+		title = "حركة الزيارات اليومية / Daily visits"
+		heads = []string{"التاريخ / Date", "عدد الزيارات / Visits"}
+		table(report["visitsByDay"], "date", "visits")
 	case "diagnoses":
 		title = "التشخيصات المدخلة / Entered diagnoses"
 		heads = []string{"التشخيص / Diagnosis", "المرحلة / Stage", "العدد / Count"}
 		table(report["diagnoses"], "label", "stage", "count")
 	case "workload", "doctorWorkload":
-		title = "عمل الأطباء / Doctor workload"
-		heads = []string{"الطبيب / Doctor", "زيارات منتهية / Finished visits", "سجلات محفوظة / Saved records"}
+		title = "النشاط السريري حسب المستخدم / Clinical activity by staff"
+		heads = []string{"المستخدم / Staff member", "زيارات منتهية / Finished visits", "سجلات وتعديلات / Records and revisions"}
 		table(report["doctorWorkload"], "actorName", "finishedVisits", "savedRecords")
 	case "inventory":
 		title = "المخزون الحالي / Current inventory"
@@ -141,24 +152,28 @@ func (s *Service) exportReport(ctx context.Context, kind string, start, end time
 		table(report["discrepancies"], "createdAt", "recordId", "productId", "quantity", "reason", "status")
 	case "vaccinations":
 		title = "التطعيمات / Vaccinations"
-		heads = []string{"المقياس أو المنتج / Metric or product", "العدد / Count", "الوحدات / Units"}
+		heads = []string{"التطعيم أو المقياس / Vaccine or metric", "الاسم التجاري / Brand", "عدد التسجيلات / Registrations", "مقدار الجرعة / Dose amount", "وحدة الجرعة / Dose unit", "الكمية المسجلة / Recorded quantity", "وحدة الكمية / Quantity unit"}
 		v := report["vaccinations"].(map[string]any)
-		for _, pair := range [][2]string{{"إعطاء بالعيادة / Clinic administrations", "clinicAdministrations"}, {"تاريخ مسجل / History entries", "historyEntries"}, {"توصيات / Recommendations", "recommendations"}} {
-			data = append(data, []string{pair[0], reportValue(v[pair[1]]), ""})
+		for _, pair := range [][2]string{{"إعطاء بالعيادة / Clinic administrations", "clinicAdministrations"}, {"تاريخ مسجل (يشمل خارج العيادة) / History entries (including outside)", "historyEntries"}, {"منها خارج العيادة / Of which outside the clinic", "outsideEntries"}, {"توصيات مسجلة / Recorded recommendations", "recommendations"}} {
+			data = append(data, []string{pair[0], "", reportValue(v[pair[1]]), "", "", "", ""})
 		}
-		table(v["byProduct"], "productName", "administrations", "units")
+		table(v["byProduct"], "productName", "vaccineType", "administrations", "doseAmount", "doseUnit", "units", "legacyUnit")
 	case "patient-volume", "patientVolume":
 		title = "حجم المرضى / Patient volume"
 		heads = []string{"المقياس / Metric", "العدد / Count"}
-		metric("عائلات حضرت / Attending families", report["patientVolume"])
+		metric("مرضى حضروا / Attending patients", report["patientVolume"])
 		metric("تسجيلات / Registered patients", report["patientsRegistered"])
 		metric("زيارات / Visits", report["visits"])
 	case "queue":
 		title = "الانتظار / Queue"
 		heads = []string{"المقياس / Metric", "القيمة / Value"}
 		q := report["queue"].(map[string]any)
-		for _, p := range [][2]string{{"دخول / Entered", "enteredCount"}, {"خروج / Completed", "completedCount"}, {"منتظرون / Waiting cohort", "waitingCount"}, {"دقائق انتظار / Wait minutes", "waitMinutes"}, {"متوسط دقائق / Average minutes", "averageWaitMinutes"}, {"مئين 95 دقائق / P95 minutes", "p95WaitMinutes"}, {"دقائق غرفة / Room minutes", "roomMinutes"}, {"فترات غير صالحة / Invalid intervals", "invalidIntervals"}} {
-			metric(p[0], q[p[1]])
+		for _, p := range [][2]string{{"مرات دخول الغرفة / Room entries", "enteredCount"}, {"مرات خروج الغرفة / Room exits", "completedCount"}, {"منتظرون من زيارات الفترة / Waiting from period visits", "waitingCount"}, {"عينات الانتظار الأول / First-wait samples", "waitSampleCount"}, {"دقائق الانتظار الأول / First-wait minutes", "waitMinutes"}, {"متوسط الانتظار بالدقائق / Average wait minutes", "averageWaitMinutes"}, {"انتظار 95% بالدقائق / P95 wait minutes", "p95WaitMinutes"}, {"دقائق استخدام الغرفة / Room minutes", "roomMinutes"}, {"عينات غير صالحة / Invalid wait samples", "invalidIntervals"}} {
+			value := q[p[1]]
+			if (p[1] == "averageWaitMinutes" || p[1] == "p95WaitMinutes") && q["waitSampleCount"] == 0 {
+				value = "—"
+			}
+			metric(p[0], value)
 		}
 	case "financial":
 		title = "المالية / Finance"

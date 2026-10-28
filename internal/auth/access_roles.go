@@ -52,8 +52,8 @@ func roleLevels(ctx context.Context, q core.AccessQueryer, id string) (map[strin
 		if err = rows.Scan(&app, &level); err != nil {
 			break
 		}
-		// Keep legacy grants stored, but omit the retired catalog from editors.
-		if app != "allergens" {
+		// Keep legacy grants stored, but omit retired applications from editors.
+		if app != "allergens" && app != "allergy-conditions" {
 			out[app] = level
 		}
 	}

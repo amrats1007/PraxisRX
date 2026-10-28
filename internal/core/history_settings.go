@@ -16,6 +16,7 @@ func EffectiveMedicalHistoryFields(value any) []any {
 func MedicalHistoryFieldApplication(field any) string {
 	typeName, _ := applicationMap(field)["type"].(string)
 	if typeName == "allergies" || typeName == "chronic_conditions" {
+		// Retain this retired owner so general settings saves preserve assessments.
 		return "allergy-conditions"
 	}
 	return "medical-history"

@@ -213,6 +213,7 @@ export function HolidayDateField({
   min = "",
   allowExistingDay = "",
   warningOnly = false,
+  futureOnly = false,
   allowPast = false,
   timed = false,
 }: {
@@ -227,6 +228,7 @@ export function HolidayDateField({
   min?: string;
   allowExistingDay?: string;
   warningOnly?: boolean;
+  futureOnly?: boolean;
   allowPast?: boolean;
   timed?: boolean;
 }) {
@@ -253,31 +255,42 @@ export function HolidayDateField({
       : holidaySelection(availability.data, "").minimum || initialDay());
   const days = calendarDays(anchor);
   const selection = holidaySelection(availability.data, selected);
-  const minimum = allowPast
-    ? min
-    : min > selection.minimum
-      ? min
+  const tomorrow = new Date(
+    `${availability.data?.today || initialDay()}T12:00:00Z`,
+  );
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  const earliest = futureOnly
+    ? tomorrow.toISOString().slice(0, 10)
+    : allowPast
+      ? ""
       : selection.minimum;
+  const minimum = min > earliest ? min : earliest;
+  const tooEarly = !!minimum && !!selected && selected < minimum;
   const existing = selected === allowExistingDay && !!allowExistingDay;
   const forbidden =
-    !warningOnly &&
-    !existing &&
-    ((!allowPast && selection.forbidden) ||
-      availability.data?.days?.find((entry) => entry.date === selected)
-        ?.allowed === false ||
-      (!!minimum && !!selected && selected < minimum));
+    (futureOnly && tooEarly) ||
+    (!warningOnly &&
+      !existing &&
+      ((!allowPast && selection.forbidden) ||
+        availability.data?.days?.find((entry) => entry.date === selected)
+          ?.allowed === false ||
+        tooEarly));
   const message =
     selected && !validDate(selected)
       ? ar
         ? "أدخل تاريخًا صحيحًا بصيغة YYYY-MM-DD."
         : "Enter a valid date in YYYY-MM-DD format."
-      : forbidden
-        ? selection.holiday
-          ? denial(action, selected, ar)
-          : ar
-            ? "اختر تاريخ اليوم أو تاريخًا لاحقًا."
-            : "Choose today or a later date."
-        : "";
+      : futureOnly && tooEarly
+        ? ar
+          ? "اختر تاريخًا بعد اليوم؛ أقرب موعد متاح هو غدًا."
+          : "Choose a date after today; the earliest follow-up is tomorrow."
+        : forbidden
+          ? selection.holiday
+            ? denial(action, selected, ar)
+            : ar
+              ? "اختر تاريخ اليوم أو تاريخًا لاحقًا."
+              : "Choose today or a later date."
+          : "";
   useEffect(() => {
     input.current?.setCustomValidity(message);
   }, [message]);
@@ -496,8 +509,8 @@ export function HolidayDateField({
                 (item) => item.date === day,
               );
               const blocked =
-                !warningOnly &&
-                ((!!minimum && day < minimum) || entry?.allowed === false);
+                ((futureOnly || !warningOnly) && !!minimum && day < minimum) ||
+                (!warningOnly && entry?.allowed === false);
               const unknown = !availability.data?.days?.some(
                 (item) => item.date === day,
               );

@@ -6,7 +6,7 @@ import { CommandForm, State, useApp, useResource } from "./ui";
 import { hasPermission } from "./workspace-model";
 import { ExaminationInput, examinationLabel } from "./examination-fields";
 import {
-  vaccinationAgeUnits,
+  vaccinationAgeLabel,
   vaccinationFieldKey,
   vaccinationKind,
   defaultVaccinationFields,
@@ -346,6 +346,7 @@ export function VaccinationFields({
                   : "Choose from vaccination schedule"
               }
               value={scheduleDoseId}
+              disabled={body.scheduleConfirmation === true}
               onChange={(e) => template(e.target.value)}
             >
               <option value="">
@@ -359,8 +360,8 @@ export function VaccinationFields({
               {rows.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r[ar ? "nameAr" : "nameEn"] || r.nameAr} ·{" "}
-                  {r[ar ? "doseAr" : "doseEn"] || r.doseAr} · {r.age}{" "}
-                  {vaccinationAgeUnits[r.ageUnit]?.[ar ? 0 : 1]}
+                  {r[ar ? "doseAr" : "doseEn"] || r.doseAr} ·{" "}
+                  {vaccinationAgeLabel(r, ar)}
                 </option>
               ))}
             </select>
@@ -389,7 +390,11 @@ export function VaccinationFields({
             name={inputPrefix + field.id}
             value={answers[field.id]}
             disabled={
-              mode === "administration" && field.id === "administeredDate"
+              (mode === "administration" && field.id === "administeredDate") ||
+              (body.scheduleConfirmation === true &&
+                ["vaccineName", "doseLabel", "doseAmount", "doseUnit"].includes(
+                  field.id,
+                ))
             }
             onChange={(value) =>
               onChange({ ...answers, [field.id]: value }, scheduleDoseId)

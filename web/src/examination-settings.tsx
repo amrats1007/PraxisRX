@@ -58,12 +58,10 @@ function mergeHistoryFieldDefinitions(
 export function ExaminationSettings({
   values,
   medicalHistory = false,
-  historyScope = "history",
   vaccinationMode,
 }: {
   values: Row;
   medicalHistory?: boolean;
-  historyScope?: "history" | "assessments";
   vaccinationMode?: VaccinationMode;
 }) {
   const { lang, actor, accessRevision, online, notify, changed } = useApp(),
@@ -87,8 +85,7 @@ export function ExaminationSettings({
       : medicalHistory
         ? defaultMedicalHistoryFields
         : []);
-  const ownsHistoryField = (field: Row) =>
-    historySection(field) === (historyScope === "assessments");
+  const ownsHistoryField = (field: Row) => !historySection(field);
   const original = medicalHistory
     ? allOriginal.filter(ownsHistoryField)
     : allOriginal;
@@ -101,22 +98,16 @@ export function ExaminationSettings({
         ? "Vaccination recording fields"
         : "Next vaccination fields"
     : medicalHistory
-      ? historyScope === "assessments"
-        ? ar
-          ? "الحساسية والأمراض المزمنة"
-          : "Allergies & chronic conditions"
-        : ar
-          ? "بنود التاريخ المرضى"
-          : "Medical history fields"
+      ? ar
+        ? "بنود التاريخ المرضى"
+        : "Medical history fields"
       : ar
         ? "بنود الفحص"
         : "Examination fields";
   const types = medicalHistory
     ? Object.fromEntries(
         Object.entries(medicalHistoryTypes).filter(
-          ([type]) =>
-            ["allergies", "chronic_conditions"].includes(type) ===
-            (historyScope === "assessments"),
+          ([type]) => !["allergies", "chronic_conditions"].includes(type),
         ),
       )
     : examinationTypes;
@@ -155,12 +146,7 @@ export function ExaminationSettings({
       id: crypto.randomUUID(),
       nameAr: "",
       nameEn: "",
-      type:
-        medicalHistory && historyScope === "assessments"
-          ? Object.keys(types).find(
-              (type) => !fields.some((f) => f.type === type),
-            ) || "allergies"
-          : "text",
+      type: "text",
       required: false,
       enabled: true,
       options: [],
@@ -214,13 +200,9 @@ export function ExaminationSettings({
             ? "تم حفظ بنود التطعيم"
             : "Vaccination fields saved"
           : medicalHistory
-            ? historyScope === "assessments"
-              ? ar
-                ? "تم حفظ الحساسية والأمراض المزمنة"
-                : "Allergy and chronic-condition fields saved"
-              : ar
-                ? "تم حفظ بنود التاريخ المرضى"
-                : "Medical history fields saved"
+            ? ar
+              ? "تم حفظ بنود التاريخ المرضى"
+              : "Medical history fields saved"
             : ar
               ? "تم حفظ بنود الفحص"
               : "Examination fields saved",
@@ -341,14 +323,7 @@ export function ExaminationSettings({
               ))}
               <button
                 type="button"
-                disabled={
-                  busy ||
-                  !online ||
-                  !canAdd ||
-                  (medicalHistory &&
-                    historyScope === "assessments" &&
-                    fields.length >= 2)
-                }
+                disabled={busy || !online || !canAdd}
                 onClick={add}
               >
                 <Plus size={17} />

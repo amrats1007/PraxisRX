@@ -7,6 +7,7 @@ import (
 	"github.com/misktech/praxisrx/internal/config"
 	"github.com/misktech/praxisrx/internal/core"
 	"net/http"
+	"time"
 )
 
 func (a *App) masters(w http.ResponseWriter, r *http.Request) {
@@ -84,5 +85,10 @@ func (a *App) masters(w http.ResponseWriter, r *http.Request) {
 		}
 		m.VaccinationSchedule.Rows = rows
 	}
-	core.Reply(w, 200, map[string]any{"value": m, "version": version})
+	loc, err := time.LoadLocation("Africa/Cairo")
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	core.Reply(w, 200, map[string]any{"value": m, "version": version, "today": a.Engine.Now().In(loc).Format("2006-01-02")})
 }

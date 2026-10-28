@@ -225,6 +225,7 @@ fieldset {
   text-align: start;
 }
 .field > span,
+.vaccination-target-age > legend,
 .holiday-date-field > label {
   font-size: var(--font-size-label);
   line-height: var(--line-label);

@@ -9,6 +9,8 @@ import (
 	"time"
 )
 
+const ReportMaxDays = 366
+
 // ReportData supplies one coherent read snapshot to HTTP and document exporters.
 // Callers enforce reports.read at their own authenticated boundary.
 func ReportData(ctx context.Context, e *core.Engine, from, to string) (map[string]any, error) {
@@ -32,7 +34,7 @@ func ReportData(ctx context.Context, e *core.Engine, from, to string) (map[strin
 	}
 	calendarStart, _ := time.Parse("2006-01-02", from)
 	calendarEnd, _ := time.Parse("2006-01-02", to)
-	if calendarEnd.Sub(calendarStart) > 366*24*time.Hour {
+	if calendarEnd.Sub(calendarStart) > (ReportMaxDays-1)*24*time.Hour {
 		return nil, core.E("invalid_dates", 400)
 	}
 	tx, err := e.DB.BeginTx(ctx, nil)
@@ -44,7 +46,10 @@ func ReportData(ctx context.Context, e *core.Engine, from, to string) (map[strin
 	if err = tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq),0) FROM outbox").Scan(&sequence); err != nil {
 		return nil, err
 	}
-	out, err := New(e).reportData(ctx, tx, start, last.AddDate(0, 0, 1), from, to)
+	// Construct the next civil midnight independently: Cairo's spring-forward
+	// midnight is normalized to 01:00, which AddDate would carry into tomorrow.
+	end := time.Date(last.Year(), last.Month(), last.Day()+1, 0, 0, 0, 0, loc)
+	out, err := New(e).reportData(ctx, tx, start, end, from, to)
 	if err != nil {
 		return nil, err
 	}
@@ -81,8 +86,6 @@ func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Ti
 		{"outstandingMinor", "SELECT COALESCE(SUM(c.amount_minor+COALESCE((SELECT SUM(x.amount_minor) FROM charges x WHERE x.original_id=c.id),0)-COALESCE((SELECT SUM(x.amount_minor) FROM payment_allocations x WHERE x.charge_id=c.id),0)),0) FROM charges c WHERE c.original_id IS NULL", nil},
 		{"accountBalanceMinor", "SELECT COALESCE((SELECT SUM(amount_minor) FROM charges),0)-COALESCE((SELECT SUM(amount_minor) FROM payments),0)+COALESCE((SELECT SUM(amount_minor) FROM refunds WHERE status='executed'),0)", nil},
 		{"unallocatedMinor", "SELECT COALESCE(SUM(p.amount_minor-COALESCE((SELECT SUM(r.amount_minor) FROM refunds r WHERE r.payment_id=p.id AND r.status='executed'),0)-COALESCE((SELECT SUM(a.amount_minor) FROM payment_allocations a WHERE a.payment_id=p.id),0)),0) FROM payments p", nil},
-		{"clinicAdministrations", "SELECT COUNT(*) FROM records WHERE kind IN ('vaccination','vaccination_administration') AND source_id IS NULL AND " + periodCreated, []any{a, b}},
-		{"historyEntries", "SELECT COUNT(*) FROM records WHERE kind='vaccination_history' AND source_id IS NULL AND " + periodCreated, []any{a, b}},
 		{"recommendations", "SELECT COUNT(*) FROM records r WHERE kind='vaccination_recommendation' AND status='saved' AND NOT EXISTS(SELECT 1 FROM records child WHERE child.source_id=r.id AND child.status='saved' AND child.patient_id=r.patient_id AND child.kind=r.kind AND COALESCE(child.visit_id,'')=COALESCE(r.visit_id,'')) AND " + periodCreated, []any{a, b}},
 		{"waitingCount", "SELECT COUNT(*) FROM visits WHERE status='waiting' AND substr(arrived_at,1,19)>=substr(?,1,19) AND substr(arrived_at,1,19)<substr(?,1,19)", []any{a, b}},
 		{"cancelledVisits", "SELECT COUNT(*) FROM visits WHERE status='cancelled' AND substr(arrived_at,1,19)>=substr(?,1,19) AND substr(arrived_at,1,19)<substr(?,1,19)", []any{a, b}},
@@ -105,7 +108,14 @@ func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Ti
 	}
 	out["noShowRate"] = rate
 	out["unarrivedNoShows"] = counts["noShows"] - counts["lateArrivals"]
-	sessions, err := rows(ctx, tx, "SELECT rs.entered_at,rs.exited_at,v.arrived_at,EXISTS(SELECT 1 FROM room_session_closures automatic WHERE automatic.session_id=rs.id) AS automatic_release FROM room_sessions rs JOIN visits v ON v.id=rs.visit_id WHERE substr(rs.entered_at,1,19)<substr(?,1,19) AND (rs.exited_at IS NULL OR substr(rs.exited_at,1,19)>=substr(?,1,19))", b, a)
+	activity, err := reportVisitActivity(ctx, tx, start, end, from, to)
+	if err != nil {
+		return nil, err
+	}
+	for key, value := range activity {
+		out[key] = value
+	}
+	sessions, err := rows(ctx, tx, "SELECT rs.entered_at,rs.exited_at,v.arrived_at,NOT EXISTS(SELECT 1 FROM room_sessions prior WHERE prior.visit_id=rs.visit_id AND (julianday(prior.entered_at)<julianday(rs.entered_at) OR (julianday(prior.entered_at)=julianday(rs.entered_at) AND prior.id<rs.id))) AS first_entry,EXISTS(SELECT 1 FROM room_session_closures automatic WHERE automatic.session_id=rs.id) AS automatic_release FROM room_sessions rs JOIN visits v ON v.id=rs.visit_id WHERE substr(rs.entered_at,1,19)<substr(?,1,19) AND (rs.exited_at IS NULL OR substr(rs.exited_at,1,19)>=substr(?,1,19))", b, a)
 	if err != nil {
 		return nil, err
 	}
@@ -139,6 +149,9 @@ func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Ti
 		}
 		if !entered.Before(start) && entered.Before(end) {
 			enteredCount++
+			if session["firstEntry"] != int64(1) {
+				continue
+			}
 			arrived, err := parseTime(session["arrivedAt"].(string))
 			if err != nil {
 				return nil, err
@@ -158,7 +171,7 @@ func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Ti
 		sort.Float64s(waits)
 		p95 = waits[int(math.Ceil(float64(len(waits))*0.95))-1]
 	}
-	out["queue"] = map[string]any{"enteredCount": enteredCount, "completedCount": completedCount, "waitingCount": counts["waitingCount"], "waitMinutes": waitTotal, "averageWaitMinutes": average, "p95WaitMinutes": p95, "roomMinutes": roomMinutes, "invalidIntervals": invalidIntervals}
+	out["queue"] = map[string]any{"enteredCount": enteredCount, "completedCount": completedCount, "waitingCount": counts["waitingCount"], "waitMinutes": waitTotal, "averageWaitMinutes": average, "p95WaitMinutes": p95, "waitSampleCount": len(waits), "roomMinutes": roomMinutes, "invalidIntervals": invalidIntervals}
 	out["roomMinutes"] = roomMinutes
 	out["queueWaitMinutes"] = waitTotal
 	byMethod, err := rows(ctx, tx, "SELECT method,COUNT(*) AS count,SUM(amount_minor) AS total_minor FROM payments WHERE "+periodCreated+" GROUP BY method ORDER BY method", a, b)
@@ -175,6 +188,7 @@ func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Ti
 		return nil, err
 	}
 	diagnosisCounts := map[string]int{}
+	diagnosisMetadata := map[string]diagnosisEntry{}
 	seen := map[string]bool{}
 	for _, record := range clinical {
 		body, ok := record["body"].(map[string]any)
@@ -187,6 +201,7 @@ func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Ti
 		}
 		for _, entry := range diagnosisLabels(body) {
 			key := entry.Stage + "\x00" + entry.Label
+			diagnosisMetadata[key] = entry
 			dedup := identity + "\x00" + key
 			if !seen[dedup] {
 				seen[dedup] = true
@@ -203,7 +218,8 @@ func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Ti
 	for _, key := range keys {
 		for i := range key {
 			if key[i] == 0 {
-				diagnoses = append(diagnoses, map[string]any{"stage": key[:i], "label": key[i+1:], "count": diagnosisCounts[key]})
+				metadata := diagnosisMetadata[key]
+				diagnoses = append(diagnoses, map[string]any{"stage": key[:i], "label": key[i+1:], "labelAr": metadata.LabelAr, "labelEn": metadata.LabelEn, "count": diagnosisCounts[key]})
 				break
 			}
 		}
@@ -296,25 +312,42 @@ func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Ti
 		return nil, err
 	}
 	out["discrepancies"] = discrepancies
-	byProduct, err := rows(ctx, tx, "SELECT json_extract(r.body,'$.productId') AS product_id,p.name AS product_name,COUNT(*) AS administrations,SUM(COALESCE(json_extract(r.body,'$.quantity'),0)) AS units FROM records r LEFT JOIN stock_products p ON p.id=json_extract(r.body,'$.productId') WHERE r.kind='vaccination' AND r.source_id IS NULL AND substr(r.created_at,1,19)>=substr(?,1,19) AND substr(r.created_at,1,19)<substr(?,1,19) GROUP BY json_extract(r.body,'$.productId') ORDER BY product_name,product_id", a, b)
+	vaccinations, err := reportVaccinationRegistrations(ctx, tx, a, b)
 	if err != nil {
 		return nil, err
 	}
-	out["vaccinations"] = map[string]any{"clinicAdministrations": counts["clinicAdministrations"], "historyEntries": counts["historyEntries"], "recommendations": counts["recommendations"], "byProduct": byProduct}
+	vaccinations["recommendations"] = counts["recommendations"]
+	out["vaccinations"] = vaccinations
 	return out, nil
 }
 func coreTime(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
 
-type diagnosisEntry struct{ Label, Stage string }
+type diagnosisEntry struct{ Label, Stage, LabelAr, LabelEn string }
 
 func diagnosisLabels(body map[string]any) []diagnosisEntry {
 	out := []diagnosisEntry{}
+	if required(textField(body, "diagnosisId")) {
+		ar, en := textField(body, "diagnosisNameAr"), textField(body, "diagnosisNameEn")
+		label := ar
+		if label == "" {
+			label = en
+		} else if en != "" && en != ar {
+			label += " / " + en
+		}
+		if required(label) {
+			stage := textField(body, "diagnosisType")
+			if stage == "" {
+				stage = "assessment"
+			}
+			out = append(out, diagnosisEntry{Label: label, Stage: stage, LabelAr: ar, LabelEn: en})
+		}
+	}
 	var extract func(any, string)
 	extract = func(value any, stage string) {
 		switch v := value.(type) {
 		case string:
 			if required(v) {
-				out = append(out, diagnosisEntry{v, stage})
+				out = append(out, diagnosisEntry{Label: v, Stage: stage})
 			}
 		case []any:
 			for _, entry := range v {
@@ -332,7 +365,7 @@ func diagnosisLabels(body map[string]any) []diagnosisEntry {
 				label, _ = v["text"].(string)
 			}
 			if required(label) {
-				out = append(out, diagnosisEntry{label, stage})
+				out = append(out, diagnosisEntry{Label: label, Stage: stage})
 			}
 		}
 	}

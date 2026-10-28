@@ -206,7 +206,7 @@ func ReadAccountApplicationAccess(ctx context.Context, q AccessQueryer, userID s
 				return out, err
 			}
 			// Preserve retired grants in storage without applying them to accounts.
-			if id != "allergens" {
+			if id != "allergens" && id != "allergy-conditions" {
 				out.Levels[id] = level
 			}
 		}
@@ -227,7 +227,7 @@ func ReadAccountApplicationAccess(ctx context.Context, q AccessQueryer, userID s
 			rows.Close()
 			return out, err
 		}
-		if id != "allergens" {
+		if id != "allergens" && id != "allergy-conditions" {
 			out.Overrides[id] = level
 			out.Levels[id] = level
 		}

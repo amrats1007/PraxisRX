@@ -556,6 +556,11 @@ function ClinicalWorkspace({
                   key={patientId + "|" + visitId}
                   patientId={patientId}
                   visit={activeVisit}
+                  birthDate={
+                    selectedPatient.data
+                      ? selectedPatient.data.dob || ""
+                      : activeVisit?.patientDob
+                  }
                   visitHistory={visitHistory}
                   tests={tests}
                 />
@@ -971,11 +976,22 @@ function ClinicalWorkspace({
                       <>
                         <VaccineDocumentation
                           showTitle={false}
+                          patientName={
+                            selectedPatient.data?.name ||
+                            activeVisit?.patientName ||
+                            ""
+                          }
+                          patientNumber={
+                            selectedPatient.data?.patientNumber ||
+                            activeVisit?.patientNumber
+                          }
                           key={"documentation|" + patientId + "|" + visitId}
                           patientId={patientId}
                           visitId={visitId}
                           birthDate={
-                            selectedPatient.data?.dob || activeVisit?.patientDob
+                            selectedPatient.data
+                              ? selectedPatient.data.dob || ""
+                              : activeVisit?.patientDob
                           }
                         />
                       </>
@@ -983,7 +999,8 @@ function ClinicalWorkspace({
                     {doctor &&
                       mayReadClinical &&
                       visitId &&
-                      tab !== "growth" && (
+                      tab !== "growth" &&
+                      tab !== "vaccine" && (
                         <ClinicalTabHistory
                           key={
                             "history|" + patientId + "|" + visitId + "|" + tab
@@ -1393,6 +1410,7 @@ function RecordComposer({
             label={t("date")}
             defaultValue={(saved?.fields || originalFields).followupDate || ""}
             warningOnly
+            futureOnly
             required
           />
           <Field
